@@ -104,6 +104,14 @@ public class RecordingReviewDao implements ReviewDao {
     }
 
     @Override
+    public Page<Review> findPublicReviews(final int page, final int pageSize) {
+        final List<Review> rated = reviewsById.values().stream()
+                .filter(review -> review.getRating().isPresent())
+                .collect(Collectors.toList());
+        return pageOf(rated, page, pageSize);
+    }
+
+    @Override
     public Page<Review> findPublicReviewsForCar(final long carId, final int page, final int pageSize) {
         final List<Review> rated = reviewsById.values().stream()
                 .filter(Review::isMadeByRider)
