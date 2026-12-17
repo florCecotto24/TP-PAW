@@ -19,6 +19,10 @@ public final class RestUriPaths {
         return parseIdAfterSegment(normalizePath(carUri), "cars");
     }
 
+    public static long parseUserId(final String userUri) {
+        return parseIdAfterSegment(normalizePath(userUri), "users");
+    }
+
     public static CarAvailabilityIds parseAvailabilityUri(final String availabilityUri) {
         final List<String> segments = segments(normalizePath(availabilityUri));
         final int carsIdx = indexOf(segments, "cars");

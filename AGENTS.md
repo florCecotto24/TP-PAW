@@ -368,7 +368,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 
 | Endpoint | MIME | Why embedded |
 |----------|------|--------------|
-| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`). |
+| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
 | `GET /reviews` | `review` | Reviews with content; filters optional (`carId`, `recipientUserId`, `reservationId`), none = every public review. |
 | `GET /cars/{id}/pictures` | `picture` | Gallery sub-resource; metadata + pagination in one response. |

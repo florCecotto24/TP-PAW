@@ -83,7 +83,8 @@ public class CarController {
     // status without ownerId (admin catalog filtered by status, admin only; status=all means every
     // status) / ownerId (self-or-admin sees every
     // status, anyone else sees active-only and can't pass status) / similarTo=<car URN> (active
-    // cars similar to that one) / neither (public browse, active-only). Accept only picks the representation among the ones each branch offers
+    // cars similar to that one) / favoriteOf=<user URN> (that user's favorites, self or admin only)
+    // / neither (public browse, active-only). Accept only picks the representation among the ones each branch offers
     // (car.summary everywhere, car.private only in the admin catalog). Not a @PreAuthorize
     // candidate: each branch's rule depends on which query params the caller sent.
     @GET
@@ -95,6 +96,7 @@ public class CarController {
             @QueryParam("q") final String query,
             @QueryParam("ownerId") final Long ownerId,
             @QueryParam("similarTo") final String similarTo,
+            @QueryParam("favoriteOf") final String favoriteOf,
             @QueryParam("category") @ValidCarTypeList final List<String> category,
             @QueryParam("transmission") @ValidCarTransmissionList final List<String> transmission,
             @QueryParam("powertrain") @ValidCarPowertrainList final List<String> powertrain,
@@ -116,6 +118,7 @@ public class CarController {
                 query,
                 ownerId,
                 similarTo,
+                favoriteOf,
                 category,
                 transmission,
                 powertrain,

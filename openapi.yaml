@@ -670,6 +670,14 @@ paths:
           in: query
           schema: { type: integer, format: int64 }
           description: Filtra por dueño (sustituye "/my-cars" pasando el propio id).
+        - name: favoriteOf
+          in: query
+          schema: { type: string, format: uri }
+          description: >
+            URN canónica de un usuario (`GET /users/{id}`): devuelve sus autos
+            favoritos como resúmenes, del más reciente al más viejo. Privado:
+            solo ese usuario o un admin (si no, `401`/`403`). La URI completa se
+            publica en `links.favorite-cars` del usuario.
         - name: similarTo
           in: query
           schema: { type: string, format: uri }
@@ -2254,6 +2262,7 @@ components:
             - $ref: "#/components/schemas/Links"
           description: >
             self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
+            favorite-cars (`GET /cars?favoriteOf=<URN>`),
             favorites-item-template (RFC 6570 …/favorites/{carId}), reviews, identityDocument,
             licenseDocument, credentials (solo mientras emailVerified=false),
             blocked-overdue-reservation (cuando aplica).

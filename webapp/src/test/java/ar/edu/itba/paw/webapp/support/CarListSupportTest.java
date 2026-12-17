@@ -34,10 +34,12 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.car.CarListingPolicyService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
+import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 @ExtendWith(MockitoExtension.class)
 class CarListSupportTest {
@@ -60,6 +62,8 @@ class CarListSupportTest {
     @Mock
     private ReservationService reservationService;
     @Mock
+    private FavCarService favCarService;
+    @Mock
     private Request request;
     @Mock
     private UriInfo uriInfo;
@@ -78,7 +82,8 @@ class CarListSupportTest {
                 carMarketInsightService,
                 adminService,
                 new CarResourceAccess(carService, reservationService),
-                new PaginationSupport(paginationProperties));
+                new PaginationSupport(paginationProperties),
+                favCarService);
     }
 
     @AfterEach
@@ -208,8 +213,54 @@ class CarListSupportTest {
                 () -> listSimilarTo("http://localhost/paw-2026a-08/api/cars/42"));
     }
 
+    @Test
+    void testFavoriteOfListsTheViewersOwnFavorites() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+        Mockito.when(favCarService.findMyFavorites(5L, 0, pageSize))
+                .thenReturn(new Page<>(List.of(), 0, pageSize, 0L));
+
+        // 2.Act
+        final Response response = listFavoriteOf("http://localhost/paw-2026a-08/api/users/5", viewer(5L));
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testFavoriteOfRejectsAnotherUsersFavorites() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class,
+                () -> listFavoriteOf("http://localhost/paw-2026a-08/api/users/5", viewer(6L)));
+    }
+
+    @Test
+    void testFavoriteOfRejectsAnonymousCallers() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class,
+                () -> listFavoriteOf("http://localhost/paw-2026a-08/api/users/5", null));
+    }
+
+    private Response listFavoriteOf(final String userUrn, final RydenUserDetails viewer) {
+        return support.listCars(PAGE, null, null, null, null, userUrn, null, null, null, null, null, null, null,
+                null, null, null, false, null, null, null, null, viewer, request, uriInfo);
+    }
+
+    private static RydenUserDetails viewer(final long userId) {
+        return new RydenUserDetails(userId, "u@example.com", "A", "B", "hash", List.of(), null, 0);
+    }
+
     private Response listSimilarTo(final String carUrn) {
-        return support.listCars(PAGE, null, null, null, carUrn, null, null, null, null, null, null, null,
+        return support.listCars(PAGE, null, null, null, carUrn, null, null, null, null, null, null, null, null,
                 null, null, null, false, null, null, null, null, null, request, uriInfo);
     }
 
@@ -238,6 +289,7 @@ class CarListSupportTest {
                 null,
                 null,
                 ownerId,
+                null,
                 null,
                 null,
                 null,

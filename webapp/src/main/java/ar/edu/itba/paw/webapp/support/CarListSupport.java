@@ -17,6 +17,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 import javax.ws.rs.core.Variant;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -26,6 +27,7 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.services.car.CarListingPolicyService;
+import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.user.AdminService;
@@ -51,6 +53,7 @@ public final class CarListSupport {
     private final AdminService adminService;
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
+    private final FavCarService favCarService;
 
     public CarListSupport(
             final CarService carService,
@@ -58,19 +61,21 @@ public final class CarListSupport {
             final CarMarketInsightService carMarketInsightService,
             final AdminService adminService,
             final CarResourceAccess carResourceAccess,
-            final PaginationSupport paginationSupport) {
+            final PaginationSupport paginationSupport,
+            final FavCarService favCarService) {
         this.carService = carService;
         this.carListingPolicyService = carListingPolicyService;
         this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
         this.carResourceAccess = carResourceAccess;
         this.paginationSupport = paginationSupport;
+        this.favCarService = favCarService;
     }
 
     /**
      * Dispatches {@code GET /cars}: admin catalog ({@code status} without {@code ownerId}; {@code all}
      * means every status), owner fleet ({@code ownerId}), cars similar to a car URN
-     * ({@code similarTo}), or public browse. Query params alone choose the branch; {@code Accept} only picks the
+     * ({@code similarTo}), a user's favorite cars ({@code favoriteOf}), or public browse. Query params alone choose the branch; {@code Accept} only picks the
      * representation among the ones the branch offers ({@code car.summary} everywhere,
      * {@code car.private} only in the admin catalog), otherwise {@code 406}.
      */
@@ -80,6 +85,7 @@ public final class CarListSupport {
             final String query,
             final Long ownerId,
             final String similarTo,
+            final String favoriteOf,
             final List<String> category,
             final List<String> transmission,
             final List<String> powertrain,
@@ -108,6 +114,10 @@ public final class CarListSupport {
 
         if (ownerId == null && similarTo != null) {
             return listSimilarCars(RestUriPaths.parseCarId(similarTo), paging, viewer, uriInfo);
+        }
+
+        if (ownerId == null && favoriteOf != null) {
+            return listFavoriteCars(RestUriPaths.parseUserId(favoriteOf), paging, viewer, uriInfo);
         }
 
         if (ownerId != null) {
@@ -377,6 +387,20 @@ public final class CarListSupport {
                 && (until == null || until.isBlank())
                 && (status == null || status.isEmpty())
                 && !flexible;
+    }
+
+    /** A user's favorite cars: private to that user (and admins), so anyone else gets 401/403. */
+    private Response listFavoriteCars(
+            final long userId,
+            final PaginationParams paging,
+            final RydenUserDetails viewer,
+            final UriInfo uriInfo) {
+        if (viewer == null || (viewer.getUserId() != userId && !carResourceAccess.isAdmin())) {
+            throw new AccessDeniedException("Favorites are private to their user.");
+        }
+        final Page<CarCard> favorites =
+                favCarService.findMyFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
+        return pagedCarSummariesFromCards(favorites, paging, true, uriInfo);
     }
 
     private Response listSimilarCars(

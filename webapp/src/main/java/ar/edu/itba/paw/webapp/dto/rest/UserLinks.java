@@ -26,6 +26,8 @@ final class UserLinks {
                         RestUriUtils.userOwnedReservationsUri(uriInfo, user.getId()).toString())
                 .withRelated("favorites", RestUriUtils.userFavoritesUri(uriInfo, user.getId()).toString())
                 .withRelated(
+                        "favorite-cars", RestUriUtils.userFavoriteCarsUri(uriInfo, user.getId()).toString())
+                .withRelated(
                         "favorites-item-template",
                         RestUriUtils.userFavoriteMembershipTemplate(uriInfo, user.getId()))
                 .withRelated("reviews", RestUriUtils.userReviewsUri(uriInfo, user.getId()).toString());

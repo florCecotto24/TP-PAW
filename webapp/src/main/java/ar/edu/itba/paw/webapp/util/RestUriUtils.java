@@ -66,6 +66,14 @@ public final class RestUriUtils {
                 .build();
     }
 
+    /** {@code GET /cars?favoriteOf=<user URN>}: the user's favorite cars, as a collection filter. */
+    public static URI userFavoriteCarsUri(final UriInfo uriInfo, final long userId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("cars")
+                .queryParam("favoriteOf", userUri(uriInfo, userId).toString())
+                .build();
+    }
+
     public static URI userFavoritesUri(final UriInfo uriInfo, final long userId) {
         return uriInfo.getBaseUriBuilder()
                 .path("users").path(String.valueOf(userId))

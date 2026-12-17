@@ -1,6 +1,5 @@
 import { sessionClient } from '../../session/sessionStore';
 import { MediaTypes } from '../../api/mediaTypes';
-import { getLinkCollectionPage } from '../../api/client';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
 import { favoriteMembershipUri } from '../../api/uri';
 import type { CarSummaryDto, DocumentType, UserDto, UserPatchDto } from './types';
@@ -100,23 +99,26 @@ export function favoritesPath(user: UserDto): string {
   return path;
 }
 
+/** Link to the user's favorite cars with content (`GET /cars?favoriteOf=<user URN>`). */
+export function favoriteCarsPath(user: UserDto): string {
+  const path = user.links?.['favorite-cars'];
+  if (!path) throw new Error('profile.favorites.missingLink');
+  return path;
+}
+
 /**
- * GET favoritos (paginados). `pathOrLink` puede ser el path base o un link de
- * paginación (next/prev) que ya trae los query params.
+ * GET favorite cars (paginated). `pathOrLink` is the `favorite-cars` link or a pagination
+ * link (next/prev) that already carries the query params.
  */
 export async function fetchFavorites(pathOrLink: string) {
-  const res = await getLinkCollectionPage<CarSummaryDto>(sessionClient, pathOrLink, {
-    collectionAccept: MediaTypes.userFavorites,
-    itemAccept: MediaTypes.carSummary,
-  });
+  const res = await sessionClient.follow<CarSummaryDto[]>(pathOrLink, { accept: MediaTypes.carSummary });
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
-/** GET favoritos por índice de página (0-based URL, API 1-based). */
+/** GET favorite cars by page index (0-based URL, 1-based API). */
 export async function fetchFavoritesPage(user: UserDto, pageIndex: number, pageSize?: number) {
-  const res = await getLinkCollectionPage<CarSummaryDto>(sessionClient, favoritesPath(user), {
-    collectionAccept: MediaTypes.userFavorites,
-    itemAccept: MediaTypes.carSummary,
+  const res = await sessionClient.follow<CarSummaryDto[]>(favoriteCarsPath(user), {
+    accept: MediaTypes.carSummary,
     query: { page: pageIndex + 1, pageSize },
   });
   return { data: res.data ?? [], page: res.page, status: res.status };
