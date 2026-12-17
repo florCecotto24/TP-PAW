@@ -154,13 +154,7 @@ public class AdminServiceImpl implements AdminService {
         if (actingAdminId == targetUserId) {
             throw new AdminCannotBlockSelfException();
         }
-        final User target = userService.getUserById(targetUserId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        target.getRoleAssignedBy().ifPresent(grantorId -> {
-            if (grantorId == actingAdminId) {
-                throw new AdminCannotBlockGrantorException();
-            }
-        });
+        assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
         userService.blockUser(targetUserId);
     }
 
@@ -178,13 +172,7 @@ public class AdminServiceImpl implements AdminService {
         if (targetUserId == actingAdminId) {
             throw new AdminCannotBlockSelfException();
         }
-        final User target = userService.getUserById(targetUserId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        target.getRoleAssignedBy().ifPresent(grantorId -> {
-            if (grantorId == actingAdminId) {
-                throw new AdminCannotBlockGrantorException();
-            }
-        });
+        assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
         userService.deleteUser(targetUserId);
     }
 
@@ -387,6 +375,22 @@ public class AdminServiceImpl implements AdminService {
     @Transactional(readOnly = true)
     public long countReservationMessages(final long reservationId) {
         return reservationMessageService.countMessages(reservationId);
+    }
+
+    /**
+     * An admin may not block or delete the admin who granted them their role. The guard reads the
+     * ACTING admin's grantor: the admins they promoted themselves remain moderatable.
+     */
+    private void assertTargetIsNotOwnGrantor(final long targetUserId, final long actingAdminId) {
+        userService.getUserById(targetUserId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        final User actingAdmin = userService.getUserById(actingAdminId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        actingAdmin.getRoleAssignedBy().ifPresent(grantorId -> {
+            if (grantorId == targetUserId) {
+                throw new AdminCannotBlockGrantorException();
+            }
+        });
     }
 
     private void assertAdminCaller(final long actingAdminId) {

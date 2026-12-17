@@ -13,6 +13,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
@@ -140,6 +141,70 @@ public class AdminServiceImplTest {
         // 2. Act and 3. Assert
         Assertions.assertThrows(AdminPromoterNotAdminException.class,
                 () -> adminService.blockUser(50L, 99L));
+    }
+
+    private static final long GRANTOR_ID = 10L;
+    private static final long ACTING_ADMIN_ID = 20L;
+    private static final long PROMOTED_ADMIN_ID = 30L;
+
+    private static User admin(final long id, final Long grantorId) {
+        return User.builder()
+                .id(id)
+                .email("admin" + id + "@test.com")
+                .forename("Admin")
+                .surname(String.valueOf(id))
+                .userRole(UserRole.ADMIN)
+                .roleAssignedBy(grantorId)
+                .emailValidated(true)
+                .build();
+    }
+
+    /** Hierarchy GRANTOR → ACTING_ADMIN → PROMOTED_ADMIN, with ACTING_ADMIN as the caller. */
+    private void givenAdminHierarchy() {
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.lenient().when(userService.getUserById(GRANTOR_ID)).thenReturn(Optional.of(admin(GRANTOR_ID, null)));
+        Mockito.lenient().when(userService.getUserById(ACTING_ADMIN_ID))
+                .thenReturn(Optional.of(admin(ACTING_ADMIN_ID, GRANTOR_ID)));
+        Mockito.lenient().when(userService.getUserById(PROMOTED_ADMIN_ID))
+                .thenReturn(Optional.of(admin(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID)));
+    }
+
+    @Test
+    public void testBlockUserRejectsBlockingOwnGrantor() {
+        // 1. Arrange
+        givenAdminHierarchy();
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotBlockGrantorException.class,
+                () -> adminService.blockUser(GRANTOR_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testBlockUserAllowsBlockingAnAdminTheCallerPromoted() {
+        // 1. Arrange
+        givenAdminHierarchy();
+
+        // 2. Act and 3. Assert
+        Assertions.assertDoesNotThrow(() -> adminService.blockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testDeleteUserRejectsDeletingOwnGrantor() {
+        // 1. Arrange
+        givenAdminHierarchy();
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotBlockGrantorException.class,
+                () -> adminService.deleteUser(GRANTOR_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testDeleteUserAllowsDeletingAnAdminTheCallerPromoted() {
+        // 1. Arrange
+        givenAdminHierarchy();
+
+        // 2. Act and 3. Assert
+        Assertions.assertDoesNotThrow(() -> adminService.deleteUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
     }
 
     @Test
