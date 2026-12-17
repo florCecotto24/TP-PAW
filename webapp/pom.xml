@@ -266,6 +266,8 @@
       <plugin>
         <artifactId>maven-war-plugin</artifactId>
         <configuration>
+          <!-- Developer-only profile; production reads application-deployed.properties from the WAR. -->
+          <packagingExcludes>WEB-INF/classes/application/application-local.properties</packagingExcludes>
           <webResources>
             <resource>
               <directory>../frontend/dist</directory>
