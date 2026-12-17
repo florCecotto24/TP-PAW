@@ -70,8 +70,8 @@ public final class CarListSupport {
     }
 
     /**
-     * Dispatches {@code GET /cars}: admin catalog ({@code status=all}), owner fleet ({@code ownerId}),
-     * or public browse. Query params alone choose the branch; {@code Accept} only picks the
+     * Dispatches {@code GET /cars}: admin catalog ({@code status} without {@code ownerId}; {@code all}
+     * means every status), owner fleet ({@code ownerId}), or public browse. Query params alone choose the branch; {@code Accept} only picks the
      * representation among the ones the branch offers ({@code car.summary} everywhere,
      * {@code car.private} only in the admin catalog), otherwise {@code 406}.
      */
@@ -100,8 +100,8 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         final PaginationParams paging = paginationSupport.forBrowseCars(page, pageSizeParam);
 
-        if (ownerId == null && isStatusAll(status)) {
-            return listAdminCatalog(paging, request, uriInfo);
+        if (ownerId == null && status != null && !status.isEmpty()) {
+            return listAdminCatalog(paging, toCarStatuses(status), request, uriInfo);
         }
 
         selectRepresentation(request, CAR_SUMMARY);
@@ -151,10 +151,14 @@ public final class CarListSupport {
     }
 
     private Response listAdminCatalog(
-            final PaginationParams paging, final Request request, final UriInfo uriInfo) {
+            final PaginationParams paging,
+            final List<Car.Status> statuses,
+            final Request request,
+            final UriInfo uriInfo) {
         carResourceAccess.requireAdmin();
         final MediaType representation = selectRepresentation(request, CAR_SUMMARY, CAR_PRIVATE);
-        final Page<Car> adminPage = adminService.listCars(paging.getZeroBasedPage(), paging.getPageSize());
+        final Page<Car> adminPage =
+                adminService.listCars(statuses, paging.getZeroBasedPage(), paging.getPageSize());
         if (CAR_PRIVATE.isCompatible(representation)) {
             return pagedCarsFromEntities(adminPage, paging, uriInfo);
         }

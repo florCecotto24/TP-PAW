@@ -80,7 +80,8 @@ public class CarController {
 
     // A14 (audit): documented decision — a single collection whose membership is chosen only by
     // query params, never by the MIME type (see openapi.yaml for the full per-branch breakdown):
-    // status=all without ownerId (admin catalog, admin only) / ownerId (self-or-admin sees every
+    // status without ownerId (admin catalog filtered by status, admin only; status=all means every
+    // status) / ownerId (self-or-admin sees every
     // status, anyone else sees active-only and can't pass status) / neither (public browse,
     // active-only). Accept only picks the representation among the ones each branch offers
     // (car.summary everywhere, car.private only in the admin catalog). Not a @PreAuthorize

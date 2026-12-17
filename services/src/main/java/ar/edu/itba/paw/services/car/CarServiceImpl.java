@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -638,8 +639,9 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Car> findAllCarsPaginated(final int page, final int pageSize) {
-        return carDao.findAllCarsPaginated(page, pageSize);
+    public Page<Car> findAllCarsPaginated(
+            final Collection<Car.Status> statuses, final int page, final int pageSize) {
+        return carDao.findAllCarsPaginated(statuses, page, pageSize);
     }
 
     @Override

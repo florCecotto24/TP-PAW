@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -60,7 +61,8 @@ public interface AdminService {
 
     Page<User> listUsers(int page, int pageSize, Boolean blocked, String role, String query);
 
-    Page<Car> listCars(int page, int pageSize);
+    /** Admin catalog filtered by {@code statuses} (empty means every status). */
+    Page<Car> listCars(Collection<Car.Status> statuses, int page, int pageSize);
 
     Page<ReservationCard> listAllReservations(ReservationSearchCriteria criteria);
 

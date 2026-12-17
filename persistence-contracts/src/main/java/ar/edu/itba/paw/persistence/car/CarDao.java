@@ -60,8 +60,8 @@ public interface CarDao {
      */
     List<Long> findCarIdsByStatusAfter(Car.Status status, Long afterId, int limit);
 
-    /** Admin-only: paginated list of all cars in the catalog. */
-    Page<Car> findAllCarsPaginated(int page, int pageSize);
+    /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
+    Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
     /** All cars whose catalog model id equals {@code modelId}. */
     List<Car> findCarsByModelId(long modelId);

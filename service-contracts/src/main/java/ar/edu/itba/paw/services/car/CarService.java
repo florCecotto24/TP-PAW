@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -283,8 +284,8 @@ public interface CarService {
     // cancellations, sending notification emails).
     // -----------------------------------------------------------------------------------------------------------
 
-    /** Admin-only: paginated list of all cars in the catalog. */
-    Page<Car> findAllCarsPaginated(int page, int pageSize);
+    /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
+    Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
     /** All cars in the catalog linked to the given model id. Admin uses it to enumerate cars affected by a
      *  catalog validation/rejection. */

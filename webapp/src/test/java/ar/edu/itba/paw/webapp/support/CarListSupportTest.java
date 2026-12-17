@@ -86,7 +86,7 @@ class CarListSupportTest {
     @Test
     void testAdminCatalogReturnsPrivateRepresentationWhenAcceptIsPrivate() {
         // 1.Arrange
-        stubAdminCatalogWithOneCar();
+        stubAdminCatalogWithOneCar(List.of());
         Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
                 .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
 
@@ -100,7 +100,7 @@ class CarListSupportTest {
     @Test
     void testAdminCatalogReturnsSummaryRepresentationWhenAcceptIsSummary() {
         // 1.Arrange
-        stubAdminCatalogWithOneCar();
+        stubAdminCatalogWithOneCar(List.of());
         Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
                 .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
 
@@ -109,6 +109,28 @@ class CarListSupportTest {
 
         // 3.Assert
         Assertions.assertEquals(CAR_SUMMARY, response.getMediaType());
+    }
+
+    @Test
+    void testAdminCatalogFiltersByRequestedStatus() {
+        // 1.Arrange
+        stubAdminCatalogWithOneCar(List.of(Car.Status.PAUSED));
+        Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
+                .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
+
+        // 2.Act
+        final Response response = listCars(null, List.of("paused"));
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testStatusFilterWithoutOwnerRequiresAdmin() {
+        // 1.Arrange: no authenticated admin in the security context
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class, () -> listCars(null, List.of("paused")));
     }
 
     @Test
@@ -137,7 +159,7 @@ class CarListSupportTest {
         Assertions.assertThrows(NotAcceptableException.class, () -> listCars(7L, null));
     }
 
-    private void stubAdminCatalogWithOneCar() {
+    private void stubAdminCatalogWithOneCar(final List<Car.Status> statuses) {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         final User owner = User.identities(7L, "owner@test.com", "Owner", "User");
@@ -147,9 +169,9 @@ class CarListSupportTest {
                 .plate("AAA000")
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ACTIVE)
+                .status(statuses.isEmpty() ? Car.Status.ACTIVE : statuses.get(0))
                 .build();
-        Mockito.when(adminService.listCars(0, pageSize)).thenReturn(new Page<>(List.of(car), 0, pageSize, 1L));
+        Mockito.when(adminService.listCars(statuses, 0, pageSize)).thenReturn(new Page<>(List.of(car), 0, pageSize, 1L));
         Mockito.when(uriInfo.getBaseUriBuilder())
                 .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
         Mockito.when(uriInfo.getRequestUri())

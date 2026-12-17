@@ -554,6 +554,62 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
      * {@code status='active'}, {@code created_at}/{@code updated_at} = now (UTC), and the
      * {@code minimum_rental_days} default of 1 from the schema.
      */
+    @Test
+    void testFindAllCarsPaginatedFiltersByStatus() {
+        // 1.Arrange
+        final long pausedCarId = seedAdminCatalogWithOnePausedCar();
+
+        // 2.Act
+        final Page<Car> page = dao.findAllCarsPaginated(List.of(Car.Status.PAUSED), 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(pausedCarId),
+                page.getContent().stream().map(Car::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindAllCarsPaginatedCountsOnlyFilteredStatuses() {
+        // 1.Arrange
+        seedAdminCatalogWithOnePausedCar();
+
+        // 2.Act
+        final Page<Car> page = dao.findAllCarsPaginated(List.of(Car.Status.PAUSED), 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindAllCarsPaginatedWithoutStatusesReturnsEveryCar() {
+        // 1.Arrange
+        seedAdminCatalogWithOnePausedCar();
+        final long totalCars = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM cars", Long.class);
+
+        // 2.Act
+        final Page<Car> page = dao.findAllCarsPaginated(List.of(), 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(totalCars, page.getTotalItems());
+    }
+
+    /** Two active cars and one paused car; returns the paused car's id. */
+    private long seedAdminCatalogWithOnePausedCar() {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Fiat", true);
+        final long fiatBrandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Fiat");
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
+                fiatBrandId, "Cronos", true, "SEDAN");
+        final long cronosModelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = ?", Long.class, "Cronos");
+        insertCar(ownerId, "FIA001", cronosModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(ownerId, "FIA002", cronosModelId, 2022, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long pausedCarId = insertCar(
+                ownerId, "FIA003", cronosModelId, 2023, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", pausedCarId);
+        return pausedCarId;
+    }
+
     private long insertCar(
             final long carOwnerId,
             final String plate,

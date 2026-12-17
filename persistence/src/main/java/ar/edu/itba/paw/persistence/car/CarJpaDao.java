@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -480,21 +481,31 @@ public class CarJpaDao implements CarDao {
 
     @Override
     @SuppressWarnings("unchecked")
-    public Page<Car> findAllCarsPaginated(final int page, final int pageSize) {
+    public Page<Car> findAllCarsPaginated(
+            final Collection<Car.Status> statuses, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
         final int safePageSize = Math.max(1, pageSize);
-        final long total = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM cars")
-                .getSingleResult()).longValue();
-        if (total == 0L) {
-            return new Page<>(List.of(), safePage, safePageSize, 0L);
-        }
-        final List<Number> idRows = em.createNativeQuery(
-                        "SELECT c.id FROM cars c "
+        final boolean filtered = statuses != null && !statuses.isEmpty();
+        final String where = filtered ? "WHERE LOWER(c.status) IN (:statuses) " : "";
+        final Query countQuery = em.createNativeQuery("SELECT COUNT(*) FROM cars c " + where);
+        final Query idQuery = em.createNativeQuery(
+                        "SELECT c.id FROM cars c " + where
                                 + "ORDER BY c.created_at DESC, c.id DESC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("limit", safePageSize)
-                .setParameter("offset", safePage * safePageSize)
-                .getResultList();
+                .setParameter("offset", safePage * safePageSize);
+        if (filtered) {
+            final List<String> statusValues = statuses.stream()
+                    .map(status -> status.name().toLowerCase(Locale.ROOT))
+                    .collect(Collectors.toList());
+            countQuery.setParameter("statuses", statusValues);
+            idQuery.setParameter("statuses", statusValues);
+        }
+        final long total = ((Number) countQuery.getSingleResult()).longValue();
+        if (total == 0L) {
+            return new Page<>(List.of(), safePage, safePageSize, 0L);
+        }
+        final List<Number> idRows = idQuery.getResultList();
         if (idRows.isEmpty()) {
             return new Page<>(List.of(), safePage, safePageSize, total);
         }

@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.user;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -352,8 +353,8 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Car> listCars(final int page, final int pageSize) {
-        return carService.findAllCarsPaginated(page, pageSize);
+    public Page<Car> listCars(final Collection<Car.Status> statuses, final int page, final int pageSize) {
+        return carService.findAllCarsPaginated(statuses, page, pageSize);
     }
 
     @Override

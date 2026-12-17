@@ -629,8 +629,9 @@ paths:
         distintas pantallas del MVC (home cheapest/recent, búsqueda pública,
         "mis autos", listado admin) colapsan acá variando query params +
         autorización. Paginación por header `Link`. Semántica según query
-        (decisión documentada, ver auditoría A14): (1) `status=all`, sin
-        `ownerId` y con autenticación admin → TODO el catálogo; (2) `ownerId` →
+        (decisión documentada, ver auditoría A14): (1) `status` sin `ownerId` y
+        con autenticación admin → catálogo admin filtrado por esos estados
+        (`status=all` → TODO el catálogo); (2) `ownerId` →
         "autos de este usuario": si el llamante es ese
         usuario o admin, ve cualquier estado (o el filtro `status` explícito que
         mande); cualquier otro llamante ve solo `active` y no puede pasar
@@ -753,8 +754,9 @@ paths:
                   enum: [all]
           description: >
             Repetible. Filtro por estado. Solo el dueño (vía ownerId propio) o un admin pueden
-            filtrar por estados no públicos. El valor especial único `all`, sin `ownerId`,
-            selecciona el catálogo completo y requiere admin.
+            filtrar por estado. Sin `ownerId`, cualquier `status` selecciona el catálogo admin
+            filtrado por esos estados y requiere admin; el valor especial único `all` lo trae
+            completo.
         - name: sort
           in: query
           schema: { type: string, enum: [price_asc, price_desc, rating_desc, recent, name] }
@@ -765,7 +767,7 @@ paths:
       responses:
         "403":
           description: >
-            `status=all` sin ser admin, o status explícito en ownerId de otro usuario sin ser admin.
+            `status` sin `ownerId` sin ser admin, o status explícito en ownerId de otro usuario sin ser admin.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
