@@ -74,6 +74,7 @@ public final class JwtTokenService implements TokenService {
                     generateToken(principal, JwtTokenType.REFRESH, properties.refreshTokenDays() * 24 * 60,
                             principal.getAuthorities()));
         }
+        request.setAttribute(TOKENS_ISSUED_ATTRIBUTE, Boolean.TRUE);
         final String userUri = buildUserUri(request, principal.getUserId());
         response.addHeader("Link", String.format("<%s>; rel=\"%s\"", userUri, AUTHENTICATED_USER_REL));
     }

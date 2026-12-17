@@ -1,15 +1,25 @@
 package ar.edu.itba.paw.webapp.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerResponseContext;
+import javax.ws.rs.core.CacheControl;
+import javax.ws.rs.core.EntityTag;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.MultivaluedHashMap;
+import javax.ws.rs.core.MultivaluedMap;
+import javax.ws.rs.core.Request;
+import javax.ws.rs.core.Response;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +32,11 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.security.jwt.TokenService;
+import ar.edu.itba.paw.webapp.support.CacheableBinaryResponses;
+import ar.edu.itba.paw.webapp.support.ConditionalJsonResponses;
 
 @ExtendWith(MockitoExtension.class)
 class ApiCacheHeadersFilterTest {
@@ -35,11 +49,14 @@ class ApiCacheHeadersFilterTest {
     @Mock
     private ContainerResponseContext responseContext;
 
+    private MultivaluedMap<String, Object> headers;
+
     @BeforeEach
     void setUp() {
+        headers = new MultivaluedHashMap<>();
         lenient().when(requestContext.getMethod()).thenReturn("GET");
         lenient().when(responseContext.getMediaType()).thenReturn(MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON));
-        when(responseContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
+        lenient().when(responseContext.getHeaders()).thenAnswer(invocation -> headers);
     }
 
     @AfterEach
@@ -47,107 +64,232 @@ class ApiCacheHeadersFilterTest {
         SecurityContextHolder.clearContext();
     }
 
-    @Test
-    void testAnonymousJsonGetUsesNoStoreAndVaryAccept() {
-        // 1.Arrange
+    private static void authenticateAnonymous() {
         SecurityContextHolder.getContext().setAuthentication(
                 new AnonymousAuthenticationToken(
-                        "anon",
-                        "anonymousUser",
-                        java.util.List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+                        "anon", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+    }
+
+    private static void authenticateUser() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("user@example.com", "secret", "ROLE_USER"));
+    }
+
+    private void sendBearer() {
+        when(requestContext.getHeaderString(HttpHeaders.AUTHORIZATION)).thenReturn("Bearer access-token");
+    }
+
+    private void markTokensIssued() {
+        when(requestContext.getProperty(TokenService.TOKENS_ISSUED_ATTRIBUTE)).thenReturn(Boolean.TRUE);
+    }
+
+    private static Request requestWithoutMatchingEtag() {
+        final Request request = mock(Request.class);
+        when(request.evaluatePreconditions(org.mockito.ArgumentMatchers.any(EntityTag.class))).thenReturn(null);
+        return request;
+    }
+
+    @Test
+    void testAnonymousJsonGetUsesNoStoreAndVariesOnAcceptAndAuthorization() {
+        // 1.Arrange
+        authenticateAnonymous();
 
         // 2.Act
         filter.filter(requestContext, responseContext);
 
         // 3.Assert
-        assertEquals("no-store", responseContext.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
-        assertEquals("Accept", responseContext.getHeaders().getFirst(HttpHeaders.VARY));
+        assertEquals("no-store", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
     }
 
     @Test
     void testAuthenticatedJsonGetUsesPrivateNoCache() {
         // 1.Arrange
-        SecurityContextHolder.getContext().setAuthentication(
-                new TestingAuthenticationToken("user@example.com", "secret", "ROLE_USER"));
+        authenticateUser();
 
         // 2.Act
         filter.filter(requestContext, responseContext);
 
         // 3.Assert
-        assertEquals("private, no-cache", responseContext.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
-        assertEquals("Accept", responseContext.getHeaders().getFirst(HttpHeaders.VARY));
+        assertEquals("private, no-cache", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
     }
 
     @Test
-    void testSkipsWhenCacheControlAlreadySet() {
+    void testAuthorizationHeaderAloneMakesJsonGetPrivate() {
+        // 1.Arrange — a Bearer the filter chain did not accept still makes the response caller-specific
+        authenticateAnonymous();
+        sendBearer();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-cache", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+    }
+
+    @Test
+    void testConditionalJsonForAuthenticatedCallerBecomesPrivate() {
+        // 1.Arrange — GET /cars/{id} sets its own policy and ETag
+        authenticateUser();
+        sendBearer();
+        final Response response = ConditionalJsonResponses.okOrNotModified(
+                requestWithoutMatchingEtag(), "car-7-private-1", VndMediaType.CAR_PRIVATE_V1_JSON, () -> "{}");
+        headers = response.getMetadata();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        final CacheControl cacheControl = (CacheControl) headers.getFirst(HttpHeaders.CACHE_CONTROL);
+        assertTrue(cacheControl.isPrivate());
+        assertTrue(cacheControl.isNoCache());
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
+    void testConditionalJsonForAnonymousCallerStaysSharedButVariesOnAuthorization() {
         // 1.Arrange
-        final MultivaluedHashMap<String, Object> headers = new MultivaluedHashMap<>();
+        authenticateAnonymous();
+        final Response response = ConditionalJsonResponses.okOrNotModified(
+                requestWithoutMatchingEtag(), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
+        headers = response.getMetadata();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        final CacheControl cacheControl = (CacheControl) headers.getFirst(HttpHeaders.CACHE_CONTROL);
+        assertFalse(cacheControl.isPrivate());
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
+    void testBinaryForAuthenticatedCallerBecomesPrivate() {
+        // 1.Arrange — car pictures and profile pictures share CacheableBinaryResponses.of
+        authenticateUser();
+        sendBearer();
+        final BinaryContent content = new BinaryContent(new byte[] {1, 2, 3}, "image/png", "car.png");
+        headers = CacheableBinaryResponses.of(requestWithoutMatchingEtag(), content).getMetadata();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertTrue(((CacheControl) headers.getFirst(HttpHeaders.CACHE_CONTROL)).isPrivate());
+        assertEquals("Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
+    void testStringPolicyForAuthenticatedCallerGetsPrivatePrepended() {
+        // 1.Arrange
+        authenticateUser();
         headers.putSingle(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate");
-        when(responseContext.getHeaders()).thenReturn(headers);
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-cache, must-revalidate", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
+    void testStringPolicyForAnonymousCallerIsKept() {
+        // 1.Arrange
+        authenticateAnonymous();
+        headers.putSingle(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate");
 
         // 2.Act
         filter.filter(requestContext, responseContext);
 
         // 3.Assert
         assertEquals("no-cache, must-revalidate", headers.getFirst(HttpHeaders.CACHE_CONTROL));
-        assertNull(headers.getFirst(HttpHeaders.VARY));
+        assertEquals("Authorization", headers.getFirst(HttpHeaders.VARY));
     }
 
     @Test
-    void testSkipsWhenEtagAlreadySet() {
+    void testIssuedTokensForceNoStoreOverTheResourcePolicy() {
+        // 1.Arrange — Bearer <refresh> on GET /cars/{id}: the 200 carries a new token pair
+        authenticateUser();
+        markTokensIssued();
+        final Response response = ConditionalJsonResponses.okOrNotModified(
+                requestWithoutMatchingEtag(), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
+        headers = response.getMetadata();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-store", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
+    void testIssuedTokensForceNoStoreOnDefaultJsonGet() {
+        // 1.Arrange — Basic login against GET /api/
+        authenticateUser();
+        markTokensIssued();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-store", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+    }
+
+    @Test
+    void testIssuedTokensForceNoStoreOnNonGet() {
         // 1.Arrange
-        final MultivaluedHashMap<String, Object> headers = new MultivaluedHashMap<>();
-        headers.putSingle(HttpHeaders.ETAG, "\"abc\"");
-        when(responseContext.getHeaders()).thenReturn(headers);
+        when(requestContext.getMethod()).thenReturn("POST");
+        authenticateUser();
+        markTokensIssued();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-store", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+    }
+
+    @Test
+    void testNonGetWithoutPolicyIsLeftToSpringSecurityDefaults() {
+        // 1.Arrange
+        when(requestContext.getMethod()).thenReturn("POST");
+        authenticateUser();
 
         // 2.Act
         filter.filter(requestContext, responseContext);
 
         // 3.Assert
         assertNull(headers.getFirst(HttpHeaders.CACHE_CONTROL));
-        assertNull(headers.getFirst(HttpHeaders.VARY));
+        assertEquals("Authorization", headers.getFirst(HttpHeaders.VARY));
     }
 
     @Test
-    void testSkipsNonGetRequests() {
-        // 1.Arrange
-        when(requestContext.getMethod()).thenReturn("POST");
-
-        // 2.Act
-        filter.filter(requestContext, responseContext);
-
-        // 3.Assert
-        assertNull(responseContext.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
-    }
-
-    @Test
-    void testSkipsNonJsonResponses() {
+    void testNonJsonGetWithoutPolicyGetsNoDefault() {
         // 1.Arrange
         when(responseContext.getMediaType()).thenReturn(MediaType.APPLICATION_OCTET_STREAM_TYPE);
+        authenticateAnonymous();
 
         // 2.Act
         filter.filter(requestContext, responseContext);
 
         // 3.Assert
-        assertNull(responseContext.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
+        assertNull(headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Authorization", headers.getFirst(HttpHeaders.VARY));
     }
 
     @Test
-    void testAppendsAcceptToExistingVary() {
-        // 1.Arrange
-        final MultivaluedHashMap<String, Object> headers = new MultivaluedHashMap<>();
-        headers.putSingle(HttpHeaders.VARY, "Authorization");
-        when(responseContext.getHeaders()).thenReturn(headers);
-        SecurityContextHolder.getContext().setAuthentication(
-                new AnonymousAuthenticationToken(
-                        "anon",
-                        "anonymousUser",
-                        java.util.List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+    void testAppendsToExistingVaryWithoutDuplicatesOrPrefixMatches() {
+        // 1.Arrange — "Accept-Language" must not count as "Accept"
+        authenticateAnonymous();
+        headers.putSingle(HttpHeaders.VARY, "Accept-Language, authorization");
 
         // 2.Act
         filter.filter(requestContext, responseContext);
 
         // 3.Assert
-        assertEquals("Authorization, Accept", headers.getFirst(HttpHeaders.VARY));
+        assertEquals("Accept-Language, authorization, Accept", headers.getFirst(HttpHeaders.VARY));
     }
 }

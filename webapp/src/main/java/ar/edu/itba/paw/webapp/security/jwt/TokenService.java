@@ -10,6 +10,13 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  */
 public interface TokenService {
 
+    /**
+     * Request attribute set when a response carries freshly issued JWTs, so
+     * {@link ar.edu.itba.paw.webapp.config.ApiCacheHeadersFilter} can mark it {@code no-store}
+     * (Jersey exposes servlet request attributes as request-context properties).
+     */
+    String TOKENS_ISSUED_ATTRIBUTE = TokenService.class.getName() + ".TOKENS_ISSUED";
+
     void attachTokenHeaders(HttpServletResponse response, RydenUserDetails principal, HttpServletRequest request);
 
     /**

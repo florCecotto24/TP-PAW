@@ -117,6 +117,36 @@ class JwtTokenServiceTest {
     }
 
     @Test
+    void testFlagsRequestWhenTokensAreIssued() {
+        // 1.Arrange
+        final JwtTokenService jwt = service(SECRET, 15, 30);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContextPath("/webapp");
+        request.setRequestURI("/webapp/api/");
+
+        // 2.Act
+        jwt.attachTokenHeaders(new MockHttpServletResponse(), principal(), request);
+
+        // 3.Assert
+        assertEquals(Boolean.TRUE, request.getAttribute(TokenService.TOKENS_ISSUED_ATTRIBUTE));
+    }
+
+    @Test
+    void testDoesNotFlagRequestForAuthenticatedUserLinkOnly() {
+        // 1.Arrange
+        final JwtTokenService jwt = service(SECRET, 15, 30);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContextPath("/webapp");
+        request.setRequestURI("/webapp/api/");
+
+        // 2.Act
+        jwt.attachAuthenticatedUserLink(new MockHttpServletResponse(), principal(true), request);
+
+        // 3.Assert
+        assertNull(request.getAttribute(TokenService.TOKENS_ISSUED_ATTRIBUTE));
+    }
+
+    @Test
     void testRejectsGarbageToken() {
         // 2.Act / 3.Assert
         assertNull(service(SECRET, 15, 30).parseToken("not-a-jwt"));
