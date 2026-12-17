@@ -22,13 +22,12 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
-import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
 import ar.edu.itba.paw.webapp.support.BrandCatalogSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 
 /**
- * Catalog brands ({@code /brands}, {@code /brands/{id}}, {@code /brands/{id}/models}).
+ * Catalog brands ({@code /brands}, {@code /brands/{id}}). A brand's models are {@code GET /models?brand=<URN>}.
  * HTTP routing only; catalog ACL / DTO binding lives in {@link BrandCatalogSupport}.
  */
 @Path("/brands")
@@ -93,27 +92,5 @@ public class BrandController {
     @PreAuthorize("@userResourceAccess.isAdmin()")
     public Response rejectBrand(@PathParam("id") final long id) {
         return brandCatalogSupport.rejectBrand(id);
-    }
-
-    // Same query-param ACL split as listBrands: validated models are public; validated=false is
-    // admin-only and cannot be expressed as a fixed @PreAuthorize on the path alone.
-    @GET
-    @Path("/{id}/models")
-    @Produces(VndMediaType.MODEL_V1_JSON)
-    public Response listModelsForBrand(
-            @PathParam("id") final long id,
-            @QueryParam("validated") final Boolean validated) {
-        return brandCatalogSupport.listModelsForBrand(id, validated, uriInfo);
-    }
-
-    @POST
-    @Path("/{id}/models")
-    @Consumes(VndMediaType.MODEL_V1_JSON)
-    @Produces(VndMediaType.MODEL_V1_JSON)
-    @PreAuthorize("isAuthenticated()")
-    public Response createModelForBrand(
-            @PathParam("id") final long id,
-            @Valid final ModelCreateForm form) {
-        return brandCatalogSupport.createModelForBrand(id, form, uriInfo);
     }
 }

@@ -481,16 +481,16 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testNestedModelEndpointsDocumented() {
+    void testCanonicalModelEndpointsDocumented() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
         final Set<String> getModel = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/brands/{id}/models/{modelId}", "get");
+                openapiYaml, "/models/{modelId}", "get");
         final Set<String> getInsight = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/brands/{id}/models/{modelId}/price-insight", "get");
+                openapiYaml, "/models/{modelId}/price-insight", "get");
         final Set<String> patchModel = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/brands/{id}/models/{modelId}", "patch");
+                openapiYaml, "/models/{modelId}", "patch");
 
         // 3.Assert
         assertTrue(getModel.contains("200"));
@@ -509,7 +509,7 @@ class OpenApiContractTest {
         final Set<String> counterparty = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/reservations/{id}/counterparty", "get");
         final Set<String> priceInsight = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/brands/{id}/models/{modelId}/price-insight", "get");
+                openapiYaml, "/models/{modelId}/price-insight", "get");
 
         // 3.Assert
         assertTrue(bookable.contains("200"));

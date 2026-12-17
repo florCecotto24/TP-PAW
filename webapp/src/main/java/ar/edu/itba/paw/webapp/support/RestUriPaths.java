@@ -19,6 +19,10 @@ public final class RestUriPaths {
         return parseIdAfterSegment(normalizePath(carUri), "cars");
     }
 
+    public static long parseBrandId(final String brandUri) {
+        return parseIdAfterSegment(normalizePath(brandUri), "brands");
+    }
+
     public static long parseUserId(final String userUri) {
         return parseIdAfterSegment(normalizePath(userUri), "users");
     }

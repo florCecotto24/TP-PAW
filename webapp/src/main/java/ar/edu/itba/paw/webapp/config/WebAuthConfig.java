@@ -180,6 +180,7 @@ public class WebAuthConfig {
                                 ant(HttpMethod.GET, "/api/brands"),
                                 ant(HttpMethod.GET, "/api/brands/**"),
                                 ant(HttpMethod.GET, "/api/models"),
+                                ant(HttpMethod.GET, "/api/models/**"),
                                 ant(HttpMethod.GET, "/api/neighborhoods"),
                                 ant(HttpMethod.GET, "/api/neighborhoods/**"),
                                 ant(HttpMethod.GET, "/api/users/*"),

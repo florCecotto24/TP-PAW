@@ -6,8 +6,11 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize.Kind;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarType;
 
-/** Body for {@code POST /brands/{id}/models} ({@code openapi.yaml} {@code ModelCreateDto}). */
+/** Body for {@code POST /models} ({@code openapi.yaml} {@code ModelCreateDto}): the brand comes as a URN. */
 public final class ModelCreateForm {
+
+    @NotBlank(message = "{validation.brand.notBlank}")
+    private String brand;
 
     @NotBlank(message = "{validation.model.notBlank}")
     @CarValidationSize(kind = Kind.MODEL, messageKey = "validation.model.size")
@@ -16,6 +19,14 @@ public final class ModelCreateForm {
     @NotBlank(message = "{validation.type.notNull}")
     @ValidCarType
     private String type = "";
+
+    public String getBrand() {
+        return brand;
+    }
+
+    public void setBrand(final String brand) {
+        this.brand = brand;
+    }
 
     public String getName() {
         return name;

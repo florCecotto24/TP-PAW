@@ -21,7 +21,6 @@ public final class PriceMarketInsightDto {
 
     public static PriceMarketInsightDto from(
             final CarPriceMarketInsight insight,
-            final long brandId,
             final long modelId,
             final UriInfo uriInfo) {
         final PriceMarketInsightDto dto = new PriceMarketInsightDto();
@@ -30,7 +29,7 @@ public final class PriceMarketInsightDto {
         dto.averagePrice = insight.getAveragePrice();
         dto.sampleCount = insight.getSampleCount();
         dto.links = LinksDto.ofSelf(
-                RestUriUtils.modelPriceInsightUri(uriInfo, brandId, modelId).toString());
+                RestUriUtils.modelPriceInsightUri(uriInfo, modelId).toString());
         return dto;
     }
 

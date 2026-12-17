@@ -110,11 +110,9 @@ export function createModel(
   name: string,
   type: string,
 ): Promise<ApiResponse<ModelDto>> {
-  return sessionClient.request<ModelDto>(brand.links.models, {
-    method: 'POST',
+  return sessionClient.post<ModelDto>(getCollectionPath('models'), { brand: brand.links.self, name, type }, {
     accept: MediaTypes.model,
     contentType: MediaTypes.model,
-    body: { name, type },
   });
 }
 

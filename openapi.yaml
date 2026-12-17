@@ -1740,21 +1740,39 @@ paths:
         "204": { description: Eliminada. }
         "403": { $ref: "#/components/responses/Forbidden" }
 
-  /brands/{id}/models:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
+  /models:
     get:
       tags: [catalog]
-      summary: Modelos de una marca
+      summary: Modelos del catálogo (colección única)
+      description: >
+        Única colección de modelos; cada uno tiene una sola URN canónica,
+        `/models/{modelId}`. Los modelos de una marca son el filtro
+        `brand=<URN de la marca>` (URI completa en `brand.links.models`), no una
+        segunda colección bajo la marca. Sin `brand`, devuelve todos los
+        modelos validados. `validated=false` (solo admin) devuelve los
+        pendientes: con `brand`, todos los de esa marca; sin `brand`, la cola de
+        moderación de todas las marcas, paginada con `page` / `pageSize`,
+        headers `Link` + `X-Total-Count`.
+
+        **Representación embebida (patrón B):** catálogo de referencia; cada
+        `ModelDto` incluye `links.self`.
       parameters:
+        - name: brand
+          in: query
+          schema: { type: string, format: uri }
+          description: URN canónica de una marca (`GET /brands/{id}`).
         - name: validated
           in: query
           schema: { type: boolean }
+          description: Omitido o true = modelos validados (público). false = pendientes (admin).
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
       security: []
       responses:
         "200":
           description: Modelos.
           headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
             application/vnd.paw.model.v1+json:
@@ -1762,10 +1780,14 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
         "204": { description: Colección vacía. }
+        "400": { description: "`brand` no es una URN de marca válida." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [catalog]
-      summary: Crear modelo bajo una marca
+      summary: Crear modelo (pendiente de aprobación)
+      description: La marca se referencia por su URN en `brand` (body), nunca por un id suelto.
       requestBody:
         required: true
         content:
@@ -1788,16 +1810,15 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
 
-  /brands/{id}/models/{modelId}:
+  /models/{modelId}:
     parameters:
-      - $ref: "#/components/parameters/idPath"
       - name: modelId
         in: path
         required: true
         schema: { type: integer, format: int64 }
     get:
       tags: [catalog]
-      summary: Detalle de modelo (canónico bajo su marca)
+      summary: Detalle de modelo (URN canónica)
       security: []
       responses:
         "200":
@@ -1832,22 +1853,20 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /brands/{id}/models/{modelId}/price-insight:
+  /models/{modelId}/price-insight:
     parameters:
-      - $ref: "#/components/parameters/idPath"
       - name: modelId
         in: path
         required: true
         schema: { type: integer, format: int64 }
     get:
       tags: [catalog]
-      summary: Estadísticas de precio comparables para el modelo (canónico)
+      summary: Estadísticas de precio comparables para el modelo
       description: >
         Sin `excludeCarId`, 204 (no hay auto de referencia a excluir). Con
         `excludeCarId`, agrega min/max/promedio de `dayPrice` entre los autos
-        elegibles del mismo par marca/modelo (catálogo validado, dueño no
-        bloqueado, con disponibilidad activa), excluyendo ese auto; 204 si no
-        hay comparables.
+        elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
+        disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
       parameters:
         - name: excludeCarId
           in: query
@@ -1861,51 +1880,6 @@ paths:
               schema: { $ref: "#/components/schemas/PriceMarketInsightDto" }
         "204": { description: Sin auto de referencia o sin comparables. }
         "404": { $ref: "#/components/responses/NotFound" }
-
-  /models:
-    get:
-      tags: [catalog]
-      summary: Listar modelos pendientes (admin)
-      description: >
-        Listado admin de modelos pendientes de aprobación. Sólo soporta la proyección
-        pendiente (validated=false u omitido): incluye modelos pendientes de marcas ya
-        validadas (que de otro modo quedarían invisibles para el admin).
-        Paginado con `page` / `pageSize`, headers `Link` + `X-Total-Count`.
-        `validated=true` → 400.
-
-        **Representación embebida (patrón B):** catálogo admin; cada `ModelDto`
-        incluye `links.self`.
-      parameters:
-        - name: validated
-          in: query
-          required: false
-          schema: { type: boolean, enum: [false] }
-          description: Omitido o false = cola pendiente. true → 400.
-        - $ref: "#/components/parameters/page"
-        - $ref: "#/components/parameters/pageSize"
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: Modelos pendientes.
-          headers:
-            Link: { $ref: "#/components/headers/Link-Pagination" }
-            X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
-          content:
-            application/vnd.paw.model.v1+json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/ModelDto" }
-        "204": { description: No hay modelos pendientes. }
-        "400":
-          description: >
-            validated=true no soportado (los modelos validados se navegan vía su
-            marca, no hay colección plana de validados).
-          content:
-            application/vnd.paw.error.v1+json:
-              schema: { $ref: "#/components/schemas/ErrorDto" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
 
   #############################################################################
   # LOCATIONS
@@ -2480,7 +2454,7 @@ components:
           type: string
           format: uri
           description: >
-            URN anidada del modelo existente (`/brands/{brandId}/models/{modelId}` desde `links.self`).
+            URN canónica del modelo existente (`/models/{modelId}`, su `links.self`).
             Alternativa a brand/model name en el body de creación.
 
     CarPatchDto:
@@ -2750,8 +2724,12 @@ components:
 
     ModelCreateDto:
       type: object
-      required: [name, type]
+      required: [brand, name, type]
       properties:
+        brand:
+          type: string
+          format: uri
+          description: URN canónica de la marca (`GET /brands/{id}`).
         name: { type: string }
         type: { $ref: "#/components/schemas/CarType" }
 

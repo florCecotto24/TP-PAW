@@ -129,23 +129,22 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder().path("brands").path(String.valueOf(brandId)).build();
     }
 
+    /** {@code GET /models?brand=<brand URN>}: the brand's models, as a filter on the one models collection. */
     public static URI brandModelsUri(final UriInfo uriInfo, final long brandId) {
         return uriInfo.getBaseUriBuilder()
-                .path("brands").path(String.valueOf(brandId))
                 .path("models")
+                .queryParam("brand", brandUri(uriInfo, brandId).toString())
                 .build();
     }
 
-    public static URI modelUri(final UriInfo uriInfo, final long brandId, final long modelId) {
+    public static URI modelUri(final UriInfo uriInfo, final long modelId) {
         return uriInfo.getBaseUriBuilder()
-                .path("brands").path(String.valueOf(brandId))
                 .path("models").path(String.valueOf(modelId))
                 .build();
     }
 
-    public static URI modelPriceInsightUri(final UriInfo uriInfo, final long brandId, final long modelId) {
+    public static URI modelPriceInsightUri(final UriInfo uriInfo, final long modelId) {
         return uriInfo.getBaseUriBuilder()
-                .path("brands").path(String.valueOf(brandId))
                 .path("models").path(String.valueOf(modelId))
                 .path("price-insight")
                 .build();

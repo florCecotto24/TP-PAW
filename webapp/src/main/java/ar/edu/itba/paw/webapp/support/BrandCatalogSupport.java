@@ -13,38 +13,29 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
-import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.car.CarBrandService;
-import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.BrandDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
-import ar.edu.itba.paw.webapp.dto.rest.ModelDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
-import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
-import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
- * HTTP orchestration for brand catalog collections and nested models under {@code /brands}.
+ * HTTP orchestration for the brand catalog ({@code /brands}). Models live in {@code /models}.
  */
 @Component
 public final class BrandCatalogSupport {
 
     private final CarBrandService carBrandService;
-    private final CarModelService carModelService;
     private final AdminService adminService;
 
     public BrandCatalogSupport(
             final CarBrandService carBrandService,
-            final CarModelService carModelService,
             final AdminService adminService) {
         this.carBrandService = carBrandService;
-        this.carModelService = carModelService;
         this.adminService = adminService;
     }
 
@@ -101,43 +92,6 @@ public final class BrandCatalogSupport {
         }
         adminService.rejectCarBrand(id);
         return Response.noContent().build();
-    }
-
-    public Response listModelsForBrand(
-            final long brandId,
-            final Boolean validated,
-            final UriInfo uriInfo) {
-        carBrandService.findById(brandId)
-                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
-        final List<CarModel> models;
-        if (validated == null || Boolean.TRUE.equals(validated)) {
-            models = carModelService.findValidatedByBrandIdOrdered(brandId);
-        } else {
-            requireAdmin();
-            models = carModelService.findByBrandIdOrdered(brandId);
-        }
-        final List<ModelDto> dtos = models.stream()
-                .map(model -> ModelDto.from(model, uriInfo))
-                .collect(Collectors.toList());
-        if (dtos.isEmpty()) {
-            return Response.noContent().build();
-        }
-        return Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
-                .header("X-Total-Count", dtos.size())
-                .build();
-    }
-
-    public Response createModelForBrand(
-            final long brandId,
-            final ModelCreateForm form,
-            final UriInfo uriInfo) {
-        carBrandService.findById(brandId)
-                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
-        final Car.Type type = CarRestEnums.parseType(form.getType());
-        final CarModel model = carModelService.createUnvalidated(brandId, form.getName(), type)
-                .orElseThrow(() -> new IllegalStateException("Model name and type required"));
-        final URI location = RestUriUtils.modelUri(uriInfo, brandId, model.getId());
-        return Response.created(location).entity(ModelDto.from(model, uriInfo)).build();
     }
 
     /**

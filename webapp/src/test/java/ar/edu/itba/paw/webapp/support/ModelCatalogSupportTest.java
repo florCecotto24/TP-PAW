@@ -5,6 +5,10 @@ import java.util.Optional;
 
 import javax.ws.rs.core.Response;
 
+import javax.ws.rs.BadRequestException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
@@ -51,7 +54,7 @@ class ModelCatalogSupportTest {
         final long brandId = 1L;
         final long modelId = 10L;
         final long excludeCarId = 55L;
-        stubModelUnderBrand(brandId, modelId);
+        stubModel(modelId);
         final Car car = Mockito.mock(Car.class);
         final CarModel otherModel = Mockito.mock(CarModel.class);
         Mockito.when(otherModel.getId()).thenReturn(99L);
@@ -60,7 +63,7 @@ class ModelCatalogSupportTest {
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(CarNotFoundException.class,
-                () -> support.priceInsightResponse(brandId, modelId, excludeCarId, null));
+                () -> support.priceInsightResponse(modelId, excludeCarId, null));
     }
 
     @Test
@@ -68,10 +71,10 @@ class ModelCatalogSupportTest {
         // 1.Arrange
         final long brandId = 1L;
         final long modelId = 10L;
-        stubModelUnderBrand(brandId, modelId);
+        stubModel(modelId);
 
         // 2.Act
-        final Response response = support.priceInsightResponse(brandId, modelId, null, null);
+        final Response response = support.priceInsightResponse(modelId, null, null);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
@@ -82,19 +85,46 @@ class ModelCatalogSupportTest {
         // 1.Arrange
         final long brandId = 1L;
         final long modelId = 10L;
-        stubModelUnderBrand(brandId, modelId);
+        stubModel(modelId);
 
         // 2.Act
-        final Response response = support.rejectModelForBrand(brandId, modelId);
+        final Response response = support.rejectModelById(modelId);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
     }
 
-    private void stubModelUnderBrand(final long brandId, final long modelId) {
-        Mockito.when(carBrandService.findById(brandId)).thenReturn(Optional.of(Mockito.mock(CarBrand.class)));
-        final CarModel model = Mockito.mock(CarModel.class);
-        Mockito.when(model.getBrandId()).thenReturn(brandId);
-        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
+    private void stubModel(final long modelId) {
+        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
+    }
+
+    @Test
+    void testListPendingModelsRequiresAdmin() {
+        // 1.Arrange: no authenticated admin in the security context
+        SecurityContextHolder.clearContext();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class, () -> support.listModels(
+                null, false, PaginationParams.resolve(1, null, 10, 10), null));
+    }
+
+    @Test
+    void testListModelsRejectsAUrnThatIsNotABrand() {
+        // 1.Arrange: a car URN where a brand URN is expected
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(BadRequestException.class, () -> support.listModels(
+                "http://localhost/paw-2026a-08/api/cars/3", null, PaginationParams.resolve(1, null, 10, 10), null));
+    }
+
+    @Test
+    void testCreateModelRequiresTheBrandUrn() {
+        // 1.Arrange
+        final ModelCreateForm form = new ModelCreateForm();
+        form.setName("Cronos");
+        form.setType("sedan");
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(BadRequestException.class, () -> support.createModel(form, null));
     }
 }

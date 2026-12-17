@@ -82,14 +82,14 @@ public final class CarLinks {
             links = links
                     .withRelated(
                             "model",
-                            modelId != null && brandId != null
-                                    ? RestUriUtils.modelUri(uriInfo, brandId, modelId).toString()
+                            modelId != null
+                                    ? RestUriUtils.modelUri(uriInfo, modelId).toString()
                                     : null)
                     .withRelated("brand", brandId != null ? RestUriUtils.brandUri(uriInfo, brandId).toString() : null)
                     .withRelated(
                             "price-insight",
-                            modelId != null && brandId != null
-                                    ? RestUriUtils.modelPriceInsightUri(uriInfo, brandId, modelId).toString()
+                            modelId != null
+                                    ? RestUriUtils.modelPriceInsightUri(uriInfo, modelId).toString()
                                     : null)
                     .withRelated("pictures", RestUriUtils.carPicturesUri(uriInfo, carId).toString())
                     .withRelated("availabilities", RestUriUtils.carAvailabilitiesUri(uriInfo, carId).toString())
