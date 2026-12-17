@@ -24,9 +24,8 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
-import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * Query parsing / Accept negotiation for reservation collections and item teasers.
@@ -125,12 +124,12 @@ public final class ReservationListSupport {
         if (page.getTotalItems() == 0L) {
             return Response.noContent().build();
         }
-        final List<LinksDto> links = page.getContent().stream()
-                .map(card -> LinksDto.ofSelf(
-                        RestUriUtils.reservationUri(uriInfo, card.getReservationId()).toString()))
+        final List<ReservationSummaryDto> summaries = page.getContent().stream()
+                .map(card -> ReservationSummaryDto.fromCard(card, uriInfo))
                 .collect(Collectors.toList());
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<LinksDto>>(links) {})
-                .type(VndMediaType.RESERVATION_LINKS_V1_JSON)
+        final Response.ResponseBuilder builder =
+                Response.ok(new GenericEntity<List<ReservationSummaryDto>>(summaries) {})
+                .type(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
                 .header("X-Total-Count", page.getTotalItems());
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
         return builder.build();

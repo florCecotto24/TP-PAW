@@ -1320,15 +1320,17 @@ paths:
           schema: { type: string, enum: [recent, start_date, price_asc, price_desc] }
       responses:
         "200":
-          description: Links a reservas.
+          description: >
+            Resúmenes de reservas con contenido; cada uno trae `links.self` a su
+            URN canónica `/reservations/{id}`.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.reservation.links.v1+json:
+            application/vnd.paw.reservation.summary.v1+json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Links" }
+                items: { $ref: "#/components/schemas/ReservationSummaryDto" }
         "204": { description: Sin reservas. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":

@@ -27,10 +27,9 @@ export default function AdminReservationsPage() {
   );
   const list = usePagedList<ReservationSummaryDto>(
     guardLoading || !isAdmin ? '' : collectionQueryPath('reservations'),
-    MediaTypes.reservationLinks,
+    MediaTypes.reservationSummary,
     pageIndex + 1,
     [],
-    MediaTypes.reservationSummary,
   );
 
   const displayError = list.error ? errorMessage(list.error) : null;

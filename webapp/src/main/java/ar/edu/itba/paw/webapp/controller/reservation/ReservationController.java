@@ -74,7 +74,7 @@ public class ReservationController {
     // params the caller sent — a single method-level precondition can't express that three-way
     // routing, so it stays imperative, delegated to ReservationResourceAccess via list support.
     @GET
-    @Produces(VndMediaType.RESERVATION_LINKS_V1_JSON)
+    @Produces(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
     public Response listReservations(
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,

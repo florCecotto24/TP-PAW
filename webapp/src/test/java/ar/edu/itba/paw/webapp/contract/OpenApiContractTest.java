@@ -319,7 +319,6 @@ class OpenApiContractTest {
                 VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
                 VndMediaType.NEIGHBORHOOD_V1_JSON,
                 VndMediaType.RESERVATION_SUMMARY_V1_JSON,
-                VndMediaType.RESERVATION_LINKS_V1_JSON,
                 VndMediaType.RESERVATION_V1_JSON,
                 VndMediaType.COUNTERPARTY_CONTACT_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,

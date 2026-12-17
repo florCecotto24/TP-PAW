@@ -22,6 +22,7 @@ type PostCall = {
 };
 
 const linkPageCalls: LinkPageCall[] = [];
+const followCalls: { path: string; opts: { accept?: string; query?: Record<string, unknown> } }[] = [];
 const collectionPathCalls: string[] = [];
 const postCalls: PostCall[] = [];
 
@@ -51,6 +52,18 @@ vi.mock('../../api/apiDiscovery', () => ({
 describe('reservations api hypermedia', () => {
   beforeEach(() => {
     linkPageCalls.length = 0;
+    followCalls.length = 0;
+    vi.mocked(sessionClient.follow).mockReset();
+    vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
+      followCalls.push({ path: String(path), opts: (opts ?? {}) as (typeof followCalls)[number]['opts'] });
+      return {
+        data: undefined,
+        status: 204,
+        page: { total: 0 },
+        location: null,
+        headers: new Headers(),
+      };
+    });
     collectionPathCalls.length = 0;
     postCalls.length = 0;
     vi.mocked(sessionClient.post).mockReset();
@@ -101,18 +114,36 @@ describe('reservations api hypermedia', () => {
     );
     // 3.Assert — follow user link, never invent global /reservations
     expect(collectionPathCalls).toEqual([]);
-    expect(linkPageCalls).toHaveLength(1);
-    expect(linkPageCalls[0].path).toBe(userLink);
-    expect(linkPageCalls[0].opts.collectionAccept).toBe(MediaTypes.reservationLinks);
-    expect(linkPageCalls[0].opts.itemAccept).toBe(MediaTypes.reservationSummary);
-    expect(linkPageCalls[0].opts.query).toMatchObject({
+    expect(followCalls).toHaveLength(1);
+    expect(followCalls[0].path).toBe(userLink);
+    expect(followCalls[0].opts.query).toMatchObject({
       carId: 7,
       status: ['accepted'],
       page: 1,
       pageSize: 10,
     });
-    expect(linkPageCalls[0].opts.query?.riderId).toBeUndefined();
-    expect(linkPageCalls[0].opts.query?.ownerId).toBeUndefined();
+    expect(followCalls[0].opts.query?.riderId).toBeUndefined();
+    expect(followCalls[0].opts.query?.ownerId).toBeUndefined();
+  });
+
+  it('testListReservationsRequestsSummariesInOneCall', async () => {
+    // 1.Arrange
+    const userLink = '/users/5/reservations';
+    // 2.Act
+    await listReservations({ page: 1 }, userLink);
+    // 3.Assert — the collection already carries content: no per-item follow
+    expect(followCalls).toHaveLength(1);
+    expect(followCalls[0].opts.accept).toBe(MediaTypes.reservationSummary);
+    expect(linkPageCalls).toEqual([]);
+  });
+
+  it('testListReservationsReturnsEmptyListOnNoContent', async () => {
+    // 1.Arrange
+    const userLink = '/users/5/reservations';
+    // 2.Act
+    const res = await listReservations({ page: 1 }, userLink);
+    // 3.Assert
+    expect(res.data).toEqual([]);
   });
 
   it('testPostReviewPostsToDiscoveredReviewsCollection', async () => {

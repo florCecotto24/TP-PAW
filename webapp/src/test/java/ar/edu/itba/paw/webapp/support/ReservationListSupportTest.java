@@ -1,0 +1,116 @@
+package ar.edu.itba.paw.webapp.support;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriBuilder;
+import javax.ws.rs.core.UriInfo;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.user.AdminService;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
+
+@ExtendWith(MockitoExtension.class)
+class ReservationListSupportTest {
+
+    private static final long RESERVATION_ID = 42L;
+
+    @Mock
+    private ReservationService reservationService;
+    @Mock
+    private AdminService adminService;
+    @Mock
+    private UriInfo uriInfo;
+
+    private ReservationListSupport support;
+
+    @BeforeEach
+    void setUp() {
+        support = new ReservationListSupport(
+                reservationService, adminService, new ReservationResourceAccess(reservationService));
+    }
+
+    @Test
+    void testPagedReservationsReturnsSummaryRepresentation() {
+        // 1.Arrange
+        stubUriInfo();
+
+        // 2.Act
+        final Response response = support.pagedReservations(onePage(), paging(), uriInfo);
+
+        // 3.Assert
+        Assertions.assertEquals(MediaType.valueOf(VndMediaType.RESERVATION_SUMMARY_V1_JSON), response.getMediaType());
+    }
+
+    @Test
+    void testPagedReservationsEmbedsContentWithCanonicalSelfLink() {
+        // 1.Arrange
+        stubUriInfo();
+
+        // 2.Act
+        final Response response = support.pagedReservations(onePage(), paging(), uriInfo);
+
+        // 3.Assert
+        final ReservationSummaryDto summary = summaries(response).get(0);
+        Assertions.assertEquals("Fiat", summary.getBrandName());
+        Assertions.assertEquals(
+                "http://localhost/paw-2026a-08/api/reservations/" + RESERVATION_ID,
+                summary.getLinks().get("self"));
+    }
+
+    @Test
+    void testPagedReservationsReturnsNoContentWhenEmpty() {
+        // 1.Arrange
+        final Page<ReservationCard> empty = new Page<>(List.of(), 0, 10, 0L);
+
+        // 2.Act
+        final Response response = support.pagedReservations(empty, paging(), uriInfo);
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    private static Page<ReservationCard> onePage() {
+        final OffsetDateTime start = OffsetDateTime.parse("2026-12-20T10:00:00-03:00");
+        final ReservationCard card = new ReservationCard(
+                RESERVATION_ID, 7L, "Fiat", "Cronos", new BigDecimal("100.00"), 0L,
+                start, start.plusDays(2), Reservation.Status.ACCEPTED);
+        return new Page<>(List.of(card), 0, 10, 1L);
+    }
+
+    private static PaginationParams paging() {
+        return PaginationParams.resolve(1, null, 10, 10);
+    }
+
+    private void stubUriInfo() {
+        Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
+        Mockito.when(uriInfo.getRequestUri())
+                .thenReturn(URI.create("http://localhost/paw-2026a-08/api/reservations?riderId=5"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<ReservationSummaryDto> summaries(final Response response) {
+        final Object entity = response.getEntity();
+        return (List<ReservationSummaryDto>) (entity instanceof GenericEntity<?> generic
+                ? generic.getEntity()
+                : entity);
+    }
+}

@@ -25,7 +25,6 @@ export const MediaTypes = {
   availability: 'application/vnd.paw.availability.v1+json',
   picture: 'application/vnd.paw.picture.v1+json',
   reservationSummary: 'application/vnd.paw.reservation.summary.v1+json',
-  reservationLinks: 'application/vnd.paw.reservation.links.v1+json',
   reservation: 'application/vnd.paw.reservation.v1+json',
   counterpartyContact: 'application/vnd.paw.counterpartycontact.v1+json',
   message: 'application/vnd.paw.message.v1+json',

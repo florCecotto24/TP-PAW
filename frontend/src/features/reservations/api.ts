@@ -60,9 +60,8 @@ export async function listReservations(
   if (!reservationsLink.trim()) {
     throw new Error('reservations.list.missingLink');
   }
-  return getLinkCollectionPage<ReservationSummaryDto>(sessionClient, reservationsLink, {
-    collectionAccept: MediaTypes.reservationLinks,
-    itemAccept: MediaTypes.reservationSummary,
+  const res = await sessionClient.follow<ReservationSummaryDto[]>(reservationsLink, {
+    accept: MediaTypes.reservationSummary,
     query: {
       // riderId/ownerId are already encoded in the user link; only filters remain.
       carId: q.carId,
@@ -80,6 +79,7 @@ export async function listReservations(
       pageSize: q.pageSize,
     },
   });
+  return { ...res, data: res.data ?? [] };
 }
 
 export function getReservation(uri: string): Promise<ApiResponse<ReservationDto>> {

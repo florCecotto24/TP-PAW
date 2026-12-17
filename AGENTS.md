@@ -339,13 +339,12 @@ Not the same as: a **paginated primary collection** (`GET /cars`) returning teas
 | Kind | Rule |
 |------|------|
 | **Persistence N+1** | **Prohibited** — fix in DAO (`JOIN FETCH`, ID-page + `IN`, native DTO). See **N+1 queries** above. |
-| **HTTP follow N+1** | **Sometimes intentional** — link-only collection + one `GET` per `links.self`. Trade REST purity vs round-trips. Document in OpenAPI. |
+| **HTTP follow N+1** | **Avoid** — the cátedra penalizes link-only collections that force one `GET` per `links.self` (audit F-08). Return DTOs with content plus `links.self`. |
 
 #### Decision checklist for new collections
 
 1. **Does each member already have a canonical URN elsewhere?** (car → `/cars/{id}`, review → `/reviews/{id}`)  
-   - Small/bounded set (similar, favorites, …) → **link-only** (pattern A).  
-   - Large paginated grid where this URI *is* the main entry → **embedded teasers** with `links.self` (pattern B).
+   - Return **DTOs with content** that include `links.self` to that canonical URN (pattern B). Do not add new link-only collections (pattern A).
 
 2. **Is the collection the natural home of the sub-resource?** (pictures under car, messages under reservation) → **embedded** OK if each item has `links.self`.
 
@@ -353,16 +352,15 @@ Not the same as: a **paginated primary collection** (`GET /cars`) returning teas
 
 4. **Never** return bare IDs in the collection body — only `Links` (`self` URI) or DTOs that include `links.self`.
 
-#### Pattern A — link-only (intentional HTTP N+1)
+#### Pattern A — link-only (being removed)
 
-Collection MIME returns `array` of `Links`. Client `Accept`s item MIME on each `self`.
+Collection MIME returns `array` of `Links`. Client `Accept`s item MIME on each `self`. The cátedra penalizes this as a REST error (audit F-08); the remaining rows are being migrated to pattern B. Do not add new ones.
 
 | Endpoint | Collection MIME | Follow with |
 |----------|-------------------|-------------|
 | `GET /cars/{id}/similar` | `car.similar.v1+json` | `car.summary.v1+json` |
 | `GET /users/{id}/favorites` | `user.favorites.v1+json` | `car.summary.v1+json` |
 | `GET /reviews` | `review.links.v1+json` | `review.v1+json` |
-| `GET /reservations` | `reservation.links.v1+json` | `reservation.summary.v1+json` |
 
 Frontend helpers: `followLinkCollection`, `getLinkCollectionPage` in `frontend/src/api/client.ts`.
 
@@ -372,7 +370,8 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 
 | Endpoint | MIME | Why embedded |
 |----------|------|--------------|
-| `GET /cars` | `car.summary` / `car` | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. |
+| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. |
+| `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
 | `GET /cars/{id}/pictures` | `picture` | Gallery sub-resource; metadata + pagination in one response. |
 | `GET /cars/{id}/availabilities` | `availability` | Owner/rider calendar view; dates/prices needed together. |
 | `GET /cars/{id}/bookable-segments` | `bookablesegment` | Computed segments; no per-item REST URI. |
@@ -380,7 +379,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 | `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. |
 | `GET /users` (admin) | `user.private` | Admin roster of the collection itself. |
 
-When adding a collection of **existing canonical resources** referenced from another aggregate, default to **pattern A**. Use **pattern B** only when one of the “why embedded” rows above applies and OpenAPI documents it.
+When adding a collection of **existing canonical resources** referenced from another aggregate, use **pattern B**: DTOs with content and `links.self` to the canonical URN, documented in OpenAPI.
 
 ## Spring AOP (enabled in `WebConfig`)
 
