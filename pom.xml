@@ -18,7 +18,7 @@
     <flyway.version>11.20.2</flyway.version>
     <hibernate.validator.version>6.2.5.Final</hibernate.validator.version>
     <hsqldb.version>2.7.4</hsqldb.version>
-    <jackson.version>2.14.2</jackson.version>
+    <jackson.version>2.18.13</jackson.version>
     <jaxb-runtime.version>2.3.9</jaxb-runtime.version>
     <jersey.version>2.43</jersey.version>
     <jjwt.version>0.12.6</jjwt.version>
@@ -35,7 +35,7 @@
     <!-- 10.x: Servlet 4.0 runtime required by Spring Security 5.8 MvcRequestMatcher (Jetty 9 = Servlet 3.1). -->
     <jetty.maven.version>10.0.25</jetty.maven.version>
     <junit.jupiter.version>5.11.0</junit.jupiter.version>
-    <logback.version>1.5.6</logback.version>
+    <logback.version>1.5.38</logback.version>
     <maven-clean-plugin.version>3.4.0</maven-clean-plugin.version>
     <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
     <maven-deploy-plugin.version>3.1.2</maven-deploy-plugin.version>

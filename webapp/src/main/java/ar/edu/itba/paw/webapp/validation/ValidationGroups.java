@@ -25,10 +25,6 @@ public final class ValidationGroups {
     public interface OnListingEdit {
     }
 
-    /** Forgot-password reset with code ({@code /forgot-password/reset} POST). */
-    public interface OnForgotPasswordReset {
-    }
-
     /** Publish car wizard submit ({@code /publish-car} POST). */
     public interface OnPublishCar {
     }
