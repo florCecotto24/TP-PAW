@@ -120,7 +120,7 @@ Key enums (on model classes): `Car.Type`, `Car.Powertrain`, `Car.Transmission`, 
 
 ## Technologies
 
-- **Backend**: Java 21, Spring 5.3 (Context, TX, ORM, JDBC, Context Support for mail), Spring Security **5.8.10**, **Jersey 2.x** (JAX-RS) for the HTTP API.
+- **Backend**: Java 21, Spring 5.3 (Context, TX, ORM, JDBC, Context Support for mail), Spring Security **5.8.16**, **Jersey 2.x** (JAX-RS) for the HTTP API.
 - **Database**: PostgreSQL (runtime), HSQLDB (DAO / persistence tests). Baseline **`db/ryden_baseline.sql`** + **Flyway** (`V2__`, `V3__`, … under `classpath:db/migration/`).
 - **ORM**: Hibernate / JPA (`EntityManager`, `LocalContainerEntityManagerFactoryBean` in `WebConfig`).
 - **API contract**: repo-root **`openapi.yaml`** (vendor MIME types, hypermedia links, JWT headers, `Link` pagination). Consumed by backend and frontend contract tests — not a generated client.
@@ -156,7 +156,7 @@ New migrations: `V<number>__<description>.sql` (e.g. `V45__car_catalog_name_uniq
 
 ## Security
 
-Configured in **`WebAuthConfig`**: Spring Security 5.8.10, `@EnableWebSecurity`, `SecurityFilterChain`, `RydenAuthenticationProvider`, `RydenUserDetailsService`, **`JwtAuthenticationFilter`**. **Stateless** JWT (`SessionCreationPolicy.STATELESS`); **CSRF disabled**; no remember-me / form-login session auth.
+Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`, `SecurityFilterChain`, `RydenAuthenticationProvider`, `RydenUserDetailsService`, **`JwtAuthenticationFilter`**. **Stateless** JWT (`SessionCreationPolicy.STATELESS`); **CSRF disabled**; no remember-me / form-login session auth.
 
 - **Login**: `Authorization: Basic` on a probe request → response headers `X-Access-Token` / `X-Refresh-Token`; `Link` rel `authenticated-user` carries the user URN (no `/me`).
 - **API calls**: `Authorization: Bearer <access>`; refresh with the refresh token when access expires (SPA retries once on 401).

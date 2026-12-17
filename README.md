@@ -25,7 +25,9 @@ Startup **requires** **`.properties`** files that are **not** in the repository 
 | Local development (`-Dspring.profiles.active=local`, e.g. `mvn jetty:run` on the webapp module) | `webapp/src/main/resources/application/application-local.properties` | `application-local.properties.example` |
 | Deployment (without the `local` profile, e.g. Tomcat on Pampero) | `webapp/src/main/resources/application/application-deployed.properties` | `application-deployed.properties.example` |
 
-Those files hold JDBC settings, SMTP password, JWT secret (recommended in deployed), and `mail.app.base.url`, in addition to shared settings in committed `application.properties`. Without the `.properties` file for the active profile, the Spring context will not start.
+Those files hold JDBC settings, SMTP password, JWT secret, and `mail.app.base.url`, in addition to shared settings in committed `application.properties`. Without the `.properties` file for the active profile, the Spring context will not start.
+
+The WAR packages `application-deployed.properties` (Tomcat on Pampero reads it from `WEB-INF/classes`, which is never served) and excludes `application-local.properties`. Whoever builds the delivery WAR must set a strong `app.security.jwt.secret` (at least 256 random bits) in their `application-deployed.properties`; without it the application does not start.
 
 ## Build and run (from repository root)
 
@@ -77,12 +79,16 @@ cd frontend && npm install && npm run dev
 
 Vite proxies REST resources to the backend (see `frontend/vite.config.ts`).
 
-## Demo account
+## Demo accounts
 
-For demos or manual testing you can sign in with this user. The same credentials work for the associated Gmail inbox (to read e-mail sent by the app during a demo):
+One account per access level, valid on the deployed application:
 
-- **Email:** `user.ryden.paw@gmail.com`
-- **Password:** `ryden.password`
+| Role | Email | Password |
+|------|-------|----------|
+| `USER` | `user.ryden.paw@gmail.com` | `ryden.password` |
+| `ADMIN` | `fcecotto@itba.edu.ar` | `89kG9tPZhH5jNXq` |
+
+These are Ryden passwords only: they do not open the associated mail inboxes.
 
 ## Tests
 

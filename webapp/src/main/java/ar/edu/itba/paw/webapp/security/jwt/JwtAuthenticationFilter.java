@@ -30,7 +30,6 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
-import ar.edu.itba.paw.webapp.security.auth.exception.EmailNotValidatedException;
 import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.LegacyPasswordMailedException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
@@ -125,10 +124,6 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
             return true;
-        } catch (final EmailNotValidatedException ex) {
-            writeError(response, HttpServletResponse.SC_FORBIDDEN, "email_not_validated",
-                    "Email address is not verified.");
-            return false;
         } catch (final LegacyPasswordMailedException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "legacy_password_mailed",
                     "A new password was emailed to this legacy account.");
