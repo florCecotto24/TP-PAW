@@ -16,30 +16,6 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 @Component
 public final class CarRepresentationSupport {
 
-    public boolean acceptsFullCar(final HttpHeaders headers) {
-        if (headers == null) {
-            return false;
-        }
-        final List<MediaType> acceptable = headers.getAcceptableMediaTypes();
-        if (acceptable == null || acceptable.isEmpty()) {
-            return false;
-        }
-        final MediaType full = MediaType.valueOf(VndMediaType.CAR_V1_JSON);
-        final MediaType privateFull = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
-        final MediaType summary = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
-        boolean wantsFull = false;
-        boolean wantsSummary = false;
-        for (final MediaType candidate : acceptable) {
-            if (candidate.isCompatible(full) || candidate.isCompatible(privateFull)) {
-                wantsFull = true;
-            }
-            if (candidate.isCompatible(summary)) {
-                wantsSummary = true;
-            }
-        }
-        return wantsFull && !wantsSummary;
-    }
-
     /**
      * Item {@code GET /cars/{id}}: prefer the teaser only when {@code Accept} explicitly names
      * {@code car.summary}. Wildcards and bare {@code car.v1} keep the full representation.

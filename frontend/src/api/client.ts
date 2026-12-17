@@ -1,6 +1,6 @@
 import { isAccessTokenExpired } from './jwt';
 import { MediaTypes } from './mediaTypes';
-import type { ErrorDto, Links, PageLinks } from './types';
+import type { ErrorDto, PageLinks } from './types';
 import { resolveApiUrl } from './uri';
 
 // =============================================================================
@@ -178,46 +178,6 @@ export async function followAllPages<T>(
     url = lastRes.page.next;
   }
   return { ...lastRes, data: all };
-}
-
-/**
- * Resolve link-only API collections (pattern A in AGENTS.md / openapi.yaml).
- * Intentional HTTP N+1: collection returns Links[], then one GET per self.
- */
-export async function followLinkCollection<T>(
-  client: Pick<HypermediaClient, 'follow'>,
-  collectionRes: ApiResponse<Links[]>,
-  itemAccept: string,
-): Promise<T[]> {
-  const selfLinks = (collectionRes.data ?? []).map((item) => item.self).filter(Boolean);
-  if (selfLinks.length === 0) {
-    return [];
-  }
-  const settled = await Promise.allSettled(
-    selfLinks.map((href) => client.follow<T>(href, { accept: itemAccept })),
-  );
-  return settled
-    .filter((result): result is PromiseFulfilledResult<ApiResponse<T>> => result.status === 'fulfilled')
-    .map((result) => result.value.data)
-    .filter((item): item is T => item != null);
-}
-
-/** GET a (possibly paginated) link collection and resolve item representations. */
-export async function getLinkCollectionPage<TItem>(
-  client: Pick<HypermediaClient, 'follow'>,
-  pathOrLink: string,
-  opts: {
-    collectionAccept: string;
-    itemAccept: string;
-    query?: RequestOptions['query'];
-  },
-): Promise<ApiResponse<TItem[]>> {
-  const collectionRes = await client.follow<Links[]>(pathOrLink, {
-    accept: opts.collectionAccept,
-    query: opts.query,
-  });
-  const data = await followLinkCollection<TItem>(client, collectionRes, opts.itemAccept);
-  return { ...collectionRes, data };
 }
 
 interface ConditionalGetCacheEntry {

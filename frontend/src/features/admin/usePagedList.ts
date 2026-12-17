@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sessionClient } from '../../session/sessionStore';
-import { ApiError, getLinkCollectionPage } from '../../api/client';
+import { ApiError } from '../../api/client';
 import type { PageLinks } from '../../api/types';
 
 interface PagedState<T> {
@@ -30,9 +30,7 @@ function pathWithPage(basePath: string, page: number): string {
 /**
  * Lista paginada genérica del área admin, URL-driven: la PÁGINA la decide el
  * caller (que la lee de la URL vía useSearchParams) y se la pasa por `page`
- * (1-based). El hook hace el GET a `basePath?page=N` con el `accept` dado — o,
- * si se pasa `itemAccept`, resuelve una colección de links (patrón A) siguiendo
- * cada `self`. La navegación entre páginas es re-render por cambio de `page`
+ * (1-based). El hook hace el GET a `basePath?page=N` con el `accept` dado. La navegación entre páginas es re-render por cambio de `page`
  * (no se siguen los links del header, pero `res.page` se expone para
  * habilitar/inhabilitar prev/next y mostrar el total). Un 204 (sin resultados)
  * -> lista vacía; `basePath` vacío -> lista vacía sin fetch (guards, sin id).
@@ -44,7 +42,6 @@ export function usePagedList<T>(
   accept: string,
   page: number,
   deps: unknown[] = [],
-  itemAccept?: string,
 ): PagedList<T> {
   const [state, setState] = useState<PagedState<T>>({
     items: [],
@@ -59,9 +56,7 @@ export function usePagedList<T>(
       const seq = ++requestSeq.current;
       setState((s) => ({ ...s, loading: true, error: null }));
       try {
-        const res = itemAccept
-          ? await getLinkCollectionPage<T>(sessionClient, path, { collectionAccept: accept, itemAccept })
-          : await sessionClient.get<T[] | undefined>(path, { accept });
+        const res = await sessionClient.get<T[] | undefined>(path, { accept });
         if (seq !== requestSeq.current) return;
         setState({
           items: Array.isArray(res.data) ? res.data : [],
@@ -78,7 +73,7 @@ export function usePagedList<T>(
         }));
       }
     },
-    [accept, itemAccept],
+    [accept],
   );
 
   useEffect(() => {
@@ -89,7 +84,7 @@ export function usePagedList<T>(
     }
     void fetchPath(pathWithPage(basePath, page));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [basePath, accept, itemAccept, page, ...deps]);
+  }, [basePath, accept, page, ...deps]);
 
   const reload = useCallback(() => {
     if (basePath) void fetchPath(pathWithPage(basePath, page));

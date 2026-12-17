@@ -33,7 +33,7 @@ public final class ApiIndexDto {
         dto.links.put("models", href(uriInfo, "models"));
         dto.links.put("neighborhoods", href(uriInfo, "neighborhoods"));
         dto.links.put("credentials", href(uriInfo, "credentials"));
-        // Image bytes are item-only ({@code GET /image/{id}}); no top-level collection href.
+        // Image bytes live under their owner (gallery pictures, review images, profile pictures); no top-level href.
 
         dto.resources.put("users", ResourceDescriptor.of(href(uriInfo, "users"), itemTemplate(uriInfo, "users"),
                 List.of("page", "pageSize", "blocked", "role", "q")));

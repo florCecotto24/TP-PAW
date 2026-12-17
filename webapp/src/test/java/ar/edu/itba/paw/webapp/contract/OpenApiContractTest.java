@@ -626,7 +626,7 @@ class OpenApiContractTest {
         dto.setMarketSampleCount(12L);
         dto.setLinks(LinksDto.ofSelf("/cars/10")
                 .withRelated("owner", "/users/3")
-                .withRelated("cover", "/cars/10/pictures/primary"));
+                .withRelated("cover", "/cars/10/pictures/4"));
         return dto;
     }
 

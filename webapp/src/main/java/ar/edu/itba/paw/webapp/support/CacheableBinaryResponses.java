@@ -12,7 +12,7 @@ import javax.ws.rs.core.Response;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 
 /**
- * Shared conditional-GET support for publicly served binary media ({@code /image/{id}},
+ * Shared conditional-GET support for publicly served binary media ({@code /reviews/{id}/image},
  * {@code /cars/{id}/pictures/{pictureId}} — images and gallery videos alike,
  * {@code /users/{id}/profile-picture}).
  *

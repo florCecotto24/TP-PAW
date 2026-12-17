@@ -1,20 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getCollectionPath } from '../../api/apiDiscovery';
-import { getLinkCollectionPage } from '../../api/client';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
 import { lastUnseenReceived, listReservations, postReview } from './api';
 import type { MessageDto } from './types';
-
-type LinkPageCall = {
-  path: string;
-  opts: {
-    collectionAccept?: string;
-    itemAccept?: string;
-    query?: Record<string, unknown>;
-  };
-};
 
 type PostCall = {
   path: string;
@@ -22,7 +12,6 @@ type PostCall = {
   opts: { accept?: string; contentType?: string };
 };
 
-const linkPageCalls: LinkPageCall[] = [];
 const followCalls: { path: string; opts: { accept?: string; query?: Record<string, unknown> } }[] = [];
 const collectionPathCalls: string[] = [];
 const postCalls: PostCall[] = [];
@@ -35,13 +24,6 @@ vi.mock('../../session/sessionStore', () => ({
   },
 }));
 
-vi.mock('../../api/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api/client')>();
-  return {
-    ...actual,
-    getLinkCollectionPage: vi.fn(),
-  };
-});
 
 vi.mock('../../api/apiDiscovery', () => ({
   getCollectionPath: vi.fn((name: string) => {
@@ -52,7 +34,6 @@ vi.mock('../../api/apiDiscovery', () => ({
 
 describe('reservations api hypermedia', () => {
   beforeEach(() => {
-    linkPageCalls.length = 0;
     followCalls.length = 0;
     vi.mocked(sessionClient.follow).mockReset();
     vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
@@ -68,18 +49,7 @@ describe('reservations api hypermedia', () => {
     collectionPathCalls.length = 0;
     postCalls.length = 0;
     vi.mocked(sessionClient.post).mockReset();
-    vi.mocked(getLinkCollectionPage).mockReset();
     vi.mocked(getCollectionPath).mockClear();
-    vi.mocked(getLinkCollectionPage).mockImplementation(async (_client, path, opts) => {
-      linkPageCalls.push({ path: String(path), opts: opts ?? {} });
-      return {
-        data: [],
-        status: 200,
-        page: { total: 0 },
-        location: null,
-        headers: new Headers(),
-      };
-    });
     vi.mocked(sessionClient.post).mockImplementation(async (path, body, opts) => {
       postCalls.push({ path: String(path), body, opts: opts ?? {} });
       return {
@@ -135,7 +105,6 @@ describe('reservations api hypermedia', () => {
     // 3.Assert — the collection already carries content: no per-item follow
     expect(followCalls).toHaveLength(1);
     expect(followCalls[0].opts.accept).toBe(MediaTypes.reservationSummary);
-    expect(linkPageCalls).toEqual([]);
   });
 
   it('testListReservationsReturnsEmptyListOnNoContent', async () => {
