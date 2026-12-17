@@ -109,7 +109,7 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
 - **Pagination**: paginate in SQL (`LIMIT`/`OFFSET` + separate `COUNT`) — never overfetch and slice in memory. For entity queries with joins, avoid relying on `setFirstResult` / `setMaxResults` alone on large sets — prefer ID-page + `IN` fetch or DTO-native queries.
 - **Configuration**: Java `@Configuration` (`WebConfig`, `SpringMailConfig`, `WebAuthConfig`, …) plus `web.xml` for servlet/filter bootstrap (Jersey `ServletContainer` as a **filter** on `/api/*`). Properties from `application/application.properties`; profile overrides from `application/application-{profile}.properties` if present. `hibernate.hbm2ddl.auto=update` in **`application.properties`** is **required by the cátedra** — agents must not switch it to `none`/`validate`; schema evolution still ships as Flyway migrations. Not set in `WebConfig` itself.
 - **Dependency versions**: Root `pom.xml` `<dependencyManagement>`; child POMs omit versions where managed. JPA stack: Hibernate 5.6.x, `javax.persistence-api` 2.2, `spring-orm` aligned with Spring 5.3. Jersey version: `jersey.version` in root POM.
-- **UI**: source in `frontend/src/`; production assets come from `frontend/dist/` (`index.html` + `/public/`) and are merged into the WAR and Jetty composite webapp at build time. Static images not produced by Vite live under `webapp/src/main/webapp/assets/`. Deep links are handled by `SpaFallbackFilter` (HTML GETs → `/index.html`).
+- **UI**: source in `frontend/src/`; production assets come from `frontend/dist/` (`index.html` + `/public/`) and are merged into the WAR and Jetty composite webapp at build time. Static images live under `frontend/src/assets/images/` and are **imported** from components, so Vite emits them hashed under `/public/` (immutable cache); do not add images under `webapp/src/main/webapp/`. Deep links are handled by `SpaFallbackFilter` (HTML GETs → `/index.html`).
 - **Component scan** (`WebConfig`): `ar.edu.itba.paw.webapp.controller`, `.exception.mapper`, `.util`, `.support`, `.security`, `.validation`, `.config.properties`, plus `ar.edu.itba.paw.services`, `.persistence`, `.mail`, `.policy`, `.scheduling`, `.util`. **Excludes** Spring `@Controller` (no MVC controllers). Servlet listeners are declared in `WEB-INF/web.xml`.
 
 ### Domain overview
@@ -247,7 +247,7 @@ Domain / validation exception copy: **`exception-messages.properties`** (+ `_es`
 ### Directory structure (per module)
 
 - `src/main/java`, `src/main/resources`, `src/test/java` as usual.
-- `webapp/src/main/webapp`: `WEB-INF/web.xml`, `assets/` (static images). Vite output (`index.html`, `public/*`) is **not** committed under `webapp/src/main/webapp` — it is copied from `frontend/dist/` into the WAR / Jetty composite at build time.
+- `webapp/src/main/webapp`: `WEB-INF/web.xml`. Vite output (`index.html`, `public/*`) is **not** committed under `webapp/src/main/webapp` — it is copied from `frontend/dist/` into the WAR / Jetty composite at build time.
 - `frontend/src`: see **Frontend SPA conventions** above.
 
 ### Key services and DAOs (orientation)

@@ -7,10 +7,8 @@ import ExploreSearchForm from '../components/ExploreSearchForm';
 import { useCheapestCars, useRecentCars } from '../hooks';
 import { parseHomeCarouselPages, withHomeCarouselPage, type HomeCarouselPageKey } from '../homeCarouselPages';
 import { useHomePageAnimations } from '../useHomePageAnimations';
-import { appBasePath } from '../../../appBasePath';
 import { paths } from '../../../routes/paths';
-
-const HERO_PHOTO_URL = `${appBasePath()}/assets/images/homepage-photo.jpg`;
+import heroPhotoUrl from '../../../assets/images/homepage-photo.jpg';
 
 export default function BrowseHomePage() {
   const { t } = useTranslation();
@@ -41,7 +39,7 @@ export default function BrowseHomePage() {
     <>
       <div
         className="hero-section w-100"
-        style={{ backgroundImage: `url('${HERO_PHOTO_URL}')` }}
+        style={{ backgroundImage: `url('${heroPhotoUrl}')` }}
       >
         <div className="hero-overlay pb-2">
           <div className="hero-text mb-4">
