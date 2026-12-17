@@ -30,8 +30,6 @@ public final class VndMediaType {
     public static final String COUNTERPARTY_CONTACT_V1_JSON = "application/vnd.paw.counterpartycontact.v1+json";
     public static final String MESSAGE_V1_JSON = "application/vnd.paw.message.v1+json";
     public static final String REVIEW_V1_JSON = "application/vnd.paw.review.v1+json";
-    /** Link-only collection for {@code GET /reviews} (follow each {@code self} for {@code review.v1}). */
-    public static final String REVIEW_LINKS_V1_JSON = "application/vnd.paw.review.links.v1+json";
     public static final String PICTURE_V1_JSON = "application/vnd.paw.picture.v1+json";
     public static final String BOOKABLE_SEGMENT_V1_JSON = "application/vnd.paw.bookablesegment.v1+json";
     public static final String CREDENTIAL_V1_JSON = "application/vnd.paw.credential.v1+json";

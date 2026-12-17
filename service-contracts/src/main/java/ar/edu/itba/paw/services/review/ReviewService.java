@@ -19,6 +19,9 @@ import ar.edu.itba.paw.services.user.UserService;
  */
 public interface ReviewService {
 
+    /** Every public (rated) review, newest first, for REST {@code GET /reviews} without filters. */
+    Page<Review> getPublicReviewEntities(int page, int pageSize);
+
     /** Hydrated review entities for REST {@code GET /reviews?carId=…}. */
     Page<Review> getCarPublicReviewEntities(long carId, int page, int pageSize);
 

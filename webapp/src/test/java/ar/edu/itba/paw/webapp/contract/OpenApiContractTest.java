@@ -323,7 +323,6 @@ class OpenApiContractTest {
                 VndMediaType.COUNTERPARTY_CONTACT_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,
                 VndMediaType.REVIEW_V1_JSON,
-                VndMediaType.REVIEW_LINKS_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
                 VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
                 VndMediaType.CREDENTIAL_V1_JSON,

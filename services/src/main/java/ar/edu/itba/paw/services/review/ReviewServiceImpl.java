@@ -66,6 +66,12 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<Review> getPublicReviewEntities(final int page, final int pageSize) {
+        return reviewDao.findPublicReviews(page, pageSize);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<Review> getCarPublicReviewEntities(final long carId, final int page, final int pageSize) {
         carService.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
         return reviewDao.findPublicReviewsForCar(carId, page, pageSize);

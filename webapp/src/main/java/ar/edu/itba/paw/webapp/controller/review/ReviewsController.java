@@ -51,7 +51,7 @@ public final class ReviewsController {
     }
 
     @GET
-    @Produces(VndMediaType.REVIEW_LINKS_V1_JSON)
+    @Produces(VndMediaType.REVIEW_V1_JSON)
     public Response listReviews(
             @QueryParam("carId") final Long carId,
             @QueryParam("recipientUserId") final Long recipientUserId,

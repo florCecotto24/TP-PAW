@@ -29,7 +29,6 @@ export const MediaTypes = {
   counterpartyContact: 'application/vnd.paw.counterpartycontact.v1+json',
   message: 'application/vnd.paw.message.v1+json',
   review: 'application/vnd.paw.review.v1+json',
-  reviewLinks: 'application/vnd.paw.review.links.v1+json',
   brand: 'application/vnd.paw.brand.v1+json',
   model: 'application/vnd.paw.model.v1+json',
   priceMarketInsight: 'application/vnd.paw.pricemarketinsight.v1+json',

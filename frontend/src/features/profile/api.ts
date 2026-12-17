@@ -151,10 +151,7 @@ export function userReviewsLink(user: UserDto): string | null {
 export async function getUserReviews(
   reviewsLink: string,
 ): Promise<{ data: ReviewDto[]; total: number }> {
-  const res = await getLinkCollectionPage<ReviewDto>(sessionClient, reviewsLink, {
-    collectionAccept: MediaTypes.reviewLinks,
-    itemAccept: MediaTypes.review,
-  });
+  const res = await sessionClient.follow<ReviewDto[]>(reviewsLink, { accept: MediaTypes.review });
   const data = res.data ?? [];
   return { data, total: res.page.total ?? data.length };
 }

@@ -1,7 +1,7 @@
 // Capa de acceso a la API para el área RESERVATIONS.
 // Thin wrapper sobre sessionClient: una llamada por operación, sin lógica de UI.
 import { getCollectionPath } from '../../api/apiDiscovery';
-import { type ApiResponse, getLinkCollectionPage } from '../../api/client';
+import { type ApiResponse } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import { sessionClient } from '../../session/sessionStore';
 import { chatLimits } from './chatAttachment';
@@ -263,10 +263,8 @@ export async function postReview(
 }
 
 export async function listReviews(reviewsUri: string): Promise<ApiResponse<ReviewDto[]>> {
-  return getLinkCollectionPage<ReviewDto>(sessionClient, reviewsUri, {
-    collectionAccept: MediaTypes.reviewLinks,
-    itemAccept: MediaTypes.review,
-  });
+  const res = await sessionClient.follow<ReviewDto[]>(reviewsUri, { accept: MediaTypes.review });
+  return { ...res, data: res.data ?? [] };
 }
 
 export function listMessages(

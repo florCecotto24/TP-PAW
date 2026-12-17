@@ -1,0 +1,96 @@
+package ar.edu.itba.paw.webapp.support;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+
+import javax.validation.ConstraintViolationException;
+import javax.validation.Validation;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriBuilder;
+import javax.ws.rs.core.UriInfo;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.env.MockEnvironment;
+
+import ar.edu.itba.paw.models.domain.review.Review;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.review.ReviewService;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
+
+@ExtendWith(MockitoExtension.class)
+class ReviewRepresentationSupportTest {
+
+    @Mock
+    private ReviewService reviewService;
+    @Mock
+    private ReservationService reservationService;
+    @Mock
+    private UriInfo uriInfo;
+
+    private ReviewRepresentationSupport support;
+    private int pageSize;
+
+    @BeforeEach
+    void setUp() {
+        final AppPaginationProperties paginationProperties = new AppPaginationProperties(new MockEnvironment());
+        pageSize = paginationProperties.getCarPublicReviewsPageSize();
+        support = new ReviewRepresentationSupport(
+                reviewService,
+                new ReviewResourceAccess(new ReservationResourceAccess(reservationService)),
+                new PaginationSupport(paginationProperties),
+                new FormValidationSupport(
+                        Validation.buildDefaultValidatorFactory().getValidator(), List.of()));
+    }
+
+    @Test
+    void testListWithoutFiltersReturnsPublicReviewsWithContent() {
+        // 1.Arrange
+        final Review rated = Mockito.mock(Review.class, Answers.RETURNS_DEEP_STUBS);
+        Mockito.when(rated.getRating()).thenReturn(Optional.of(5));
+        Mockito.when(reviewService.getPublicReviewEntities(0, pageSize))
+                .thenReturn(new Page<>(List.of(rated), 0, pageSize, 1L));
+        Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
+        Mockito.when(uriInfo.getRequestUri())
+                .thenReturn(URI.create("http://localhost/paw-2026a-08/api/reviews"));
+
+        // 2.Act
+        final Response response = support.listReviews(null, null, null, 1, null, uriInfo, null);
+
+        // 3.Assert
+        Assertions.assertEquals(MediaType.valueOf(VndMediaType.REVIEW_V1_JSON), response.getMediaType());
+    }
+
+    @Test
+    void testListWithoutFiltersReturnsNoContentWhenThereAreNoPublicReviews() {
+        // 1.Arrange
+        Mockito.when(reviewService.getPublicReviewEntities(0, pageSize))
+                .thenReturn(new Page<>(List.of(), 0, pageSize, 0L));
+
+        // 2.Act
+        final Response response = support.listReviews(null, null, null, 1, null, uriInfo, null);
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testListRejectsMoreThanOneFilter() {
+        // 1.Arrange: carId and recipientUserId at the same time
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(ConstraintViolationException.class,
+                () -> support.listReviews(7L, 9L, null, 1, null, uriInfo, null));
+    }
+}

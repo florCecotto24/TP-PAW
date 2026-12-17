@@ -518,9 +518,11 @@ paths:
       tags: [reviews]
       summary: Listar reseñas (colección canónica)
       description: >
-        Requiere exactamente un filtro de ámbito: `carId` (públicas del auto),
+        Admite a lo sumo un filtro de ámbito: `carId` (públicas del auto),
         `recipientUserId` (recibidas por el usuario en su perfil) o
         `reservationId` (reseñas de esa reserva; 0–2 ítems, sin paginación).
+        Sin filtros devuelve todas las reseñas públicas (con calificación),
+        de la más nueva a la más vieja. Más de un filtro a la vez → `400`.
         Esos filtros de colección se publican ya completos en `links.reviews`
         del auto, usuario o reserva padre; el cliente sigue el link y no extrae
         ids de una URN para reconstruir la query.
@@ -528,10 +530,10 @@ paths:
         de la colección (no se responde 403). Un GET a `/reviews/{id}` sí responde
         403 si el ítem no es visible.
 
-        **Patrón A (link-only):** cada reseña vive en `GET /reviews/{reviewId}`.
-        La colección filtrada devuelve solo `Links`; follow con `review.v1+json`.
-        El display name del autor requiere un segundo follow intencional de
-        `links.author` (H-F1); `ReviewDto` no embebe campos del autor.
+        **Patrón B (embebido):** la colección devuelve las reseñas con su
+        contenido (`ReviewDto`) y cada una trae `links.self` a su URN canónica
+        `GET /reviews/{reviewId}`. El display name del autor se obtiene
+        siguiendo `links.author` (H-F1); `ReviewDto` no embebe campos del autor.
       parameters:
         - name: carId
           in: query
@@ -547,15 +549,15 @@ paths:
       security: []
       responses:
         "200":
-          description: Links a reseñas visibles.
+          description: Reseñas visibles para el llamante.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.review.links.v1+json:
+            application/vnd.paw.review.v1+json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Links" }
+                items: { $ref: "#/components/schemas/ReviewDto" }
         "204": { description: Colección vacía (o sin ítems visibles para el llamante). }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }

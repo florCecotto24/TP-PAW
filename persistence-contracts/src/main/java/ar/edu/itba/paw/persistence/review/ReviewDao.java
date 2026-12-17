@@ -32,6 +32,9 @@ public interface ReviewDao {
     /** Reviews for one reservation (0–2 rows). */
     List<Review> findReviewsForReservation(long reservationId);
 
+    /** Every rated (public) review, newest first, SQL-paginated, as hydrated {@link Review} entities. */
+    Page<Review> findPublicReviews(int page, int pageSize);
+
     /** Rated rider→car reviews for a listing, paginated (excludes owner→rider), as hydrated {@link Review} entities. */
     Page<Review> findPublicReviewsForCar(long carId, int page, int pageSize);
 

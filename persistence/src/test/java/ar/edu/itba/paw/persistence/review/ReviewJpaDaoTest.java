@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.review.Review;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
@@ -117,6 +120,44 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     // ----- Tests -----------------------------------------------------------------------------
+
+    @Test
+    void testFindPublicReviewsReturnsOnlyRatedReviewsNewestFirst() {
+        // 1.Arrange
+        final long carId = insertCar("PUB001");
+        final long olderReservation = insertFinishedReservation(carId, riderId);
+        final long newerReservation = insertFinishedReservation(carId, otherRiderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
+        insertRiderReview(olderReservation, carId, 4, "older", t);
+        insertOwnerReview(olderReservation, carId, 5, "owner side", t.plusHours(1));
+        insertRiderReview(newerReservation, carId, null, "omitted", t.plusHours(2));
+
+        // 2.Act
+        final Page<Review> page = dao.findPublicReviews(0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(olderReservation, false), reviewIdFor(olderReservation, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindPublicReviewsCountsOnlyRatedReviews() {
+        // 1.Arrange
+        final long carId = insertCar("PUB002");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
+        insertRiderReview(reservationId, carId, 3, "rated", t);
+        insertOwnerReview(reservationId, carId, null, "unrated", t.plusHours(1));
+        final long expected = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reviews WHERE rating IS NOT NULL", Long.class);
+
+        // 2.Act
+        final Page<Review> page = dao.findPublicReviews(0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, page.getTotalItems());
+    }
 
     @Test
     void testFindAverageRatingForCarExcludesOwnerToRiderReviews() {

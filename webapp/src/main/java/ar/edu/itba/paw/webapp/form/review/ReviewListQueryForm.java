@@ -3,7 +3,8 @@ package ar.edu.itba.paw.webapp.form.review;
 import ar.edu.itba.paw.webapp.validation.constraint.review.ValidReviewListQuery;
 
 /**
- * Query params for {@code GET /reviews} ({@code carId}, {@code recipientUserId}, or {@code reservationId}).
+ * Query params for {@code GET /reviews}: at most one of {@code carId}, {@code recipientUserId} or
+ * {@code reservationId}. Without filters the collection lists every public (rated) review.
  */
 @ValidReviewListQuery
 public final class ReviewListQueryForm {
@@ -11,7 +12,8 @@ public final class ReviewListQueryForm {
     public enum Filter {
         CAR,
         RECIPIENT_USER,
-        RESERVATION
+        RESERVATION,
+        NONE
     }
 
     private Long carId;
@@ -46,7 +48,10 @@ public final class ReviewListQueryForm {
         if (recipientUserId != null) {
             return Filter.RECIPIENT_USER;
         }
-        return Filter.RESERVATION;
+        if (reservationId != null) {
+            return Filter.RESERVATION;
+        }
+        return Filter.NONE;
     }
 
     public long requireCarId() {

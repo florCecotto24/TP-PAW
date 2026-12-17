@@ -14,11 +14,10 @@ import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
-import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.ReviewDto;
 import ar.edu.itba.paw.webapp.form.review.ReviewListQueryForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
-import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /** REST representations for canonical review collections and items. */
 @Component
@@ -55,6 +54,7 @@ public final class ReviewRepresentationSupport {
             case CAR -> listCarReviews(query.requireCarId(), page, pageSizeParam, uriInfo, viewer);
             case RECIPIENT_USER -> listRecipientUserReviews(
                     query.requireRecipientUserId(), page, pageSizeParam, uriInfo, viewer);
+            case NONE -> listPublicReviews(page, pageSizeParam, uriInfo, viewer);
         };
     }
 
@@ -67,16 +67,28 @@ public final class ReviewRepresentationSupport {
 
     private Response listReservationReviews(
             final long reservationId, final UriInfo uriInfo, final RydenUserDetails viewer) {
-        final List<LinksDto> links = reviewService.getReviewsForReservation(reservationId).stream()
+        final List<ReviewDto> reviews = reviewService.getReviewsForReservation(reservationId).stream()
                 .filter(review -> reviewResourceAccess.canViewReview(review, viewer))
-                .map(review -> LinksDto.ofSelf(RestUriUtils.reviewUri(uriInfo, review.getId()).toString()))
+                .map(review -> ReviewDto.from(review, uriInfo))
                 .collect(Collectors.toList());
-        if (links.isEmpty()) {
+        if (reviews.isEmpty()) {
             return Response.noContent().build();
         }
-        return Response.ok(new GenericEntity<List<LinksDto>>(links) {})
-                .header("X-Total-Count", links.size())
+        return Response.ok(new GenericEntity<List<ReviewDto>>(reviews) {})
+                .type(VndMediaType.REVIEW_V1_JSON)
+                .header("X-Total-Count", reviews.size())
                 .build();
+    }
+
+    private Response listPublicReviews(
+            final int page,
+            final Integer pageSizeParam,
+            final UriInfo uriInfo,
+            final RydenUserDetails viewer) {
+        final PaginationParams paging = paginationSupport.forCarReviews(page, pageSizeParam);
+        final Page<Review> reviews =
+                reviewService.getPublicReviewEntities(paging.getZeroBasedPage(), paging.getPageSize());
+        return pagedReviews(reviews, paging, uriInfo, viewer);
     }
 
     private Response listCarReviews(
@@ -88,7 +100,7 @@ public final class ReviewRepresentationSupport {
         final PaginationParams paging = paginationSupport.forCarReviews(page, pageSizeParam);
         final Page<Review> reviews = reviewService.getCarPublicReviewEntities(
                 carId, paging.getZeroBasedPage(), paging.getPageSize());
-        return pagedReviewLinks(reviews, paging, uriInfo, viewer);
+        return pagedReviews(reviews, paging, uriInfo, viewer);
     }
 
     private Response listRecipientUserReviews(
@@ -100,23 +112,24 @@ public final class ReviewRepresentationSupport {
         final PaginationParams paging = paginationSupport.forCarReviews(page, pageSizeParam);
         final Page<Review> reviews = reviewService.getReviewsReceivedByUserEntities(
                 recipientUserId, paging.getZeroBasedPage(), paging.getPageSize());
-        return pagedReviewLinks(reviews, paging, uriInfo, viewer);
+        return pagedReviews(reviews, paging, uriInfo, viewer);
     }
 
-    private Response pagedReviewLinks(
+    private Response pagedReviews(
             final Page<Review> reviews,
             final PaginationParams paging,
             final UriInfo uriInfo,
             final RydenUserDetails viewer) {
-        final List<LinksDto> links = reviews.getContent().stream()
+        final List<ReviewDto> dtos = reviews.getContent().stream()
                 .filter(review -> reviewResourceAccess.canViewReview(review, viewer))
-                .map(review -> LinksDto.ofSelf(RestUriUtils.reviewUri(uriInfo, review.getId()).toString()))
+                .map(review -> ReviewDto.from(review, uriInfo))
                 .collect(Collectors.toList());
-        if (links.isEmpty()) {
+        if (dtos.isEmpty()) {
             return Response.noContent().build();
         }
         final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<LinksDto>>(links) {})
+                Response.ok(new GenericEntity<List<ReviewDto>>(dtos) {})
+                        .type(VndMediaType.REVIEW_V1_JSON)
                         .header("X-Total-Count", reviews.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) reviews.getTotalItems());

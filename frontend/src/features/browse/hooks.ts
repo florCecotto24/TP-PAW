@@ -17,7 +17,7 @@ import { sessionClient, useSessionStore } from '../../session/sessionStore';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
-import { ApiError, followAllPages, followLinkCollection, getLinkCollectionPage, type ApiResponse } from '../../api/client';
+import { ApiError, followAllPages, getLinkCollectionPage, type ApiResponse } from '../../api/client';
 import type { UserDto, Links } from '../../api/types';
 import { lastPathSegment, favoriteMembershipUri } from '../../api/uri';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
@@ -195,11 +195,10 @@ export function useCarReviews(reviewsLink: string | undefined) {
     enabled: !!reviewsLink,
     initialPageParam: reviewsLink ?? null,
     queryFn: async ({ pageParam }) => {
-      const collectionRes = await sessionClient.follow<Links[]>(pageParam as string, {
-        accept: MediaTypes.reviewLinks,
+      const res = await sessionClient.follow<ReviewDto[]>(pageParam as string, {
+        accept: MediaTypes.review,
       });
-      const items = await followLinkCollection<ReviewDto>(sessionClient, collectionRes, MediaTypes.review);
-      return { items, page: collectionRes.page };
+      return { items: res.data ?? [], page: res.page };
     },
     getNextPageParam: (last) => last.page.next ?? undefined,
   });
@@ -353,9 +352,8 @@ export function useCarReviewsPage(
     queryKey: ['browse', 'reviews-page', reviewsLink, page, pageSize],
     enabled: !!reviewsLink,
     queryFn: async () => {
-      const res = await getLinkCollectionPage<ReviewDto>(sessionClient, reviewsLink as string, {
-        collectionAccept: MediaTypes.reviewLinks,
-        itemAccept: MediaTypes.review,
+      const res = await sessionClient.follow<ReviewDto[]>(reviewsLink as string, {
+        accept: MediaTypes.review,
         query: { page: page + 1, pageSize },
       });
       return { items: res.data ?? [], page: res.page };
