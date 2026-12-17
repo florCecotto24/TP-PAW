@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.webapp.support;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -9,6 +11,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.MediaType;
@@ -105,6 +108,11 @@ public final class CarListSupport {
             final Request request,
             final UriInfo uriInfo) {
         final PaginationParams paging = paginationSupport.forBrowseCars(page, pageSizeParam);
+        if (!RestCarSortMapper.isKnown(sort)) {
+            throw new BadRequestException("Unknown sort: " + sort);
+        }
+        requireIsoDate(from, "from");
+        requireIsoDate(until, "until");
 
         if (ownerId == null && status != null && !status.isEmpty()) {
             return listAdminCatalog(paging, toCarStatuses(status), request, uriInfo);
@@ -177,6 +185,17 @@ public final class CarListSupport {
             return pagedCarsFromEntities(adminPage, paging, uriInfo);
         }
         return pagedCarSummariesFromEntities(adminPage, paging, uriInfo);
+    }
+
+    private static void requireIsoDate(final String value, final String param) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        try {
+            LocalDate.parse(value.trim());
+        } catch (final DateTimeParseException ex) {
+            throw new BadRequestException(param + " must be an ISO date (yyyy-MM-dd).");
+        }
     }
 
     /**
@@ -297,7 +316,7 @@ public final class CarListSupport {
             final PaginationParams paging,
             final boolean consumerBrowse,
             final UriInfo uriInfo) {
-        if (page.getTotalItems() == 0L) {
+        if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
         final List<CarSummaryDto> dtos = consumerBrowse
@@ -316,7 +335,7 @@ public final class CarListSupport {
 
     private Response pagedCarSummariesFromEntities(
             final Page<Car> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getTotalItems() == 0L) {
+        if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
         final List<CarSummaryDto> dtos = page.getContent().stream()
@@ -327,7 +346,7 @@ public final class CarListSupport {
 
     private Response pagedCarsFromEntities(
             final Page<Car> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getTotalItems() == 0L) {
+        if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
         final List<CarDto> dtos = page.getContent().stream()

@@ -1,6 +1,9 @@
 package ar.edu.itba.paw.webapp.support;
 
+import javax.ws.rs.BadRequestException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -31,12 +34,14 @@ class PaginationParamsTest {
     }
 
     @Test
-    void testResolveDefaultsInvalidPageToOne() {
-        // 1.Arrange / 2.Act
-        final PaginationParams params = PaginationParams.resolve(-5, null, 8, 100);
+    void testResolveRejectsNegativePage() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertThrows(BadRequestException.class, () -> PaginationParams.resolve(-5, null, 8, 100));
+    }
 
-        // 3.Assert
-        assertEquals(1, params.getPage());
-        assertEquals(8, params.getPageSize());
+    @Test
+    void testResolveRejectsPageZero() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertThrows(BadRequestException.class, () -> PaginationParams.resolve(0, null, 8, 100));
     }
 }

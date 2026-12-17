@@ -26,6 +26,17 @@ public final class RestCarSortMapper {
         };
     }
 
+    /** {@code true} for an absent sort or one of the documented REST tokens. */
+    public static boolean isKnown(final String restSort) {
+        if (restSort == null || restSort.isBlank()) {
+            return true;
+        }
+        return switch (restSort.trim().toLowerCase(Locale.ROOT)) {
+            case "price_asc", "price_desc", "rating_desc", "recent", "name" -> true;
+            default -> false;
+        };
+    }
+
     public static boolean isBrowseShortcut(final String restSort) {
         if (restSort == null || restSort.isBlank()) {
             return false;

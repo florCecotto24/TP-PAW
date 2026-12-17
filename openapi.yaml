@@ -771,7 +771,7 @@ paths:
         - name: from
           in: query
           schema: { type: string, format: date }
-          description: Inicio de la ventana de disponibilidad (wall date).
+          description: Inicio de la ventana de disponibilidad (wall date, `yyyy-MM-dd`; otro formato → `400`).
         - name: until
           in: query
           schema: { type: string, format: date }
@@ -807,8 +807,8 @@ paths:
           in: query
           schema: { type: string, enum: [price_asc, price_desc, rating_desc, recent, name] }
           description: >
-            `name` ordena por marca+modelo (asc). `recent` es createdAt desc.
-            Tokens desconocidos caen al default `recent`.
+            `name` ordena por marca+modelo (asc). `recent` es createdAt desc
+            (default). Un token desconocido → `400`.
       security: []
       responses:
         "403":
@@ -1982,7 +1982,10 @@ components:
       name: page
       in: query
       schema: { type: integer, minimum: 1, default: 1 }
-      description: Número de página (la metadata de paginación va en el header Link, no en el body).
+      description: >
+        Número de página (la metadata de paginación va en el header `Link`,
+        con URIs absolutas, no en el body). `page` < 1 → `400`; una página
+        posterior a la última → `204` (sin contenido).
     pageSize:
       name: pageSize
       in: query

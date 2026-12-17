@@ -250,6 +250,44 @@ class CarListSupportTest {
                 () -> listFavoriteOf("http://localhost/paw-2026a-08/api/users/5", null));
     }
 
+    @Test
+    void testRejectsAnUnknownSortToken() {
+        // 1.Arrange: no stubs, validation runs before any query
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(BadRequestException.class, () -> listBrowse("cheapest", null));
+    }
+
+    @Test
+    void testRejectsAFromDateThatIsNotIso() {
+        // 1.Arrange: no stubs, validation runs before any query
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(BadRequestException.class, () -> listBrowse(null, "17/12/2026"));
+    }
+
+    @Test
+    void testAdminCatalogReturnsNoContentPastTheLastPage() {
+        // 1.Arrange
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
+                "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
+                .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
+        Mockito.when(adminService.listCars(List.of(), 0, pageSize))
+                .thenReturn(new Page<>(List.of(), 0, pageSize, 3L));
+
+        // 2.Act
+        final Response response = listCars(null, List.of("all"));
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    private Response listBrowse(final String sort, final String from) {
+        return support.listCars(PAGE, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, from, null, false, null, null, null, sort, null, request, uriInfo);
+    }
+
     private Response listFavoriteOf(final String userUrn, final RydenUserDetails viewer) {
         return support.listCars(PAGE, null, null, null, null, userUrn, null, null, null, null, null, null, null,
                 null, null, null, false, null, null, null, null, viewer, request, uriInfo);
