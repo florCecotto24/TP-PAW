@@ -175,13 +175,22 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional
-    public int markMessagesSeenForParticipant(final long viewerUserId, final long reservationId) {
+    public Optional<ReservationMessageDto> markSeenUpTo(
+            final long viewerUserId, final long reservationId, final long messageId) {
         final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
                 .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
             throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
-        return reservationMessageDao.markSeenByRecipient(reservationId, viewerUserId);
+        final Optional<ReservationMessageDto> message = getMessageForParticipant(viewerUserId, reservationId, messageId);
+        if (message.isEmpty()) {
+            return Optional.empty();
+        }
+        if (message.get().getSenderUserId() == viewerUserId) {
+            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT);
+        }
+        reservationMessageDao.markSeenByRecipient(reservationId, viewerUserId, messageId);
+        return getMessageForParticipant(viewerUserId, reservationId, messageId);
     }
 
     @Override

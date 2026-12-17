@@ -225,7 +225,7 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
         final long fromOwnerId = insertMessage(reservationId, ownerId, "From owner");
 
         // 2. Act
-        final int marked = dao.markSeenByRecipient(reservationId, ownerId);
+        final int marked = dao.markSeenByRecipient(reservationId, ownerId, fromOwnerId);
         em.flush();
 
         // 3. Assert
@@ -236,6 +236,22 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(1, marked);
         Assertions.assertTrue(riderMessageSeen);
         Assertions.assertFalse(ownerMessageSeen);
+    }
+
+    @Test
+    void testMarkSeenByRecipientLeavesLaterMessagesUnseen() {
+        // 1. Arrange — two messages from the rider; the owner reads up to the first one.
+        final long firstId = insertMessage(reservationId, riderId, "First");
+        final long laterId = insertMessage(reservationId, riderId, "Later");
+
+        // 2. Act
+        dao.markSeenByRecipient(reservationId, ownerId, firstId);
+        em.flush();
+
+        // 3. Assert
+        final Boolean laterSeen = jdbcTemplate.queryForObject(
+                "SELECT seen FROM reservation_messages WHERE id = ?", Boolean.class, laterId);
+        Assertions.assertFalse(laterSeen);
     }
 
     private long insertMessage(final long reservationId, final long senderUserId, final String body) {

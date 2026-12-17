@@ -4,7 +4,7 @@ import { ApiError } from '../../../api/client';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
 import { sessionClient } from '../../../session/sessionStore';
-import { idFromUri, listMessages, listMessagesLatestPage, acknowledgeMessageReceipts } from '../api';
+import { idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
 import {
   CHAT_FILE_ACCEPT,
   chatLimits,
@@ -147,7 +147,6 @@ export default function ReservationChatPanel({
   const { t, i18n } = useTranslation();
   const { id: myId } = useCurrentUser();
   const messagesUri = reservation.links.messages;
-  const messageReceiptsUri = reservation.links['message-receipts'];
   const chatAvailable = isChatAvailable(reservation);
 
   const [messages, setMessages] = useState<MessageDto[]>([]);
@@ -172,12 +171,16 @@ export default function ReservationChatPanel({
   const { stickyDayKey, dayBarScrolling, showDayBar, registerSeparator, syncStickyToLastDay } =
     useReservationChatStickyDay(messagesRef, hasMessages);
 
-  const acknowledgeReceipts = useCallback(() => {
-    if (!messageReceiptsUri) return;
-    void acknowledgeMessageReceipts(messageReceiptsUri).catch(() => {
-      /* lectura en segundo plano: no bloquear el chat */
-    });
-  }, [messageReceiptsUri]);
+  const acknowledgeReceipts = useCallback(
+    (loaded: MessageDto[]) => {
+      const target = lastUnseenReceived(loaded, myId);
+      if (!target?.links.self) return;
+      void markMessageSeen(target.links.self).catch(() => {
+        /* lectura en segundo plano: no bloquear el chat */
+      });
+    },
+    [myId],
+  );
 
   const loadLatest = useCallback(async () => {
     if (!messagesUri) return;
@@ -186,7 +189,7 @@ export default function ReservationChatPanel({
       setMessages(res.data ?? []);
       setPageLinks({ prev: res.page.prev, next: res.page.next });
       setLoadError(null);
-      acknowledgeReceipts();
+      acknowledgeReceipts(res.data ?? []);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'reservation.chat.notAvailable') {
         setLoadError(null);
@@ -219,7 +222,7 @@ export default function ReservationChatPanel({
           .then((res) => {
             if (res.data?.length) {
               setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
-              acknowledgeReceipts();
+              acknowledgeReceipts(res.data as MessageDto[]);
             }
           })
           .catch(() => {

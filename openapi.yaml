@@ -1524,8 +1524,8 @@ paths:
         trae `links.self` → `GET /reservations/{id}/messages/{messageId}`.
 
         **Solo lectura:** este GET no marca mensajes como leídos. El cliente
-        registra la lectura con `POST /reservations/{id}/message-receipts`
-        (link `message-receipts` en la reserva).
+        registra la lectura con `PATCH` sobre el último mensaje recibido
+        (`{"seen": true}`), que marca también los anteriores.
 
         Con `afterId`, la respuesta es una ventana incremental (hasta el
         `pageSize` de historial) **sin** headers `Link` ni `X-Total-Count`.
@@ -1582,22 +1582,6 @@ paths:
               schema: { $ref: "#/components/schemas/MessageDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
-  /reservations/{id}/message-receipts:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
-    post:
-      tags: [reservations]
-      summary: Registrar lectura del chat (marcar mensajes del otro como seen)
-      description: >
-        Crea un recibo de lectura para el participante autenticado: marca como
-        `seen` los mensajes del counterparty aún no leídos. Separado del GET
-        de mensajes para que GET no mute estado (REST).
-        Descubrible vía `links.message-receipts` en la reserva.
-      responses:
-        "204": { description: Recibo registrado (idempotente si no había unread). }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /reservations/{id}/messages/{messageId}:
     parameters:
       - $ref: "#/components/parameters/idPath"
@@ -1614,6 +1598,28 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [reservations]
+      summary: Marcar un mensaje como leído (destinatario)
+      description: >
+        El body es el JSON del mensaje con `{"seen": true}`; es lo único que se
+        puede cambiar y no se puede volver a `false`. Marca también como leídos
+        los mensajes anteriores que el llamante recibió en esa reserva ("leído
+        hasta acá"). Solo lo puede hacer quien recibió el mensaje.
+      requestBody:
+        required: true
+        content:
+          application/vnd.paw.message.v1+json:
+            schema: { $ref: "#/components/schemas/MessageDto" }
+      responses:
+        "200":
+          description: El mensaje, ya leído.
+          content:
+            application/vnd.paw.message.v1+json:
+              schema: { $ref: "#/components/schemas/MessageDto" }
+        "400": { description: "El body no es `{\"seen\": true}`." }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -2582,7 +2588,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/Links"
-          description: self, car, rider, owner, counterparty, messages, message-receipts, reviews, payment-receipt, refund-receipt.
+          description: self, car, rider, owner, counterparty, messages, reviews, payment-receipt, refund-receipt.
 
     CounterpartyContactDto:
       type: object

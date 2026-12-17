@@ -197,15 +197,17 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
 
     @Override
     @Transactional
-    public int markSeenByRecipient(final long reservationId, final long recipientUserId) {
+    public int markSeenByRecipient(final long reservationId, final long recipientUserId, final long upToMessageId) {
         final List<ReservationMessage> messages = em.createQuery(
                         "FROM ReservationMessage m "
                                 + "WHERE m.reservation.id = :reservationId "
                                 + "AND m.sender.id != :recipientUserId "
+                                + "AND m.id <= :upToMessageId "
                                 + "AND m.seen = false",
                         ReservationMessage.class)
                 .setParameter("reservationId", reservationId)
                 .setParameter("recipientUserId", recipientUserId)
+                .setParameter("upToMessageId", upToMessageId)
                 .getResultList();
         for (final ReservationMessage message : messages) {
             message.setSeen(true);

@@ -4,7 +4,8 @@ import { getCollectionPath } from '../../api/apiDiscovery';
 import { getLinkCollectionPage } from '../../api/client';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
-import { listReservations, postReview } from './api';
+import { lastUnseenReceived, listReservations, postReview } from './api';
+import type { MessageDto } from './types';
 
 type LinkPageCall = {
   path: string;
@@ -158,5 +159,26 @@ describe('reservations api hypermedia', () => {
     expect(postCalls[0].body).toBeInstanceOf(Uint8Array);
     expect(postCalls[0].opts.accept).toBe(MediaTypes.review);
     expect(postCalls[0].opts.contentType).toMatch(/^multipart\/form-data; boundary=/);
+  });
+
+  it('testLastUnseenReceivedPicksTheNewestMessageFromTheCounterparty', () => {
+    // 1.Arrange
+    const msg = (self: string, sender: string, seen: boolean) =>
+      ({ seen, links: { self, sender } }) as unknown as MessageDto;
+    const messages = [msg('/m/1', '/users/7', false), msg('/m/2', '/users/7', false), msg('/m/3', '/users/5', false)];
+    // 2.Act
+    const target = lastUnseenReceived(messages, '5');
+    // 3.Assert
+    expect(target?.links.self).toBe('/m/2');
+  });
+
+  it('testLastUnseenReceivedIsNullWhenEverythingReceivedWasSeen', () => {
+    // 1.Arrange
+    const msg = (self: string, sender: string, seen: boolean) =>
+      ({ seen, links: { self, sender } }) as unknown as MessageDto;
+    // 2.Act
+    const target = lastUnseenReceived([msg('/m/1', '/users/7', true), msg('/m/2', '/users/5', false)], '5');
+    // 3.Assert
+    expect(target).toBeNull();
   });
 });

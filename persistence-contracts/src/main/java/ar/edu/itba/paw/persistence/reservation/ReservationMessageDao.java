@@ -29,5 +29,9 @@ public interface ReservationMessageDao {
 
     int markEmailNotified(Collection<Long> messageIds);
 
-    int markSeenByRecipient(long reservationId, long recipientUserId);
+    /**
+     * Marks as seen every message of the reservation sent to {@code recipientUserId} with id up to
+     * {@code upToMessageId} ("read up to here"). Returns how many changed.
+     */
+    int markSeenByRecipient(long reservationId, long recipientUserId, long upToMessageId);
 }

@@ -298,11 +298,25 @@ export async function listMessagesLatestPage(
 }
 
 /**
- * Registra lectura del chat (POST message-receipts). Separado del GET para no mutar en lectura.
- * Idempotente; fallos silenciosos (p.ej. chat cerrado) no bloquean la UI.
+ * Marks a received message as seen (`PATCH` with `{"seen": true}` on its own URN); the server marks the
+ * earlier received messages too ("read up to here"). Kept apart from the GET so reading never mutates.
  */
-export async function acknowledgeMessageReceipts(messageReceiptsUri: string): Promise<void> {
-  await sessionClient.post(messageReceiptsUri);
+export async function markMessageSeen(messageSelf: string): Promise<void> {
+  await sessionClient.patch(messageSelf, { seen: true }, {
+    accept: MediaTypes.message,
+    contentType: MediaTypes.message,
+  });
+}
+
+/** The newest message in `messages` that the viewer received and has not seen yet, if any. */
+export function lastUnseenReceived(messages: MessageDto[], myId: string | null | undefined): MessageDto | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (idFromUri(msg.links.sender) !== myId && !msg.seen) {
+      return msg;
+    }
+  }
+  return null;
 }
 
 /** Envía un mensaje (multipart: body + file opcional). */

@@ -5,6 +5,7 @@ import java.io.IOException;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
+import javax.ws.rs.PATCH;
 import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
@@ -23,6 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.ReservationMessageHttpSupport;
@@ -79,6 +81,21 @@ public class ReservationMessageController {
                 messageId,
                 currentUserResolver.currentPrincipalOrNull(),
                 uriInfo);
+    }
+
+    /** Marks the message as seen ({@code {"seen": true}}), and the earlier ones the caller received. */
+    @PATCH
+    @Path("/{messageId}")
+    @Consumes(VndMediaType.MESSAGE_V1_JSON)
+    @Produces(VndMediaType.MESSAGE_V1_JSON)
+    @PreAuthorize(
+            "@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
+    public Response markMessageSeen(
+            @P("id") @PathParam("id") final long reservationId,
+            @PathParam("messageId") final long messageId,
+            final MessageDto patch) {
+        return reservationMessageHttpSupport.markSeen(
+                reservationId, messageId, patch, currentUserResolver.requirePrincipal(), uriInfo);
     }
 
     @POST

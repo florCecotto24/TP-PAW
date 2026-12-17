@@ -28,12 +28,14 @@ public interface ReservationMessageService {
             long viewerUserId, long reservationId, long afterMessageId);
 
     /**
-     * Marks messages from the counterparty as seen for the viewer. Must not be folded into
-     * GET/poll — those stay read-only (REST: GET must not mutate).
+     * The recipient marks {@code messageId} as seen, together with every earlier message they received
+     * in the reservation ("read up to here"), and gets the message back. Empty when the message is not
+     * in the reservation. Must not be folded into GET/poll (REST: GET must not mutate).
      *
-     * @return how many rows flipped to seen
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationMessageException when the viewer is not a
+     *     participant, the chat is closed, or the viewer sent that message.
      */
-    int markMessagesSeenForParticipant(long viewerUserId, long reservationId);
+    Optional<ReservationMessageDto> markSeenUpTo(long viewerUserId, long reservationId, long messageId);
 
     ReservationMessageDto postMessage(long senderUserId, long reservationId, String body);
 
