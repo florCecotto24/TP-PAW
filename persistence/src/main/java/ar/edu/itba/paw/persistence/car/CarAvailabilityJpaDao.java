@@ -77,6 +77,27 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     }
 
     @Override
+    public CarAvailability updateTerms(
+            final long availabilityId,
+            final BigDecimal dayPrice,
+            final String startPointStreet,
+            final String startPointNumber,
+            final Long neighborhoodId,
+            final LocalTime checkInTime,
+            final LocalTime checkOutTime) {
+        final CarAvailability availability = em.find(CarAvailability.class, availabilityId);
+        if (availability == null) {
+            throw new IllegalArgumentException("Unknown availability " + availabilityId);
+        }
+        final Neighborhood neighborhoodRef = neighborhoodId == null
+                ? null
+                : em.getReference(Neighborhood.class, neighborhoodId);
+        availability.changeTerms(dayPrice, startPointStreet, startPointNumber, neighborhoodRef,
+                checkInTime, checkOutTime, OffsetDateTime.now());
+        return availability;
+    }
+
+    @Override
     @Transactional
     public CarAvailability createFullForCar(
             final long carId,

@@ -144,6 +144,28 @@ public class CarAvailability {
         return new Builder();
     }
 
+    /**
+     * Changes the terms of this period in place (price, meeting point and times). The dates are not
+     * touched: moving the period creates new rows instead, because the effective calendar is derived
+     * from them.
+     */
+    public void changeTerms(
+            final BigDecimal newDayPrice,
+            final String newStartPointStreet,
+            final String newStartPointNumber,
+            final Neighborhood newNeighborhood,
+            final LocalTime newCheckInTime,
+            final LocalTime newCheckOutTime,
+            final OffsetDateTime changedAt) {
+        this.dayPrice = newDayPrice;
+        this.startPointStreet = newStartPointStreet;
+        this.startPointNumber = newStartPointNumber;
+        this.neighborhood = newNeighborhood;
+        this.checkInTime = Objects.requireNonNull(newCheckInTime);
+        this.checkOutTime = Objects.requireNonNull(newCheckOutTime);
+        this.updatedAt = Objects.requireNonNull(changedAt);
+    }
+
     public static final class Builder {
         private long id;
         private Car car;

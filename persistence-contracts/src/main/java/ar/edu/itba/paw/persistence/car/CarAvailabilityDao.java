@@ -34,6 +34,16 @@ public interface CarAvailabilityDao {
      */
     List<CarAvailability> findOverlappingRangeByCar(long carId, LocalDate from, LocalDate to);
 
+    /** Updates price, meeting point and times of an existing row in place; its dates stay the same. */
+    CarAvailability updateTerms(
+            long availabilityId,
+            BigDecimal dayPrice,
+            String startPointStreet,
+            String startPointNumber,
+            Long neighborhoodId,
+            LocalTime checkInTime,
+            LocalTime checkOutTime);
+
     /**
      * Inserts a fully-specified row bound to a {@code car_id} only. Used by the car-centric publish/edit
      * flow which needs to lay down both {@code OFFERED} and {@code WITHDRAWN} rows with explicit

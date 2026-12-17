@@ -97,6 +97,9 @@ public final class CarAvailabilityHttpSupport {
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         requireCarExists(carId);
+        if (form != null) {
+            form.applyCreateDefaults();
+        }
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final List<CarAvailability> created = carAvailabilityService.createListing(
                 viewer.getUserId(), carId, toInput(form), Instant.now());
@@ -126,9 +129,15 @@ public final class CarAvailabilityHttpSupport {
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         requireCarExists(carId);
-        formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
+        final CarAvailability current = carAvailabilityService.findByIdForCar(carId, availabilityId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
+        final AvailabilityCreateForm merged = form != null ? form : new AvailabilityCreateForm();
+        merged.fillMissingFrom(current, current.getNeighborhoodId()
+                .map(id -> RestUriUtils.neighborhoodUri(uriInfo, id).toString())
+                .orElse(null));
+        formValidationSupport.validate(merged, ValidationGroups.OnCreateListing.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
-                viewer.getUserId(), carId, availabilityId, toInput(form), Instant.now());
+                viewer.getUserId(), carId, availabilityId, toInput(merged), Instant.now());
         return Response.ok(AvailabilityDto.from(updated, uriInfo)).build();
     }
 

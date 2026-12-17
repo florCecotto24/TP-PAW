@@ -1058,9 +1058,13 @@ paths:
       tags: [cars]
       summary: Editar un período (owner)
       description: >
-        Internamente inserta una fila OFFERED nueva + filas WITHDRAWN para los
-        días retirados (layering por createdAt). El cliente lo ve como una
-        edición sobre la misma URN.
+        Edición parcial: los campos que no vienen en el body conservan su valor
+        actual. Si no cambian las fechas (precio, punto de encuentro, barrio u
+        horarios), el período se actualiza en el lugar y conserva su URN. Si
+        cambian las fechas, el período resultante es uno nuevo (fila OFFERED
+        nueva + filas WITHDRAWN para los días retirados, porque el calendario
+        efectivo se calcula por capas según createdAt); su URN viene en
+        `links.self` de la respuesta.
       requestBody:
         required: true
         content:

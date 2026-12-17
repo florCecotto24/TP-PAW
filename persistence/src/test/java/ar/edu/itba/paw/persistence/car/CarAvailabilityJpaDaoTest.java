@@ -66,6 +66,42 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testUpdateTermsChangesThePriceOfTheSameRow() {
+        // 1. Arrange
+        final long id = insertAvailability(
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10),
+                new BigDecimal("100.00"), "offered", OffsetDateTime.parse("2026-07-01T10:00:00Z"));
+
+        // 2. Act
+        dao.updateTerms(id, new BigDecimal("130.00"), "Belgrano", null, null,
+                LocalTime.of(10, 0), LocalTime.of(18, 0));
+        em.flush();
+
+        // 3. Assert
+        final BigDecimal price = jdbcTemplate.queryForObject(
+                "SELECT day_price FROM car_availability WHERE id = ?", BigDecimal.class, id);
+        Assertions.assertEquals(0, new BigDecimal("130.00").compareTo(price));
+    }
+
+    @Test
+    void testUpdateTermsDoesNotCreateNewRows() {
+        // 1. Arrange
+        final long id = insertAvailability(
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10),
+                new BigDecimal("100.00"), "offered", OffsetDateTime.parse("2026-07-01T10:00:00Z"));
+
+        // 2. Act
+        dao.updateTerms(id, new BigDecimal("130.00"), "Palermo", "123", null,
+                LocalTime.of(9, 0), LocalTime.of(19, 0));
+        em.flush();
+
+        // 3. Assert
+        final Long rows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM car_availability WHERE car_id = ?", Long.class, carId);
+        Assertions.assertEquals(1L, rows);
+    }
+
+    @Test
     void testFindEffectiveForDayPicksMostRecentCreatedAtWhenTwoRowsOverlap() {
         // 1. Arrange — two overlapping offers, second one is more recent.
         final OffsetDateTime t1 = OffsetDateTime.parse("2026-07-01T10:00:00Z");

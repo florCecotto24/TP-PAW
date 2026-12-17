@@ -520,6 +520,18 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_REQUIRED);
         }
         final AvailabilityPeriod newPeriod = input.periods().get(0);
+        if (newPeriod.getStartInclusive().equals(old.getStartInclusive())
+                && newPeriod.getEndInclusive().equals(old.getEndInclusive())
+                && old.getKind() == CarAvailability.Kind.OFFERED) {
+            // Same dates: the bookable days do not change, so the period keeps its row and its URN.
+            requireOwnerOfCarNotBlocked(carId);
+            return carAvailabilityDao.updateTerms(
+                    availabilityId,
+                    input.pricePerDay(),
+                    input.startPointStreet(), input.rawStartPointNumber(),
+                    input.rawNeighborhoodId(),
+                    input.checkInTime(), input.checkOutTime());
+        }
         return applyOwnerEditByCar(
                 carId,
                 old.getStartInclusive(), old.getEndInclusive(),

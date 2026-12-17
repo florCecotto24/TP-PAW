@@ -53,11 +53,52 @@ public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
 
     @NotNull(message = "{validation.checkInTime.notNull}", groups = ValidationGroups.OnCreateListing.class)
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
-    private LocalTime checkInTime = CarAvailability.DEFAULT_CHECK_IN_TIME;
+    private LocalTime checkInTime;
 
     @NotNull(message = "{validation.checkOutTime.notNull}", groups = ValidationGroups.OnCreateListing.class)
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
-    private LocalTime checkOutTime = CarAvailability.DEFAULT_CHECK_OUT_TIME;
+    private LocalTime checkOutTime;
+
+    /** {@code POST}: absent check-in / check-out times take the defaults. */
+    public void applyCreateDefaults() {
+        if (checkInTime == null) {
+            checkInTime = CarAvailability.DEFAULT_CHECK_IN_TIME;
+        }
+        if (checkOutTime == null) {
+            checkOutTime = CarAvailability.DEFAULT_CHECK_OUT_TIME;
+        }
+    }
+
+    /**
+     * {@code PATCH}: fields absent from the body keep the current values of the period, so only the
+     * fields sent are changed.
+     */
+    public void fillMissingFrom(final CarAvailability current, final String currentNeighborhoodUri) {
+        if (startDate == null) {
+            startDate = current.getStartInclusive();
+        }
+        if (endDate == null) {
+            endDate = current.getEndInclusive();
+        }
+        if (dayPrice == null) {
+            dayPrice = current.getDayPrice().orElse(null);
+        }
+        if (startPointStreet == null) {
+            startPointStreet = current.getStartPointStreet();
+        }
+        if (startPointNumber == null) {
+            startPointNumber = current.getStartPointNumber().orElse(null);
+        }
+        if (neighborhoodUri == null) {
+            neighborhoodUri = currentNeighborhoodUri;
+        }
+        if (checkInTime == null) {
+            checkInTime = current.getCheckInTime();
+        }
+        if (checkOutTime == null) {
+            checkOutTime = current.getCheckOutTime();
+        }
+    }
 
     public LocalDate getStartDate() {
         return startDate;
