@@ -79,12 +79,16 @@ cd frontend && npm install && npm run dev
 
 Vite proxies REST resources to the backend (see `frontend/vite.config.ts`).
 
-## Demo account
+## Demo accounts
 
-For demos or manual testing you can sign in with this user. The same credentials work for the associated Gmail inbox (to read e-mail sent by the app during a demo):
+One account per access level, valid on the deployed application:
 
-- **Email:** `user.ryden.paw@gmail.com`
-- **Password:** `ryden.password`
+| Role | Email | Password |
+|------|-------|----------|
+| `USER` | `user.ryden.paw@gmail.com` | `ryden.password` |
+| `ADMIN` | `fcecotto@itba.edu.ar` | `89kG9tPZhH5jNXq` |
+
+These are Ryden passwords only: they do not open the associated mail inboxes.
 
 ## Tests
 
