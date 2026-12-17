@@ -30,6 +30,7 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.services.car.CarListingPolicyService;
+import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarService;
@@ -57,6 +58,7 @@ public final class CarListSupport {
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
     private final FavCarService favCarService;
+    private final CarPictureService carPictureService;
 
     public CarListSupport(
             final CarService carService,
@@ -65,7 +67,8 @@ public final class CarListSupport {
             final AdminService adminService,
             final CarResourceAccess carResourceAccess,
             final PaginationSupport paginationSupport,
-            final FavCarService favCarService) {
+            final FavCarService favCarService,
+            final CarPictureService carPictureService) {
         this.carService = carService;
         this.carListingPolicyService = carListingPolicyService;
         this.carMarketInsightService = carMarketInsightService;
@@ -73,6 +76,7 @@ public final class CarListSupport {
         this.carResourceAccess = carResourceAccess;
         this.paginationSupport = paginationSupport;
         this.favCarService = favCarService;
+        this.carPictureService = carPictureService;
     }
 
     /**
@@ -333,13 +337,20 @@ public final class CarListSupport {
         return CarSummaryDto.fromConsumerBrowseCarCards(cards, uriInfo, marketContexts);
     }
 
+    /** Cover picture ids of a page of cars, in one query. */
+    private Map<Long, Long> coverPictureIds(final Page<Car> page) {
+        return carPictureService.findCoverPictureIdsByCarIds(
+                page.getContent().stream().map(Car::getId).collect(Collectors.toList()));
+    }
+
     private Response pagedCarSummariesFromEntities(
             final Page<Car> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
+        final Map<Long, Long> covers = coverPictureIds(page);
         final List<CarSummaryDto> dtos = page.getContent().stream()
-                .map(car -> CarSummaryDto.from(car, uriInfo))
+                .map(car -> CarSummaryDto.from(car, covers.get(car.getId()), uriInfo))
                 .collect(Collectors.toList());
         return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
     }
@@ -349,8 +360,9 @@ public final class CarListSupport {
         if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
+        final Map<Long, Long> covers = coverPictureIds(page);
         final List<CarDto> dtos = page.getContent().stream()
-                .map(car -> CarDto.fromPrivate(car, uriInfo))
+                .map(car -> CarDto.fromPrivate(car, covers.get(car.getId()), uriInfo))
                 .collect(Collectors.toList());
         return pagedFullCarsOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
     }

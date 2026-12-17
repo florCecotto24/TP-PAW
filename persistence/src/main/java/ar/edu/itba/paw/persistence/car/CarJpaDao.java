@@ -233,9 +233,9 @@ public class CarJpaDao implements CarDao {
         return new Page<>(content, page, pageSize, total);
     }
 
-    private Map<Long, Long> loadCoverImageIdByCarIds(final Collection<Long> carIds) {
+    private Map<Long, Long> loadCoverPictureIdByCarIds(final Collection<Long> carIds) {
         // Pictures belong to CarPicture, so we delegate ownership of that query to its DAO.
-        return carPictureDao.findCoverImageIdsByCarIds(carIds);
+        return carPictureDao.findCoverPictureIdsByCarIds(carIds);
     }
 
     // -------------------------------------------------------------------------
@@ -653,7 +653,7 @@ public class CarJpaDao implements CarDao {
         final Map<Long, Car> carById = cars.stream().collect(Collectors.toMap(Car::getId, Function.identity()));
 
         // Cover image and "from" price are owned by other DAOs; delegate to them.
-        final Map<Long, Long> imageMap = carPictureDao.findCoverImageIdsByCarIds(idLongs);
+        final Map<Long, Long> imageMap = carPictureDao.findCoverPictureIdsByCarIds(idLongs);
         final Map<Long, BigDecimal> priceMap = carAvailabilityDao.findMinOfferedDayPriceByCarIds(idLongs);
 
         return idLongs.stream()
@@ -664,7 +664,7 @@ public class CarJpaDao implements CarDao {
                         .carId(c.getId())
                         .brand(c.getBrand())
                         .model(c.getModel())
-                        .imageId(imageMap.getOrDefault(c.getId(), 0L))
+                        .coverPictureId(imageMap.getOrDefault(c.getId(), 0L))
                         .dayPrice(priceMap.get(c.getId()))
                         .status(c.getStatus())
                         .ratingAvg(c.getRatingAvg().orElse(null))
@@ -935,7 +935,7 @@ public class CarJpaDao implements CarDao {
                 Car.class), Map.of("ids", orderedCarIds)).getResultList();
         final Map<Long, Car> byId = cars.stream()
                 .collect(Collectors.toMap(Car::getId, Function.identity(), (a, b) -> a));
-        final Map<Long, Long> imageByCar = loadCoverImageIdByCarIds(orderedCarIds);
+        final Map<Long, Long> imageByCar = loadCoverPictureIdByCarIds(orderedCarIds);
         return orderedCarIds.stream()
                 .map(byId::get)
                 .filter(Objects::nonNull)
@@ -943,7 +943,7 @@ public class CarJpaDao implements CarDao {
                         .carId(c.getId())
                         .brand(c.getBrand())
                         .model(c.getModel())
-                        .imageId(imageByCar.getOrDefault(c.getId(), 0L))
+                        .coverPictureId(imageByCar.getOrDefault(c.getId(), 0L))
                         .dayPrice(priceById.get(c.getId()))
                         .status(c.getStatus())
                         .ratingAvg(c.getRatingAvg().orElse(null))

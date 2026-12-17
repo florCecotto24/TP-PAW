@@ -14,7 +14,7 @@ public final class CarCard {
     private final long carId;
     private final String brand;
     private final String model;
-    private final long imageId;
+    private final long coverPictureId;
     private final BigDecimal dayPrice;
     private final Car.Status status;
     private final BigDecimal ratingAvg;
@@ -30,7 +30,7 @@ public final class CarCard {
         this.carId = b.carId;
         this.brand = b.brand;
         this.model = b.model;
-        this.imageId = b.imageId;
+        this.coverPictureId = b.coverPictureId;
         this.dayPrice = b.dayPrice;
         this.status = b.status;
         this.ratingAvg = b.ratingAvg;
@@ -48,7 +48,7 @@ public final class CarCard {
      * Builder for {@link CarCard} (Effective Java, Item 2: avoids the telescoping-constructor smell
      * for the many optional fields — cover image, day price, status, rating, owner id, minimum
      * rental days). Required fields ({@code carId}, {@code brand}, {@code model}) are validated in
-     * {@link #build()}; everything else has a sensible default ({@code imageId=0L}, {@code
+     * {@link #build()}; everything else has a sensible default ({@code coverPictureId=0L}, {@code
      * minimumRentalDays=1}, nulls or {@code false}).
      */
     public static final class Builder {
@@ -56,7 +56,7 @@ public final class CarCard {
         private String brand;
         private String model;
         /** {@code 0L} means "no cover image". */
-        private long imageId;
+        private long coverPictureId;
         private BigDecimal dayPrice;
         private Car.Status status;
         private BigDecimal ratingAvg;
@@ -80,8 +80,8 @@ public final class CarCard {
             return this;
         }
 
-        public Builder imageId(final long imageId) {
-            this.imageId = imageId;
+        public Builder coverPictureId(final long coverPictureId) {
+            this.coverPictureId = coverPictureId;
             return this;
         }
 
@@ -143,8 +143,8 @@ public final class CarCard {
         return model;
     }
 
-    public long getImageId() {
-        return imageId;
+    public long getCoverPictureId() {
+        return coverPictureId;
     }
 
     public BigDecimal getDayPrice() {

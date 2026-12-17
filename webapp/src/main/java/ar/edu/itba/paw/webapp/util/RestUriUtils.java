@@ -185,13 +185,6 @@ public final class RestUriUtils {
                 .build();
     }
 
-    public static URI carPrimaryPictureUri(final UriInfo uriInfo, final long carId) {
-        return uriInfo.getBaseUriBuilder()
-                .path("cars").path(String.valueOf(carId))
-                .path("pictures").path("primary")
-                .build();
-    }
-
     public static URI carPictureUri(final UriInfo uriInfo, final long carId, final long pictureId) {
         return uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
@@ -351,9 +344,11 @@ public final class RestUriUtils {
                 .build();
     }
 
-    public static URI imageUri(final UriInfo uriInfo, final long imageId) {
+    /** {@code GET /reviews/{id}/image}: the image attached to a review (its only URN). */
+    public static URI reviewImageUri(final UriInfo uriInfo, final long reviewId) {
         return uriInfo.getBaseUriBuilder()
-                .path("image").path(String.valueOf(imageId))
+                .path("reviews").path(String.valueOf(reviewId))
+                .path("image")
                 .build();
     }
 }

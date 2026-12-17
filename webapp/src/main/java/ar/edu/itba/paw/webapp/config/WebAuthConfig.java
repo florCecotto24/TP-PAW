@@ -187,7 +187,7 @@ public class WebAuthConfig {
                                 ant(HttpMethod.GET, "/api/users/*/profile-picture"),
                                 ant(HttpMethod.GET, "/api/reviews"),
                                 ant(HttpMethod.GET, "/api/reviews/*"),
-                                ant(HttpMethod.GET, "/api/image/*"))
+                                ant(HttpMethod.GET, "/api/reviews/*/image"))
                         .permitAll()
                         // Account bootstrap: registration + OTP credential issuance (no verb URLs).
                         .requestMatchers(ant(HttpMethod.POST, "/api/users")).permitAll()

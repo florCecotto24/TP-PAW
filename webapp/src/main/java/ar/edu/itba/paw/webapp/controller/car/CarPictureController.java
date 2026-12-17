@@ -85,13 +85,6 @@ public class CarPictureController {
     }
 
     @GET
-    @Path("/primary")
-    public Response getPrimaryPictureBytes(@PathParam("id") final long carId) {
-        return carPictureHttpSupport.primaryBytes(
-                carId, currentUserResolver.currentPrincipalOrNull(), request);
-    }
-
-    @GET
     @Path("/{pictureId}")
     public Response getPictureBytes(
             @PathParam("id") final long carId,

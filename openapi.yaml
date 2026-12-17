@@ -646,6 +646,25 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /reviews/{reviewId}/image:
+    parameters:
+      - name: reviewId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [reviews, files]
+      summary: Imagen adjunta a una reseña
+      description: >
+        Única URN de la imagen de una reseña (`review.links.image`, presente solo
+        si tiene imagen). Misma visibilidad que la reseña.
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/BinaryImage"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   #############################################################################
   # CARS  (incluye lo que el MVC llamaba "publicación")
   #############################################################################
@@ -1168,20 +1187,6 @@ paths:
               schema: { $ref: "#/components/schemas/PictureDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
-  /cars/{id}/pictures/primary:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
-    get:
-      tags: [cars, files]
-      summary: Imagen/video principal de la galería (menor displayOrder)
-      description: >
-        URN estable para la portada del auto. Devuelve los bytes del primer item de la galería
-        (misma semántica que `links.cover` en tarjetas cuando existe).
-      security: []
-      responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /cars/{id}/pictures/{pictureId}:
     parameters:
       - $ref: "#/components/parameters/idPath"
@@ -1192,6 +1197,10 @@ paths:
     get:
       tags: [cars, files]
       summary: Bytes de una imagen/video de la galería (público)
+      description: >
+        Única URN de cada foto de la galería. `links.cover` de autos y reservas
+        apunta acá (a la foto de portada: la primera con imagen según
+        `displayOrder`) y se omite cuando el auto no tiene fotos.
       security: []
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
@@ -1239,23 +1248,6 @@ paths:
       responses:
         "204": { description: Quitado. }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /image/{id}:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
-    get:
-      tags: [files]
-      summary: Bytes públicos de una imagen por id
-      description: >
-        URI canónica para blobs anónimos referenciados por id (p.ej. foto adjunta
-        a una reseña vía `review.links.image`). No sirve documentos KYC, comprobantes
-        ni seguros. Covers de autos y fotos de perfil usan sub-recursos tipados
-        (`/cars/{id}/pictures/primary`, `/users/{id}/profile-picture`), no esta URI.
-      security: []
-      responses:
-        "200":
-          $ref: "#/components/responses/BinaryImage"
         "404": { $ref: "#/components/responses/NotFound" }
 
   #############################################################################

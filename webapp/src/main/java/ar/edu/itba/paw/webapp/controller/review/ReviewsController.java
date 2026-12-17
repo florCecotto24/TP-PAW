@@ -12,6 +12,7 @@ import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -95,5 +96,13 @@ public final class ReviewsController {
     public Response getReview(@PathParam("reviewId") final long reviewId) {
         return reviewRepresentationSupport.getReview(
                 reviewId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+    }
+
+    /** The review's attached image (bytes). Its only URN; there is no generic {@code /image/{id}}. */
+    @GET
+    @Path("/{reviewId}/image")
+    public Response getReviewImage(@PathParam("reviewId") final long reviewId, @Context final Request request) {
+        return reviewRepresentationSupport.getReviewImage(
+                reviewId, currentUserResolver.currentPrincipalOrNull(), request);
     }
 }

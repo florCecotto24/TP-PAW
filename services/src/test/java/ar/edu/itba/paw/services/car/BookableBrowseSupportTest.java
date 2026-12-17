@@ -25,8 +25,8 @@ class BookableBrowseSupportTest {
 
     @Test
     void testRetainBookableCardsHidesFullyReservedCars() {
-        final CarCard bookable = CarCard.builder().carId(1L).brand("A").model("B").imageId(0L).build();
-        final CarCard exhausted = CarCard.builder().carId(2L).brand("C").model("D").imageId(0L).build();
+        final CarCard bookable = CarCard.builder().carId(1L).brand("A").model("B").coverPictureId(0L).build();
+        final CarCard exhausted = CarCard.builder().carId(2L).brand("C").model("D").coverPictureId(0L).build();
 
         when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(eq(List.of(1L, 2L)), any()))
                 .thenReturn(Map.of(1L, true, 2L, false));

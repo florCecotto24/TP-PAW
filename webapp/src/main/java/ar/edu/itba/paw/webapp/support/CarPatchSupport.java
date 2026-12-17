@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
+import java.util.List;
+
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -7,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarDto;
@@ -23,10 +26,15 @@ public final class CarPatchSupport {
 
     private final CarService carService;
     private final CarResourceAccess carResourceAccess;
+    private final CarPictureService carPictureService;
 
-    public CarPatchSupport(final CarService carService, final CarResourceAccess carResourceAccess) {
+    public CarPatchSupport(
+            final CarService carService,
+            final CarResourceAccess carResourceAccess,
+            final CarPictureService carPictureService) {
         this.carService = carService;
         this.carResourceAccess = carResourceAccess;
+        this.carPictureService = carPictureService;
     }
 
     public Response apply(
@@ -55,7 +63,7 @@ public final class CarPatchSupport {
 
         final Car updated = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        return Response.ok(CarDto.fromPrivate(updated, uriInfo))
+        return Response.ok(CarDto.fromPrivate(updated, carPictureService.findCoverPictureIdsByCarIds(List.of(updated.getId())).get(updated.getId()), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                 .build();
     }

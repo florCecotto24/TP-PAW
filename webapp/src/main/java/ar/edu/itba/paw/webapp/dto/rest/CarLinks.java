@@ -16,25 +16,33 @@ public final class CarLinks {
         return new CarBuilder(carId, ownerId, uriInfo);
     }
 
-    public static LinksDto forCar(final Car car, final UriInfo uriInfo) {
+    /**
+     * Links of a car entity. {@code links.cover} is the canonical URN of its cover picture
+     * ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
+     */
+    public static LinksDto forCar(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
         final Long modelId = car.getCarModel().map(m -> m.getId()).orElse(null);
         final Long brandId = car.getCarModel().map(m -> m.getBrandId()).orElse(null);
-        return car(car.getId(), car.getOwnerId(), uriInfo)
+        final CarBuilder builder = car(car.getId(), car.getOwnerId(), uriInfo)
                 .modelId(modelId)
-                .brandId(brandId)
-                .includeCoverLink()
-                .build();
+                .brandId(brandId);
+        if (coverPictureId != null && coverPictureId > 0) {
+            builder.coverPictureId(coverPictureId);
+        }
+        return builder.build();
     }
 
-    /** Browse/favorites card projection: always exposes {@code links.cover} (primary gallery bytes). */
+    /** Browse/favorites card projection: {@code links.cover} → the cover picture's canonical URN. */
     public static LinksDto forCarCard(final CarCard card, final UriInfo uriInfo) {
         final Long ownerId = card.getOwnerId();
-        return car(
+        final CarBuilder builder = car(
                 card.getCarId(),
                 ownerId != null && ownerId > 0 ? ownerId : null,
-                uriInfo)
-                .includeCoverLink()
-                .build();
+                uriInfo);
+        if (card.getCoverPictureId() > 0) {
+            builder.coverPictureId(card.getCoverPictureId());
+        }
+        return builder.build();
     }
 
     public static final class CarBuilder {
@@ -44,8 +52,7 @@ public final class CarLinks {
         private final UriInfo uriInfo;
         private Long modelId;
         private Long brandId;
-        private Long coverImageId;
-        private boolean includeCoverLink;
+        private Long coverPictureId;
 
         private CarBuilder(final long carId, final Long ownerId, final UriInfo uriInfo) {
             this.carId = carId;
@@ -63,14 +70,9 @@ public final class CarLinks {
             return this;
         }
 
-        public CarBuilder coverImageId(final long coverImageId) {
-            this.coverImageId = coverImageId;
-            return this;
-        }
-
-        /** Exposes {@code links.cover} → {@code GET /cars/{id}/pictures/primary} (bytes). */
-        public CarBuilder includeCoverLink() {
-            this.includeCoverLink = true;
+        /** Exposes {@code links.cover} → {@code GET /cars/{id}/pictures/{pictureId}} (the cover's own URN). */
+        public CarBuilder coverPictureId(final long coverPictureId) {
+            this.coverPictureId = coverPictureId;
             return this;
         }
 
@@ -97,10 +99,10 @@ public final class CarLinks {
                     .withRelated("insurance", RestUriUtils.carInsuranceUri(uriInfo, carId).toString())
                     .withRelated("reviews", RestUriUtils.carReviewsUri(uriInfo, carId).toString())
                     .withRelated("similar", RestUriUtils.carSimilarUri(uriInfo, carId).toString());
-            if (includeCoverLink || (coverImageId != null && coverImageId > 0)) {
+            if (coverPictureId != null && coverPictureId > 0) {
                 links = links.withRelated(
                         "cover",
-                        RestUriUtils.carPrimaryPictureUri(uriInfo, carId).toString());
+                        RestUriUtils.carPictureUri(uriInfo, carId, coverPictureId).toString());
             }
             return links;
         }

@@ -37,8 +37,9 @@ public final class ReviewDto {
                 .withRelated("reservation", RestUriUtils.reservationUri(uriInfo, reservationId).toString())
                 .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString())
                 .withRelated("author", RestUriUtils.userUri(uriInfo, author.getId()).toString());
-        review.getImage().map(img -> img.getId()).ifPresent(imageId ->
-                dto.links.withRelated("image", RestUriUtils.imageUri(uriInfo, imageId).toString()));
+        if (review.getImage().isPresent()) {
+            dto.links.withRelated("image", RestUriUtils.reviewImageUri(uriInfo, review.getId()).toString());
+        }
         return dto;
     }
 

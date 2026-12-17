@@ -36,7 +36,7 @@ public final class CarSummaryDto {
     }
 
     /** Teaser from a hydrated car entity (same URI as {@link CarDto}, different MIME). */
-    public static CarSummaryDto from(final Car car, final UriInfo uriInfo) {
+    public static CarSummaryDto from(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
         final CarSummaryDto dto = new CarSummaryDto();
         dto.brandName = car.getBrand();
         dto.modelName = car.getModel();
@@ -46,7 +46,7 @@ public final class CarSummaryDto {
         dto.ratingAvg = car.getRatingAvg().orElse(null);
         dto.dayPrice = null;
         dto.modelValidated = !car.isModelPendingValidation();
-        dto.links = CarLinks.forCar(car, uriInfo);
+        dto.links = CarLinks.forCar(car, coverPictureId, uriInfo);
         return dto;
     }
 

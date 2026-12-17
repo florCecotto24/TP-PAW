@@ -142,7 +142,7 @@ export function hrefToRelativeApiPath(href: string): string {
   return resolved.startsWith('/') ? resolved : `/${resolved}`;
 }
 
-/** Resuelve una URN relativa de la API (p.ej. `/image/3`) a URL absoluta para `<img src>`. */
+/** Resuelve una URN relativa de la API (p.ej. `/cars/3/pictures/7`) a URL absoluta para `<img src>`. */
 export function apiAssetUrl(uri: string): string {
   return resolveApiUrl(uri);
 }

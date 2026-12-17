@@ -279,10 +279,10 @@ describe('hypermedia contract (frontend)', () => {
       vi.stubEnv('BASE_URL', '/webapp/');
 
       // 2.Act
-      const url = carCoverAssetUrl('/cars/3', '/cars/3/pictures/primary');
+      const url = carCoverAssetUrl('/cars/3', '/cars/3/pictures/7');
 
       // 3.Assert
-      expect(url).toBe('/webapp/api/cars/3/pictures/primary');
+      expect(url).toBe('/webapp/api/cars/3/pictures/7');
     });
 
     it('testCarCoverAssetUrlDoesNotFabricatePrimaryPictureEndpoint', () => {

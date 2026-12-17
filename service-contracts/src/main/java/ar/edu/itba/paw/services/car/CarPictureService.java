@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services.car;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.car.CarPicture;
@@ -31,6 +33,9 @@ public interface CarPictureService {
 
     /** Metadata-only paginated gallery (no blobs loaded); backs the list endpoint. */
     Page<CarPictureSummary> findSummariesByCarPaginated(long carId, int zeroBasedPage, int pageSize);
+
+    /** Cover picture id (first picture with an image, by display order) per car; cars without one are absent. */
+    Map<Long, Long> findCoverPictureIdsByCarIds(Collection<Long> carIds);
 
     /** First gallery item by display order (cover / primary thumbnail). */
     Optional<CarPicture> findPrimaryPictureByCarId(final long carId);

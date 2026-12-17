@@ -13,7 +13,7 @@ public final class ReservationCard {
     private final String brand;
     private final String model;
     private final BigDecimal totalPrice;
-    private final long imageId;
+    private final long coverPictureId;
     private final OffsetDateTime startDate;
     private final OffsetDateTime endDate;
     private final Reservation.Status status;
@@ -24,7 +24,7 @@ public final class ReservationCard {
             final String brand,
             final String model,
             final BigDecimal totalPrice,
-            final long imageId,
+            final long coverPictureId,
             final OffsetDateTime startDate,
             final OffsetDateTime endDate,
             final Reservation.Status status) {
@@ -33,7 +33,7 @@ public final class ReservationCard {
         this.brand = brand;
         this.model = model;
         this.totalPrice = totalPrice;
-        this.imageId = imageId;
+        this.coverPictureId = coverPictureId;
         this.startDate = startDate;
         this.endDate = endDate;
         this.status = status;
@@ -59,8 +59,8 @@ public final class ReservationCard {
         return totalPrice;
     }
 
-    public long getImageId() {
-        return imageId;
+    public long getCoverPictureId() {
+        return coverPictureId;
     }
 
     public OffsetDateTime getStartDate() {

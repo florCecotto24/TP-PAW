@@ -221,7 +221,7 @@ public class FavCarJpaDao implements FavCarDao {
             byId.put(c.getId(), c);
         }
         final Set<Long> carIdSet = new LinkedHashSet<>(orderedIds);
-        final Map<Long, Long> coverByCar = carPictureDao.findCoverImageIdsByCarIds(carIdSet);
+        final Map<Long, Long> coverByCar = carPictureDao.findCoverPictureIdsByCarIds(carIdSet);
         final Map<Long, BigDecimal> priceByCar = carAvailabilityDao.findMinOfferedDayPriceByCarIds(carIdSet);
 
         final List<CarCard> result = new ArrayList<>(orderedIds.size());
@@ -238,7 +238,7 @@ public class FavCarJpaDao implements FavCarDao {
                     .carId(c.getId())
                     .brand(brand)
                     .model(modelName)
-                    .imageId(coverByCar.getOrDefault(c.getId(), 0L))
+                    .coverPictureId(coverByCar.getOrDefault(c.getId(), 0L))
                     .dayPrice(priceByCar.get(c.getId()))
                     .status(c.getStatus())
                     .ratingAvg(c.getRatingAvg().orElse(null))

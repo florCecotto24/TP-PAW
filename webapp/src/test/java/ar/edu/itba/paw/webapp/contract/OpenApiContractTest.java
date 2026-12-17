@@ -529,14 +529,14 @@ class OpenApiContractTest {
         // 2.Act
         final Set<String> favorite = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/users/{id}/favorites/{carId}", "get");
-        final Set<String> primaryPicture = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/cars/{id}/pictures/primary", "get");
+        final Set<String> galleryPicture = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/cars/{id}/pictures/{pictureId}", "get");
         final Set<String> messageById = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/reservations/{id}/messages/{messageId}", "get");
 
         // 3.Assert
         assertTrue(favorite.containsAll(Set.of("200", "404")));
-        assertTrue(primaryPicture.contains("200"));
+        assertTrue(galleryPicture.contains("200"));
         assertTrue(messageById.contains("200"));
     }
 

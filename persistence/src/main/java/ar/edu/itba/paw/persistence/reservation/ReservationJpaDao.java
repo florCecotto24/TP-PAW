@@ -1216,7 +1216,7 @@ public class ReservationJpaDao implements ReservationDao {
             byId.put(r.getId(), r);
             carIds.add(r.getCar().getId());
         }
-        final Map<Long, Long> coverByCar = carPictureDao.findCoverImageIdsByCarIds(carIds);
+        final Map<Long, Long> coverByCar = carPictureDao.findCoverPictureIdsByCarIds(carIds);
         final List<ReservationCard> cards = new ArrayList<>(orderedIds.size());
         for (final Long id : orderedIds) {
             final Reservation r = byId.get(id);

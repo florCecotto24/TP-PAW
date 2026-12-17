@@ -33,6 +33,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.car.CarListingPolicyService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
+import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
@@ -64,6 +65,8 @@ class CarListSupportTest {
     @Mock
     private FavCarService favCarService;
     @Mock
+    private CarPictureService carPictureService;
+    @Mock
     private Request request;
     @Mock
     private UriInfo uriInfo;
@@ -83,7 +86,8 @@ class CarListSupportTest {
                 adminService,
                 new CarResourceAccess(carService, reservationService),
                 new PaginationSupport(paginationProperties),
-                favCarService);
+                favCarService,
+                carPictureService);
     }
 
     @AfterEach

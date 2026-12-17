@@ -89,7 +89,7 @@ class CarMarketInsightServiceTest {
     void testResolveConsumerPriceMarketContextsWhenSampleCountBelowTwo() {
         // 1. Arrange
         final CarCard card = CarCard.builder()
-                .carId(5L).brand("Toyota").model("Corolla").imageId(1L)
+                .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
         Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00"))));
@@ -106,7 +106,7 @@ class CarMarketInsightServiceTest {
     void testResolveConsumerPriceMarketContextsReturnsPositionWhenComparable() {
         // 1. Arrange
         final CarCard card = CarCard.builder()
-                .carId(5L).brand("Toyota").model("Corolla").imageId(1L)
+                .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
         Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(
@@ -126,10 +126,10 @@ class CarMarketInsightServiceTest {
     void testResolveConsumerPriceMarketContextsIssuesOneDaoCallForMultipleCardsSharingModel() {
         // 1. Arrange
         final CarCard cardA = CarCard.builder()
-                .carId(5L).brand("Toyota").model("Corolla").imageId(1L)
+                .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
         final CarCard cardB = CarCard.builder()
-                .carId(6L).brand("Toyota").model("Corolla").imageId(1L)
+                .carId(6L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("11000.00")).status(Car.Status.ACTIVE).build();
         Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(

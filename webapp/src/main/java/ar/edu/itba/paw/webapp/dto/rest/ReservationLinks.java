@@ -63,11 +63,11 @@ public final class ReservationLinks {
                 .withRelated("car", RestUriUtils.carUri(uriInfo, card.getCarId()).toString())
                 .withRelated("messages", RestUriUtils.reservationMessagesUri(uriInfo, reservationId).toString())
                 .withRelated("reviews", RestUriUtils.reservationReviewsUri(uriInfo, reservationId).toString());
-        // Same canonical cover URI as CarLinks (not /image/{id}).
-        if (card.getImageId() > 0) {
+        // Same canonical cover URI as CarLinks: the cover picture's own URN.
+        if (card.getCoverPictureId() > 0) {
             links = links.withRelated(
                     "cover",
-                    RestUriUtils.carPrimaryPictureUri(uriInfo, card.getCarId()).toString());
+                    RestUriUtils.carPictureUri(uriInfo, card.getCarId(), card.getCoverPictureId()).toString());
         }
         return links;
     }

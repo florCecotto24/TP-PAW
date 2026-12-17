@@ -19,6 +19,7 @@ import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.dto.PublishCarOutcome;
 import ar.edu.itba.paw.dto.PublishCarRequest;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarPublishingService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -39,6 +40,7 @@ public final class CarPublishSupport {
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final ObjectMapper objectMapper;
+    private final CarPictureService carPictureService;
 
     public CarPublishSupport(
             final CarService carService,
@@ -46,13 +48,15 @@ public final class CarPublishSupport {
             final CarCreateRequestSupport carCreateRequestSupport,
             final FormValidationSupport formValidationSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final ObjectMapper objectMapper) {
+            final ObjectMapper objectMapper,
+            final CarPictureService carPictureService) {
         this.carService = carService;
         this.carPublishingService = carPublishingService;
         this.carCreateRequestSupport = carCreateRequestSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
         this.objectMapper = objectMapper;
+        this.carPictureService = carPictureService;
     }
 
     public Response publishJson(final long ownerId, final CarCreateForm form, final UriInfo uriInfo)
@@ -98,7 +102,7 @@ public final class CarPublishSupport {
                 .build();
         final Car refreshed = carService.getCarById(car.getId()).orElse(car);
         return Response.created(location)
-                .entity(CarDto.fromPrivate(refreshed, uriInfo))
+                .entity(CarDto.fromPrivate(refreshed, carPictureService.findCoverPictureIdsByCarIds(List.of(refreshed.getId())).get(refreshed.getId()), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                 .build();
     }

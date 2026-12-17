@@ -52,16 +52,17 @@ public final class CarDto {
     }
 
     /** Public detail: never exposes the licence plate. */
-    public static CarDto fromPublic(final Car car, final UriInfo uriInfo) {
-        return from(car, uriInfo, false);
+    public static CarDto fromPublic(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
+        return from(car, coverPictureId, uriInfo, false);
     }
 
     /** Owner/admin private detail: always includes the licence plate. */
-    public static CarDto fromPrivate(final Car car, final UriInfo uriInfo) {
-        return from(car, uriInfo, true);
+    public static CarDto fromPrivate(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
+        return from(car, coverPictureId, uriInfo, true);
     }
 
-    private static CarDto from(final Car car, final UriInfo uriInfo, final boolean includePlate) {
+    private static CarDto from(
+            final Car car, final Long coverPictureId, final UriInfo uriInfo, final boolean includePlate) {
         final CarDto dto = new CarDto();
         dto.plate = includePlate ? car.getPlate() : null;
         dto.year = car.getYear().orElse(null);
@@ -79,7 +80,7 @@ public final class CarDto {
         dto.modelValidated = !car.isModelPendingValidation();
         dto.hasInsurance = car.getInsuranceFileId().isPresent();
         dto.createdAt = car.getCreatedAt() == null ? null : ISO_OFFSET.format(car.getCreatedAt());
-        dto.links = CarLinks.forCar(car, uriInfo);
+        dto.links = CarLinks.forCar(car, coverPictureId, uriInfo);
         return dto;
     }
 

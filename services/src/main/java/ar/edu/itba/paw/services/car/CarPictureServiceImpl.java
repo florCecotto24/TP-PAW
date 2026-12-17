@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services.car;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,6 +95,12 @@ public class CarPictureServiceImpl implements CarPictureService {
         final List<CarPictureSummary> content = carPictureDao.findSummariesByCarIdOrderByDisplayOrderAsc(
                 carId, safePage * safePageSize, safePageSize);
         return new Page<>(content, safePage, safePageSize, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Long> findCoverPictureIdsByCarIds(final Collection<Long> carIds) {
+        return carPictureDao.findCoverPictureIdsByCarIds(carIds);
     }
 
     @Override

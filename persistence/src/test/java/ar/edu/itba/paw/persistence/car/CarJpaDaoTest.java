@@ -475,8 +475,10 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         final Optional<CarCard> card = result.getContent().stream()
                 .filter(c -> c.getCarId() == carId)
                 .findFirst();
+        final long coverPictureId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_pictures WHERE car_id = ? AND image_id = ?", Long.class, carId, imageId);
         Assertions.assertTrue(card.isPresent());
-        Assertions.assertEquals(imageId, card.get().getImageId());
+        Assertions.assertEquals(coverPictureId, card.get().getCoverPictureId());
     }
 
     /**

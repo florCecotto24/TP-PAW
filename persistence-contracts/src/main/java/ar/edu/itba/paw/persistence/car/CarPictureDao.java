@@ -41,10 +41,10 @@ public interface CarPictureDao {
     List<Long> findCarIdsByImageId(final long imageId);
 
     /**
-     * Cover image id (lowest {@code displayOrder} with a non-null {@code imageId}) for each given
-     * car. Cars without any picture are absent from the returned map.
+     * Cover picture id (the picture with the lowest {@code displayOrder} that has an image) for each
+     * given car. Cars without any picture are absent from the returned map.
      */
-    Map<Long, Long> findCoverImageIdsByCarIds(Collection<Long> carIds);
+    Map<Long, Long> findCoverPictureIdsByCarIds(Collection<Long> carIds);
 
     /** Deletes a gallery row by primary key when present. */
     void deleteCarPicture(long id);

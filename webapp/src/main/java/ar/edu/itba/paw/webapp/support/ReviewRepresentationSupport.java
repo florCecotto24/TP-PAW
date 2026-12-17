@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -27,16 +29,19 @@ public final class ReviewRepresentationSupport {
     private final ReviewResourceAccess reviewResourceAccess;
     private final PaginationSupport paginationSupport;
     private final FormValidationSupport formValidationSupport;
+    private final ImageService imageService;
 
     public ReviewRepresentationSupport(
             final ReviewService reviewService,
             final ReviewResourceAccess reviewResourceAccess,
             final PaginationSupport paginationSupport,
-            final FormValidationSupport formValidationSupport) {
+            final FormValidationSupport formValidationSupport,
+            final ImageService imageService) {
         this.reviewService = reviewService;
         this.reviewResourceAccess = reviewResourceAccess;
         this.paginationSupport = paginationSupport;
         this.formValidationSupport = formValidationSupport;
+        this.imageService = imageService;
     }
 
     public Response listReviews(
@@ -63,6 +68,17 @@ public final class ReviewRepresentationSupport {
                 .orElseThrow(NotFoundException::new);
         reviewResourceAccess.requireCanViewReview(review, viewer);
         return Response.ok(ReviewDto.from(review, uriInfo)).build();
+    }
+
+    /** {@code GET /reviews/{id}/image}: the review's image bytes, with the review's visibility rules. */
+    public Response getReviewImage(final long reviewId, final RydenUserDetails viewer, final Request request) {
+        final Review review = reviewService.getReviewById(reviewId)
+                .orElseThrow(NotFoundException::new);
+        reviewResourceAccess.requireCanViewReview(review, viewer);
+        final long imageId = review.getImage().orElseThrow(NotFoundException::new).getId();
+        return imageService.getImageContent(imageId)
+                .map(content -> CacheableBinaryResponses.of(request, content))
+                .orElseThrow(NotFoundException::new);
     }
 
     private Response listReservationReviews(

@@ -66,8 +66,8 @@ public final class CarPictureHttpSupport {
             final PaginationParams paging,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        // Access check inside the support (same pattern as CarAvailabilityHttpSupport /
-        // ImageHttpSupport) so the controller stays a single delegation.
+        // Access check inside the support (same pattern as CarAvailabilityHttpSupport) so the
+        // controller stays a single delegation.
         carResourceAccess.requireViewableCar(carId, viewer);
         final Page<CarPictureSummary> picturePage = carPictureService.findSummariesByCarPaginated(
                 carId, paging.getZeroBasedPage(), paging.getPageSize());
@@ -111,13 +111,6 @@ public final class CarPictureHttpSupport {
         return Response.created(location)
                 .entity(PictureDto.from(created, uriInfo))
                 .build();
-    }
-
-    public Response primaryBytes(final long carId, final RydenUserDetails viewer, final Request request) {
-        carResourceAccess.requireViewableCar(carId, viewer);
-        final CarPicture picture = carPictureService.findPrimaryPictureByCarId(carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
-        return pictureBytesResponse(picture, request);
     }
 
     public Response pictureBytes(
