@@ -100,4 +100,15 @@ class CarBrandServiceImplTest {
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarBrandConflictException.class, () -> carBrandService.findOrCreateUnvalidated("Rivian"));
     }
+
+    @Test
+    void testCreateUnvalidatedAnswersConflictWhenAConcurrentRequestCreatesItFirst() {
+        // 1. Arrange — the lookup finds nothing, but the insert hits the unique brand name.
+        Mockito.when(carBrandDao.findByNameIgnoreCase("Lucid")).thenReturn(Optional.empty());
+        Mockito.when(carBrandDao.create("Lucid", false))
+                .thenThrow(new DataIntegrityViolationException("car_brands_name_lower_uidx"));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarBrandConflictException.class, () -> carBrandService.createUnvalidated("Lucid"));
+    }
 }

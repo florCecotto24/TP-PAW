@@ -85,7 +85,12 @@ public class CarBrandServiceImpl implements CarBrandService {
         if (existing.isPresent()) {
             throw new CarBrandConflictException();
         }
-        return Optional.of(carBrandDao.create(normalized, false));
+        try {
+            return Optional.of(carBrandDao.create(normalized, false));
+        } catch (final DataIntegrityViolationException ex) {
+            // Concurrent POST with the same name passed the check above; same 409 as the sequential case.
+            throw new CarBrandConflictException();
+        }
     }
 
     @Override

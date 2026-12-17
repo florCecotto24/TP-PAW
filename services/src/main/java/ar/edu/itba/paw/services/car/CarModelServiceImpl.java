@@ -92,7 +92,12 @@ public class CarModelServiceImpl implements CarModelService {
         if (existing.isPresent()) {
             throw new CarModelConflictException();
         }
-        return Optional.of(carModelDao.create(brandId, normalized, false, type));
+        try {
+            return Optional.of(carModelDao.create(brandId, normalized, false, type));
+        } catch (final DataIntegrityViolationException ex) {
+            // Concurrent POST with the same name under this brand passed the check above; same 409.
+            throw new CarModelConflictException();
+        }
     }
 
     @Override
