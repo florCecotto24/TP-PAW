@@ -1165,7 +1165,7 @@ select.form-select.ryden-car-spec-select option {
     max-width: 100%;
 }
 
-/* Hero photo: served like RYDEN-APP from WAR /public/assets/images/ (see HomePage.tsx). */
+/* Hero photo: imported in HomePage.tsx, so Vite serves it hashed under /public/. */
 .hero-section {
     background-size: cover;
     background-repeat: no-repeat;
