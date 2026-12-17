@@ -213,22 +213,4 @@ export function canonicalApiUserPath(uri: string): string {
   return resolved.startsWith('/') ? resolved : `/${resolved}`;
 }
 
-/**
- * Favorite membership URI from the private user affordance
- * {@code links.favorites-item-template} (RFC 6570 `{carId}`).
- * Expands with the car id segment of {@code car.links.self} — never concatenates
- * the favorites collection href.
- */
-export function favoriteMembershipUri(
-  favoritesItemTemplate: string,
-  carSelfUri: string,
-): string {
-  const carId = lastPathSegment(carSelfUri);
-  if (!carId) {
-    throw new Error('browse.favorite.missingCarId');
-  }
-  if (!favoritesItemTemplate.includes('{carId}')) {
-    throw new Error('browse.favorite.missingMembershipTemplate');
-  }
-  return favoritesItemTemplate.replace(/\{carId\}/g, encodeURIComponent(carId));
-}
+

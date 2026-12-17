@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
@@ -219,6 +221,51 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
                 firstPage.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
         Assertions.assertEquals(List.of(carA),
                 secondPage.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindFavoritesReturnsMostRecentFirstAndRespectsStatusFilter() {
+        // 1. Arrange
+        final long activeCarId = insertCar("FAV101", "active");
+        final long pausedCarId = insertCar("FAV102", "paused");
+        final long deactivatedCarId = insertCar("FAV103", "deactivated");
+        final OffsetDateTime base = OffsetDateTime.now(ZoneOffset.UTC).minusHours(3);
+        insertFavorite(activeCarId, viewerId, base);
+        insertFavorite(pausedCarId, viewerId, base.plusHours(1));
+        insertFavorite(deactivatedCarId, viewerId, base.plusHours(2));
+
+        // 2. Act
+        final Page<FavCar> page =
+                dao.findFavorites(viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED), 0, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(pausedCarId, activeCarId),
+                page.getContent().stream().map(f -> f.getId().getCarId()).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindFavoriteReturnsTheExistingMark() {
+        // 1. Arrange
+        final long carId = insertCar("FAV104", "active");
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act
+        final Optional<FavCar> favorite = dao.findFavorite(carId, viewerId);
+
+        // 3. Assert
+        Assertions.assertTrue(favorite.isPresent());
+    }
+
+    @Test
+    void testFindFavoriteIsEmptyWhenTheCarIsNotAFavorite() {
+        // 1. Arrange
+        final long carId = insertCar("FAV105", "active");
+
+        // 2. Act
+        final Optional<FavCar> favorite = dao.findFavorite(carId, viewerId);
+
+        // 3. Assert
+        Assertions.assertTrue(favorite.isEmpty());
     }
 
     @Test

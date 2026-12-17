@@ -352,15 +352,9 @@ Not the same as: a **paginated primary collection** (`GET /cars`) returning teas
 
 4. **Never** return bare IDs in the collection body — only `Links` (`self` URI) or DTOs that include `links.self`.
 
-#### Pattern A — link-only (being removed)
+#### Pattern A — link-only (not used)
 
-Collection MIME returns `array` of `Links`. Client `Accept`s item MIME on each `self`. The cátedra penalizes this as a REST error (audit F-08); the remaining rows are being migrated to pattern B. Do not add new ones.
-
-| Endpoint | Collection MIME | Follow with |
-|----------|-------------------|-------------|
-| `GET /users/{id}/favorites` | `user.favorites.v1+json` | `car.summary.v1+json` |
-
-Frontend helpers: `followLinkCollection`, `getLinkCollectionPage` in `frontend/src/api/client.ts`.
+A collection that returns only `Links` and makes the client `GET` each `self`. The cátedra penalizes this as a REST error (audit F-08), so no endpoint uses it. Do not add one.
 
 #### Pattern B — embedded (documented tradeoff)
 
@@ -371,6 +365,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 | `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
 | `GET /reviews` | `review` | Reviews with content; filters optional (`carId`, `recipientUserId`, `reservationId`), none = every public review. |
+| `GET /users/{id}/favorites` | `favorite` | Each favorite is a resource (`/users/{id}/favorites/{carId}`, created by `POST` with the car URN); `?car=<URN>` returns 0–1 items. |
 | `GET /cars/{id}/pictures` | `picture` | Gallery sub-resource; metadata + pagination in one response. |
 | `GET /cars/{id}/availabilities` | `availability` | Owner/rider calendar view; dates/prices needed together. |
 | `GET /cars/{id}/bookable-segments` | `bookablesegment` | Computed segments; no per-item REST URI. |

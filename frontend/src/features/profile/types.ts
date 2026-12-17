@@ -10,8 +10,8 @@ export interface Links {
   reservations?: string;
   'owned-reservations'?: string;
   favorites?: string;
-  /** RFC 6570 template …/favorites/{carId} (solo user.private). */
-  'favorites-item-template'?: string;
+  /** `GET /cars?favoriteOf=<user URN>` (solo user.private). */
+  'favorite-cars'?: string;
   identityDocument?: string;
   licenseDocument?: string;
   reviews?: string;

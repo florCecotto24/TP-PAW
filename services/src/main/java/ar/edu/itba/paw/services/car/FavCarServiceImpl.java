@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
@@ -63,16 +65,26 @@ public class FavCarServiceImpl implements FavCarService {
 
     @Override
     @Transactional
-    public void addFavorite(final long carId, final long userId) {
+    public FavCar addFavorite(final long carId, final long userId) {
         requireFavoriteTarget(carId, userId);
         if (favCarDao.isFavorited(carId, userId)) {
-            return;
+            throw new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED);
         }
-        try {
-            favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
-        } catch (final DataIntegrityViolationException ex) {
-            // Already favorited by a concurrent request — idempotent.
-        }
+        favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
+        return favCarDao.findFavorite(carId, userId)
+                .orElseThrow(() -> new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<FavCar> findFavorite(final long carId, final long userId) {
+        return favCarDao.findFavorite(carId, userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<FavCar> findFavorites(final long userId, final int page, final int pageSize) {
+        return favCarDao.findFavorites(userId, FAVORITES_VISIBLE_STATUSES, page, pageSize);
     }
 
     @Override

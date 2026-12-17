@@ -31,8 +31,8 @@ openapi: 3.0.3
 #     Los links se generan on-the-fly con UriInfo; nunca se persisten.
 #   - Colecciones: dos patrones documentados (ver info.description y AGENTS.md
 #     § Hypermedia collections):
-#       (A) link-only — solo queda en favoritos, en migración a (B): la
-#           cátedra penaliza las colecciones que obligan a un GET por ítem.
+#       (A) link-only — eliminado: la cátedra penaliza las colecciones que
+#           obligan a un GET por ítem.
 #       (B) embedded — colección principal, sub-recurso o valor sin URN
 #           propia (GET /cars browse y similares, GET /reservations,
 #           GET /reviews, pictures, availabilities, messages,
@@ -54,14 +54,11 @@ info:
     Alineado con lineamientos de la cátedra (ver AGENTS.md):
     (no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos).
 
-    **Link-only (patrón A)** — la colección lista *referencias* a recursos que
-    ya tienen URN canónica en otro path. Body: `array` de `Links` (`self` only).
-    El cliente sigue cada `self` con el MIME del ítem. N+1 HTTP **previsto**.
-    Endpoints: `/users/{id}/favorites` (en migración a patrón B; la cátedra
-    penaliza las colecciones link-only).
-    En `GET /reviews`, tras el follow de cada `self` a `ReviewDto`, el nombre
-    visible del autor es un **segundo hop intencional** vía `links.author`
-    (H-F1): no se embebe forename/surname en la reseña.
+    **Link-only (patrón A)** — una colección que solo lista `Links` y obliga al
+    cliente a un GET por ítem. **No se usa**: la cátedra lo penaliza como error
+    REST. Toda colección devuelve sus ítems con contenido y `links.self`.
+    En `GET /reviews`, el nombre visible del autor se obtiene siguiendo
+    `links.author` (H-F1): no se embebe forename/surname en la reseña.
 
     **Embedded (patrón B)** — permitido cuando (1) la colección *es* la vista
     principal de ese recurso o sub-recurso, (2) los ítems no son copias de
@@ -393,29 +390,68 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [users]
-      summary: Autos favoritos del usuario (self) — colección paginada
+      summary: Favoritos del usuario (self) — colección paginada
       description: >
-        Colección paginada de links a autos favoritos. Cada ítem expone solo `self`;
-        seguir con `Accept: application/vnd.paw.car.summary.v1+json` para el teaser.
-        **Patrón A (link-only):** los miembros son autos cuya URN canónica es
-        `GET /cars/{id}`; no se embeben teasers en la colección del usuario.
-        N+1 HTTP previsto (ver `AGENTS.md`).
+        Cada favorito es un recurso propio (`FavoriteDto`) con su URN canónica
+        `/users/{id}/favorites/{carId}` en `links.self` y la URN del auto en `car`
+        y `links.car`; del más reciente al más viejo. Con `car=<URN del auto>`
+        devuelve el favorito de ese auto (0 o 1 ítems): así el cliente sabe si un
+        auto es favorito y a qué URN mandar el `DELETE`. Los autos favoritos con
+        contenido son el filtro `GET /cars?favoriteOf=<URN del usuario>`.
       parameters:
+        - name: car
+          in: query
+          schema: { type: string, format: uri }
+          description: URN canónica de un auto (`GET /cars/{id}`).
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
       responses:
         "200":
-          description: Lista de autos favoritos.
+          description: Favoritos del usuario.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.user.favorites.v1+json:
+            application/vnd.paw.favorite.v1+json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Links" }
+                items: { $ref: "#/components/schemas/FavoriteDto" }
         "204": { description: Sin favoritos. }
+        "400": { description: "`car` no es una URN de auto válida." }
         "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [users]
+      summary: Agregar un auto a favoritos
+      description: >
+        Crea el favorito del auto cuya URN viene en `car`. Se crea en la
+        colección porque el cliente no conoce la URN del favorito sin armarla con
+        un id; la respuesta la devuelve en `Location`.
+      requestBody:
+        required: true
+        content:
+          application/vnd.paw.favorite.v1+json:
+            schema: { $ref: "#/components/schemas/FavoriteDto" }
+      responses:
+        "201":
+          description: Favorito creado.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              description: "`/users/{id}/favorites/{carId}`"
+          content:
+            application/vnd.paw.favorite.v1+json:
+              schema: { $ref: "#/components/schemas/FavoriteDto" }
+        "400":
+          description: URN de auto inválida o inexistente, o auto propio.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: El auto ya está en favoritos.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /users/{id}/favorites/{carId}:
     parameters:
@@ -426,26 +462,17 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [users]
-      summary: Comprobar membresía en favoritos (self, sin mutación)
+      summary: Un favorito (self)
       description: >
-        Membresía canónica de la entidad débil FavCar. Descubrir la URN expandiendo
-        `user.links.favorites-item-template` (RFC 6570 `{carId}`) con el último segmento
-        de `car.links.self` — no concatenar `{favorites}/{carId}` a mano.
-        204 cuando el auto está en favoritos; 404 cuando no lo está o el auto no existe.
+        URN canónica del favorito, la que devuelve el `Location` del `POST` y
+        `links.self` en la colección. `404` si el auto no está en favoritos.
       responses:
-        "204": { description: Es favorito. }
+        "200":
+          description: El favorito.
+          content:
+            application/vnd.paw.favorite.v1+json:
+              schema: { $ref: "#/components/schemas/FavoriteDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      tags: [users]
-      summary: Marcar un auto como favorito (idempotente)
-      description: >
-        Reemplaza el "toggle" del MVC por operaciones idempotentes:
-        PUT agrega (favoritear), DELETE quita. El cliente ya sabe el estado.
-      responses:
-        "204": { description: Favorito agregado (o ya existía). }
-        "403":
-          description: No se puede favoritear el auto propio.
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [users]
@@ -1242,10 +1269,9 @@ paths:
         mismo chequeo self-o-admin; (3) sin `riderId` ni `ownerId` → TODAS las
         reservas, solo admin (403 en caso contrario). Como en `GET /cars`, es
         un filtro de colección legítimo, no una operación distinta por rol.
-        Paginación por header `Link`. La colección devuelve solo links (`self`);
-        seguir cada uno con `Accept: application/vnd.paw.reservation.summary.v1+json`.
-        **Patrón A (link-only):** URN canónica de cada ítem =
-        `GET /reservations/{id}` (teaser vía negociación `Accept` en el ítem).
+        Paginación por header `Link`. La colección devuelve los resúmenes
+        (`ReservationSummaryDto`); cada uno trae `links.self` a su URN canónica
+        `GET /reservations/{id}`.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
@@ -2067,6 +2093,23 @@ components:
 
   schemas:
 
+    FavoriteDto:
+      type: object
+      description: >
+        Favorito de un usuario sobre un auto. En el `POST` el cliente manda solo
+        `car`; `createdAt` y `links` los genera el servidor.
+      properties:
+        car:
+          type: string
+          format: uri
+          description: URN canónica del auto (`GET /cars/{id}`).
+        createdAt: { type: string, format: date-time, readOnly: true }
+        links:
+          allOf:
+            - $ref: "#/components/schemas/Links"
+          readOnly: true
+          description: self (`/users/{id}/favorites/{carId}`), car, user.
+      required: [car]
     Links:
       type: object
       description: Bloque de hipervínculos generado on-the-fly. Siempre incluye self. NUNCA se persiste.
@@ -2262,8 +2305,7 @@ components:
             - $ref: "#/components/schemas/Links"
           description: >
             self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
-            favorite-cars (`GET /cars?favoriteOf=<URN>`),
-            favorites-item-template (RFC 6570 …/favorites/{carId}), reviews, identityDocument,
+            favorite-cars (`GET /cars?favoriteOf=<URN>`), reviews, identityDocument,
             licenseDocument, credentials (solo mientras emailVerified=false),
             blocked-overdue-reservation (cuando aplica).
 

@@ -13,7 +13,7 @@ export const MediaTypes = {
   // Vista privada del usuario (email, cbu, teléfono, rol, blocked, KYC). El server la devuelve solo a
   // self/admin y tira 403 si se pide sin permiso. Se usa para "mi perfil", el publisher y el admin.
   userPrivate: 'application/vnd.paw.user.private.v1+json',
-  userFavorites: 'application/vnd.paw.user.favorites.v1+json',
+  favorite: 'application/vnd.paw.favorite.v1+json',
   // Content-Type dedicado para POST /users cuando lo crea un admin (cuenta admin
   // pre-verificada + contraseña temporal). Discrimina del alta pública (`user`).
   adminCreateUser: 'application/vnd.paw.admincreateuser.v1+json',

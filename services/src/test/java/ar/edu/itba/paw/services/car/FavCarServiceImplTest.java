@@ -52,6 +52,20 @@ class FavCarServiceImplTest {
     }
 
     @Test
+    void testAddFavoriteRejectsACarThatIsAlreadyAFavorite() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(carOwnedBy(OWNER_ID)));
+        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);
+
+        // 2. Act
+        final FavoriteValidationException ex = Assertions.assertThrows(FavoriteValidationException.class,
+                () -> service.addFavorite(CAR_ID, OTHER_USER_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.FAV_CAR_ALREADY_FAVORITED, ex.getMessageCode());
+    }
+
+    @Test
     void testIsFavoritedReturnsTrueWhenDaoReportsFavorited() {
         // 1. Arrange
         Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);

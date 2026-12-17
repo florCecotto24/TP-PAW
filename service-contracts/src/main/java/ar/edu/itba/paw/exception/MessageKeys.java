@@ -97,6 +97,7 @@ public final class MessageKeys {
     // favorite cars
     public static final String FAV_CAR_NOT_FOUND = "favCar.notFound";
     public static final String FAV_CAR_CANNOT_FAV_OWN = "favCar.cannotFavOwn";
+    public static final String FAV_CAR_ALREADY_FAVORITED = "favCar.alreadyFavorited";
 
     // car availability (period of offering for a car)
     public static final String CAR_AVAILABILITY_REQUIRED = "carAvailability.required";

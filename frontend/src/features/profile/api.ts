@@ -1,7 +1,7 @@
 import { sessionClient } from '../../session/sessionStore';
 import { MediaTypes } from '../../api/mediaTypes';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
-import { favoriteMembershipUri } from '../../api/uri';
+import { removeFavorite as removeFavoriteResource } from '../browse/favoritesApi';
 import type { CarSummaryDto, DocumentType, UserDto, UserPatchDto } from './types';
 import type { ReviewDto } from '../browse/types';
 
@@ -124,11 +124,9 @@ export async function fetchFavoritesPage(user: UserDto, pageIndex: number, pageS
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
-/** DELETE membresía de favoritos (idempotente) vía favorites-item-template. */
+/** Removes a car from the user's favorites (DELETE on the favorite's own URN). */
 export async function removeFavorite(user: UserDto, carSelfLink: string): Promise<void> {
-  const template = user.links?.['favorites-item-template'];
-  if (!template) throw new Error('profile.favorites.missingMembershipTemplate');
-  await sessionClient.del(favoriteMembershipUri(template, carSelfLink));
+  await removeFavoriteResource(favoritesPath(user), carSelfLink);
 }
 
 /** Path para listar los autos de un usuario (perfil público): GET /cars?ownerId=. */

@@ -17,9 +17,10 @@ import { sessionClient, useSessionStore } from '../../session/sessionStore';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
-import { ApiError, followAllPages, type ApiResponse } from '../../api/client';
-import type { UserDto, Links } from '../../api/types';
-import { lastPathSegment, favoriteMembershipUri } from '../../api/uri';
+import { ApiError, followAllPages } from '../../api/client';
+import type { UserDto } from '../../api/types';
+import { lastPathSegment } from '../../api/uri';
+import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
 import { isCarFavoritable } from './carCardAdapter';
 import type {
@@ -225,22 +226,14 @@ export function useNeighborhoods() {
   });
 }
 
-// --- Favoritos (idempotente: PUT agrega, DELETE quita) -----------------------
-// Colección: currentUser.links.favorites. Membresía: expandir
-// favorites-item-template con {carId} (no concatenar la colección).
+// --- Favorites: resources under currentUser.links.favorites ----------------
+// POST adds (car URN in the body), DELETE on the favorite's self removes it.
 
 async function loadFavoritedCarIds(favoritesLink: string): Promise<Set<string>> {
   const ids = new Set<string>();
-  let pageLink: string | undefined = favoritesLink;
-  while (pageLink) {
-    const res: ApiResponse<Links[]> = await sessionClient.follow<Links[]>(pageLink, {
-      accept: MediaTypes.userFavorites,
-    });
-    for (const link of res.data ?? []) {
-      const id = lastPathSegment(link.self);
-      if (id) ids.add(id);
-    }
-    pageLink = res.page.next ?? undefined;
+  for (const favorite of await listAllFavorites(favoritesLink)) {
+    const id = lastPathSegment(favorite.car);
+    if (id) ids.add(id);
   }
   return ids;
 }
@@ -267,31 +260,16 @@ export function useFavoritedCarIds() {
 }
 
 /**
- * ¿Está este auto en favoritos? Usa {@code GET …/favorites/{carId}} (204 / 404).
- * No se puede inferir solo de la colección listada: el listado oculta estados
- * fuera de active/paused (p.ej. admin_paused), así el corazón del detalle
- * fallaba al favoritar autos abiertos desde el panel admin.
+ * Is this car a favorite? Asks the favorites collection with `?car=<car URN>` (0 or 1 items),
+ * so it also works for cars the full listing hides (e.g. admin_paused opened from the admin panel).
  */
 export function useIsFavorite(carSelf: string | undefined) {
-  const favoritesTemplate = useSessionStore(
-    (s) => s.currentUser?.links?.['favorites-item-template'],
-  );
+  const favoritesLink = useSessionStore((s) => s.currentUser?.links?.favorites);
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
   return useQuery({
     queryKey: ['browse', 'favorites', userSelf, carSelf],
-    enabled: !!carSelf && !!favoritesTemplate && !!userSelf,
-    queryFn: async () => {
-      const carId = lastPathSegment(carSelf as string);
-      if (!carId) return false;
-      const target = favoriteMembershipUri(favoritesTemplate as string, carSelf as string);
-      try {
-        await sessionClient.get(target);
-        return true;
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) return false;
-        throw err;
-      }
-    },
+    enabled: !!carSelf && !!favoritesLink && !!userSelf,
+    queryFn: async () => (await findFavorite(favoritesLink as string, carSelf as string)) !== null,
   });
 }
 
@@ -320,14 +298,14 @@ export function useToggleFavorite() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ car, makeFavorite }: { car: CarSummaryDto; makeFavorite: boolean }) => {
-      const favoritesTemplate = useSessionStore.getState().currentUser?.links?.['favorites-item-template'];
-      if (!favoritesTemplate) throw new Error('browse.favorite.noSession');
+      const favoritesLink = useSessionStore.getState().currentUser?.links?.favorites;
+      if (!favoritesLink) throw new Error('browse.favorite.noSession');
       const carSelf = car.links?.self ?? '';
-      const target = favoriteMembershipUri(favoritesTemplate, carSelf);
-      const res: ApiResponse<unknown> = makeFavorite
-        ? await sessionClient.put(target)
-        : await sessionClient.del(target);
-      return res;
+      if (makeFavorite) {
+        await addFavorite(favoritesLink, carSelf);
+      } else {
+        await removeFavorite(favoritesLink, carSelf);
+      }
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['browse', 'favorites'] });

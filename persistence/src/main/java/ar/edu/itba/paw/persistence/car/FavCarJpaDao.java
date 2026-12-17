@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -70,6 +71,51 @@ public class FavCarJpaDao implements FavCarDao {
     }
 
     @Override
+    public Optional<FavCar> findFavorite(final long carId, final long userId) {
+        return Optional.ofNullable(em.find(FavCar.class, new FavCarId(carId, userId)));
+    }
+
+    @Override
+    public Page<FavCar> findFavorites(
+            final long userId,
+            final Collection<Car.Status> allowedStatuses,
+            final int page,
+            final int pageSize) {
+        final int safePage = Math.max(0, page);
+        final int safePageSize = Math.max(1, pageSize);
+        if (allowedStatuses == null || allowedStatuses.isEmpty()) {
+            return new Page<>(List.of(), safePage, safePageSize, 0L);
+        }
+        final long total = countFavoriteCars(userId, allowedStatuses);
+        if (total == 0L) {
+            return new Page<>(List.of(), safePage, safePageSize, 0L);
+        }
+        final List<Long> carIds = findFavoriteCarIdsWindow(
+                userId, allowedStatuses, safePage * safePageSize, safePageSize);
+        if (carIds.isEmpty()) {
+            return new Page<>(List.of(), safePage, safePageSize, total);
+        }
+        final List<FavCar> favorites = em.createQuery(
+                        "FROM FavCar fc JOIN FETCH fc.car c WHERE fc.id.userId = :userId AND c.id IN :ids",
+                        FavCar.class)
+                .setParameter("userId", userId)
+                .setParameter("ids", carIds)
+                .getResultList();
+        final Map<Long, FavCar> byCarId = new HashMap<>(favorites.size());
+        for (final FavCar favorite : favorites) {
+            byCarId.put(favorite.getCar().getId(), favorite);
+        }
+        final List<FavCar> ordered = new ArrayList<>(carIds.size());
+        for (final Long carId : carIds) {
+            final FavCar favorite = byCarId.get(carId);
+            if (favorite != null) {
+                ordered.add(favorite);
+            }
+        }
+        return new Page<>(ordered, safePage, safePageSize, total);
+    }
+
+    @Override
     @Transactional
     public void removeFavorite(final long carId, final long userId) {
         final FavCar existing = em.find(FavCar.class, new FavCarId(carId, userId));
@@ -114,15 +160,8 @@ public class FavCarJpaDao implements FavCarDao {
         return count == null ? 0L : count.longValue();
     }
 
-    /**
-     * Real "1+1" pattern:
-     *   1. NATIVE query to fetch only the favourited car IDs ordered by favorited_at (the only
-     *      reason native SQL is needed here is the dialect-specific LIMIT/OFFSET pagination).
-     *   2. JPQL with JOIN FETCH hydrates the Car entities (and their CarModel + CarBrand).
-     *   3. Cover image and "from" day price are asked to the DAOs that own those entities,
-     *      so this DAO never touches car_pictures or car_availability directly.
-     */
-    private List<CarCard> loadFavoriteCarCardsWindow(
+    /** Page window of favourited car ids, ordered by {@code favorited_at DESC} (native LIMIT/OFFSET). */
+    private List<Long> findFavoriteCarIdsWindow(
             final long userId,
             final Collection<Car.Status> allowedStatuses,
             final int offset,
@@ -143,12 +182,29 @@ public class FavCarJpaDao implements FavCarDao {
                 .setParameter("offset", offset);
         @SuppressWarnings("unchecked")
         final List<Number> rawIds = q.getResultList();
-        if (rawIds.isEmpty()) {
-            return List.of();
-        }
         final List<Long> orderedIds = new ArrayList<>(rawIds.size());
         for (final Number n : rawIds) {
             orderedIds.add(n.longValue());
+        }
+        return orderedIds;
+    }
+
+    /**
+     * Real "1+1" pattern:
+     *   1. NATIVE query to fetch only the favourited car IDs ordered by favorited_at (the only
+     *      reason native SQL is needed here is the dialect-specific LIMIT/OFFSET pagination).
+     *   2. JPQL with JOIN FETCH hydrates the Car entities (and their CarModel + CarBrand).
+     *   3. Cover image and "from" day price are asked to the DAOs that own those entities,
+     *      so this DAO never touches car_pictures or car_availability directly.
+     */
+    private List<CarCard> loadFavoriteCarCardsWindow(
+            final long userId,
+            final Collection<Car.Status> allowedStatuses,
+            final int offset,
+            final int limit) {
+        final List<Long> orderedIds = findFavoriteCarIdsWindow(userId, allowedStatuses, offset, limit);
+        if (orderedIds.isEmpty()) {
+            return List.of();
         }
 
         final List<Car> cars = em.createQuery(

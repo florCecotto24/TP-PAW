@@ -306,7 +306,7 @@ class OpenApiContractTest {
         final Set<String> inCode = Set.of(
                 VndMediaType.API_V1_JSON,
                 VndMediaType.USER_V1_JSON,
-                VndMediaType.USER_FAVORITES_V1_JSON,
+                VndMediaType.FAVORITE_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,
                 VndMediaType.ADMIN_CREATE_USER_V1_JSON,
                 VndMediaType.CAR_SUMMARY_V1_JSON,
@@ -527,7 +527,7 @@ class OpenApiContractTest {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> favoriteProbe = OpenApiContractSupport.operationResponseStatusCodes(
+        final Set<String> favorite = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/users/{id}/favorites/{carId}", "get");
         final Set<String> primaryPicture = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/cars/{id}/pictures/primary", "get");
@@ -535,7 +535,7 @@ class OpenApiContractTest {
                 openapiYaml, "/reservations/{id}/messages/{messageId}", "get");
 
         // 3.Assert
-        assertTrue(favoriteProbe.contains("204"));
+        assertTrue(favorite.containsAll(Set.of("200", "404")));
         assertTrue(primaryPicture.contains("200"));
         assertTrue(messageById.contains("200"));
     }

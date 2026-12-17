@@ -12,6 +12,7 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPublishPrerequisitesMissingException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
+import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
@@ -46,6 +47,10 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarStatusTransitionConflictException
                 || exception instanceof ReservationConflictException
                 || exception instanceof ReservationCancelNotAllowedException) {
+            return Response.Status.CONFLICT;
+        }
+        if (exception instanceof FavoriteValidationException favoriteException
+                && MessageKeys.FAV_CAR_ALREADY_FAVORITED.equals(favoriteException.getMessageCode())) {
             return Response.Status.CONFLICT;
         }
         if (exception instanceof VerificationCodeInvalidException

@@ -27,9 +27,6 @@ final class UserLinks {
                 .withRelated("favorites", RestUriUtils.userFavoritesUri(uriInfo, user.getId()).toString())
                 .withRelated(
                         "favorite-cars", RestUriUtils.userFavoriteCarsUri(uriInfo, user.getId()).toString())
-                .withRelated(
-                        "favorites-item-template",
-                        RestUriUtils.userFavoriteMembershipTemplate(uriInfo, user.getId()))
                 .withRelated("reviews", RestUriUtils.userReviewsUri(uriInfo, user.getId()).toString());
         return withCredentialsIfUnverified(links, user, uriInfo);
     }

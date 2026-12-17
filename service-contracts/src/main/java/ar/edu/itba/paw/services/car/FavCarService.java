@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.services.car;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.Set;
 
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
+import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.Page;
 
@@ -27,11 +29,21 @@ public interface FavCarService {
     boolean toggleFavorite(long carId, long userId);
 
     /**
-     * Idempotently marks {@code carId} as favorited by {@code userId}.
+     * Marks {@code carId} as favorited by {@code userId} and returns the new favorite.
      *
-     * @throws FavoriteValidationException when the car does not exist or {@code userId} owns it.
+     * @throws FavoriteValidationException when the car does not exist, {@code userId} owns it,
+     *     or it is already favorited ({@code favCar.alreadyFavorited}).
      */
-    void addFavorite(long carId, long userId);
+    FavCar addFavorite(long carId, long userId);
+
+    /** The favorite mark of {@code userId} on {@code carId}, if present. */
+    Optional<FavCar> findFavorite(long carId, long userId);
+
+    /**
+     * Paginated favorite marks of {@code userId}, most recent first; same visibility rule as
+     * {@link #findMyFavorites} (only {@code ACTIVE} or {@code PAUSED} cars).
+     */
+    Page<FavCar> findFavorites(long userId, int page, int pageSize);
 
     /**
      * Idempotently removes the favorite mark for the (car, user) pair.

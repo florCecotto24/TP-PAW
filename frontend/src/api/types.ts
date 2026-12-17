@@ -36,8 +36,8 @@ export interface UserDto {
     reservations?: string;
     'owned-reservations'?: string;
     favorites?: string;
-    /** RFC 6570 …/favorites/{carId} on user.private. */
-    'favorites-item-template'?: string;
+    /** `GET /cars?favoriteOf=<user URN>`: the user's favorite cars with content (user.private). */
+    'favorite-cars'?: string;
     reviews?: string;
     profilePicture?: string;
     /** Present while email is unverified — POST re-issues the verification OTP. */

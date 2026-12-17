@@ -2,9 +2,11 @@ package ar.edu.itba.paw.persistence.car;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.Set;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 
@@ -22,6 +24,15 @@ public interface FavCarDao {
      * checks via {@link #isFavorited(long, long)} as part of its toggle flow).
      */
     void addFavorite(long carId, long userId, OffsetDateTime favoritedAt);
+
+    /** The (car, user) favorite mark, if present. */
+    Optional<FavCar> findFavorite(long carId, long userId);
+
+    /**
+     * Favorite marks of {@code userId} whose car status is in {@code allowedStatuses} (and whose
+     * owner is not blocked), ordered by {@code favorited_at DESC}, SQL-paginated.
+     */
+    Page<FavCar> findFavorites(long userId, Collection<Car.Status> allowedStatuses, int page, int pageSize);
 
     /** Removes the (car, user) favorite mark, if it exists. No-op when the pair is absent. */
     void removeFavorite(long carId, long userId);

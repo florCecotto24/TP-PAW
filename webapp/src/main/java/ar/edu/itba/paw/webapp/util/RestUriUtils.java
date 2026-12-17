@@ -86,11 +86,11 @@ public final class RestUriUtils {
      * ({@code /users/{id}/favorites/{carId}}). Clients expand {@code {carId}} from
      * {@code car.links.self}; they must not concatenate the collection href.
      */
-    public static String userFavoriteMembershipTemplate(final UriInfo uriInfo, final long userId) {
+    public static URI userFavoriteUri(final UriInfo uriInfo, final long userId, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("users").path(String.valueOf(userId))
-                .path("favorites").path("{carId}")
-                .toTemplate();
+                .path("favorites").path(String.valueOf(carId))
+                .build();
     }
 
     public static URI userDocumentsUri(final UriInfo uriInfo, final long userId) {

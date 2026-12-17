@@ -1,9 +1,10 @@
 package ar.edu.itba.paw.webapp.controller.user;
 
+import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
-import javax.ws.rs.PUT;
+import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
@@ -18,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.dto.rest.FavoriteDto;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.UserFavoritesHttpSupport;
 
@@ -44,34 +46,36 @@ public class UserFavoritesController {
     }
 
     /**
-     * Link-only favorite cars ({@code user.favorites.v1+json}). Clients follow each {@code self}
-     * with {@code car.summary} — intentional HTTP N+1 (see {@code AGENTS.md}).
+     * The user's favorites ({@code favorite.v1+json}), newest first. {@code car=<car URN>} narrows it
+     * to that car's favorite (0 or 1 items).
      */
     @GET
-    @Produces(VndMediaType.USER_FAVORITES_V1_JSON)
+    @Produces(VndMediaType.FAVORITE_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response listFavorites(
             @P("id") @PathParam("id") final long id,
+            @QueryParam("car") final String car,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return userFavoritesHttpSupport.list(
-                id, paginationSupport.forDefaultCollection(page, pageSizeParam), uriInfo);
+                id, car, paginationSupport.forDefaultCollection(page, pageSizeParam), uriInfo);
+    }
+
+    @POST
+    @Consumes(VndMediaType.FAVORITE_V1_JSON)
+    @Produces(VndMediaType.FAVORITE_V1_JSON)
+    @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
+    public Response addFavorite(@P("id") @PathParam("id") final long id, final FavoriteDto favorite) {
+        return userFavoritesHttpSupport.create(id, favorite, uriInfo);
     }
 
     @GET
     @Path("/{carId}")
+    @Produces(VndMediaType.FAVORITE_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response checkFavorite(
+    public Response getFavorite(
             @P("id") @PathParam("id") final long id, @PathParam("carId") final long carId) {
-        return userFavoritesHttpSupport.check(id, carId);
-    }
-
-    @PUT
-    @Path("/{carId}")
-    @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response addFavorite(
-            @P("id") @PathParam("id") final long id, @PathParam("carId") final long carId) {
-        return userFavoritesHttpSupport.add(id, carId);
+        return userFavoritesHttpSupport.get(id, carId, uriInfo);
     }
 
     @DELETE
