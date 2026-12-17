@@ -21,7 +21,7 @@ import ar.edu.itba.paw.persistence.car.FavCarDao;
 
 /**
  * Business rules of the favorite-cars feature: ownership checks, allowed status filter, and
- * the toggle semantics consumed by controllers. Reads/writes go through {@link FavCarDao}; the
+ * favorite resources consumed by controllers. Reads/writes go through {@link FavCarDao}; the
  * owner check delegates to {@link CarService} so we don't bypass the car aggregate.
  */
 @Service
@@ -48,29 +48,17 @@ public class FavCarServiceImpl implements FavCarService {
 
     @Override
     @Transactional
-    public boolean toggleFavorite(final long carId, final long userId) {
-        requireFavoriteTarget(carId, userId);
-        if (favCarDao.isFavorited(carId, userId)) {
-            favCarDao.removeFavorite(carId, userId);
-            return false;
-        }
-        try {
-            favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
-            return true;
-        } catch (final DataIntegrityViolationException ex) {
-            // Concurrent toggle: the other request already inserted the PK.
-            return favCarDao.isFavorited(carId, userId);
-        }
-    }
-
-    @Override
-    @Transactional
     public FavCar addFavorite(final long carId, final long userId) {
         requireFavoriteTarget(carId, userId);
         if (favCarDao.isFavorited(carId, userId)) {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED);
         }
-        favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
+        try {
+            favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
+        } catch (final DataIntegrityViolationException ex) {
+            // Concurrent request inserted the same (car, user) pair first: same 409 as above.
+            throw new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED);
+        }
         return favCarDao.findFavorite(carId, userId)
                 .orElseThrow(() -> new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND));
     }

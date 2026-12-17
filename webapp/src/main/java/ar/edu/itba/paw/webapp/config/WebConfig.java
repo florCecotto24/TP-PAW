@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import org.springframework.stereotype.Controller;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
@@ -83,6 +84,16 @@ import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
         excludeFilters = @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Controller.class)
 )
 public class WebConfig {
+
+    /**
+     * Translates JPA/Hibernate exceptions thrown inside {@code @Repository} DAOs into Spring's
+     * {@code DataAccessException} hierarchy, so services can catch {@code DataIntegrityViolationException}
+     * on a unique-constraint violation. Static: it is a {@code BeanPostProcessor}.
+     */
+    @Bean
+    public static PersistenceExceptionTranslationPostProcessor persistenceExceptionTranslationPostProcessor() {
+        return new PersistenceExceptionTranslationPostProcessor();
+    }
 
     @Bean
     public MessageSource messageSource() {

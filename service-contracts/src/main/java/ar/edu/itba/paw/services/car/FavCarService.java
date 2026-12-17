@@ -20,15 +20,6 @@ public interface FavCarService {
     boolean isFavorited(long carId, long userId);
 
     /**
-     * Toggles the favorite state for the (car, user) pair: if currently favorited the mark is
-     * removed, otherwise a new one is persisted with the current timestamp.
-     *
-     * @return the new favorited state ({@code true} when the car is favorited after the call).
-     * @throws FavoriteValidationException when the car does not exist or {@code userId} owns it.
-     */
-    boolean toggleFavorite(long carId, long userId);
-
-    /**
      * Marks {@code carId} as favorited by {@code userId} and returns the new favorite.
      *
      * @throws FavoriteValidationException when the car does not exist, {@code userId} owns it,

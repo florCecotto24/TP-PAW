@@ -72,8 +72,9 @@ public class CarModelServiceImpl implements CarModelService {
         try {
             return Optional.of(carModelDao.create(brandId, normalized, false, type));
         } catch (final DataIntegrityViolationException ex) {
-            // Concurrent publish created the same unvalidated model name under this brand (V45 unique).
-            return carModelDao.findByBrandIdAndNameIgnoreCase(brandId, normalized);
+            // Concurrent publish created the same model name under this brand (V45 unique). The transaction is
+            // aborted, so it cannot be read back here: answer 409 and the client retries.
+            throw new CarModelConflictException();
         }
     }
 
@@ -89,7 +90,7 @@ public class CarModelServiceImpl implements CarModelService {
         }
         final Optional<CarModel> existing = carModelDao.findByBrandIdAndNameIgnoreCase(brandId, normalized);
         if (existing.isPresent()) {
-            throw new CarModelConflictException(existing.get().getId());
+            throw new CarModelConflictException();
         }
         return Optional.of(carModelDao.create(brandId, normalized, false, type));
     }

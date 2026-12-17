@@ -10,7 +10,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import ar.edu.itba.paw.exception.car.CarModelConflictException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -125,5 +127,17 @@ class CarModelServiceImplTest {
         // 3. Assert
         Assertions.assertTrue(result.isPresent());
         Assertions.assertSame(created, result.get());
+    }
+
+    @Test
+    void testFindOrCreateUnvalidatedAnswersConflictWhenAConcurrentRequestCreatesItFirst() {
+        // 1. Arrange — the lookup finds nothing, but the insert hits the unique (brand, name).
+        Mockito.when(carModelDao.findByBrandIdAndNameIgnoreCase(BRAND_ID, "Civic")).thenReturn(Optional.empty());
+        Mockito.when(carModelDao.create(BRAND_ID, "Civic", false, Car.Type.SEDAN))
+                .thenThrow(new DataIntegrityViolationException("car_models_brand_name_lower_uidx"));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarModelConflictException.class,
+                () -> carModelService.findOrCreateUnvalidated(BRAND_ID, "Civic", Car.Type.SEDAN));
     }
 }

@@ -174,4 +174,7 @@ public final class MessageKeys {
 
     /** Invalid path/query/header parameter (Jersey {@code ParamException}). */
     public static final String ERROR_INVALID_REQUEST_PARAMETER = "error.invalidRequestParameter";
+
+    /** The request conflicts with the current state (for example, a unique constraint hit by a race). */
+    public static final String ERROR_CONFLICT = "error.conflict";
 }

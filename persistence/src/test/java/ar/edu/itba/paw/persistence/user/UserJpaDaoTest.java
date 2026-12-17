@@ -6,6 +6,7 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.security.UserRole;
@@ -97,5 +98,17 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         final Integer version = jdbcTemplate.queryForObject(
                 "SELECT password_version FROM users WHERE id = ?", Integer.class, created.getId());
         Assertions.assertEquals(0, version);
+    }
+
+    @Test
+    void testCreateUserThrowsDataIntegrityViolationWhenTheEmailWasTakenConcurrently() {
+        // 1. Arrange — another request already inserted this email (seeded via JdbcTemplate).
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "race@test.com", "First", "Request");
+
+        // 2. Act / 3. Assert — the DAO flushes, so the violation surfaces here, translated by Spring.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> dao.createUser("race@test.com", "Second", "Request", "hash"));
     }
 }

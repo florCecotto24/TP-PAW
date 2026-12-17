@@ -51,6 +51,9 @@ public class UserJpaDao implements UserDao {
                 .blocked(false)
                 .build();
         em.persist(user);
+        // Flush now so a unique-constraint violation surfaces here, inside the service's try/catch,
+        // as a DataIntegrityViolationException (not later at commit as a 500).
+        em.flush();
         return user;
     }
 

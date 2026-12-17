@@ -270,9 +270,8 @@ public class ReviewServiceImpl implements ReviewService {
         try {
             reviewDao.insertReview(reservationId, madeByRider, rating, comment, imageId);
         } catch (final DataIntegrityViolationException ex) {
-            if (imageId != null) {
-                imageService.deleteImage(imageId);
-            }
+            // Concurrent duplicate (UNIQUE reservation_id + made_by_rider). The transaction is already
+            // aborted, so nothing else may run here; the rollback also discards the uploaded image.
             throw new RiderReservationException(MessageKeys.REVIEW_ALREADY_SUBMITTED);
         }
     }

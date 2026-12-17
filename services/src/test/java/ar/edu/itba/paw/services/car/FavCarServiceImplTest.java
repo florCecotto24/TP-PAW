@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
@@ -90,53 +91,43 @@ class FavCarServiceImplTest {
     }
 
     @Test
-    void testToggleFavoriteThrowsNotFoundWhenCarDoesNotExist() {
+    void testAddFavoriteThrowsNotFoundWhenCarDoesNotExist() {
         // 1. Arrange
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
 
         // 2. Act + 3. Assert
         final FavoriteValidationException ex = Assertions.assertThrows(
                 FavoriteValidationException.class,
-                () -> service.toggleFavorite(CAR_ID, OTHER_USER_ID));
+                () -> service.addFavorite(CAR_ID, OTHER_USER_ID));
         Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
     }
 
     @Test
-    void testToggleFavoriteThrowsCannotFavOwnWhenUserOwnsCar() {
+    void testAddFavoriteThrowsCannotFavOwnWhenUserOwnsCar() {
         // 1. Arrange
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(carOwnedBy(OWNER_ID)));
 
         // 2. Act + 3. Assert
         final FavoriteValidationException ex = Assertions.assertThrows(
                 FavoriteValidationException.class,
-                () -> service.toggleFavorite(CAR_ID, OWNER_ID));
+                () -> service.addFavorite(CAR_ID, OWNER_ID));
         Assertions.assertEquals(MessageKeys.FAV_CAR_CANNOT_FAV_OWN, ex.getMessageCode());
     }
 
     @Test
-    void testToggleFavoriteReturnsFalseWhenCarWasAlreadyFavorited() {
-        // 1. Arrange
-        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(carOwnedBy(OWNER_ID)));
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);
-
-        // 2. Act
-        final boolean newState = service.toggleFavorite(CAR_ID, OTHER_USER_ID);
-
-        // 3. Assert
-        Assertions.assertFalse(newState);
-    }
-
-    @Test
-    void testToggleFavoriteReturnsTrueWhenCarWasNotPreviouslyFavorited() {
-        // 1. Arrange
+    void testAddFavoriteAnswersAlreadyFavoritedWhenAConcurrentRequestInsertsFirst() {
+        // 1. Arrange — the check sees no favorite, but the insert hits the (car, user) primary key.
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(carOwnedBy(OWNER_ID)));
         Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
+        Mockito.doThrow(new DataIntegrityViolationException("fav_cars primary key"))
+                .when(favCarDao).addFavorite(Mockito.eq(CAR_ID), Mockito.eq(OTHER_USER_ID), Mockito.notNull());
 
         // 2. Act
-        final boolean newState = service.toggleFavorite(CAR_ID, OTHER_USER_ID);
+        final FavoriteValidationException ex = Assertions.assertThrows(FavoriteValidationException.class,
+                () -> service.addFavorite(CAR_ID, OTHER_USER_ID));
 
         // 3. Assert
-        Assertions.assertTrue(newState);
+        Assertions.assertEquals(MessageKeys.FAV_CAR_ALREADY_FAVORITED, ex.getMessageCode());
     }
 
     @Test

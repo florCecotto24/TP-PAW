@@ -28,6 +28,9 @@ public interface CarBrandService {
      * Returns the existing brand whose name matches {@code rawName} case-insensitively, or creates a new
      * one with {@code validated = false} if no match exists. Empty/blank input returns {@link Optional#empty()}.
      * Used by publish flows that intentionally reuse catalog rows.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarBrandConflictException when a concurrent request creates
+     *     the same brand first (409; retrying finds it).
      */
     Optional<CarBrand> findOrCreateUnvalidated(String rawName);
 
