@@ -33,9 +33,7 @@ import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
-import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
-import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * HTTP orchestration for {@code GET /cars} list branches (admin catalog, owner fleet, public browse)
@@ -71,7 +69,8 @@ public final class CarListSupport {
 
     /**
      * Dispatches {@code GET /cars}: admin catalog ({@code status} without {@code ownerId}; {@code all}
-     * means every status), owner fleet ({@code ownerId}), or public browse. Query params alone choose the branch; {@code Accept} only picks the
+     * means every status), owner fleet ({@code ownerId}), cars similar to a car URN
+     * ({@code similarTo}), or public browse. Query params alone choose the branch; {@code Accept} only picks the
      * representation among the ones the branch offers ({@code car.summary} everywhere,
      * {@code car.private} only in the admin catalog), otherwise {@code 406}.
      */
@@ -80,6 +79,7 @@ public final class CarListSupport {
             final Integer pageSizeParam,
             final String query,
             final Long ownerId,
+            final String similarTo,
             final List<String> category,
             final List<String> transmission,
             final List<String> powertrain,
@@ -105,6 +105,10 @@ public final class CarListSupport {
         }
 
         selectRepresentation(request, CAR_SUMMARY);
+
+        if (ownerId == null && similarTo != null) {
+            return listSimilarCars(RestUriPaths.parseCarId(similarTo), paging, viewer, uriInfo);
+        }
 
         if (ownerId != null) {
             return listOwnerCars(
@@ -375,23 +379,17 @@ public final class CarListSupport {
                 && !flexible;
     }
 
-    public Response similarCars(
+    private Response listSimilarCars(
             final long carId,
-            final int limit,
+            final PaginationParams paging,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         carResourceAccess.requireViewableCar(carId, viewer);
-        final int safeLimit = Math.max(1, Math.min(limit, 20));
-        final List<CarCard> cards = carService.findSimilarCarCards(carId, safeLimit, null);
+        final List<CarCard> cards = carService.findSimilarCarCards(carId, paging.getPageSize(), null);
         if (cards.isEmpty()) {
             return Response.noContent().build();
         }
-        final List<LinksDto> links = cards.stream()
-                .map(card -> LinksDto.ofSelf(RestUriUtils.carUri(uriInfo, card.getCarId()).toString()))
-                .collect(Collectors.toList());
-        return Response.ok(new GenericEntity<List<LinksDto>>(links) {})
-                .header("X-Total-Count", links.size())
-                .build();
+        return pagedSummariesOk(toConsumerBrowseCarSummaries(cards, uriInfo), paging, cards.size(), uriInfo);
     }
 
     static PriceMarketPosition parsePriceMarketPosition(final String priceMarket) {

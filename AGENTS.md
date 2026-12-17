@@ -358,7 +358,6 @@ Collection MIME returns `array` of `Links`. Client `Accept`s item MIME on each `
 
 | Endpoint | Collection MIME | Follow with |
 |----------|-------------------|-------------|
-| `GET /cars/{id}/similar` | `car.similar.v1+json` | `car.summary.v1+json` |
 | `GET /users/{id}/favorites` | `user.favorites.v1+json` | `car.summary.v1+json` |
 
 Frontend helpers: `followLinkCollection`, `getLinkCollectionPage` in `frontend/src/api/client.ts`.
@@ -369,7 +368,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 
 | Endpoint | MIME | Why embedded |
 |----------|------|--------------|
-| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. |
+| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
 | `GET /reviews` | `review` | Reviews with content; filters optional (`carId`, `recipientUserId`, `reservationId`), none = every public review. |
 | `GET /cars/{id}/pictures` | `picture` | Gallery sub-resource; metadata + pagination in one response. |

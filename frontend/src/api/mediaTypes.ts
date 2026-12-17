@@ -18,7 +18,6 @@ export const MediaTypes = {
   // pre-verificada + contraseña temporal). Discrimina del alta pública (`user`).
   adminCreateUser: 'application/vnd.paw.admincreateuser.v1+json',
   carSummary: 'application/vnd.paw.car.summary.v1+json',
-  carSimilar: 'application/vnd.paw.car.similar.v1+json',
   car: 'application/vnd.paw.car.v1+json',
   // Owner/admin detail (includes plate). Same URN as `car`; 403 if Accept private without ACL.
   carPrivate: 'application/vnd.paw.car.private.v1+json',

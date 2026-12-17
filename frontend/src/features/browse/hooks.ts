@@ -17,7 +17,7 @@ import { sessionClient, useSessionStore } from '../../session/sessionStore';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
-import { ApiError, followAllPages, getLinkCollectionPage, type ApiResponse } from '../../api/client';
+import { ApiError, followAllPages, type ApiResponse } from '../../api/client';
 import type { UserDto, Links } from '../../api/types';
 import { lastPathSegment, favoriteMembershipUri } from '../../api/uri';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
@@ -361,18 +361,17 @@ export function useCarReviewsPage(
   });
 }
 
-/** Active bookable cars of the same category (server-side filter), excluding the current listing.
- *  Collection is link-only ({@code car.similar}); this hook follows each {@code self} — intentional HTTP N+1. */
+/** Active bookable cars of the same category, excluding the current listing: follows
+ *  {@code car.links.similar} ({@code GET /cars?similarTo=<car URN>}), which returns summaries. */
 export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 4) {
   const similarLink = car?.links?.similar;
   return useQuery({
     queryKey: ['browse', 'similar', similarLink, limit],
     enabled: !!similarLink,
     queryFn: async () => {
-      const res = await getLinkCollectionPage<CarSummaryDto>(sessionClient, similarLink as string, {
-        collectionAccept: MediaTypes.carSimilar,
-        itemAccept: MediaTypes.carSummary,
-        query: { limit },
+      const res = await sessionClient.follow<CarSummaryDto[]>(similarLink as string, {
+        accept: MediaTypes.carSummary,
+        query: { pageSize: limit },
       });
       return res.data ?? [];
     },

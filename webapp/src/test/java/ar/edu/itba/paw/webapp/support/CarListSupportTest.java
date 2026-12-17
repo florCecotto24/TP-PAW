@@ -2,7 +2,9 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Optional;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Request;
@@ -25,6 +27,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
@@ -159,6 +162,57 @@ class CarListSupportTest {
         Assertions.assertThrows(NotAcceptableException.class, () -> listCars(7L, null));
     }
 
+    @Test
+    void testSimilarToReturnsNoContentWhenThereAreNoSimilarCars() {
+        // 1.Arrange
+        final Car car = Car.builder()
+                .id(42L)
+                .owner(User.identities(7L, "owner@test.com", "Owner", "User"))
+                .plate("AAA000")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .build();
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+        Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(car));
+        Mockito.when(carService.findSimilarCarCards(42L, pageSize, null)).thenReturn(List.of());
+
+        // 2.Act
+        final Response response = listSimilarTo("http://localhost/paw-2026a-08/api/cars/42");
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testSimilarToRejectsAnInvalidCarUrn() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(BadRequestException.class,
+                () -> listSimilarTo("http://localhost/paw-2026a-08/api/users/42"));
+    }
+
+    @Test
+    void testSimilarToHidesACarThatDoesNotExist() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+        Mockito.when(carService.getCarById(42L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> listSimilarTo("http://localhost/paw-2026a-08/api/cars/42"));
+    }
+
+    private Response listSimilarTo(final String carUrn) {
+        return support.listCars(PAGE, null, null, null, carUrn, null, null, null, null, null, null, null,
+                null, null, null, false, null, null, null, null, null, request, uriInfo);
+    }
+
     private void stubAdminCatalogWithOneCar(final List<Car.Status> statuses) {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
@@ -184,6 +238,7 @@ class CarListSupportTest {
                 null,
                 null,
                 ownerId,
+                null,
                 null,
                 null,
                 null,

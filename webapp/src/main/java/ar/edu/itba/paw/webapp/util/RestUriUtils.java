@@ -226,10 +226,11 @@ public final class RestUriUtils {
                 .build();
     }
 
+    /** {@code GET /cars?similarTo=<car URN>}: cars similar to {@code carId}, as a collection filter. */
     public static URI carSimilarUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()
-                .path("cars").path(String.valueOf(carId))
-                .path("similar")
+                .path("cars")
+                .queryParam("similarTo", carUri(uriInfo, carId).toString())
                 .build();
     }
 

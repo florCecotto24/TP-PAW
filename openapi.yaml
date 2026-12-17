@@ -31,11 +31,11 @@ openapi: 3.0.3
 #     Los links se generan on-the-fly con UriInfo; nunca se persisten.
 #   - Colecciones: dos patrones documentados (ver info.description y AGENTS.md
 #     § Hypermedia collections):
-#       (A) link-only — colección de otros recursos canónicos (similar,
-#           favoritos, reviews, reservations): body = array de Links; el
-#           cliente hace follow de cada self (N+1 HTTP intencional).
+#       (A) link-only — solo queda en favoritos, en migración a (B): la
+#           cátedra penaliza las colecciones que obligan a un GET por ítem.
 #       (B) embedded — colección principal, sub-recurso o valor sin URN
-#           propia (GET /cars browse, pictures, availabilities, messages,
+#           propia (GET /cars browse y similares, GET /reservations,
+#           GET /reviews, pictures, availabilities, messages,
 #           bookable-segments, catálogo): body = DTOs con links.self en
 #           cada ítem hacia la URN canónica del miembro.
 ##############################################################################
@@ -57,8 +57,8 @@ info:
     **Link-only (patrón A)** — la colección lista *referencias* a recursos que
     ya tienen URN canónica en otro path. Body: `array` de `Links` (`self` only).
     El cliente sigue cada `self` con el MIME del ítem. N+1 HTTP **previsto**.
-    Endpoints: `/cars/{id}/similar`, `/users/{id}/favorites`, `GET /reviews`,
-    `GET /reservations`.
+    Endpoints: `/users/{id}/favorites` (en migración a patrón B; la cátedra
+    penaliza las colecciones link-only).
     En `GET /reviews`, tras el follow de cada `self` a `ReviewDto`, el nombre
     visible del autor es un **segundo hop intencional** vía `links.author`
     (H-F1): no se embebe forename/surname en la reseña.
@@ -399,7 +399,7 @@ paths:
         seguir con `Accept: application/vnd.paw.car.summary.v1+json` para el teaser.
         **Patrón A (link-only):** los miembros son autos cuya URN canónica es
         `GET /cars/{id}`; no se embeben teasers en la colección del usuario.
-        N+1 HTTP previsto (ver `GET /cars/{id}/similar` y `AGENTS.md`).
+        N+1 HTTP previsto (ver `AGENTS.md`).
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
@@ -648,7 +648,8 @@ paths:
         *principal* de autos (browse, home, mis autos, admin). LINEAMIENTOS
         §1.6: el body es la lista de autos (teasers `CarSummaryDto` o `CarDto`),
         no links sueltos. Cada ítem trae `links.self` → `GET /cars/{id}`; no
-        duplica el recurso en otra URN. Distinto de favoritos/similares (patrón A).
+        duplica el recurso en otra URN. Los autos similares son el filtro
+        `similarTo` (URN en `car.links.similar`), no otra colección.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeBrowse"
@@ -669,6 +670,14 @@ paths:
           in: query
           schema: { type: integer, format: int64 }
           description: Filtra por dueño (sustituye "/my-cars" pasando el propio id).
+        - name: similarTo
+          in: query
+          schema: { type: string, format: uri }
+          description: >
+            URN canónica de un auto (`GET /cars/{id}`): devuelve autos activos
+            similares a ese (misma categoría, sin incluirlo), como resúmenes. La
+            URI completa se publica en `car.links.similar`. `pageSize` acota la
+            cantidad. URN inválida → `400`.
         - name: category
           in: query
           style: form
@@ -914,40 +923,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /cars/{id}/similar:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
-    get:
-      tags: [cars]
-      summary: Autos similares (misma categoría, activos)
-      description: >
-        Colección de links a autos relacionados. La URN canónica se emite en
-        `car.links.similar` (`/cars/{id}/similar`); no armar la URI a mano.
-        Cada ítem expone solo `self`; seguir ese link con
-        `Accept: application/vnd.paw.car.summary.v1+json` para el teaser.
-
-        **N+1 HTTP previsto:** el cliente hace 1 GET a esta colección y luego un
-        GET por cada `self`. Es un tradeoff deliberado para preservar REST puro
-        (un auto = una URI canónica; la colección no embebe representaciones).
-        No confundir con el anti-patrón de persistencia N+1 (ver `AGENTS.md`).
-      parameters:
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 20, default: 4 }
-      security: []
-      responses:
-        "200":
-          description: Links a autos similares (`self` → `GET /cars/{id}`).
-          headers:
-            X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
-          content:
-            application/vnd.paw.car.similar.v1+json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Links" }
-        "204": { description: Sin similares. }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   # --- Disponibilidad: sub-recurso fuerte con identidad propia ---
   /cars/{id}/availabilities:
     parameters:
@@ -1086,7 +1061,7 @@ paths:
         publicados del auto desde "ahora"): sin paginación por page/pageSize,
         solo X-Total-Count con el tamaño de la lista devuelta.
         Los ítems son proyecciones calculadas (no recursos con URN propia); no
-        aplica el patrón link-only de `/cars/{id}/similar`. **Patrón B
+        aplica el patrón link-only. **Patrón B
         (valor embebido):** segmentos derivados de disponibilidad efectiva;
         no existen como `GET /bookable-segments/{id}`.
       security: []

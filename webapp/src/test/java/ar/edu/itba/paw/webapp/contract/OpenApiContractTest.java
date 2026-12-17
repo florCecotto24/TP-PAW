@@ -310,7 +310,6 @@ class OpenApiContractTest {
                 VndMediaType.USER_PRIVATE_V1_JSON,
                 VndMediaType.ADMIN_CREATE_USER_V1_JSON,
                 VndMediaType.CAR_SUMMARY_V1_JSON,
-                VndMediaType.CAR_SIMILAR_V1_JSON,
                 VndMediaType.CAR_V1_JSON,
                 VndMediaType.CAR_PRIVATE_V1_JSON,
                 VndMediaType.AVAILABILITY_V1_JSON,

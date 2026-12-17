@@ -15,8 +15,6 @@ public final class VndMediaType {
     /** Body for admin-provisioned admin accounts (POST /users, admin-only Content-Type). */
     public static final String ADMIN_CREATE_USER_V1_JSON = "application/vnd.paw.admincreateuser.v1+json";
     public static final String CAR_SUMMARY_V1_JSON = "application/vnd.paw.car.summary.v1+json";
-    /** Link-only collection for {@code GET /cars/{id}/similar} (follow each {@code self} for teasers). */
-    public static final String CAR_SIMILAR_V1_JSON = "application/vnd.paw.car.similar.v1+json";
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */
     public static final String CAR_PRIVATE_V1_JSON = "application/vnd.paw.car.private.v1+json";

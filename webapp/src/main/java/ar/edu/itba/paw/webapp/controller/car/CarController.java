@@ -82,8 +82,8 @@ public class CarController {
     // query params, never by the MIME type (see openapi.yaml for the full per-branch breakdown):
     // status without ownerId (admin catalog filtered by status, admin only; status=all means every
     // status) / ownerId (self-or-admin sees every
-    // status, anyone else sees active-only and can't pass status) / neither (public browse,
-    // active-only). Accept only picks the representation among the ones each branch offers
+    // status, anyone else sees active-only and can't pass status) / similarTo=<car URN> (active
+    // cars similar to that one) / neither (public browse, active-only). Accept only picks the representation among the ones each branch offers
     // (car.summary everywhere, car.private only in the admin catalog). Not a @PreAuthorize
     // candidate: each branch's rule depends on which query params the caller sent.
     @GET
@@ -94,6 +94,7 @@ public class CarController {
             @QueryParam("pageSize") final Integer pageSizeParam,
             @QueryParam("q") final String query,
             @QueryParam("ownerId") final Long ownerId,
+            @QueryParam("similarTo") final String similarTo,
             @QueryParam("category") @ValidCarTypeList final List<String> category,
             @QueryParam("transmission") @ValidCarTransmissionList final List<String> transmission,
             @QueryParam("powertrain") @ValidCarPowertrainList final List<String> powertrain,
@@ -114,6 +115,7 @@ public class CarController {
                 pageSizeParam,
                 query,
                 ownerId,
+                similarTo,
                 category,
                 transmission,
                 powertrain,
@@ -158,19 +160,6 @@ public class CarController {
     public Response getCar(@PathParam("id") final long id, @Context final Request request) {
         return carItemSupport.get(
                 id, currentUserResolver.currentPrincipalOrNull(), httpHeaders, request, uriInfo);
-    }
-
-    /**
-     * Related cars as link-only collection ({@code car.similar.v1+json}). Clients follow each
-     * {@code self} for the teaser — intentional HTTP N+1 to keep one canonical URI per car.
-     */
-    @GET
-    @Path("/{id}/similar")
-    @Produces(VndMediaType.CAR_SIMILAR_V1_JSON)
-    public Response similarCars(
-            @PathParam("id") final long id,
-            @QueryParam("limit") @DefaultValue("4") final int limit) {
-        return carListSupport.similarCars(id, limit, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
     @PATCH
