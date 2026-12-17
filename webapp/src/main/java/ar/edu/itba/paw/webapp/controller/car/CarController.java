@@ -78,15 +78,17 @@ public class CarController {
         this.carItemSupport = carItemSupport;
     }
 
-    // A14 (audit): documented decision — a single collection whose visibility is a query-param
-    // filter, not a different operation per role (see openapi.yaml for the full per-branch
-    // breakdown): admin catalog (Accept car.v1 + admin, whole catalog) / ownerId
-    // (self-or-admin sees every status, anyone else sees active-only and can't pass status) /
-    // neither (public browse, active-only). Not a @PreAuthorize candidate: each branch's rule
-    // is chosen by which query params the caller sent, not a precondition on path/query alone.
+    // A14 (audit): documented decision — a single collection whose membership is chosen only by
+    // query params, never by the MIME type (see openapi.yaml for the full per-branch breakdown):
+    // status=all without ownerId (admin catalog, admin only) / ownerId (self-or-admin sees every
+    // status, anyone else sees active-only and can't pass status) / neither (public browse,
+    // active-only). Accept only picks the representation among the ones each branch offers
+    // (car.summary everywhere, car.private only in the admin catalog). Not a @PreAuthorize
+    // candidate: each branch's rule depends on which query params the caller sent.
     @GET
-    @Produces({VndMediaType.CAR_SUMMARY_V1_JSON, VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON})
+    @Produces({VndMediaType.CAR_SUMMARY_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON})
     public Response listCars(
+            @Context final Request request,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
             @QueryParam("q") final String query,
@@ -127,6 +129,7 @@ public class CarController {
                 status,
                 sort,
                 currentUserResolver.currentPrincipalOrNull(),
+                request,
                 uriInfo);
     }
 

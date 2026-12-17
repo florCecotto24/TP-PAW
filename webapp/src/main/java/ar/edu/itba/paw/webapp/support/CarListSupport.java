@@ -9,9 +9,13 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
+import javax.ws.rs.core.Variant;
 
 import org.springframework.stereotype.Component;
 
@@ -40,6 +44,9 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 @Component
 public final class CarListSupport {
 
+    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
+    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
+
     private final CarService carService;
     private final CarListingPolicyService carListingPolicyService;
     private final CarMarketInsightService carMarketInsightService;
@@ -64,7 +71,9 @@ public final class CarListSupport {
 
     /**
      * Dispatches {@code GET /cars}: admin catalog ({@code status=all}), owner fleet ({@code ownerId}),
-     * or public browse.
+     * or public browse. Query params alone choose the branch; {@code Accept} only picks the
+     * representation among the ones the branch offers ({@code car.summary} everywhere,
+     * {@code car.private} only in the admin catalog), otherwise {@code 406}.
      */
     public Response listCars(
             final int page,
@@ -87,12 +96,15 @@ public final class CarListSupport {
             final List<String> status,
             final String sort,
             final RydenUserDetails viewer,
+            final Request request,
             final UriInfo uriInfo) {
         final PaginationParams paging = paginationSupport.forBrowseCars(page, pageSizeParam);
 
         if (ownerId == null && isStatusAll(status)) {
-            return listAdminCatalog(paging, uriInfo);
+            return listAdminCatalog(paging, request, uriInfo);
         }
+
+        selectRepresentation(request, CAR_SUMMARY);
 
         if (ownerId != null) {
             return listOwnerCars(
@@ -138,10 +150,28 @@ public final class CarListSupport {
                 && "all".equalsIgnoreCase(status.get(0));
     }
 
-    private Response listAdminCatalog(final PaginationParams paging, final UriInfo uriInfo) {
+    private Response listAdminCatalog(
+            final PaginationParams paging, final Request request, final UriInfo uriInfo) {
         carResourceAccess.requireAdmin();
+        final MediaType representation = selectRepresentation(request, CAR_SUMMARY, CAR_PRIVATE);
         final Page<Car> adminPage = adminService.listCars(paging.getZeroBasedPage(), paging.getPageSize());
-        return pagedCarsFromEntities(adminPage, paging, uriInfo);
+        if (CAR_PRIVATE.isCompatible(representation)) {
+            return pagedCarsFromEntities(adminPage, paging, uriInfo);
+        }
+        return pagedCarSummariesFromEntities(adminPage, paging, uriInfo);
+    }
+
+    /**
+     * Standard JAX-RS negotiation among the representations a branch offers; the first one is the
+     * default for wildcard {@code Accept}. No acceptable representation means {@code 406}.
+     */
+    private static MediaType selectRepresentation(final Request request, final MediaType... offered) {
+        final List<Variant> variants = Variant.mediaTypes(offered).build();
+        final Variant selected = request.selectVariant(variants);
+        if (selected == null) {
+            throw new NotAcceptableException();
+        }
+        return selected.getMediaType();
     }
 
     private Response listOwnerCars(
@@ -264,6 +294,17 @@ public final class CarListSupport {
         final Map<Long, ConsumerCarCardMarketContext> marketContexts =
                 carMarketInsightService.resolveConsumerPriceMarketContexts(cards);
         return CarSummaryDto.fromConsumerBrowseCarCards(cards, uriInfo, marketContexts);
+    }
+
+    private Response pagedCarSummariesFromEntities(
+            final Page<Car> page, final PaginationParams paging, final UriInfo uriInfo) {
+        if (page.getTotalItems() == 0L) {
+            return Response.noContent().build();
+        }
+        final List<CarSummaryDto> dtos = page.getContent().stream()
+                .map(car -> CarSummaryDto.from(car, uriInfo))
+                .collect(Collectors.toList());
+        return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
     }
 
     private Response pagedCarsFromEntities(

@@ -1,0 +1,184 @@
+package ar.edu.itba.paw.webapp.support;
+
+import java.net.URI;
+import java.util.List;
+
+import javax.ws.rs.NotAcceptableException;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriBuilder;
+import javax.ws.rs.core.UriInfo;
+import javax.ws.rs.core.Variant;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.services.car.CarListingPolicyService;
+import ar.edu.itba.paw.services.car.CarMarketInsightService;
+import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.user.AdminService;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
+
+@ExtendWith(MockitoExtension.class)
+class CarListSupportTest {
+
+    private static final int PAGE = 1;
+    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
+    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
+    private static final List<Variant> ADMIN_CATALOG_VARIANTS =
+            Variant.mediaTypes(CAR_SUMMARY, CAR_PRIVATE).build();
+    private static final List<Variant> SUMMARY_ONLY_VARIANTS = Variant.mediaTypes(CAR_SUMMARY).build();
+
+    @Mock
+    private CarService carService;
+    @Mock
+    private CarListingPolicyService carListingPolicyService;
+    @Mock
+    private CarMarketInsightService carMarketInsightService;
+    @Mock
+    private AdminService adminService;
+    @Mock
+    private ReservationService reservationService;
+    @Mock
+    private Request request;
+    @Mock
+    private UriInfo uriInfo;
+
+    private CarListSupport support;
+    private int pageSize;
+
+    @BeforeEach
+    void setUp() {
+        SecurityContextHolder.clearContext();
+        final AppPaginationProperties paginationProperties = new AppPaginationProperties(new MockEnvironment());
+        pageSize = paginationProperties.getUiPageSize();
+        support = new CarListSupport(
+                carService,
+                carListingPolicyService,
+                carMarketInsightService,
+                adminService,
+                new CarResourceAccess(carService, reservationService),
+                new PaginationSupport(paginationProperties));
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void testAdminCatalogReturnsPrivateRepresentationWhenAcceptIsPrivate() {
+        // 1.Arrange
+        stubAdminCatalogWithOneCar();
+        Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
+                .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
+
+        // 2.Act
+        final Response response = listCars(null, List.of("all"));
+
+        // 3.Assert
+        Assertions.assertEquals(CAR_PRIVATE, response.getMediaType());
+    }
+
+    @Test
+    void testAdminCatalogReturnsSummaryRepresentationWhenAcceptIsSummary() {
+        // 1.Arrange
+        stubAdminCatalogWithOneCar();
+        Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
+                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
+
+        // 2.Act
+        final Response response = listCars(null, List.of("all"));
+
+        // 3.Assert
+        Assertions.assertEquals(CAR_SUMMARY, response.getMediaType());
+    }
+
+    @Test
+    void testAdminCatalogRejectsNonAdmin() {
+        // 1.Arrange: no authenticated admin in the security context
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class, () -> listCars(null, List.of("all")));
+    }
+
+    @Test
+    void testPublicBrowseRejectsPrivateRepresentation() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(NotAcceptableException.class, () -> listCars(null, null));
+    }
+
+    @Test
+    void testOwnerFleetRejectsPrivateRepresentation() {
+        // 1.Arrange
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(NotAcceptableException.class, () -> listCars(7L, null));
+    }
+
+    private void stubAdminCatalogWithOneCar() {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
+                "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        final User owner = User.identities(7L, "owner@test.com", "Owner", "User");
+        final Car car = Car.builder()
+                .id(42L)
+                .owner(owner)
+                .plate("AAA000")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .build();
+        Mockito.when(adminService.listCars(0, pageSize)).thenReturn(new Page<>(List.of(car), 0, pageSize, 1L));
+        Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
+        Mockito.when(uriInfo.getRequestUri())
+                .thenReturn(URI.create("http://localhost/paw-2026a-08/api/cars?status=all"));
+    }
+
+    private Response listCars(final Long ownerId, final List<String> status) {
+        return support.listCars(
+                PAGE,
+                null,
+                null,
+                ownerId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                null,
+                null,
+                status,
+                null,
+                null,
+                request,
+                uriInfo);
+    }
+}

@@ -635,8 +635,11 @@ paths:
         usuario o admin, ve cualquier estado (o el filtro `status` explícito que
         mande); cualquier otro llamante ve solo `active` y no puede pasar
         `status` (403); (3) browse público → siempre `active` únicamente.
-        `Accept` solo selecciona la representación (`car.summary` o `car`) y
-        nunca modifica la membresía de la colección.
+        `Accept` solo selecciona la representación entre las que ofrece cada
+        caso y nunca modifica la membresía de la colección: `car.summary` en
+        los tres casos (default ante `*/*`) y `car.private` (con patente) solo
+        en el catálogo admin (1). Pedir una representación que el caso no
+        ofrece devuelve `406`.
 
         **Representación embebida (patrón B):** esta URI es la colección
         *principal* de autos (browse, home, mis autos, admin). LINEAMIENTOS
@@ -652,9 +655,9 @@ paths:
             type: string
             example: application/vnd.paw.car.summary.v1+json
           description: >
-            Selecciona `car.summary.v1+json` (teaser), `car.v1+json` o
-            `car.private.v1+json` (catálogo admin con patente); no cambia
-            filtros ni membresía. El catálogo admin se solicita con `status=all`.
+            Selecciona `car.summary.v1+json` (teaser, default) o
+            `car.private.v1+json` (con patente, solo en el catálogo admin); no
+            cambia filtros ni membresía. El catálogo admin se solicita con `status=all`.
         - name: q
           in: query
           schema: { type: string }
@@ -776,15 +779,15 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarSummaryDto" }
-            application/vnd.paw.car.v1+json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/CarDto" }
             application/vnd.paw.car.private.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarPrivateDto" }
         "204": { description: Sin resultados. }
+        "406":
+          description: >
+            El `Accept` no admite ninguna representación de este caso (por ejemplo,
+            `car.private` fuera del catálogo admin).
     post:
       tags: [cars]
       summary: Publicar un auto (reemplaza POST /publish-car)
