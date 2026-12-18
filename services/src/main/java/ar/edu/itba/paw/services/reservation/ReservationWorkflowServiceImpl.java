@@ -114,7 +114,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final User rider = userService.getUserById(riderId)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
         // A deleted account can no longer sign in, but a request authenticated just before its deletion
-        // committed still gets here. This check narrows that window; closing it needs the rider row locked.
+        // committed still gets here. This check rejects it early; lockBookingRider closes the race.
         if (rider.isDeleted()) {
             throw new UserDeletedException();
         }
@@ -252,6 +252,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final Reservation.Status status,
             final OffsetDateTime paymentProofDeadlineAt,
             final String ownerCbu) {
+        lockBookingRider(riderId);
         carService.lockForReservationWrite(carId);
         // Re-check under the booking lock (TOCTOU vs pause / exhaustion / LACK_DOC).
         final Car lockedCar = carService.getCarById(carId)
@@ -259,7 +260,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (lockedCar.getStatus() != Car.Status.ACTIVE) {
             throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
-        requireParticipantsNotBlocked(lockedCar.getOwnerId(), riderId);
+        requireOwnerNotBlocked(lockedCar.getOwnerId());
         if (reservationService.hasActiveOverlapByCar(carId, startDate, endDate)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP);
         }
@@ -283,10 +284,31 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
      * cover it: both flags are read again from the database (the owner and rider entities were loaded before).
      */
     private void requireParticipantsNotBlocked(final long ownerId, final long riderId) {
+        requireOwnerNotBlocked(ownerId);
+        if (userService.isBlocked(riderId)) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+        }
+    }
+
+    private void requireOwnerNotBlocked(final long ownerId) {
         if (userService.isBlocked(ownerId)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
         }
-        if (userService.isBlocked(riderId)) {
+    }
+
+    /**
+     * Locks the rider row until commit and checks the re-read row. Account deletion locks the same row before
+     * checking that the user has no active reservations, so either this reservation commits first and the
+     * deletion sees it, or the deletion commits first and this check sees it. Called before the car lock: the
+     * deletion also locks the user before their cars, so the two cannot deadlock.
+     */
+    private void lockBookingRider(final long riderId) {
+        final User rider = userService.getUserByIdForUpdate(riderId)
+                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
+        if (rider.isDeleted()) {
+            throw new UserDeletedException();
+        }
+        if (rider.isBlocked()) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
         }
     }
