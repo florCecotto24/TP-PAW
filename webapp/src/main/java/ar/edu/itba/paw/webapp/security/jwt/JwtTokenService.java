@@ -17,6 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
@@ -27,11 +29,8 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 
 @Service
 public final class JwtTokenService implements TokenService {
@@ -100,15 +99,13 @@ public final class JwtTokenService implements TokenService {
             return new ParsedJwt(type, toPrincipal(claims));
         } catch (ExpiredJwtException ex) {
             LOGGER.atDebug().setCause(ex).log("Expired JWT token");
-        } catch (SignatureException ex) {
-            LOGGER.atDebug().setCause(ex).log("Invalid JWT signature");
-        } catch (MalformedJwtException | UnsupportedJwtException | IllegalArgumentException ex) {
-            LOGGER.atDebug().setCause(ex).log("Invalid JWT token");
-        } catch (JwtException ex) {
-            // e.g. WeakKeyException when a stored token's alg (HS512) does not fit the HMAC key size
+            throw new CredentialsExpiredException("Expired token.", ex);
+        } catch (JwtException | IllegalArgumentException ex) {
+            // Bad signature, malformed, wrong issuer, or a stored token's alg (HS512) that does not fit
+            // the HMAC key size (WeakKeyException).
             LOGGER.atDebug().setCause(ex).log("Rejected JWT token");
+            throw new BadCredentialsException("Invalid token.", ex);
         }
-        return null;
     }
 
     private String generateToken(final RydenUserDetails principal,

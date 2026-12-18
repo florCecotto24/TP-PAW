@@ -6,7 +6,7 @@ import { Avatar, BreadcrumbTrail, LoadingBlock, FieldView, ReceiptUploadPicker, 
 import { profilePictureAssetUrl } from '../../api/uri';
 import { getClientConfig } from '../../api/clientConfig';
 import type { UserDto as SessionUserDto } from '../../api/types';
-import { useSessionStore, sessionClient } from '../../session/sessionStore';
+import { useSessionStore } from '../../session/sessionStore';
 import { useMyUserUri } from './hooks';
 import {
   deleteDocument,
@@ -771,7 +771,10 @@ function PasswordCard({ userUri }: { userUri: string }) {
 
   const mutation = useMutation({
     mutationFn: (patch: UserPatchDto) => patchUser(userUri, patch),
-    onSuccess: async (_updated, variables) => {
+    // Read before the PATCH: once it succeeds the old tokens die, and a request that fails in
+    // between can expire the session and clear currentUser.
+    onMutate: () => ({ email: useSessionStore.getState().currentUser?.email }),
+    onSuccess: async (_updated, variables, context) => {
       setDone(true);
       setOpen(false);
       setCurrent('');
@@ -780,13 +783,14 @@ function PasswordCard({ userUri }: { userUri: string }) {
       setFieldErrors({});
       // Password change bumps password_version — old JWTs stop authenticating immediately.
       // Re-issue the token pair with Basic using the new password (stay logged in across reload).
-      const email = useSessionStore.getState().currentUser?.email;
+      // login() rebuilds status, URN and user too, in case the session expired in between.
+      const email = context?.email;
       const newPassword = variables.password;
       if (email && newPassword) {
         try {
-          await sessionClient.loginBasic(email, newPassword);
+          await useSessionStore.getState().login(email, newPassword);
         } catch {
-          useSessionStore.getState().logout();
+          // login() already logged out.
         }
       }
     },

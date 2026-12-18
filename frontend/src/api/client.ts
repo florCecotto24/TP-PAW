@@ -17,6 +17,8 @@ import { resolveApiUrl } from './uri';
 //               request con Bearer <refreshToken> a {@link AUTH_PROBE_PATH}.
 //             * ante 401, reintenta UNA vez con Bearer <refreshToken> al MISMO
 //               endpoint; la respuesta trae un par nuevo de tokens en headers.
+//             * if the refresh is rejected too, the session is gone: the store drops it
+//               (onSessionExpired) and the request is repeated without Authorization.
 //   - §1.6  paginación SOLO por header `Link` (RFC 5988) + X-Total-Count.
 //   - hipervínculos: se navega por los `links` de los DTOs (follow), no se
 //     construyen URLs a mano.
@@ -35,6 +37,8 @@ export interface TokenAccessors {
   onTokens: (access: string, refresh: string) => void;
   /** Reporta la URN del usuario logueado (Link rel="authenticated-user"). */
   onAuthenticatedUser?: (userUri: string) => void;
+  /** The server rejected this refresh token (expired, password changed, account gone): drop the session. */
+  onSessionExpired?: (rejectedRefresh: string) => void;
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -277,6 +281,19 @@ export class HypermediaClient {
       ),
     );
     this.absorbAuthHeaders(res.headers);
+    if (res.status === 401) {
+      this.expireSession(refresh);
+    }
+  }
+
+  /**
+   * Drops a session whose refresh token the server rejected. Skipped when the store already holds
+   * another refresh token (a login or a rotation happened meanwhile).
+   */
+  private expireSession(rejectedRefresh: string): void {
+    if (this.tokens.getRefreshToken() !== rejectedRefresh) return;
+    this.conditionalGetCache.clear();
+    this.tokens.onSessionExpired?.(rejectedRefresh);
   }
 
   // --- Lectura de headers de auth tras CUALQUIER respuesta -------------------
@@ -436,6 +453,12 @@ export class HypermediaClient {
           const freshAccess = this.tokens.getAccessToken();
           if (freshAccess && freshAccess !== access) {
             return fetch(url, this.buildInit(requestOpts, `Bearer ${freshAccess}`));
+          }
+          // No new pair: the refresh was rejected as well. The server answers a dead token with 401
+          // even on public endpoints, so go on as a visitor instead of failing (F-43).
+          if (!retryRes.headers.has('X-Access-Token')) {
+            this.expireSession(refresh);
+            return fetch(url, this.buildInit(requestOpts, null));
           }
         }
         return retryRes;

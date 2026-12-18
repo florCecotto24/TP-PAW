@@ -14,6 +14,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -26,6 +27,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -35,6 +37,7 @@ import ar.edu.itba.paw.webapp.security.auth.exception.LegacyPasswordMailedExcept
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
+import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * Resolves authentication from {@code Authorization: Basic} (login) or {@code Bearer} (access/refresh).
@@ -44,23 +47,28 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  * (JWT claims alone are not authoritative for refresh). Normal access tokens also reload roles from
  * the database on each request (same credentials-epoch / email-validation gates) so admin demotions
  * apply immediately; password-reset OTP access keeps JWT authorities because that grant is not a DB role.
+ * A Bearer token that fails any of these checks answers 401 ({@code token_expired} or {@code invalid_token})
+ * with {@link BearerChallenge#INVALID_TOKEN}, on public endpoints too.
  */
 public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final String BASIC_PREFIX = "Basic ";
-    private static final String BEARER_PREFIX = "Bearer ";
+    private static final String BASIC_SCHEME = "Basic";
+    private static final String BEARER_SCHEME = "Bearer";
     private static final ObjectMapper ERROR_MAPPER = new ObjectMapper();
 
     private final AuthenticationManager authenticationManager;
     private final TokenService tokenService;
     private final UserService userService;
+    private final LocaleMessages localeMessages;
 
     public JwtAuthenticationFilter(final AuthenticationManager authenticationManager,
                                    final TokenService tokenService,
-                                   final UserService userService) {
+                                   final UserService userService,
+                                   final LocaleMessages localeMessages) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.userService = userService;
+        this.localeMessages = localeMessages;
     }
 
     @Override
@@ -70,12 +78,19 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         try {
             if (StringUtils.hasText(header)) {
-                if (header.startsWith(BASIC_PREFIX)) {
-                    if (!handleBasic(request, response, header.substring(BASIC_PREFIX.length()).trim())) {
+                // RFC 7235 §2.1: the scheme is case-insensitive; a scheme without credentials is invalid.
+                final String trimmed = header.trim();
+                final int space = trimmed.indexOf(' ');
+                final String scheme = space < 0 ? trimmed : trimmed.substring(0, space);
+                final String credentials = space < 0 ? "" : trimmed.substring(space + 1).trim();
+                if (BASIC_SCHEME.equalsIgnoreCase(scheme)) {
+                    if (!handleBasic(request, response, credentials)) {
                         return;
                     }
-                } else if (header.startsWith(BEARER_PREFIX)) {
-                    handleBearer(request, response, header.substring(BEARER_PREFIX.length()).trim());
+                } else if (BEARER_SCHEME.equalsIgnoreCase(scheme)) {
+                    if (!handleBearer(request, response, credentials)) {
+                        return;
+                    }
                 }
             }
             filterChain.doFilter(request, response);
@@ -94,13 +109,13 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             credentials = new String(decoded, StandardCharsets.UTF_8);
         } catch (final IllegalArgumentException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",
-                    "Malformed Basic credentials.");
+                    MessageKeys.AUTH_CREDENTIALS_INVALID);
             return false;
         }
         final int colon = credentials.indexOf(':');
         if (colon < 0) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",
-                    "Malformed Basic credentials.");
+                    MessageKeys.AUTH_CREDENTIALS_INVALID);
             return false;
         }
         final String email = credentials.substring(0, colon);
@@ -126,64 +141,73 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             return true;
         } catch (final LegacyPasswordMailedException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "legacy_password_mailed",
-                    "A new password was emailed to this legacy account.");
+                    MessageKeys.AUTH_LEGACY_PASSWORD_MAILED);
             return false;
         } catch (final OtpRateLimitedAuthenticationException ex) {
             writeError(response, 429, "otp_rate_limited",
-                    "Too many failed one-time code attempts. Try again later.");
+                    MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED);
             return false;
         } catch (final InvalidVerificationCodeAuthenticationException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "user.verification.codeInvalid",
-                    "Invalid or expired verification code.");
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.USER_VERIFICATION_CODE_INVALID,
+                    MessageKeys.USER_VERIFICATION_CODE_INVALID);
             return false;
         } catch (final AuthenticationException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",
-                    "Invalid email or password.");
+                    MessageKeys.AUTH_CREDENTIALS_INVALID);
             return false;
         }
     }
 
-    private void handleBearer(final HttpServletRequest request,
-                              final HttpServletResponse response,
-                              final String token) {
-        final TokenService.ParsedJwt parsed = tokenService.parseToken(token);
-        if (parsed == null) {
-            return;
+    /**
+     * A Bearer token that cannot authenticate the request is a 401, even on a public endpoint: going on
+     * as anonymous would hide from the client that its session is gone (F-43).
+     *
+     * @return {@code true} to continue the chain; {@code false} if an error body was already written.
+     */
+    private boolean handleBearer(final HttpServletRequest request,
+                                 final HttpServletResponse response,
+                                 final String token) throws IOException {
+        final TokenService.ParsedJwt parsed;
+        try {
+            parsed = tokenService.parseToken(token);
+        } catch (final CredentialsExpiredException ex) {
+            writeInvalidToken(response, "token_expired", MessageKeys.AUTH_TOKEN_EXPIRED);
+            return false;
+        } catch (final AuthenticationException ex) {
+            writeInvalidToken(response, "invalid_token", MessageKeys.AUTH_TOKEN_INVALID);
+            return false;
         }
 
-        final RydenUserDetails principal;
-        if (parsed.type().isRefresh()) {
-            final Optional<RydenUserDetails> refreshed =
-                    reloadPrincipalFromDatabase(parsed.principal().getUserId(), parsed.principal().getPasswordVersion());
-            if (refreshed.isEmpty()) {
-                return;
-            }
-            principal = refreshed.get();
-        } else if (hasPasswordResetOtp(parsed.principal())) {
-            // OTP grant is not a DB role — keep JWT authorities; only gate credentials + route.
-            if (!credentialsStillValid(parsed.principal().getUserId(), parsed.principal().getPasswordVersion())
-                    || !isUserPasswordPatch(request)) {
-                return;
-            }
-            principal = parsed.principal();
-        } else {
-            // Access: reload roles from DB so demotions take effect without waiting for TTL.
-            final Optional<RydenUserDetails> reloaded =
-                    reloadPrincipalFromDatabase(parsed.principal().getUserId(), parsed.principal().getPasswordVersion());
-            if (reloaded.isEmpty()) {
-                return;
-            }
-            principal = reloaded.get();
+        final Optional<RydenUserDetails> principal = currentPrincipal(parsed, request);
+        if (principal.isEmpty()) {
+            writeInvalidToken(response, "invalid_token", MessageKeys.AUTH_TOKEN_INVALID);
+            return false;
         }
 
-        final UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        final UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                principal.get(), null, principal.get().getAuthorities());
         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         applyAuthentication(authentication, request);
 
         if (parsed.type().isRefresh()) {
-            tokenService.attachTokenHeaders(response, principal, request);
+            tokenService.attachTokenHeaders(response, principal.get(), request);
         }
+        return true;
+    }
+
+    /** The principal a well-signed token stands for today, or empty when the token no longer holds. */
+    private Optional<RydenUserDetails> currentPrincipal(final TokenService.ParsedJwt parsed,
+                                                        final HttpServletRequest request) {
+        final RydenUserDetails claims = parsed.principal();
+        if (!parsed.type().isRefresh() && hasPasswordResetOtp(claims)) {
+            // OTP grant is not a DB role — keep JWT authorities; only gate credentials + route.
+            return credentialsStillValid(claims.getUserId(), claims.getPasswordVersion())
+                    && isUserPasswordPatch(request)
+                    ? Optional.of(claims)
+                    : Optional.empty();
+        }
+        // Refresh and access both reload roles from the DB, so demotions apply without waiting for the TTL.
+        return reloadPrincipalFromDatabase(claims.getUserId(), claims.getPasswordVersion());
     }
 
     private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {
@@ -266,18 +290,29 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.setContext(context);
     }
 
-    private static void writeError(final HttpServletResponse response, final int status,
-                                   final String code, final String message) throws IOException {
+    private void writeInvalidToken(final HttpServletResponse response,
+                                   final String code, final String messageKey) throws IOException {
+        writeError(response, HttpServletResponse.SC_UNAUTHORIZED, BearerChallenge.INVALID_TOKEN, code, messageKey);
+    }
+
+    private void writeError(final HttpServletResponse response, final int status,
+                            final String code, final String messageKey) throws IOException {
+        writeError(response, status, BearerChallenge.DEFAULT, code, messageKey);
+    }
+
+    /** The message is resolved in the request's language ({@code RydenLocaleFilter} runs before this one). */
+    private void writeError(final HttpServletResponse response, final int status, final String challenge,
+                            final String code, final String messageKey) throws IOException {
         response.setStatus(status);
         if (status == HttpServletResponse.SC_UNAUTHORIZED) {
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer realm=\"ryden\"");
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
         }
         response.setContentType(VndMediaType.ERROR_V1_JSON);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         final Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", status);
         body.put("code", code);
-        body.put("message", message);
+        body.put("message", localeMessages.msg(messageKey));
         response.getWriter().write(ERROR_MAPPER.writeValueAsString(body));
     }
 }

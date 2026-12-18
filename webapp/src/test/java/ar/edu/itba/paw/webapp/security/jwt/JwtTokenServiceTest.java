@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -149,7 +152,7 @@ class JwtTokenServiceTest {
     @Test
     void testRejectsGarbageToken() {
         // 2.Act / 3.Assert
-        assertNull(service(SECRET, 15, 30).parseToken("not-a-jwt"));
+        assertThrows(BadCredentialsException.class, () -> service(SECRET, 15, 30).parseToken("not-a-jwt"));
     }
 
     @Test
@@ -159,7 +162,8 @@ class JwtTokenServiceTest {
         final JwtTokenService other = service("a-completely-different-secret-value-xx", 15, 30);
 
         // 2.Act / 3.Assert
-        assertNull(other.parseToken(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER)));
+        final String token = response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER);
+        assertThrows(BadCredentialsException.class, () -> other.parseToken(token));
     }
 
     @Test
@@ -169,7 +173,8 @@ class JwtTokenServiceTest {
         final MockHttpServletResponse response = issue(expired, principal());
 
         // 2.Act / 3.Assert
-        assertNull(expired.parseToken(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER)));
+        final String token = response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER);
+        assertThrows(CredentialsExpiredException.class, () -> expired.parseToken(token));
     }
 
     @Test
