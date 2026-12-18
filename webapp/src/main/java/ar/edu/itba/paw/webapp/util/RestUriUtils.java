@@ -17,14 +17,6 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder().path("users").path(String.valueOf(userId)).build();
     }
 
-    /** Re-issue email-verification OTP ({@code POST /users/{id}/credentials}). */
-    public static URI userCredentialsUri(final UriInfo uriInfo, final long userId) {
-        return uriInfo.getBaseUriBuilder()
-                .path("users").path(String.valueOf(userId))
-                .path("credentials")
-                .build();
-    }
-
     public static URI reservationCounterpartyUri(final UriInfo uriInfo, final long reservationId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reservations").path(String.valueOf(reservationId))

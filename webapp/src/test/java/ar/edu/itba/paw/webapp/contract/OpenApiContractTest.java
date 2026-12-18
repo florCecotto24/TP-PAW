@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -316,39 +317,64 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testCredentialEmissionEndpointsDocumentUniform200() {
+    void testUserPatchDocumentsTheCodeRequestNoContent() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> passwordReset = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/credentials", "post");
-        final Set<String> emailVerification = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/users/{id}/credentials", "post");
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "patch");
 
         // 3.Assert
-        assertEquals(Set.of("200"), passwordReset);
-        assertEquals(Set.of("200"), emailVerification);
+        assertTrue(statuses.contains("204"), () -> "PATCH /users/{id} must document the 204 of a code request");
+    }
+
+    @Test
+    void testCredentialEndpointsAreNotDocumented() {
+        // 1.Arrange — the OTP requests are PATCH /users/{id} bodies, not resources of their own.
+        final java.util.regex.Pattern credentialPath = java.util.regex.Pattern.compile(
+                "^  /(users/\\{id\\}/)?credentials:", java.util.regex.Pattern.MULTILINE);
+
+        // 2.Act
+        final boolean documented = credentialPath.matcher(openapiYaml).find();
+
+        // 3.Assert
+        assertFalse(documented, "POST /credentials and POST /users/{id}/credentials no longer exist");
     }
 
     @Test
     void testAdminUsersCollectionDocumentsUserPrivateMime() {
-        // 1.Arrange — GET /users is the admin roster; the wire format is the private representation.
+        // 1.Arrange — the admin roster of GET /users is the private representation.
+        final String block = usersGetBlock();
+
+        // 2.Act
+        final boolean privateList = block.contains(VndMediaType.USER_PRIVATE_V1_JSON)
+                && block.contains("items: { $ref: \"#/components/schemas/UserPrivateDto\" }");
+
+        // 3.Assert
+        assertTrue(privateList, "GET /users must list UserPrivateDto items as " + VndMediaType.USER_PRIVATE_V1_JSON);
+    }
+
+    @Test
+    void testUsersCollectionDocumentsThePublicEmailLookup() {
+        // 1.Arrange — the public representation only answers ?email=, with at most one user.
+        final String block = usersGetBlock();
+
+        // 2.Act
+        final boolean lookup = block.contains("- name: email")
+                && java.util.regex.Pattern.compile(
+                        "maxItems: 1\\R\\s+items: \\{ \\$ref: \"#/components/schemas/UserDto\" \\}")
+                        .matcher(block).find();
+
+        // 3.Assert
+        assertTrue(lookup, "GET /users must document ?email= with a list of at most one UserDto");
+    }
+
+    private static String usersGetBlock() {
         final java.util.regex.Matcher get = java.util.regex.Pattern.compile(
                 "^  /users:\\R    get:\\R([\\s\\S]*?)^    post:", java.util.regex.Pattern.MULTILINE)
                 .matcher(openapiYaml);
-
-        // 2.Act
-        final boolean found = get.find();
-        final String block = found ? get.group(1) : "";
-
-        // 3.Assert
-        assertTrue(found, "GET /users must be documented in openapi.yaml");
-        assertTrue(block.contains(VndMediaType.USER_PRIVATE_V1_JSON),
-                "GET /users 200 must use " + VndMediaType.USER_PRIVATE_V1_JSON);
-        assertTrue(block.contains("items: { $ref: \"#/components/schemas/UserPrivateDto\" }"),
-                "GET /users must list UserPrivateDto items");
-        assertTrue(!block.contains("items: { $ref: \"#/components/schemas/UserDto\" }"),
-                "GET /users must not document the public UserDto list");
+        assertTrue(get.find(), "GET /users must be documented in openapi.yaml");
+        return get.group(1);
     }
 
     @Test
@@ -376,7 +402,6 @@ class OpenApiContractTest {
                 VndMediaType.REVIEW_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
                 VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
-                VndMediaType.CREDENTIAL_V1_JSON,
                 VndMediaType.ERROR_V1_JSON,
                 VndMediaType.VALIDATION_ERROR_V1_JSON);
 

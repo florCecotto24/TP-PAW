@@ -15,8 +15,6 @@ export interface Links {
   identityDocument?: string;
   licenseDocument?: string;
   reviews?: string;
-  /** Present while email is unverified — POST re-issues the verification OTP. */
-  credentials?: string;
   [rel: string]: string | undefined;
 }
 

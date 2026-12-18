@@ -44,8 +44,6 @@ export interface UserDto {
     'favorite-cars'?: string;
     reviews?: string;
     profilePicture?: string;
-    /** Present while email is unverified — POST re-issues the verification OTP. */
-    credentials?: string;
   };
 }
 

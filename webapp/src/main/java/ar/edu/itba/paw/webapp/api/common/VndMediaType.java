@@ -30,7 +30,6 @@ public final class VndMediaType {
     public static final String REVIEW_V1_JSON = "application/vnd.paw.review.v1+json";
     public static final String PICTURE_V1_JSON = "application/vnd.paw.picture.v1+json";
     public static final String BOOKABLE_SEGMENT_V1_JSON = "application/vnd.paw.bookablesegment.v1+json";
-    public static final String CREDENTIAL_V1_JSON = "application/vnd.paw.credential.v1+json";
     public static final String ERROR_V1_JSON = "application/vnd.paw.error.v1+json";
     public static final String VALIDATION_ERROR_V1_JSON = "application/vnd.paw.validation-error.v1+json";
 

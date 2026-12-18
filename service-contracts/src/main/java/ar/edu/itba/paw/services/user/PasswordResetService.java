@@ -9,12 +9,22 @@ import java.util.Locale;
 public interface PasswordResetService {
 
     /**
-     * Starts password recovery for the given address. Anti-enumeration: never throws to reveal account
-     * state; unknown address and already-active code are silent no-ops. The caller always responds 200.
+     * Issues a password-reset code for the given address, as when an admin provisions an account and
+     * the invitee sets their own password. Unknown address and already-active code are silent no-ops.
      *
-     * @return {@code true} when a new code was issued, {@code false} otherwise (caller must not branch on this)
+     * @return {@code true} when a new code was issued, {@code false} otherwise
      */
     boolean initiatePasswordReset(String email, Locale locale);
+
+    /**
+     * Starts password recovery for a user ({@code PATCH /users/{id}} with {@code {"password": null}}).
+     * The current password keeps working until the code is used, so a stranger asking for it can only
+     * send mail, never lock the owner out. An already-active code is a silent no-op.
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when there is no such user
+     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
+     */
+    void requestPasswordReset(long userId, Locale locale);
 
     /** Completes password recovery after the user provides the code and a new password pair. */
     void completePasswordReset(String email, String code, String newPassword, String newPasswordConfirm);

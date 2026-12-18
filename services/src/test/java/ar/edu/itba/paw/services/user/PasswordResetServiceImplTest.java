@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -17,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -237,5 +240,71 @@ class PasswordResetServiceImplTest {
         // 3.Assert
         Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty(),
                 "the reset code must be consumed (deleted) once the password is replaced");
+    }
+
+    @Test
+    void testRequestPasswordResetStoresACodeForTheUser() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        service.requestPasswordReset(USER_ID, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isPresent());
+    }
+
+    @Test
+    void testRequestPasswordResetKeepsAnActiveCode() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(user));
+        final String existingDigest = OtpCodeDigest.sha256Hex("111111");
+        dao.seedCode(USER_ID, existingDigest, Instant.now().plus(Duration.ofMinutes(5)));
+
+        // 2.Act
+        service.requestPasswordReset(USER_ID, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(existingDigest), dao.storedCodeFor(USER_ID));
+    }
+
+    @Test
+    void testRequestPasswordResetThrowsWhenUserMissing() {
+        // 1.Arrange
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(
+                UserNotFoundException.class, () -> service.requestPasswordReset(USER_ID, Locale.ENGLISH));
+    }
+
+    @Test
+    void testRequestPasswordResetRejectsADeletedAccount() {
+        // 1.Arrange
+        final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(
+                UserDeletedException.class, () -> service.requestPasswordReset(USER_ID, Locale.ENGLISH));
+    }
+
+    @Test
+    void testRequestPasswordResetStoresNoCodeForADeletedAccount() {
+        // 1.Arrange
+        final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+
+        // 2.Act
+        Assertions.assertThrows(
+                UserDeletedException.class, () -> service.requestPasswordReset(USER_ID, Locale.ENGLISH));
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty());
     }
 }

@@ -138,6 +138,14 @@ public final class UserRepresentationSupport {
                 .build();
     }
 
+    public UserDto toPublicDto(final User user, final javax.ws.rs.core.UriInfo uriInfo) {
+        return UserDto.fromPublic(
+                user,
+                uriInfo,
+                reviewService.getAverageRatingForCounterparty(user.getId(), true),
+                reviewService.getAverageRatingForCounterparty(user.getId(), false));
+    }
+
     public UserPrivateDto toPrivateDto(
             final User user, final javax.ws.rs.core.UriInfo uriInfo) {
         final BigDecimal ratingAsOwner = reviewService.getAverageRatingForCounterparty(user.getId(), true);
