@@ -25,6 +25,7 @@ import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedExceptio
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.CBUNotFoundException;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -113,6 +114,11 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         }
         final User rider = userService.getUserById(riderId)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
+        // A deleted account can no longer sign in, but a request authenticated just before its deletion
+        // committed still gets here. This check narrows that window; closing it needs the rider row locked.
+        if (rider.isDeleted()) {
+            throw new UserDeletedException();
+        }
         // Blocked riders may still authenticate (e.g. to finish in-progress trips) but must not
         // create new reservations. Existing reservations are left alone (see product rule N-34).
         if (rider.isBlocked()) {

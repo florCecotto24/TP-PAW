@@ -1402,7 +1402,9 @@ paths:
         "403":
           description: Rider sin documentos, owner sin cbu, o reserva sobre auto propio.
         "409":
-          description: Conflicto de fechas (ReservationConflictException).
+          description: >
+            Conflicto de fechas (ReservationConflictException), o el rider borró su cuenta mientras
+            el pedido estaba en curso (UserDeletedException).
 
   /reservations/{id}:
     parameters:
