@@ -23,7 +23,6 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
 import ar.edu.itba.paw.webapp.support.BrandCatalogSupport;
-import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 
 /**
@@ -35,7 +34,6 @@ import ar.edu.itba.paw.webapp.support.PaginationSupport;
 public class BrandController {
 
     private final BrandCatalogSupport brandCatalogSupport;
-    private final CurrentUserResolver currentUserResolver;
     private final PaginationSupport paginationSupport;
 
     @Context
@@ -44,10 +42,8 @@ public class BrandController {
     @Autowired
     public BrandController(
             final BrandCatalogSupport brandCatalogSupport,
-            final CurrentUserResolver currentUserResolver,
             final PaginationSupport paginationSupport) {
         this.brandCatalogSupport = brandCatalogSupport;
-        this.currentUserResolver = currentUserResolver;
         this.paginationSupport = paginationSupport;
     }
 
