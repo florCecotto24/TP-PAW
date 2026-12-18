@@ -12,7 +12,8 @@ import ar.edu.itba.paw.models.domain.user.EmailVerificationCode;
 import ar.edu.itba.paw.persistence.user.EmailVerificationCodeDao;
 
 /**
- * OTP persistence for email verification.
+ * OTP persistence for email verification. The {@code code} column stores a SHA-256 hex digest
+ * of the mailed OTP (see {@code OtpCodeDigest}); callers must digest before insert/match.
  *
  * Bulk JPQL {@code DELETE} on {@code deleteForUser} / {@code deleteIfValid} is intentional:
  * codes are ephemeral credentials; atomic consume-and-delete must not race with dirty checking,
@@ -43,7 +44,7 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
                         "DELETE FROM EmailVerificationCode e "
                                 + "WHERE e.userId = :userId AND e.code = :code AND e.expiresAt > :now")
                 .setParameter("userId", userId)
-                .setParameter("code", code.trim())
+                .setParameter("code", code)
                 .setParameter("now", now)
                 .executeUpdate();
         return n > 0;

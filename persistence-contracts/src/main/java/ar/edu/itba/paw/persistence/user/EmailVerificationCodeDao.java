@@ -2,7 +2,10 @@ package ar.edu.itba.paw.persistence.user;
 
 import java.time.Instant;
 
-/** Email verification codes for new accounts (single active code per user). */
+/**
+ * Email verification codes for new accounts (single active code per user). Every {@code code} here is the
+ * SHA-256 hex digest of the mailed OTP (see {@code OtpCodeDigest}); callers must digest before insert/match.
+ */
 public interface EmailVerificationCodeDao {
 
     void deleteForUser(long userId);

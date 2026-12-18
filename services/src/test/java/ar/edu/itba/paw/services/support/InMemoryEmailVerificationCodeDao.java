@@ -11,8 +11,8 @@ import ar.edu.itba.paw.persistence.user.EmailVerificationCodeDao;
  * State-based in-memory fake for {@link EmailVerificationCodeDao} (AGENTS.md rule TEST-8): the
  * single active row per user lives in a map, writes mutate it and the read-side contract
  * ({@code hasActiveCode}, {@code deleteIfValid}) answers from it. Tests observe the SUT through
- * this persisted state — {@link #storedCodeFor(long)} reads the row a write left behind — never
- * through recorded interactions.
+ * this persisted state — {@link #storedCodeFor(long)} reads the row (the SHA-256 digest the
+ * service stores) a write left behind — never through recorded interactions.
  */
 public class InMemoryEmailVerificationCodeDao implements EmailVerificationCodeDao {
 

@@ -19,6 +19,7 @@ import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
+import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.persistence.user.EmailVerificationCodeDao;
 import ar.edu.itba.paw.policy.VerificationCodePolicy;
 
@@ -128,7 +129,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         final String code = generateNumericCode();
         final Instant now = Instant.now();
         emailVerificationCodeDao.insert(
-                userId, code, now.plus(verificationCodePolicy.getCodeTtl()), now);
+                userId, OtpCodeDigest.sha256Hex(code), now.plus(verificationCodePolicy.getCodeTtl()), now);
         final Locale fallback = locale != null ? locale : SupportedLocales.DEFAULT;
         final Locale mailLocale = userLocaleService.resolveMailLocaleOrElse(userId, fallback);
         emailService.sendEmailVerificationCode(EmailVerificationCodeEmailPayload.builder()
@@ -151,7 +152,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         otpAttemptLimiter.assertAllowed(normalized);
         final User user = userService.findByEmail(normalized)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final boolean ok = emailVerificationCodeDao.deleteIfValid(user.getId(), code, Instant.now());
+        final boolean ok = emailVerificationCodeDao.deleteIfValid(
+                user.getId(), OtpCodeDigest.sha256Hex(code), Instant.now());
         if (!ok) {
             otpAttemptLimiter.recordFailure(normalized);
             throw new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID);

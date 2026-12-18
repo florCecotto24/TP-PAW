@@ -27,7 +27,7 @@ public class EmailVerificationCode {
     @Column(name = "user_id", nullable = false)
     private long userId;
 
-    @Column(nullable = false, length = 6)
+    @Column(nullable = false, length = 64)
     private String code;
 
     @Column(name = "expires_at", nullable = false)
