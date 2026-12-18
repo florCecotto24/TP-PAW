@@ -21,6 +21,7 @@ import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
 import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
+import ar.edu.itba.paw.models.domain.user.PasswordResetCode;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.policy.UserValidationPolicy;
 import ar.edu.itba.paw.policy.VerificationCodePolicy;
@@ -43,6 +44,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private final UserService userService;
     private final UserLocaleService userLocaleService;
     private final OtpAttemptLimiter otpAttemptLimiter;
+    private final OtpCodeDigest otpCodeDigest;
 
     @Autowired
     public PasswordResetServiceImpl(
@@ -53,7 +55,8 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             final VerificationCodePolicy verificationCodePolicy,
             final UserService userService,
             final UserLocaleService userLocaleService,
-            final OtpAttemptLimiter otpAttemptLimiter) {
+            final OtpAttemptLimiter otpAttemptLimiter,
+            final OtpCodeDigest otpCodeDigest) {
         this.passwordResetCodeDao = passwordResetCodeDao;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
@@ -62,6 +65,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         this.userService = userService;
         this.userLocaleService = userLocaleService;
         this.otpAttemptLimiter = otpAttemptLimiter;
+        this.otpCodeDigest = otpCodeDigest;
     }
 
     @Override
@@ -98,10 +102,12 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         }
         passwordResetCodeDao.deleteForUser(user.getId());
         final String code = generateNumericCode();
-        // Persist digest only; plaintext goes exclusively in the mail payload.
+        final String salt = otpCodeDigest.newSalt();
+        // Persist salt and digest only; plaintext goes exclusively in the mail payload.
         passwordResetCodeDao.insert(
                 user.getId(),
-                OtpCodeDigest.sha256Hex(code),
+                salt,
+                otpCodeDigest.digest(salt, code),
                 now.plus(verificationCodePolicy.getCodeTtl()),
                 now);
         final Locale fallback = locale != null ? locale : SupportedLocales.DEFAULT;
@@ -133,8 +139,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         if (userOpt.isEmpty()) {
             return false;
         }
-        final boolean ok = passwordResetCodeDao.matchesValidCode(
-                userOpt.get().getId(), OtpCodeDigest.sha256Hex(code), Instant.now());
+        final boolean ok = findMatchingCode(userOpt.get().getId(), code, Instant.now()).isPresent();
         if (ok) {
             otpAttemptLimiter.clear(normalized);
         } else {
@@ -170,8 +175,10 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         final User user = userService.getUserByIdForUpdate(found.getId())
                 .filter(locked -> !locked.isDeleted())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final boolean ok = passwordResetCodeDao.deleteIfValid(
-                user.getId(), OtpCodeDigest.sha256Hex(code), Instant.now());
+        final Instant now = Instant.now();
+        final boolean ok = findMatchingCode(user.getId(), code, now)
+                .filter(row -> passwordResetCodeDao.deleteIfValid(user.getId(), row.getCode(), now))
+                .isPresent();
         if (!ok) {
             otpAttemptLimiter.recordFailure(normalized);
             throw new PasswordResetCodeInvalidException(MessageKeys.USER_PASSWORD_RESET_CODE_INVALID);
@@ -180,6 +187,11 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         otpAttemptLimiter.clear(normalized);
         userService.replacePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset completed for user id={}");
+    }
+
+    private Optional<PasswordResetCode> findMatchingCode(final long userId, final String code, final Instant now) {
+        return passwordResetCodeDao.findActiveCode(userId, now)
+                .filter(row -> otpCodeDigest.matches(code, row.getSalt(), row.getCode()));
     }
 
     @Override

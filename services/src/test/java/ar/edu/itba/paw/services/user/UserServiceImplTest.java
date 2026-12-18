@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.user;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.security.UserRole;
+import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.user.UserDao;
 import ar.edu.itba.paw.policy.UserValidationPolicy;
@@ -95,7 +97,8 @@ public class UserServiceImplTest {
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5),
                 Mockito.mock(UserService.class),
                 userLocaleService,
-                OtpAttemptLimiter.forTests(8, Duration.ofMinutes(15)));
+                OtpAttemptLimiter.forTests(8, Duration.ofMinutes(15)),
+                new OtpCodeDigest("unit-test-otp-pepper-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)));
         userService = new UserServiceImpl(
                 userDao,
                 emailService,
@@ -583,7 +586,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("wrong-pass", "ENC")).thenReturn(false);
-        passwordResetCodes.seedCode(1L, "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
+        passwordResetCodes.seedCode(1L, "0123456789abcdef0123456789abcdef", "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("wrong-pass", "brand-new-pass", "brand-new-pass")
                 .build();
@@ -609,7 +612,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
         Mockito.when(passwordEncoder.encode("brand-new-pass")).thenReturn("NEW-ENC");
-        passwordResetCodes.seedCode(1L, "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
+        passwordResetCodes.seedCode(1L, "0123456789abcdef0123456789abcdef", "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
                 .build();

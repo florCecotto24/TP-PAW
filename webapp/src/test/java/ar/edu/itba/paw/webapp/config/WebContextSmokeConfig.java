@@ -34,6 +34,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.validation.beanvalidation.SpringConstraintValidatorFactory;
 
+import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.policy.CarValidationPolicy;
 import ar.edu.itba.paw.policy.ListingFormValidationPolicy;
 import ar.edu.itba.paw.policy.MoneyFormatPolicy;
@@ -46,6 +47,7 @@ import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppReservationChatProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.AppSecurityOtpProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 import ar.edu.itba.paw.webapp.filter.RydenLocaleFilter;
 import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
@@ -146,6 +148,17 @@ public class WebContextSmokeConfig {
     @Bean
     public AppSecurityJwtProperties appSecurityJwtProperties(final Environment environment) {
         return AppSecurityJwtProperties.fromEnvironment(environment);
+    }
+
+    @Bean
+    public AppSecurityOtpProperties appSecurityOtpProperties(final Environment environment) {
+        return AppSecurityOtpProperties.fromEnvironment(environment);
+    }
+
+    @Bean
+    public OtpCodeDigest otpCodeDigest(
+            final AppSecurityOtpProperties appSecurityOtpProperties, final Environment environment) {
+        return appSecurityOtpProperties.toOtpCodeDigest(environment);
     }
 
     @Bean

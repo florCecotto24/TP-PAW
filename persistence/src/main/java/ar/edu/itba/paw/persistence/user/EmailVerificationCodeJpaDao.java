@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.user;
 
 import java.time.Instant;
+import java.util.List;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -12,8 +13,8 @@ import ar.edu.itba.paw.models.domain.user.EmailVerificationCode;
 import ar.edu.itba.paw.persistence.user.EmailVerificationCodeDao;
 
 /**
- * OTP persistence for email verification. The {@code code} column stores a SHA-256 hex digest
- * of the mailed OTP (see {@code OtpCodeDigest}); callers must digest before insert/match.
+ * OTP persistence for email verification. The {@code code} column stores the salted HMAC of the
+ * mailed OTP (see {@code OtpCodeDigest}); callers digest before inserting and compare in Java.
  *
  * Bulk JPQL {@code DELETE} on {@code deleteForUser} / {@code deleteIfValid} is intentional:
  * codes are ephemeral credentials; atomic consume-and-delete must not race with dirty checking,
@@ -34,8 +35,13 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
     }
 
     @Override
-    public void insert(final long userId, final String code, final Instant expiresAt, final Instant createdAt) {
-        em.persist(new EmailVerificationCode(userId, code, expiresAt, createdAt));
+    public void insert(
+            final long userId,
+            final String salt,
+            final String code,
+            final Instant expiresAt,
+            final Instant createdAt) {
+        em.persist(new EmailVerificationCode(userId, salt, code, expiresAt, createdAt));
     }
 
     @Override
@@ -48,6 +54,17 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
                 .setParameter("now", now)
                 .executeUpdate();
         return n > 0;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EmailVerificationCode> findActiveCodes(final long userId, final Instant now) {
+        return em.createQuery(
+                        "SELECT e FROM EmailVerificationCode e WHERE e.userId = :userId AND e.expiresAt > :now",
+                        EmailVerificationCode.class)
+                .setParameter("userId", userId)
+                .setParameter("now", now)
+                .getResultList();
     }
 
     @Override

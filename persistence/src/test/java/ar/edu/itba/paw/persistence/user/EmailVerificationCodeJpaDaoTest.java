@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence.user;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.sql.Timestamp;
+import java.util.List;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -12,12 +13,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
+import ar.edu.itba.paw.models.domain.user.EmailVerificationCode;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 class EmailVerificationCodeJpaDaoTest extends DaoIntegrationTestSupport {
 
-    private static final String DIGEST = OtpCodeDigest.sha256Hex("123456");
+    private static final String SALT = "0123456789abcdef0123456789abcdef";
+    private static final String DIGEST = "a".repeat(64);
 
     @Autowired
     private EmailVerificationCodeDao dao;
@@ -37,20 +39,21 @@ class EmailVerificationCodeJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testInsertPersistsTheSixtyFourCharacterDigest() {
+    void testInsertPersistsTheSaltAndTheDigest() {
         // 1.Arrange
         final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         final Instant expires = now.plus(1, ChronoUnit.HOURS);
 
         // 2.Act
-        dao.insert(userId, DIGEST, expires, now);
+        dao.insert(userId, SALT, DIGEST, expires, now);
         em.flush();
 
         // 3.Assert — ground truth via JDBC (not another DAO read).
         final Long count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM email_verification_codes WHERE user_id = ? AND code = ?",
+                "SELECT COUNT(*) FROM email_verification_codes WHERE user_id = ? AND salt = ? AND code = ?",
                 Long.class,
                 userId,
+                SALT,
                 DIGEST);
         Assertions.assertEquals(1L, count);
     }
@@ -63,6 +66,22 @@ class EmailVerificationCodeJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2.Act / 3.Assert
         Assertions.assertTrue(dao.hasActiveCode(userId, now.plus(30, ChronoUnit.MINUTES)));
+    }
+
+    @Test
+    void testFindActiveCodesReturnsOnlyTheUnexpiredRows() {
+        // 1.Arrange
+        final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        insertCode(DIGEST, now.plus(1, ChronoUnit.HOURS), now);
+        insertCode("b".repeat(64), now.minus(1, ChronoUnit.MINUTES), now.minus(1, ChronoUnit.HOURS));
+
+        // 2.Act
+        final List<EmailVerificationCode> found = dao.findActiveCodes(userId, now);
+
+        // 3.Assert
+        Assertions.assertEquals(1, found.size());
+        Assertions.assertEquals(SALT, found.get(0).getSalt());
+        Assertions.assertEquals(DIGEST, found.get(0).getCode());
     }
 
     @Test
@@ -105,8 +124,10 @@ class EmailVerificationCodeJpaDaoTest extends DaoIntegrationTestSupport {
 
     private void insertCode(final String code, final Instant expiresAt, final Instant createdAt) {
         jdbcTemplate.update(
-                "INSERT INTO email_verification_codes (user_id, code, expires_at, created_at) VALUES (?, ?, ?, ?)",
+                "INSERT INTO email_verification_codes (user_id, salt, code, expires_at, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?)",
                 userId,
+                SALT,
                 code,
                 Timestamp.from(expiresAt),
                 Timestamp.from(createdAt));

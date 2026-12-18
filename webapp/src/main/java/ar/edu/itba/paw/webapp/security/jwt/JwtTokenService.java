@@ -6,7 +6,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Date;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 import javax.crypto.SecretKey;
@@ -17,13 +16,13 @@ import javax.ws.rs.core.UriBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.ConfiguredSecret;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import io.jsonwebtoken.Claims;
@@ -37,9 +36,6 @@ import io.jsonwebtoken.security.Keys;
 public final class JwtTokenService implements TokenService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JwtTokenService.class);
-
-    static final int MIN_SECRET_BYTES = 32;
-    static final String PLACEHOLDER_MARKER = "change-me";
 
     private static final String CLAIM_TOKEN_TYPE = "tokenType";
     private static final String CLAIM_USER_ID = "userId";
@@ -178,34 +174,9 @@ public final class JwtTokenService implements TokenService {
     }
 
     private static SecretKey resolveSigningKey(final String configuredSecret, final Environment environment) {
-        final boolean relaxed = environment != null && environment.acceptsProfiles(Profiles.of("local", "test"));
-        if (configuredSecret == null || configuredSecret.isBlank()) {
-            if (relaxed) {
-                LOGGER.atWarn().log("app.security.jwt.secret is blank — using a random key (tokens reset on restart)");
-                return Jwts.SIG.HS256.key().build();
-            }
-            throw new IllegalStateException("app.security.jwt.secret must be configured outside the local/test "
-                    + "profiles; refusing to start with a random, ephemeral JWT signing key.");
-        }
-        final String weakness = weaknessOf(configuredSecret);
-        if (weakness != null) {
-            if (!relaxed) {
-                throw new IllegalStateException("app.security.jwt.secret " + weakness
-                        + "; refusing to start outside the local/test profiles.");
-            }
-            LOGGER.atWarn().log("app.security.jwt.secret {} — accepted only in the local/test profiles", weakness);
-        }
-        return Keys.hmacShaKeyFor(sha256(configuredSecret));
-    }
-
-    private static String weaknessOf(final String secret) {
-        if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
-            return "is shorter than " + MIN_SECRET_BYTES + " bytes";
-        }
-        if (secret.toLowerCase(Locale.ROOT).contains(PLACEHOLDER_MARKER)) {
-            return "is still a placeholder (contains \"" + PLACEHOLDER_MARKER + "\")";
-        }
-        return null;
+        return ConfiguredSecret.resolve("app.security.jwt.secret", configuredSecret, environment)
+                .map(secret -> Keys.hmacShaKeyFor(sha256(secret)))
+                .orElseGet(() -> Jwts.SIG.HS256.key().build());
     }
 
     private static byte[] sha256(final String value) {

@@ -27,6 +27,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.ConfiguredSecret;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -236,7 +237,7 @@ class JwtTokenServiceTest {
     @Test
     void testDeployedProfileRejectsShortSecret() {
         // 2.Act / 3.Assert
-        assertThrows(IllegalStateException.class, () -> service("x".repeat(JwtTokenService.MIN_SECRET_BYTES - 1), "deployed"));
+        assertThrows(IllegalStateException.class, () -> service("x".repeat(ConfiguredSecret.MIN_BYTES - 1), "deployed"));
     }
 
     @Test
@@ -249,7 +250,7 @@ class JwtTokenServiceTest {
     @Test
     void testDeployedProfileAcceptsSecretOfExactlyMinimumLength() {
         // 2.Act / 3.Assert
-        assertNotNull(service("x".repeat(JwtTokenService.MIN_SECRET_BYTES), "deployed"));
+        assertNotNull(service("x".repeat(ConfiguredSecret.MIN_BYTES), "deployed"));
     }
 
     @Test

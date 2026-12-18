@@ -15,6 +15,10 @@ mail.app.base.url=http://pawserver.it.itba.edu.ar/paw-2026a-08
 # profile if the secret is shorter than 32 bytes (UTF-8) or still contains "change-me" (any case).
 app.security.jwt.secret=change-me-to-a-long-random-secret
 
+# Pepper of the emailed OTP codes (REQUIRED outside local/test), with the same rule as the JWT secret.
+# Use another long, fixed random value, never the JWT one. Changing it voids the codes already sent.
+app.security.otp.pepper=change-me-to-another-long-random-secret
+
 # Gmail / SMTP app password
 mail.server.password=change-me-smtp
 

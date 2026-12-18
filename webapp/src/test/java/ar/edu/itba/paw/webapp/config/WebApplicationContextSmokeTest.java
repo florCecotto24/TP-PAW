@@ -29,7 +29,8 @@ import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
         "mail.server.password=smoke-test-not-used",
-        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long"
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
 })
 class WebApplicationContextSmokeTest {
 

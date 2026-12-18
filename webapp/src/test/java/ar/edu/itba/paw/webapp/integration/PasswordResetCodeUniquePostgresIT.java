@@ -63,9 +63,10 @@ class PasswordResetCodeUniquePostgresIT {
 
     private void insertCode(final long userId, final String code, final Instant createdAt) {
         jdbcTemplate.update(
-                "INSERT INTO password_reset_codes (id, user_id, code, expires_at, created_at) "
-                        + "VALUES (nextval('password_reset_codes_id_seq'), ?, ?, ?, ?)",
+                "INSERT INTO password_reset_codes (id, user_id, salt, code, expires_at, created_at) "
+                        + "VALUES (nextval('password_reset_codes_id_seq'), ?, ?, ?, ?, ?)",
                 userId,
+                "0".repeat(32),
                 code,
                 Timestamp.from(createdAt.plus(10, ChronoUnit.MINUTES)),
                 Timestamp.from(createdAt));

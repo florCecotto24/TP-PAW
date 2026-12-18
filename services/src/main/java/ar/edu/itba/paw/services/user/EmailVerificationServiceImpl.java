@@ -38,6 +38,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private final UserLocaleService userLocaleService;
     private final VerificationCodePolicy verificationCodePolicy;
     private final OtpAttemptLimiter otpAttemptLimiter;
+    private final OtpCodeDigest otpCodeDigest;
 
     @Autowired
     public EmailVerificationServiceImpl(
@@ -46,13 +47,15 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             final UserService userService,
             final UserLocaleService userLocaleService,
             final VerificationCodePolicy verificationCodePolicy,
-            final OtpAttemptLimiter otpAttemptLimiter) {
+            final OtpAttemptLimiter otpAttemptLimiter,
+            final OtpCodeDigest otpCodeDigest) {
         this.emailVerificationCodeDao = emailVerificationCodeDao;
         this.emailService = emailService;
         this.userService = userService;
         this.userLocaleService = userLocaleService;
         this.verificationCodePolicy = verificationCodePolicy;
         this.otpAttemptLimiter = otpAttemptLimiter;
+        this.otpCodeDigest = otpCodeDigest;
     }
 
     @Override
@@ -127,9 +130,14 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     private void insertAndSend(final long userId, final String email, final Locale locale) {
         final String code = generateNumericCode();
+        final String salt = otpCodeDigest.newSalt();
         final Instant now = Instant.now();
         emailVerificationCodeDao.insert(
-                userId, OtpCodeDigest.sha256Hex(code), now.plus(verificationCodePolicy.getCodeTtl()), now);
+                userId,
+                salt,
+                otpCodeDigest.digest(salt, code),
+                now.plus(verificationCodePolicy.getCodeTtl()),
+                now);
         final Locale fallback = locale != null ? locale : SupportedLocales.DEFAULT;
         final Locale mailLocale = userLocaleService.resolveMailLocaleOrElse(userId, fallback);
         emailService.sendEmailVerificationCode(EmailVerificationCodeEmailPayload.builder()
@@ -152,8 +160,10 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         otpAttemptLimiter.assertAllowed(normalized);
         final User user = userService.findByEmail(normalized)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final boolean ok = emailVerificationCodeDao.deleteIfValid(
-                user.getId(), OtpCodeDigest.sha256Hex(code), Instant.now());
+        final Instant now = Instant.now();
+        final boolean ok = emailVerificationCodeDao.findActiveCodes(user.getId(), now).stream()
+                .filter(row -> otpCodeDigest.matches(code, row.getSalt(), row.getCode()))
+                .anyMatch(row -> emailVerificationCodeDao.deleteIfValid(user.getId(), row.getCode(), now));
         if (!ok) {
             otpAttemptLimiter.recordFailure(normalized);
             throw new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID);

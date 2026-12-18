@@ -6,6 +6,7 @@ import java.util.List;
 import org.mockito.Mockito;
 
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
+import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 import ar.edu.itba.paw.services.email.EmailService;
 
 /**
@@ -15,6 +16,7 @@ import ar.edu.itba.paw.services.email.EmailService;
 public abstract class RecordingEmailService implements EmailService {
 
     private final List<String> mailedVerificationCodes = new ArrayList<>();
+    private final List<String> mailedResetCodes = new ArrayList<>();
 
     public static RecordingEmailService create() {
         return Mockito.mock(RecordingEmailService.class, Mockito.withSettings()
@@ -26,8 +28,17 @@ public abstract class RecordingEmailService implements EmailService {
         return mailedVerificationCodes;
     }
 
+    public List<String> mailedResetCodes() {
+        return mailedResetCodes;
+    }
+
     @Override
     public void sendEmailVerificationCode(final EmailVerificationCodeEmailPayload payload) {
         mailedVerificationCodes.add(payload.getCode());
+    }
+
+    @Override
+    public void sendPasswordResetCode(final PasswordResetCodeEmailPayload payload) {
+        mailedResetCodes.add(payload.getCode());
     }
 }

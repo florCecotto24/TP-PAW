@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.user;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -12,8 +13,8 @@ import ar.edu.itba.paw.models.domain.user.PasswordResetCode;
 import ar.edu.itba.paw.persistence.user.PasswordResetCodeDao;
 
 /**
- * OTP persistence for password reset. The {@code code} column stores a SHA-256 hex digest
- * of the mailed OTP (see {@code OtpCodeDigest}); callers must digest before insert/match.
+ * OTP persistence for password reset. The {@code code} column stores the salted HMAC of the
+ * mailed OTP (see {@code OtpCodeDigest}); callers digest before inserting and compare in Java.
  *
  * Bulk JPQL {@code DELETE} on {@code deleteForUser} / {@code deleteIfValid} is intentional:
  * codes are ephemeral credentials; atomic consume-and-delete must not race with dirty checking,
@@ -34,8 +35,13 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
     }
 
     @Override
-    public void insert(final long userId, final String code, final Instant expiresAt, final Instant createdAt) {
-        em.persist(new PasswordResetCode(userId, code, expiresAt, createdAt));
+    public void insert(
+            final long userId,
+            final String salt,
+            final String code,
+            final Instant expiresAt,
+            final Instant createdAt) {
+        em.persist(new PasswordResetCode(userId, salt, code, expiresAt, createdAt));
     }
 
     @Override
@@ -44,7 +50,7 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
                         "DELETE FROM PasswordResetCode p "
                                 + "WHERE p.userId = :userId AND p.code = :code AND p.expiresAt > :now")
                 .setParameter("userId", userId)
-                .setParameter("code", code.trim())
+                .setParameter("code", code)
                 .setParameter("now", now)
                 .executeUpdate();
         return n > 0;
@@ -52,15 +58,14 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean matchesValidCode(final long userId, final String code, final Instant now) {
-        final Number n = (Number) em.createQuery(
-                        "SELECT COUNT(e) FROM PasswordResetCode e "
-                                + "WHERE e.userId = :userId AND e.code = :code AND e.expiresAt > :now")
+    public Optional<PasswordResetCode> findActiveCode(final long userId, final Instant now) {
+        return em.createQuery(
+                        "SELECT p FROM PasswordResetCode p WHERE p.userId = :userId AND p.expiresAt > :now",
+                        PasswordResetCode.class)
                 .setParameter("userId", userId)
-                .setParameter("code", code.trim())
                 .setParameter("now", now)
-                .getSingleResult();
-        return n != null && n.longValue() > 0;
+                .getResultStream()
+                .findFirst();
     }
 
     @Override
