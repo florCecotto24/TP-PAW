@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -10,10 +11,8 @@ public interface OtpAttemptWindowDao {
 
     Optional<OtpAttemptWindow> findByEmailKey(String emailKey);
 
-    OtpAttemptWindow save(OtpAttemptWindow window);
-
     void deleteByEmailKey(String emailKey);
 
-    /** Creates or replaces the window for {@code emailKey} (dirty-check friendly upsert). */
-    OtpAttemptWindow upsert(String emailKey, int failures, Instant windowStart);
+    /** A first failure has no row to lock: a concurrent one throws, and the caller retries in a new transaction. */
+    OtpAttemptWindow registerFailure(String emailKey, Instant now, Duration lockoutWindow);
 }

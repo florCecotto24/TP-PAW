@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.springframework.stereotype.Repository;
@@ -25,11 +27,6 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
     }
 
     @Override
-    public OtpAttemptWindow save(final OtpAttemptWindow window) {
-        return em.merge(window);
-    }
-
-    @Override
     public void deleteByEmailKey(final String emailKey) {
         final OtpAttemptWindow existing = em.find(OtpAttemptWindow.class, emailKey);
         if (existing != null) {
@@ -38,15 +35,19 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
     }
 
     @Override
-    public OtpAttemptWindow upsert(final String emailKey, final int failures, final Instant windowStart) {
-        OtpAttemptWindow window = em.find(OtpAttemptWindow.class, emailKey);
-        if (window == null) {
-            window = new OtpAttemptWindow(emailKey, failures, windowStart);
-            em.persist(window);
-            return window;
+    public OtpAttemptWindow registerFailure(
+            final String emailKey, final Instant now, final Duration lockoutWindow) {
+        final OtpAttemptWindow existing = em.find(OtpAttemptWindow.class, emailKey);
+        if (existing == null) {
+            final OtpAttemptWindow opened = OtpAttemptWindow.openedAt(emailKey, now);
+            em.persist(opened);
+            // Flush now so a concurrent first failure surfaces here as a DataIntegrityViolationException.
+            em.flush();
+            return opened;
         }
-        window.setFailures(failures);
-        window.setWindowStart(windowStart);
-        return window;
+        em.flush();
+        em.refresh(existing, LockModeType.PESSIMISTIC_WRITE);
+        existing.registerFailure(now, lockoutWindow);
+        return existing;
     }
 }

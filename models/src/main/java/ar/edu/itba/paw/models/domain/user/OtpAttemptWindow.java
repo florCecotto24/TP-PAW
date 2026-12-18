@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.models.domain.user;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import javax.persistence.Column;
@@ -28,10 +29,27 @@ public class OtpAttemptWindow {
     /* package */ OtpAttemptWindow() {
     }
 
-    public OtpAttemptWindow(final String emailKey, final int failures, final Instant windowStart) {
+    private OtpAttemptWindow(final String emailKey, final int failures, final Instant windowStart) {
         this.emailKey = emailKey;
         this.failures = failures;
         this.windowStart = windowStart;
+    }
+
+    public static OtpAttemptWindow openedAt(final String emailKey, final Instant now) {
+        return new OtpAttemptWindow(emailKey, 1, now);
+    }
+
+    public boolean isExpired(final Instant now, final Duration lockoutWindow) {
+        return windowStart.plus(lockoutWindow).isBefore(now);
+    }
+
+    public void registerFailure(final Instant now, final Duration lockoutWindow) {
+        if (isExpired(now, lockoutWindow)) {
+            failures = 1;
+            windowStart = now;
+            return;
+        }
+        failures++;
     }
 
     public String getEmailKey() {
@@ -42,15 +60,7 @@ public class OtpAttemptWindow {
         return failures;
     }
 
-    public void setFailures(final int failures) {
-        this.failures = failures;
-    }
-
     public Instant getWindowStart() {
         return windowStart;
-    }
-
-    public void setWindowStart(final Instant windowStart) {
-        this.windowStart = windowStart;
     }
 }
