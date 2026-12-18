@@ -192,6 +192,12 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
+    @Transactional
+    public void lockForGalleryWrite(final long carId) {
+        carDao.getCarByIdForUpdate(carId);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Page<CarCard> getOwnerCarCards(final OwnerCarSearchCriteria criteria) {
         return carDao.getOwnerCarCards(criteria);

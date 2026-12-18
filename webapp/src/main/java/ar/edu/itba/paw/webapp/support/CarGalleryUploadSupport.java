@@ -20,12 +20,8 @@ public class CarGalleryUploadSupport {
         this.carGalleryMediaService = carGalleryMediaService;
     }
 
-    public CarPicture attachSingleGalleryMedia(
-            final long ownerId,
-            final long carId,
-            final GalleryMediaUpload media,
-            final int displayOrder) {
-        return carGalleryMediaService.attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
+    public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
+        return carGalleryMediaService.appendGalleryMedia(ownerId, carId, media);
     }
 
     public void attachGalleryMedia(
@@ -34,9 +30,5 @@ public class CarGalleryUploadSupport {
             final List<GalleryMediaUpload> galleryMedia,
             final int startingDisplayOrder) {
         carGalleryMediaService.attachGalleryMedia(ownerId, carId, galleryMedia, startingDisplayOrder);
-    }
-
-    public int nextDisplayOrder(final long carId) {
-        return carGalleryMediaService.nextDisplayOrder(carId);
     }
 }

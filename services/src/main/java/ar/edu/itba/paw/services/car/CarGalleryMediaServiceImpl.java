@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,15 +23,19 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
     private final ImageService imageService;
     private final StoredFileService storedFileService;
     private final CarPictureService carPictureService;
+    private final CarService carService;
 
+    /** {@code @Lazy} on {@link CarService} breaks the cycle with {@link CarServiceImpl}, which injects this service. */
     @Autowired
     public CarGalleryMediaServiceImpl(
             final ImageService imageService,
             final StoredFileService storedFileService,
-            final CarPictureService carPictureService) {
+            final CarPictureService carPictureService,
+            @Lazy final CarService carService) {
         this.imageService = imageService;
         this.storedFileService = storedFileService;
         this.carPictureService = carPictureService;
+        this.carService = carService;
     }
 
     /**
@@ -71,7 +76,14 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
 
     @Override
     @Transactional
-    public CarPicture attachSingleGalleryMedia(
+    public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
+        // Same transaction as the insert, under the car lock: a concurrent upload waits and reads our order.
+        carService.lockForGalleryWrite(carId);
+        final int displayOrder = carPictureService.findMaxDisplayOrderByCarId(carId) + 1;
+        return attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
+    }
+
+    private CarPicture attachSingleGalleryMedia(
             final long ownerId,
             final long carId,
             final GalleryMediaUpload media,
@@ -112,11 +124,5 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
             }
             attachSingleGalleryMedia(ownerId, carId, media, displayOrder++);
         }
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public int nextDisplayOrder(final long carId) {
-        return carPictureService.findMaxDisplayOrderByCarId(carId) + 1;
     }
 }

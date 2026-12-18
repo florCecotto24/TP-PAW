@@ -72,6 +72,12 @@ public interface CarService {
      */
     void lockForReservationWrite(long carId);
 
+    /**
+     * Locks the car row until the transaction ends, so gallery uploads for that car run one at a time
+     * (each reads the last {@code displayOrder} and inserts the next one).
+     */
+    void lockForGalleryWrite(long carId);
+
     /** All cars for the owner (with or without an active/paused listing), paginated and filtered. */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 

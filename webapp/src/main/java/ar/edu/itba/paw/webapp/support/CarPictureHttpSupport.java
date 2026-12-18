@@ -98,12 +98,10 @@ public final class CarPictureHttpSupport {
         final String contentType = filePart.getMediaType() != null
                 ? filePart.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        final int order = carGalleryUploadSupport.nextDisplayOrder(carId);
-        final CarPicture created = carGalleryUploadSupport.attachSingleGalleryMedia(
+        final CarPicture created = carGalleryUploadSupport.appendGalleryMedia(
                 car.getOwnerId(),
                 carId,
-                new GalleryMediaUpload(filename, contentType, bytes),
-                order);
+                new GalleryMediaUpload(filename, contentType, bytes));
         final URI location = uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
                 .path("pictures").path(String.valueOf(created.getId()))
