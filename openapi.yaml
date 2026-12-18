@@ -2163,8 +2163,9 @@ components:
           type: string
           format: uri
           description: >
-            Present on a user's private profile blocked for refund_overdue when exactly one reservation
-            has an overdue refund proof (deep-link CTA for the blocked-owner banner).
+            Present on a user's private profile blocked for refund_overdue: the reservation whose refund
+            proof is the most overdue (the blocked-owner banner names it and links to it).
+            overdueRefundProofCount says how many there are.
       required: [self]
 
     ApiIndex:
@@ -2208,6 +2209,10 @@ components:
         cbuRequiredDigits: { type: integer, minimum: 1 }
         maxBillableDays: { type: integer, minimum: 1 }
         pickupLeadHours: { type: integer, minimum: 0 }
+        supportEmail:
+          type: string
+          format: email
+          description: A quién escribe un usuario por su cuenta, p. ej. si un admin la bloqueó (app.support.email).
         car:
           type: object
           properties:
@@ -2289,7 +2294,7 @@ components:
             - addressNumberMaxLength
             - pricePerDayIntegerDigits
             - pricePerDayFractionDigits
-      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, car, upload, money, user, chat, review, listing]
+      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, supportEmail, car, upload, money, user, chat, review, listing]
 
     # ----- USER -----
     UserDto:
@@ -2344,6 +2349,12 @@ components:
           description: >
             Por qué está bloqueado; null si no lo está. refund_overdue se levanta solo cuando no queda
             ningún comprobante de reembolso vencido; admin, solo cuando un admin desbloquea.
+        overdueRefundProofCount:
+          type: integer
+          minimum: 0
+          description: >
+            Cuántas reservas tienen el comprobante de reembolso vencido; 0 salvo que blockReason sea
+            refund_overdue. La más vencida es links.blocked-overdue-reservation.
         deleted: { type: boolean, description: True si la cuenta fue borrada (datos personales anonimizados). }
         role: { type: string, enum: [user, admin] }
         ratingAsRider: { type: number, nullable: true }

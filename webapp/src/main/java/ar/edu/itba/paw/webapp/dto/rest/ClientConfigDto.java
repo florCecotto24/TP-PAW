@@ -19,6 +19,7 @@ public final class ClientConfigDto {
     private int cbuRequiredDigits;
     private int maxBillableDays;
     private int pickupLeadHours;
+    private String supportEmail;
     private CarLimits car;
     private UploadLimits upload;
     private MoneyLimits money;
@@ -43,6 +44,7 @@ public final class ClientConfigDto {
         dto.cbuRequiredDigits = CbuRules.REQUIRED_DIGIT_LENGTH;
         dto.maxBillableDays = reservationTiming.getMaxBillableDaysPerReservation();
         dto.pickupLeadHours = reservationTiming.getPickupLeadHours();
+        dto.supportEmail = environment.getRequiredProperty("app.support.email");
         dto.car = CarLimits.from(validation, galleryUploadPolicy);
         dto.upload = UploadLimits.from(galleryUploadPolicy, environment);
         dto.money = MoneyLimits.from(moneyProps);
@@ -83,6 +85,15 @@ public final class ClientConfigDto {
 
     public void setPickupLeadHours(final int pickupLeadHours) {
         this.pickupLeadHours = pickupLeadHours;
+    }
+
+    /** Who a user writes to about their account, e.g. an admin block ({@code app.support.email}). */
+    public String getSupportEmail() {
+        return supportEmail;
+    }
+
+    public void setSupportEmail(final String supportEmail) {
+        this.supportEmail = supportEmail;
     }
 
     public CarLimits getCar() {

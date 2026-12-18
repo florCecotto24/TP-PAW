@@ -202,10 +202,15 @@ export const rydenI18n = {
     'navbar.blockedBanner.title': 'Tu cuenta está bloqueada',
     'navbar.blockedBanner.body':
       'No subiste a tiempo el comprobante de reembolso de una reserva. Subí los comprobantes pendientes para desbloquear tu cuenta.',
+    'navbar.blockedBanner.bodyMany':
+      'No subiste a tiempo el comprobante de reembolso de {{count}} reservas. Subí los comprobantes pendientes para desbloquear tu cuenta.',
+    'navbar.blockedBanner.overdueReservation': 'Reserva vencida:',
+    'navbar.blockedBanner.andMore': 'y {{count}} más',
     'navbar.blockedBanner.adminBody':
       'Un administrador bloqueó tu cuenta. Mientras siga bloqueada no vas a poder publicar ni modificar tus autos, ni hacer reservas.',
+    'navbar.blockedBanner.adminContact': 'Para hablar del bloqueo con un administrador, escribí a',
     'navbar.blockedBanner.cta': 'Ir a reservas de mis autos',
-    'navbar.blockedBanner.cta.uploadSingle': 'Subir comprobante de reembolso',
+    'navbar.blockedBanner.ctaUploadSingle': 'Subir comprobante de reembolso',
     'carDetailGallery.noPhotos': 'Este auto no tiene fotos.',
     'carDetailGallery.defaultVehicleLabel': 'Vehículo',
     'carDetailGallery.openGallery': 'Abrir galería de {{vehicle}}',
@@ -420,10 +425,15 @@ export const rydenI18n = {
     'navbar.blockedBanner.title': 'Your account is blocked',
     'navbar.blockedBanner.body':
       'A refund payment proof for one of your reservations was not submitted in time. Upload the missing receipts to automatically unblock your account.',
+    'navbar.blockedBanner.bodyMany':
+      'Refund payment proofs for {{count}} of your reservations were not submitted in time. Upload the missing receipts to automatically unblock your account.',
+    'navbar.blockedBanner.overdueReservation': 'Overdue reservation:',
+    'navbar.blockedBanner.andMore': 'and {{count}} more',
     'navbar.blockedBanner.adminBody':
       'An administrator blocked your account. While it stays blocked you cannot publish or change your cars, or make reservations.',
+    'navbar.blockedBanner.adminContact': 'To talk to an administrator about it, write to',
     'navbar.blockedBanner.cta': 'Go to owner reservations',
-    'navbar.blockedBanner.cta.uploadSingle': 'Upload refund proof',
+    'navbar.blockedBanner.ctaUploadSingle': 'Upload refund proof',
     'carDetailGallery.noPhotos': 'This car has no photos.',
     'carDetailGallery.defaultVehicleLabel': 'Vehicle',
     'carDetailGallery.openGallery': 'Open gallery for {{vehicle}}',

@@ -21,17 +21,23 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
+import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 
-/** {@code GET /users/{id}} of a deleted account: still 200, with the anonymized public profile. */
+/**
+ * {@code GET /users/{id}} of a deleted account (still 200, with the anonymized public profile), and what
+ * the private profile of a blocked owner tells the banner about overdue refund proofs.
+ */
 @ExtendWith(MockitoExtension.class)
 class UserRepresentationSupportTest {
 
     private static final long DELETED_USER_ID = 13L;
+    private static final long OWNER_ID = 7L;
 
     @Mock
     private UserService userService;
@@ -76,6 +82,44 @@ class UserRepresentationSupportTest {
         // 3.Assert
         Assertions.assertEquals(
                 Set.of("self", "cars", "reviews"), ((UserDto) response.getEntity()).getLinks().keySet());
+    }
+
+    @Test
+    void testRefundOverdueBlockLinksTheMostOverdueReservationAndCountsThemAll() {
+        // 1.Arrange
+        final User owner = arrangeBlockedOwner(UserBlockReason.REFUND_OVERDUE, List.of(23L, 30L, 41L));
+
+        // 2.Act
+        final UserPrivateDto dto = support.toPrivateDto(owner, uriInfo);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                "http://localhost/paw-2026a-08/api/reservations/23",
+                dto.getLinks().get("blocked-overdue-reservation"));
+        Assertions.assertEquals(3, dto.getOverdueRefundProofCount());
+    }
+
+    @Test
+    void testAdminBlockAnnouncesNoOverdueReservation() {
+        // 1.Arrange
+        final User owner = arrangeBlockedOwner(UserBlockReason.ADMIN, List.of(23L));
+
+        // 2.Act
+        final UserPrivateDto dto = support.toPrivateDto(owner, uriInfo);
+
+        // 3.Assert
+        Assertions.assertFalse(dto.getLinks().containsKey("blocked-overdue-reservation"));
+        Assertions.assertEquals(0, dto.getOverdueRefundProofCount());
+    }
+
+    private User arrangeBlockedOwner(final UserBlockReason reason, final List<Long> overdueIds) {
+        final User owner = User.identities(OWNER_ID, "owner@example.com", "Ada", "Lovelace");
+        owner.block(reason);
+        Mockito.when(reservationService.findOverdueRefundProofReservationIdsForOwner(OWNER_ID))
+                .thenReturn(overdueIds);
+        Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
+        return owner;
     }
 
     private void arrangeDeletedUserRequest() {
