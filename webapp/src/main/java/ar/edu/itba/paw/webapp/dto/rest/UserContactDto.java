@@ -5,10 +5,10 @@ import javax.ws.rs.core.UriInfo;
 import ar.edu.itba.paw.models.domain.user.User;
 
 /**
- * Contact details for a reservation counterparty, exposed only to the other participant.
- * A deleted counterparty has no contact details: {@code email} and {@code phoneNumber} are null.
+ * Contact representation of a user, readable by whoever shares a reservation with them, themselves or an admin.
+ * A deleted account has no contact details: {@code email} and {@code phoneNumber} are null.
  */
-public final class CounterpartyContactDto {
+public final class UserContactDto {
 
     private String forename;
     private String surname;
@@ -17,18 +17,18 @@ public final class CounterpartyContactDto {
     private boolean deleted;
     private LinksDto links;
 
-    public CounterpartyContactDto() {
+    public UserContactDto() {
     }
 
-    public static CounterpartyContactDto from(final User user, final UriInfo uriInfo) {
-        final CounterpartyContactDto dto = new CounterpartyContactDto();
+    public static UserContactDto from(final User user, final UriInfo uriInfo) {
+        final UserContactDto dto = new UserContactDto();
         dto.forename = user.getForename();
         dto.surname = user.getSurname();
         dto.deleted = user.isDeleted();
         // The stored address of a deleted account is a reserved placeholder, never a way to reach it.
         dto.email = dto.deleted ? null : user.getEmail();
         dto.phoneNumber = dto.deleted ? null : user.getPhoneNumber().orElse(null);
-        dto.links = UserLinks.buildCounterparty(user, uriInfo);
+        dto.links = UserLinks.buildContact(user, uriInfo);
         return dto;
     }
 

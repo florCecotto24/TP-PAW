@@ -52,7 +52,7 @@ class UserCollectionSupportTest {
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
-        final UserResourceAccess access = new UserResourceAccess();
+        final UserResourceAccess access = new UserResourceAccess(reservationService);
         final UserRepresentationSupport representation =
                 new UserRepresentationSupport(userService, reviewService, reservationService, access);
         support = new UserCollectionSupport(userService, null, null, null, representation, access);

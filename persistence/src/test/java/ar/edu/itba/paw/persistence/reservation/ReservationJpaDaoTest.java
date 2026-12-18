@@ -158,6 +158,72 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testExistsBetweenUsersFindsTheOwnerForTheRider() {
+        // 1. Arrange
+        insertReservation("accepted", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersFindsTheRiderForTheOwner() {
+        // 1. Arrange
+        insertReservation("accepted", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(ownerId, riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersCountsACancelledReservation() {
+        // 1. Arrange
+        insertReservation("cancelled_by_owner", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersReturnsFalseWithoutReservations() {
+        // 1. Arrange — the users and the car of seedCatalog, with no reservation
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersReturnsFalseForTwoRidersOfTheSameOwner() {
+        // 1. Arrange — each rider has a reservation, but with the owner and not with each other
+        final long firstRiderId = riderId;
+        insertReservation("accepted", false, null, null);
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "other-r@test.com", "Other", "Test");
+        riderId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "other-r@test.com");
+        insertReservation("finished", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(firstRiderId, riderId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
     void testFindAcceptedReservationIdsWithStartOnOrBeforeReturnsOnlyDueAccepted() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");

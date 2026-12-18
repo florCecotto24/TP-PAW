@@ -20,13 +20,14 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.dto.rest.UserContactDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
- * Builds user GET/PATCH responses with vendor MIME negotiation (public vs private).
+ * Builds user GET/PATCH responses with vendor MIME negotiation (public, private and contact).
  */
 @Component
 public final class UserRepresentationSupport {
@@ -57,9 +58,18 @@ public final class UserRepresentationSupport {
             final javax.ws.rs.core.UriInfo uriInfo,
             final RydenUserDetails viewer,
             final HttpHeaders headers) {
-        final User user = userService.getUserById(userId)
+        return buildUserResponse(requireUser(userId), uriInfo, viewer, headers);
+    }
+
+    public Response getContactResponse(final long userId, final javax.ws.rs.core.UriInfo uriInfo) {
+        return Response.ok(UserContactDto.from(requireUser(userId), uriInfo))
+                .type(VndMediaType.USER_CONTACT_V1_JSON)
+                .build();
+    }
+
+    private User requireUser(final long userId) {
+        return userService.getUserById(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        return buildUserResponse(user, uriInfo, viewer, headers);
     }
 
     /**

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import ar.edu.itba.paw.models.domain.user.User;
 
-class CounterpartyContactDtoTest {
+class UserContactDtoTest {
 
     @Test
     void testFromDeletedUserHasNoContactDetails() {
@@ -25,7 +25,7 @@ class CounterpartyContactDtoTest {
         final User user = deletedUser();
 
         // 2.Act
-        final CounterpartyContactDto dto = CounterpartyContactDto.from(user, uriInfo());
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
 
         // 3.Assert
         assertTrue(dto.isDeleted());
@@ -39,7 +39,7 @@ class CounterpartyContactDtoTest {
         final User user = deletedUser();
 
         // 2.Act
-        final CounterpartyContactDto dto = CounterpartyContactDto.from(user, uriInfo());
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
 
         // 3.Assert
         assertEquals(Set.of("self"), dto.getLinks().keySet());
@@ -57,7 +57,7 @@ class CounterpartyContactDtoTest {
                 .build();
 
         // 2.Act
-        final CounterpartyContactDto dto = CounterpartyContactDto.from(user, uriInfo());
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
 
         // 3.Assert
         assertEquals("ada@example.com", dto.getEmail());

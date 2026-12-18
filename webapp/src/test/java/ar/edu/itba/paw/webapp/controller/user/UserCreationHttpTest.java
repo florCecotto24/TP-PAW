@@ -3,30 +3,19 @@ package ar.edu.itba.paw.webapp.controller.user;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.List;
-
 import javax.servlet.Filter;
-import javax.servlet.FilterRegistration;
 import javax.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
 
-import org.glassfish.jersey.servlet.ServletContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockFilterChain;
-import org.springframework.mock.web.MockFilterConfig;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
@@ -38,6 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
 /**
  * {@code POST /users} through the real filters of {@code web.xml}: the Spring Security chain, then Jersey
@@ -76,8 +66,7 @@ class UserCreationHttpTest {
     private Filter springSecurityFilterChain;
 
     private JdbcTemplate jdbcTemplate;
-    private MockServletContext servletContext;
-    private ServletContainer jersey;
+    private ApiHttpClient api;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -85,25 +74,12 @@ class UserCreationHttpTest {
         insertAccount(ADMIN_EMAIL, "ADMIN");
         insertAccount(USER_EMAIL, "USER");
 
-        servletContext = new JerseyServletContext();
-        servletContext.setAttribute(
-                WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, applicationContext);
-        final MockFilterConfig config = new MockFilterConfig(servletContext, "jersey");
-        config.addInitParameter("jersey.config.server.provider.packages",
-                "ar.edu.itba.paw.webapp.controller,ar.edu.itba.paw.webapp.exception.mapper,"
-                        + "ar.edu.itba.paw.webapp.config");
-        config.addInitParameter("jersey.config.server.provider.classnames",
-                "org.glassfish.jersey.media.multipart.MultiPartFeature,"
-                        + "org.glassfish.jersey.server.validation.ValidationFeature,"
-                        + "ar.edu.itba.paw.webapp.config.SpringValidatorBinder");
-        config.addInitParameter("jersey.config.servlet.filter.contextPath", "/api");
-        jersey = new ServletContainer();
-        jersey.init(config);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
     }
 
     @AfterEach
     void tearDown() {
-        jersey.destroy();
+        api.close();
         JdbcTestUtils.deleteFromTables(
                 jdbcTemplate, "email_verification_codes", "password_reset_codes", "otp_attempt_windows", "users");
     }
@@ -234,6 +210,23 @@ class UserCreationHttpTest {
         assertEquals(0, accounts("TRUE"));
     }
 
+    @Test
+    void testAdminCreationByADemotedAdminWithALiveTokenIsForbiddenAndCreatesNothing() throws Exception {
+        // 1.Arrange
+        final String accessToken = api.get(
+                        "/config", VndMediaType.CLIENT_CONFIG_V1_JSON, ApiHttpClient.basic(ADMIN_EMAIL, PASSWORD))
+                .getHeader("X-Access-Token");
+        jdbcTemplate.update("UPDATE users SET user_role = 'USER' WHERE email = ?", ADMIN_EMAIL);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                postAuthorized(ADMIN_CREATION, "Bearer " + accessToken, VndMediaType.USER_V1_JSON);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(0, accounts("TRUE"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"password", "passwordConfirm"})
     void testAdminCreationWithAPasswordIsRejectedOnThatField(final String field) throws Exception {
@@ -294,22 +287,13 @@ class UserCreationHttpTest {
 
     private MockHttpServletResponse post(final String body, final String signedInAs, final String accept)
             throws Exception {
-        final MockHttpServletRequest request =
-                new MockHttpServletRequest(servletContext, "POST", "/paw-2026a-08/api/users");
-        request.setContextPath("/paw-2026a-08");
-        request.setServletPath("/api/users");
-        request.setContentType(VndMediaType.USER_V1_JSON);
-        request.addHeader("Accept", accept);
-        request.setContent(body.getBytes(StandardCharsets.UTF_8));
-        if (signedInAs != null) {
-            request.addHeader("Authorization", "Basic " + Base64.getEncoder()
-                    .encodeToString((signedInAs + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8)));
-        }
-        final MockHttpServletResponse response = new MockHttpServletResponse();
-        final MockFilterChain jerseyChain = new MockFilterChain();
-        springSecurityFilterChain.doFilter(request, response,
-                (securedRequest, securedResponse) -> jersey.doFilter(securedRequest, securedResponse, jerseyChain));
-        return response;
+        return postAuthorized(
+                body, signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD), accept);
+    }
+
+    private MockHttpServletResponse postAuthorized(
+            final String body, final String authorization, final String accept) throws Exception {
+        return api.post("/users", VndMediaType.USER_V1_JSON, body, accept, authorization);
     }
 
     /** How many accounts with the email of the request body match {@code condition}. */
@@ -327,16 +311,5 @@ class UserCreationHttpTest {
 
     private static JsonNode json(final MockHttpServletResponse response) throws Exception {
         return MAPPER.readTree(response.getContentAsByteArray());
-    }
-
-    /** Jersey reads its own filter mapping from the context, which the Spring mock does not keep. */
-    private static final class JerseyServletContext extends MockServletContext {
-
-        @Override
-        public FilterRegistration getFilterRegistration(final String filterName) {
-            final FilterRegistration registration = Mockito.mock(FilterRegistration.class);
-            Mockito.when(registration.getUrlPatternMappings()).thenReturn(List.of("/api/*"));
-            return registration;
-        }
     }
 }

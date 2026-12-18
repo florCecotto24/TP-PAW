@@ -4,6 +4,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
@@ -25,6 +26,12 @@ public final class UserResourceAccess {
 
     private static final String ACCESS_DENIED_MESSAGE = "You do not have permission to perform this action.";
 
+    private final ReservationService reservationService;
+
+    public UserResourceAccess(final ReservationService reservationService) {
+        this.reservationService = reservationService;
+    }
+
     public boolean isAdmin() {
         return AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication());
     }
@@ -40,6 +47,12 @@ public final class UserResourceAccess {
 
     public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
         return isSelf(userId, viewer) || isAdmin();
+    }
+
+    /** The contact details of a user: themselves, an admin, or the other side of a reservation between both. */
+    public boolean canViewContact(final long userId, final RydenUserDetails viewer) {
+        return isSelfOrAdmin(userId, viewer)
+                || (viewer != null && reservationService.existsReservationBetween(viewer.getUserId(), userId));
     }
 
     public void requireSelf(final long userId, final RydenUserDetails viewer) {

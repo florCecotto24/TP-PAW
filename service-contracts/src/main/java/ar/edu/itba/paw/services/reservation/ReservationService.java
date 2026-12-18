@@ -44,6 +44,12 @@ public interface ReservationService {
      */
     boolean existsRiderReservationForCar(long riderId, long carId);
 
+    /**
+     * Whether any reservation (any status) has one of these users as rider and the other as the car's
+     * owner. It is what lets each of them read the other's contact details.
+     */
+    boolean existsReservationBetween(long userId, long otherUserId);
+
     /** Paginated rider “my reservations” cards from sanitized criteria. */
     Page<ReservationCard> getRiderReservationCards(ReservationSearchCriteria criteria);
 

@@ -5,8 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
 import {
   getCar,
-  getCounterparty,
   getReservation,
+  getUserContact,
   idFromUri,
   listReviews,
   openBinaryLink,
@@ -25,6 +25,7 @@ import { reservationActionError } from '../reservationError';
 import {
   availableActions,
   cancelStatusFor,
+  otherParticipantUri,
   sideOf,
   type Side,
 } from '../reservationActions';
@@ -102,11 +103,11 @@ export default function ReservationDetailPage() {
     enabled: Boolean(reservation?.links?.car),
   });
 
-  const counterpartyUri = reservation?.links?.counterparty ?? null;
+  const counterpartyUri = reservation ? otherParticipantUri(reservation, side) : null;
 
   const counterpartyQuery = useQuery({
-    queryKey: ['reservations', 'detail', 'counterparty', counterpartyUri],
-    queryFn: () => getCounterparty(counterpartyUri as string).then((r) => r.data),
+    queryKey: ['reservations', 'detail', 'contact', counterpartyUri],
+    queryFn: () => getUserContact(counterpartyUri as string).then((r) => r.data),
     enabled: Boolean(counterpartyUri),
   });
 

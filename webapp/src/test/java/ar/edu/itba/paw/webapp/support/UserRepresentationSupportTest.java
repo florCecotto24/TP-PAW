@@ -55,7 +55,7 @@ class UserRepresentationSupportTest {
     @BeforeEach
     void setUp() {
         support = new UserRepresentationSupport(
-                userService, reviewService, reservationService, new UserResourceAccess());
+                userService, reviewService, reservationService, new UserResourceAccess(reservationService));
     }
 
     @Test

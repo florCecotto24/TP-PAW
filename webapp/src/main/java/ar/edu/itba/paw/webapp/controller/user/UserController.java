@@ -36,7 +36,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.ValidUserRole;
  * Users resource ({@code /users}, {@code /users/{id}}).
  * HTTP routing only; collection / PATCH binding lives in {@code *Support} helpers.
  *
- * Public vs private representations are selected via {@code Accept} (two fixed schemas),
+ * Public, private and contact representations are selected via {@code Accept} (fixed schemas),
  * not by trimming fields for the same MIME type.
  *
  * {@code PATCH /users/{id}} uses a single JSON partial body ({@link UserPatchForm}) rather than
@@ -120,6 +120,15 @@ public class UserController {
     public Response getUser(@PathParam("id") final long id) {
         return userRepresentationSupport.getUserResponse(
                 id, uriInfo, currentUserResolver.currentPrincipalOrNull(), httpHeaders);
+    }
+
+    // The lower qs keeps a wildcard or missing Accept on getUser: without it both methods tie.
+    @GET
+    @Path("/{id}")
+    @Produces(VndMediaType.USER_CONTACT_V1_JSON + ";qs=0.5")
+    @PreAuthorize("@userResourceAccess.canViewContact(#id, @currentUserResolver.currentPrincipalOrNull())")
+    public Response getUserContact(@P("id") @PathParam("id") final long id) {
+        return userRepresentationSupport.getContactResponse(id, uriInfo);
     }
 
     @DELETE

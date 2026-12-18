@@ -92,6 +92,9 @@ public interface ReservationDao {
      */
     boolean existsByRiderIdAndCarId(long riderId, long carId);
 
+    /** Whether any reservation (any status) has one of these users as rider and the other as the car's owner. */
+    boolean existsBetweenUsers(long userId, long otherUserId);
+
     Page<ReservationCard> getRiderReservationCards(ReservationSearchCriteria criteria);
 
     List<Reservation> getReminderReservations(final OffsetDateTime from, final OffsetDateTime to);

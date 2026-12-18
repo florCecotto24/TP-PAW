@@ -228,7 +228,7 @@ paths:
       summary: Crear un usuario (registrarse, o un admin que crea otro admin)
       description: >
         Crea el recurso usuario; NO existe /register. El `role` del body, opcional, dice qué cuenta es:
-        - `user` (por defecto), sin sesión: registrarse. Lleva `password` y `passwordConfirm`. Queda con
+        - `user` (por defecto): registrarse; no hace falta sesión. Lleva `password` y `passwordConfirm`. Queda con
           emailVerified=false y dispara un OTP por email. Reenviar OTP: PATCH `links.self` del UserDto
           (201) con `{"emailVerified": false}`. Verificar: Basic auth email:otp (ver
           securitySchemes.basicAuth).
@@ -273,12 +273,17 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [users]
-      summary: Obtener un usuario (perfil público o privado)
+      summary: Obtener un usuario (perfil público, privado o de contacto)
       description: >
         URN canónica del usuario. La representación depende del header Accept
-        (dos schemas fijos, no recorte por permisos):
+        (tres schemas fijos, no recorte por permisos):
         - `application/vnd.paw.user.v1+json` — perfil público (sin email, CBU, teléfono, role, blocked).
-        - `application/vnd.paw.user.private.v1+json` — vista self/admin (403 si no autorizado).
+          Es también la respuesta sin `Accept` o con un comodín.
+        - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
+          autorizado).
+        - `application/vnd.paw.user.contact.v1+json` — nombre, email y teléfono, para quien tiene una
+          reserva con ese usuario (uno es el rider y el otro el dueño del auto, en cualquier estado), el
+          propio usuario o un admin. 401 sin sesión; 403 para el resto, también si el usuario no existe.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:
@@ -287,7 +292,9 @@ paths:
           schema:
             type: string
             example: application/vnd.paw.user.v1+json
-      security: []
+      security:
+        - {}
+        - bearerAuth: []
       responses:
         "200":
           description: Usuario.
@@ -296,6 +303,9 @@ paths:
               schema: { $ref: "#/components/schemas/UserDto" }
             application/vnd.paw.user.private.v1+json:
               schema: { $ref: "#/components/schemas/UserPrivateDto" }
+            application/vnd.paw.user.contact.v1+json:
+              schema: { $ref: "#/components/schemas/UserContactDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
@@ -1452,21 +1462,6 @@ paths:
         "409":
           description: Transición no permitida desde el estado actual.
 
-  /reservations/{id}/counterparty:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
-    get:
-      tags: [reservations]
-      summary: Datos de contacto de la contraparte de la reserva (rider ve al owner, owner ve al rider)
-      responses:
-        "200":
-          description: Contacto de la contraparte.
-          content:
-            application/vnd.paw.counterpartycontact.v1+json:
-              schema: { $ref: "#/components/schemas/CounterpartyContactDto" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   # --- Comprobante de pago (rider) ---
   /reservations/{id}/payment-receipt:
     parameters:
@@ -2320,6 +2315,22 @@ components:
             - $ref: "#/components/schemas/Links"
           description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews. Si deleted=true, sólo self, cars y reviews.
 
+    UserContactDto:
+      type: object
+      description: >
+        Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
+        reserva con el usuario, el propio usuario o un admin.
+      properties:
+        forename: { type: string }
+        surname: { type: string }
+        email: { type: string, format: email, nullable: true, description: Null si la cuenta fue borrada. }
+        phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
+        deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
+        links:
+          allOf:
+            - $ref: "#/components/schemas/Links"
+          description: self y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
+
     UserPrivateDto:
       type: object
       description: >
@@ -2674,20 +2685,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/Links"
-          description: self, car, rider, owner, counterparty, messages, reviews, payment-receipt, refund-receipt.
-
-    CounterpartyContactDto:
-      type: object
-      properties:
-        forename: { type: string }
-        surname: { type: string }
-        email: { type: string, format: email, nullable: true, description: Null si la contraparte fue borrada. }
-        phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la contraparte fue borrada. }
-        deleted: { type: boolean, description: True si la contraparte fue borrada (sin datos de contacto). }
-        links:
-          allOf:
-            - $ref: "#/components/schemas/Links"
-          description: self (perfil público) y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
+          description: self, car, rider, owner, messages, reviews, payment-receipt, refund-receipt.
 
     ReservationCreateDto:
       type: object

@@ -1,0 +1,112 @@
+package ar.edu.itba.paw.webapp.controller;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
+
+import javax.servlet.Filter;
+import javax.servlet.FilterRegistration;
+import javax.servlet.ServletException;
+
+import org.glassfish.jersey.servlet.ServletContainer;
+import org.mockito.Mockito;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockFilterConfig;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * Sends requests to the API through the real filters of {@code web.xml}: the Spring Security chain, then
+ * Jersey with the Spring-proxied controllers.
+ */
+public final class ApiHttpClient {
+
+    private static final String CONTEXT_PATH = "/paw-2026a-08";
+
+    private final Filter springSecurityFilterChain;
+    private final MockServletContext servletContext;
+    private final ServletContainer jersey;
+
+    public ApiHttpClient(final WebApplicationContext applicationContext, final Filter springSecurityFilterChain)
+            throws ServletException {
+        this.springSecurityFilterChain = springSecurityFilterChain;
+        servletContext = new JerseyServletContext();
+        servletContext.setAttribute(
+                WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, applicationContext);
+        final MockFilterConfig config = new MockFilterConfig(servletContext, "jersey");
+        config.addInitParameter("jersey.config.server.provider.packages",
+                "ar.edu.itba.paw.webapp.controller,ar.edu.itba.paw.webapp.exception.mapper,"
+                        + "ar.edu.itba.paw.webapp.config");
+        config.addInitParameter("jersey.config.server.provider.classnames",
+                "org.glassfish.jersey.media.multipart.MultiPartFeature,"
+                        + "org.glassfish.jersey.server.validation.ValidationFeature,"
+                        + "ar.edu.itba.paw.webapp.config.SpringValidatorBinder");
+        config.addInitParameter("jersey.config.servlet.filter.contextPath", "/api");
+        jersey = new ServletContainer();
+        jersey.init(config);
+    }
+
+    public void close() {
+        jersey.destroy();
+    }
+
+    public static String basic(final String email, final String password) {
+        return "Basic " + Base64.getEncoder()
+                .encodeToString((email + ":" + password).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** {@code accept} and {@code authorization} may be null: the header is then not sent. */
+    public MockHttpServletResponse get(final String path, final String accept, final String authorization)
+            throws Exception {
+        return send(request("GET", path, accept, authorization));
+    }
+
+    public MockHttpServletResponse post(
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization) throws Exception {
+        final MockHttpServletRequest request = request("POST", path, accept, authorization);
+        request.setContentType(contentType);
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        return send(request);
+    }
+
+    private MockHttpServletRequest request(
+            final String method, final String path, final String accept, final String authorization) {
+        final String servletPath = "/api" + path;
+        final MockHttpServletRequest request =
+                new MockHttpServletRequest(servletContext, method, CONTEXT_PATH + servletPath);
+        request.setContextPath(CONTEXT_PATH);
+        request.setServletPath(servletPath);
+        if (accept != null) {
+            request.addHeader("Accept", accept);
+        }
+        if (authorization != null) {
+            request.addHeader("Authorization", authorization);
+        }
+        return request;
+    }
+
+    private MockHttpServletResponse send(final MockHttpServletRequest request) throws Exception {
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final MockFilterChain jerseyChain = new MockFilterChain();
+        springSecurityFilterChain.doFilter(request, response,
+                (securedRequest, securedResponse) -> jersey.doFilter(securedRequest, securedResponse, jerseyChain));
+        return response;
+    }
+
+    /** Jersey reads its own filter mapping from the context, which the Spring mock does not keep. */
+    private static final class JerseyServletContext extends MockServletContext {
+
+        @Override
+        public FilterRegistration getFilterRegistration(final String filterName) {
+            final FilterRegistration registration = Mockito.mock(FilterRegistration.class);
+            Mockito.when(registration.getUrlPatternMappings()).thenReturn(List.of("/api/*"));
+            return registration;
+        }
+    }
+}

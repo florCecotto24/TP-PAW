@@ -144,23 +144,20 @@ export function getCar(carUri: string): Promise<ApiResponse<CarDetailView>> {
   return sessionClient.follow<CarDetailView>(carUri, { accept: MediaTypes.car });
 }
 
-/** Vista de la contraparte (dueño o inquilino) para el panel de contacto. */
-export interface CounterpartyView {
+/** Contact details of the other participant, for the contact panel (`UserContactDto`). */
+export interface UserContactView {
   forename: string;
   surname: string;
-  /** Null when the counterparty was deleted. */
+  /** Null when the account was deleted. */
   email?: string | null;
   phoneNumber?: string | null;
-  cbu?: string | null;
-  /** The counterparty deleted its account: no contact details, placeholder names. */
+  /** The account was deleted: no contact details, placeholder names. */
   deleted: boolean;
   links: Record<string, string>;
 }
 
-export function getCounterparty(counterpartyUri: string): Promise<ApiResponse<CounterpartyView>> {
-  return sessionClient.follow<CounterpartyView>(counterpartyUri, {
-    accept: MediaTypes.counterpartyContact,
-  });
+export function getUserContact(userUri: string): Promise<ApiResponse<UserContactView>> {
+  return sessionClient.follow<UserContactView>(userUri, { accept: MediaTypes.userContact });
 }
 
 /** Sube un documento del rider (licencia/identidad) — PUT octet-stream. */

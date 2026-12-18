@@ -12,6 +12,8 @@ public final class VndMediaType {
     /** A user's favorite mark on a car ({@code /users/{id}/favorites/{carId}}), and its collection. */
     public static final String FAVORITE_V1_JSON = "application/vnd.paw.favorite.v1+json";
     public static final String USER_PRIVATE_V1_JSON = "application/vnd.paw.user.private.v1+json";
+    /** Name, email and phone, for whoever shares a reservation with the user. Same URN as {@link #USER_V1_JSON}. */
+    public static final String USER_CONTACT_V1_JSON = "application/vnd.paw.user.contact.v1+json";
     public static final String CAR_SUMMARY_V1_JSON = "application/vnd.paw.car.summary.v1+json";
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */
@@ -23,7 +25,6 @@ public final class VndMediaType {
     public static final String NEIGHBORHOOD_V1_JSON = "application/vnd.paw.neighborhood.v1+json";
     public static final String RESERVATION_SUMMARY_V1_JSON = "application/vnd.paw.reservation.summary.v1+json";
     public static final String RESERVATION_V1_JSON = "application/vnd.paw.reservation.v1+json";
-    public static final String COUNTERPARTY_CONTACT_V1_JSON = "application/vnd.paw.counterpartycontact.v1+json";
     public static final String MESSAGE_V1_JSON = "application/vnd.paw.message.v1+json";
     public static final String REVIEW_V1_JSON = "application/vnd.paw.review.v1+json";
     public static final String PICTURE_V1_JSON = "application/vnd.paw.picture.v1+json";

@@ -120,15 +120,6 @@ public class ReservationController {
                 id, currentUserResolver.currentPrincipalOrNull(), httpHeaders, uriInfo);
     }
 
-    @GET
-    @Path("/{id}/counterparty")
-    @Produces(VndMediaType.COUNTERPARTY_CONTACT_V1_JSON)
-    @PreAuthorize("@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response getCounterparty(@P("id") @PathParam("id") final long id) {
-        return reservationItemSupport.getCounterparty(
-                id, currentUserResolver.currentPrincipalOrNull(), uriInfo);
-    }
-
     @POST
     @Consumes(VndMediaType.RESERVATION_V1_JSON)
     @Produces(VndMediaType.RESERVATION_V1_JSON)

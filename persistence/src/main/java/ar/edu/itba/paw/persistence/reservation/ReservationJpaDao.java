@@ -327,6 +327,18 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public boolean existsBetweenUsers(final long userId, final long otherUserId) {
+        final Number count = (Number) em.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r "
+                                + "WHERE (r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
+                                + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)")
+                .setParameter("userId", userId)
+                .setParameter("otherUserId", otherUserId)
+                .getSingleResult();
+        return count != null && count.longValue() > 0;
+    }
+
+    @Override
     public Page<ReservationCard> getRiderReservationCards(final ReservationSearchCriteria criteria) {
         final int page = criteria.getPage();
         final int pageSize = criteria.getPageSize();

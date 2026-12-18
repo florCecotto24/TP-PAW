@@ -15,6 +15,16 @@ export function sideOf(reservation: ReservationDto, currentUserId: string | null
   return 'none';
 }
 
+/** URN of the other participant: the owner for the rider, the rider for the owner. */
+export function otherParticipantUri(
+  reservation: Pick<ReservationDto, 'links'>,
+  side: Side,
+): string | null {
+  if (side === 'rider') return reservation.links.owner ?? null;
+  if (side === 'owner') return reservation.links.rider ?? null;
+  return null;
+}
+
 export interface ReservationActions {
   /** Rider puede subir comprobante de pago (PENDING). */
   canUploadPayment: boolean;
