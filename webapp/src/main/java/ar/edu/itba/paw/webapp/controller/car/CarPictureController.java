@@ -24,6 +24,7 @@ import org.springframework.security.access.method.P;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.CarPictureHttpSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
@@ -84,13 +85,15 @@ public class CarPictureController {
         return carPictureHttpSupport.add(carId, filePart, uriInfo);
     }
 
+    /** {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original. */
     @GET
     @Path("/{pictureId}")
     public Response getPictureBytes(
             @PathParam("id") final long carId,
-            @PathParam("pictureId") final long pictureId) {
+            @PathParam("pictureId") final long pictureId,
+            @QueryParam("size") final ImageSize size) {
         return carPictureHttpSupport.pictureBytes(
-                carId, pictureId, currentUserResolver.currentPrincipalOrNull(), request);
+                carId, pictureId, size, currentUserResolver.currentPrincipalOrNull(), request);
     }
 
     @DELETE

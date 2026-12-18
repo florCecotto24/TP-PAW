@@ -12,6 +12,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.env.Environment;
 
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.models.domain.file.ImageVariant;
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.persistence.file.ImageDao;
 import ar.edu.itba.paw.util.UploadBinaryMegabyte;
 
@@ -82,4 +85,44 @@ public class ImageServiceImplTest {
         Assertions.assertEquals(image.getData(), result.getData());
     }
 
+    @Test
+    public void testGetImageContentServesTheStoredReducedCopy() {
+        // 1. Arrange
+        final Image image = Image.identified(1L, "car.jpg", "image/jpeg", new byte[] {1, 2, 3});
+        Mockito.when(imageDao.findVariant(1L, ImageSize.THUMB))
+                .thenReturn(Optional.of(ImageVariant.of(image, ImageSize.THUMB, "image/jpeg", new byte[] {9})));
+
+        // 2. Act
+        final BinaryContent content = imageService.getImageContent(1L, ImageSize.THUMB).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertArrayEquals(new byte[] {9}, content.getBytes());
+    }
+
+    @Test
+    public void testGetImageContentServesTheOriginalWhenThatSizeWasNotGenerated() {
+        // 1. Arrange — e.g. the original already fits in medium, or its format could not be decoded
+        final Image image = Image.identified(1L, "car.avif", "image/avif", new byte[] {1, 2, 3});
+        Mockito.when(imageDao.findVariant(1L, ImageSize.MEDIUM)).thenReturn(Optional.empty());
+        Mockito.when(imageDao.getImageById(1L)).thenReturn(Optional.of(image));
+
+        // 2. Act
+        final BinaryContent content = imageService.getImageContent(1L, ImageSize.MEDIUM).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertArrayEquals(new byte[] {1, 2, 3}, content.getBytes());
+    }
+
+    @Test
+    public void testGetImageContentWithoutSizeServesTheOriginal() {
+        // 1. Arrange
+        final Image image = Image.identified(1L, "car.jpg", "image/jpeg", new byte[] {1, 2, 3});
+        Mockito.when(imageDao.getImageById(1L)).thenReturn(Optional.of(image));
+
+        // 2. Act
+        final BinaryContent content = imageService.getImageContent(1L, null).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertArrayEquals(new byte[] {1, 2, 3}, content.getBytes());
+    }
 }

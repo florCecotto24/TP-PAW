@@ -21,6 +21,7 @@ import org.glassfish.jersey.media.multipart.FormDataParam;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.ReviewRepresentationSupport;
@@ -98,11 +99,17 @@ public final class ReviewsController {
                 reviewId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
-    /** The review's attached image (bytes). Its only URN; there is no generic {@code /image/{id}}. */
+    /**
+     * The review's attached image (bytes). Its only URN; there is no generic {@code /image/{id}}.
+     * {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original.
+     */
     @GET
     @Path("/{reviewId}/image")
-    public Response getReviewImage(@PathParam("reviewId") final long reviewId, @Context final Request request) {
+    public Response getReviewImage(
+            @PathParam("reviewId") final long reviewId,
+            @QueryParam("size") final ImageSize size,
+            @Context final Request request) {
         return reviewRepresentationSupport.getReviewImage(
-                reviewId, currentUserResolver.currentPrincipalOrNull(), request);
+                reviewId, size, currentUserResolver.currentPrincipalOrNull(), request);
     }
 }

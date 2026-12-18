@@ -9,6 +9,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.models.domain.file.ImageVariant;
 import ar.edu.itba.paw.persistence.file.ImageDao;
 
 @Transactional(readOnly = true)
@@ -38,5 +40,25 @@ public class ImageJpaDao implements ImageDao {
         if (image != null) {
             em.remove(image);
         }
+    }
+
+    @Override
+    @Transactional
+    public ImageVariant createVariant(
+            final long imageId, final ImageSize size, final String contentType, final byte[] data) {
+        final ImageVariant variant = ImageVariant.of(em.getReference(Image.class, imageId), size, contentType, data);
+        em.persist(variant);
+        return variant;
+    }
+
+    @Override
+    public Optional<ImageVariant> findVariant(final long imageId, final ImageSize size) {
+        return em.createQuery(
+                        "FROM ImageVariant v WHERE v.image.id = :imageId AND v.size = :size", ImageVariant.class)
+                .setParameter("imageId", imageId)
+                .setParameter("size", size)
+                .getResultList()
+                .stream()
+                .findFirst();
     }
 }

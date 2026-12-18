@@ -9,6 +9,7 @@ import javax.ws.rs.GET;
 import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
+import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
@@ -20,6 +21,7 @@ import org.springframework.security.access.method.P;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.webapp.support.UserProfilePictureHttpSupport;
 
 /**
@@ -46,9 +48,10 @@ public class UserProfilePictureController {
         this.userProfilePictureHttpSupport = userProfilePictureHttpSupport;
     }
 
+    /** {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original. */
     @GET
-    public Response getProfilePicture(@PathParam("id") final long id) {
-        return userProfilePictureHttpSupport.download(id, request);
+    public Response getProfilePicture(@PathParam("id") final long id, @QueryParam("size") final ImageSize size) {
+        return userProfilePictureHttpSupport.download(id, size, request);
     }
 
     @PUT

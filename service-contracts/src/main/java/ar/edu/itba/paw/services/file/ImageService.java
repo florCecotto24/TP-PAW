@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.file;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 
 /**
@@ -10,7 +11,10 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
  * Implementations use {@code ImageDao} for persistence; size rules come from configuration.
  */
 public interface ImageService {
-    /** Stores bytes and metadata; validates size and content type per policy. */
+    /**
+     * Stores bytes and metadata; validates size and content type per policy. Also stores the reduced copies
+     * ({@link ImageSize}) the image needs, so small places do not download the original.
+     */
     Image createImage(final String name, final String contentType, final byte[] data);
 
     /** Loads image metadata and payload when present. */
@@ -21,6 +25,12 @@ public interface ImageService {
      * {@link BinaryContent} value object so download endpoints don't leak the JPA entity
      */
     Optional<BinaryContent> getImageContent(long id);
+
+    /**
+     * The {@code size} copy of image {@code id}, or the original when that copy was not generated (the image
+     * already fits in that size, or its format could not be decoded). {@code null} means the original.
+     */
+    Optional<BinaryContent> getImageContent(long id, ImageSize size);
 
     /** Removes the image row when it exists. */
     void deleteImage(long id);

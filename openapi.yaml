@@ -333,6 +333,8 @@ paths:
       tags: [users, files]
       summary: Foto de perfil (binario público)
       security: []
+      parameters:
+        - $ref: "#/components/parameters/imageSize"
       responses:
         "200": { $ref: "#/components/responses/BinaryImage" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -664,6 +666,8 @@ paths:
         Única URN de la imagen de una reseña (`review.links.image`, presente solo
         si tiene imagen). Misma visibilidad que la reseña.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/imageSize"
       responses:
         "200":
           $ref: "#/components/responses/BinaryImage"
@@ -1212,8 +1216,11 @@ paths:
       description: >
         Única URN de cada foto de la galería. `links.cover` de autos y reservas
         apunta acá (a la foto de portada: la primera con imagen según
-        `displayOrder`) y se omite cuando el auto no tiene fotos.
+        `displayOrder`) y se omite cuando el auto no tiene fotos. `size` aplica
+        solo a imágenes: un video se sirve siempre completo.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/imageSize"
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1966,6 +1973,20 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64 }
+    imageSize:
+      name: size
+      in: query
+      required: false
+      schema: { type: string, enum: [thumb, medium] }
+      description: >
+        Copia reducida de la imagen, generada al subirla: `thumb` (lado mayor de
+        hasta 320 px, para tarjetas, avatares y tiras de miniaturas) o `medium`
+        (hasta 1024 px, para la foto principal de un detalle). Sin el parámetro
+        se sirve el original. Si la imagen ya entra en ese tamaño (o su formato
+        no se puede decodificar en el servidor), se sirve el original. Cada
+        variante tiene su propio `ETag`. Un valor desconocido → `400`. El
+        cliente lo agrega al link que recibe (`links.cover`, `links.self` de una
+        foto, `links.profilePicture`, `links.image` de una reseña); no arma URIs.
     page:
       name: page
       in: query
