@@ -6,12 +6,14 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.Map;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
@@ -29,9 +31,11 @@ import ar.edu.itba.paw.models.domain.file.ImageSize;
  * result inside each size's square keeping its proportions. Output is JPEG, or PNG when the image has
  * transparency. Re-encoding also drops the original metadata (for example, GPS position).
  *
- * <p>A size is left out when the image already fits in it, when ImageIO cannot decode the format (AVIF), or
- * when the image is too large to decode safely. Callers then serve the original, so a missing variant is never
- * an error.
+ * <p>A size is left out when the image already fits in it, when the JDK's ImageIO cannot decode the format
+ * (WebP, AVIF), or when the image is too large to decode safely. Callers then serve the original, so a missing
+ * variant is never an error. WebP is left out on purpose: the available Java decoder needs about 25 bytes of
+ * heap per pixel (some 350 MB for a 12-megapixel photo) whatever the target size, too much for a shared
+ * server, and WebP uploads are already compressed.
  */
 public final class ImageResizer {
 
@@ -42,11 +46,10 @@ public final class ImageResizer {
 
     private static final float JPEG_QUALITY = 0.82f;
 
-    static {
-        // Register the WebP reader shipped in WEB-INF/lib: ImageIO's registry is JVM-wide and may have been
-        // initialized by another web app (or the container) before this class loader was on the classpath.
-        ImageIO.scanForPlugins();
-    }
+    private static final int LARGEST_VARIANT = Arrays.stream(ImageSize.values())
+            .mapToInt(ImageSize::maxDimension)
+            .max()
+            .orElseThrow();
 
     private ImageResizer() {
     }
@@ -102,11 +105,17 @@ public final class ImageResizer {
             final ImageReader reader = readers.next();
             try {
                 reader.setInput(input, true, true);
-                final long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
-                if (pixels > MAX_DECODED_PIXELS) {
+                final int width = reader.getWidth(0);
+                final int height = reader.getHeight(0);
+                if ((long) width * height > MAX_DECODED_PIXELS) {
                     return null;
                 }
-                return reader.read(0);
+                // Decode straight to a smaller resolution (keeping every n-th pixel): a 20 MiB photo never
+                // occupies its full size in the heap, only about twice the largest variant.
+                final ImageReadParam param = reader.getDefaultReadParam();
+                final int subsampling = Math.max(1, Math.max(width, height) / (2 * LARGEST_VARIANT));
+                param.setSourceSubsampling(subsampling, subsampling, 0, 0);
+                return reader.read(0, param);
             } finally {
                 reader.dispose();
             }

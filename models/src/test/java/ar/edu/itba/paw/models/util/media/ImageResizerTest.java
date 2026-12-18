@@ -158,17 +158,30 @@ class ImageResizerTest {
     }
 
     @Test
-    void testAWebpImageIsResized() throws IOException {
-        // 1. Arrange — the JDK cannot read WebP; the TwelveMonkeys plugin does
+    void testAWebpImageIsServedWhole() throws IOException {
+        // 1. Arrange — the JDK has no WebP decoder (and the third-party one needs too much heap)
         final byte[] original;
         try (InputStream in = ImageResizerTest.class.getResourceAsStream("/images/gradient-800x400.webp")) {
             original = in.readAllBytes();
         }
 
         // 2. Act
-        final BufferedImage thumb = decode(ImageResizer.variantsOf(original).get(ImageSize.THUMB).data());
+        final Map<ImageSize, ImageResizer.Resized> variants = ImageResizer.variantsOf(original);
 
-        // 3. Assert
-        Assertions.assertEquals(320, thumb.getWidth());
+        // 3. Assert — no copies: the original is served for every size
+        Assertions.assertTrue(variants.isEmpty());
+    }
+
+    @Test
+    void testAVeryLargeImageStillGetsAnExactMedium() throws IOException {
+        // 1. Arrange — large enough to be decoded with subsampling (only every n-th pixel)
+        final byte[] original = jpeg(6000, 3000);
+
+        // 2. Act
+        final BufferedImage medium = decode(ImageResizer.variantsOf(original).get(ImageSize.MEDIUM).data());
+
+        // 3. Assert — proportions kept: 6000x3000 → 1024x512
+        Assertions.assertEquals(1024, medium.getWidth());
+        Assertions.assertEquals(512, medium.getHeight());
     }
 }

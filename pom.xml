@@ -58,7 +58,6 @@
     <spring.version>5.3.39</spring.version>
     <thymeleaf.version>3.1.3.RELEASE</thymeleaf.version>
     <testcontainers.version>1.20.4</testcontainers.version>
-    <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -224,12 +223,6 @@
         <groupId>org.slf4j</groupId>
         <artifactId>slf4j-api</artifactId>
         <version>${slf4j.version}</version>
-      </dependency>
-      <dependency>
-        <!-- WebP reader for ImageIO (the JDK only decodes JPEG, PNG, GIF and BMP): image variants. -->
-        <groupId>com.twelvemonkeys.imageio</groupId>
-        <artifactId>imageio-webp</artifactId>
-        <version>${twelvemonkeys.version}</version>
       </dependency>
       <dependency>
         <groupId>ch.qos.logback</groupId>
