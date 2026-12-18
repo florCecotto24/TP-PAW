@@ -33,6 +33,7 @@ public final class UserPrivateDto {
     private boolean hasProfilePicture;
     private boolean blocked;
     private String blockReason;
+    private boolean deleted;
     private String role;
     private BigDecimal ratingAsRider;
     private BigDecimal ratingAsOwner;
@@ -94,12 +95,18 @@ public final class UserPrivateDto {
             dto.blockReason = user.getBlockReason()
                     .map(reason -> reason.name().toLowerCase(Locale.ROOT))
                     .orElse(null);
+            dto.deleted = user.isDeleted();
             dto.role = user.getUserRole() == null
                     ? UserRole.USER.name().toLowerCase(Locale.ROOT)
                     : user.getUserRole().name().toLowerCase(Locale.ROOT);
             dto.ratingAsOwner = ratingAsOwner;
             dto.ratingAsRider = ratingAsRider;
-            dto.links = UserLinks.build(user, uriInfo)
+            dto.links = UserLinks.build(user, uriInfo);
+            if (user.isDeleted()) {
+                // Its documents were removed with the account: UserLinks.build already left them out.
+                return dto;
+            }
+            dto.links = dto.links
                     .withRelated("identityDocument",
                             RestUriUtils.userDocumentUri(uriInfo, user.getId(), "identity").toString())
                     .withRelated("licenseDocument",
@@ -245,6 +252,14 @@ public final class UserPrivateDto {
 
     public void setBlockReason(final String blockReason) {
         this.blockReason = blockReason;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(final boolean deleted) {
+        this.deleted = deleted;
     }
 
     public String getRole() {

@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg } from '../../../components/ryden';
-import { profilePictureAssetUrl } from '../../../api/uri';
+import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
 import {
   getCar,
   getCounterparty,
@@ -140,7 +139,8 @@ export default function ReservationDetailPage() {
   const carSelf = reservation?.links?.car ?? null;
   const carDetailLink = carId ? carDetailTo(carId, carSelf) : null;
   const carCoverUri = carQuery.data?.links?.cover ?? null;
-  const counterpartyAvatarUrl = profilePictureAssetUrl(counterpartyQuery.data?.links);
+  const counterpartyShown = displayedUser(counterpartyQuery.data, t('res.detail.deletedUser'));
+  const counterpartyAvatarUrl = counterpartyShown.avatarUrl;
   const counterpartyId = counterpartyQuery.data?.links?.self
     ? idFromUri(counterpartyQuery.data.links.self)
     : null;
@@ -641,8 +641,8 @@ export default function ReservationDetailPage() {
                         >
                           <Avatar
                             src={counterpartyAvatarUrl}
-                            forename={counterpartyQuery.data.forename}
-                            surname={counterpartyQuery.data.surname}
+                            forename={counterpartyShown.forename}
+                            surname={counterpartyShown.surname}
                             className="rounded-circle border flex-shrink-0 counterparty-summary-card__avatar"
                             imgClassName="rounded-circle border flex-shrink-0 counterparty-summary-card__avatar"
                             placeholderClassName="rounded-circle border flex-shrink-0 counterparty-summary-card__avatar counterparty-summary-card__avatar--placeholder d-flex align-items-center justify-content-center"
@@ -652,7 +652,7 @@ export default function ReservationDetailPage() {
                         </Link>
                       ) : null}
                       <p className="mb-0 fw-semibold">
-                        {counterpartyQuery.data.forename} {counterpartyQuery.data.surname}
+                        {counterpartyShown.name}
                       </p>
                     </div>
                     {counterpartyQuery.data.email ? (
@@ -820,9 +820,9 @@ export default function ReservationDetailPage() {
           counterparty={
             counterpartyQuery.data
               ? {
-                  name: `${counterpartyQuery.data.forename} ${counterpartyQuery.data.surname}`.trim(),
-                  forename: counterpartyQuery.data.forename,
-                  surname: counterpartyQuery.data.surname,
+                  name: counterpartyShown.name,
+                  forename: counterpartyShown.forename,
+                  surname: counterpartyShown.surname,
                   avatarUrl: counterpartyAvatarUrl,
                 }
               : undefined

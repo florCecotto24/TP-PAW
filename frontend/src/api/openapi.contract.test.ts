@@ -485,6 +485,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'hasProfilePicture',
       'blocked',
       'blockReason',
+      'deleted',
       'role',
       'ratingAsRider',
       'ratingAsOwner',
@@ -496,6 +497,53 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 3.Assert
     expect(missing, `UserPrivateDto missing in openapi: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('testPublicUserDtoSchemaDocumentsDeleted', () => {
+    // 1.Arrange
+    const spec = schemaProperties(yaml, 'UserDto');
+
+    // 2.Act
+    const hasDeleted = spec.includes('deleted');
+
+    // 3.Assert
+    expect(hasDeleted).toBe(true);
+  });
+
+  it('testCounterpartyContactDtoShapeMatchesOpenApi', () => {
+    // 1.Arrange
+    const spec = schemaProperties(yaml, 'CounterpartyContactDto');
+    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'deleted', 'links'];
+
+    // 2.Act
+    frontendShape.sort();
+    spec.sort();
+
+    // 3.Assert
+    expect(frontendShape).toEqual(spec);
+  });
+
+  it('testCounterpartyContactEmailIsNullable', () => {
+    // 1.Arrange
+    const schema = yaml.match(/^    CounterpartyContactDto:\r?\n([\s\S]*?)\r?\n\r?\n/m)?.[1] ?? '';
+
+    // 2.Act
+    const emailLine = schema.split(/\r?\n/).find((line) => line.startsWith('        email:')) ?? '';
+
+    // 3.Assert
+    expect(emailLine).toContain('nullable: true');
+  });
+
+  it('testUserDeleteDocumentsDeletionConflict', () => {
+    // 1.Arrange
+    const operation =
+      yaml.match(/^  \/users\/\{id\}:\r?\n[\s\S]*?^    delete:\r?\n([\s\S]*?)(?=^  [/#])/m)?.[1] ?? '';
+
+    // 2.Act
+    const statuses = [...operation.matchAll(/^        "(\d{3})":/gm)].map((m) => m[1]);
+
+    // 3.Assert
+    expect(statuses).toEqual(expect.arrayContaining(['204', '409']));
   });
 
   it('testApiDiscoveryCollectionPathRequiresIndexHref', () => {

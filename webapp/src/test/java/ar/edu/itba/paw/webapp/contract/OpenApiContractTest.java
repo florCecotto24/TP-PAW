@@ -25,6 +25,7 @@ import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
+import ar.edu.itba.paw.webapp.dto.rest.CounterpartyContactDto;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
 import ar.edu.itba.paw.models.util.media.ChatAttachmentKind;
@@ -33,6 +34,7 @@ import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
+import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
@@ -213,6 +215,56 @@ class OpenApiContractTest {
 
         // 3.Assert
         assertEquals(specProps, dtoProps);
+    }
+
+    @Test
+    void testUserPrivateDtoFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "UserPrivateDto");
+
+        // 2.Act
+        final Set<String> dtoProps = beanPropertyNames(UserPrivateDto.class);
+
+        // 3.Assert
+        assertEquals(specProps, dtoProps);
+    }
+
+    @Test
+    void testDeletedCounterpartyContactJsonFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final CounterpartyContactDto dto = sampleDeletedCounterpartyContactDto();
+        final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "CounterpartyContactDto");
+
+        // 2.Act
+        final Set<String> wire = OpenApiContractSupport.jsonFieldNames(
+                objectMapper.writeValueAsString(dto), objectMapper);
+
+        // 3.Assert
+        assertEquals(expected, wire);
+    }
+
+    @Test
+    void testCounterpartyContactEmailIsNullable() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final String email = OpenApiContractSupport.schemaPropertyLine(
+                openapiYaml, "CounterpartyContactDto", "email");
+
+        // 3.Assert
+        assertTrue(email.contains("nullable: true"), email);
+    }
+
+    @Test
+    void testUserDeleteDocumentsDeletionConflict() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "delete");
+
+        // 3.Assert
+        assertTrue(statuses.containsAll(Set.of("204", "409")), statuses::toString);
     }
 
     @Test
@@ -694,6 +746,18 @@ class OpenApiContractTest {
                 .withRelated("reservation", "/reservations/1")
                 .withRelated("sender", "/users/2")
                 .withRelated("attachment", "/reservations/1/messages/9/attachment"));
+        return dto;
+    }
+
+    /** A deleted counterparty as {@code CounterpartyContactDto.from} leaves it: no email, no phone. */
+    private static CounterpartyContactDto sampleDeletedCounterpartyContactDto() {
+        final CounterpartyContactDto dto = new CounterpartyContactDto();
+        dto.setForename("Deleted");
+        dto.setSurname("user");
+        dto.setEmail(null);
+        dto.setPhoneNumber(null);
+        dto.setDeleted(true);
+        dto.setLinks(LinksDto.ofSelf("http://localhost/paw-2026a-08/api/users/42"));
         return dto;
     }
 

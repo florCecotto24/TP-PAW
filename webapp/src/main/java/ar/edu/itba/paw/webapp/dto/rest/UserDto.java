@@ -9,6 +9,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 /**
  * Public REST representation ({@code application/vnd.paw.user.v1+json}).
  * Fixed schema: never includes email, CBU, phone, role, blocked, or KYC document flags.
+ * A deleted account keeps its placeholder names and comes with {@code deleted = true}.
  */
 public final class UserDto {
 
@@ -16,6 +17,7 @@ public final class UserDto {
     private String surname;
     private String memberSince;
     private Boolean emailVerified;
+    private boolean deleted;
     private BigDecimal ratingAsRider;
     private BigDecimal ratingAsOwner;
     private LinksDto links;
@@ -33,6 +35,7 @@ public final class UserDto {
         dto.surname = user.getSurname();
         dto.memberSince = user.getMemberSince().map(Object::toString).orElse(null);
         dto.emailVerified = user.getEmailValidated().orElse(Boolean.FALSE);
+        dto.deleted = user.isDeleted();
         dto.ratingAsOwner = ratingAsOwner;
         dto.ratingAsRider = ratingAsRider;
         dto.links = UserLinks.buildPublic(user, uriInfo);
@@ -69,6 +72,14 @@ public final class UserDto {
 
     public void setEmailVerified(final Boolean emailVerified) {
         this.emailVerified = emailVerified;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(final boolean deleted) {
+        this.deleted = deleted;
     }
 
     public BigDecimal getRatingAsRider() {

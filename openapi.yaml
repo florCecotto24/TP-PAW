@@ -259,6 +259,8 @@ paths:
         (dos schemas fijos, no recorte por permisos):
         - `application/vnd.paw.user.v1+json` — perfil público (sin email, CBU, teléfono, role, blocked).
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (403 si no autorizado).
+        Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
+        el perfil anonimizado, con `deleted: true`.
       parameters:
         - name: Accept
           in: header
@@ -316,14 +318,30 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: El usuario está borrado (UserDeletedException).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
     delete:
       tags: [users]
       summary: Eliminar usuario (self/admin)
+      description: >
+        Baja lógica: la fila queda (reservas, reseñas, mensajes y autos la linkean) con los datos
+        personales anonimizados, los autos desactivados y los tokens emitidos invalidados. El email
+        original queda libre. Borrar un usuario ya borrado vuelve a dar 204.
       responses:
-        "204": { description: Eliminado. }
+        "204": { description: Eliminado (o ya estaba borrado). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >
+            El usuario participa, como rider o como dueño, en una reserva pendiente, aceptada o en curso,
+            o en una cancelada con reembolso pendiente (UserDeletionConflictException).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   # --- Imagen de perfil (sub-recurso binario débil) ---
   /users/{id}/profile-picture:
@@ -2280,12 +2298,17 @@ components:
         surname: { type: string }
         memberSince: { type: string, format: date }
         emailVerified: { type: boolean }
+        deleted:
+          type: boolean
+          description: >
+            True si la cuenta fue borrada. forename y surname quedan con valores de reemplazo
+            (el cliente muestra un texto traducido); los links son sólo self, cars y reviews.
         ratingAsRider: { type: number, nullable: true }
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
             - $ref: "#/components/schemas/Links"
-          description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews, credentials (solo mientras emailVerified=false).
+          description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews, credentials (solo mientras emailVerified=false). Si deleted=true, sólo self, cars y reviews.
 
     UserPrivateDto:
       type: object
@@ -2316,6 +2339,7 @@ components:
           description: >
             Por qué está bloqueado; null si no lo está. refund_overdue se levanta solo cuando no queda
             ningún comprobante de reembolso vencido; admin, solo cuando un admin desbloquea.
+        deleted: { type: boolean, description: True si la cuenta fue borrada (datos personales anonimizados). }
         role: { type: string, enum: [user, admin] }
         ratingAsRider: { type: number, nullable: true }
         ratingAsOwner: { type: number, nullable: true }
@@ -2326,7 +2350,7 @@ components:
             self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
             favorite-cars (`GET /cars?favoriteOf=<URN>`), reviews, identityDocument,
             licenseDocument, credentials (solo mientras emailVerified=false),
-            blocked-overdue-reservation (cuando aplica).
+            blocked-overdue-reservation (cuando aplica). Si deleted=true, sólo self, cars y reviews.
 
     UserCreateDto:
       type: object
@@ -2635,12 +2659,13 @@ components:
       properties:
         forename: { type: string }
         surname: { type: string }
-        email: { type: string, format: email }
-        phoneNumber: { type: string, nullable: true }
+        email: { type: string, format: email, nullable: true, description: Null si la contraparte fue borrada. }
+        phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la contraparte fue borrada. }
+        deleted: { type: boolean, description: True si la contraparte fue borrada (sin datos de contacto). }
         links:
           allOf:
             - $ref: "#/components/schemas/Links"
-          description: self (perfil público) y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user).
+          description: self (perfil público) y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
 
     ReservationCreateDto:
       type: object

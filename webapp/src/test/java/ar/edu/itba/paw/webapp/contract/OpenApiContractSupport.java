@@ -80,6 +80,19 @@ final class OpenApiContractSupport {
         return props;
     }
 
+    /** The one-line definition of a schema property, e.g. {@code email: { type: string, nullable: true }}. */
+    static String schemaPropertyLine(final String yaml, final String schemaName, final String property) {
+        final Pattern line = Pattern.compile(
+                "^    " + Pattern.quote(schemaName) + ":\\s*\\R[\\s\\S]*?"
+                        + "^        (" + Pattern.quote(property) + ":.*)$",
+                Pattern.MULTILINE);
+        final Matcher matcher = line.matcher(yaml);
+        if (!matcher.find()) {
+            throw new IllegalArgumentException("Property not found in openapi.yaml: " + schemaName + "." + property);
+        }
+        return matcher.group(1);
+    }
+
     static Set<String> schemaRequired(final String yaml, final String schemaName) {
         final Pattern block = Pattern.compile(
                 "^    " + Pattern.quote(schemaName) + ":[\\s\\S]*?"

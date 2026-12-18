@@ -69,6 +69,7 @@ export const browseI18n = {
         loadError: 'No se pudieron cargar los resultados.',
       },
       detail: {
+        deletedUser: 'Usuario eliminado',
         gallery: 'Galería',
         description: 'Descripción',
         specification: 'Especificaciones',
@@ -189,6 +190,7 @@ export const browseI18n = {
         loadError: 'Could not load results.',
       },
       detail: {
+        deletedUser: 'Deleted user',
         gallery: 'Gallery',
         description: 'Description',
         specification: 'Specifications',

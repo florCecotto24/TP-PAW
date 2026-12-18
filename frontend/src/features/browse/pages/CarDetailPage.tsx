@@ -12,9 +12,10 @@ import {
   SimilarVehiclesHeader,
   SpecCard,
   chunk,
+  displayedUser,
   type GalleryMediaItem,
 } from '../../../components/ryden';
-import { apiAssetUrl, idFromUri, imageAssetUrl, profilePictureAssetUrl } from '../../../api/uri';
+import { apiAssetUrl, idFromUri, imageAssetUrl } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { formatDateLong } from '../../../i18n/dateFormat';
 import { useSessionStore } from '../../../session/sessionStore';
@@ -69,13 +70,11 @@ function picturesToGalleryMedia(pictures: PictureDto[]): GalleryMediaItem[] {
 }
 
 function ReviewCardWithAuthor({ review }: { review: ReviewDto }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const authorQuery = useUserBrief(review.links.author);
-  const forename = authorQuery.data?.forename ?? '';
-  const surname = authorQuery.data?.surname ?? '';
+  const { forename, surname, avatarUrl } = displayedUser(authorQuery.data, t('browse.detail.deletedUser'));
   const imageUrl = review.links.image ? apiAssetUrl(review.links.image) : null;
   const imagePreviewUrl = review.links.image ? imageAssetUrl(review.links.image, 'thumb') : null;
-  const avatarUrl = profilePictureAssetUrl(authorQuery.data?.links);
 
   return (
     <ReviewCard
@@ -211,7 +210,8 @@ export default function CarDetailPage() {
     ownerId != null
       ? publicProfileTo(ownerId, car.links.owner, { carId: String(resolvedId) })
       : null;
-  const ownerProfileImageUrl = profilePictureAssetUrl(ownerQuery.data?.links);
+  const owner = displayedUser(ownerQuery.data, t('browse.detail.deletedUser'));
+  const ownerProfileImageUrl = owner.avatarUrl;
 
   const reviewsToggleView = reviewsIsListView ? 'carousel' : 'list';
   const reviewsToggleHref = detailHref({
@@ -302,7 +302,7 @@ export default function CarDetailPage() {
                   className="fw-semibold text-decoration-underline ryden-text-break"
                   aria-label={t('carDetail.owner.nameAriaLabel')}
                 >
-                  {ownerQuery.data.forename} {ownerQuery.data.surname}
+                  {owner.name}
                 </span>
               </Link>
             </div>

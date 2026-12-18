@@ -74,6 +74,8 @@ export type { SearchWithFiltersProps } from './search/SearchWithFilters';
 // Profile
 export { default as Avatar } from './profile/Avatar';
 export type { AvatarProps } from './profile/Avatar';
+export { displayedUser } from './profile/displayedUser';
+export type { DisplayedUser, DisplayableUser } from './profile/displayedUser';
 
 // Media
 export { default as AuthenticatedImg } from './media/AuthenticatedImg';

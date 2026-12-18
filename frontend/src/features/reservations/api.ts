@@ -148,9 +148,12 @@ export function getCar(carUri: string): Promise<ApiResponse<CarDetailView>> {
 export interface CounterpartyView {
   forename: string;
   surname: string;
+  /** Null when the counterparty was deleted. */
   email?: string | null;
   phoneNumber?: string | null;
   cbu?: string | null;
+  /** The counterparty deleted its account: no contact details, placeholder names. */
+  deleted: boolean;
   links: Record<string, string>;
 }
 

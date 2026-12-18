@@ -39,6 +39,8 @@ export interface UserDto {
   memberSince?: string;
   latestLocale?: string | null;
   emailVerified: boolean;
+  /** The account was deleted: names are placeholders (show a translated label), no photo. */
+  deleted: boolean;
   /** Present only on {@code user.private.v1}. */
   licenseValidated?: boolean;
   identityValidated?: boolean;
