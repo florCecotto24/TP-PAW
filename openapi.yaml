@@ -894,7 +894,14 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: No cumple prerequisitos (identidad/cbu) o plate duplicada.
+          description: No cumple prerequisitos (identidad/cbu).
+        "409":
+          description: >-
+            El dueño ya tiene un auto con esa patente, o un pedido simultáneo creó primero la misma
+            marca o modelo nuevo (al reintentar se reutiliza).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /cars/{id}:
     parameters:
