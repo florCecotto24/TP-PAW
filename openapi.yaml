@@ -2704,6 +2704,11 @@ components:
       properties:
         senderForename: { type: string }
         senderSurname: { type: string }
+        senderDeleted:
+          type: boolean
+          description: >
+            True si quien mandó el mensaje borró su cuenta: senderForename y senderSurname son
+            valores de reemplazo y el cliente muestra un texto traducido.
         body: { type: string }
         createdAt: { type: string, format: date-time }
         seen: { type: boolean }

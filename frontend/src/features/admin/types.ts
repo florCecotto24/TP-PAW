@@ -88,6 +88,8 @@ export interface ReservationDto {
 export interface MessageDto {
   senderForename?: string;
   senderSurname?: string;
+  /** The sender deleted their account: the names are placeholders (show a translated label). */
+  senderDeleted?: boolean;
   body: string;
   createdAt?: string;
   seen?: boolean;

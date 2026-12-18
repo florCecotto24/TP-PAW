@@ -732,6 +732,7 @@ class OpenApiContractTest {
         final MessageDto dto = new MessageDto();
         dto.setSenderForename("Alice");
         dto.setSenderSurname("Smith");
+        dto.setSenderDeleted(false);
         dto.setBody("hello");
         dto.setCreatedAt("2026-06-02T15:30:00+00:00");
         dto.setSeen(false);

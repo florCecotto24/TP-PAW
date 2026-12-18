@@ -16,6 +16,7 @@ public final class MessageDto {
 
     private String senderForename;
     private String senderSurname;
+    private boolean senderDeleted;
     private String body;
     private String createdAt;
     private boolean seen;
@@ -30,6 +31,7 @@ public final class MessageDto {
         final MessageDto out = new MessageDto();
         out.senderForename = dto.getSenderForename();
         out.senderSurname = dto.getSenderSurname();
+        out.senderDeleted = dto.isSenderDeleted();
         out.body = dto.getBody();
         out.createdAt = dto.getCreatedAt() == null ? null : ISO_OFFSET.format(dto.getCreatedAt());
         out.seen = dto.isSeen();
@@ -63,6 +65,15 @@ public final class MessageDto {
 
     public void setSenderSurname(final String senderSurname) {
         this.senderSurname = senderSurname;
+    }
+
+    /** Whether the sender deleted their account: the names are placeholders the client replaces. */
+    public boolean isSenderDeleted() {
+        return senderDeleted;
+    }
+
+    public void setSenderDeleted(final boolean senderDeleted) {
+        this.senderDeleted = senderDeleted;
     }
 
     public String getBody() {
