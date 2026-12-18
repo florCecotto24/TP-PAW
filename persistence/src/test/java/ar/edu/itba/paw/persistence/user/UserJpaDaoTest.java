@@ -111,4 +111,14 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertThrows(DataIntegrityViolationException.class,
                 () -> dao.createUser("race@test.com", "Second", "Request", "hash"));
     }
+
+    @Test
+    void testTheDatabaseRejectsAnEmailWithUpperCaseLetters() {
+        // 1. Arrange — a write that skips EmailNormalizer (raw SQL, as a script or migration would do).
+        final String sql = "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)";
+
+        // 2. Act / 3. Assert — the CHECK keeps 'Mixed@Test.com' from coexisting with 'mixed@test.com'.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> jdbcTemplate.update(sql, "Mixed@Test.com", "Mixed", "Case"));
+    }
 }
