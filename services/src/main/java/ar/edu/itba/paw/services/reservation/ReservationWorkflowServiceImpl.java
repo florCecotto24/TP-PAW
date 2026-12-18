@@ -248,6 +248,14 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (lockedCar.getStatus() != Car.Status.ACTIVE) {
             throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
+        // Blocking a user does not touch the car row, so the lock above does not cover it: read both flags
+        // again from the database (the owner and rider entities were loaded before the lock).
+        if (userService.isBlocked(lockedCar.getOwnerId())) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
+        }
+        if (userService.isBlocked(riderId)) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+        }
         if (reservationService.hasActiveOverlapByCar(carId, startDate, endDate)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP);
         }

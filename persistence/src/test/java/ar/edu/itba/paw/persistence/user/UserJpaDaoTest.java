@@ -135,4 +135,29 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert — the locking read sees the current row, not the stale cached value.
         Assertions.assertEquals("After", locked.getForename());
     }
+
+    @Test
+    void testIsBlockedReadsABlockMadeAfterTheUserWasLoaded() {
+        // 1. Arrange — the user is in the persistence context; an admin blocks them in another request
+        final User created = dao.createUser("blocked-later@test.com", "Later", "Blocked", "hash");
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE WHERE id = ?", created.getId());
+
+        // 2. Act
+        final boolean blocked = dao.isBlocked(created.getId());
+
+        // 3. Assert — the in-memory copy still says false; the database says true
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testIsBlockedIsFalseForAMissingUser() {
+        // 1. Arrange
+        final long missingId = 987_654L;
+
+        // 2. Act
+        final boolean blocked = dao.isBlocked(missingId);
+
+        // 3. Assert
+        Assertions.assertFalse(blocked);
+    }
 }

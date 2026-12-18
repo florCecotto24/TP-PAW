@@ -576,4 +576,60 @@ class ReservationWorkflowServiceImplTest {
         // 3. Assert
         Assertions.assertEquals(Reservation.Status.CANCELLED_BY_RIDER, result.getStatus());
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Blocked users re-checked under the booking lock (F-05): blocking a user does not touch the
+    // car row, so the flags read before the lock may be stale.
+    // ---------------------------------------------------------------------------------------
+
+    /** Stubs a valid submission up to the booking lock: owner and rider look unblocked when loaded. */
+    private void stubSubmissionUpToTheBookingLock(final long carId, final long ownerId, final long riderId) {
+        final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
+        final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
+        final Car car = Car.builder()
+                .id(carId).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .build();
+        Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
+        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
+                Mockito.eq(carId), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
+        Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
+        Mockito.when(userService.getUserCbu(ownerId)).thenReturn("12345678901234567890123");
+        Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
+    }
+
+    @Test
+    void testSubmitRiderReservationByCarThrowsWhenTheOwnerWasBlockedBeforeTheLock() {
+        // 1. Arrange — an admin blocked the owner after this request loaded the car
+        stubSubmissionUpToTheBookingLock(1L, 10L, 20L);
+        Mockito.when(userService.isBlocked(10L)).thenReturn(true);
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_BLOCKED, thrown.getMessageCode());
+    }
+
+    @Test
+    void testSubmitRiderReservationByCarThrowsWhenTheRiderWasBlockedBeforeTheLock() {
+        // 1. Arrange — an admin blocked the rider after this request loaded them
+        stubSubmissionUpToTheBookingLock(1L, 10L, 20L);
+        Mockito.when(userService.isBlocked(10L)).thenReturn(false);
+        Mockito.when(userService.isBlocked(20L)).thenReturn(true);
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_BLOCKED, thrown.getMessageCode());
+    }
 }

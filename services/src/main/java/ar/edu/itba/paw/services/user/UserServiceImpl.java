@@ -160,6 +160,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isBlocked(final long id) {
+        return userDao.isBlocked(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<User> getUsersByIds(final Collection<Long> ids) {
         return userDao.getUsersByIds(ids);
     }

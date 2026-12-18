@@ -76,6 +76,17 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
+    public boolean isBlocked(final long id) {
+        // Scalar projection: Hibernate runs the SELECT instead of answering from the persistence context.
+        return em.createQuery("SELECT u.blocked FROM User u WHERE u.id = :id", Boolean.class)
+                .setParameter("id", id)
+                .getResultList()
+                .stream()
+                .findFirst()
+                .orElse(false);
+    }
+
+    @Override
     public List<User> getUsersByIds(final Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();

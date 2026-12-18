@@ -42,6 +42,12 @@ public interface UserDao {
      */
     Optional<User> getUserByIdForUpdate(long id);
 
+    /**
+     * The user's current {@code blocked} flag, read from the database (a scalar query, so never the copy held
+     * by the persistence context). {@code false} when the user does not exist.
+     */
+    boolean isBlocked(long id);
+
     /** Batch lookup for mail/scheduler jobs: one {@code WHERE id IN} query for every requested id. */
     List<User> getUsersByIds(Collection<Long> ids);
 
