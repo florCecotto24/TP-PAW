@@ -5,6 +5,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +26,9 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Autowired
     private ReservationAvailabilityDao dao;
+
+    @PersistenceContext
+    private EntityManager em;
 
     private long carId;
     private long riderId;
@@ -179,6 +186,88 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertTrue(winner.isEmpty());
     }
 
+
+    // --- Writes (F-39): asserted with JdbcTemplate after em.flush(), never through the same DAO.
+
+    private int coverageRows(final long reservationId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reservations_availabilities WHERE reservation_id = ?",
+                Integer.class, reservationId);
+    }
+
+    @Test
+    void testInsertCoveringAvailabilitiesStoresOneRowPerAvailability() {
+        // 1. Arrange — the plan repeats an availability (several days covered by the same row)
+        final long reservationId = insertReservation("2026-06-08T10:00", "2026-06-13T18:00");
+
+        // 2. Act
+        dao.insertCoveringAvailabilities(reservationId, List.of(availabilityId100, availabilityId200, availabilityId100));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(2, coverageRows(reservationId));
+    }
+
+    @Test
+    void testInsertCoveringAvailabilitiesWithNoIdsStoresNothing() {
+        // 1. Arrange
+        final long reservationId = insertReservation("2026-06-08T10:00", "2026-06-09T18:00");
+
+        // 2. Act
+        dao.insertCoveringAvailabilities(reservationId, List.of());
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(0, coverageRows(reservationId));
+    }
+
+    @Test
+    void testDeleteCoveringAvailabilitiesRemovesTheReservationRows() {
+        // 1. Arrange
+        final long reservationId = insertReservation("2026-06-08T10:00", "2026-06-13T18:00");
+        insertCoverages(reservationId, availabilityId100, availabilityId200);
+
+        // 2. Act
+        dao.deleteCoveringAvailabilities(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(0, coverageRows(reservationId));
+    }
+
+    @Test
+    void testDeleteCoveringAvailabilitiesKeepsOtherReservationsRows() {
+        // 1. Arrange
+        final long edited = insertReservation("2026-06-08T10:00", "2026-06-09T18:00");
+        final long other = insertReservation("2026-06-15T10:00", "2026-06-16T18:00");
+        insertCoverages(edited, availabilityId100);
+        insertCoverages(other, availabilityId200);
+
+        // 2. Act
+        dao.deleteCoveringAvailabilities(edited);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(1, coverageRows(other));
+    }
+
+    @Test
+    void testReplacingTheCoverageWithTheSameAvailabilityInOneTransactionKeepsIt() {
+        // 1. Arrange — the edit flow: the reservation's coverage was written (and read) earlier in the
+        //              transaction, then the rider moves the period within the same availability
+        final long reservationId = insertReservation("2026-06-08T10:00", "2026-06-09T18:00");
+        dao.insertCoveringAvailabilities(reservationId, List.of(availabilityId100));
+        em.flush();
+        dao.sumReservationTotal(reservationId);
+
+        // 2. Act
+        dao.deleteCoveringAvailabilities(reservationId);
+        dao.insertCoveringAvailabilities(reservationId, List.of(availabilityId100));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(1, coverageRows(reservationId));
+    }
 
     private long insertReservation(final String startUtc, final String endUtc) {
         final OffsetDateTime created = OffsetDateTime.now(ZoneOffset.UTC);

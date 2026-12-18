@@ -50,15 +50,17 @@ public class ReservationAvailabilityJpaDao implements ReservationAvailabilityDao
     @Override
     @Transactional
     public void deleteCoveringAvailabilities(final long reservationId) {
-        // The bridge table is owned by ReservationAvailabilityCoverage exclusively (no FK fan-out into
-        // other domain rows), so a single JPQL DELETE is the natural way to clear it for a reservation.
-        // The "dirty-checking preferred" rule (AGENTS.md) targets entity tables with rich navigation;
-        // for a join-only bridge with no associations to flush we prefer the bulk DELETE.
+        // em.remove, not a bulk JPQL DELETE: a bulk DELETE leaves the rows' entities in the persistence
+        // context, so re-inserting the same (reservation, availability) pair right after (editing a period
+        // within the same availability) failed with "a different object with the same identifier".
+        // The flush runs the DELETEs now, so the caller can insert the new coverage in the same transaction.
         em.createQuery(
-                        "DELETE FROM ReservationAvailabilityCoverage ra "
-                                + "WHERE ra.reservation.id = :reservationId")
+                        "FROM ReservationAvailabilityCoverage ra WHERE ra.reservation.id = :reservationId",
+                        ReservationAvailabilityCoverage.class)
                 .setParameter("reservationId", reservationId)
-                .executeUpdate();
+                .getResultList()
+                .forEach(em::remove);
+        em.flush();
     }
 
     @Override
