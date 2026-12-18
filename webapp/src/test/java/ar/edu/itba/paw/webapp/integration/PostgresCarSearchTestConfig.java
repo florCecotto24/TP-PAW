@@ -21,9 +21,10 @@ import org.testcontainers.utility.DockerImageName;
 import ar.edu.itba.paw.webapp.config.RydenDataSourceFactory;
 
 /**
- * Persistence config for {@link CarFlexibleSearchPostgresIT}. Schema from the same baseline + Flyway
- * path production uses ({@link RydenDataSourceFactory}). Container starts lazily only when Docker is
- * available so the explicit IT run can {@code Assumptions.assumeTrue} instead of failing class init.
+ * Persistence config for {@link CarFlexibleSearchPostgresIT} and {@link PasswordResetCodeUniquePostgresIT}.
+ * Schema from the same baseline + Flyway path production uses ({@link RydenDataSourceFactory}). Container
+ * starts lazily only when Docker is available so the explicit IT run can {@code Assumptions.assumeTrue}
+ * instead of failing class init.
  */
 @Configuration
 @ComponentScan(basePackages = "ar.edu.itba.paw.persistence")

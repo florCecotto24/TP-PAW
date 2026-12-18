@@ -16,7 +16,10 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.DockerClientFactory;
 
-/** Named {@code *IT} so Surefire skips it: run with {@code mvn test -pl webapp -am -Dtest=PasswordResetCodeUniquePostgresIT}. */
+/**
+ * Named {@code *IT} so Surefire skips it. Run it with:
+ * <pre>mvn test -pl webapp -am -Dtest=PasswordResetCodeUniquePostgresIT -Dsurefire.failIfNoSpecifiedTests=false</pre>
+ */
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PostgresCarSearchTestConfig.class)
 @Transactional

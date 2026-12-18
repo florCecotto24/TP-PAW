@@ -83,6 +83,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         final String existingDigest = OtpCodeDigest.sha256Hex("111111");
         dao.seedCode(USER_ID, existingDigest, Instant.now().plus(Duration.ofMinutes(5)));
 
@@ -100,6 +101,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(new Locale("es"));
 
         // 2.Act
@@ -117,6 +119,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, "EXPIRED-SENTINEL", Instant.now().minusSeconds(60));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(Mockito.eq(USER_ID), Mockito.any(Locale.class)))
                 .thenAnswer(invocation -> invocation.getArgument(1));
@@ -128,6 +131,23 @@ class PasswordResetServiceImplTest {
         Assertions.assertTrue(result);
         Assertions.assertTrue(dao.storedCodeFor(USER_ID).orElseThrow().matches("[0-9a-f]{64}"),
                 "the expired row must be replaced by a fresh digest");
+    }
+
+    @Test
+    void testInitiatePasswordResetStoresNoCodeWhenTheAccountWasDeletedWhileWaiting() {
+        // 1.Arrange
+        final User found = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(found));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
+
+        // 2.Act
+        final boolean result = service.initiatePasswordReset(EMAIL, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertFalse(result);
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty());
     }
 
     @Test
@@ -215,6 +235,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, OtpCodeDigest.sha256Hex("123456"), Instant.now().plus(Duration.ofMinutes(5)));
 
         // 2.Act
@@ -233,6 +254,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, OtpCodeDigest.sha256Hex("123456"), Instant.now().plus(Duration.ofMinutes(5)));
         Mockito.when(passwordEncoder.encode("newPass12")).thenReturn("hashed");
 
@@ -245,10 +267,31 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
+    void testCompletePasswordResetKeepsTheCodeWhenTheAccountWasDeletedWhileWaiting() {
+        // 1.Arrange
+        final User found = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(found));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
+        final String digest = OtpCodeDigest.sha256Hex("123456");
+        dao.seedCode(USER_ID, digest, Instant.now().plus(Duration.ofMinutes(5)));
+
+        // 2.Act
+        final UserNotFoundException ex = Assertions.assertThrows(UserNotFoundException.class,
+                () -> service.completePasswordReset(EMAIL, "123456", "newPass12", "newPass12"));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.USER_ACCOUNT_NOT_FOUND, ex.getMessageCode());
+        Assertions.assertEquals(Optional.of(digest), dao.storedCodeFor(USER_ID),
+                "the account must be checked under the lock, before the code is consumed");
+    }
+
+    @Test
     void testRequestPasswordResetStoresACodeForTheUser() {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
 
         // 2.Act
@@ -262,7 +305,7 @@ class PasswordResetServiceImplTest {
     void testRequestPasswordResetKeepsAnActiveCode() {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         final String existingDigest = OtpCodeDigest.sha256Hex("111111");
         dao.seedCode(USER_ID, existingDigest, Instant.now().plus(Duration.ofMinutes(5)));
 
@@ -276,7 +319,7 @@ class PasswordResetServiceImplTest {
     @Test
     void testRequestPasswordResetThrowsWhenUserMissing() {
         // 1.Arrange
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.empty());
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -288,7 +331,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -300,7 +343,7 @@ class PasswordResetServiceImplTest {
         // 1.Arrange
         final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
 
         // 2.Act
         Assertions.assertThrows(

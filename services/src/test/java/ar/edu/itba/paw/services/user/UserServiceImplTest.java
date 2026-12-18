@@ -580,6 +580,7 @@ public class UserServiceImplTest {
                 .passwordHash("ENC")
                 .build();
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("wrong-pass", "ENC")).thenReturn(false);
         passwordResetCodes.seedCode(1L, "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
@@ -604,6 +605,7 @@ public class UserServiceImplTest {
                 .passwordHash("ENC")
                 .build();
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
         Mockito.when(passwordEncoder.encode("brand-new-pass")).thenReturn("NEW-ENC");

@@ -380,7 +380,7 @@ public class UserServiceImpl implements UserService {
             final String currentPassword,
             final String newPassword,
             final String newPasswordConfirm) {
-        final User basic = userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        final User basic = userDao.getUserByIdForUpdate(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final User withHash = userDao.findByEmailForAuthentication(basic.getEmail())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final String hash = withHash.getPasswordHash().filter(h -> !h.isBlank())

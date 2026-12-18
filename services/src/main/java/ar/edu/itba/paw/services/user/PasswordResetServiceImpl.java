@@ -68,7 +68,9 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Transactional
     public boolean initiatePasswordReset(final String email, final Locale locale) {
         final String normalized = EmailNormalizer.normalize(email);
-        final Optional<User> userOpt = userService.findByEmail(normalized);
+        final Optional<User> userOpt = userService.findByEmail(normalized)
+                .flatMap(found -> userService.getUserByIdForUpdate(found.getId()))
+                .filter(locked -> !locked.isDeleted());
         if (userOpt.isEmpty()) {
             LOGGER.atDebug().log("Password reset requested for unknown address (no-op).");
             return false;
@@ -79,7 +81,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Override
     @Transactional
     public void requestPasswordReset(final long userId, final Locale locale) {
-        final User user = userService.getUserById(userId)
+        final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (user.isDeleted()) {
             throw new UserDeletedException();
@@ -88,7 +90,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     }
 
     private boolean issueResetCode(final User user, final Locale locale) {
-        userService.getUserByIdForUpdate(user.getId());
         final Instant now = Instant.now();
         if (passwordResetCodeDao.hasActiveCode(user.getId(), now)) {
             LOGGER.atDebug().addArgument(user.getId())
@@ -151,7 +152,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             final String newPasswordConfirm) {
         final String normalized = EmailNormalizer.normalize(email);
         otpAttemptLimiter.assertAllowed(normalized);
-        final User user = userService.findByEmail(normalized)
+        final User found = userService.findByEmail(normalized)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (newPassword == null || newPasswordConfirm == null || !newPassword.equals(newPasswordConfirm)) {
             throw new RegistrationPasswordException(MessageKeys.USER_REGISTRATION_PASSWORD_MISMATCH);
@@ -166,6 +167,9 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG,
                     validationPolicy.getRegistrationPasswordMaxLength());
         }
+        final User user = userService.getUserByIdForUpdate(found.getId())
+                .filter(locked -> !locked.isDeleted())
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final boolean ok = passwordResetCodeDao.deleteIfValid(
                 user.getId(), OtpCodeDigest.sha256Hex(code), Instant.now());
         if (!ok) {
