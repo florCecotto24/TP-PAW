@@ -42,6 +42,14 @@ public interface UserService {
     /** Loads a user row by primary key when present. */
     Optional<User> getUserById(final long id);
 
+    /**
+     * Loads the user and locks its row ({@code SELECT ... FOR UPDATE}) until the transaction ends, re-reading
+     * it from the database: with open-entity-manager-in-view the entity may already be in memory with stale
+     * values. Call it before reading a file id that is about to be replaced, so concurrent replacements run
+     * one after the other and none of them leaves an orphaned file.
+     */
+    Optional<User> getUserByIdForUpdate(long id);
+
     /** Batch lookup for mail/scheduler jobs: one {@code WHERE id IN} query for every requested id. */
     List<User> getUsersByIds(Collection<Long> ids);
 

@@ -25,6 +25,14 @@ public interface CarDao {
     Optional<Car> getCarById(final long id);
 
     /**
+     * Loads the car and locks its row ({@code SELECT ... FOR UPDATE}) until the transaction ends, re-reading
+     * it from the database: with open-entity-manager-in-view the entity may already be in memory with stale
+     * values. Call it before reading a file id that is about to be replaced, so concurrent replacements run
+     * one after the other and none of them leaves an orphaned file.
+     */
+    Optional<Car> getCarByIdForUpdate(long id);
+
+    /**
      * Serializes reservation creates/edits for one car ({@code SELECT FOR UPDATE} on the car row).
      * Call before overlap checks so check-and-insert cannot race across concurrent riders.
      */

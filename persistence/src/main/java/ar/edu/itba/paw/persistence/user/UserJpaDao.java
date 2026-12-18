@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.springframework.stereotype.Repository;
@@ -60,6 +61,16 @@ public class UserJpaDao implements UserDao {
     @Override
     public Optional<User> getUserById(final long id) {
         return Optional.ofNullable(em.find(User.class, id));
+    }
+
+    @Override
+    public Optional<User> getUserByIdForUpdate(final long id) {
+        final User user = em.find(User.class, id);
+        if (user != null) {
+            // refresh, not find(..., lock): find returns the cached instance without re-reading it.
+            em.refresh(user, LockModeType.PESSIMISTIC_WRITE);
+        }
+        return Optional.ofNullable(user);
     }
 
     @Override

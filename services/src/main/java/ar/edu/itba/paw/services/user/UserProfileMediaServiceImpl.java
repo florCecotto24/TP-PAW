@@ -60,7 +60,8 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
             final String originalFilename,
             final String contentType,
             final byte[] data) {
-        final User user = userService.getUserById(userId)
+        // Lock before reading the previous file id: a concurrent replacement waits and sees ours.
+        final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final String safeName = originalFilename != null && !originalFilename.isBlank() ? originalFilename : "profile";
         final String safeType = contentType != null && !contentType.isBlank() ? contentType : "application/octet-stream";
@@ -75,7 +76,8 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
     @Override
     @Transactional
     public void clearProfilePicture(final long userId) {
-        final User user = userService.getUserById(userId)
+        // Lock before reading the previous file id: a concurrent replacement waits and sees ours.
+        final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final Long previousId = user.getProfilePictureId().orElse(null);
         userService.updateProfilePictureFk(userId, null);
@@ -111,7 +113,8 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
         }
         // Non-admin self-upload stays pending review (validated=false). Admins self-validate
         // on upload so they are not blocked waiting for another admin to moderate their KYC.
-        final User user = userService.getUserById(userId)
+        // Lock before reading the previous file id: a concurrent replacement waits and sees ours.
+        final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final boolean autoValidated = user.isAdmin();
         final Long previousFileId = switch (documentType) {
@@ -131,7 +134,8 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
     @Override
     @Transactional
     public void clearProfileDocument(final long userId, final UserDocumentType documentType) {
-        final User user = userService.getUserById(userId)
+        // Lock before reading the previous file id: a concurrent replacement waits and sees ours.
+        final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (documentType == null) {
             throw new InvalidProfileDocumentException(MessageKeys.USER_PROFILE_DOCUMENT_INVALID);

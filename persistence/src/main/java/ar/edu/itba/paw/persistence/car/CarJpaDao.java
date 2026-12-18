@@ -162,6 +162,16 @@ public class CarJpaDao implements CarDao {
     }
 
     @Override
+    public Optional<Car> getCarByIdForUpdate(final long id) {
+        final Car car = em.find(Car.class, id);
+        if (car != null) {
+            // refresh, not find(..., lock): find returns the cached instance without re-reading it.
+            em.refresh(car, LockModeType.PESSIMISTIC_WRITE);
+        }
+        return Optional.ofNullable(car);
+    }
+
+    @Override
     @Transactional
     public void lockForReservationWrite(final long carId) {
         em.find(Car.class, carId, LockModeType.PESSIMISTIC_WRITE);

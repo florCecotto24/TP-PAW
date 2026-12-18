@@ -121,4 +121,18 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertThrows(DataIntegrityViolationException.class,
                 () -> jdbcTemplate.update(sql, "Mixed@Test.com", "Mixed", "Case"));
     }
+
+    @Test
+    void testGetUserByIdForUpdateRereadsAUserAlreadyLoadedInMemory() {
+        // 1. Arrange — the user is cached in the persistence context, then the row changes underneath.
+        final User created = dao.createUser("lock@test.com", "Before", "Lock", "hash");
+        dao.getUserById(created.getId());
+        jdbcTemplate.update("UPDATE users SET forename = ? WHERE id = ?", "After", created.getId());
+
+        // 2. Act
+        final User locked = dao.getUserByIdForUpdate(created.getId()).orElseThrow();
+
+        // 3. Assert — the locking read sees the current row, not the stale cached value.
+        Assertions.assertEquals("After", locked.getForename());
+    }
 }
