@@ -224,6 +224,8 @@ class PasswordResetServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MessageKeys.USER_PASSWORD_RESET_CODE_INVALID, ex.getMessageCode());
+        Assertions.assertEquals(Optional.of(OtpCodeDigest.sha256Hex("123456")), dao.storedCodeFor(USER_ID),
+                "an invalid code must not delete the user's reset code");
     }
 
     @Test

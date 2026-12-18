@@ -250,7 +250,8 @@ CREATE TABLE IF NOT EXISTS password_reset_codes (
     code VARCHAR(64) NOT NULL,
     expires_at TIMESTAMP NOT NULL,
     created_at TIMESTAMP NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT password_reset_codes_user_id_unique UNIQUE (user_id)
 );
 
 CREATE TABLE IF NOT EXISTS fav_cars (

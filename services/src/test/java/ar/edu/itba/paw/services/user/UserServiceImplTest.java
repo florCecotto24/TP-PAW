@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -32,9 +34,11 @@ import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.user.UserDao;
 import ar.edu.itba.paw.policy.UserValidationPolicy;
+import ar.edu.itba.paw.policy.VerificationCodePolicy;
 
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.email.EmailService;
+import ar.edu.itba.paw.services.support.InMemoryPasswordResetCodeDao;
 import ar.edu.itba.paw.services.user.AdminService;
 /**
  * Not tested here: {@code markDeleted}. It only hashes a fresh random secret and hands it to
@@ -74,22 +78,37 @@ public class UserServiceImplTest {
     @Mock
     private UserOwnerCbuService userOwnerCbuService;
 
+    private InMemoryPasswordResetCodeDao passwordResetCodes;
+
     private UserServiceImpl userService;
 
     @BeforeEach
     public void setUp() {
+        final UserValidationPolicy validationPolicy =
+                UserValidationPolicy.fromValidatedConfiguration(8, 72, 50, 50, 20, 500, "^[0-9+]+$");
+        passwordResetCodes = new InMemoryPasswordResetCodeDao();
+        final PasswordResetService passwordResetService = new PasswordResetServiceImpl(
+                passwordResetCodes,
+                emailService,
+                passwordEncoder,
+                validationPolicy,
+                VerificationCodePolicy.fromValidatedConfiguration(6, 5),
+                Mockito.mock(UserService.class),
+                userLocaleService,
+                OtpAttemptLimiter.forTests(8, Duration.ofMinutes(15)));
         userService = new UserServiceImpl(
                 userDao,
                 emailService,
                 passwordEncoder,
-                UserValidationPolicy.fromValidatedConfiguration(8, 72, 50, 50, 20, 500, "^[0-9+]+$"),
+                validationPolicy,
                 emailVerificationService,
                 carService,
                 userProfileMediaService,
                 adminService,
                 userReadinessService,
                 userLocaleService,
-                userOwnerCbuService);
+                userOwnerCbuService,
+                passwordResetService);
     }
 
     @Test
@@ -563,12 +582,42 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("wrong-pass", "ENC")).thenReturn(false);
+        passwordResetCodes.seedCode(1L, "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("wrong-pass", "brand-new-pass", "brand-new-pass")
                 .build();
 
         // 2. Execute and 3. Assert
         Assertions.assertThrows(IncorrectCurrentPasswordException.class, () -> userService.patchUser(1L, patch, 1L));
+        Assertions.assertEquals(Optional.of("RESET-DIGEST"), passwordResetCodes.storedCodeFor(1L),
+                "a rejected password change must keep the user's reset code");
+    }
+
+    @Test
+    public void testPatchUserPasswordChangeDiscardsTheUsersResetCodes() {
+        // 1. Arrange
+        final User user = User.builder()
+                .id(1L)
+                .email("a@test.com")
+                .forename("A")
+                .surname("A")
+                .passwordHash("ENC")
+                .build();
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
+        Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
+        Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
+        Mockito.when(passwordEncoder.encode("brand-new-pass")).thenReturn("NEW-ENC");
+        passwordResetCodes.seedCode(1L, "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
+        final UserPatchCommand patch = UserPatchCommand.builder()
+                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
+                .build();
+
+        // 2. Execute
+        userService.patchUser(1L, patch, 1L);
+
+        // 3. Assert
+        Assertions.assertTrue(passwordResetCodes.storedCodeFor(1L).isEmpty(),
+                "a reset code requested before the change must not outlive the new password");
     }
 
     @Test

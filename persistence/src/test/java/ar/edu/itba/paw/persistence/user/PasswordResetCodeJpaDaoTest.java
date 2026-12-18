@@ -5,6 +5,7 @@ import java.time.temporal.ChronoUnit;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,6 +108,19 @@ class PasswordResetCodeJpaDaoTest extends DaoIntegrationTestSupport {
                 Long.class,
                 userId);
         Assertions.assertEquals(0L, count);
+    }
+
+    @Test
+    void testInsertRejectsASecondCodeForTheSameUser() {
+        // 1.Arrange
+        final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        insertCode("111111", now.plus(1, ChronoUnit.HOURS), now);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(PersistenceException.class, () -> {
+            dao.insert(userId, "222222", now.plus(1, ChronoUnit.HOURS), now);
+            em.flush();
+        });
     }
 
     private void insertCode(final String code, final Instant expiresAt, final Instant createdAt) {

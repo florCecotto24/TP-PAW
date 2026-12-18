@@ -88,6 +88,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     }
 
     private boolean issueResetCode(final User user, final Locale locale) {
+        userService.getUserByIdForUpdate(user.getId());
         final Instant now = Instant.now();
         if (passwordResetCodeDao.hasActiveCode(user.getId(), now)) {
             LOGGER.atDebug().addArgument(user.getId())
@@ -171,6 +172,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             otpAttemptLimiter.recordFailure(normalized);
             throw new PasswordResetCodeInvalidException(MessageKeys.USER_PASSWORD_RESET_CODE_INVALID);
         }
+        passwordResetCodeDao.deleteForUser(user.getId());
         otpAttemptLimiter.clear(normalized);
         userService.replacePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset completed for user id={}");

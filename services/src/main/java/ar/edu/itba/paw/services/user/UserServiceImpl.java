@@ -59,7 +59,7 @@ import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.email.EmailService;
 /**
  * User rows via {@link UserDao}; blobs, mail, verification, and listing side effects use peer services.
- * {@code @Lazy} breaks cycles with {@link EmailVerificationService} and {@link CarService}.
+ * {@code @Lazy} breaks cycles with {@link EmailVerificationService}, {@link CarService} and {@link PasswordResetService}.
  */
 @Service
 public class UserServiceImpl implements UserService {
@@ -83,6 +83,7 @@ public class UserServiceImpl implements UserService {
     private final UserReadinessService userReadinessService;
     private final UserLocaleService userLocaleService;
     private final UserOwnerCbuService userOwnerCbuService;
+    private final PasswordResetService passwordResetService;
 
     @Autowired
     public UserServiceImpl(
@@ -96,7 +97,8 @@ public class UserServiceImpl implements UserService {
             @Lazy final AdminService adminService,
             final UserReadinessService userReadinessService,
             @Lazy final UserLocaleService userLocaleService,
-            @Lazy final UserOwnerCbuService userOwnerCbuService) {
+            @Lazy final UserOwnerCbuService userOwnerCbuService,
+            @Lazy final PasswordResetService passwordResetService) {
         this.userDao = userDao;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
@@ -108,6 +110,7 @@ public class UserServiceImpl implements UserService {
         this.userReadinessService = userReadinessService;
         this.userLocaleService = userLocaleService;
         this.userOwnerCbuService = userOwnerCbuService;
+        this.passwordResetService = passwordResetService;
     }
 
     @Override
@@ -387,6 +390,7 @@ public class UserServiceImpl implements UserService {
         }
         assertNewPasswordPair(newPassword, newPasswordConfirm);
         userDao.updatePasswordHash(userId, passwordEncoder.encode(newPassword));
+        passwordResetService.discardCodesOf(userId);
     }
 
     @Override
