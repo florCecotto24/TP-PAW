@@ -3,16 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { hrefToRelativeApiPath } from '../../api/uri';
-import { sessionClient, useSessionStore } from '../../session/sessionStore';
+import { useSessionStore } from '../../session/sessionStore';
 import { apiErrorMessage } from './errorMessage';
 import { paths } from '../../routes/paths';
+import { findUserUriByEmail, requestVerificationCode } from './accountCodes';
 
-/**
- * Accept only same-origin API credentials URNs (`/users/{id}/credentials`) before POSTing.
- * Prefer the hypermedia {@code links.credentials} from registration; reject open redirects.
- */
-function isTrustedCredentialsUri(credentialsUri: string): boolean {
-  const trimmed = credentialsUri.trim();
+/** Accepts only a same-origin user URN (`/users/{id}`) from the query string before PATCHing it. */
+function isTrustedUserUri(userUri: string): boolean {
+  const trimmed = userUri.trim();
   if (!trimmed) return false;
   if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
     return false;
@@ -27,32 +25,32 @@ function isTrustedCredentialsUri(credentialsUri: string): boolean {
   }
   try {
     const path = hrefToRelativeApiPath(trimmed);
-    return /^\/users\/\d+\/credentials$/.test(path);
+    return /^\/users\/\d+$/.test(path);
   } catch {
     return false;
   }
 }
 
-// /verificar-email — tras POST /users el servidor envía un OTP por mail.
-// Verificar = Basic auth email:otp (el OTP actúa como password); el backend
-// consume el código, marca emailVerified y devuelve JWT en headers.
-// Reenviar OTP: POST links.credentials del user (descubierto en el 201 de registro).
+// /verify-email: POST /users mails a code. Verifying is Basic email:code (the code acts as the
+// password; the backend consumes it and marks the email verified). Resending is
+// PATCH {"emailVerified": false} on the user: links.self of the registration 201, or GET /users?email=.
 export default function VerifyEmailPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const login = useSessionStore((s) => s.login);
   const [params] = useSearchParams();
 
-  const rawCredentialsUri = params.get('credentialsUri');
-  const credentialsPath = useMemo(() => {
-    if (!rawCredentialsUri || !isTrustedCredentialsUri(rawCredentialsUri)) return null;
+  const rawUserUri = params.get('userUri');
+  const registeredUserPath = useMemo(() => {
+    if (!rawUserUri || !isTrustedUserUri(rawUserUri)) return null;
     try {
-      return hrefToRelativeApiPath(rawCredentialsUri);
+      return hrefToRelativeApiPath(rawUserUri);
     } catch {
       return null;
     }
-  }, [rawCredentialsUri]);
-  const email = params.get('email') ?? '';
+  }, [rawUserUri]);
+  const emailFromLink = params.get('email') ?? '';
+  const [email, setEmail] = useState(emailFromLink);
 
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -85,14 +83,24 @@ export default function VerifyEmailPage() {
     setError(null);
     setInfo(null);
 
-    if (!credentialsPath) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
       setError(t('auth.verify.missingUser'));
       return;
     }
 
     setResending(true);
     try {
-      await sessionClient.post(credentialsPath, undefined, { anonymous: true });
+      // The registration URN belongs to the email it came with; another email is looked up.
+      const userUri =
+        registeredUserPath && trimmedEmail === emailFromLink.trim()
+          ? registeredUserPath
+          : await findUserUriByEmail(trimmedEmail);
+      if (!userUri) {
+        setError(t('auth.verify.unknownEmail'));
+        return;
+      }
+      await requestVerificationCode(userUri);
       setInfo(t('auth.verify.resent'));
     } catch (err) {
       setError(apiErrorMessage(t, err));
@@ -109,7 +117,7 @@ export default function VerifyEmailPage() {
             <h1 className="h4 mb-3">{t('auth.verify.title')}</h1>
             <p className="text-muted small mb-4">{t('auth.verify.intro')}</p>
 
-            {email && <p>{t('auth.verify.sentTo', { email })}</p>}
+            {emailFromLink && <p>{t('auth.verify.sentTo', { email: emailFromLink })}</p>}
 
             {error && (
               <Alert variant="danger" role="alert">
@@ -123,6 +131,18 @@ export default function VerifyEmailPage() {
             )}
 
             <Form onSubmit={onSubmit} className="needs-validation">
+              {!emailFromLink && (
+                <Form.Group className="mb-3" controlId="email">
+                  <Form.Label>{t('auth.verify.email')}</Form.Label>
+                  <Form.Control
+                    type="email"
+                    value={email}
+                    autoComplete="email"
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </Form.Group>
+              )}
               <Form.Group className="mb-3" controlId="code">
                 <Form.Label>{t('auth.verify.code')}</Form.Label>
                 <Form.Control
@@ -150,7 +170,7 @@ export default function VerifyEmailPage() {
               variant="outline-secondary"
               className="w-100 mb-3"
               onClick={onResend}
-              disabled={resending || !credentialsPath}
+              disabled={resending || !email.trim()}
             >
               {resending ? t('auth.verify.resending') : t('auth.verify.resend')}
             </Button>

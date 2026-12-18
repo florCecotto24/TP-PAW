@@ -20,12 +20,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.services.reservation.ReservationPricingService.ReservationPlan;
 import ar.edu.itba.paw.util.ReservationMailComposer;
 
@@ -89,7 +91,7 @@ class ReservationWorkflowServiceImplTest {
         final long ownerId = 10L;
         final User blockedOwner = User.builder()
                 .id(ownerId).email("o@test.com").forename("Owner").surname("Test")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         final Car car = Car.builder()
                 .id(carId)
@@ -116,7 +118,7 @@ class ReservationWorkflowServiceImplTest {
         final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
         final User blockedRider = User.builder()
                 .id(riderId).email("rider@test.com").forename("Rider").surname("Test")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         final Car car = Car.builder()
                 .id(carId)
@@ -138,6 +140,34 @@ class ReservationWorkflowServiceImplTest {
 
         // 3. Assert — blocked riders cannot create new reservations (in-progress ones stay).
         Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_BLOCKED, thrown.getMessageCode());
+    }
+
+    @Test
+    void testSubmitRiderReservationByCarThrowsWhenRiderIsDeleted() {
+        // 1. Arrange — a request authenticated just before the rider's account deletion committed.
+        final long carId = 1L;
+        final long riderId = 20L;
+        final long ownerId = 10L;
+        final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
+        final User deletedRider = User.identities(riderId, "rider@test.com", "Rider", "Test");
+        deletedRider.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        final Car car = Car.builder()
+                .id(carId)
+                .owner(owner)
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .status(Car.Status.ACTIVE)
+                .build();
+        Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(deletedRider));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(
+                UserDeletedException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
     }
 
     @Test

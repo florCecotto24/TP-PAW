@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.services.user.UserService;
 
 /**
@@ -46,7 +47,8 @@ public class ReservationSweepRowProcessor {
     }
 
     /**
-     * Blocks the owner in its own transaction iff they exist and are not already blocked.
+     * Blocks the owner for {@link UserBlockReason#REFUND_OVERDUE} in its own transaction iff they exist and
+     * are not already blocked (an existing block, admin or not, keeps its reason).
      *
      * @return the owner if this call actually blocked them (so the caller can email them), else empty.
      */
@@ -56,7 +58,7 @@ public class ReservationSweepRowProcessor {
         if (ownerOpt.isEmpty() || ownerOpt.get().isBlocked()) {
             return Optional.empty();
         }
-        userService.blockUser(ownerId);
+        userService.blockUser(ownerId, UserBlockReason.REFUND_OVERDUE);
         return ownerOpt;
     }
 }

@@ -26,6 +26,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
+import ar.edu.itba.paw.models.dto.reservation.ReservationMessageProjection;
 import ar.edu.itba.paw.persistence.reservation.ReservationMessageDao;
 import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
@@ -209,6 +210,23 @@ class ReservationMessageServiceImplTest {
         Assertions.assertEquals(2, lastPage.getCurrentPage());
         Assertions.assertTrue(lastPage.isHasPrevious());
         Assertions.assertFalse(lastPage.isHasNext());
+    }
+
+    @Test
+    void testGetAdminChatMessagesMarksMessageOfDeletedSender() {
+        // 1.Arrange
+        final ReservationMessageProjection fromDeletedRider = new ReservationMessageProjection(
+                1L, RESERVATION_ID, RIDER_ID, User.DELETED_FORENAME, User.DELETED_SURNAME, true,
+                "Hello", OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), false,
+                null, null, null, null);
+        Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 0, 50))
+                .thenReturn(List.of(fromDeletedRider));
+
+        // 2.Act
+        final List<ReservationMessageDto> messages = service.getAdminChatMessages(RESERVATION_ID, 0, 50);
+
+        // 3.Assert
+        Assertions.assertTrue(messages.get(0).isSenderDeleted());
     }
 
     @Test

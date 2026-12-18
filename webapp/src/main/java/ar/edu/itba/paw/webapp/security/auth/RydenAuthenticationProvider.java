@@ -35,7 +35,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  * <ul>
  *   <li>Verified account: {@code Basic email:password} (BCrypt).</li>
  *   <li>Email confirmation (OTP): {@code Basic email:otp} — consumes the verification code and marks the email verified.</li>
- *   <li>Password reset (OTP): {@code Basic email:otp} — grants {@link RydenAuthorities#PASSWORD_RESET_OTP}; the code is consumed on {@code PATCH /users/{id}} with the new password.</li>
+ *   <li>Password reset (OTP): {@code Basic email:otp} — a {@link PasswordResetOtpAuthenticationToken} that grants {@link RydenAuthorities#PASSWORD_RESET_OTP}; the code is consumed on {@code PATCH /users/{id}} with the new password.</li>
  * </ul>
  */
 @Component
@@ -101,10 +101,9 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
             if (passwordResetService.matchesResetCode(email, rawSecret)) {
                 // OTP grant must not include ROLE_USER/ADMIN — otherwise the probe issues a
                 // usable business session. Only PATCH password is allowed (see Jwt filter).
-                return buildAuthentication(
-                        user,
-                        rawSecret,
-                        Set.of(new SimpleGrantedAuthority(RydenAuthorities.PASSWORD_RESET_OTP)));
+                return new PasswordResetOtpAuthenticationToken(
+                        buildPrincipal(user, Set.of(new SimpleGrantedAuthority(RydenAuthorities.PASSWORD_RESET_OTP))),
+                        rawSecret);
             }
         } catch (final OtpAttemptsExceededException ex) {
             throw new OtpRateLimitedAuthenticationException(ex);
@@ -133,17 +132,20 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
             final User user,
             final String rawSecret,
             final Set<GrantedAuthority> authorities) {
-        final String hash = user.getPasswordHash().orElse("");
-        final RydenUserDetails principal = new RydenUserDetails(
+        final RydenUserDetails principal = buildPrincipal(user, authorities);
+        return new UsernamePasswordAuthenticationToken(principal, rawSecret, principal.getAuthorities());
+    }
+
+    private static RydenUserDetails buildPrincipal(final User user, final Set<GrantedAuthority> authorities) {
+        return new RydenUserDetails(
                 user.getId(),
                 user.getEmail(),
                 user.getForename(),
                 user.getSurname(),
-                hash,
+                user.getPasswordHash().orElse(""),
                 new ArrayList<>(authorities),
                 user.getRoleAssignedBy().orElse(null),
                 user.getPasswordVersion());
-        return new UsernamePasswordAuthenticationToken(principal, rawSecret, principal.getAuthorities());
     }
 
     @Override

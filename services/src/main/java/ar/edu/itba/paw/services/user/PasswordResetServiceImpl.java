@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
@@ -69,10 +70,24 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         final String normalized = EmailNormalizer.normalize(email);
         final Optional<User> userOpt = userService.findByEmail(normalized);
         if (userOpt.isEmpty()) {
-            LOGGER.atDebug().log("Password reset requested for unknown address; responding uniformly (no-op).");
+            LOGGER.atDebug().log("Password reset requested for unknown address (no-op).");
             return false;
         }
-        final User user = userOpt.get();
+        return issueResetCode(userOpt.get(), locale);
+    }
+
+    @Override
+    @Transactional
+    public void requestPasswordReset(final long userId, final Locale locale) {
+        final User user = userService.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        if (user.isDeleted()) {
+            throw new UserDeletedException();
+        }
+        issueResetCode(user, locale);
+    }
+
+    private boolean issueResetCode(final User user, final Locale locale) {
         final Instant now = Instant.now();
         if (passwordResetCodeDao.hasActiveCode(user.getId(), now)) {
             LOGGER.atDebug().addArgument(user.getId())
@@ -159,5 +174,11 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         otpAttemptLimiter.clear(normalized);
         userService.replacePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset completed for user id={}");
+    }
+
+    @Override
+    @Transactional
+    public void discardCodesOf(final long userId) {
+        passwordResetCodeDao.deleteForUser(userId);
     }
 }

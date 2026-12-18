@@ -87,6 +87,16 @@ export interface ApiResponse<T> {
   notModified?: boolean;
 }
 
+/** Options of {@link HypermediaClient.postWithProgress}. */
+export interface UploadOptions {
+  accept: string;
+  /** A hand-encoded multipart body: the boundary travels in this Content-Type. */
+  contentType: string;
+  timeoutMs: number;
+  /** Upload percentage; `null` once the request has ended. */
+  onProgress?: (percent: number | null) => void;
+}
+
 /** Error de API que conserva status + ErrorDto para mapear a i18n. */
 export class ApiError extends Error {
   readonly status: number;
@@ -190,6 +200,27 @@ export function conditionalGetCacheKey(resolvedUrl: string, accept?: string): st
   return `${accept ?? ''}\u0000${resolvedUrl}`;
 }
 
+/** Parses a response body: JSON when it is JSON, the raw text otherwise, `undefined` when empty. */
+function parseResponseText(text: string): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/** Response headers of an XMLHttpRequest (`getAllResponseHeaders`) as `Headers`. */
+function parseXhrHeaders(raw: string): Headers {
+  const headers = new Headers();
+  for (const line of raw.trim().split(/[\r\n]+/)) {
+    const colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    headers.append(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
+  }
+  return headers;
+}
+
 export class HypermediaClient {
   /** Serializa renovaciones concurrentes cuando el access ya expiró. */
   private refreshInFlight: Promise<void> | null = null;
@@ -203,10 +234,10 @@ export class HypermediaClient {
   }
 
   /**
-   * Shared token refresh used by HypermediaClient and XHR uploads (chat).
+   * Shared token refresh used by fetch requests and {@link postWithProgress}.
    * Concurrent callers await the same in-flight refresh (N-21).
    */
-  public async refreshSessionTokens(): Promise<void> {
+  private async refreshSessionTokens(): Promise<void> {
     const refresh = this.tokens.getRefreshToken();
     if (!refresh) {
       throw new ApiError(401);
@@ -353,14 +384,7 @@ export class HypermediaClient {
   private async toApiResponse<T>(res: Response): Promise<ApiResponse<T>> {
     let data: unknown = undefined;
     if (res.status !== 204 && res.status !== 205 && res.status !== 304) {
-      const text = await res.text();
-      if (text) {
-        try {
-          data = JSON.parse(text);
-        } catch {
-          data = text;
-        }
-      }
+      data = parseResponseText(await res.text());
     }
 
     if (!res.ok) {
@@ -498,6 +522,79 @@ export class HypermediaClient {
     const blob = await res.blob();
     const fileName = parseContentDispositionFileName(res.headers.get('Content-Disposition'));
     return { blob, fileName };
+  }
+
+  /**
+   * POST with upload progress, for chat attachments: fetch reports no upload progress, so this one
+   * request goes through XMLHttpRequest. Same Authorization, Accept-Language, token absorption,
+   * single 401 → refresh retry and conditional-GET invalidation as {@link request}.
+   */
+  async postWithProgress<T = unknown>(
+    path: string,
+    body: Uint8Array,
+    opts: UploadOptions,
+  ): Promise<ApiResponse<T>> {
+    await this.ensureFreshAccessToken();
+    let res = await this.sendXhr(path, body, opts, this.tokens.getAccessToken());
+    if (res.status === 401 && this.tokens.getRefreshToken()) {
+      await this.refreshSessionTokens();
+      res = await this.sendXhr(path, body, opts, this.tokens.getAccessToken());
+    }
+    if (res.status < 200 || res.status >= 300) {
+      throw new ApiError(res.status, (res.data as ErrorDto) ?? undefined);
+    }
+    this.conditionalGetCache.clear();
+    return {
+      data: res.data as T,
+      status: res.status,
+      page: extractPageLinks(res.headers),
+      location: res.headers.get('Location'),
+      headers: res.headers,
+    };
+  }
+
+  private sendXhr(
+    path: string,
+    body: Uint8Array,
+    opts: UploadOptions,
+    access: string | null,
+  ): Promise<{ status: number; data: unknown; headers: Headers }> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', this.buildUrl(path), true);
+      xhr.timeout = opts.timeoutMs;
+      xhr.setRequestHeader('Accept', opts.accept);
+      xhr.setRequestHeader('Content-Type', opts.contentType);
+      const acceptLanguage = acceptLanguageProvider();
+      if (acceptLanguage) xhr.setRequestHeader('Accept-Language', acceptLanguage);
+      if (access) xhr.setRequestHeader('Authorization', `Bearer ${access}`);
+
+      xhr.upload.onprogress = (ev) => {
+        if (opts.onProgress && ev.lengthComputable) {
+          opts.onProgress((ev.loaded / ev.total) * 100);
+        }
+      };
+      xhr.onload = () => {
+        opts.onProgress?.(null);
+        const headers = parseXhrHeaders(xhr.getAllResponseHeaders());
+        this.absorbAuthHeaders(headers);
+        resolve({ status: xhr.status, data: parseResponseText(xhr.responseText), headers });
+      };
+      xhr.onerror = () => {
+        opts.onProgress?.(null);
+        reject(new Error('network'));
+      };
+      xhr.ontimeout = () => {
+        opts.onProgress?.(null);
+        reject(new Error('timeout'));
+      };
+
+      opts.onProgress?.(0);
+      // Copy into a plain ArrayBuffer: under the TS DOM libs, Uint8Array.buffer may be a SharedArrayBuffer.
+      const payload = new ArrayBuffer(body.byteLength);
+      new Uint8Array(payload).set(body);
+      xhr.send(payload);
+    });
   }
 
   // --- Helpers por verbo -----------------------------------------------------

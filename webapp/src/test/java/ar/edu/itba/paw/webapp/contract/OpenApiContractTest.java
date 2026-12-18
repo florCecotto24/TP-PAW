@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +26,7 @@ import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
+import ar.edu.itba.paw.webapp.dto.rest.CounterpartyContactDto;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
 import ar.edu.itba.paw.models.util.media.ChatAttachmentKind;
@@ -33,6 +35,7 @@ import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
+import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
@@ -216,6 +219,56 @@ class OpenApiContractTest {
     }
 
     @Test
+    void testUserPrivateDtoFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "UserPrivateDto");
+
+        // 2.Act
+        final Set<String> dtoProps = beanPropertyNames(UserPrivateDto.class);
+
+        // 3.Assert
+        assertEquals(specProps, dtoProps);
+    }
+
+    @Test
+    void testDeletedCounterpartyContactJsonFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final CounterpartyContactDto dto = sampleDeletedCounterpartyContactDto();
+        final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "CounterpartyContactDto");
+
+        // 2.Act
+        final Set<String> wire = OpenApiContractSupport.jsonFieldNames(
+                objectMapper.writeValueAsString(dto), objectMapper);
+
+        // 3.Assert
+        assertEquals(expected, wire);
+    }
+
+    @Test
+    void testCounterpartyContactEmailIsNullable() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final String email = OpenApiContractSupport.schemaPropertyLine(
+                openapiYaml, "CounterpartyContactDto", "email");
+
+        // 3.Assert
+        assertTrue(email.contains("nullable: true"), email);
+    }
+
+    @Test
+    void testUserDeleteDocumentsDeletionConflict() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "delete");
+
+        // 3.Assert
+        assertTrue(statuses.containsAll(Set.of("204", "409")), statuses::toString);
+    }
+
+    @Test
     void testBookableSegmentDtoFieldsMatchOpenApi() throws Exception {
         // 1.Arrange
         final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "BookableSegmentDto");
@@ -264,39 +317,64 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testCredentialEmissionEndpointsDocumentUniform200() {
+    void testUserPatchDocumentsTheCodeRequestNoContent() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> passwordReset = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/credentials", "post");
-        final Set<String> emailVerification = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/users/{id}/credentials", "post");
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "patch");
 
         // 3.Assert
-        assertEquals(Set.of("200"), passwordReset);
-        assertEquals(Set.of("200"), emailVerification);
+        assertTrue(statuses.contains("204"), () -> "PATCH /users/{id} must document the 204 of a code request");
+    }
+
+    @Test
+    void testCredentialEndpointsAreNotDocumented() {
+        // 1.Arrange — the OTP requests are PATCH /users/{id} bodies, not resources of their own.
+        final java.util.regex.Pattern credentialPath = java.util.regex.Pattern.compile(
+                "^  /(users/\\{id\\}/)?credentials:", java.util.regex.Pattern.MULTILINE);
+
+        // 2.Act
+        final boolean documented = credentialPath.matcher(openapiYaml).find();
+
+        // 3.Assert
+        assertFalse(documented, "POST /credentials and POST /users/{id}/credentials no longer exist");
     }
 
     @Test
     void testAdminUsersCollectionDocumentsUserPrivateMime() {
-        // 1.Arrange — GET /users is the admin roster; the wire format is the private representation.
+        // 1.Arrange — the admin roster of GET /users is the private representation.
+        final String block = usersGetBlock();
+
+        // 2.Act
+        final boolean privateList = block.contains(VndMediaType.USER_PRIVATE_V1_JSON)
+                && block.contains("items: { $ref: \"#/components/schemas/UserPrivateDto\" }");
+
+        // 3.Assert
+        assertTrue(privateList, "GET /users must list UserPrivateDto items as " + VndMediaType.USER_PRIVATE_V1_JSON);
+    }
+
+    @Test
+    void testUsersCollectionDocumentsThePublicEmailLookup() {
+        // 1.Arrange — the public representation only answers ?email=, with at most one user.
+        final String block = usersGetBlock();
+
+        // 2.Act
+        final boolean lookup = block.contains("- name: email")
+                && java.util.regex.Pattern.compile(
+                        "maxItems: 1\\R\\s+items: \\{ \\$ref: \"#/components/schemas/UserDto\" \\}")
+                        .matcher(block).find();
+
+        // 3.Assert
+        assertTrue(lookup, "GET /users must document ?email= with a list of at most one UserDto");
+    }
+
+    private static String usersGetBlock() {
         final java.util.regex.Matcher get = java.util.regex.Pattern.compile(
                 "^  /users:\\R    get:\\R([\\s\\S]*?)^    post:", java.util.regex.Pattern.MULTILINE)
                 .matcher(openapiYaml);
-
-        // 2.Act
-        final boolean found = get.find();
-        final String block = found ? get.group(1) : "";
-
-        // 3.Assert
-        assertTrue(found, "GET /users must be documented in openapi.yaml");
-        assertTrue(block.contains(VndMediaType.USER_PRIVATE_V1_JSON),
-                "GET /users 200 must use " + VndMediaType.USER_PRIVATE_V1_JSON);
-        assertTrue(block.contains("items: { $ref: \"#/components/schemas/UserPrivateDto\" }"),
-                "GET /users must list UserPrivateDto items");
-        assertTrue(!block.contains("items: { $ref: \"#/components/schemas/UserDto\" }"),
-                "GET /users must not document the public UserDto list");
+        assertTrue(get.find(), "GET /users must be documented in openapi.yaml");
+        return get.group(1);
     }
 
     @Test
@@ -324,7 +402,6 @@ class OpenApiContractTest {
                 VndMediaType.REVIEW_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
                 VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
-                VndMediaType.CREDENTIAL_V1_JSON,
                 VndMediaType.ERROR_V1_JSON,
                 VndMediaType.VALIDATION_ERROR_V1_JSON);
 
@@ -680,6 +757,7 @@ class OpenApiContractTest {
         final MessageDto dto = new MessageDto();
         dto.setSenderForename("Alice");
         dto.setSenderSurname("Smith");
+        dto.setSenderDeleted(false);
         dto.setBody("hello");
         dto.setCreatedAt("2026-06-02T15:30:00+00:00");
         dto.setSeen(false);
@@ -694,6 +772,18 @@ class OpenApiContractTest {
                 .withRelated("reservation", "/reservations/1")
                 .withRelated("sender", "/users/2")
                 .withRelated("attachment", "/reservations/1/messages/9/attachment"));
+        return dto;
+    }
+
+    /** A deleted counterparty as {@code CounterpartyContactDto.from} leaves it: no email, no phone. */
+    private static CounterpartyContactDto sampleDeletedCounterpartyContactDto() {
+        final CounterpartyContactDto dto = new CounterpartyContactDto();
+        dto.setForename("Deleted");
+        dto.setSurname("user");
+        dto.setEmail(null);
+        dto.setPhoneNumber(null);
+        dto.setDeleted(true);
+        dto.setLinks(LinksDto.ofSelf("http://localhost/paw-2026a-08/api/users/42"));
         return dto;
     }
 

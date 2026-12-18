@@ -19,12 +19,16 @@ export interface UserDto {
   memberSince?: string;
   latestLocale?: string | null;
   emailVerified: boolean;
+  /** The account was deleted: names are placeholders (show a translated label), no photo. */
+  deleted: boolean;
   licenseValidated: boolean;
   identityValidated: boolean;
   licenseUploaded?: boolean;
   identityUploaded?: boolean;
   hasProfilePicture?: boolean;
   blocked?: boolean;
+  /** Por qué está bloqueado: `refund_overdue` se levanta solo al subir los comprobantes; `admin`, no. */
+  blockReason?: 'admin' | 'refund_overdue' | null;
   /** Deep-link a la reserva con comprobante de reembolso vencido (links.blocked-overdue-reservation). */
   role?: 'user' | 'admin';
   ratingAsRider?: number | null;
@@ -40,8 +44,6 @@ export interface UserDto {
     'favorite-cars'?: string;
     reviews?: string;
     profilePicture?: string;
-    /** Present while email is unverified — POST re-issues the verification OTP. */
-    credentials?: string;
   };
 }
 

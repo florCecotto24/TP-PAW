@@ -1011,6 +1011,22 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public boolean hasActiveReservationsOrPendingRefunds(final long userId) {
+        final Number count = (Number) em.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r "
+                                + "WHERE (r.rider.id = :userId OR r.car.owner.id = :userId) "
+                                + "AND (r.status IN :blockingStatuses "
+                                + "OR (r.status IN :cancelledStatuses "
+                                + "AND r.paymentRefundRequired = TRUE "
+                                + "AND r.paymentRefundReceiptFile IS NULL))")
+                .setParameter("userId", userId)
+                .setParameter("blockingStatuses", BLOCKING_STATUSES)
+                .setParameter("cancelledStatuses", REFUND_ELIGIBLE_CANCELLED_STATUSES)
+                .getSingleResult();
+        return count != null && count.longValue() > 0L;
+    }
+
+    @Override
     public List<Reservation> findReservationsRequiringRefundProofForOwner(final long ownerUserId) {
         // Entity-shaped JPQL. NO deadline filter on purpose: callers want to surface a "you must upload
         // a refund receipt" badge even before the deadline expires (the owner-blocked state is a separate,

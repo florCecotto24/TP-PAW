@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -14,6 +16,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.exception.user.VerificationCodeAlreadyActiveException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
@@ -68,6 +71,95 @@ class EmailVerificationServiceImplTest {
         Assertions.assertTrue(stored.isPresent());
         Assertions.assertTrue(stored.get().matches("\\d{6}"),
                 "persisted code must be six decimal digits");
+    }
+
+    @Test
+    void testRequestVerificationCodeRejectsADeletedAccount() {
+        // 1.Arrange — unverified, so only the deletion keeps a code (and its mail) from being issued.
+        final User deleted = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(false)
+                .build();
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(
+                UserDeletedException.class, () -> service.requestVerificationCode(USER_ID, new Locale("es")));
+    }
+
+    @Test
+    void testRequestVerificationCodeStoresNoCodeForADeletedAccount() {
+        // 1.Arrange
+        final User deleted = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(false)
+                .build();
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+
+        // 2.Act
+        Assertions.assertThrows(
+                UserDeletedException.class, () -> service.requestVerificationCode(USER_ID, new Locale("es")));
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty());
+    }
+
+    @Test
+    void testRequestVerificationCodeThrowsWhenUserMissing() {
+        // 1.Arrange
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(
+                UserNotFoundException.class, () -> service.requestVerificationCode(USER_ID, Locale.ENGLISH));
+    }
+
+    @Test
+    void testRequestVerificationCodeStoresACodeForAPendingAccount() {
+        // 1.Arrange
+        final User pending = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(false)
+                .build();
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(pending));
+        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
+                .thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        service.requestVerificationCode(USER_ID, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isPresent());
+    }
+
+    @Test
+    void testRequestVerificationCodeStoresNoCodeForAVerifiedAccount() {
+        // 1.Arrange
+        final User verified = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(true)
+                .build();
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(verified));
+
+        // 2.Act
+        service.requestVerificationCode(USER_ID, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty());
     }
 
     @Test

@@ -93,6 +93,8 @@ export const profileI18n = {
         uploadError: 'No se pudo subir el documento.',
       },
       public: {
+        deletedUser: 'Usuario eliminado',
+        deletedNotice: 'Esta cuenta fue eliminada.',
         title: 'Perfil de {{name}}',
         memberSince: 'Miembro desde',
         about: 'Sobre mí',
@@ -216,6 +218,8 @@ export const profileI18n = {
         uploadError: 'Could not upload the document.',
       },
       public: {
+        deletedUser: 'Deleted user',
+        deletedNotice: 'This account was deleted.',
         title: "{{name}}'s profile",
         memberSince: 'Member since',
         about: 'About me',

@@ -37,6 +37,9 @@ public interface FavCarDao {
     /** Removes the (car, user) favorite mark, if it exists. No-op when the pair is absent. */
     void removeFavorite(long carId, long userId);
 
+    /** Removes every favorite mark of {@code userId}, in one statement. */
+    void removeAllFavoritesOf(long userId);
+
     /**
      * Returns the {@link Page} of car cards favorited by {@code userId}, ordered by
      * {@code favorited_at DESC}. Only cars whose {@link Car.Status} belongs to

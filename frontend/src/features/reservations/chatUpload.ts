@@ -1,114 +1,12 @@
-import { ApiError, extractPageLinks, type ApiResponse } from '../../api/client';
+import type { ApiResponse } from '../../api/client';
 import { MediaTypes } from '../../api/mediaTypes';
 import { encodeMultipart, type MultipartPart } from '../../api/multipart';
-import { resolveApiUrl } from '../../api/uri';
-import { sessionClient, useSessionStore } from '../../session/sessionStore';
+import { sessionClient } from '../../session/sessionStore';
 import {
   chatLimits,
   computeUploadTimeoutMs,
 } from './chatAttachment';
 import type { MessageDto } from './types';
-
-function absorbAuthHeaders(xhr: XMLHttpRequest): void {
-  const access = xhr.getResponseHeader('X-Access-Token');
-  const refresh = xhr.getResponseHeader('X-Refresh-Token');
-  if (access && refresh) {
-    useSessionStore.getState().applyTokens(access, refresh);
-  }
-}
-
-function xhrPostMessage(
-  url: string,
-  body: Uint8Array,
-  contentType: string,
-  opts: { timeoutMs: number; onProgress?: (percent: number | null) => void },
-): Promise<ApiResponse<MessageDto>> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const absoluteUrl = resolveApiUrl(url);
-    xhr.open('POST', absoluteUrl, true);
-    xhr.timeout = opts.timeoutMs;
-    xhr.setRequestHeader('Accept', MediaTypes.message);
-    // Boundary must be explicit — native FormData often arrives without it under Tomcat/Jersey
-    // (MIMEParsingException: Missing start boundary → bare 400).
-    xhr.setRequestHeader('Content-Type', contentType);
-
-    const token = useSessionStore.getState().accessToken;
-    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-
-    xhr.upload.onprogress = (ev) => {
-      if (opts.onProgress && ev.lengthComputable) {
-        opts.onProgress((ev.loaded / ev.total) * 100);
-      }
-    };
-
-    xhr.onload = () => {
-      absorbAuthHeaders(xhr);
-      opts.onProgress?.(null);
-      const status = xhr.status;
-      let data: unknown;
-      try {
-        data = xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
-      } catch {
-        data = xhr.responseText;
-      }
-      if (status >= 200 && status < 300) {
-        const headers = new Headers();
-        const link = xhr.getResponseHeader('Link');
-        if (link) headers.set('Link', link);
-        const total = xhr.getResponseHeader('X-Total-Count');
-        if (total) headers.set('X-Total-Count', total);
-        resolve({
-          data: data as MessageDto,
-          status,
-          page: extractPageLinks(headers),
-          location: xhr.getResponseHeader('Location'),
-          headers,
-        });
-        return;
-      }
-      const errBody =
-        data && typeof data === 'object'
-          ? { status, ...(data as { code?: string; message?: string }) }
-          : { status, message: String(data ?? '') };
-      reject(new ApiError(status, errBody));
-    };
-
-    xhr.onerror = () => {
-      opts.onProgress?.(null);
-      reject(new Error('network'));
-    };
-    xhr.ontimeout = () => {
-      opts.onProgress?.(null);
-      reject(new Error('timeout'));
-    };
-
-    opts.onProgress?.(0);
-    // Copy into a plain ArrayBuffer — Uint8Array.buffer may be SharedArrayBuffer under TS DOM libs.
-    const payload = new ArrayBuffer(body.byteLength);
-    new Uint8Array(payload).set(body);
-    xhr.send(payload);
-  });
-}
-
-async function refreshAccessToken(): Promise<void> {
-  await sessionClient.refreshSessionTokens();
-}
-
-async function postWithRefreshRetry(
-  url: string,
-  body: Uint8Array,
-  contentType: string,
-  opts: { timeoutMs: number; onProgress?: (percent: number | null) => void },
-): Promise<ApiResponse<MessageDto>> {
-  try {
-    return await xhrPostMessage(url, body, contentType, opts);
-  } catch (err) {
-    if (!(err instanceof ApiError) || err.status !== 401) throw err;
-    await refreshAccessToken();
-    return xhrPostMessage(url, body, contentType, opts);
-  }
-}
 
 async function encodeChatMessageBody(
   text: string,
@@ -140,7 +38,11 @@ export async function sendChatMessage(
 
   const maxMb = options?.maxAttachmentMb ?? chatLimits().maxAttachmentMegabytes;
   const timeoutMs = file ? computeUploadTimeoutMs(maxMb) : 60_000;
-  const uploadOpts = { timeoutMs, onProgress: options?.onProgress };
 
-  return await postWithRefreshRetry(messagesUri, payload, contentType, uploadOpts);
+  return sessionClient.postWithProgress<MessageDto>(messagesUri, payload, {
+    accept: MediaTypes.message,
+    contentType,
+    timeoutMs,
+    onProgress: options?.onProgress,
+  });
 }

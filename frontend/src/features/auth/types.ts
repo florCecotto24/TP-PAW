@@ -15,9 +15,14 @@ export interface RegisterForm {
   passwordConfirm: string;
 }
 
-/** Cuerpo del POST /credentials (solicitud de OTP de reset). */
+/** `PATCH /users/{id}` body that asks for a password-reset code; it does not erase the password. */
 export interface PasswordResetCodeRequest {
-  email: string;
+  password: null;
+}
+
+/** `PATCH /users/{id}` body that asks for a new email-verification code. */
+export interface VerificationCodeRequest {
+  emailVerified: false;
 }
 
 /**

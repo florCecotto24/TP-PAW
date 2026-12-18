@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.exception.user.VerificationCodeAlreadyActiveException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
@@ -84,32 +85,31 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     @Override
     @Transactional
-    public void issuePublicVerificationCode(final long userId, final Locale locale) {
-        final User user = userService.getUserById(userId).orElse(null);
-        if (user == null) {
-            LOGGER.atDebug().addArgument(userId)
-                    .log("Public verification-code request for unknown user id={} (silent no-op)");
-            return;
+    public void requestVerificationCode(final long userId, final Locale locale) {
+        final User user = userService.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        if (user.isDeleted()) {
+            throw new UserDeletedException();
         }
         if (Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
             LOGGER.atDebug().addArgument(userId)
-                    .log("Public verification-code request for already verified user id={} (silent no-op)");
+                    .log("Verification-code request for already verified user id={} (no-op)");
             return;
         }
         final Instant now = Instant.now();
         if (emailVerificationCodeDao.hasActiveCode(userId, now)) {
             LOGGER.atDebug().addArgument(userId)
-                    .log("Public verification-code request for user id={} with an active code (no-op)");
+                    .log("Verification-code request for user id={} with an active code (no-op)");
             return;
         }
-        // Issuance quota (separate key space from failed-verify lockout). Over-quota → silent 200
-        // (anti-enumeration); distinct from Basic OTP attempt limiting.
+        // Issuance quota (separate key space from failed-verify lockout), distinct from Basic OTP
+        // attempt limiting. Over quota is a silent no-op, like an active code.
         final String issuanceKey = OtpAttemptLimiter.issuanceKey(user.getEmail());
         try {
             otpAttemptLimiter.assertAllowed(issuanceKey);
         } catch (final ar.edu.itba.paw.exception.user.OtpAttemptsExceededException ex) {
             LOGGER.atDebug().addArgument(userId)
-                    .log("Public verification-code issuance rate-limited for user id={} (silent no-op)");
+                    .log("Verification-code issuance rate-limited for user id={} (no-op)");
             return;
         }
         emailVerificationCodeDao.deleteForUser(userId);
@@ -120,7 +120,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             LOGGER.atWarn()
                     .addArgument(userId)
                     .setCause(e)
-                    .log("Failed to dispatch public verification code for user id={}; responding success anyway");
+                    .log("Failed to dispatch verification code for user id={}; responding success anyway");
         }
     }
 
@@ -160,5 +160,11 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         userService.markEmailVerified(user.getId());
         LOGGER.atInfo().addArgument(user.getId()).log("Email verified for user id={}");
         return user.getId();
+    }
+
+    @Override
+    @Transactional
+    public void discardCodesOf(final long userId) {
+        emailVerificationCodeDao.deleteForUser(userId);
     }
 }

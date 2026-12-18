@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.services.user.UserService;
@@ -70,7 +71,8 @@ public final class UserRepresentationSupport {
             final User user,
             final List<Long> overdueIds,
             final javax.ws.rs.core.UriInfo uriInfo) {
-        if (!user.isBlocked()) {
+        // Only a refund-overdue block clears by uploading the receipt; an admin block gets no upload CTA.
+        if (user.getBlockReason().filter(UserBlockReason.REFUND_OVERDUE::equals).isEmpty()) {
             return null;
         }
         if (overdueIds == null || overdueIds.size() != 1) {
@@ -134,6 +136,14 @@ public final class UserRepresentationSupport {
         return Response.ok(UserDto.fromPublic(user, uriInfo, ratingAsOwner, ratingAsRider))
                 .type(VndMediaType.USER_V1_JSON)
                 .build();
+    }
+
+    public UserDto toPublicDto(final User user, final javax.ws.rs.core.UriInfo uriInfo) {
+        return UserDto.fromPublic(
+                user,
+                uriInfo,
+                reviewService.getAverageRatingForCounterparty(user.getId(), true),
+                reviewService.getAverageRatingForCounterparty(user.getId(), false));
     }
 
     public UserPrivateDto toPrivateDto(

@@ -128,6 +128,17 @@ public class FavCarJpaDao implements FavCarDao {
     }
 
     @Override
+    @Transactional
+    public void removeAllFavoritesOf(final long userId) {
+        // A FavCar is a join row: nothing maps a collection of them and nothing cascades from them, so a stale
+        // copy cannot be flushed back. Only the account deletion calls this, and it never loads the favorites,
+        // so a single JPQL DELETE replaces loading and removing them one by one.
+        em.createQuery("DELETE FROM FavCar fc WHERE fc.id.userId = :userId")
+                .setParameter("userId", userId)
+                .executeUpdate();
+    }
+
+    @Override
     public Page<CarCard> findFavoriteCarCards(
             final long userId,
             final Collection<Car.Status> allowedStatuses,

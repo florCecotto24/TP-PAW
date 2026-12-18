@@ -66,7 +66,7 @@ export default function FlatpickrDateInput({
     if (!node) return undefined;
 
     fpRef.current?.destroy();
-    const resolvedClearLabel = clearLabel ?? t('common.clearSelection', { defaultValue: 'Borrar selección' });
+    const resolvedClearLabel = clearLabel ?? t('common.clearSelection');
 
     const instance = flatpickr(node, {
       ...flatpickrLocalizedInputOptions(i18n.language),

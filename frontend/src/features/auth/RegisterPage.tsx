@@ -17,9 +17,8 @@ import {
 } from './passwordValidation';
 import { PasswordField } from '../../components/ryden';
 
-// /registrarse — "registrarse" = crear el recurso usuario (POST /users,
-// anónimo, contentType vendor user). En 201 el UserDto trae links.credentials
-// para reenviar el OTP; lo pasamos a /verificar-email junto con el email.
+// /register: signing up creates the user resource (anonymous POST /users, vendor user type).
+// The 201's links.self goes to /verify-email with the email, to resend the code there.
 export default function RegisterPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -115,10 +114,9 @@ export default function RegisterPage() {
         anonymous: true,
       });
 
-      // 201 → links.credentials (reenvío OTP) + email. No inventamos el path.
-      const credentialsUri = res.data?.links?.credentials;
+      const userUri = res.data?.links?.self;
       const params = new URLSearchParams({ email: form.email });
-      if (credentialsUri) params.set('credentialsUri', credentialsUri);
+      if (userUri) params.set('userUri', userUri);
       navigate(`${paths.verifyEmail}?${params.toString()}`);
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {

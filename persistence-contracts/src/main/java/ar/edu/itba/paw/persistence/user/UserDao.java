@@ -1,11 +1,13 @@
 package ar.edu.itba.paw.persistence.user;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 
@@ -38,7 +40,8 @@ public interface UserDao {
      * Loads the user and locks its row ({@code SELECT ... FOR UPDATE}) until the transaction ends, re-reading
      * it from the database: with open-entity-manager-in-view the entity may already be in memory with stale
      * values. Call it before reading a file id that is about to be replaced, so concurrent replacements run
-     * one after the other and none of them leaves an orphaned file.
+     * one after the other and none of them leaves an orphaned file. Pending writes of the current transaction
+     * are flushed first, so the re-read keeps them.
      */
     Optional<User> getUserByIdForUpdate(long id);
 
@@ -51,8 +54,10 @@ public interface UserDao {
     /** Batch lookup for mail/scheduler jobs: one {@code WHERE id IN} query for every requested id. */
     List<User> getUsersByIds(Collection<Long> ids);
 
+    /** The live account with {@code email}; a deleted account is never found by email. */
     Optional<User> findByEmail(final String email);
 
+    /** Same as {@link #findByEmail}: a deleted account cannot sign in. */
     Optional<User> findByEmailForAuthentication(final String email);
 
     void updateUserName(long userId, String forename, String surname);
@@ -96,15 +101,23 @@ public interface UserDao {
      */
     void updateUserRoleAndGrantor(long userId, UserRole role, Long assignedByUserId);
 
-    void blockUser(long userId);
+    /** Blocks {@code userId} for {@code reason}, replacing any previous reason. No-op for an unknown id. */
+    void blockUser(long userId, UserBlockReason reason);
 
+    /** Lifts {@code userId}'s block and clears its reason. No-op for an unknown id. */
     void unblockUser(long userId);
+
+    /**
+     * Lifts {@code userId}'s block only if it is blocked for {@code reason}; a block for any other reason
+     * is left as is. Returns whether it unblocked.
+     */
+    boolean unblockUserIfBlockedFor(long userId, UserBlockReason reason);
 
     Page<User> findAllUsersPaginated(int page, int pageSize);
 
     /**
      * Admin user listing with optional filters. {@code role} and {@code query} may be {@code null}
-     * to skip that filter; {@code blocked} is tri-state ({@code null} = any).
+     * to skip that filter; {@code blocked} is tri-state ({@code null} = any). Deleted accounts are never listed.
      */
     Page<User> findUsersPaginated(int page, int pageSize, Boolean blocked, UserRole role, String query);
 
@@ -114,6 +127,10 @@ public interface UserDao {
 
     void updateCbu(final long userId, final String cbu);
 
-    /** Permanently removes the user row (DB cascades related data). */
-    void deleteUser(long userId);
+    /**
+     * Marks {@code userId} as deleted at {@code deletedAt} and anonymizes its row (see {@link User#anonymize}),
+     * storing {@code unusableHash} as its password hash. The row is never removed: other people's
+     * reservations, reviews and messages still point to it. No-op for an unknown id.
+     */
+    void markDeleted(long userId, OffsetDateTime deletedAt, String unusableHash);
 }

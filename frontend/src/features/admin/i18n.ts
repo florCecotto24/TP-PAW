@@ -157,6 +157,7 @@ export const adminI18n = {
         attachment: 'Ver adjunto',
         attachmentFailed: 'No se pudo abrir el adjunto.',
         unknownSender: 'Desconocido',
+        deletedUser: 'Usuario eliminado',
         openFromList: 'Abrí el chat desde el listado de reservas para cargar los mensajes.',
       },
       createAdmin: {
@@ -327,6 +328,7 @@ export const adminI18n = {
         attachment: 'View attachment',
         attachmentFailed: 'The attachment could not be opened.',
         unknownSender: 'Unknown',
+        deletedUser: 'Deleted user',
         openFromList: 'Open the chat from the reservations list to load messages.',
       },
       createAdmin: {

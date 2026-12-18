@@ -101,6 +101,12 @@ public interface CarService {
     boolean deactivateCar(long ownerId, long carId);
 
     /**
+     * Deactivates every car of {@code ownerId} that is not deactivated yet, for an account being deleted.
+     * Each car is locked and re-read first, so a reservation being created on it finishes before.
+     */
+    void deactivateAllCarsOfOwner(long ownerId);
+
+    /**
      * Returns a list of at most {@code limit} active cars in the same body type / category as the
      * reference car, bookable on or after {@code browseWallDate}, excluding the reference car and
      * optionally the owner's own cars.

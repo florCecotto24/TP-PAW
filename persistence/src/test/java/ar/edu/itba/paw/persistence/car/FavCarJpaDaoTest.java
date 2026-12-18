@@ -88,6 +88,31 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
     // ----- Tests -----------------------------------------------------------------------------
 
     @Test
+    void testRemoveAllFavoritesOfRemovesOnlyThatUsersMarks() {
+        // 1. Arrange — two cars favorited by the viewer, one of them also by another user.
+        final long firstCarId = insertCar("FAV201", "active");
+        final long secondCarId = insertCar("FAV202", "paused");
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "fav-other@test.com", "Other", "Test");
+        final long otherId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "fav-other@test.com");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        insertFavorite(firstCarId, viewerId, now);
+        insertFavorite(secondCarId, viewerId, now);
+        insertFavorite(firstCarId, otherId, now);
+
+        // 2. Act
+        dao.removeAllFavoritesOf(viewerId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(0L, countFavoriteRows(firstCarId, viewerId));
+        Assertions.assertEquals(0L, countFavoriteRows(secondCarId, viewerId));
+        Assertions.assertEquals(1L, countFavoriteRows(firstCarId, otherId));
+    }
+
+    @Test
     void testAddFavoriteThrowsDataIntegrityViolationWhenThePairWasInsertedConcurrently() {
         // 1. Arrange — another request already inserted this (car, user) pair.
         final long carId = insertCar("FAV090", "active");

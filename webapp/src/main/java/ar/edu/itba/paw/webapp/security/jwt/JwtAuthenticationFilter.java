@@ -205,7 +205,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Rebuilds the security principal from current DB state. Missing users, unverified emails,
+     * Rebuilds the security principal from current DB state. Missing or deleted users, unverified emails,
      * and tokens whose {@code passwordVersion} claim does not match the DB epoch do not authenticate
      * and do not rotate tokens. Blocked users remain eligible (same policy as login).
      */
@@ -216,6 +216,9 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             return Optional.empty();
         }
         final User user = userOpt.get();
+        if (user.isDeleted()) {
+            return Optional.empty();
+        }
         if (!Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
             return Optional.empty();
         }
@@ -234,7 +237,8 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Lightweight gate for access tokens: email still verified and credentials epoch unchanged.
+     * Lightweight gate for access tokens: account not deleted, email still verified and credentials epoch
+     * unchanged.
      */
     private boolean credentialsStillValid(final long userId, final int tokenPasswordVersion) {
         final Optional<User> userOpt = userService.getUserById(userId);
@@ -242,6 +246,9 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             return false;
         }
         final User user = userOpt.get();
+        if (user.isDeleted()) {
+            return false;
+        }
         if (!Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
             return false;
         }

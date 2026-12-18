@@ -43,6 +43,9 @@ public interface FavCarService {
      */
     void removeFavorite(long carId, long userId);
 
+    /** Removes every favorite mark of {@code userId}, for an account being deleted. */
+    void removeAllFavoritesOf(long userId);
+
     /**
      * Paginated "Mis favoritos" listing for {@code userId}, ordered by favorited-at timestamp
      * (most recent first). Only cars in {@code ACTIVE} or {@code PAUSED} status are returned.

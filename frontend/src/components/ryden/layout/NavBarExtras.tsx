@@ -3,14 +3,20 @@ import { useTranslation } from 'react-i18next';
 import { paths, myReservationDetail } from '../../../routes/paths';
 import { idFromUri } from '../../../api/uri';
 import Modal from '../primitives/Modal';
+import type { UserDto } from '../../../api/types';
 
 export interface BlockedUserBannerProps {
+  blockReason?: UserDto['blockReason'];
   blockedOverdueReservationUri?: string | null;
 }
 
-/** Banner de cuenta bloqueada (extraído de {@code navbar.tag}). */
-export function BlockedUserBanner({ blockedOverdueReservationUri }: BlockedUserBannerProps) {
+/**
+ * Banner de cuenta bloqueada (extraído de {@code navbar.tag}). Un bloqueo de admin no se levanta
+ * subiendo comprobantes: va sin CTA y sin prometer el desbloqueo automático.
+ */
+export function BlockedUserBanner({ blockReason, blockedOverdueReservationUri }: BlockedUserBannerProps) {
   const { t } = useTranslation();
+  const blockedByAdmin = blockReason === 'admin';
   const singleReservationId = blockedOverdueReservationUri
     ? idFromUri(blockedOverdueReservationUri)
     : null;
@@ -24,9 +30,11 @@ export function BlockedUserBanner({ blockedOverdueReservationUri }: BlockedUserB
       <i className="bi bi-shield-exclamation fs-5 me-1" aria-hidden="true"></i>
       <div className="flex-grow-1">
         <strong className="d-block">{t('navbar.blockedBanner.title')}</strong>
-        <span className="small">{t('navbar.blockedBanner.body')}</span>
+        <span className="small">
+          {t(blockedByAdmin ? 'navbar.blockedBanner.adminBody' : 'navbar.blockedBanner.body')}
+        </span>
       </div>
-      {singleReservationId != null ? (
+      {blockedByAdmin ? null : singleReservationId != null ? (
         <Link
           to={myReservationDetail(singleReservationId, { role: 'OWNER' })}
           className="btn btn-light btn-sm fw-semibold border"

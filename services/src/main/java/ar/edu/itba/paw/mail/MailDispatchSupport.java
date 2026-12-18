@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 
 import ar.edu.itba.paw.exception.email.EmailMessagingException;
+import ar.edu.itba.paw.models.util.format.DeletedAccountEmails;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
 import ar.edu.itba.paw.models.util.time.WallDateTimeDisplayFormat;
 /**
@@ -85,10 +86,16 @@ public final class MailDispatchSupport {
      * {@link MessagingException} into {@link EmailMessagingException} so the caller's
      * {@link #runMail(MailAction)} block can detect the failure (it was previously swallowed
      * here, which made wrong-headers / missing-logo failures invisible at the calling layer).
+     * Addresses in the reserved {@code .invalid} domain (deleted accounts) are skipped without error.
      *
      * @throws EmailMessagingException when JavaMail cannot assemble or dispatch the message
      */
     public void sendEmail(final String to, final String subject, final String htmlBody) throws EmailMessagingException {
+        if (DeletedAccountEmails.isReservedDomain(to)) {
+            // A deleted account keeps a .invalid address: there is nobody to mail.
+            LOGGER.atDebug().log("Skipping an email to the reserved .invalid domain of a deleted account");
+            return;
+        }
         final MimeMessage message = this.mailSender.createMimeMessage();
         try {
             final MimeMessageHelper helper = new MimeMessageHelper(

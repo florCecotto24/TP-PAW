@@ -488,6 +488,13 @@ public interface ReservationService {
     /** Count of pending refund proofs (deadline already lapsed, no receipt) belonging to the cars of {@code ownerUserId}. */
     long countOverdueRefundProofsForOwner(long ownerUserId, OffsetDateTime now);
 
+    /**
+     * Whether {@code userId}, as rider or as car owner, takes part in a reservation that is still running
+     * (PENDING, ACCEPTED or STARTED) or in a cancelled one whose refund receipt is still missing.
+     * Such an account cannot be deleted.
+     */
+    boolean hasActiveReservationsOrPendingRefunds(long userId);
+
     /** Entities whose refund-proof deadline has lapsed without a receipt for {@code ownerUserId}, ordered by deadline ascending. */
     List<Reservation> findOverdueRefundProofReservationsForOwner(long ownerUserId, OffsetDateTime now);
 

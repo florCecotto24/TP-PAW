@@ -1,19 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { ReviewCard } from '../../../components/ryden';
-import { apiAssetUrl, imageAssetUrl, profilePictureAssetUrl } from '../../../api/uri';
+import { ReviewCard, displayedUser } from '../../../components/ryden';
+import { apiAssetUrl, imageAssetUrl } from '../../../api/uri';
 import { formatDateLong } from '../../../i18n/dateFormat';
 import { useUserBrief } from '../../browse/hooks';
 import type { ReviewDto } from '../types';
 
 /** Reseña en detalle de reserva — imagen inline como {@code ryden-review:reviewCard}. */
 export default function ReservationReviewItem({ review }: { review: ReviewDto }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const authorQuery = useUserBrief(review.links.author);
-  const forename = authorQuery.data?.forename ?? '';
-  const surname = authorQuery.data?.surname ?? '';
+  const { forename, surname, avatarUrl } = displayedUser(authorQuery.data, t('res.detail.deletedUser'));
   const imageUrl = review.links.image ? apiAssetUrl(review.links.image) : null;
   const imagePreviewUrl = review.links.image ? imageAssetUrl(review.links.image, 'thumb') : null;
-  const avatarUrl = profilePictureAssetUrl(authorQuery.data?.links);
 
   return (
     <ReviewCard

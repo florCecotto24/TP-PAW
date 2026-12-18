@@ -141,8 +141,9 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(missing, `client MIME types missing in openapi: ${missing.join(', ')}`).toEqual([]);
   });
 
-  it('testAdminUsersCollectionUsesUserPrivateMime', () => {
-    // 1.Arrange — la lista admin GET /users devuelve la vista privada (UserPrivateDto).
+  it('testUsersCollectionDeclaresAdminRosterAndEmailLookup', () => {
+    // 1.Arrange — GET /users: the admin list is the private view; the public one is only the
+    // email lookup (a list of at most one UserDto).
     const usersGetBlock =
       yaml.match(/^ {2}\/users:\r?\n {4}get:\r?\n([\s\S]*?)^ {4}post:/m)?.[1] ?? '';
 
@@ -150,14 +151,14 @@ describe('openapi.yaml contract (frontend)', () => {
     const declaresPrivateList =
       usersGetBlock.includes(MediaTypes.userPrivate) &&
       usersGetBlock.includes('items: { $ref: "#/components/schemas/UserPrivateDto" }');
-    const declaresPublicList = usersGetBlock.includes(
-      'items: { $ref: "#/components/schemas/UserDto" }',
-    );
+    const declaresEmailLookup =
+      usersGetBlock.includes('- name: email') &&
+      /maxItems: 1\r?\n\s+items: \{ \$ref: "#\/components\/schemas\/UserDto" \}/.test(usersGetBlock);
 
     // 3.Assert
     expect(usersGetBlock, 'GET /users missing in openapi.yaml').not.toBe('');
     expect(declaresPrivateList).toBe(true);
-    expect(declaresPublicList).toBe(false);
+    expect(declaresEmailLookup).toBe(true);
   });
 
   it('testReservationStatusMatchesOpenApi', () => {
@@ -294,7 +295,17 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testMessageDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'MessageDto');
-    const frontendShape = ['attachment', 'body', 'createdAt', 'hasAttachment', 'links', 'seen', 'senderForename', 'senderSurname'];
+    const frontendShape = [
+      'attachment',
+      'body',
+      'createdAt',
+      'hasAttachment',
+      'links',
+      'seen',
+      'senderDeleted',
+      'senderForename',
+      'senderSurname',
+    ];
 
     // 2.Act
     frontendShape.sort();
@@ -484,6 +495,8 @@ describe('openapi.yaml contract (frontend)', () => {
       'identityUploaded',
       'hasProfilePicture',
       'blocked',
+      'blockReason',
+      'deleted',
       'role',
       'ratingAsRider',
       'ratingAsOwner',
@@ -495,6 +508,53 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 3.Assert
     expect(missing, `UserPrivateDto missing in openapi: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('testPublicUserDtoSchemaDocumentsDeleted', () => {
+    // 1.Arrange
+    const spec = schemaProperties(yaml, 'UserDto');
+
+    // 2.Act
+    const hasDeleted = spec.includes('deleted');
+
+    // 3.Assert
+    expect(hasDeleted).toBe(true);
+  });
+
+  it('testCounterpartyContactDtoShapeMatchesOpenApi', () => {
+    // 1.Arrange
+    const spec = schemaProperties(yaml, 'CounterpartyContactDto');
+    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'deleted', 'links'];
+
+    // 2.Act
+    frontendShape.sort();
+    spec.sort();
+
+    // 3.Assert
+    expect(frontendShape).toEqual(spec);
+  });
+
+  it('testCounterpartyContactEmailIsNullable', () => {
+    // 1.Arrange
+    const schema = yaml.match(/^    CounterpartyContactDto:\r?\n([\s\S]*?)\r?\n\r?\n/m)?.[1] ?? '';
+
+    // 2.Act
+    const emailLine = schema.split(/\r?\n/).find((line) => line.startsWith('        email:')) ?? '';
+
+    // 3.Assert
+    expect(emailLine).toContain('nullable: true');
+  });
+
+  it('testUserDeleteDocumentsDeletionConflict', () => {
+    // 1.Arrange
+    const operation =
+      yaml.match(/^  \/users\/\{id\}:\r?\n[\s\S]*?^    delete:\r?\n([\s\S]*?)(?=^  [/#])/m)?.[1] ?? '';
+
+    // 2.Act
+    const statuses = [...operation.matchAll(/^        "(\d{3})":/gm)].map((m) => m[1]);
+
+    // 3.Assert
+    expect(statuses).toEqual(expect.arrayContaining(['204', '409']));
   });
 
   it('testApiDiscoveryCollectionPathRequiresIndexHref', () => {

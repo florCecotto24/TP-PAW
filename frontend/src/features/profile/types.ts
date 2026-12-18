@@ -15,8 +15,6 @@ export interface Links {
   identityDocument?: string;
   licenseDocument?: string;
   reviews?: string;
-  /** Present while email is unverified — POST re-issues the verification OTP. */
-  credentials?: string;
   [rel: string]: string | undefined;
 }
 
@@ -39,6 +37,8 @@ export interface UserDto {
   memberSince?: string;
   latestLocale?: string | null;
   emailVerified: boolean;
+  /** The account was deleted: names are placeholders (show a translated label), no photo. */
+  deleted: boolean;
   /** Present only on {@code user.private.v1}. */
   licenseValidated?: boolean;
   identityValidated?: boolean;

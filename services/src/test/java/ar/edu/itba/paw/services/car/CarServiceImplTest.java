@@ -22,6 +22,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
@@ -34,6 +35,11 @@ import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
+/**
+ * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
+ * car it locks, which a test with a mocked DAO could only see through interaction checks (banned by
+ * {@code testing.md}). The DAO reads it relies on are tested in {@code CarJpaDaoTest}.
+ */
 @ExtendWith(MockitoExtension.class)
 public class CarServiceImplTest {
 
@@ -191,7 +197,7 @@ public class CarServiceImplTest {
                 .forename("O")
                 .surname("O")
                 .cbu("0000000000000000000000")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         blockedOwner.setIdentityFile(StoredFile.identified(
                 5L, blockedOwner, "dni.pdf", "application/pdf", new byte[]{1}, null));
@@ -231,7 +237,7 @@ public class CarServiceImplTest {
                 .email("o@test.com")
                 .forename("O")
                 .surname("O")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         final Car activeCar = Car.builder()
                 .id(carId)

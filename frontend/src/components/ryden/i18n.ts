@@ -12,6 +12,7 @@ export const rydenI18n = {
     'common.back': 'Volver',
     'common.previous': 'Anterior',
     'common.next': 'Siguiente',
+    'common.clearSelection': 'Borrar selección',
     'breadcrumb.home': 'Inicio',
     'breadcrumb.aria': 'Ruta de navegación',
     'searchBar.query.ariaLabel': 'Buscar por marca, modelo o ubicación',
@@ -193,6 +194,7 @@ export const rydenI18n = {
     'reviewCard.noComment': 'Sin comentario',
     'reviewCard.ratingAria': 'Calificación',
     'reviewCard.image.alt': 'Foto adjunta a la reseña',
+    'reviewStarsRow.ratingAriaLabel': '{{rating}} de 5 estrellas',
     'navbar.avatar.alt': 'Tu foto de perfil',
     'navbar.logoutConfirm.title': '¿Cerrar sesión?',
     'navbar.logoutConfirm.message': 'Vas a tener que iniciar sesión de nuevo para usar tu cuenta.',
@@ -200,6 +202,8 @@ export const rydenI18n = {
     'navbar.blockedBanner.title': 'Tu cuenta está bloqueada',
     'navbar.blockedBanner.body':
       'No subiste a tiempo el comprobante de reembolso de una reserva. Subí los comprobantes pendientes para desbloquear tu cuenta.',
+    'navbar.blockedBanner.adminBody':
+      'Un administrador bloqueó tu cuenta. Mientras siga bloqueada no vas a poder publicar ni modificar tus autos, ni hacer reservas.',
     'navbar.blockedBanner.cta': 'Ir a reservas de mis autos',
     'navbar.blockedBanner.cta.uploadSingle': 'Subir comprobante de reembolso',
     'carDetailGallery.noPhotos': 'Este auto no tiene fotos.',
@@ -226,6 +230,7 @@ export const rydenI18n = {
     'common.back': 'Back',
     'common.previous': 'Previous',
     'common.next': 'Next',
+    'common.clearSelection': 'Clear selection',
     'breadcrumb.home': 'Home',
     'breadcrumb.aria': 'Breadcrumb',
     'searchBar.query.ariaLabel': 'Search by brand, model, or location',
@@ -407,6 +412,7 @@ export const rydenI18n = {
     'reviewCard.noComment': 'No comment',
     'reviewCard.ratingAria': 'Rating',
     'reviewCard.image.alt': 'Photo attached to the review',
+    'reviewStarsRow.ratingAriaLabel': '{{rating}} out of 5 stars',
     'navbar.avatar.alt': 'Your profile picture',
     'navbar.logoutConfirm.title': 'Sign out?',
     'navbar.logoutConfirm.message': 'You will need to sign in again to use your account.',
@@ -414,6 +420,8 @@ export const rydenI18n = {
     'navbar.blockedBanner.title': 'Your account is blocked',
     'navbar.blockedBanner.body':
       'A refund payment proof for one of your reservations was not submitted in time. Upload the missing receipts to automatically unblock your account.',
+    'navbar.blockedBanner.adminBody':
+      'An administrator blocked your account. While it stays blocked you cannot publish or change your cars, or make reservations.',
     'navbar.blockedBanner.cta': 'Go to owner reservations',
     'navbar.blockedBanner.cta.uploadSingle': 'Upload refund proof',
     'carDetailGallery.noPhotos': 'This car has no photos.',

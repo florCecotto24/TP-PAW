@@ -710,6 +710,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean hasActiveReservationsOrPendingRefunds(final long userId) {
+        return reservationDao.hasActiveReservationsOrPendingRefunds(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Reservation> findOverdueRefundProofReservationsForOwner(
             final long ownerUserId, final OffsetDateTime now) {
         return reservationDao.findOverdueRefundProofReservationsForOwner(ownerUserId, now);

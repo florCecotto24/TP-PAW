@@ -189,13 +189,15 @@ public class WebAuthConfig {
                                 ant(HttpMethod.GET, "/api/reviews/*"),
                                 ant(HttpMethod.GET, "/api/reviews/*/image"))
                         .permitAll()
-                        // Account bootstrap: registration + OTP credential issuance (no verb URLs).
+                        // Account bootstrap: registration.
                         .requestMatchers(ant(HttpMethod.POST, "/api/users")).permitAll()
-                        .requestMatchers(ant(HttpMethod.POST, "/api/credentials")).permitAll()
-                        .requestMatchers(ant(HttpMethod.POST, "/api/users/*/credentials")).permitAll()
-                        // PATCH /users/{id}: password reset via Basic OTP (authenticated with
-                        // ROLE_PASSWORD_RESET_OTP), or self/admin profile updates (Bearer JWT).
-                        .requestMatchers(ant(HttpMethod.PATCH, "/api/users/*")).authenticated()
+                        // GET /users: anonymous callers only get the ?email= lookup. Who may read the
+                        // admin roster depends on the negotiated representation: UserCollectionSupport.
+                        .requestMatchers(ant(HttpMethod.GET, "/api/users")).permitAll()
+                        // PATCH /users/{id}: without a session, only the two code requests
+                        // ({"password": null}, {"emailVerified": false}); UserPatchSupport answers
+                        // 401 to any other anonymous body.
+                        .requestMatchers(ant(HttpMethod.PATCH, "/api/users/*")).permitAll()
                         // Everything else needs authentication; owner/admin/participant scoping is per-resource.
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

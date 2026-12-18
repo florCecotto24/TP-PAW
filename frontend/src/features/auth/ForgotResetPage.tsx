@@ -2,13 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
-import { sessionClient, useSessionStore } from '../../session/sessionStore';
-import { useApiDiscoveryStore } from '../../api/apiDiscovery';
-import { MediaTypes } from '../../api/mediaTypes';
-import { hrefToRelativeApiPath } from '../../api/uri';
 import { paths } from '../../routes/paths';
-import type { ForgotStep, PasswordResetCodeRequest, PasswordResetPatch } from './types';
+import type { ForgotStep, PasswordResetPatch } from './types';
 import { apiErrorMessage } from './errorMessage';
+import { findUserUriByEmail, requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
   registrationPasswordLimits,
   validatePassword,
@@ -16,17 +13,10 @@ import {
 } from './passwordValidation';
 import { PasswordField } from '../../components/ryden';
 
-function basicAuthHeader(email: string, secret: string): string {
-  return `Basic ${btoa(`${email}:${secret}`)}`;
-}
-
-// /forgot-password — sin verbos en la URL, dos pasos en una sola página:
-//   1) POST /credentials { email } (200 uniforme, anti-enumeración).
-//   2) La URN /users/{id} a completar no viaja por el mail (revelaría la cuenta);
-//      se resuelve con el mismo "auth probe" que login/verify-email: Basic email:otp
-//      a GET / trae el Link rel="authenticated-user" (no consume el código). Con esa
-//      URN se hace PATCH { password, passwordConfirm } con el mismo Basic, que ahí sí
-//      consume el OTP y aplica la nueva contraseña.
+// /forgot-password, two steps on one page. Both find the account's URN with GET /users?email=:
+//   1) PATCH {"password": null} asks for the mailed code (the current password keeps working).
+//   2) PATCH {password, passwordConfirm} with Basic email:code consumes it and sets the new one; then the
+//      user is signed in with the new password.
 export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -35,6 +25,8 @@ export default function ForgotResetPage() {
   const [step, setStep] = useState<ForgotStep>(params.get('email') ? 'reset' : 'request');
 
   const [email, setEmail] = useState(params.get('email') ?? '');
+  // URN found in step 1, keyed by the email it belongs to so editing the email looks it up again.
+  const [account, setAccount] = useState<{ email: string; uri: string } | null>(null);
   const [resetCode, setResetCode] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
@@ -83,24 +75,26 @@ export default function ForgotResetPage() {
     return msg == null;
   }
 
+  async function accountUri(trimmedEmail: string): Promise<string | null> {
+    if (account?.email === trimmedEmail) return account.uri;
+    const uri = await findUserUriByEmail(trimmedEmail);
+    setAccount(uri ? { email: trimmedEmail, uri } : null);
+    return uri;
+  }
+
   async function onRequest(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setInfo(null);
 
-    const body: PasswordResetCodeRequest = { email: email.trim() };
     setSubmitting(true);
     try {
-      const credentialsLink = useApiDiscoveryStore.getState().index?.links?.credentials;
-      if (!credentialsLink) {
-        setError(t('auth.forgot.discoveryMissing'));
+      const userUri = await accountUri(email.trim());
+      if (!userUri) {
+        setError(t('auth.forgot.unknownEmail'));
         return;
       }
-      const credentialsPath = hrefToRelativeApiPath(credentialsLink);
-      await sessionClient.post(credentialsPath, body, {
-        contentType: MediaTypes.credential,
-        anonymous: true,
-      });
+      await requestPasswordResetCode(userUri);
       setInfo(t('auth.forgot.sent'));
     } catch (err) {
       setError(apiErrorMessage(t, err));
@@ -126,33 +120,21 @@ export default function ForgotResetPage() {
     }
 
     const trimmedEmail = email.trim();
-    const trimmedCode = resetCode.trim();
-    const auth = basicAuthHeader(trimmedEmail, trimmedCode);
 
     setSubmitting(true);
     try {
-      // Probe: no consume el OTP, solo resuelve la URN vía Link rel="authenticated-user".
-      await sessionClient.loginBasic(trimmedEmail, trimmedCode);
-      const userUri = useSessionStore.getState().currentUserUri;
+      const userUri = await accountUri(trimmedEmail);
       if (!userUri) {
-        setError(t('auth.forgot.missingUser'));
+        setError(t('auth.forgot.unknownEmail'));
         return;
       }
 
       const body: PasswordResetPatch = { password, passwordConfirm };
-      await sessionClient.patch(userUri, body, {
-        accept: MediaTypes.user,
-        contentType: MediaTypes.user,
-        anonymous: true,
-        authorization: auth,
-      });
-      navigate(paths.login);
+      await resetPasswordAndSignIn(userUri, trimmedEmail, resetCode.trim(), body);
+      navigate(paths.home, { replace: true });
     } catch (err) {
       setError(apiErrorMessage(t, err));
     } finally {
-      // El probe Basic deja tokens/URN transitorios en el store; nunca queremos
-      // que el usuario quede "logueado" con un OTP que puede haber sido consumido.
-      useSessionStore.getState().logout();
       setSubmitting(false);
     }
   }

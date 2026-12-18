@@ -6,10 +6,14 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +61,9 @@ import ar.edu.itba.paw.services.user.UserService;
 public class CarServiceImpl implements CarService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CarServiceImpl.class);
+
+    private static final Set<Car.Status> NOT_DEACTIVATED_STATUSES =
+            Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(Car.Status.DEACTIVATED)));
 
     private final CarDao carDao;
     private final UserService userService;
@@ -262,6 +269,20 @@ public class CarServiceImpl implements CarService {
         }
         carDao.setCarStatus(carId, Car.Status.DEACTIVATED);
         return true;
+    }
+
+    @Override
+    @Transactional
+    public void deactivateAllCarsOfOwner(final long ownerId) {
+        final List<Car> cars = new ArrayList<>(carDao.findCarsByOwnerAndStatuses(ownerId, NOT_DEACTIVATED_STATUSES));
+        // Always lock in the same order, so two transactions locking several of these cars cannot deadlock.
+        cars.sort(Comparator.comparingLong(Car::getId));
+        for (final Car car : cars) {
+            final Optional<Car> locked = carDao.getCarByIdForUpdate(car.getId());
+            if (locked.isPresent() && locked.get().getStatus() != Car.Status.DEACTIVATED) {
+                carDao.setCarStatus(car.getId(), Car.Status.DEACTIVATED);
+            }
+        }
     }
 
     @Override

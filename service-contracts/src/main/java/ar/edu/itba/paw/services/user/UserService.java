@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
@@ -104,6 +105,8 @@ public interface UserService {
      * Applies non-password fields from a {@code PATCH /users/{id}} body in one transaction.
      * Profile and admin facets are applied only when the corresponding properties are non-null.
      * Authorization (self vs admin) is enforced here so callers only supply the acting user id.
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
      */
     void patchUser(long userId, UserPatchCommand patch, long actingUserId);
 
@@ -240,15 +243,23 @@ public interface UserService {
             String email, String forename, String surname, String password, String passwordConfirm, Locale locale);
 
     /**
-     * Marks {@code userId} as blocked. Intended for system-driven blocks (e.g. refund-proof overdue sweep);
-     * admin-initiated blocks live in {@link AdminService#blockUser(long, long)} and include extra validations.
+     * Blocks {@code userId} for {@code reason}, replacing any previous reason. Callers own the policy:
+     * {@link AdminService#blockUser(long, long)} validates the admin and blocks for
+     * {@link UserBlockReason#ADMIN}; the refund-proof sweep blocks for {@link UserBlockReason#REFUND_OVERDUE}.
      */
-    void blockUser(long userId);
+    void blockUser(long userId, UserBlockReason reason);
 
     /**
-     * Clears the {@code blocked} flag for {@code userId}. Idempotent — a no-op when the user is already unblocked.
+     * Lifts {@code userId}'s block, whatever its reason. Idempotent — a no-op when the user is already unblocked.
      */
     void unblockUser(long userId);
+
+    /**
+     * Lifts {@code userId}'s block only if it is blocked for {@code reason} (e.g. the refund-receipt upload
+     * clears {@link UserBlockReason#REFUND_OVERDUE} but never an {@link UserBlockReason#ADMIN} block).
+     * Returns whether it unblocked.
+     */
+    boolean unblockUserIfBlockedFor(long userId, UserBlockReason reason);
 
     // -----------------------------------------------------------------------------------------------------------
     // Admin-orchestrated operations on user rows.
@@ -345,9 +356,11 @@ public interface UserService {
     void clearIdentityDocumentFk(long userId);
 
     /**
-     * Permanently deletes the user row. Related rows cascade at the database layer.
+     * Anonymizes the user row and marks it deleted (see {@link User#anonymize}); the row is never removed.
+     * The password hash is replaced by the hash of a random secret that is thrown away.
      *
-     * @throws UserNotFoundException when {@code userId} does not exist
+     * <p>Only for {@link UserAccountDeletionService}, which first releases the account's cars, favorites,
+     * files and codes in the same transaction. No-op for an unknown id.</p>
      */
-    void deleteUser(long userId);
+    void markDeleted(long userId);
 }

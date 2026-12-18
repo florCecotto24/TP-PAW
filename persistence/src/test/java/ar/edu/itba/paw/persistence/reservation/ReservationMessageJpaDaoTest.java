@@ -123,6 +123,32 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindProjectedByReservationIdMarksMessageOfDeletedSender() {
+        // 1. Arrange — the rider deleted the account after writing.
+        insertMessage(reservationId, riderId, BODY);
+        jdbcTemplate.update(
+                "UPDATE users SET deleted_at = ? WHERE id = ?", OffsetDateTime.now(ZoneOffset.UTC), riderId);
+
+        // 2. Act
+        final var messages = dao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, 0, 10);
+
+        // 3. Assert
+        Assertions.assertTrue(messages.get(0).isSenderDeleted());
+    }
+
+    @Test
+    void testFindProjectedByReservationIdLeavesLiveSenderNotDeleted() {
+        // 1. Arrange
+        insertMessage(reservationId, riderId, BODY);
+
+        // 2. Act
+        final var messages = dao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, 0, 10);
+
+        // 3. Assert
+        Assertions.assertFalse(messages.get(0).isSenderDeleted());
+    }
+
+    @Test
     void testCreateWithAttachmentPersistsForeignKey() {
         // 1. Arrange — seed a stored file directly; the DAO call we test is the one in Act.
         final long fileId = insertStoredFile("photo.png", "image/png", new byte[] {1, 2, 3});

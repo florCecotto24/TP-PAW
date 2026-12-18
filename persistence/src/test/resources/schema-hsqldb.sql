@@ -40,6 +40,11 @@ CREATE TABLE IF NOT EXISTS users(
     user_role VARCHAR(50) NOT NULL DEFAULT 'USER',
     role_assigned_by BIGINT,
     blocked BOOLEAN NOT NULL DEFAULT FALSE,
+    block_reason VARCHAR(20),
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT users_block_reason_check
+        CHECK ((blocked AND block_reason IS NOT NULL AND block_reason IN ('ADMIN', 'REFUND_OVERDUE'))
+            OR (NOT blocked AND block_reason IS NULL)),
     CONSTRAINT users_email_lowercase_chk CHECK (email = LOWER(email))
 );
 
@@ -63,7 +68,7 @@ CREATE TABLE IF NOT EXISTS cars (
     CONSTRAINT cars_status_check CHECK (status IN ('active', 'paused', 'admin_paused', 'lack_doc', 'unavailable', 'deactivated')),
     CONSTRAINT cars_manufacture_year_check CHECK (manufacture_year IS NULL OR manufacture_year >= 1886),
     CONSTRAINT cars_minimum_rental_days_positive CHECK (minimum_rental_days >= 1),
-    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS neighborhoods (
@@ -123,7 +128,7 @@ CREATE TABLE IF NOT EXISTS stored_files (
     byte_array VARBINARY(20971520) NOT NULL,
     size_bytes BIGINT NOT NULL,
     created_at TIMESTAMP NOT NULL,
-    FOREIGN KEY (uploader_user_id) REFERENCES users(id) ON DELETE CASCADE
+    FOREIGN KEY (uploader_user_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS reservations (
@@ -150,7 +155,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     refund_proof_deadline_at TIMESTAMP WITH TIME ZONE,
     pickup_reminder_email_sent BOOLEAN NOT NULL DEFAULT FALSE,
 
-    FOREIGN KEY (rider_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (rider_id) REFERENCES users(id) ON DELETE RESTRICT,
     FOREIGN KEY (car_id) REFERENCES cars(id),
     FOREIGN KEY (payment_receipt_file_id) REFERENCES stored_files(id) ON DELETE SET NULL,
     FOREIGN KEY (payment_refund_receipt_file_id) REFERENCES stored_files(id) ON DELETE SET NULL
@@ -210,7 +215,7 @@ CREATE TABLE IF NOT EXISTS reservation_messages (
     email_notified BOOLEAN NOT NULL DEFAULT FALSE,
     seen BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (reservation_id) REFERENCES reservations(id) ON DELETE CASCADE,
-    FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE RESTRICT,
     FOREIGN KEY (attachment_file_id) REFERENCES stored_files(id) ON DELETE SET NULL
 );
 

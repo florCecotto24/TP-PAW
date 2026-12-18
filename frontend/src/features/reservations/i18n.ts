@@ -118,6 +118,7 @@ export const reservationsI18n = {
         },
       },
       detail: {
+        deletedUser: 'Usuario eliminado',
         title: 'Detalle de la reserva',
         subheading: 'Revisá los datos de la reserva y gestioná su estado.',
         loading: 'Cargando…',
@@ -389,6 +390,7 @@ export const reservationsI18n = {
         },
       },
       detail: {
+        deletedUser: 'Deleted user',
         title: 'Reservation detail',
         subheading: 'Review the reservation details and manage its status.',
         loading: 'Loading…',

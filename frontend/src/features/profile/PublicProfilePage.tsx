@@ -4,8 +4,8 @@ import { useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
-import { Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, starsFromRating } from '../../components/ryden';
-import { apiAssetUrl, imageAssetUrl, profilePictureAssetUrl } from '../../api/uri';
+import { Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
+import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
 import { useUserBrief } from '../browse/hooks';
 import type { ReviewDto, CarSummaryDto } from '../browse/types';
 import CarCard from './CarCard';
@@ -66,8 +66,9 @@ export default function PublicProfilePage() {
   }
 
   const user = userQuery.data;
-  const name = `${user.forename} ${user.surname}`.trim();
-  const init = `${(user.forename ?? '').charAt(0)}${(user.surname ?? '').charAt(0)}`.toUpperCase();
+  const shown = displayedUser(user, t('profile.public.deletedUser'));
+  const name = shown.name;
+  const init = `${shown.forename.charAt(0)}${shown.surname.charAt(0)}`.toUpperCase();
   const rating = user.ratingAsOwner ?? user.ratingAsRider ?? null;
 
   return (
@@ -78,11 +79,16 @@ export default function PublicProfilePage() {
             <section className="card border-0 shadow-sm rounded-4 counterparty-section-card counterparty-header-card">
               <div className="card-body p-4">
                 <div className="d-flex flex-column flex-md-row align-items-start gap-4">
-                  <Avatar src={profilePictureAssetUrl(user.links) ?? undefined} alt={name} initials={init} />
+                  <Avatar src={shown.avatarUrl ?? undefined} alt={name} initials={init} />
                   <div className="flex-grow-1 min-w-0">
                     <div className="d-flex flex-wrap align-items-center gap-2">
                       <h1 className="h4 fw-semibold mb-0 ryden-text-break">{name}</h1>
                     </div>
+                    {user.deleted ? (
+                      <p className="text-secondary mt-2 mb-0" role="status">
+                        {t('profile.public.deletedNotice')}
+                      </p>
+                    ) : null}
                     <div className="d-flex align-items-center gap-2 mt-2">
                       {rating != null ? (
                         <>
@@ -224,13 +230,11 @@ function UserCars({ user }: { user: UserDto }) {
 }
 
 function ProfileReviewItem({ review }: { review: ReviewDto }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const authorQuery = useUserBrief(review.links.author);
-  const forename = authorQuery.data?.forename ?? '';
-  const surname = authorQuery.data?.surname ?? '';
+  const { forename, surname, avatarUrl } = displayedUser(authorQuery.data, t('profile.public.deletedUser'));
   const imageUrl = review.links.image ? apiAssetUrl(review.links.image) : null;
   const imagePreviewUrl = review.links.image ? imageAssetUrl(review.links.image, 'thumb') : null;
-  const avatarUrl = profilePictureAssetUrl(authorQuery.data?.links);
 
   return (
     <ReviewCard

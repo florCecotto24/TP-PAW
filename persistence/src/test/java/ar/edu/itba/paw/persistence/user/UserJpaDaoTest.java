@@ -1,5 +1,9 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
@@ -9,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
@@ -140,7 +146,7 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     void testIsBlockedReadsABlockMadeAfterTheUserWasLoaded() {
         // 1. Arrange — the user is in the persistence context; an admin blocks them in another request
         final User created = dao.createUser("blocked-later@test.com", "Later", "Blocked", "hash");
-        jdbcTemplate.update("UPDATE users SET blocked = TRUE WHERE id = ?", created.getId());
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE id = ?", created.getId());
 
         // 2. Act
         final boolean blocked = dao.isBlocked(created.getId());
@@ -159,5 +165,212 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertFalse(blocked);
+    }
+
+    @Test
+    void testBlockUserPersistsBlockedFlagAndReason() {
+        // 1.Arrange
+        final long userId = insertUser("block@test.com", null);
+
+        // 2.Act
+        dao.blockUser(userId, UserBlockReason.REFUND_OVERDUE);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(Boolean.TRUE, blockedOf(userId));
+        Assertions.assertEquals("REFUND_OVERDUE", blockReasonOf(userId));
+    }
+
+    @Test
+    void testBlockUserReplacesRefundOverdueReasonWithAdmin() {
+        // 1.Arrange
+        final long userId = insertUser("escalate@test.com", UserBlockReason.REFUND_OVERDUE);
+
+        // 2.Act
+        dao.blockUser(userId, UserBlockReason.ADMIN);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("ADMIN", blockReasonOf(userId));
+    }
+
+    @Test
+    void testUnblockUserClearsBlockedFlagAndReason() {
+        // 1.Arrange
+        final long userId = insertUser("unblock@test.com", UserBlockReason.ADMIN);
+
+        // 2.Act
+        dao.unblockUser(userId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(Boolean.FALSE, blockedOf(userId));
+        Assertions.assertNull(blockReasonOf(userId));
+    }
+
+    @Test
+    void testUnblockUserIfBlockedForMatchingReasonUnblocks() {
+        // 1.Arrange
+        final long userId = insertUser("refund-paid@test.com", UserBlockReason.REFUND_OVERDUE);
+
+        // 2.Act
+        final boolean unblocked = dao.unblockUserIfBlockedFor(userId, UserBlockReason.REFUND_OVERDUE);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertTrue(unblocked);
+        Assertions.assertEquals(Boolean.FALSE, blockedOf(userId));
+        Assertions.assertNull(blockReasonOf(userId));
+    }
+
+    @Test
+    void testUnblockUserIfBlockedForOtherReasonKeepsAdminBlock() {
+        // 1.Arrange
+        final long userId = insertUser("admin-blocked@test.com", UserBlockReason.ADMIN);
+
+        // 2.Act
+        final boolean unblocked = dao.unblockUserIfBlockedFor(userId, UserBlockReason.REFUND_OVERDUE);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertFalse(unblocked);
+        Assertions.assertEquals(Boolean.TRUE, blockedOf(userId));
+        Assertions.assertEquals("ADMIN", blockReasonOf(userId));
+    }
+
+    @Test
+    void testMarkDeletedAnonymizesTheRowAndMovesTheCredentialsEpoch() {
+        // 1.Arrange — a live account with every personal field filled.
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, password_hash, password_version,"
+                        + " phone_number, birth_date, about, cbu, latest_locale)"
+                        + " VALUES (?, 'Ada', 'Lovelace', CURRENT_DATE, 'OLD_HASH', 3,"
+                        + " '1155554444', DATE '1990-05-01', 'About me', '0000003100010000000001', 'es')",
+                "leaving@test.com");
+        final long userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "leaving@test.com");
+        final OffsetDateTime deletedAt = OffsetDateTime.parse("2026-12-18T12:00:00Z");
+
+        // 2.Act
+        dao.markDeleted(userId, deletedAt, "UNUSABLE_HASH");
+        em.flush();
+
+        // 3.Assert
+        final Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", userId);
+        Assertions.assertEquals("deleted-" + userId + "@invalid", row.get("EMAIL"));
+        Assertions.assertEquals(User.DELETED_FORENAME, row.get("FORENAME"));
+        Assertions.assertEquals(User.DELETED_SURNAME, row.get("SURNAME"));
+        Assertions.assertEquals("UNUSABLE_HASH", row.get("PASSWORD_HASH"));
+        Assertions.assertEquals(4, ((Number) row.get("PASSWORD_VERSION")).intValue());
+        Assertions.assertNull(row.get("PHONE_NUMBER"));
+        Assertions.assertNull(row.get("BIRTH_DATE"));
+        Assertions.assertNull(row.get("ABOUT"));
+        Assertions.assertNull(row.get("CBU"));
+        Assertions.assertNull(row.get("LATEST_LOCALE"));
+        Assertions.assertNotNull(row.get("DELETED_AT"));
+    }
+
+    @Test
+    void testMarkDeletedIsANoOpForAnUnknownId() {
+        // 1.Arrange
+        final long unknownId = 999_999L;
+
+        // 2.Act
+        dao.markDeleted(unknownId, OffsetDateTime.now(), "UNUSABLE_HASH");
+        em.flush();
+
+        // 3.Assert
+        final Integer rows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE id = ?", Integer.class, unknownId);
+        Assertions.assertEquals(0, rows);
+    }
+
+    @Test
+    void testFindByEmailSkipsADeletedAccount() {
+        // 1.Arrange — a deleted row that still carries a normal address (written by hand, as a script would).
+        insertDeletedUser("ghost@test.com");
+
+        // 2.Act
+        final boolean found = dao.findByEmail("ghost@test.com").isPresent();
+
+        // 3.Assert
+        Assertions.assertFalse(found);
+    }
+
+    @Test
+    void testFindByEmailForAuthenticationSkipsADeletedAccount() {
+        // 1.Arrange — a deleted row that still carries a normal address (written by hand, as a script would).
+        insertDeletedUser("ghost@test.com");
+
+        // 2.Act
+        final boolean found = dao.findByEmailForAuthentication("ghost@test.com").isPresent();
+
+        // 3.Assert
+        Assertions.assertFalse(found);
+    }
+
+    @Test
+    void testFindUsersPaginatedLeavesDeletedAccountsOut() {
+        // 1.Arrange
+        final long liveId = insertUser("live@test.com", null);
+        insertDeletedUser("ghost@test.com");
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, null, null);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+        Assertions.assertEquals(List.of(liveId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @Test
+    void testTheDatabaseRejectsDeletingAUserWhoOwnsACar() {
+        // 1.Arrange
+        final long ownerId = insertUser("owner@test.com", null);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, powertrain, transmission) VALUES (?, 'AA123BB', 'GASOLINE', 'MANUAL')",
+                ownerId);
+
+        // 2.Act / 3.Assert — ON DELETE RESTRICT: the car, and the history around it, outlive any delete attempt.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> jdbcTemplate.update("DELETE FROM users WHERE id = ?", ownerId));
+    }
+
+    @Test
+    void testGetUserByIdForUpdateKeepsAnUnflushedChangeOfTheSameTransaction() {
+        // 1.Arrange — a row written with SQL, then a change still pending in the persistence context.
+        final long userId = insertUser("pending@test.com", null);
+        em.find(User.class, userId).setForename("After");
+
+        // 2.Act
+        final User locked = dao.getUserByIdForUpdate(userId).orElseThrow();
+
+        // 3.Assert — the re-read does not throw the pending change away.
+        Assertions.assertEquals("After", locked.getForename());
+        Assertions.assertEquals("After", jdbcTemplate.queryForObject(
+                "SELECT forename FROM users WHERE id = ?", String.class, userId));
+    }
+
+    private void insertDeletedUser(final String email) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, deleted_at)"
+                        + " VALUES (?, 'Deleted', 'user', CURRENT_DATE, CURRENT_TIMESTAMP)",
+                email);
+    }
+
+    private long insertUser(final String email, final UserBlockReason blockReason) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, blocked, block_reason)"
+                        + " VALUES (?, ?, ?, CURRENT_DATE, ?, ?)",
+                email, "Ada", "Lovelace", blockReason != null, blockReason == null ? null : blockReason.name());
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private Boolean blockedOf(final long userId) {
+        return jdbcTemplate.queryForObject("SELECT blocked FROM users WHERE id = ?", Boolean.class, userId);
+    }
+
+    private String blockReasonOf(final long userId) {
+        return jdbcTemplate.queryForObject("SELECT block_reason FROM users WHERE id = ?", String.class, userId);
     }
 }

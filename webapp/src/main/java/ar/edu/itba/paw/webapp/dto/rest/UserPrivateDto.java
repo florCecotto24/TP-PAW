@@ -11,7 +11,7 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * Private REST representation ({@code application/vnd.paw.user.private.v1+json}).
- * Fixed schema: always includes email, CBU, phone, role, blocked, etc.
+ * Fixed schema: always includes email, CBU, phone, role, blocked, blockReason, etc.
  * Only returned when the caller is self or admin and requests this MIME type.
  */
 public final class UserPrivateDto {
@@ -32,6 +32,8 @@ public final class UserPrivateDto {
     private boolean identityUploaded;
     private boolean hasProfilePicture;
     private boolean blocked;
+    private String blockReason;
+    private boolean deleted;
     private String role;
     private BigDecimal ratingAsRider;
     private BigDecimal ratingAsOwner;
@@ -64,8 +66,8 @@ public final class UserPrivateDto {
         }
 
         /**
-         * When the account is blocked and exactly one reservation has an overdue refund proof, its
-         * canonical reservation URI (deep-link target for the blocked banner CTA).
+         * When the account is blocked for an overdue refund and exactly one reservation has an overdue
+         * refund proof, its canonical reservation URI (deep-link target for the blocked banner CTA).
          */
         public Builder blockedOverdueReservationUri(final String blockedOverdueReservationUri) {
             this.blockedOverdueReservationUri = blockedOverdueReservationUri;
@@ -90,12 +92,21 @@ public final class UserPrivateDto {
             dto.identityUploaded = user.getIdentityFileId().isPresent();
             dto.hasProfilePicture = user.getProfilePictureId().isPresent();
             dto.blocked = user.isBlocked();
+            dto.blockReason = user.getBlockReason()
+                    .map(reason -> reason.name().toLowerCase(Locale.ROOT))
+                    .orElse(null);
+            dto.deleted = user.isDeleted();
             dto.role = user.getUserRole() == null
                     ? UserRole.USER.name().toLowerCase(Locale.ROOT)
                     : user.getUserRole().name().toLowerCase(Locale.ROOT);
             dto.ratingAsOwner = ratingAsOwner;
             dto.ratingAsRider = ratingAsRider;
-            dto.links = UserLinks.build(user, uriInfo)
+            dto.links = UserLinks.build(user, uriInfo);
+            if (user.isDeleted()) {
+                // Its documents were removed with the account: UserLinks.build already left them out.
+                return dto;
+            }
+            dto.links = dto.links
                     .withRelated("identityDocument",
                             RestUriUtils.userDocumentUri(uriInfo, user.getId(), "identity").toString())
                     .withRelated("licenseDocument",
@@ -233,6 +244,22 @@ public final class UserPrivateDto {
 
     public void setBlocked(final boolean blocked) {
         this.blocked = blocked;
+    }
+
+    public String getBlockReason() {
+        return blockReason;
+    }
+
+    public void setBlockReason(final String blockReason) {
+        this.blockReason = blockReason;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(final boolean deleted) {
+        this.deleted = deleted;
     }
 
     public String getRole() {

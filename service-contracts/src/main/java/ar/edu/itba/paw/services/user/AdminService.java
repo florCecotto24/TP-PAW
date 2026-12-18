@@ -28,12 +28,22 @@ public interface AdminService {
     User createAdminUser(String email, String forename, String surname,
                          long assignedByUserId, Locale locale);
 
+    /**
+     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the target account was deleted
+     */
     void blockUser(long targetUserId, long actingAdminId);
 
+    /**
+     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the target account was deleted
+     */
     void unblockUser(long targetUserId, long actingAdminId);
 
     /**
-     * Deletes a user account. Applies the same grantor/self guards as {@link #blockUser}.
+     * Deletes another user's account through {@link UserAccountDeletionService#deleteAccount}, after the same
+     * grantor/self guards as {@link #blockUser}. Deleting an account that is already deleted does nothing.
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserDeletionConflictException when the account has a running
+     *         reservation or a pending refund
      */
     void deleteUser(long targetUserId, long actingAdminId);
 

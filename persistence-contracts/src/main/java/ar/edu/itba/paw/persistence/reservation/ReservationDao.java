@@ -237,6 +237,13 @@ public interface ReservationDao {
     long countOverdueRefundProofsForOwner(long ownerUserId, OffsetDateTime now);
 
     /**
+     * Whether {@code userId}, as rider or as car owner, takes part in a reservation that is still running
+     * (PENDING, ACCEPTED or STARTED) or in a cancelled one whose refund receipt is still missing. Such an
+     * account cannot be deleted. One {@code COUNT} query.
+     */
+    boolean hasActiveReservationsOrPendingRefunds(long userId);
+
+    /**
      * Reservations with an overdue refund-proof for {@code ownerUserId}. Returns the entities (JPQL
      * "entities not tables" rule) so callers can read whatever fields they need — the navbar banner
      * advice maps these to ids to deep-link the CTA when exactly one is pending. Ordered by deadline

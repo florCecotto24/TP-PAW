@@ -769,6 +769,104 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueForTheRiderOfARunningReservation() {
+        // 1. Arrange
+        insertReservation("accepted", false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueForTheOwnerOfARunningReservation() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueForTheRiderWhileARefundReceiptIsMissing() {
+        // 1. Arrange — cancelled, refund required, no receipt yet: the rider still waits for the money.
+        insertReservation("cancelled_by_owner", true, null, OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueForTheOwnerWhileARefundReceiptIsMissing() {
+        // 1. Arrange — cancelled, refund required, no receipt yet: the owner still owes the money.
+        insertReservation("cancelled_by_owner", true, null, OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsFalseForTheRiderOfAFinishedReservation() {
+        // 1. Arrange
+        insertReservation("finished", false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+
+        // 3. Assert
+        Assertions.assertFalse(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsFalseForTheOwnerOfAFinishedReservation() {
+        // 1. Arrange
+        insertReservation("finished", false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsFalseForTheRiderOnceTheRefundReceiptIsUploaded() {
+        // 1. Arrange
+        insertReservation("cancelled_by_rider", true, insertStoredFile("refund.pdf"),
+                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+
+        // 3. Assert
+        Assertions.assertFalse(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsFalseForTheOwnerOnceTheRefundReceiptIsUploaded() {
+        // 1. Arrange
+        insertReservation("cancelled_by_rider", true, insertStoredFile("refund.pdf"),
+                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(blocked);
+    }
+
     private void insertReview(final long reservationId, final boolean madeByRider) {
         jdbcTemplate.update(
                 "INSERT INTO reviews (reservation_id, made_by_rider, car_id, created_at, rating) "

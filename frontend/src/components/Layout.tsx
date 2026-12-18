@@ -29,6 +29,7 @@ export default function Layout() {
       <div className={isHomeRoute ? 'app-shell app-shell--flush' : 'app-shell'}>
         {showBlockedBanner ? (
           <BlockedUserBanner
+            blockReason={currentUser?.blockReason}
             blockedOverdueReservationUri={currentUser?.links?.['blocked-overdue-reservation']}
           />
         ) : null}

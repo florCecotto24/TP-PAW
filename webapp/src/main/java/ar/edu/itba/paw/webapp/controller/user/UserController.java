@@ -74,21 +74,29 @@ public class UserController {
         this.paginationSupport = paginationSupport;
     }
 
+    /**
+     * Two representations by {@code Accept}: {@code user.private} is the admin roster (admin only);
+     * {@code user} only answers {@code ?email=}, the lookup that lets a client without a session find
+     * the URN of an account to ask for a code. Who may read which is decided in
+     * {@link UserCollectionSupport#list}, because it depends on the negotiated representation.
+     */
     @GET
-    @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
-    @PreAuthorize("@userResourceAccess.isAdmin()")
+    @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
     public Response listUsers(
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
             @QueryParam("blocked") final Boolean blocked,
             @QueryParam("role") @ValidUserRole final String role,
-            @QueryParam("q") final String query) {
+            @QueryParam("q") final String query,
+            @QueryParam("email") final String email) {
         return userCollectionSupport.list(
                 paginationSupport.forDefaultCollection(page, pageSizeParam),
                 blocked,
                 role,
                 query,
-                uriInfo);
+                email,
+                uriInfo,
+                httpHeaders);
     }
 
     @POST
@@ -131,14 +139,20 @@ public class UserController {
         return userCollectionSupport.delete(id, currentUserResolver.currentPrincipalOrNull());
     }
 
-    // Not a @PreAuthorize candidate: password reset uses OTP credentials in the security
-    // context; profile/admin field authorization is enforced in UserService#patchUser.
+    // Not a @PreAuthorize candidate: the two code requests need no session, password reset uses
+    // OTP credentials in the security context, and profile/admin field authorization is enforced
+    // in UserService#patchUser.
     @PATCH
     @Path("/{id}")
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
     public Response patchUser(@PathParam("id") final long id, @Valid final UserPatchForm patch) {
         return userPatchSupport.apply(
-                id, patch, currentUserResolver.currentPrincipalOrNull(), uriInfo, httpHeaders);
+                id,
+                patch,
+                currentUserResolver.currentPrincipalOrNull(),
+                LocaleContextHolder.getLocale(),
+                uriInfo,
+                httpHeaders);
     }
 }

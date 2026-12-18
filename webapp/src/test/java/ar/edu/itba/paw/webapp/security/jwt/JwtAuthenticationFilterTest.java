@@ -178,6 +178,51 @@ class JwtAuthenticationFilterTest {
         assertEquals(42L, ((RydenUserDetails) authentication.getPrincipal()).getUserId());
     }
 
+    @Test
+    void testAccessRejectedForADeletedAccount() throws Exception {
+        // 1.Arrange — the token matches the DB epoch, so only the deletion can reject it.
+        final User deleted = deletedDbUser();
+        final String access = issueAccess(deleted.getPasswordVersion());
+        Mockito.when(userService.getUserById(42L)).thenReturn(Optional.of(deleted));
+
+        final MockHttpServletRequest request = bearerRequest(access);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertNull(chain.capturedAuthentication());
+    }
+
+    @Test
+    void testRefreshRejectedForADeletedAccount() throws Exception {
+        // 1.Arrange — the token matches the DB epoch, so only the deletion can reject it.
+        final User deleted = deletedDbUser();
+        final String refresh = issueRefresh(deleted.getPasswordVersion());
+        Mockito.when(userService.getUserById(42L)).thenReturn(Optional.of(deleted));
+
+        final MockHttpServletRequest request = bearerRequest(refresh);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert — no rotation; request continues unauthenticated
+        assertNull(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
+        assertNull(chain.capturedAuthentication());
+    }
+
+    /** A deleted account whose email was verified: {@code anonymize} moves its epoch from 3 to 4. */
+    private static User deletedDbUser() {
+        final User user = dbUser(true, 3);
+        user.anonymize(java.time.OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, java.time.ZoneOffset.UTC),
+                "unusable-hash");
+        return user;
+    }
+
     private static User dbUser(final boolean emailValidated, final int passwordVersion) {
         return User.builder()
                 .id(42L)

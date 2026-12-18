@@ -13,16 +13,12 @@ import { resolveResourceUri } from '../../../api/resourceUri';
 import { getReservation } from '../../reservations/api';
 import AdminPagination from '../components/AdminPagination';
 import type { MessageDto } from '../types';
+import { messageSender } from '../messageSender';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { usePagedList } from '../usePagedList';
 
 function messageBody(msg: MessageDto): string {
   return (msg.body ?? '').trim();
-}
-
-function senderDisplayName(msg: MessageDto, unknownLabel: string): string {
-  const name = `${msg.senderForename ?? ''} ${msg.senderSurname ?? ''}`.trim();
-  return name || unknownLabel;
 }
 
 export default function AdminReservationChatPage() {
@@ -112,14 +108,17 @@ export default function AdminReservationChatPage() {
             {list.items.map((message) => {
               const bodyText = messageBody(message);
               const attachmentUri = message.hasAttachment ? message.links.attachment : undefined;
-              const forename = message.senderForename ?? '';
-              const surname = message.senderSurname ?? '';
+              const sender = messageSender(
+                message,
+                t('admin.reservationChat.deletedUser'),
+                t('admin.reservationChat.unknownSender'),
+              );
               return (
                 <li key={message.links.self} className="list-group-item">
                   <div className="d-flex gap-3">
                     <Avatar
-                      forename={forename}
-                      surname={surname}
+                      forename={sender.forename}
+                      surname={sender.surname}
                       className="reviewer-avatar flex-shrink-0"
                       imgClassName="reviewer-avatar flex-shrink-0"
                       colored
@@ -127,9 +126,7 @@ export default function AdminReservationChatPage() {
                     />
                     <div className="flex-grow-1 min-w-0">
                       <div className="d-flex flex-wrap justify-content-between gap-2 mb-1">
-                        <span className="fw-semibold">
-                          {senderDisplayName(message, t('admin.reservationChat.unknownSender'))}
-                        </span>
+                        <span className="fw-semibold">{sender.name}</span>
                         <time className="text-secondary small" dateTime={message.createdAt}>
                           {formatDateTime(message.createdAt, i18n.language)}
                         </time>

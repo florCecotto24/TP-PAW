@@ -23,10 +23,14 @@ public interface EmailVerificationService {
     void resendVerificationCode(long userId, String email, Locale locale);
 
     /**
-     * Public OTP re-issue for {@code POST /users/{id}/credentials}. Anti-enumeration: never throws;
-     * unknown user, already verified, or active code are silent no-ops so the caller can always respond 200.
+     * Re-issues the verification code of a pending account ({@code PATCH /users/{id}} with
+     * {@code {"emailVerified": false}}, no session needed). An already verified account, an active
+     * code or a spent issuance quota are silent no-ops.
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when there is no such user
+     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
      */
-    void issuePublicVerificationCode(long userId, Locale locale);
+    void requestVerificationCode(long userId, Locale locale);
 
     /**
      * Validates the code for {@code email}, marks the account verified, and returns the user id.
@@ -34,4 +38,7 @@ public interface EmailVerificationService {
      * @throws ar.edu.itba.paw.exception.RydenException when the code is unknown, expired, or already consumed
      */
     long verifyEmailAndConsumeCode(String email, String code);
+
+    /** Deletes every verification code of {@code userId}, used or not, for an account being deleted. */
+    void discardCodesOf(long userId);
 }

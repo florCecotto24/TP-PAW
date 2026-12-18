@@ -40,7 +40,9 @@ const es: Record<string, string> = {
   'auth.verify.resend': 'Reenviar código',
   'auth.verify.resending': 'Reenviando...',
   'auth.verify.resent': 'Te reenviamos el código por email.',
-  'auth.verify.missingUser': 'Falta el identificador del usuario. Abrí el enlace que te enviamos por email.',
+  'auth.verify.email': 'Email',
+  'auth.verify.missingUser': 'Ingresá el email con el que te registraste.',
+  'auth.verify.unknownEmail': 'No hay ninguna cuenta con ese email.',
 
   'auth.forgot.title': 'Recuperar contraseña',
   'auth.forgot.intro': 'Ingresá tu email y te enviaremos un código para restablecer tu contraseña.',
@@ -49,7 +51,7 @@ const es: Record<string, string> = {
   'auth.forgot.email': 'Email',
   'auth.forgot.submit': 'Enviar código',
   'auth.forgot.submitting': 'Enviando...',
-  'auth.forgot.sent': 'Si la cuenta existe, te enviamos un código por email.',
+  'auth.forgot.sent': 'Te enviamos un código por email. Tu contraseña actual sigue andando hasta que lo uses.',
   'auth.forgot.haveCode': 'Ya tengo un código',
   'auth.forgot.code': 'Código de recuperación',
   'auth.forgot.newPassword': 'Nueva contraseña',
@@ -57,7 +59,7 @@ const es: Record<string, string> = {
   'auth.forgot.reset': 'Restablecer contraseña',
   'auth.forgot.resetting': 'Restableciendo...',
   'auth.forgot.missingUser': 'Completá tu email y el código que te enviamos para poder continuar.',
-  'auth.forgot.discoveryMissing': 'No se pudo descubrir el endpoint de recuperación. Recargá la página.',
+  'auth.forgot.unknownEmail': 'No hay ninguna cuenta con ese email.',
 };
 
 const en: Record<string, string> = {
@@ -98,7 +100,9 @@ const en: Record<string, string> = {
   'auth.verify.resend': 'Resend code',
   'auth.verify.resending': 'Resending...',
   'auth.verify.resent': 'We resent the code by email.',
-  'auth.verify.missingUser': 'Missing user identifier. Open the link we emailed you.',
+  'auth.verify.email': 'Email',
+  'auth.verify.missingUser': 'Enter the email you signed up with.',
+  'auth.verify.unknownEmail': 'There is no account with that email.',
 
   'auth.forgot.title': 'Reset password',
   'auth.forgot.intro': "Enter your email and we'll send you a code to reset your password.",
@@ -107,7 +111,7 @@ const en: Record<string, string> = {
   'auth.forgot.email': 'Email',
   'auth.forgot.submit': 'Send code',
   'auth.forgot.submitting': 'Sending...',
-  'auth.forgot.sent': 'If the account exists, we emailed you a code.',
+  'auth.forgot.sent': 'We emailed you a code. Your current password keeps working until you use it.',
   'auth.forgot.haveCode': 'I already have a code',
   'auth.forgot.code': 'Reset code',
   'auth.forgot.newPassword': 'New password',
@@ -115,7 +119,7 @@ const en: Record<string, string> = {
   'auth.forgot.reset': 'Reset password',
   'auth.forgot.resetting': 'Resetting...',
   'auth.forgot.missingUser': 'Enter your email and the code we sent you to continue.',
-  'auth.forgot.discoveryMissing': 'Could not discover the recovery endpoint. Reload the page.',
+  'auth.forgot.unknownEmail': 'There is no account with that email.',
 };
 
 export const authI18n: { es: Record<string, string>; en: Record<string, string> } = { es, en };

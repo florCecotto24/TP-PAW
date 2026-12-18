@@ -13,7 +13,8 @@ public final class UserPatchHasFieldValidator implements ConstraintValidator<Use
         if (form == null) {
             return false;
         }
-        return form.getPassword() != null
+        return form.hasPasswordField()
+                || form.getEmailVerified() != null
                 || form.getForename() != null
                 || form.getSurname() != null
                 || form.getPhoneNumber() != null
