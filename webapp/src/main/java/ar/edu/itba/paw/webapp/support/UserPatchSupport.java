@@ -25,6 +25,7 @@ import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.PasswordResetOtpAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
@@ -77,7 +78,7 @@ public final class UserPatchSupport {
             return Response.noContent().build();
         }
         if (viewer == null) {
-            throw new NotAuthorizedException("Authentication required.", "Bearer");
+            throw new NotAuthorizedException("Authentication required.", BearerChallenge.DEFAULT);
         }
         final User user = userService.getUserById(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));

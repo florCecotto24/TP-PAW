@@ -25,6 +25,13 @@ public interface TokenService {
      */
     void attachAuthenticatedUserLink(HttpServletResponse response, RydenUserDetails principal, HttpServletRequest request);
 
+    /**
+     * Verifies a Bearer token's signature, issuer and expiry.
+     *
+     * @throws org.springframework.security.authentication.CredentialsExpiredException if it expired
+     * @throws org.springframework.security.authentication.BadCredentialsException if it is not a valid
+     *         token of this API (malformed, another key, another issuer)
+     */
     ParsedJwt parseToken(String token);
 
     record ParsedJwt(JwtTokenType type, RydenUserDetails principal) {

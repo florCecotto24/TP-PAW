@@ -109,21 +109,27 @@ describe('HypermediaClient.postWithProgress', () => {
     expect(res.location).toBe('/reservations/7/messages/3');
   });
 
-  it('testPostWithProgressRetriesWithTheRefreshedAccessAfterA401', async () => {
-    // 1.Arrange — the server only takes the rotated access token; the refresh goes through fetch.
-    FakeXhr.server = ({ headers }) =>
-      headers.Authorization === 'Bearer new-access' ? { status: 201, body: { body: 'hola' } } : { status: 401 };
-    vi.stubGlobal(
-      'fetch',
-      async () =>
-        new Response('{}', { status: 200, headers: { 'X-Access-Token': 'new-access', 'X-Refresh-Token': 'refresh-2' } }),
-    );
+  it('testPostWithProgressRetriesTheUploadWithTheRefreshTokenAfterA401', async () => {
+    // 1.Arrange — the access expired; the refresh is accepted on the same endpoint and rotates the pair.
+    const sent: Array<string | undefined> = [];
+    FakeXhr.server = ({ headers }) => {
+      sent.push(headers.Authorization);
+      return headers.Authorization === 'Bearer refresh-1'
+        ? {
+            status: 201,
+            body: { body: 'hola' },
+            headers: { 'X-Access-Token': 'new-access', 'X-Refresh-Token': 'refresh-2' },
+          }
+        : { status: 401 };
+    };
 
     // 2.Act
     const res = await upload();
 
     // 3.Assert
     expect(res.status).toBe(201);
+    expect(sent).toEqual(['Bearer old-access', 'Bearer refresh-1']);
+    expect(session).toEqual({ access: 'new-access', refresh: 'refresh-2' });
   });
 
   it('testPostWithProgressAbsorbsRotatedTokens', async () => {

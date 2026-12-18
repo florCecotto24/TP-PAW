@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { persistLocaleToServer, useSessionStore, sessionClient } from './sessionStore';
 import { parseLinkHeader } from '../api/client';
 import i18n from '../i18n';
+import { queryClient } from '../queryClient';
 
 function makeResponse(
   status: number,
@@ -142,6 +143,155 @@ describe('sessionStore', () => {
     const state = useSessionStore.getState();
     expect(state.accessToken).toBe('access-2');
     expect(state.refreshToken).toBe('refresh-2');
+  });
+
+  it('testRejectedRefreshDropsTheSessionAndRepeatsTheRequestAnonymously', async () => {
+    // 1.Arrange — a stored session whose tokens the server no longer accepts
+    useSessionStore.setState({
+      accessToken: 'dead-access',
+      refreshToken: 'dead-refresh',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    const invalidToken = { status: 401, code: 'invalid_token' };
+    fetchMock
+      .mockResolvedValueOnce(makeResponse(401, invalidToken))
+      .mockResolvedValueOnce(makeResponse(401, invalidToken))
+      .mockResolvedValueOnce(makeResponse(200, { items: [] }));
+
+    // 2.Act
+    const res = await sessionClient.get('/cars');
+
+    // 3.Assert — the public listing still loads, as a visitor
+    expect(res.status).toBe(200);
+    const authHeaders = fetchMock.mock.calls.map(
+      (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
+    );
+    expect(authHeaders).toEqual(['Bearer dead-access', 'Bearer dead-refresh', null]);
+    const state = useSessionStore.getState();
+    expect(state.accessToken).toBeNull();
+    expect(state.refreshToken).toBeNull();
+    expect(state.status).toBe('anonymous');
+    expect(localStorage.getItem('ryden.session')).toBeNull();
+  });
+
+  it('testExpiredAccessWithRejectedRefreshSkipsTheTokenOnTheRequest', async () => {
+    // 1.Arrange — the access is past its exp and the refresh is no longer accepted
+    useSessionStore.setState({
+      accessToken: 'expired-access',
+      refreshToken: 'dead-refresh',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    fetchMock
+      .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'token_expired' }))
+      .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'invalid_token' }))
+      .mockResolvedValueOnce(makeResponse(200, { items: [] }));
+
+    // 2.Act
+    const res = await sessionClient.get('/cars');
+
+    // 3.Assert
+    expect(res.status).toBe(200);
+    const authHeaders = fetchMock.mock.calls.map(
+      (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
+    );
+    expect(authHeaders).toEqual(['Bearer expired-access', 'Bearer dead-refresh', null]);
+    expect(useSessionStore.getState().status).toBe('anonymous');
+  });
+
+  it('testA401AfterAnAcceptedRefreshKeepsTheSession', async () => {
+    // 1.Arrange — e.g. a wrong code: the refresh is accepted (a pair comes back) but the 401 stays
+    useSessionStore.setState({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    const wrongCode = { status: 401, code: 'user.verification.codeInvalid' };
+    fetchMock
+      .mockResolvedValueOnce(makeResponse(401, wrongCode))
+      // Issued within the same second, the rotated pair is identical to the stored one.
+      .mockResolvedValueOnce(
+        makeResponse(401, wrongCode, { 'X-Access-Token': 'access-1', 'X-Refresh-Token': 'refresh-1' }),
+      );
+
+    // 2.Act
+    const request = sessionClient.get('/users/42');
+
+    // 3.Assert
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(useSessionStore.getState().status).toBe('authenticated');
+    expect(useSessionStore.getState().refreshToken).toBe('refresh-1');
+  });
+
+  it('testExpiredSessionKeepsTheNewerSessionAnotherTabStored', async () => {
+    // 1.Arrange — this tab holds the dead pair; another tab already stored a new one
+    useSessionStore.setState({
+      accessToken: 'dead-access',
+      refreshToken: 'dead-refresh',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    const otherTab = { schemaVersion: 1, accessToken: 'new-access', refreshToken: 'new-refresh', currentUserUri: '/users/42' };
+    localStorage.setItem('ryden.session', JSON.stringify(otherTab));
+    const invalidToken = { status: 401, code: 'invalid_token' };
+    fetchMock
+      .mockResolvedValueOnce(makeResponse(401, invalidToken))
+      .mockResolvedValueOnce(makeResponse(401, invalidToken))
+      .mockResolvedValueOnce(makeResponse(200, { items: [] }));
+
+    // 2.Act
+    await sessionClient.get('/cars');
+
+    // 3.Assert
+    expect(useSessionStore.getState().status).toBe('anonymous');
+    expect(JSON.parse(localStorage.getItem('ryden.session') ?? '{}').refreshToken).toBe('new-refresh');
+  });
+
+  it('testExpiredSessionDropsTheQueriesNoScreenShows', async () => {
+    // 1.Arrange — data cached for the session that is about to die, with no observer
+    queryClient.setQueryData(['reservations', 'mine'], ['cached-for-the-old-user']);
+    useSessionStore.setState({
+      accessToken: 'dead-access',
+      refreshToken: 'dead-refresh',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    const invalidToken = { status: 401, code: 'invalid_token' };
+    fetchMock
+      .mockResolvedValueOnce(makeResponse(401, invalidToken))
+      .mockResolvedValueOnce(makeResponse(401, invalidToken))
+      .mockResolvedValueOnce(makeResponse(200, { items: [] }));
+
+    // 2.Act
+    await sessionClient.get('/cars');
+
+    // 3.Assert
+    expect(queryClient.getQueryData(['reservations', 'mine'])).toBeUndefined();
+  });
+
+  it('testLoginAfterAnExpiredSessionRestoresTheWholeSession', async () => {
+    // 1.Arrange — the session expired (e.g. during a password change) and a login follows
+    const authUserUrl = 'http://localhost:8080/webapp/api/users/42';
+    fetchMock
+      .mockResolvedValueOnce(
+        makeResponse(200, { resources: {} }, {
+          'X-Access-Token': 'access-new',
+          'X-Refresh-Token': 'refresh-new',
+          Link: `<${authUserUrl}>; rel="authenticated-user"`,
+        }),
+      )
+      .mockResolvedValueOnce(makeResponse(200, USER_DTO));
+
+    // 2.Act
+    await useSessionStore.getState().login('a@b.com', 'new-secret');
+
+    // 3.Assert
+    const state = useSessionStore.getState();
+    expect(state.status).toBe('authenticated');
+    expect(state.currentUser?.forename).toBe('Ana');
+    expect(JSON.parse(localStorage.getItem('ryden.session') ?? '{}').refreshToken).toBe('refresh-new');
   });
 
   it('testLogoutClearsTokensUserAndLocalStorage', () => {

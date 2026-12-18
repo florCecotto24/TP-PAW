@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 
 import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
+import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /** Builds vendor {@link ErrorDto} responses for domain {@link RydenException} subtypes. */
@@ -20,9 +22,12 @@ public final class RydenExceptionResponseSupport {
                 status.getStatusCode(),
                 exception.getMessageCode(),
                 localeMessages.msg(exception));
-        return Response.status(status)
+        final Response.ResponseBuilder builder = Response.status(status)
                 .type(ErrorDto.mediaType())
-                .entity(body)
-                .build();
+                .entity(body);
+        if (status == Response.Status.UNAUTHORIZED) {
+            builder.header(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
+        }
+        return builder.build();
     }
 }

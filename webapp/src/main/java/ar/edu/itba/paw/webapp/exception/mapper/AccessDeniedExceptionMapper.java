@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.ext.ExceptionMapper;
 import javax.ws.rs.ext.Provider;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
+import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 @Provider
@@ -51,7 +53,7 @@ public final class AccessDeniedExceptionMapper implements ExceptionMapper<Access
         if (anonymous) {
             // Bearer only — see WebAuthConfig#restAuthenticationEntryPoint for why "Basic" must not be
             // advertised here (native browser credential popup on any 401 that reaches a real browser).
-            builder.header("WWW-Authenticate", "Bearer realm=\"ryden\"");
+            builder.header(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
         }
         return builder.build();
     }

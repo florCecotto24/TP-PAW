@@ -169,6 +169,18 @@ public final class MessageKeys {
     /** Generic unauthorized (no raw Spring/Jersey message to clients). */
     public static final String ERROR_UNAUTHORIZED = "error.unauthorized";
 
+    /** Expired Bearer token (401 {@code token_expired} from the JWT filter). */
+    public static final String AUTH_TOKEN_EXPIRED = "auth.token.expired";
+
+    /** Bearer token that is malformed, foreign or no longer matches the account (401 {@code invalid_token}). */
+    public static final String AUTH_TOKEN_INVALID = "auth.token.invalid";
+
+    /** Wrong email or password, or a Basic header that cannot be decoded (401 {@code invalid_credentials}). */
+    public static final String AUTH_CREDENTIALS_INVALID = "auth.credentials.invalid";
+
+    /** Legacy account whose new password was just emailed (401 {@code legacy_password_mailed}). */
+    public static final String AUTH_LEGACY_PASSWORD_MAILED = "auth.legacyPasswordMailed";
+
     /** Generic forbidden (no raw Spring/Jersey message to clients). */
     public static final String ERROR_FORBIDDEN = "error.forbidden";
 

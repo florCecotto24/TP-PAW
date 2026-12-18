@@ -2061,10 +2061,24 @@ components:
     X-Refresh-Token:
       description: Refresh Token (JWT, vida larga). Devuelto tras Basic auth o refresh.
       schema: { type: string }
+    WWW-Authenticate:
+      description: >
+        Desafío de todo 401 (RFC 7235). Siempre `Bearer realm="ryden"`, nunca
+        `Basic`; ante un `Bearer` rechazado agrega `error="invalid_token"`
+        (RFC 6750).
+      schema: { type: string }
 
   responses:
     Unauthorized:
-      description: 401 — Falta autenticación o token inválido/vencido.
+      description: >
+        401 — Falta autenticación o el token es inválido o vencido. Un `Bearer`
+        que no autentica da 401 también en endpoints públicos, con `code`
+        `token_expired` o `invalid_token`: el cliente renueva con el refresh o
+        sigue sin `Authorization`. El esquema no distingue mayúsculas y un
+        `Bearer` sin token también es `invalid_token`; el `message` va en el
+        idioma de `Accept-Language`.
+      headers:
+        WWW-Authenticate: { $ref: "#/components/headers/WWW-Authenticate" }
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }

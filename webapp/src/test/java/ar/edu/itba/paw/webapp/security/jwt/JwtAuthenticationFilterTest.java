@@ -1,17 +1,20 @@
 package ar.edu.itba.paw.webapp.security.jwt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletResponse;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -28,15 +33,18 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 @ExtendWith(MockitoExtension.class)
 class JwtAuthenticationFilterTest {
 
+    private static final Locale SPANISH = Locale.forLanguageTag("es");
     private static final String SECRET = "unit-test-secret-value-please-change-me-long-enough";
 
     @Mock
@@ -51,10 +59,11 @@ class JwtAuthenticationFilterTest {
     @BeforeEach
     void setUp() {
         final AppSecurityJwtProperties props = new AppSecurityJwtProperties(SECRET, "ryden", 15, 30);
-        final MockEnvironment environment = new MockEnvironment();
-        environment.setActiveProfiles("test");
-        tokenService = new JwtTokenService(props, environment);
-        filter = new JwtAuthenticationFilter(authenticationManager, tokenService, userService);
+        tokenService = new JwtTokenService(props, testEnvironment());
+        final StaticMessageSource messages = new StaticMessageSource();
+        messages.addMessage(MessageKeys.AUTH_TOKEN_INVALID, SPANISH, "Tu sesión ya no es válida.");
+        filter = new JwtAuthenticationFilter(
+                authenticationManager, tokenService, userService, new LocaleMessages(messages));
         SecurityContextHolder.clearContext();
     }
 
@@ -65,16 +74,116 @@ class JwtAuthenticationFilterTest {
      */
     private static final class CapturingFilterChain implements FilterChain {
 
+        private boolean reached;
         private Authentication authentication;
 
         @Override
         public void doFilter(final ServletRequest request, final ServletResponse response) {
+            reached = true;
             authentication = SecurityContextHolder.getContext().getAuthentication();
+        }
+
+        boolean reached() {
+            return reached;
         }
 
         Authentication capturedAuthentication() {
             return authentication;
         }
+    }
+
+    @Test
+    void testExpiredAccessIsATokenExpired401() throws Exception {
+        // 1.Arrange — same key, negative lifetime: the token is expired as soon as it is issued
+        final JwtTokenService expiringService = new JwtTokenService(
+                new AppSecurityJwtProperties(SECRET, "ryden", -1, -1), testEnvironment());
+        final String access = issue(expiringService, 0).getHeader(JwtTokenService.ACCESS_TOKEN_HEADER);
+
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(bearerRequest(access), response, chain);
+
+        // 3.Assert — rejected before the (public) endpoint runs
+        assertRejected(response, chain, "token_expired");
+    }
+
+    @Test
+    void testMalformedBearerIsAnInvalidToken401() throws Exception {
+        // 1.Arrange
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(bearerRequest("not-a-jwt"), response, chain);
+
+        // 3.Assert
+        assertRejected(response, chain, "invalid_token");
+    }
+
+    @Test
+    void testBearerSchemeWithoutTokenIsAnInvalidToken401() throws Exception {
+        // 1.Arrange
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/webapp/api/cars");
+        request.addHeader("Authorization", "Bearer");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertRejected(response, chain, "invalid_token");
+    }
+
+    @Test
+    void testLowercaseBearerSchemeAuthenticates() throws Exception {
+        // 1.Arrange — RFC 7235 §2.1: the scheme is case-insensitive
+        final String access = issueAccess(4);
+        Mockito.when(userService.getUserById(42L)).thenReturn(Optional.of(dbUser(true, 4)));
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/webapp/api/cars");
+        request.addHeader("Authorization", "bearer " + access);
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        // 3.Assert
+        assertNotNull(chain.capturedAuthentication());
+        assertEquals(42L, ((RydenUserDetails) chain.capturedAuthentication().getPrincipal()).getUserId());
+    }
+
+    @Test
+    void testInvalidTokenMessageFollowsTheRequestLanguage() throws Exception {
+        // 1.Arrange — RydenLocaleFilter sets the request's locale before this filter runs
+        LocaleContextHolder.setLocale(SPANISH);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // 2.Act
+        try {
+            filter.doFilter(bearerRequest("not-a-jwt"), response, new CapturingFilterChain());
+        } finally {
+            LocaleContextHolder.resetLocaleContext();
+        }
+
+        // 3.Assert
+        assertTrue(response.getContentAsString().contains("Tu sesión ya no es válida."));
+    }
+
+    @Test
+    void testRequestWithoutAuthorizationContinuesAnonymously() throws Exception {
+        // 1.Arrange
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/webapp/api/cars");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertTrue(chain.reached());
+        assertNull(chain.capturedAuthentication());
     }
 
     @Test
@@ -90,10 +199,9 @@ class JwtAuthenticationFilterTest {
         // 2.Act
         filter.doFilter(request, response, chain);
 
-        // 3.Assert — no rotation; request continues unauthenticated
+        // 3.Assert — no rotation
         assertNull(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
-        assertNull(response.getHeader(JwtTokenService.REFRESH_TOKEN_HEADER));
-        assertNull(chain.capturedAuthentication());
+        assertRejected(response, chain, "invalid_token");
     }
 
     @Test
@@ -111,7 +219,7 @@ class JwtAuthenticationFilterTest {
 
         // 3.Assert
         assertNull(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
-        assertNull(chain.capturedAuthentication());
+        assertRejected(response, chain, "invalid_token");
     }
 
     @Test
@@ -155,7 +263,7 @@ class JwtAuthenticationFilterTest {
         filter.doFilter(request, response, chain);
 
         // 3.Assert
-        assertNull(chain.capturedAuthentication());
+        assertRejected(response, chain, "invalid_token");
     }
 
     @Test
@@ -193,7 +301,7 @@ class JwtAuthenticationFilterTest {
         filter.doFilter(request, response, chain);
 
         // 3.Assert
-        assertNull(chain.capturedAuthentication());
+        assertRejected(response, chain, "invalid_token");
     }
 
     @Test
@@ -210,9 +318,9 @@ class JwtAuthenticationFilterTest {
         // 2.Act
         filter.doFilter(request, response, chain);
 
-        // 3.Assert — no rotation; request continues unauthenticated
+        // 3.Assert — no rotation
         assertNull(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
-        assertNull(chain.capturedAuthentication());
+        assertRejected(response, chain, "invalid_token");
     }
 
     /** A deleted account whose email was verified: {@code anonymize} moves its epoch from 3 to 4. */
@@ -236,20 +344,36 @@ class JwtAuthenticationFilterTest {
                 .build();
     }
 
+    /** A 401 with the RFC 6750 challenge and the given code, written before the endpoint runs. */
+    private static void assertRejected(final MockHttpServletResponse response,
+                                       final CapturingFilterChain chain,
+                                       final String code) throws Exception {
+        assertFalse(chain.reached());
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals(BearerChallenge.INVALID_TOKEN, response.getHeader("WWW-Authenticate"));
+        assertTrue(response.getContentAsString().contains("\"code\":\"" + code + "\""));
+    }
+
     private String issueRefresh(final int passwordVersion) {
-        final MockHttpServletResponse response = new MockHttpServletResponse();
-        final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setContextPath("/webapp");
-        tokenService.attachTokenHeaders(response, principal(passwordVersion), request);
-        return response.getHeader(JwtTokenService.REFRESH_TOKEN_HEADER);
+        return issue(tokenService, passwordVersion).getHeader(JwtTokenService.REFRESH_TOKEN_HEADER);
     }
 
     private String issueAccess(final int passwordVersion) {
+        return issue(tokenService, passwordVersion).getHeader(JwtTokenService.ACCESS_TOKEN_HEADER);
+    }
+
+    private static MockHttpServletResponse issue(final JwtTokenService service, final int passwordVersion) {
         final MockHttpServletResponse response = new MockHttpServletResponse();
         final MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContextPath("/webapp");
-        tokenService.attachTokenHeaders(response, principal(passwordVersion), request);
-        return response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER);
+        service.attachTokenHeaders(response, principal(passwordVersion), request);
+        return response;
+    }
+
+    private static MockEnvironment testEnvironment() {
+        final MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("test");
+        return environment;
     }
 
     private static RydenUserDetails principal(final int passwordVersion) {
