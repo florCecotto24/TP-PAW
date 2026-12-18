@@ -35,8 +35,10 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.security.auth.PendingCatalogRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthenticationProvider;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetailsService;
 import ar.edu.itba.paw.webapp.security.jwt.JwtAuthenticationFilter;
@@ -168,6 +170,8 @@ public class WebAuthConfig {
                         // Sensitive car sub-resources: authenticated at the filter (defense in depth);
                         // ownership remains enforced by @PreAuthorize on the resource.
                         .requestMatchers(ant(HttpMethod.GET, "/api/cars/*/insurance")).authenticated()
+                        // Pending brands and models (?validated=false) are the admin moderation queue.
+                        .requestMatchers(new PendingCatalogRequestMatcher()).hasRole(UserRole.ADMIN.name())
                         // Public reads: catalog + public car/profile data (Jersey under /api/*).
                         .requestMatchers(
                                 ant(HttpMethod.GET, "/api"),

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.Page;
@@ -96,6 +98,23 @@ class FavCarServiceImplTest {
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
 
         // 2. Act + 3. Assert
+        final FavoriteValidationException ex = Assertions.assertThrows(
+                FavoriteValidationException.class,
+                () -> service.addFavorite(CAR_ID, OTHER_USER_ID));
+        Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
+    }
+
+    @Test
+    void testAddFavoriteThrowsNotFoundWhenTheCarIsHidden() {
+        // 1. Arrange: the car exists but is paused, so it is not listed
+        final Car paused = carOwnedBy(OWNER_ID);
+        paused.setStatus(Car.Status.PAUSED);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(paused));
+        // Lenient: only reached if the hidden car were accepted (then the favorite would be created).
+        Mockito.lenient().when(favCarDao.findFavorite(CAR_ID, OTHER_USER_ID)).thenReturn(Optional.of(new FavCar(
+                paused, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now())));
+
+        // 2. Act + 3. Assert: the same error as a car that does not exist
         final FavoriteValidationException ex = Assertions.assertThrows(
                 FavoriteValidationException.class,
                 () -> service.addFavorite(CAR_ID, OTHER_USER_ID));

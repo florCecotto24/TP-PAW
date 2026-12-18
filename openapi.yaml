@@ -504,7 +504,9 @@ paths:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
         "400":
-          description: URN de auto inválida o inexistente, o auto propio.
+          description: >
+            URN de auto inválida o inexistente, auto propio, o auto que no está publicado (`ACTIVE`).
+            Un auto oculto da el mismo error que uno inexistente, para no revelar que existe.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1682,7 +1684,7 @@ paths:
           in: query
           schema: { type: boolean }
           description: >
-            `false` lista las pendientes (solo admin; 403 para el resto). Sin el parámetro, un admin
+            `false` lista las pendientes (solo admin: 401 sin sesión, 403 para el resto). Sin el parámetro, un admin
             recibe todas y el resto solo las validadas: las pendientes nunca se muestran a un no-admin.
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
@@ -1699,6 +1701,8 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
         "204": { description: Colección vacía. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [catalog]
       summary: Crear una marca
@@ -1900,6 +1904,8 @@ paths:
         elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
         disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
         Un modelo pendiente responde 404 a quien no es admin, como `GET /models/{modelId}`.
+        `excludeCarId` tiene que ser un auto que el caller puede leer (mismas reglas que
+        `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
       parameters:
         - name: excludeCarId
           in: query

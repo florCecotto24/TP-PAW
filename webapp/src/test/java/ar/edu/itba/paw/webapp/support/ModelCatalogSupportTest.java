@@ -6,7 +6,6 @@ import java.util.Optional;
 import javax.ws.rs.core.Response;
 
 import javax.ws.rs.BadRequestException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
 import org.junit.jupiter.api.Assertions;
@@ -26,6 +25,7 @@ import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,14 +41,17 @@ class ModelCatalogSupportTest {
     private CarMarketInsightService carMarketInsightService;
     @Mock
     private AdminService adminService;
+    @Mock
+    private ReservationService reservationService;
 
     private ModelCatalogSupport support;
 
     @BeforeEach
     void setUp() {
         support = new ModelCatalogSupport(
-                carBrandService, carModelService, carService, carMarketInsightService, adminService,
-                new CatalogResourceAccess(carBrandService, carModelService));
+                carBrandService, carModelService, carMarketInsightService, adminService,
+                new CatalogResourceAccess(carBrandService, carModelService),
+                new CarResourceAccess(carService, reservationService));
     }
 
     @Test
@@ -61,12 +64,28 @@ class ModelCatalogSupportTest {
         final Car car = Mockito.mock(Car.class);
         final CarModel otherModel = Mockito.mock(CarModel.class);
         Mockito.when(otherModel.getId()).thenReturn(99L);
+        Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
         Mockito.when(car.getCarModel()).thenReturn(Optional.of(otherModel));
         Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(CarNotFoundException.class,
-                () -> support.priceInsightResponse(modelId, excludeCarId, null));
+                () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
+    }
+
+    @Test
+    void testPriceInsightHidesACarTheViewerCannotRead() {
+        // 1.Arrange: a paused car of this very model, asked for anonymously
+        final long modelId = 10L;
+        final long excludeCarId = 55L;
+        stubModel(modelId);
+        final Car car = Mockito.mock(Car.class);
+        Mockito.when(car.getStatus()).thenReturn(Car.Status.PAUSED);
+        Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
+
+        // 2.Act / 3.Assert: the same 404 as a car that does not exist
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
     }
 
     @Test
@@ -77,7 +96,7 @@ class ModelCatalogSupportTest {
         stubModel(modelId);
 
         // 2.Act
-        final Response response = support.priceInsightResponse(modelId, null, null);
+        final Response response = support.priceInsightResponse(modelId, null, null, null);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
@@ -99,16 +118,6 @@ class ModelCatalogSupportTest {
 
     private void stubModel(final long modelId) {
         Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
-    }
-
-    @Test
-    void testListPendingModelsRequiresAdmin() {
-        // 1.Arrange: no authenticated admin in the security context
-        SecurityContextHolder.clearContext();
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(AccessDeniedException.class, () -> support.listModels(
-                null, false, PaginationParams.resolve(1, null, 10, 10), null));
     }
 
     @Test

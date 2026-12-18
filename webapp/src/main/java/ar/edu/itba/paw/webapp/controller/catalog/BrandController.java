@@ -51,8 +51,7 @@ public class BrandController {
         this.paginationSupport = paginationSupport;
     }
 
-    // Not a @PreAuthorize candidate: a single method-level precondition cannot express that two-way
-    // routing, so the admin gate stays imperative in BrandCatalogSupport when validated=false.
+    // validated=false (pending brands) is admin-only: PendingCatalogRequestMatcher in WebAuthConfig.
     @GET
     @Produces(VndMediaType.BRAND_V1_JSON)
     public Response listBrands(

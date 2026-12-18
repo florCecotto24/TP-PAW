@@ -127,6 +127,7 @@
       "car.activate.identityRequired": "You need to upload your identity document to activate the car.",
       "car.create.modelPending": "The model is pending approval.",
       "favCar.cannotFavOwn": "You can't add your own car to favorites.",
+      "favCar.notFound": "This car is no longer available.",
       "carAvailability.editConflict": "There are active reservations overlapping those days.",
       "carAvailability.withdrawConflict": "Can't withdraw: there are active reservations.",
       "carAvailability.notFound": "Availability period not found.",

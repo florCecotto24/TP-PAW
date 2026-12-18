@@ -9,8 +9,6 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
@@ -22,13 +20,12 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
-import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.ModelDto;
 import ar.edu.itba.paw.webapp.dto.rest.PriceMarketInsightDto;
 import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
-import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
+import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
@@ -41,24 +38,24 @@ public final class ModelCatalogSupport {
 
     private final CarBrandService carBrandService;
     private final CarModelService carModelService;
-    private final CarService carService;
     private final CarMarketInsightService carMarketInsightService;
     private final AdminService adminService;
     private final CatalogResourceAccess catalogResourceAccess;
+    private final CarResourceAccess carResourceAccess;
 
     public ModelCatalogSupport(
             final CarBrandService carBrandService,
             final CarModelService carModelService,
-            final CarService carService,
             final CarMarketInsightService carMarketInsightService,
             final AdminService adminService,
-            final CatalogResourceAccess catalogResourceAccess) {
+            final CatalogResourceAccess catalogResourceAccess,
+            final CarResourceAccess carResourceAccess) {
         this.carBrandService = carBrandService;
         this.carModelService = carModelService;
-        this.carService = carService;
         this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
         this.catalogResourceAccess = catalogResourceAccess;
+        this.carResourceAccess = carResourceAccess;
     }
 
     /**
@@ -135,13 +132,20 @@ public final class ModelCatalogSupport {
         return Response.noContent().build();
     }
 
-    public Response priceInsightResponse(final long modelId, final Long excludeCarId, final UriInfo uriInfo) {
+    /**
+     * {@code excludeCarId} must be a car the viewer can read ({@code GET /cars/{id}} rules): a hidden car gets
+     * the same 404 as a missing one, so its existence and model do not leak.
+     */
+    public Response priceInsightResponse(
+            final long modelId,
+            final Long excludeCarId,
+            final RydenUserDetails viewer,
+            final UriInfo uriInfo) {
         requireModel(modelId);
         if (excludeCarId == null) {
             return Response.noContent().build();
         }
-        final Car car = carService.getCarById(excludeCarId)
-                .orElseThrow(() -> new CarNotFoundException(excludeCarId));
+        final Car car = carResourceAccess.requireViewableCar(excludeCarId, viewer);
         final long carModelId = car.getCarModel()
                 .map(CarModel::getId)
                 .orElse(-1L);
@@ -160,15 +164,13 @@ public final class ModelCatalogSupport {
         if (validated == null || Boolean.TRUE.equals(validated)) {
             models = carModelService.findValidatedByBrandIdOrdered(brandId);
         } else {
-            requireAdmin();
             models = carModelService.findByBrandIdOrdered(brandId);
         }
         return modelList(models, uriInfo);
     }
 
-    /** Admin moderation queue of pending models, across brands, SQL-paginated. */
+    /** Admin moderation queue of pending models, across brands, SQL-paginated (admin-only in WebAuthConfig). */
     private Response listPendingModels(final PaginationParams paging, final UriInfo uriInfo) {
-        requireAdmin();
         final Page<CarModel> modelPage =
                 carModelService.findPendingPage(paging.getZeroBasedPage(), paging.getPageSize());
         final List<ModelDto> dtos = modelPage.getContent().stream()
@@ -194,11 +196,5 @@ public final class ModelCatalogSupport {
         return Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
                 .header("X-Total-Count", dtos.size())
                 .build();
-    }
-
-    private static void requireAdmin() {
-        if (!AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication())) {
-            throw new AccessDeniedException("Admin role required.");
-        }
     }
 }

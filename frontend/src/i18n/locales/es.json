@@ -127,6 +127,7 @@
       "car.activate.identityRequired": "Necesitás subir tu documento de identidad para activar el auto.",
       "car.create.modelPending": "El modelo quedó pendiente de aprobación.",
       "favCar.cannotFavOwn": "No podés agregar tu propio auto a favoritos.",
+      "favCar.notFound": "Este auto ya no está disponible.",
       "carAvailability.editConflict": "Hay reservas activas que se solapan con esos días.",
       "carAvailability.withdrawConflict": "No se puede retirar: hay reservas activas.",
       "carAvailability.notFound": "No se encontró el período de disponibilidad.",

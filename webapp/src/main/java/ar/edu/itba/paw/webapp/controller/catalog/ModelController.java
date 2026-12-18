@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
+import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.ModelCatalogSupport;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 
@@ -36,6 +37,7 @@ public class ModelController {
 
     private final ModelCatalogSupport modelCatalogSupport;
     private final PaginationSupport paginationSupport;
+    private final CurrentUserResolver currentUserResolver;
 
     @Context
     private UriInfo uriInfo;
@@ -43,13 +45,14 @@ public class ModelController {
     @Autowired
     public ModelController(
             final ModelCatalogSupport modelCatalogSupport,
-            final PaginationSupport paginationSupport) {
+            final PaginationSupport paginationSupport,
+            final CurrentUserResolver currentUserResolver) {
         this.modelCatalogSupport = modelCatalogSupport;
         this.paginationSupport = paginationSupport;
+        this.currentUserResolver = currentUserResolver;
     }
 
-    // Not a @PreAuthorize candidate: validated models are public and validated=false (pending) is
-    // admin-only, which depends on the query param, so the admin gate lives in ModelCatalogSupport.
+    // validated=false (pending models) is admin-only: PendingCatalogRequestMatcher in WebAuthConfig.
     @GET
     @Produces(VndMediaType.MODEL_V1_JSON)
     public Response listModels(
@@ -84,7 +87,8 @@ public class ModelController {
     public Response priceInsight(
             @PathParam("modelId") final long modelId,
             @QueryParam("excludeCarId") final Long excludeCarId) {
-        return modelCatalogSupport.priceInsightResponse(modelId, excludeCarId, uriInfo);
+        return modelCatalogSupport.priceInsightResponse(
+                modelId, excludeCarId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
     @PATCH

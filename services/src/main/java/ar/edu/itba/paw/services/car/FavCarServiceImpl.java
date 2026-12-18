@@ -96,6 +96,11 @@ public class FavCarServiceImpl implements FavCarService {
         if (car.getOwner().getId() == userId) {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_CANNOT_FAV_OWN);
         }
+        // Only listed cars can become favorites. A hidden car (paused, deactivated, …) gets the same error as a
+        // missing one, so the endpoint does not reveal that it exists.
+        if (car.getStatus() != Car.Status.ACTIVE) {
+            throw new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND);
+        }
     }
 
     @Override

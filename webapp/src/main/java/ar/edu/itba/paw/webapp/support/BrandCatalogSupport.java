@@ -8,7 +8,6 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -43,10 +42,7 @@ public final class BrandCatalogSupport {
             final Boolean validated,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        if (Boolean.FALSE.equals(validated)) {
-            requireAdmin();
-        }
-        // Pending brands are admin-only: without the param, everyone else gets only the validated ones.
+        // validated=false is admin-only (WebAuthConfig). Without the param, non-admins get only validated brands.
         final Boolean visible = validated == null && !isAdmin() ? Boolean.TRUE : validated;
         final Page<CarBrand> brandPage =
                 carBrandService.findPage(visible, paging.getZeroBasedPage(), paging.getPageSize());
@@ -97,15 +93,6 @@ public final class BrandCatalogSupport {
         }
         adminService.rejectCarBrand(id);
         return Response.noContent().build();
-    }
-
-    /**
-     * Admin gate when a collection query opts into pending rows ({@code validated=false}).
-     */
-    private static void requireAdmin() {
-        if (!isAdmin()) {
-            throw new AccessDeniedException("Admin role required.");
-        }
     }
 
     private static boolean isAdmin() {
