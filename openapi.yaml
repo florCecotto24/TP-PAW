@@ -24,6 +24,11 @@ openapi: 3.0.3
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
 #     usuario logueado (sustituto canónico de /me, ver decisión D2).
+#   - Caché (ApiCacheHeadersFilter, en TODAS las respuestas): `Vary: Authorization`
+#     siempre; `Cache-Control: private` si el request trae Authorization;
+#     `private, no-store` si la respuesta emite tokens. Los GET JSON sin política
+#     propia usan `no-store` (anónimo) o `private, no-cache` (autenticado) y
+#     `Vary: Accept`.
 #   - Paginación SIEMPRE por header `Link` (rel first/prev/next/last),
 #     honrando los query params de filtro. El body es solo la lista de
 #     entidades, nunca {content,page,totalPages}.
@@ -922,8 +927,8 @@ paths:
               description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}`).
               schema: { type: string }
             Vary:
-              description: Negociación por `Accept`.
-              schema: { type: string, example: Accept }
+              description: Negociación por `Accept`; varía también según quién pide (`Authorization`).
+              schema: { type: string, example: "Accept, Authorization" }
           content:
             application/vnd.paw.car.v1+json:
               schema: { $ref: "#/components/schemas/CarDto" }
@@ -2044,7 +2049,7 @@ components:
         ETag:
           schema: { type: string }
         Vary:
-          schema: { type: string, example: Accept }
+          schema: { type: string, example: "Accept, Authorization" }
     MethodNotAllowed:
       description: 405 — El recurso existe pero el verbo no aplica.
       content:

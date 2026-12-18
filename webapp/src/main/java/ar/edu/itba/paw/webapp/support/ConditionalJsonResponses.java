@@ -13,8 +13,9 @@ import javax.ws.rs.core.Response;
  *
  * Uses a caller-supplied version token (typically derived from {@code updatedAt}) so clients
  * can revalidate with {@code If-None-Match} and receive {@code 304 Not Modified} without
- * re-serializing the DTO. {@link ar.edu.itba.paw.webapp.config.ApiCacheHeadersFilter} skips
- * responses that already carry an {@code ETag} header.
+ * re-serializing the DTO. {@link ar.edu.itba.paw.webapp.config.ApiCacheHeadersFilter} keeps this
+ * policy but adds {@code private} and {@code Vary: Authorization} for credentialed callers (and
+ * {@code no-store} when the response issues JWTs).
  */
 public final class ConditionalJsonResponses {
 
