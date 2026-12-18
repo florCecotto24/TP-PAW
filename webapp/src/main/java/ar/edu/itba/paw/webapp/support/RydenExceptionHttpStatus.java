@@ -10,6 +10,7 @@ import ar.edu.itba.paw.exception.car.CarModelConflictException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPublishPrerequisitesMissingException;
+import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
@@ -45,6 +46,7 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarBrandConflictException
                 || exception instanceof CarModelConflictException
                 || exception instanceof CarStatusTransitionConflictException
+                || exception instanceof CarHasActiveReservationsException
                 || exception instanceof ReservationConflictException
                 || exception instanceof ReservationCancelNotAllowedException) {
             return Response.Status.CONFLICT;

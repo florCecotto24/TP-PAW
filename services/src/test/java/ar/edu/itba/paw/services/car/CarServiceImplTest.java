@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.car;
 
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -15,16 +16,20 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
+import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.persistence.car.CarDao;
 
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
@@ -70,6 +75,9 @@ public class CarServiceImplTest {
 
     @Mock
     private CarExhaustionRowProcessor carExhaustionRowProcessor;
+
+    @Mock
+    private ReservationService reservationService;
 
     @InjectMocks
     private CarServiceImpl carService;
@@ -421,5 +429,40 @@ public class CarServiceImplTest {
 
         // 3.Assert — no listing demoted
         Assertions.assertTrue(result.isEmpty());
+    }
+
+    private static Car ownedCar(final long carId, final long ownerId) {
+        return Car.builder()
+                .id(carId)
+                .owner(User.identities(ownerId, "owner@test.com", "Owner", "Test"))
+                .plate("DEA001")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+    }
+
+    @Test
+    public void testDeactivateCarRejectsACarWithActiveReservations() {
+        // 1. Arrange — a rider still holds an accepted booking on the car
+        Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 1L)));
+        Mockito.when(reservationService.findBlockingReservationsByCarId(5L)).thenReturn(List.of(
+                new BlockingReservationProjection(90L, 5L, OffsetDateTime.parse("2030-01-01T10:00:00Z"),
+                        OffsetDateTime.parse("2030-01-03T10:00:00Z"), Reservation.Status.ACCEPTED)));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarHasActiveReservationsException.class, () -> carService.deactivateCar(1L, 5L));
+    }
+
+    @Test
+    public void testDeactivateCarDeactivatesACarWithoutActiveReservations() {
+        // 1. Arrange
+        Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 1L)));
+        Mockito.when(reservationService.findBlockingReservationsByCarId(5L)).thenReturn(List.of());
+
+        // 2. Act
+        final boolean deactivated = carService.deactivateCar(1L, 5L);
+
+        // 3. Assert
+        Assertions.assertTrue(deactivated);
     }
 }

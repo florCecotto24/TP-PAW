@@ -120,13 +120,6 @@ public interface ReservationService {
     long calculateBillableDays(OffsetDateTime startDate, OffsetDateTime endDate);
 
     /**
-     * Cancels without participant checks (e.g. expired pending payment job). Persists
-     * {@link ar.edu.itba.paw.models.domain.reservation.Reservation.Status#CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF}. Prefer
-     * {@link #cancelReservationAsParticipant(long, long)} for user-initiated cancellations.
-     */
-    Optional<Reservation> cancelReservation(long reservationId);
-
-    /**
      * Rider or owner may cancel {@code PENDING} without payment receipt, or either may cancel {@code ACCEPTED}
      * before pickup ({@code start_date}). Confirmed cancellations with a prior payment receipt require the owner to
      * upload a refund proof (see refund columns). Other states are rejected.

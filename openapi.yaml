@@ -992,6 +992,13 @@ paths:
         "204": { description: Desactivado. }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El auto tiene reservas pendientes, aceptadas o en curso; hay que
+            cancelarlas antes de desactivarlo.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   # --- Disponibilidad: sub-recurso fuerte con identidad propia ---
   /cars/{id}/availabilities:

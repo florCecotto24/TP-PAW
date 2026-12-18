@@ -470,8 +470,10 @@ public class CarJpaDao implements CarDao {
             return List.of();
         }
         return em.createQuery(
+                        // ORDER BY id: callers lock these cars one by one (lockForReservationWrite), and a fixed
+                        // order keeps two concurrent loops over the same owner from deadlocking each other.
                         "FROM Car c LEFT JOIN FETCH c.carModel m LEFT JOIN FETCH m.brand "
-                                + "WHERE c.owner.id = :ownerId AND c.status IN :statuses",
+                                + "WHERE c.owner.id = :ownerId AND c.status IN :statuses ORDER BY c.id",
                         Car.class)
                 .setParameter("ownerId", ownerId)
                 .setParameter("statuses", statuses)

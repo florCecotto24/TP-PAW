@@ -44,12 +44,6 @@ public interface ReservationWorkflowService {
             String untilDateTime);
 
     /**
-     * Cancels without participant checks (e.g. expired pending payment job). Persists
-     * {@link ar.edu.itba.paw.models.domain.reservation.Reservation.Status#CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF}.
-     */
-    Optional<Reservation> cancelReservation(long reservationId);
-
-    /**
      * Cancels every blocking reservation on {@code carId} when an admin pauses the listing.
      * Pending unpaid and confirmed rows become {@code cancelled_by_owner}; refund metadata applies
      * when a payment receipt was already uploaded.

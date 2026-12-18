@@ -291,20 +291,6 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
 
     @Override
     @Transactional
-    public Optional<Reservation> cancelReservation(final long reservationId) {
-        final Reservation.Status status = Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF;
-        reservationService.updateReservationStatus(reservationId, status.name().toLowerCase(Locale.ROOT));
-        final Optional<Reservation> reservationOpt = reservationService.getReservationById(reservationId);
-        reservationOpt.ifPresent(r -> {
-            mailComposer.sendCancellationEmail(r, true);
-            LOGGER.atInfo().addArgument(reservationId)
-                    .log("Reservation id={} cancelled (missing payment proof)");
-        });
-        return reservationOpt;
-    }
-
-    @Override
-    @Transactional
     public void cancelBlockingReservationsForAdminCarPause(final long carId) {
         final OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
         for (final BlockingReservationProjection projection :

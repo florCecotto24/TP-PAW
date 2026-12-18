@@ -314,12 +314,6 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    public Optional<Reservation> cancelReservation(final long reservationId) {
-        return workflowService.cancelReservation(reservationId);
-    }
-
-    @Override
-    @Transactional
     public Optional<Reservation> cancelReservationAsParticipant(final long userId, final long reservationId) {
         return workflowService.cancelReservationAsParticipant(userId, reservationId);
     }

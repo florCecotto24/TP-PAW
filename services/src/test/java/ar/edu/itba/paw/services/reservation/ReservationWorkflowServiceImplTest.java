@@ -311,36 +311,6 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
-    void testCancelReservationReturnsReservationInMissingPaymentProofStatus() {
-        // 1. Arrange — system-driven cancel for expired payment-proof window.
-        final long reservationId = 77L;
-        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
-        final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
-        final Car car = Car.builder()
-                .id(1L).owner(owner).plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
-                .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        final Reservation cancelled = Reservation.builder()
-                .id(reservationId).rider(rider).car(car)
-                .status(Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF)
-                .totalPrice(new BigDecimal("100.00"))
-                .startDate(OffsetDateTime.parse("2099-01-01T10:00:00Z"))
-                .endDate(OffsetDateTime.parse("2099-01-02T18:00:00Z"))
-                .createdAt(now).updatedAt(now)
-                .build();
-        Mockito.when(reservationService.getReservationById(reservationId)).thenReturn(Optional.of(cancelled));
-
-        // 2. Act
-        final Optional<Reservation> result = workflowService.cancelReservation(reservationId);
-
-        // 3. Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF, result.get().getStatus());
-        Assertions.assertEquals(reservationId, result.get().getId());
-    }
-
-    @Test
     void testCancelReservationAsParticipantByRiderOnPendingReturnsCancelledByRider() {
         // 1. Arrange — rider cancels their PENDING reservation that has no payment receipt yet.
         final long reservationId = 88L;

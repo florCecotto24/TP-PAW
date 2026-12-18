@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
+import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
@@ -47,6 +48,7 @@ import ar.edu.itba.paw.persistence.car.CarDao;
 
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
@@ -69,6 +71,7 @@ public class CarServiceImpl implements CarService {
     private final CarMarketInsightService carMarketInsightService;
     private final CarGalleryMediaService carGalleryMediaService;
     private final CarExhaustionRowProcessor carExhaustionRowProcessor;
+    private final ReservationService reservationService;
 
     @Autowired
     public CarServiceImpl(
@@ -84,7 +87,8 @@ public class CarServiceImpl implements CarService {
             final CarListingPolicyService carListingPolicyService,
             final CarMarketInsightService carMarketInsightService,
             final CarGalleryMediaService carGalleryMediaService,
-            final CarExhaustionRowProcessor carExhaustionRowProcessor) {
+            final CarExhaustionRowProcessor carExhaustionRowProcessor,
+            @Lazy final ReservationService reservationService) {
         this.carDao = carDao;
         this.userService = userService;
         this.userReadinessService = userReadinessService;
@@ -98,6 +102,7 @@ public class CarServiceImpl implements CarService {
         this.carMarketInsightService = carMarketInsightService;
         this.carGalleryMediaService = carGalleryMediaService;
         this.carExhaustionRowProcessor = carExhaustionRowProcessor;
+        this.reservationService = reservationService;
     }
 
     @Override
@@ -245,10 +250,15 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public boolean deactivateCar(final long ownerId, final long carId) {
+        // The booking lock serializes this with reservation creation: either the booking commits first and
+        // is found below, or it sees the car DEACTIVATED and is rejected.
         carDao.lockForReservationWrite(carId);
         final Optional<Car> carOpt = carDao.getCarById(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
             return false;
+        }
+        if (!reservationService.findBlockingReservationsByCarId(carId).isEmpty()) {
+            throw new CarHasActiveReservationsException(carId);
         }
         carDao.setCarStatus(carId, Car.Status.DEACTIVATED);
         return true;

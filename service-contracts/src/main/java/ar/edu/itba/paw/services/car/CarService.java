@@ -95,6 +95,8 @@ public interface CarService {
      * Permanently deactivates a car (owner-initiated terminal state).
      *
      * @return {@code true} when the car existed and belonged to the owner
+     * @throws ar.edu.itba.paw.exception.car.CarHasActiveReservationsException when the car still has pending,
+     *     accepted or started reservations (the owner must cancel them first)
      */
     boolean deactivateCar(long ownerId, long carId);
 

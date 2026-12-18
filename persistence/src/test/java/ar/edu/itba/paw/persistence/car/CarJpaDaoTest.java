@@ -748,4 +748,21 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("Edited before the lock", jdbcTemplate.queryForObject(
                 "SELECT description FROM cars WHERE id = ?", String.class, car.getId()));
     }
+
+    @Test
+    void testFindCarsByOwnerAndStatusesReturnsThemInIdOrder() {
+        // 1. Arrange — inserted with the higher id first
+        jdbcTemplate.update(
+                "INSERT INTO cars (id, owner_id, plate, transmission, powertrain, status) VALUES (?, ?, ?, ?, ?, ?)",
+                9002L, ownerId, "ORD002", "MANUAL", "GASOLINE", "lack_doc");
+        jdbcTemplate.update(
+                "INSERT INTO cars (id, owner_id, plate, transmission, powertrain, status) VALUES (?, ?, ?, ?, ?, ?)",
+                9001L, ownerId, "ORD001", "MANUAL", "GASOLINE", "lack_doc");
+
+        // 2. Act
+        final List<Car> cars = dao.findCarsByOwnerAndStatuses(ownerId, List.of(Car.Status.LACK_DOC));
+
+        // 3. Assert — a fixed lock order for callers that lock them one by one
+        Assertions.assertEquals(List.of(9001L, 9002L), cars.stream().map(Car::getId).toList());
+    }
 }
