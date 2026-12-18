@@ -2,7 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 
 export interface GalleryMediaItem {
+  /** Original bytes: the full-screen modal. */
   url: string;
+  /** Reduced copy for the grid (images only); falls back to {@code url}. */
+  previewUrl?: string;
   video?: boolean;
   contentType?: string;
 }
@@ -111,7 +114,7 @@ export default function CarDetailGalleryGrid({
       <div className="car-detail-gallery car-detail-gallery--single rounded-4 overflow-hidden">
         <GalleryCell
           item={mediaItems[0]}
-          src={mediaItems[0].url}
+          src={mediaItems[0].previewUrl ?? mediaItems[0].url}
           vehicleLabel={openAria}
           modalId={modalId}
           index={0}
@@ -127,7 +130,7 @@ export default function CarDetailGalleryGrid({
       <div className="car-detail-gallery car-detail-gallery--pair rounded-4 overflow-hidden">
         <GalleryCell
           item={mediaItems[0]}
-          src={mediaItems[0].url}
+          src={mediaItems[0].previewUrl ?? mediaItems[0].url}
           vehicleLabel={openAria}
           modalId={modalId}
           index={0}
@@ -136,7 +139,7 @@ export default function CarDetailGalleryGrid({
         />
         <GalleryCell
           item={mediaItems[1]}
-          src={mediaItems[1].url}
+          src={mediaItems[1].previewUrl ?? mediaItems[1].url}
           vehicleLabel={openAria}
           modalId={modalId}
           index={1}
@@ -152,7 +155,7 @@ export default function CarDetailGalleryGrid({
     <div className="car-detail-gallery rounded-4 overflow-hidden">
       <GalleryCell
         item={mediaItems[0]}
-        src={mediaItems[0].url}
+        src={mediaItems[0].previewUrl ?? mediaItems[0].url}
         vehicleLabel={openAria}
         modalId={modalId}
         index={0}
@@ -161,7 +164,7 @@ export default function CarDetailGalleryGrid({
       />
       <GalleryCell
         item={mediaItems[1]}
-        src={mediaItems[1].url}
+        src={mediaItems[1].previewUrl ?? mediaItems[1].url}
         vehicleLabel={openAria}
         modalId={modalId}
         index={1}
@@ -170,7 +173,7 @@ export default function CarDetailGalleryGrid({
       />
       <GalleryCell
         item={mediaItems[2]}
-        src={mediaItems[2].url}
+        src={mediaItems[2].previewUrl ?? mediaItems[2].url}
         vehicleLabel={openAria}
         modalId={modalId}
         index={2}

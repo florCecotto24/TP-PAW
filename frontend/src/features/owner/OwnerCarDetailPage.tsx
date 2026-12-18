@@ -337,6 +337,7 @@ export default function OwnerCarDetailPage() {
                   {coverMedia ? (
                     <AuthenticatedCoverMedia
                       src={coverMedia.links.self}
+                      size="thumb"
                       preferVideo={coverMedia.kind === 'video'}
                       alt={`${car.brandName} ${car.modelName}`}
                       className="w-100 h-100"

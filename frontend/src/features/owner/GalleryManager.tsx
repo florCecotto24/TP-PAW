@@ -75,6 +75,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
                     <AuthenticatedImg
                       className="img-fluid rounded publish-gallery-media w-100"
                       src={p.links.self}
+                      size="thumb"
                       alt=""
                       fallback={
                         <div className="publish-gallery-media w-100 d-flex align-items-center justify-content-center text-secondary bg-body-tertiary rounded">

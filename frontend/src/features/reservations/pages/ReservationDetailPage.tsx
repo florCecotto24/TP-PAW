@@ -451,6 +451,7 @@ export default function ReservationDetailPage() {
                 {carCoverUri ? (
                   <AuthenticatedImg
                     src={carCoverUri}
+                    size="thumb"
                     alt={carLabel || t('res.detail.carSummaryTitle')}
                     className="w-100 h-100"
                     style={{ objectFit: 'cover' }}

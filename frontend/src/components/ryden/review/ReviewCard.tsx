@@ -10,8 +10,10 @@ export interface ReviewCardProps {
   dateLabel: string;
   rating: number;
   comment?: string | null;
-  /** Foto adjunta a la reseña (no el avatar del autor). */
+  /** Foto adjunta a la reseña (no el avatar del autor): el original, que abre el link. */
   imageUrl?: string | null;
+  /** Copia reducida que se muestra en la tarjeta; si falta, se usa {@code imageUrl}. */
+  imagePreviewUrl?: string | null;
   /** Foto de perfil del autor; si falta, se muestran iniciales. */
   avatarUrl?: string | null;
 }
@@ -24,6 +26,7 @@ export default function ReviewCard({
   rating,
   comment,
   imageUrl,
+  imagePreviewUrl,
   avatarUrl,
 }: ReviewCardProps) {
   const { t } = useTranslation();
@@ -54,7 +57,7 @@ export default function ReviewCard({
         {imageUrl ? (
           <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="d-block mt-2">
             <img
-              src={imageUrl}
+              src={imagePreviewUrl ?? imageUrl}
               alt={t('reviewCard.image.alt')}
               className="img-fluid rounded-3 listing-review-card-image"
               loading="lazy"

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import CarCardImage from '../../../components/CarCardImage';
 import { ConsumerCarCard } from '../../../components/ryden';
-import { apiAssetUrl } from '../../../api/uri';
+import { imageAssetUrl } from '../../../api/uri';
 import { carDetailHref, carDtoToConsumerCard } from '../carCardAdapter';
 import { useBrowseCarFavorite } from '../hooks';
 import type { To } from 'react-router-dom';
@@ -21,7 +21,7 @@ export default function BrowseCarCard({
   const card = carDtoToConsumerCard(car);
   const { favoritable, favorited, favoriteBusy, onToggleFavorite } = useBrowseCarFavorite(car);
   const resolvedHref = href ?? carDetailHref(car, searchQuery ? { ...searchQuery, src: 'search' } : undefined);
-  const imageUrl = car.links.cover ? apiAssetUrl(car.links.cover) : null;
+  const imageUrl = car.links.cover ? imageAssetUrl(car.links.cover, 'thumb') : null;
 
   return (
     <ConsumerCarCard
