@@ -27,7 +27,7 @@ Startup **requires** **`.properties`** files that are **not** in the repository 
 
 Those files hold JDBC settings, SMTP password, JWT secret, and `mail.app.base.url`, in addition to shared settings in committed `application.properties`. Without the `.properties` file for the active profile, the Spring context will not start.
 
-The WAR packages `application-deployed.properties` (Tomcat on Pampero reads it from `WEB-INF/classes`, which is never served) and excludes `application-local.properties`. Whoever builds the delivery WAR must set a strong `app.security.jwt.secret` (at least 256 random bits) in their `application-deployed.properties`; without it the application does not start.
+The WAR packages `application-deployed.properties` (Tomcat on Pampero reads it from `WEB-INF/classes`, which is never served) and excludes `application-local.properties`. Whoever builds the delivery WAR must set a strong `app.security.jwt.secret` (at least 256 random bits) in their `application-deployed.properties`; without it, or with one shorter than 32 bytes or containing `change-me`, the application does not start.
 
 ## Build and run (from repository root)
 

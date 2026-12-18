@@ -10,9 +10,9 @@ spring.datasource.password=change-me-deployed
 # Public base URL for email CTAs (Pampero / production origin, no trailing slash)
 mail.app.base.url=http://pawserver.it.itba.edu.ar/paw-2026a-08
 
-# JWT signing secret (REQUIRED outside local/test: the app fails to start if blank in a deployed profile).
-# Use a long, fixed random value (>= 32 bytes recommended) so tokens survive restarts/redeploys. It is
-# hashed with SHA-256 to derive the HMAC key, so any length is accepted — but a stable value is essential.
+# JWT signing secret (REQUIRED outside local/test).
+# Use a long, fixed random value so tokens survive restarts/redeploys. The app fails to start in a deployed
+# profile if the secret is shorter than 32 bytes (UTF-8) or still contains "change-me" (any case).
 app.security.jwt.secret=change-me-to-a-long-random-secret
 
 # Gmail / SMTP app password
