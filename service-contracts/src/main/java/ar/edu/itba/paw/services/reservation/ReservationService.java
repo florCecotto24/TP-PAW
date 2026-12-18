@@ -405,22 +405,20 @@ public interface ReservationService {
             OffsetDateTime newPaymentProofDeadlineAt);
 
     /**
-     * Participant cancellation row mutation: status plus optional refund obligation (confirmed reservation
-     * with prior payment). Returns rows affected.
+     * Participant cancellation row mutation. The refund obligation is decided on the locked row (the rider
+     * paid), never by the caller; {@code refundProofDeadlineIfPaid} is used only when a refund is required.
+     * Returns rows affected.
      */
     int updateParticipantCancellationWithRefundMeta(
             long reservationId,
             String statusLower,
-            boolean paymentRefundRequired,
-            OffsetDateTime refundProofDeadlineAtOrNull);
+            OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * Admin car-pause cascade cancellation with correct terminal status per row state.
+     * Admin car-pause cascade cancellation. The refund obligation is decided on the locked row;
+     * {@code refundProofDeadlineIfPaid} is used only when a refund is required. Returns rows affected.
      */
-    int applyAdminCarPauseCancellation(
-            long reservationId,
-            boolean paymentRefundRequired,
-            OffsetDateTime refundProofDeadlineAtOrNull);
+    int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
     /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
     int markCarReturned(long reservationId, long ownerUserId);

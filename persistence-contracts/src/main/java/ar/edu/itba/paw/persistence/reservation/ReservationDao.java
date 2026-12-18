@@ -202,23 +202,22 @@ public interface ReservationDao {
     int claimPendingPaymentProofEmailSent(long reservationId);
 
     /**
-     * Participant cancellation: status plus optional refund obligation (confirmed reservation with prior payment).
-     * Returns 0 when the row is absent, not in a cancellable state, or a concurrent receipt upload won the race.
+     * Participant cancellation of a receipt-less PENDING or a not-yet-started ACCEPTED reservation. Whether the
+     * rider must be refunded is decided here, on the locked row (a payment receipt is attached), so a payment
+     * that arrived after the caller loaded the reservation is not lost. {@code refundProofDeadlineIfPaid} is
+     * stored only when a refund is required. Returns 0 when the row is absent or no longer cancellable.
      */
     int updateParticipantCancellationWithRefundMeta(
             long reservationId,
             String statusLower,
-            boolean paymentRefundRequired,
-            OffsetDateTime refundProofDeadlineAtOrNull);
+            OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * Admin car-pause cascade: cancels blocking reservations with the correct terminal status
-     * ({@code cancelled_due_to_missing_payment_proof} only for unpaid pending rows).
+     * Admin car-pause cascade: cancels a PENDING, ACCEPTED or STARTED reservation as {@code cancelled_by_owner}.
+     * The refund obligation is decided on the locked row (a payment receipt is attached), and
+     * {@code refundProofDeadlineIfPaid} is stored only when a refund is required. Returns 0 otherwise.
      */
-    int applyAdminCarPauseCancellation(
-            long reservationId,
-            boolean paymentRefundRequired,
-            OffsetDateTime refundProofDeadlineAtOrNull);
+    int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
     int attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId);
 

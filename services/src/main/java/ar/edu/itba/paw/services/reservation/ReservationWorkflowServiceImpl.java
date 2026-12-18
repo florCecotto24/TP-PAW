@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import static ar.edu.itba.paw.util.ReservationServiceSupport.isBlank;
 
 import java.time.Instant;
@@ -299,33 +298,39 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     private void cancelReservationForAdminCarPause(final Reservation r, final OffsetDateTime nowUtc) {
         final long reservationId = r.getId();
         switch (r.getStatus()) {
-            case PENDING, ACCEPTED, STARTED -> cancelConfirmedForAdminPause(reservationId, r, nowUtc);
+            case PENDING, ACCEPTED, STARTED -> cancelConfirmedForAdminPause(reservationId, nowUtc);
             default -> {
                 // no-op
             }
         }
     }
 
-    private void cancelConfirmedForAdminPause(
-            final long reservationId,
-            final Reservation r,
-            final OffsetDateTime nowUtc) {
-        final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        final OffsetDateTime refundDeadline = refundRequired
-                ? nowUtc.plusHours(pricingService.getConfiguredRefundProofDeadlineHours())
-                : null;
-        if (reservationService.applyAdminCarPauseCancellation(reservationId, refundRequired, refundDeadline) == 0) {
+    private void cancelConfirmedForAdminPause(final long reservationId, final OffsetDateTime nowUtc) {
+        if (reservationService.applyAdminCarPauseCancellation(reservationId, refundDeadlineIfPaid(nowUtc)) == 0) {
             return;
         }
-        final Optional<Reservation> cancelled = reservationService.getReservationById(reservationId);
-        cancelled.ifPresent(res -> {
-            mailComposer.sendCancellationEmail(res, !refundRequired);
-            if (refundRequired) {
-                reservationPaymentService.sendOwnerRefundProofObligationEmail(res, false);
-            }
+        reservationService.getReservationById(reservationId).ifPresent(res -> {
+            sendCancellationEmails(res);
             LOGGER.atInfo().addArgument(reservationId)
                     .log("Admin car pause cancelled reservation id={}");
         });
+    }
+
+    /** Candidate refund-proof deadline; the locked write keeps it only if the rider had paid. */
+    private OffsetDateTime refundDeadlineIfPaid(final OffsetDateTime nowUtc) {
+        return nowUtc.plusHours(pricingService.getConfiguredRefundProofDeadlineHours());
+    }
+
+    /**
+     * Cancellation emails decided by the state the locked write stored, not by the copy loaded before it:
+     * a payment accepted in between must still trigger the owner's refund obligation.
+     */
+    private void sendCancellationEmails(final Reservation cancelled) {
+        final boolean refundRequired = cancelled.isPaymentRefundRequired();
+        mailComposer.sendCancellationEmail(cancelled, !refundRequired);
+        if (refundRequired) {
+            reservationPaymentService.sendOwnerRefundProofObligationEmail(cancelled, false);
+        }
     }
 
     @Override
@@ -346,11 +351,27 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final Reservation.Status cancelledStatus =
                 isRider ? Reservation.Status.CANCELLED_BY_RIDER : Reservation.Status.CANCELLED_BY_OWNER;
         final OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
-        return switch (r.getStatus()) {
-            case PENDING -> cancelPendingAsParticipant(userId, reservationId, r, cancelledStatus);
-            case ACCEPTED -> cancelAcceptedAsParticipant(userId, reservationId, r, cancelledStatus, nowUtc);
-            default -> Optional.empty();
+        // Fast rejection on the loaded copy; the DAO checks again on the locked, re-read row.
+        final boolean cancellable = switch (r.getStatus()) {
+            case PENDING -> r.getPaymentReceiptFileId().isEmpty();
+            case ACCEPTED -> nowUtc.isBefore(r.getStartDate());
+            default -> false;
         };
+        if (!cancellable) {
+            return Optional.empty();
+        }
+        final int updated = reservationService.updateParticipantCancellationWithRefundMeta(
+                reservationId, cancelledStatus.name().toLowerCase(Locale.ROOT), refundDeadlineIfPaid(nowUtc));
+        if (updated == 0) {
+            return Optional.empty();
+        }
+        final Optional<Reservation> cancelled = reservationService.getReservationById(reservationId);
+        cancelled.ifPresent(res -> {
+            sendCancellationEmails(res);
+            LOGGER.atInfo().addArgument(userId).addArgument(reservationId).addArgument(cancelledStatus)
+                    .log("Participant userId={} cancelled reservation id={} ({})");
+        });
+        return cancelled;
     }
 
     @Override
@@ -368,58 +389,6 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         }
         return cancelReservationAsParticipant(viewerUserId, reservationId)
                 .orElseThrow(ReservationCancelNotAllowedException::notAllowed);
-    }
-
-    private Optional<Reservation> cancelPendingAsParticipant(
-            final long userId,
-            final long reservationId,
-            final Reservation r,
-            final Reservation.Status cancelledStatus) {
-        if (r.getPaymentReceiptFileId().isPresent()) {
-            return Optional.empty();
-        }
-        final int updated = reservationService.updateParticipantCancellationWithRefundMeta(
-                reservationId, cancelledStatus.name().toLowerCase(Locale.ROOT), false, null);
-        if (updated == 0) {
-            return Optional.empty();
-        }
-        final Optional<Reservation> cancelled = reservationService.getReservationById(reservationId);
-        cancelled.ifPresent(res -> {
-            mailComposer.sendCancellationEmail(res, true);
-            LOGGER.atInfo().addArgument(userId).addArgument(reservationId).addArgument(cancelledStatus)
-                    .log("Participant userId={} cancelled reservation id={} ({})");
-        });
-        return cancelled;
-    }
-
-    private Optional<Reservation> cancelAcceptedAsParticipant(
-            final long userId,
-            final long reservationId,
-            final Reservation r,
-            final Reservation.Status cancelledStatus,
-            final OffsetDateTime nowUtc) {
-        if (!nowUtc.isBefore(r.getStartDate())) {
-            return Optional.empty();
-        }
-        final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        final OffsetDateTime refundDeadline = refundRequired
-                ? nowUtc.plusHours(pricingService.getConfiguredRefundProofDeadlineHours())
-                : null;
-        final int updated = reservationService.updateParticipantCancellationWithRefundMeta(
-                reservationId, cancelledStatus.name().toLowerCase(Locale.ROOT), refundRequired, refundDeadline);
-        if (updated == 0) {
-            return Optional.empty();
-        }
-        final Optional<Reservation> cancelled = reservationService.getReservationById(reservationId);
-        cancelled.ifPresent(res -> {
-            mailComposer.sendCancellationEmail(res, !refundRequired);
-            if (refundRequired) {
-                reservationPaymentService.sendOwnerRefundProofObligationEmail(res, false);
-            }
-            LOGGER.atInfo().addArgument(userId).addArgument(reservationId).addArgument(cancelledStatus)
-                    .log("Participant userId={} cancelled reservation id={} ({})");
-        });
-        return cancelled;
     }
 
     @Override

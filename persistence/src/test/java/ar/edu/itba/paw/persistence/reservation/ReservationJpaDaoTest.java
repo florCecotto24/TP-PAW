@@ -241,8 +241,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.clear();
 
         // 2. Act
-        final int updated = dao.applyAdminCarPauseCancellation(
-                reservationId, true, now.plusHours(12));
+        final int updated = dao.applyAdminCarPauseCancellation(reservationId, now.plusHours(12));
         em.flush();
 
         // 3. Assert
@@ -274,7 +273,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final int updated = dao.updateParticipantCancellationWithRefundMeta(
-                reservationId, "cancelled_by_rider", false, null);
+                reservationId, "cancelled_by_rider", OffsetDateTime.parse("2026-06-15T10:00:00Z"));
         em.flush();
 
         // 3. Assert
@@ -602,6 +601,79 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(0, cancelled);
+    }
+
+    // --- Cancellation refunds decided on the locked row (F-05: the audit's lost-refund race).
+
+    @Test
+    void testParticipantCancellationRequiresARefundWhenThePaymentArrivedAfterLoading() {
+        // 1. Arrange — loaded as PENDING without receipt; the rider's payment was accepted in another request
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("paid-before-cancel.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ? WHERE id = ?",
+                receiptId, reservationId);
+        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+
+        // 2. Act
+        dao.updateParticipantCancellationWithRefundMeta(reservationId, "cancelled_by_owner", deadline);
+        em.flush();
+
+        // 3. Assert — the rider paid, so the owner owes a refund
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT payment_refund_required FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testParticipantCancellationStoresTheRefundDeadlineWhenThePaymentArrivedAfterLoading() {
+        // 1. Arrange — same race as above
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("paid-before-cancel-2.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ? WHERE id = ?",
+                receiptId, reservationId);
+        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+
+        // 2. Act
+        dao.updateParticipantCancellationWithRefundMeta(reservationId, "cancelled_by_owner", deadline);
+        em.flush();
+
+        // 3. Assert — without a deadline the overdue-refund sweep would never pick it up
+        Assertions.assertNotNull(jdbcTemplate.queryForObject(
+                "SELECT refund_proof_deadline_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId));
+    }
+
+    @Test
+    void testParticipantCancellationOfAnUnpaidReservationNeedsNoRefund() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+
+        // 2. Act
+        dao.updateParticipantCancellationWithRefundMeta(reservationId, "cancelled_by_rider", deadline);
+        em.flush();
+
+        // 3. Assert — nothing was paid: no refund and no deadline
+        Assertions.assertNull(jdbcTemplate.queryForObject(
+                "SELECT refund_proof_deadline_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId));
+    }
+
+    @Test
+    void testAdminPauseCancellationRequiresARefundWhenThePaymentArrivedAfterLoading() {
+        // 1. Arrange — loaded as PENDING without receipt; accepted with payment in another request
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("paid-before-pause.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ? WHERE id = ?",
+                receiptId, reservationId);
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.now(ZoneOffset.UTC).plusHours(24));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT payment_refund_required FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     private static java.sql.Timestamp toTimestamp(final OffsetDateTime value) {

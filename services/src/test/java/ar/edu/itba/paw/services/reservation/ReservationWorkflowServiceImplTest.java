@@ -373,8 +373,11 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(reservationService.getReservationById(reservationId))
                 .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(cancelledByRider));
+        Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                reservationId, "cancelled_by_rider", false, null)).thenReturn(1);
+                Mockito.eq(reservationId),
+                Mockito.eq("cancelled_by_rider"),
+                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
 
         // 2. Act
         final Optional<Reservation> result = workflowService.cancelReservationAsParticipant(riderId, reservationId);
@@ -426,7 +429,6 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
                 Mockito.eq(reservationId),
                 Mockito.eq("cancelled_by_owner"),
-                Mockito.eq(true),
                 ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
 
         // 2. Act
@@ -558,11 +560,11 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(queryService.getRiderReservationById(riderId, reservationId))
                 .thenReturn(Optional.of(pending));
+        Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
                 Mockito.eq(reservationId),
                 Mockito.eq("cancelled_by_rider"),
-                Mockito.eq(false),
-                ArgumentMatchers.isNull())).thenReturn(1);
+                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
         Mockito.when(reservationService.getReservationById(reservationId))
                 .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(cancelled));

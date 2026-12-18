@@ -564,20 +564,16 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional
     public int updateParticipantCancellationWithRefundMeta(
-            final long reservationId, final String statusLower,
-            final boolean paymentRefundRequired, final OffsetDateTime refundProofDeadlineAtOrNull) {
+            final long reservationId, final String statusLower, final OffsetDateTime refundProofDeadlineIfPaid) {
         return reservationDao.updateParticipantCancellationWithRefundMeta(
-                reservationId, statusLower, paymentRefundRequired, refundProofDeadlineAtOrNull);
+                reservationId, statusLower, refundProofDeadlineIfPaid);
     }
 
     @Override
     @Transactional
     public int applyAdminCarPauseCancellation(
-            final long reservationId,
-            final boolean paymentRefundRequired,
-            final OffsetDateTime refundProofDeadlineAtOrNull) {
-        return reservationDao.applyAdminCarPauseCancellation(
-                reservationId, paymentRefundRequired, refundProofDeadlineAtOrNull);
+            final long reservationId, final OffsetDateTime refundProofDeadlineIfPaid) {
+        return reservationDao.applyAdminCarPauseCancellation(reservationId, refundProofDeadlineIfPaid);
     }
 
     @Override
