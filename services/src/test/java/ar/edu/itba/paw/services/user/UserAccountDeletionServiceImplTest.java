@@ -16,6 +16,7 @@ import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.util.format.DeletedAccountEmails;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
@@ -87,15 +88,21 @@ class UserAccountDeletionServiceImplTest {
 
     @Test
     void testDeleteAccountOfAnAlreadyDeletedAccountDoesNothing() {
-        // 1.Arrange — touching the cars would mean the deletion ran a second time.
+        // 1.Arrange — a second run would clear the OTP windows of the account's current (anonymized) email.
         final User deleted = liveUser();
         deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
-        Mockito.lenient().doThrow(new IllegalStateException("deleted twice"))
-                .when(carService).deactivateAllCarsOfOwner(USER_ID);
+        final String anonymizedEmail = DeletedAccountEmails.forUserId(USER_ID);
+        for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
+            otpAttemptLimiter.recordFailure(anonymizedEmail);
+        }
 
-        // 2.Act / 3.Assert
-        Assertions.assertDoesNotThrow(() -> service.deleteAccount(USER_ID));
+        // 2.Act
+        service.deleteAccount(USER_ID);
+
+        // 3.Assert — the window is still there: the deletion returned before doing anything.
+        Assertions.assertThrows(
+                OtpAttemptsExceededException.class, () -> otpAttemptLimiter.assertAllowed(anonymizedEmail));
     }
 
     @Test

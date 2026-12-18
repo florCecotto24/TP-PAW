@@ -2,6 +2,9 @@ package ar.edu.itba.paw.models.util.format;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DeletedAccountEmailsTest {
 
@@ -15,44 +18,30 @@ class DeletedAccountEmailsTest {
 
         // 3.Assert
         Assertions.assertEquals("deleted-42@invalid", email);
-        Assertions.assertTrue(DeletedAccountEmails.isReservedDomain(email));
     }
 
-    @Test
-    void testIsReservedDomainAcceptsSubdomainsCaseAndTheRootDot() {
-        // 1.Arrange
-        final String subdomain = "someone@mail.invalid";
-        final String upperCase = "  Someone@INVALID ";
-        final String rootDot = "someone@invalid.";
+    @ParameterizedTest
+    @ValueSource(strings = {"deleted-42@invalid", "someone@mail.invalid", "  Someone@INVALID ", "someone@invalid."})
+    void testIsReservedDomainAcceptsTheReservedDomainItsSubdomainsCaseAndTheRootDot(final String email) {
+        // 1.Arrange — the address comes from the parameter
 
         // 2.Act
-        final boolean subdomainReserved = DeletedAccountEmails.isReservedDomain(subdomain);
-        final boolean upperCaseReserved = DeletedAccountEmails.isReservedDomain(upperCase);
-        final boolean rootDotReserved = DeletedAccountEmails.isReservedDomain(rootDot);
+        final boolean reserved = DeletedAccountEmails.isReservedDomain(email);
 
         // 3.Assert
-        Assertions.assertTrue(subdomainReserved);
-        Assertions.assertTrue(upperCaseReserved);
-        Assertions.assertTrue(rootDotReserved);
+        Assertions.assertTrue(reserved);
     }
 
-    @Test
-    void testIsReservedDomainRejectsOrdinaryAndLookAlikeAddresses() {
-        // 1.Arrange
-        final String ordinary = "someone@example.com";
-        final String lookAlike = "someone@notinvalid";
-        final String localPartOnly = "invalid@example.com";
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"someone@example.com", "someone@notinvalid", "invalid@example.com", "no-at-sign"})
+    void testIsReservedDomainRejectsOrdinaryLookAlikeAndMalformedAddresses(final String email) {
+        // 1.Arrange — the address comes from the parameter
 
         // 2.Act
-        final boolean ordinaryReserved = DeletedAccountEmails.isReservedDomain(ordinary);
-        final boolean lookAlikeReserved = DeletedAccountEmails.isReservedDomain(lookAlike);
-        final boolean localPartReserved = DeletedAccountEmails.isReservedDomain(localPartOnly);
+        final boolean reserved = DeletedAccountEmails.isReservedDomain(email);
 
         // 3.Assert
-        Assertions.assertFalse(ordinaryReserved);
-        Assertions.assertFalse(lookAlikeReserved);
-        Assertions.assertFalse(localPartReserved);
-        Assertions.assertFalse(DeletedAccountEmails.isReservedDomain(null));
-        Assertions.assertFalse(DeletedAccountEmails.isReservedDomain("no-at-sign"));
+        Assertions.assertFalse(reserved);
     }
 }

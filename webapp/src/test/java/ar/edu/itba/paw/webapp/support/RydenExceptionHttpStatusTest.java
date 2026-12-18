@@ -56,18 +56,27 @@ class RydenExceptionHttpStatusTest {
     }
 
     @Test
-    void testDeletedUserSubtypesMapTo409() {
+    void testChangingADeletedUserMapsTo409() {
         // 1.Arrange
         final UserDeletedException deleted = new UserDeletedException();
+
+        // 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(deleted);
+
+        // 3.Assert
+        assertEquals(Response.Status.CONFLICT, status);
+    }
+
+    @Test
+    void testDeletingAUserWithActiveReservationsMapsTo409() {
+        // 1.Arrange
         final UserDeletionConflictException activeReservations = new UserDeletionConflictException();
 
         // 2.Act
-        final Response.Status deletedStatus = RydenExceptionHttpStatus.statusFor(deleted);
-        final Response.Status activeReservationsStatus = RydenExceptionHttpStatus.statusFor(activeReservations);
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(activeReservations);
 
         // 3.Assert
-        assertEquals(Response.Status.CONFLICT, deletedStatus);
-        assertEquals(Response.Status.CONFLICT, activeReservationsStatus);
+        assertEquals(Response.Status.CONFLICT, status);
     }
 
     @Test

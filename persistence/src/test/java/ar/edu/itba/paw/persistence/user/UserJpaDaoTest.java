@@ -267,11 +267,21 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2.Act
         final boolean found = dao.findByEmail("ghost@test.com").isPresent();
-        final boolean foundForAuthentication = dao.findByEmailForAuthentication("ghost@test.com").isPresent();
 
         // 3.Assert
         Assertions.assertFalse(found);
-        Assertions.assertFalse(foundForAuthentication);
+    }
+
+    @Test
+    void testFindByEmailForAuthenticationSkipsADeletedAccount() {
+        // 1.Arrange — a deleted row that still carries a normal address (written by hand, as a script would).
+        insertDeletedUser("ghost@test.com");
+
+        // 2.Act
+        final boolean found = dao.findByEmailForAuthentication("ghost@test.com").isPresent();
+
+        // 3.Assert
+        Assertions.assertFalse(found);
     }
 
     @Test
@@ -303,18 +313,17 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testGetUserByIdForUpdateKeepsAnUnflushedChangeOfTheSameTransaction() {
-        // 1.Arrange — a change still pending in the persistence context.
-        final User created = dao.createUser("pending@test.com", "Before", "Change", "hash");
-        em.flush();
-        dao.updateUserName(created.getId(), "After", "Change");
+        // 1.Arrange — a row written with SQL, then a change still pending in the persistence context.
+        final long userId = insertUser("pending@test.com", null);
+        em.find(User.class, userId).setForename("After");
 
         // 2.Act
-        final User locked = dao.getUserByIdForUpdate(created.getId()).orElseThrow();
+        final User locked = dao.getUserByIdForUpdate(userId).orElseThrow();
 
         // 3.Assert — the re-read does not throw the pending change away.
         Assertions.assertEquals("After", locked.getForename());
         Assertions.assertEquals("After", jdbcTemplate.queryForObject(
-                "SELECT forename FROM users WHERE id = ?", String.class, created.getId()));
+                "SELECT forename FROM users WHERE id = ?", String.class, userId));
     }
 
     private void insertDeletedUser(final String email) {

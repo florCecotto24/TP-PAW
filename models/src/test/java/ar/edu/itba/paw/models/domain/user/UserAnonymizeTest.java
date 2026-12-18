@@ -6,6 +6,9 @@ import java.util.Locale;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class UserAnonymizeTest {
 
@@ -49,15 +52,16 @@ class UserAnonymizeTest {
         Assertions.assertTrue(user.getLatestLocale().isEmpty());
     }
 
-    @Test
-    void testAnonymizeRejectsABlankHash() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    void testAnonymizeRejectsAMissingOrBlankHash(final String unusableHash) {
         // 1.Arrange — without a hash the account would be treated as a legacy one and get a password by mail.
         final User user = userWithPersonalData();
         final OffsetDateTime deletedAt = OffsetDateTime.now();
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(IllegalArgumentException.class, () -> user.anonymize(deletedAt, " "));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> user.anonymize(deletedAt, null));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> user.anonymize(deletedAt, unusableHash));
         Assertions.assertFalse(user.isDeleted());
     }
 }

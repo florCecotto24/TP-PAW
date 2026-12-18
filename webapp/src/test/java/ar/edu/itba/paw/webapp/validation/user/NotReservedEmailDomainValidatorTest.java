@@ -20,16 +20,26 @@ class NotReservedEmailDomainValidatorTest {
     }
 
     @Test
-    void testAcceptsAnOrdinaryAddressAndLeavesNullToNotBlank() {
+    void testAcceptsAnOrdinaryAddress() {
         // 1.Arrange
         final String email = "someone@example.com";
 
         // 2.Act
-        final boolean ordinaryValid = validator.isValid(email, null);
-        final boolean nullValid = validator.isValid(null, null);
+        final boolean valid = validator.isValid(email, null);
 
         // 3.Assert
-        Assertions.assertTrue(ordinaryValid);
-        Assertions.assertTrue(nullValid);
+        Assertions.assertTrue(valid);
+    }
+
+    @Test
+    void testLeavesANullAddressToNotBlank() {
+        // 1.Arrange — a missing email is @NotBlank's error, not this one's.
+        final String email = null;
+
+        // 2.Act
+        final boolean valid = validator.isValid(email, null);
+
+        // 3.Assert
+        Assertions.assertTrue(valid);
     }
 }
