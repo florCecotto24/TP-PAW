@@ -2,12 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
-import { sessionClient, useSessionStore } from '../../session/sessionStore';
-import { MediaTypes } from '../../api/mediaTypes';
 import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
 import { apiErrorMessage } from './errorMessage';
-import { findUserUriByEmail, requestPasswordResetCode } from './accountCodes';
+import { findUserUriByEmail, requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
   registrationPasswordLimits,
   validatePassword,
@@ -15,13 +13,10 @@ import {
 } from './passwordValidation';
 import { PasswordField } from '../../components/ryden';
 
-function basicAuthHeader(email: string, secret: string): string {
-  return `Basic ${btoa(`${email}:${secret}`)}`;
-}
-
 // /forgot-password, two steps on one page. Both find the account's URN with GET /users?email=:
 //   1) PATCH {"password": null} asks for the mailed code (the current password keeps working).
-//   2) PATCH {password, passwordConfirm} with Basic email:code consumes it and sets the new one.
+//   2) PATCH {password, passwordConfirm} with Basic email:code consumes it and sets the new one; then the
+//      user is signed in with the new password.
 export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -125,8 +120,6 @@ export default function ForgotResetPage() {
     }
 
     const trimmedEmail = email.trim();
-    const trimmedCode = resetCode.trim();
-    const auth = basicAuthHeader(trimmedEmail, trimmedCode);
 
     setSubmitting(true);
     try {
@@ -137,19 +130,11 @@ export default function ForgotResetPage() {
       }
 
       const body: PasswordResetPatch = { password, passwordConfirm };
-      await sessionClient.patch(userUri, body, {
-        accept: MediaTypes.user,
-        contentType: MediaTypes.user,
-        anonymous: true,
-        authorization: auth,
-      });
-      navigate(paths.login);
+      await resetPasswordAndSignIn(userUri, trimmedEmail, resetCode.trim(), body);
+      navigate(paths.home, { replace: true });
     } catch (err) {
       setError(apiErrorMessage(t, err));
     } finally {
-      // A Basic request answers with tokens, absorbed by the store; a session from a reset code
-      // that is now consumed must not stay signed in.
-      useSessionStore.getState().logout();
       setSubmitting(false);
     }
   }

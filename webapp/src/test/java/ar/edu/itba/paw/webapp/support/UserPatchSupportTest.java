@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -25,6 +24,7 @@ import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
+import ar.edu.itba.paw.webapp.security.auth.PasswordResetOtpAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -180,6 +180,6 @@ class UserPatchSupportTest {
                 .authorities(List.of(new SimpleGrantedAuthority(RydenAuthorities.PASSWORD_RESET_OTP)))
                 .build();
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(principal, "123456", principal.getAuthorities()));
+                new PasswordResetOtpAuthenticationToken(principal, "123456"));
     }
 }

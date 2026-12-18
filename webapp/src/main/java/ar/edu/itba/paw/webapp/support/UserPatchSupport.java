@@ -23,6 +23,7 @@ import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.form.user.ProfilePasswordChangeForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
+import ar.edu.itba.paw.webapp.security.auth.PasswordResetOtpAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
@@ -161,16 +162,14 @@ public final class UserPatchSupport {
             final RydenUserDetails viewer) {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (AuthenticationAuthorities.hasPasswordResetOtp(authentication)) {
-            if (!(authentication.getPrincipal() instanceof RydenUserDetails principal)
-                    || principal.getUserId() != user.getId()) {
+            // Only the token built from Basic email:code carries the code; getCredentials() is erased.
+            if (!(authentication instanceof PasswordResetOtpAuthenticationToken otp)
+                    || otp.getPrincipal().getUserId() != user.getId()) {
                 throw new AccessDeniedException("You do not have permission to perform this action.");
             }
-            final String otp = authentication.getCredentials() != null
-                    ? authentication.getCredentials().toString()
-                    : "";
             passwordResetService.completePasswordReset(
                     user.getEmail(),
-                    otp,
+                    otp.getResetCode(),
                     patch.getPassword(),
                     patch.getPasswordConfirm());
             return;
