@@ -1681,7 +1681,9 @@ paths:
         - name: validated
           in: query
           schema: { type: boolean }
-          description: Filtra pendientes (validated=false) — útil para el panel admin.
+          description: >
+            `false` lista las pendientes (solo admin; 403 para el resto). Sin el parámetro, un admin
+            recibe todas y el resto solo las validadas: las pendientes nunca se muestran a un no-admin.
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
       security: []
@@ -1777,7 +1779,8 @@ paths:
         modelos validados. `validated=false` (solo admin) devuelve los
         pendientes: con `brand`, todos los de esa marca; sin `brand`, la cola de
         moderación de todas las marcas, paginada con `page` / `pageSize`,
-        headers `Link` + `X-Total-Count`.
+        headers `Link` + `X-Total-Count`. Una `brand` pendiente da 404 a quien
+        no es admin, igual que una marca inexistente.
 
         **Representación embebida (patrón B):** catálogo de referencia; cada
         `ModelDto` incluye `links.self`.
@@ -1844,6 +1847,10 @@ paths:
     get:
       tags: [catalog]
       summary: Detalle de modelo (URN canónica)
+      description: >
+        Modelos validados son públicos. Modelos pendientes (`validated = false`) solo los ve un admin;
+        para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente). Los links
+        `model`, `brand` y `price-insight` de un auto se omiten mientras su modelo está pendiente.
       security: []
       responses:
         "200":
@@ -1892,6 +1899,7 @@ paths:
         `excludeCarId`, agrega min/max/promedio de `dayPrice` entre los autos
         elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
         disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
+        Un modelo pendiente responde 404 a quien no es admin, como `GET /models/{modelId}`.
       parameters:
         - name: excludeCarId
           in: query

@@ -21,8 +21,9 @@ public final class CarLinks {
      * ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
      */
     public static LinksDto forCar(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
-        final Long modelId = car.getCarModel().map(m -> m.getId()).orElse(null);
-        final Long brandId = car.getCarModel().map(m -> m.getBrandId()).orElse(null);
+        // A pending model (and its brand) is admin-only, so its links would answer 404: they are left out.
+        final Long modelId = car.getCarModel().filter(m -> m.isValidated()).map(m -> m.getId()).orElse(null);
+        final Long brandId = car.getCarModel().filter(m -> m.isValidated()).map(m -> m.getBrandId()).orElse(null);
         final CarBuilder builder = car(car.getId(), car.getOwnerId(), uriInfo)
                 .modelId(modelId)
                 .brandId(brandId);

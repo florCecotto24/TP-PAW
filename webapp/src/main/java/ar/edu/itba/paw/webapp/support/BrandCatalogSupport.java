@@ -46,8 +46,10 @@ public final class BrandCatalogSupport {
         if (Boolean.FALSE.equals(validated)) {
             requireAdmin();
         }
+        // Pending brands are admin-only: without the param, everyone else gets only the validated ones.
+        final Boolean visible = validated == null && !isAdmin() ? Boolean.TRUE : validated;
         final Page<CarBrand> brandPage =
-                carBrandService.findPage(validated, paging.getZeroBasedPage(), paging.getPageSize());
+                carBrandService.findPage(visible, paging.getZeroBasedPage(), paging.getPageSize());
         final List<BrandDto> dtos = brandPage.getContent().stream()
                 .map(brand -> BrandDto.from(brand, uriInfo))
                 .collect(Collectors.toList());
@@ -71,8 +73,11 @@ public final class BrandCatalogSupport {
         return Response.created(location).entity(BrandDto.from(brand, uriInfo)).build();
     }
 
+    /** Pending brands are hidden from non-admins by {@code @PreAuthorize} on the resource. */
     public Response getBrand(final long id, final UriInfo uriInfo) {
-        return Response.ok(BrandDto.from(requireReadableBrand(id), uriInfo)).build();
+        final CarBrand brand = carBrandService.findById(id)
+                .orElseThrow(() -> new CarBrandNotFoundException(id));
+        return Response.ok(BrandDto.from(brand, uriInfo)).build();
     }
 
     public Response approveBrand(final long id, final CatalogApprovalDto patch, final UriInfo uriInfo) {
@@ -97,22 +102,13 @@ public final class BrandCatalogSupport {
     /**
      * Admin gate when a collection query opts into pending rows ({@code validated=false}).
      */
-    private void requireAdmin() {
-        if (!AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication())) {
+    private static void requireAdmin() {
+        if (!isAdmin()) {
             throw new AccessDeniedException("Admin role required.");
         }
     }
 
-    /**
-     * Validated brands are public; pending brands are admin-only (non-admins get the same 404).
-     */
-    private CarBrand requireReadableBrand(final long id) {
-        final CarBrand brand = carBrandService.findById(id)
-                .orElseThrow(() -> new CarBrandNotFoundException(id));
-        if (!brand.isValidated() && !AuthenticationAuthorities.hasAdminRole(
-                SecurityContextHolder.getContext().getAuthentication())) {
-            throw new CarBrandNotFoundException(id);
-        }
-        return brand;
+    private static boolean isAdmin() {
+        return AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication());
     }
 }

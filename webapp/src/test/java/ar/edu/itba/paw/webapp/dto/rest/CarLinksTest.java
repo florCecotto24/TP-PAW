@@ -8,6 +8,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 
 class CarLinksTest {
@@ -44,5 +48,44 @@ class CarLinksTest {
 
         // 3.Assert
         Assertions.assertFalse(links.containsKey("cover"));
+    }
+
+    private static Car carWithModel(final boolean validated) {
+        final CarBrand brand = CarBrand.builder().id(3L).name("Fiat").validated(validated).build();
+        final Car car = Car.builder()
+                .id(42L).owner(User.identities(10L, "owner@test.com", "Owner", "Test")).plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
+        car.setCarModel(CarModel.builder()
+                .id(7L).brand(brand).name("Cronos").type(Car.Type.SEDAN).validated(validated)
+                .build());
+        return car;
+    }
+
+    @Test
+    void testCatalogLinksPointToTheValidatedModel() {
+        // 1.Arrange
+        final Car car = carWithModel(true);
+
+        // 2.Act
+        final LinksDto links = CarLinks.forCar(car, null, uriInfo);
+
+        // 3.Assert
+        Assertions.assertEquals(BASE + "models/7", links.get("model"));
+        Assertions.assertEquals(BASE + "brands/3", links.get("brand"));
+    }
+
+    @Test
+    void testCatalogLinksAreOmittedWhileTheModelIsPending() {
+        // 1.Arrange: a pending model answers 404 to everyone but admins
+        final Car car = carWithModel(false);
+
+        // 2.Act
+        final LinksDto links = CarLinks.forCar(car, null, uriInfo);
+
+        // 3.Assert
+        Assertions.assertNull(links.get("model"));
+        Assertions.assertNull(links.get("brand"));
+        Assertions.assertNull(links.get("price-insight"));
     }
 }

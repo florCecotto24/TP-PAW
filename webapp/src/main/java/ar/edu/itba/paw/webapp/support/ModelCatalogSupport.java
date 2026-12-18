@@ -44,18 +44,21 @@ public final class ModelCatalogSupport {
     private final CarService carService;
     private final CarMarketInsightService carMarketInsightService;
     private final AdminService adminService;
+    private final CatalogResourceAccess catalogResourceAccess;
 
     public ModelCatalogSupport(
             final CarBrandService carBrandService,
             final CarModelService carModelService,
             final CarService carService,
             final CarMarketInsightService carMarketInsightService,
-            final AdminService adminService) {
+            final AdminService adminService,
+            final CatalogResourceAccess catalogResourceAccess) {
         this.carBrandService = carBrandService;
         this.carModelService = carModelService;
         this.carService = carService;
         this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
+        this.catalogResourceAccess = catalogResourceAccess;
     }
 
     /**
@@ -103,7 +106,7 @@ public final class ModelCatalogSupport {
         return ModelDto.from(model, uriInfo);
     }
 
-    /** {@code GET /models/{id}} → {@code 200} with {@link ModelDto}. */
+    /** {@code GET /models/{id}} → {@code 200}; pending models are hidden from non-admins by {@code @PreAuthorize}. */
     public Response getModel(final long modelId, final UriInfo uriInfo) {
         return Response.ok(toDto(requireModel(modelId), uriInfo)).build();
     }
@@ -151,8 +154,8 @@ public final class ModelCatalogSupport {
     }
 
     private Response listModelsForBrand(final long brandId, final Boolean validated, final UriInfo uriInfo) {
-        carBrandService.findById(brandId)
-                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
+        // A pending brand is hidden from non-admins: filtering by it is the same 404 as by a missing brand.
+        catalogResourceAccess.requireViewableBrand(brandId);
         final List<CarModel> models;
         if (validated == null || Boolean.TRUE.equals(validated)) {
             models = carModelService.findValidatedByBrandIdOrdered(brandId);

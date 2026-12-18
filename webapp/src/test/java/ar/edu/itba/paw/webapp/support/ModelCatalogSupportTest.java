@@ -17,8 +17,10 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
@@ -45,7 +47,8 @@ class ModelCatalogSupportTest {
     @BeforeEach
     void setUp() {
         support = new ModelCatalogSupport(
-                carBrandService, carModelService, carService, carMarketInsightService, adminService);
+                carBrandService, carModelService, carService, carMarketInsightService, adminService,
+                new CatalogResourceAccess(carBrandService, carModelService));
     }
 
     @Test
@@ -115,6 +118,18 @@ class ModelCatalogSupportTest {
         // 2.Act / 3.Assert
         Assertions.assertThrows(BadRequestException.class, () -> support.listModels(
                 "http://localhost/paw-2026a-08/api/cars/3", null, PaginationParams.resolve(1, null, 10, 10), null));
+    }
+
+    @Test
+    void testListModelsHidesThePendingBrandOfTheFilterFromNonAdmins() {
+        // 1.Arrange: the brand exists but is pending, and nobody is signed in
+        SecurityContextHolder.clearContext();
+        Mockito.when(carBrandService.findById(3L))
+                .thenReturn(Optional.of(CarBrand.builder().id(3L).name("Fiat").validated(false).build()));
+
+        // 2.Act / 3.Assert: the same 404 as a brand that does not exist
+        Assertions.assertThrows(CarBrandNotFoundException.class, () -> support.listModels(
+                "http://localhost/paw-2026a-08/api/brands/3", null, PaginationParams.resolve(1, null, 10, 10), null));
     }
 
     @Test
