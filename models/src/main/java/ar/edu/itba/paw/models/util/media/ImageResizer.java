@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.services.file;
+package ar.edu.itba.paw.models.util.media;
 
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;

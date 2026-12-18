@@ -1,9 +1,10 @@
-package ar.edu.itba.paw.services.file;
+package ar.edu.itba.paw.models.util.media;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 import java.util.Set;
 
@@ -154,5 +155,20 @@ class ImageResizerTest {
         // 3. Assert — displayed as portrait, like the browser shows the original
         Assertions.assertEquals(160, thumb.getWidth());
         Assertions.assertEquals(320, thumb.getHeight());
+    }
+
+    @Test
+    void testAWebpImageIsResized() throws IOException {
+        // 1. Arrange — the JDK cannot read WebP; the TwelveMonkeys plugin does
+        final byte[] original;
+        try (InputStream in = ImageResizerTest.class.getResourceAsStream("/images/gradient-800x400.webp")) {
+            original = in.readAllBytes();
+        }
+
+        // 2. Act
+        final BufferedImage thumb = decode(ImageResizer.variantsOf(original).get(ImageSize.THUMB).data());
+
+        // 3. Assert
+        Assertions.assertEquals(320, thumb.getWidth());
     }
 }

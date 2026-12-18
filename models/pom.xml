@@ -17,6 +17,11 @@
       <artifactId>slf4j-api</artifactId>
     </dependency>
     <dependency>
+      <!-- WebP reader for ImageIO (ImageResizer): the JDK only decodes JPEG, PNG, GIF and BMP. -->
+      <groupId>com.twelvemonkeys.imageio</groupId>
+      <artifactId>imageio-webp</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
