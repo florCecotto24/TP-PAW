@@ -4,6 +4,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -26,6 +27,11 @@ public final class UserResourceAccess {
 
     public boolean isAdmin() {
         return AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    /** Anyone may register; only an admin may create an account with the {@code admin} role. */
+    public boolean canCreateUser(final UserCreateForm form) {
+        return form == null || !form.requestsAdminRole() || isAdmin();
     }
 
     public boolean isSelf(final long userId, final RydenUserDetails viewer) {

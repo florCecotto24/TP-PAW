@@ -28,8 +28,8 @@ export default function AdminCreateUserPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const res = await createAdminUser({ forename, surname, email });
-      setSuccess(t('admin.createAdmin.success', { email: res.data?.email ?? email }));
+      await createAdminUser({ forename, surname, email });
+      setSuccess(t('admin.createAdmin.success', { email }));
       setForename('');
       setSurname('');
       setEmail('');

@@ -116,22 +116,16 @@ public final class UserRepresentationSupport {
             final javax.ws.rs.core.UriInfo uriInfo,
             final RydenUserDetails viewer,
             final HttpHeaders headers) {
-        final BigDecimal ratingAsOwner = reviewService.getAverageRatingForCounterparty(user.getId(), true);
-        final BigDecimal ratingAsRider = reviewService.getAverageRatingForCounterparty(user.getId(), false);
-
         if (acceptsPrivateRepresentation(headers)) {
             if (!userResourceAccess.isSelfOrAdmin(user.getId(), viewer)) {
                 throw new AccessDeniedException("You do not have permission to perform this action.");
             }
-            return Response.ok(withOverdueRefundProofs(
-                                    UserPrivateDto.builder(user, uriInfo).ratings(ratingAsOwner, ratingAsRider),
-                                    user, loadOverdueIdsForUser(user), uriInfo)
-                            .build())
+            return Response.ok(toPrivateDto(user, uriInfo))
                     .type(VndMediaType.USER_PRIVATE_V1_JSON)
                     .build();
         }
 
-        return Response.ok(UserDto.fromPublic(user, uriInfo, ratingAsOwner, ratingAsRider))
+        return Response.ok(toPublicDto(user, uriInfo))
                 .type(VndMediaType.USER_V1_JSON)
                 .build();
     }

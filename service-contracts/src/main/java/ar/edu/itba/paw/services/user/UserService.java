@@ -287,7 +287,8 @@ public interface UserService {
      * {@code assignedByUserId} is recorded as the granting admin. Intended for admin-initiated account creation.
      *
      * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when {@code assignedByUserId} does not exist
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code assignedByUserId} is not an administrator
+     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code assignedByUserId} is not an
+     *         administrator, or is a deleted account
      */
     User createAdminUserWithEncodedPassword(String email, String forename, String surname,
                                             String bcryptEncodedHash, long assignedByUserId);

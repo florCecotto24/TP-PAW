@@ -39,6 +39,7 @@ import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
+import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
 
@@ -304,6 +305,30 @@ class OpenApiContractTest {
     }
 
     @Test
+    void testUserCreateFormFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "UserCreateDto");
+
+        // 2.Act
+        final Set<String> formProps = beanPropertyNames(UserCreateForm.class);
+
+        // 3.Assert
+        assertEquals(specProps, formProps);
+    }
+
+    @Test
+    void testUserCreationDocumentsOnlyTheUserMime() {
+        // 1.Arrange
+        final String block = usersPostBlock();
+
+        // 2.Act
+        final Set<String> types = OpenApiContractSupport.vendorJsonMediaTypes(block);
+
+        // 3.Assert — one body and one representation; the 409 carries the error type.
+        assertEquals(Set.of(VndMediaType.USER_V1_JSON, VndMediaType.ERROR_V1_JSON), types);
+    }
+
+    @Test
     void testUserPatchFormFieldsAreSubsetOfOpenApi() throws Exception {
         // 1.Arrange
         final Set<String> spec = OpenApiContractSupport.schemaProperties(openapiYaml, "UserPatchDto");
@@ -369,6 +394,14 @@ class OpenApiContractTest {
         assertTrue(lookup, "GET /users must document ?email= with a list of at most one UserDto");
     }
 
+    private static String usersPostBlock() {
+        final java.util.regex.Matcher post = java.util.regex.Pattern.compile(
+                "^  /users:\\R[\\s\\S]*?^    post:\\R([\\s\\S]*?)^    delete:", java.util.regex.Pattern.MULTILINE)
+                .matcher(openapiYaml);
+        assertTrue(post.find(), "POST /users must be documented in openapi.yaml");
+        return post.group(1);
+    }
+
     private static String usersGetBlock() {
         final java.util.regex.Matcher get = java.util.regex.Pattern.compile(
                 "^  /users:\\R    get:\\R([\\s\\S]*?)^    post:", java.util.regex.Pattern.MULTILINE)
@@ -386,7 +419,6 @@ class OpenApiContractTest {
                 VndMediaType.USER_V1_JSON,
                 VndMediaType.FAVORITE_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,
-                VndMediaType.ADMIN_CREATE_USER_V1_JSON,
                 VndMediaType.CAR_SUMMARY_V1_JSON,
                 VndMediaType.CAR_V1_JSON,
                 VndMediaType.CAR_PRIVATE_V1_JSON,

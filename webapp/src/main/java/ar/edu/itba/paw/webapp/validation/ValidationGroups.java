@@ -9,7 +9,7 @@ public final class ValidationGroups {
     private ValidationGroups() {
     }
 
-    /** Registration account form ({@code /register}). */
+    /** {@code POST /users} without a role or with {@code user}. */
     public interface OnRegistration {
     }
 
@@ -40,7 +40,7 @@ public final class ValidationGroups {
     public interface OnResendVerification {
     }
 
-    /** Admin user creation ({@code /admin/users/create} POST). */
+    /** {@code POST /users} with the {@code admin} role. */
     public interface OnCreateAdminUser {
     }
 }

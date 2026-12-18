@@ -669,7 +669,8 @@ public class UserServiceImpl implements UserService {
             final String bcryptEncodedHash, final long assignedByUserId) {
         final User granting = userDao.getUserById(assignedByUserId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        if (!granting.isAdmin()) {
+        // Deleting an account keeps its role.
+        if (!granting.isAdmin() || granting.isDeleted()) {
             throw new AdminPromoterNotAdminException();
         }
         final String normalizedEmail = EmailNormalizer.normalize(email);

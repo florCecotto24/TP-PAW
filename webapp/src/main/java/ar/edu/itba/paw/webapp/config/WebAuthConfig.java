@@ -193,7 +193,8 @@ public class WebAuthConfig {
                                 ant(HttpMethod.GET, "/api/reviews/*"),
                                 ant(HttpMethod.GET, "/api/reviews/*/image"))
                         .permitAll()
-                        // Account bootstrap: registration.
+                        // POST /users: registration. Only an admin may send the admin role: @PreAuthorize on
+                        // UserController.createUser.
                         .requestMatchers(ant(HttpMethod.POST, "/api/users")).permitAll()
                         // GET /users: anonymous callers only get the ?email= lookup. Who may read the
                         // admin roster depends on the negotiated representation: UserCollectionSupport.

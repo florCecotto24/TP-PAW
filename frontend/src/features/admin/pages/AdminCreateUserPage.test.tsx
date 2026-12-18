@@ -1,0 +1,115 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '../../../api/client';
+import { MediaTypes } from '../../../api/mediaTypes';
+import i18n from '../../../i18n';
+import { sessionClient } from '../../../session/sessionStore';
+import AdminCreateUserPage from './AdminCreateUserPage';
+
+type PostCall = { path: string; body: unknown; opts: unknown };
+
+const postCalls: PostCall[] = [];
+
+vi.mock('../../../session/sessionStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../session/sessionStore')>()),
+  sessionClient: { post: vi.fn() },
+}));
+
+vi.mock('../../../api/apiDiscovery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/apiDiscovery')>()),
+  getCollectionPath: (name: string) => `/${name}`,
+}));
+
+/** What the API answers: the public user, which carries no email. */
+const PUBLIC_USER = { forename: 'Ada', surname: 'Lovelace', links: { self: '/users/21' } };
+
+function fillAndSubmit() {
+  render(
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <AdminCreateUserPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ada' } });
+  fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Lovelace' } });
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'ada@example.com' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear admin' }));
+}
+
+describe('AdminCreateUserPage', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    postCalls.length = 0;
+    vi.mocked(sessionClient.post).mockReset();
+    vi.mocked(sessionClient.post).mockImplementation(async (path, body, opts) => {
+      postCalls.push({ path: String(path), body, opts });
+      return { data: PUBLIC_USER, status: 201, page: {}, location: '/users/21', headers: new Headers() } as never;
+    });
+  });
+
+  it('testSubmitPostsTheAdminRoleWithTheUserType', async () => {
+    // 1.Arrange — handled in beforeEach
+
+    // 2.Act
+    fillAndSubmit();
+
+    // 3.Assert
+    await screen.findByRole('status');
+    expect(postCalls).toEqual([
+      {
+        path: '/users',
+        body: { forename: 'Ada', surname: 'Lovelace', email: 'ada@example.com', role: 'admin' },
+        opts: { accept: MediaTypes.user, contentType: MediaTypes.user },
+      },
+    ]);
+  });
+
+  it('testSuccessNamesTheEmailThatWasTyped', async () => {
+    // 1.Arrange — the answer of beforeEach has no email
+
+    // 2.Act
+    fillAndSubmit();
+
+    // 3.Assert
+    expect(await screen.findByRole('status')).toHaveTextContent('ada@example.com');
+  });
+
+  it('testAFieldErrorIsShownInTheForm', async () => {
+    // 1.Arrange
+    vi.mocked(sessionClient.post).mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        code: 'validation',
+        message: 'Validation failed',
+        errors: [{ field: 'email', message: 'Ingresá un correo válido.' }],
+      } as never),
+    );
+
+    // 2.Act
+    fillAndSubmit();
+
+    // 3.Assert
+    expect(await screen.findByText('Ingresá un correo válido.')).toBeInTheDocument();
+  });
+
+  it('testATakenEmailIsReported', async () => {
+    // 1.Arrange
+    vi.mocked(sessionClient.post).mockRejectedValue(
+      new ApiError(409, { status: 409, code: 'user.email.alreadyExists', message: 'Taken' }),
+    );
+
+    // 2.Act
+    fillAndSubmit();
+
+    // 3.Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ese correo electrónico ya está registrado.',
+    );
+  });
+});

@@ -140,6 +140,17 @@ public class AdminServiceImplTest {
     }
 
     @Test
+    public void testCreateAdminUserRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.createAdminUser(
+                        "x@test.com", "X", "Y", 99L, Locale.ENGLISH));
+    }
+
+    @Test
     public void testBlockUserRejectsNonAdminCaller() {
         // 1. Arrange
         Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));

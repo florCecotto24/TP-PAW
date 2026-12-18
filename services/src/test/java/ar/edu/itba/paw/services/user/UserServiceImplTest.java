@@ -447,6 +447,25 @@ public class UserServiceImplTest {
     }
 
     @Test
+    public void testCreateAdminUserWithEncodedPasswordThrowsWhenActorIsDeleted() {
+        // 1. Arrange
+        final User granting = User.builder()
+                .id(10L)
+                .email("admin@test.com")
+                .forename("Grant")
+                .surname("Admin")
+                .userRole(UserRole.ADMIN)
+                .build();
+        granting.anonymize(OffsetDateTime.parse("2026-01-01T12:00:00Z"), "unusable-hash");
+        Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> userService.createAdminUserWithEncodedPassword(
+                        "x@test.com", "X", "Y", "HASH", 10L));
+    }
+
+    @Test
     public void testCreateAdminUserWithEncodedPasswordReturnsAdminFromDao() {
         // 1. Arrange
         final User granting = User.builder()

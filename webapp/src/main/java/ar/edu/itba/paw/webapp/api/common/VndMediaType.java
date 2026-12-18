@@ -12,8 +12,6 @@ public final class VndMediaType {
     /** A user's favorite mark on a car ({@code /users/{id}/favorites/{carId}}), and its collection. */
     public static final String FAVORITE_V1_JSON = "application/vnd.paw.favorite.v1+json";
     public static final String USER_PRIVATE_V1_JSON = "application/vnd.paw.user.private.v1+json";
-    /** Body for admin-provisioned admin accounts (POST /users, admin-only Content-Type). */
-    public static final String ADMIN_CREATE_USER_V1_JSON = "application/vnd.paw.admincreateuser.v1+json";
     public static final String CAR_SUMMARY_V1_JSON = "application/vnd.paw.car.summary.v1+json";
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */

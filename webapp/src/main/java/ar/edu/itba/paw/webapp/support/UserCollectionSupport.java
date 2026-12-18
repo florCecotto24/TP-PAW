@@ -22,14 +22,13 @@ import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
-import ar.edu.itba.paw.webapp.form.admin.CreateAdminUserForm;
-import ar.edu.itba.paw.webapp.form.user.RegistrationAccountForm;
+import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
- * Collection and lifecycle HTTP binding for {@code /users} (list and email lookup, register,
- * admin-create, delete).
+ * Collection and lifecycle HTTP binding for {@code /users} (list and email lookup, create,
+ * delete).
  */
 @Component
 public final class UserCollectionSupport {
@@ -127,45 +126,44 @@ public final class UserCollectionSupport {
         return userService.findByEmail(email).filter(user -> !user.isDeleted());
     }
 
-    public Response register(
-            final RegistrationAccountForm form,
+    /**
+     * {@code POST /users}. {@code UserController} only lets an admin ask for the {@code admin} role, so
+     * there {@code viewer} is never null. The answer is always the public user: nothing after the
+     * creation depends on who asks or on {@code Accept}.
+     */
+    public Response create(
+            final UserCreateForm form,
+            final RydenUserDetails viewer,
             final Locale locale,
-            final UriInfo uriInfo,
-            final HttpHeaders httpHeaders) {
+            final UriInfo uriInfo) {
+        final User created = form.requestsAdminRole()
+                ? createAdmin(form, viewer.getUserId(), locale)
+                : register(form, locale);
+        return Response.created(userLocation(uriInfo, created.getId()))
+                .type(VndMediaType.USER_V1_JSON)
+                .entity(userRepresentationSupport.toPublicDto(created, uriInfo))
+                .build();
+    }
+
+    private User register(final UserCreateForm form, final Locale locale) {
         formValidationSupport.validate(form, ValidationGroups.OnRegistration.class);
-        final User created = userService.registerUserRequiringAccountConfirmation(
+        return userService.registerUserRequiringAccountConfirmation(
                 form.getEmail(),
                 form.getForename(),
                 form.getSurname(),
                 form.getPassword(),
                 form.getPasswordConfirm(),
                 locale);
-        final URI location = userLocation(uriInfo, created.getId());
-        final Response body = userRepresentationSupport.buildUserResponse(
-                created, uriInfo, null, httpHeaders);
-        return Response.fromResponse(body)
-                .status(Response.Status.CREATED)
-                .location(location)
-                .build();
     }
 
-    public Response createAdminUser(
-            final CreateAdminUserForm form,
-            final long actingAdminId,
-            final Locale locale,
-            final UriInfo uriInfo) {
+    private User createAdmin(final UserCreateForm form, final long actingAdminId, final Locale locale) {
         formValidationSupport.validate(form, ValidationGroups.OnCreateAdminUser.class);
-        final User created = adminService.createAdminUser(
+        return adminService.createAdminUser(
                 form.getEmail(),
                 form.getForename(),
                 form.getSurname(),
                 actingAdminId,
                 locale);
-        return Response.status(Response.Status.CREATED)
-                .location(userLocation(uriInfo, created.getId()))
-                .type(VndMediaType.USER_PRIVATE_V1_JSON)
-                .entity(userRepresentationSupport.toPrivateDto(created, uriInfo))
-                .build();
     }
 
     public Response delete(final long userId, final RydenUserDetails viewer) {

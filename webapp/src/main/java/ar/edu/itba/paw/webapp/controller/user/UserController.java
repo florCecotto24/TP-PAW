@@ -23,8 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.form.admin.CreateAdminUserForm;
-import ar.edu.itba.paw.webapp.form.user.RegistrationAccountForm;
+import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
@@ -99,27 +98,18 @@ public class UserController {
                 httpHeaders);
     }
 
+    /**
+     * Creates an account: a registration, or an admin when the body says {@code "role": "admin"},
+     * which only an admin may ask for.
+     */
     @POST
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces(VndMediaType.USER_V1_JSON)
-    public Response register(final RegistrationAccountForm form) {
-        return userCollectionSupport.register(
-                form, LocaleContextHolder.getLocale(), uriInfo, httpHeaders);
-    }
-
-    /**
-     * Admin-only variant of user creation, discriminated from {@link #register} by
-     * {@code Content-Type}: provisions a pre-verified admin account and emails an invitation
-     * plus a password-reset OTP so the invitee sets their own password (never mailed in clear).
-     */
-    @POST
-    @Consumes(VndMediaType.ADMIN_CREATE_USER_V1_JSON)
-    @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
-    @PreAuthorize("@userResourceAccess.isAdmin()")
-    public Response createAdminUser(final CreateAdminUserForm form) {
-        return userCollectionSupport.createAdminUser(
+    @PreAuthorize("@userResourceAccess.canCreateUser(#form)")
+    public Response createUser(@P("form") final UserCreateForm form) {
+        return userCollectionSupport.create(
                 form,
-                currentUserResolver.requireUserId(),
+                currentUserResolver.currentPrincipalOrNull(),
                 LocaleContextHolder.getLocale(),
                 uriInfo);
     }

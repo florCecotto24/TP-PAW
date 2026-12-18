@@ -225,25 +225,27 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [users]
-      summary: Registrar usuario (reemplaza POST /register), o provisionar un admin
+      summary: Crear un usuario (registrarse, o un admin que crea otro admin)
       description: >
-        Mismo endpoint de colección, dos variantes discriminadas por Content-Type:
-        - `application/vnd.paw.user.v1+json` (anónimo): "registrarse" = crear el
-          recurso usuario. NO existe /register. Queda con emailVerified=false y
-          dispara un OTP por email. Reenviar OTP: PATCH `links.self` del UserDto
-          (201) con `{"emailVerified": false}`.
-          Verificar: Basic auth email:otp (ver securitySchemes.basicAuth).
-        - `application/vnd.paw.admincreateuser.v1+json` (solo admin, Bearer): crea
-          una cuenta ya pre-verificada con `role=admin`; dispara un email de
-          invitación y un OTP de set-password (mismo flujo que forgot-password).
-          La contraseña nunca viaja en claro por mail.
+        Crea el recurso usuario; NO existe /register. El `role` del body, opcional, dice qué cuenta es:
+        - `user` (por defecto), sin sesión: registrarse. Lleva `password` y `passwordConfirm`. Queda con
+          emailVerified=false y dispara un OTP por email. Reenviar OTP: PATCH `links.self` del UserDto
+          (201) con `{"emailVerified": false}`. Verificar: Basic auth email:otp (ver
+          securitySchemes.basicAuth).
+        - `admin`, sólo con la sesión de un admin: 401 sin sesión, 403 con la de un usuario común, y
+          en los dos casos no se crea nada. No lleva contraseña (400 sobre ese campo si viene): la
+          cuenta nace verificada y recibe por email una invitación y un OTP para definirla (mismo
+          flujo que forgot-password).
+
+        La respuesta es siempre el usuario público.
+      security:
+        - {}
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/vnd.paw.user.v1+json:
             schema: { $ref: "#/components/schemas/UserCreateDto" }
-          application/vnd.paw.admincreateuser.v1+json:
-            schema: { $ref: "#/components/schemas/AdminCreateUserDto" }
       responses:
         "201":
           description: Usuario creado.
@@ -252,8 +254,6 @@ paths:
           content:
             application/vnd.paw.user.v1+json:
               schema: { $ref: "#/components/schemas/UserDto" }
-            application/vnd.paw.user.private.v1+json:
-              schema: { $ref: "#/components/schemas/UserPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2369,24 +2369,21 @@ components:
 
     UserCreateDto:
       type: object
-      required: [email, forename, surname, password, passwordConfirm]
+      description: >
+        `password` y `passwordConfirm` son obligatorias sin `role` o con `role=user`, y no van con
+        `role=admin`.
+      required: [email, forename, surname]
       properties:
         email: { type: string, format: email }
         forename: { type: string }
         surname: { type: string }
         password: { type: string, format: password, writeOnly: true }
         passwordConfirm: { type: string, format: password, writeOnly: true }
-
-    AdminCreateUserDto:
-      type: object
-      description: >
-        Body de POST /users con Content-Type admincreateuser. Sin password: el
-        servidor emite un OTP de set-password (mismo flujo que forgot-password).
-      required: [email, forename, surname]
-      properties:
-        email: { type: string, format: email }
-        forename: { type: string }
-        surname: { type: string }
+        role:
+          type: string
+          enum: [user, admin]
+          default: user
+          description: Sólo un admin puede mandar `admin`.
 
     UserPatchDto:
       type: object

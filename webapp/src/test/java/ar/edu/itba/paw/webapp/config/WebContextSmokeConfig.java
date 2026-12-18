@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.config;
 import java.util.Properties;
 import java.util.concurrent.Executor;
 
+import javax.mail.internet.MimeMessage;
 import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 
@@ -13,12 +14,15 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.core.env.Environment;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -107,6 +111,17 @@ public class WebContextSmokeConfig {
     @Bean(name = "mailTaskExecutor")
     public Executor mailTaskExecutor() {
         return new SyncTaskExecutor();
+    }
+
+    /** Builds every message and delivers none: a test never reaches an SMTP server. */
+    @Bean
+    @Primary
+    public JavaMailSender discardingMailSender() {
+        return new JavaMailSenderImpl() {
+            @Override
+            protected void doSend(final MimeMessage[] mimeMessages, final Object[] originalMessages) {
+            }
+        };
     }
 
     @Bean
