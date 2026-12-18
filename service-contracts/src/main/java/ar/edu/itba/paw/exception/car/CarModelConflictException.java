@@ -12,4 +12,8 @@ public final class CarModelConflictException extends RydenException {
     public CarModelConflictException() {
         super(MessageKeys.CATALOG_MODEL_ALREADY_EXISTS);
     }
+
+    public CarModelConflictException(final Throwable cause) {
+        super(cause, MessageKeys.CATALOG_MODEL_ALREADY_EXISTS);
+    }
 }

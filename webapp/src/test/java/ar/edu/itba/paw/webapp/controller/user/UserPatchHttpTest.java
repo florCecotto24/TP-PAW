@@ -110,7 +110,7 @@ class UserPatchHttpTest {
                 patch(USER, "{" + PASSWORD_CHANGE + ", \"about\": \"Hello\", \"role\": \"admin\"}", USER);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
         assertTrue(passwordMatches(USER, PASSWORD));
         assertNull(userColumn(USER, "about"));
         assertEquals("USER", userColumn(USER, "user_role"));

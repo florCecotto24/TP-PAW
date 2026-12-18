@@ -128,7 +128,7 @@ public class CarServiceImpl implements CarService {
         try {
             return carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
         } catch (final DataIntegrityViolationException ex) {
-            throw new DuplicatePlateException(plate);
+            throw new DuplicatePlateException(plate, ex);
         }
     }
 
@@ -162,7 +162,7 @@ public class CarServiceImpl implements CarService {
             car = carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent publish with the same owner+plate (PG UNIQUE / HSQL unique index).
-            throw new DuplicatePlateException(plate);
+            throw new DuplicatePlateException(plate, ex);
         }
         if (description != null && !description.isBlank()) {
             car.setDescription(description.strip());

@@ -11,4 +11,8 @@ public class FavoriteValidationException extends RydenException {
     public FavoriteValidationException(final String messageCode, final Object... args) {
         super(messageCode, args);
     }
+
+    public FavoriteValidationException(final Throwable cause, final String messageCode, final Object... args) {
+        super(cause, messageCode, args);
+    }
 }

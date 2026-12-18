@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -195,6 +196,24 @@ public class UserServiceImplTest {
                 () -> userService.registerUser(
                         "  TEST@Test.com ", "TestNameDifferent", "TestSurnameDifferent", "password12", "password12"));
         Assertions.assertEquals(MessageKeys.USER_EMAIL_ALREADY_EXISTS, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testRegisterUserThatLosesTheRaceForTheEmailKeepsTheCause() {
+        // 1. Arrange
+        final DataIntegrityViolationException collision = new DataIntegrityViolationException("users email unique");
+        Mockito.when(userDao.createUser(
+                        Mockito.eq("test@test.com"), Mockito.eq("TestName"), Mockito.eq("TestSurname"), Mockito.any()))
+                .thenThrow(collision);
+
+        // 2. Execute
+        final EmailAlreadyExistsException thrown = Assertions.assertThrows(EmailAlreadyExistsException.class,
+                () -> userService.registerUser(
+                        "test@test.com", "TestName", "TestSurname", "password12", "password12"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.USER_EMAIL_ALREADY_EXISTS, thrown.getMessageCode());
+        Assertions.assertSame(collision, thrown.getCause());
     }
 
     // NOTE: no happy-path test for updateDisplayName/updatePhoneNumber/updateBirthDate/updateAbout/

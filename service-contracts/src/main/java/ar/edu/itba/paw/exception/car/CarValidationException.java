@@ -7,4 +7,8 @@ public class CarValidationException extends RydenException {
     public CarValidationException(final String messageCode, final Object... args) {
         super(messageCode, args);
     }
+
+    public CarValidationException(final Throwable cause, final String messageCode, final Object... args) {
+        super(cause, messageCode, args);
+    }
 }

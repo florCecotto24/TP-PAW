@@ -7,4 +7,8 @@ public abstract class ReservationException extends RydenException {
     protected ReservationException(final String messageCode, final Object... args) {
         super(messageCode, args);
     }
+
+    protected ReservationException(final Throwable cause, final String messageCode, final Object... args) {
+        super(cause, messageCode, args);
+    }
 }

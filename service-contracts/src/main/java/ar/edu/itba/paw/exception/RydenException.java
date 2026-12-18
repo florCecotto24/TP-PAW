@@ -11,6 +11,11 @@ public abstract class RydenException extends RuntimeException {
         this.args = args == null ? new Object[0] : args.clone();
     }
 
+    protected RydenException(final Throwable cause, final String messageCode, final Object... args) {
+        this(messageCode, args);
+        initCause(cause);
+    }
+
     public final String getMessageCode() {
         return messageCode;
     }

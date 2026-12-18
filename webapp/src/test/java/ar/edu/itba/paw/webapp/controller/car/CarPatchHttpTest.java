@@ -144,7 +144,7 @@ class CarPatchHttpTest {
     }
 
     @Test
-    void testAnAdminCannotPauseAnotherOwnersCarAsTheOwner() throws Exception {
+    void testAnAdminPausingAnotherOwnersCarGetsNotFoundAndChangesNothing() throws Exception {
         // 1.Arrange — the owner's active car
 
         // 2.Act
@@ -152,7 +152,7 @@ class CarPatchHttpTest {
                 patch("{\"status\": \"paused\", \"description\": \"Moderated\"}", ADMIN);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
         assertEquals("active", carColumn("status"));
         assertEquals("Original", carColumn("description"));
     }

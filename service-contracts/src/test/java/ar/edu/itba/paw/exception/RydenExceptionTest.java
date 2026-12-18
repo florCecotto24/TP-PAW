@@ -13,6 +13,10 @@ class RydenExceptionTest {
         TestException(final String messageCode, final Object... args) {
             super(messageCode, args);
         }
+
+        TestException(final Throwable cause, final String messageCode, final Object... args) {
+            super(cause, messageCode, args);
+        }
     }
 
     @Test
@@ -72,5 +76,28 @@ class RydenExceptionTest {
 
         // 3.Assert
         Assertions.assertEquals(0, ex.getMessageArgs().length);
+    }
+
+    @Test
+    void testCauseIsKeptAndNotAddedToTheMessageArgs() {
+        // 1.Arrange
+        final IllegalStateException cause = new IllegalStateException("boom");
+
+        // 2.Act
+        final TestException ex = new TestException(cause, "k", "arg");
+
+        // 3.Assert
+        Assertions.assertSame(cause, ex.getCause());
+        Assertions.assertEquals("k", ex.getMessage());
+        Assertions.assertArrayEquals(new Object[]{"arg"}, ex.getMessageArgs());
+    }
+
+    @Test
+    void testExceptionBuiltWithoutCauseHasNone() {
+        // 1.Arrange / 2.Act
+        final TestException ex = new TestException("k");
+
+        // 3.Assert
+        Assertions.assertNull(ex.getCause());
     }
 }

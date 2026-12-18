@@ -272,7 +272,7 @@ public class ReviewServiceImpl implements ReviewService {
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent duplicate (UNIQUE reservation_id + made_by_rider). The transaction is already
             // aborted, so nothing else may run here; the rollback also discards the uploaded image.
-            throw new RiderReservationException(MessageKeys.REVIEW_ALREADY_SUBMITTED);
+            throw new RiderReservationException(ex, MessageKeys.REVIEW_ALREADY_SUBMITTED);
         }
     }
 

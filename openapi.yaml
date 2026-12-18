@@ -522,6 +522,7 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: El auto ya está en favoritos.
           content:
@@ -555,6 +556,7 @@ paths:
       responses:
         "204": { description: Quitado (o no estaba). }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # --- Reviews canónicas ---
   /reviews:
@@ -909,6 +911,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: No cumple prerequisitos (identidad/cbu).
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
             El dueño ya tiene un auto con esa patente, o un pedido simultáneo creó primero la misma
@@ -1066,6 +1069,10 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El modelo del auto todavía está pendiente de validación; los períodos se agregan cuando el modelo se valida.
     delete:
       tags: [cars]
       summary: Retirar disponibilidad por rango de fechas (owner)
@@ -1086,6 +1093,7 @@ paths:
         "204": { description: Rango retirado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Hay reservas activas que se solapan.
 
@@ -1131,6 +1139,7 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
@@ -1138,6 +1147,7 @@ paths:
       responses:
         "204": { description: Retirado. }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Hay reservas activas que se solapan (CarValidationException).
 
@@ -1220,6 +1230,7 @@ paths:
             application/vnd.paw.picture.v1+json:
               schema: { $ref: "#/components/schemas/PictureDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /cars/{id}/pictures/{pictureId}:
     parameters:
@@ -1248,6 +1259,7 @@ paths:
       responses:
         "204": { description: Quitado. }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # --- Seguro del auto (sub-recurso binario débil) ---
   /cars/{id}/insurance:
@@ -1276,6 +1288,7 @@ paths:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "413": { description: Payload demasiado grande. }
     delete:
       tags: [cars, files]
@@ -1401,6 +1414,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "403":
           description: Rider sin documentos, owner sin cbu, o reserva sobre auto propio.
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
             Conflicto de fechas (ReservationConflictException), o el rider borró su cuenta mientras
@@ -1607,6 +1621,10 @@ paths:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual.
 
   /reservations/{id}/messages/{messageId}:
     parameters:
@@ -1648,6 +1666,9 @@ paths:
         "400": { description: "El body no es `{\"seen\": true}`." }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual.
 
   /reservations/{id}/messages/{messageId}/attachment:
     parameters:

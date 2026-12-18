@@ -67,7 +67,7 @@ public class CarBrandServiceImpl implements CarBrandService {
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent publish created the same brand name (V45 unique). The transaction is aborted, so it
             // cannot be read back here: answer 409 and the client retries, finding the brand already created.
-            throw new CarBrandConflictException();
+            throw new CarBrandConflictException(ex);
         }
     }
 
@@ -89,7 +89,7 @@ public class CarBrandServiceImpl implements CarBrandService {
             return Optional.of(carBrandDao.create(normalized, false));
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent POST with the same name passed the check above; same 409 as the sequential case.
-            throw new CarBrandConflictException();
+            throw new CarBrandConflictException(ex);
         }
     }
 
