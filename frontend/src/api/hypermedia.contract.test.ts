@@ -440,53 +440,43 @@ describe('hypermedia contract (frontend)', () => {
       );
     });
 
-    it('testRefreshesExpiredAccessBeforeAuthenticatedRequest', async () => {
-      // 1.Arrange
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-07-10T18:40:00Z'));
-      const nowSec = Math.floor(Date.now() / 1000);
-      const makeJwt = (payload: Record<string, unknown>) => {
-        const encode = (value: unknown) =>
-          btoa(JSON.stringify(value))
-            .replace(/\+/g, '-')
-            .replace(/\//g, '_')
-            .replace(/=+$/, '');
-        return `${encode({ alg: 'none', typ: 'JWT' })}.${encode(payload)}.sig`;
-      };
-      const expiredAccess = makeJwt({ exp: nowSec - 60, tokenType: 'access' });
-      const validRefresh = makeJwt({ exp: nowSec + 86_400, tokenType: 'refresh' });
-      let storedAccess = expiredAccess;
-      let storedRefresh = validRefresh;
-      const onTokens = vi.fn((access: string, refresh: string) => {
-        storedAccess = access;
-        storedRefresh = refresh;
-      });
+    it('testExpiredAccessIsRetriedWithTheRefreshOnTheSameRequest', async () => {
+      // 1.Arrange — no separate refresh request: the 401 of the real request triggers the retry
+      let storedAccess = 'expired-access';
+      let storedRefresh = 'refresh-1';
       const c = new HypermediaClient({
         getAccessToken: () => storedAccess,
         getRefreshToken: () => storedRefresh,
-        onTokens,
+        onTokens: (access: string, refresh: string) => {
+          storedAccess = access;
+          storedRefresh = refresh;
+        },
       });
       fetchMock
+        .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'token_expired' }))
         .mockResolvedValueOnce(
           makeResponse(
             200,
-            { resources: {} },
+            { plate: 'ABC123' },
             { 'X-Access-Token': 'fresh-access', 'X-Refresh-Token': 'fresh-refresh' },
           ),
-        )
-        .mockResolvedValueOnce(makeResponse(200, { plate: 'ABC123' }));
+        );
 
       // 2.Act
-      await c.get('/cars/1', { accept: 'application/vnd.paw.car.v1+json' });
+      const res = await c.get('/cars/1', { accept: 'application/vnd.paw.car.v1+json' });
 
-      // 3.Assert — refresh then GET with rotated tokens (HTTP transcript)
-      const authSequence = fetchMock.mock.calls.map(
-        (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
-      );
-      expect(authSequence).toEqual([`Bearer ${validRefresh}`, 'Bearer fresh-access']);
+      // 3.Assert — both attempts go to the car itself (HTTP transcript)
+      expect(res.data).toEqual({ plate: 'ABC123' });
+      const transcript = fetchMock.mock.calls.map((call) => [
+        new URL(String(call[0]), 'http://localhost').pathname.replace(/^.*\/api/, ''),
+        ((call[1] as RequestInit).headers as Headers).get('Authorization'),
+      ]);
+      expect(transcript).toEqual([
+        ['/cars/1', 'Bearer expired-access'],
+        ['/cars/1', 'Bearer refresh-1'],
+      ]);
       expect(storedAccess).toBe('fresh-access');
       expect(storedRefresh).toBe('fresh-refresh');
-      vi.useRealTimers();
     });
 
     it('testConditionalGetSendsIfNoneMatchOnRefetch', async () => {

@@ -176,16 +176,16 @@ describe('sessionStore', () => {
   });
 
   it('testExpiredAccessWithRejectedRefreshSkipsTheTokenOnTheRequest', async () => {
-    // 1.Arrange — the access is past its exp, so the client renews before the request
-    const expiredPayload = btoa(JSON.stringify({ exp: 1 })).replace(/=+$/, '');
+    // 1.Arrange — the access is past its exp and the refresh is no longer accepted
     useSessionStore.setState({
-      accessToken: `e30.${expiredPayload}.sig`,
+      accessToken: 'expired-access',
       refreshToken: 'dead-refresh',
       currentUserUri: '/users/42',
       status: 'authenticated',
     });
     fetchMock
       .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'token_expired' }))
+      .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'invalid_token' }))
       .mockResolvedValueOnce(makeResponse(200, { items: [] }));
 
     // 2.Act
@@ -196,7 +196,7 @@ describe('sessionStore', () => {
     const authHeaders = fetchMock.mock.calls.map(
       (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
     );
-    expect(authHeaders).toEqual(['Bearer dead-refresh', null]);
+    expect(authHeaders).toEqual(['Bearer expired-access', 'Bearer dead-refresh', null]);
     expect(useSessionStore.getState().status).toBe('anonymous');
   });
 
