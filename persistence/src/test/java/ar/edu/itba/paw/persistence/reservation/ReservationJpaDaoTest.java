@@ -566,7 +566,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final int updated = dao.updateRiderPendingReservationPeriod(
-                reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"), now.plusDays(2));
+                reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"));
 
         // 3. Assert
         Assertions.assertEquals(0, updated);
@@ -601,6 +601,42 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(0, cancelled);
+    }
+
+    // --- Editing a pending reservation must not extend its unpaid hold (F-35).
+
+    @Test
+    void testUpdateRiderPendingReservationPeriodKeepsThePaymentProofDeadline() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+        final OffsetDateTime deadline = jdbcTemplate.queryForObject(
+                "SELECT payment_proof_deadline_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId);
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+
+        // 2. Act
+        dao.updateRiderPendingReservationPeriod(
+                reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(deadline.toInstant(), jdbcTemplate.queryForObject(
+                "SELECT payment_proof_deadline_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId)
+                .toInstant());
+    }
+
+    @Test
+    void testUpdateRiderPendingReservationPeriodRejectsAnExpiredHold() {
+        // 1. Arrange — still PENDING and unpaid, but the payment deadline passed (the scheduler will cancel it)
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.minusMinutes(5), null);
+
+        // 2. Act
+        final int updated = dao.updateRiderPendingReservationPeriod(
+                reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"));
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
     }
 
     // --- Cancellation refunds decided on the locked row (F-05: the audit's lost-refund race).

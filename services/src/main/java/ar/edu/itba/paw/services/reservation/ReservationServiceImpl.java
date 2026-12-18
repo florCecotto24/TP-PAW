@@ -556,9 +556,9 @@ public class ReservationServiceImpl implements ReservationService {
     public int updateRiderPendingReservationPeriod(
             final long reservationId, final long riderId,
             final OffsetDateTime newStartDate, final OffsetDateTime newEndDate,
-            final BigDecimal newTotalPrice, final OffsetDateTime newPaymentProofDeadlineAt) {
+            final BigDecimal newTotalPrice) {
         return reservationDao.updateRiderPendingReservationPeriod(
-                reservationId, riderId, newStartDate, newEndDate, newTotalPrice, newPaymentProofDeadlineAt);
+                reservationId, riderId, newStartDate, newEndDate, newTotalPrice);
     }
 
     @Override

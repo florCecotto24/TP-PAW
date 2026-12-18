@@ -115,19 +115,18 @@ public interface ReservationDao {
     int updateReservationStatus(long reservationId, String status);
 
     /**
-     * Rider-driven edit of a pending unpaid reservation: replaces the rental period, total price and
-     * payment-proof deadline through dirty checking on the managed {@link Reservation} entity.
-     * Returns 0 when the row does not exist, is not owned by {@code riderId}, has already attached a
-     * payment receipt or has left the {@link Reservation.Status#PENDING} state — in any of those cases
-     * the row is left untouched.
+     * Rider-driven edit of a pending unpaid reservation: replaces the rental period and total price through
+     * dirty checking on the managed {@link Reservation} entity. The payment-proof deadline is kept: editing
+     * must not extend the hold. Returns 0 when the row does not exist, is not owned by {@code riderId}, has
+     * already attached a payment receipt, has left the {@link Reservation.Status#PENDING} state or its
+     * payment-proof deadline has passed — in any of those cases the row is left untouched.
      */
     int updateRiderPendingReservationPeriod(
             long reservationId,
             long riderId,
             OffsetDateTime newStartDate,
             OffsetDateTime newEndDate,
-            BigDecimal newTotalPrice,
-            OffsetDateTime newPaymentProofDeadlineAt);
+            BigDecimal newTotalPrice);
 
     /** Owner car dashboard: paginated reservation cards for one car. */
     Page<ReservationCard> getCarReservationCards(long ownerId, long carId, int page, int pageSize, String statusFilter);

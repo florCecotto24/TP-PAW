@@ -160,6 +160,12 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 || reservation.getPaymentReceiptFileId().isPresent()) {
             throw new RiderReservationException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
         }
+        // An unpaid hold past its deadline is about to be cancelled by the scheduler; editing must not revive it.
+        if (reservation.getPaymentProofDeadlineAt()
+                .map(OffsetDateTime.now(ZoneOffset.UTC)::isAfter)
+                .orElse(false)) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
+        }
         final OffsetDateTime[] interval = parseAndOrderInterval(fromDateTime, untilDateTime);
         final OffsetDateTime startDate = interval[0];
         final OffsetDateTime endDate = interval[1];
@@ -180,6 +186,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (lockedCar.getStatus() != Car.Status.ACTIVE) {
             throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
+        requireParticipantsNotBlocked(lockedCar.getOwnerId(), riderId);
         if (reservationService.hasActiveOverlapByCarExcluding(carId, startDate, endDate, reservationId)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP);
         }
@@ -189,11 +196,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 .filter(p -> p.total().signum() > 0)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_TOTAL_PRICE_INVALID));
 
-        final OffsetDateTime newDeadline = OffsetDateTime.ofInstant(
-                Instant.now().plus(pricingService.getConfiguredPaymentProofDeadlineHours(), ChronoUnit.HOURS),
-                ZoneOffset.UTC);
+        // The payment-proof deadline is not reset: re-editing must not hold the car indefinitely without paying.
         final int updated = reservationService.updateRiderPendingReservationPeriod(
-                reservationId, riderId, startDate, endDate, plan.total(), newDeadline);
+                reservationId, riderId, startDate, endDate, plan.total());
         if (updated == 0) {
             throw new RiderReservationException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
         }
@@ -248,14 +253,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (lockedCar.getStatus() != Car.Status.ACTIVE) {
             throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
-        // Blocking a user does not touch the car row, so the lock above does not cover it: read both flags
-        // again from the database (the owner and rider entities were loaded before the lock).
-        if (userService.isBlocked(lockedCar.getOwnerId())) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
-        }
-        if (userService.isBlocked(riderId)) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
-        }
+        requireParticipantsNotBlocked(lockedCar.getOwnerId(), riderId);
         if (reservationService.hasActiveOverlapByCar(carId, startDate, endDate)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP);
         }
@@ -272,6 +270,19 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 .addArgument(reservation.getId()).addArgument(carId).addArgument(riderId).addArgument(status)
                 .log("Created car-based reservation id={} carId={} riderId={} status={}");
         return reservation;
+    }
+
+    /**
+     * Called under the car's booking lock. Blocking a user does not touch the car row, so that lock does not
+     * cover it: both flags are read again from the database (the owner and rider entities were loaded before).
+     */
+    private void requireParticipantsNotBlocked(final long ownerId, final long riderId) {
+        if (userService.isBlocked(ownerId)) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
+        }
+        if (userService.isBlocked(riderId)) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+        }
     }
 
     // ---------------------------------------------------------------------------------------

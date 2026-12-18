@@ -632,4 +632,62 @@ class ReservationWorkflowServiceImplTest {
         // 3. Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_BLOCKED, thrown.getMessageCode());
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Editing a pending reservation (F-35): no reviving an expired hold, no blocked users.
+    // ---------------------------------------------------------------------------------------
+
+    private Reservation pendingReservation(final long reservationId, final OffsetDateTime paymentProofDeadlineAt) {
+        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
+        final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
+        final Car car = Car.builder()
+                .id(1L).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .build();
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        return Reservation.builder()
+                .id(reservationId).rider(rider).car(car)
+                .status(Reservation.Status.PENDING)
+                .totalPrice(new BigDecimal("100.00"))
+                .startDate(OffsetDateTime.parse("2030-06-01T13:00:00Z"))
+                .endDate(OffsetDateTime.parse("2030-06-02T21:00:00Z"))
+                .paymentProofDeadlineAt(paymentProofDeadlineAt)
+                .createdAt(now).updatedAt(now)
+                .build();
+    }
+
+    @Test
+    void testEditPendingReservationByRiderRejectsAnExpiredHold() {
+        // 1. Arrange — unpaid and past its payment deadline (the scheduler is about to cancel it)
+        final Reservation expired = pendingReservation(77L, OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(5));
+        Mockito.when(queryService.getRiderReservationById(20L, 77L)).thenReturn(Optional.of(expired));
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.editPendingReservationByRider(20L, 77L, "2030-06-03T10:00", "2030-06-04T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED, thrown.getMessageCode());
+    }
+
+    @Test
+    void testEditPendingReservationByRiderRejectsWhenTheOwnerIsBlocked() {
+        // 1. Arrange — a valid edit, but the owner was blocked after the reservation was made
+        final Reservation pending = pendingReservation(78L, OffsetDateTime.now(ZoneOffset.UTC).plusHours(6));
+        Mockito.when(queryService.getRiderReservationById(20L, 78L)).thenReturn(Optional.of(pending));
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(pending.getCar()));
+        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
+                Mockito.eq(1L), Mockito.isNull(), Mockito.any(), Mockito.any(), Mockito.eq(1));
+        Mockito.when(userService.isBlocked(10L)).thenReturn(true);
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.editPendingReservationByRider(20L, 78L, "2030-06-03T10:00", "2030-06-04T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_BLOCKED, thrown.getMessageCode());
+    }
 }

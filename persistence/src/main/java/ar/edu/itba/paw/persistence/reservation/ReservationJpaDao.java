@@ -452,23 +452,24 @@ public class ReservationJpaDao implements ReservationDao {
             final long riderId,
             final OffsetDateTime newStartDate,
             final OffsetDateTime newEndDate,
-            final BigDecimal newTotalPrice,
-            final OffsetDateTime newPaymentProofDeadlineAt) {
+            final BigDecimal newTotalPrice) {
         // Pessimistic write lock so a concurrent overlap check / payment-proof upload cannot race with
         // the period mutation: the row must stay in PENDING + no-receipt while we re-validate and write.
         final Reservation r = findForUpdate(reservationId);
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         if (r == null
                 || r.getRiderId() != riderId
                 || r.getStatus() != Reservation.Status.PENDING
-                || r.getPaymentReceiptFileId().isPresent()) {
+                || r.getPaymentReceiptFileId().isPresent()
+                || r.getPaymentProofDeadlineAt().map(now::isAfter).orElse(false)) {
             return 0;
         }
+        // The payment-proof deadline (and its reminder flag) stay as they were: editing the period must not
+        // extend the time the car is held without payment.
         r.setStartDate(newStartDate);
         r.setEndDate(newEndDate);
         r.setTotalPrice(newTotalPrice);
-        r.setPaymentProofDeadlineAt(newPaymentProofDeadlineAt);
-        r.setPendingPaymentproofEmailSent(false);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(now);
         return 1;
     }
 

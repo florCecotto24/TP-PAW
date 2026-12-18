@@ -392,17 +392,17 @@ public interface ReservationService {
     int updateReservationStatus(long reservationId, String status);
 
     /**
-     * Rider-driven edit of a pending unpaid reservation row: replaces the rental period, total price and
-     * payment-proof deadline through dirty checking. Returns 0 when the row does not exist, is not owned
-     * by {@code riderId}, has already attached a payment receipt, or has left {@code PENDING}.
+     * Rider-driven edit of a pending unpaid reservation row: replaces the rental period and total price; the
+     * payment-proof deadline is kept, so editing never extends the hold. Returns 0 when the row does not
+     * exist, is not owned by {@code riderId}, has already attached a payment receipt, has left
+     * {@code PENDING} or its payment-proof deadline has passed.
      */
     int updateRiderPendingReservationPeriod(
             long reservationId,
             long riderId,
             OffsetDateTime newStartDate,
             OffsetDateTime newEndDate,
-            BigDecimal newTotalPrice,
-            OffsetDateTime newPaymentProofDeadlineAt);
+            BigDecimal newTotalPrice);
 
     /**
      * Participant cancellation row mutation. The refund obligation is decided on the locked row (the rider

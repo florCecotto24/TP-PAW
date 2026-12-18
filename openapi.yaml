@@ -1418,6 +1418,8 @@ paths:
       description: >
         Absorbe TODAS las acciones del MVC sobre la reserva:
         - Editar fechas de una PENDING impaga (rider) → { "startDate", "endDate" }.
+          No extiende el plazo para subir el comprobante (si ya venció → `409`),
+          así una reserva no se puede retener indefinidamente sin pagar.
         - Cancelar (rider u owner) → { "status": "cancelled_by_rider" |
           "cancelled_by_owner" }. Reemplaza /cancel. Genera obligación de
           refund si correspondía.
