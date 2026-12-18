@@ -20,6 +20,7 @@ import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
 import ar.edu.itba.paw.services.car.CarPictureService;
@@ -98,12 +99,10 @@ public final class CarPictureHttpSupport {
         final String contentType = filePart.getMediaType() != null
                 ? filePart.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        final int order = carGalleryUploadSupport.nextDisplayOrder(carId);
-        final CarPicture created = carGalleryUploadSupport.attachSingleGalleryMedia(
+        final CarPicture created = carGalleryUploadSupport.appendGalleryMedia(
                 car.getOwnerId(),
                 carId,
-                new GalleryMediaUpload(filename, contentType, bytes),
-                order);
+                new GalleryMediaUpload(filename, contentType, bytes));
         final URI location = uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
                 .path("pictures").path(String.valueOf(created.getId()))
@@ -113,16 +112,18 @@ public final class CarPictureHttpSupport {
                 .build();
     }
 
+    /** Picture bytes; {@code size} picks a reduced copy of an image (videos are always served whole). */
     public Response pictureBytes(
             final long carId,
             final long pictureId,
+            final ImageSize size,
             final RydenUserDetails viewer,
             final Request request) {
         carResourceAccess.requireViewableCar(carId, viewer);
         final CarPicture picture = carPictureService.getCarPictureById(pictureId)
                 .filter(p -> p.getCarId() == carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        return pictureBytesResponse(picture, request);
+        return pictureBytesResponse(picture, size, request);
     }
 
     public Response delete(final long carId, final long pictureId) {
@@ -131,7 +132,7 @@ public final class CarPictureHttpSupport {
         return Response.noContent().build();
     }
 
-    private Response pictureBytesResponse(final CarPicture picture, final Request request) {
+    private Response pictureBytesResponse(final CarPicture picture, final ImageSize size, final Request request) {
         if (picture.isVideo()) {
             final Long storedFileId = picture.getStoredFileId();
             if (storedFileId == null) {
@@ -145,7 +146,7 @@ public final class CarPictureHttpSupport {
         if (imageId == null) {
             throw new NotFoundException();
         }
-        return imageService.getImageContent(imageId)
+        return imageService.getImageContent(imageId, size)
                 .map(content -> CacheableBinaryResponses.of(request, content))
                 .orElseThrow(NotFoundException::new);
     }

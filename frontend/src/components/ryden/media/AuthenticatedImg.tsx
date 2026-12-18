@@ -1,9 +1,12 @@
 import { useEffect, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react';
+import type { ImageSize } from '../../../api/uri';
 import { sessionClient } from '../../../session/sessionStore';
 
 export type AuthenticatedImgProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
   /** API path or absolute/relative URN (e.g. picture {@code links.self}). Loaded with Bearer. */
   src: string | null | undefined;
+  /** Reduced copy to ask for ({@code size} param); without it, the original. */
+  size?: ImageSize;
   /** Shown while the blob loads or if the fetch fails. */
   fallback?: ReactNode;
   style?: CSSProperties;
@@ -16,6 +19,7 @@ export type AuthenticatedImgProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 's
  */
 export default function AuthenticatedImg({
   src,
+  size,
   alt = '',
   className,
   fallback = null,
@@ -34,7 +38,7 @@ export default function AuthenticatedImg({
       return undefined;
     }
     void sessionClient
-      .getBlob(src)
+      .getBlob(src, size ? { query: { size } } : {})
       .then((blob) => {
         if (!active) return;
         if (!blob) {
@@ -51,7 +55,7 @@ export default function AuthenticatedImg({
       active = false;
       if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [src]);
+  }, [src, size]);
 
   if (!objectUrl || failed) {
     return <>{fallback}</>;

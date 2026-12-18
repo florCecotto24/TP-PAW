@@ -1,10 +1,13 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import type { ImageSize } from '../../../api/uri';
 import { sessionClient } from '../../../session/sessionStore';
 import { paintVideoPoster, videoPreviewSrc } from './videoPoster';
 
 export type AuthenticatedCoverMediaProps = {
   /** API path or URN (e.g. {@code links.cover} or picture {@code links.self}). Loaded with Bearer. */
   src: string | null | undefined;
+  /** Reduced copy to ask for ({@code size} param; a video is always served whole). Without it, the original. */
+  size?: ImageSize;
   alt?: string;
   className?: string;
   style?: CSSProperties;
@@ -19,6 +22,7 @@ export type AuthenticatedCoverMediaProps = {
  */
 export default function AuthenticatedCoverMedia({
   src,
+  size,
   alt = '',
   className,
   style,
@@ -40,7 +44,7 @@ export default function AuthenticatedCoverMedia({
       return undefined;
     }
     void sessionClient
-      .getBlob(src)
+      .getBlob(src, size ? { query: { size } } : {})
       .then((blob) => {
         if (!active) return;
         if (!blob) {
@@ -59,7 +63,7 @@ export default function AuthenticatedCoverMedia({
       active = false;
       if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [src, preferVideo]);
+  }, [src, size, preferVideo]);
 
   if (!objectUrl || failed) {
     return <>{fallback}</>;

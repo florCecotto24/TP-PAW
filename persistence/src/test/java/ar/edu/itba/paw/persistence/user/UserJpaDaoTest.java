@@ -6,6 +6,7 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
@@ -98,6 +99,42 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         final Integer version = jdbcTemplate.queryForObject(
                 "SELECT password_version FROM users WHERE id = ?", Integer.class, created.getId());
         Assertions.assertEquals(0, version);
+    }
+
+    @Test
+    void testCreateUserThrowsDataIntegrityViolationWhenTheEmailWasTakenConcurrently() {
+        // 1. Arrange — another request already inserted this email (seeded via JdbcTemplate).
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "race@test.com", "First", "Request");
+
+        // 2. Act / 3. Assert — the DAO flushes, so the violation surfaces here, translated by Spring.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> dao.createUser("race@test.com", "Second", "Request", "hash"));
+    }
+
+    @Test
+    void testTheDatabaseRejectsAnEmailWithUpperCaseLetters() {
+        // 1. Arrange — a write that skips EmailNormalizer (raw SQL, as a script or migration would do).
+        final String sql = "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)";
+
+        // 2. Act / 3. Assert — the CHECK keeps 'Mixed@Test.com' from coexisting with 'mixed@test.com'.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> jdbcTemplate.update(sql, "Mixed@Test.com", "Mixed", "Case"));
+    }
+
+    @Test
+    void testGetUserByIdForUpdateRereadsAUserAlreadyLoadedInMemory() {
+        // 1. Arrange — the user is cached in the persistence context, then the row changes underneath.
+        final User created = dao.createUser("lock@test.com", "Before", "Lock", "hash");
+        dao.getUserById(created.getId());
+        jdbcTemplate.update("UPDATE users SET forename = ? WHERE id = ?", "After", created.getId());
+
+        // 2. Act
+        final User locked = dao.getUserByIdForUpdate(created.getId()).orElseThrow();
+
+        // 3. Assert — the locking read sees the current row, not the stale cached value.
+        Assertions.assertEquals("After", locked.getForename());
     }
 
     @Test

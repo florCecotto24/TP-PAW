@@ -11,6 +11,7 @@ import javax.ws.rs.core.UriInfo;
 
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.file.ImageService;
@@ -70,13 +71,17 @@ public final class ReviewRepresentationSupport {
         return Response.ok(ReviewDto.from(review, uriInfo)).build();
     }
 
-    /** {@code GET /reviews/{id}/image}: the review's image bytes, with the review's visibility rules. */
-    public Response getReviewImage(final long reviewId, final RydenUserDetails viewer, final Request request) {
+    /**
+     * {@code GET /reviews/{id}/image}: the review's image bytes, with the review's visibility rules.
+     * {@code size} picks a reduced copy ({@code null}: the original).
+     */
+    public Response getReviewImage(
+            final long reviewId, final ImageSize size, final RydenUserDetails viewer, final Request request) {
         final Review review = reviewService.getReviewById(reviewId)
                 .orElseThrow(NotFoundException::new);
         reviewResourceAccess.requireCanViewReview(review, viewer);
         final long imageId = review.getImage().orElseThrow(NotFoundException::new).getId();
-        return imageService.getImageContent(imageId)
+        return imageService.getImageContent(imageId, size)
                 .map(content -> CacheableBinaryResponses.of(request, content))
                 .orElseThrow(NotFoundException::new);
     }

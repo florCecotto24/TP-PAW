@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.FavCar;
@@ -85,6 +86,17 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     // ----- Tests -----------------------------------------------------------------------------
+
+    @Test
+    void testAddFavoriteThrowsDataIntegrityViolationWhenThePairWasInsertedConcurrently() {
+        // 1. Arrange — another request already inserted this (car, user) pair.
+        final long carId = insertCar("FAV090", "active");
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act / 3. Assert — the DAO flushes, so the primary-key violation surfaces here.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> dao.addFavorite(carId, viewerId, OffsetDateTime.now()));
+    }
 
     @Test
     void testAddFavoritePersistsRowInFavCarsTable() {

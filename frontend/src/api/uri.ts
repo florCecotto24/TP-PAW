@@ -148,6 +148,25 @@ export function apiAssetUrl(uri: string): string {
 }
 
 /**
+ * Reduced copies the API keeps of every uploaded image (`size` query param on the image's own URN):
+ * `thumb` (longest side up to 320 px: cards, avatars, strips) and `medium` (up to 1024 px: a detail's
+ * main picture). Without it the API serves the original.
+ */
+export type ImageSize = 'thumb' | 'medium';
+
+/**
+ * `<img src>` for an image link at `size`: the link the API gave plus its documented `size` param.
+ * The client never builds the path; when that copy does not exist the API answers with the original.
+ */
+export function imageAssetUrl(uri: string, size: ImageSize): string {
+  const resolved = apiAssetUrl(uri);
+  const absolute = /^https?:\/\//.test(resolved);
+  const url = new URL(resolved, 'http://relative.invalid');
+  url.searchParams.set('size', size);
+  return absolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
  * Cover thumbnail for a car. A missing {@code links.cover} means the representation
  * has no cover; callers must not fabricate a sub-resource URI.
  */
@@ -164,7 +183,8 @@ export function profilePictureAssetUrl(
   links: { profilePicture?: string; [rel: string]: string | undefined } | null | undefined,
 ): string | null {
   const path = links?.profilePicture;
-  return path ? apiAssetUrl(path) : null;
+  // Avatars are always small: the thumb copy, never the original upload.
+  return path ? imageAssetUrl(path, 'thumb') : null;
 }
 
 /**

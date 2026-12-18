@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.models.domain.file.ImageVariant;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 class ImageJpaDaoTest extends DaoIntegrationTestSupport {
@@ -55,5 +57,73 @@ class ImageJpaDaoTest extends DaoIntegrationTestSupport {
                 0,
                 jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM images WHERE id = ?", Integer.class, imageId));
+    }
+
+    private long insertImage() {
+        jdbcTemplate.update(
+                "INSERT INTO images (image_name, content_type, byte_array) VALUES (?, ?, ?)",
+                "car.jpg", "image/jpeg", new byte[] {1, 2, 3});
+        return jdbcTemplate.queryForObject("SELECT MAX(id) FROM images", Long.class);
+    }
+
+    private void insertVariant(final long imageId, final String size, final byte[] data) {
+        jdbcTemplate.update(
+                "INSERT INTO image_variants (image_id, variant_size, content_type, byte_array) VALUES (?, ?, ?, ?)",
+                imageId, size, "image/jpeg", data);
+    }
+
+    @Test
+    void testCreateVariantPersistsTheReducedCopy() {
+        // 1. Arrange
+        final long imageId = insertImage();
+
+        // 2. Act
+        dao.createVariant(imageId, ImageSize.THUMB, "image/jpeg", new byte[] {5, 5});
+        em.flush();
+
+        // 3. Assert
+        final byte[] stored = jdbcTemplate.queryForObject(
+                "SELECT byte_array FROM image_variants WHERE image_id = ? AND variant_size = 'THUMB'",
+                byte[].class, imageId);
+        Assertions.assertArrayEquals(new byte[] {5, 5}, stored);
+    }
+
+    @Test
+    void testFindVariantReturnsTheRequestedSize() {
+        // 1. Arrange
+        final long imageId = insertImage();
+        insertVariant(imageId, "THUMB", new byte[] {1});
+        insertVariant(imageId, "MEDIUM", new byte[] {2});
+
+        // 2. Act
+        final ImageVariant medium = dao.findVariant(imageId, ImageSize.MEDIUM).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertArrayEquals(new byte[] {2}, medium.getData());
+    }
+
+    @Test
+    void testFindVariantIsEmptyWhenThatSizeWasNotGenerated() {
+        // 1. Arrange — only the thumb exists (e.g. the original already fits in medium)
+        final long imageId = insertImage();
+        insertVariant(imageId, "THUMB", new byte[] {1});
+
+        // 2. Act / 3. Assert
+        Assertions.assertTrue(dao.findVariant(imageId, ImageSize.MEDIUM).isEmpty());
+    }
+
+    @Test
+    void testDeletingAnImageAlsoDeletesItsVariants() {
+        // 1. Arrange
+        final long imageId = insertImage();
+        insertVariant(imageId, "THUMB", new byte[] {1});
+
+        // 2. Act
+        dao.deleteImage(imageId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM image_variants WHERE image_id = ?", Integer.class, imageId));
     }
 }

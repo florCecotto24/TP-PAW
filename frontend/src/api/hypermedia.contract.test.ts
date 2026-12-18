@@ -259,8 +259,8 @@ describe('hypermedia contract (frontend)', () => {
         profilePicture: '/users/5/profile-picture',
       });
 
-      // 3.Assert
-      expect(url).toBe('/webapp/api/users/5/profile-picture');
+      // 3.Assert — the link the API gave, asking for the thumb copy (avatars are always small)
+      expect(url).toBe('/webapp/api/users/5/profile-picture?size=thumb');
     });
 
     it('testProfilePictureAssetUrlFromSelfDoesNotFabricateSubResource', () => {

@@ -14,7 +14,7 @@ import {
   chunk,
   type GalleryMediaItem,
 } from '../../../components/ryden';
-import { apiAssetUrl, idFromUri, profilePictureAssetUrl } from '../../../api/uri';
+import { apiAssetUrl, idFromUri, imageAssetUrl, profilePictureAssetUrl } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { formatDateLong } from '../../../i18n/dateFormat';
 import { useSessionStore } from '../../../session/sessionStore';
@@ -62,6 +62,7 @@ function isVariablePrice(availabilities: AvailabilityDto[]): boolean {
 function picturesToGalleryMedia(pictures: PictureDto[]): GalleryMediaItem[] {
   return pictures.map((pic) => ({
     url: apiAssetUrl(pic.links.self),
+    previewUrl: pic.kind === 'video' ? undefined : imageAssetUrl(pic.links.self, 'medium'),
     video: pic.kind === 'video',
     contentType: pic.contentType,
   }));
@@ -73,6 +74,7 @@ function ReviewCardWithAuthor({ review }: { review: ReviewDto }) {
   const forename = authorQuery.data?.forename ?? '';
   const surname = authorQuery.data?.surname ?? '';
   const imageUrl = review.links.image ? apiAssetUrl(review.links.image) : null;
+  const imagePreviewUrl = review.links.image ? imageAssetUrl(review.links.image, 'thumb') : null;
   const avatarUrl = profilePictureAssetUrl(authorQuery.data?.links);
 
   return (
@@ -83,6 +85,7 @@ function ReviewCardWithAuthor({ review }: { review: ReviewDto }) {
       rating={review.rating ?? 0}
       comment={review.comment}
       imageUrl={imageUrl}
+      imagePreviewUrl={imagePreviewUrl}
       avatarUrl={avatarUrl}
     />
   );
@@ -245,7 +248,7 @@ export default function CarDetailPage() {
                   title={favoriteAria}
                   disabled={favoriteBusy || favoriteQuery.isLoading}
                   onClick={() =>
-                    void toggleFavorite.mutateAsync({
+                    toggleFavorite.mutate({
                       car,
                       makeFavorite: !isFavorited,
                     })

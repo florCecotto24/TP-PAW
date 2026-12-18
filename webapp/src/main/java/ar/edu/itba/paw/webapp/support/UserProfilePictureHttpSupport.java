@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.user.UserService;
@@ -40,11 +41,12 @@ public final class UserProfilePictureHttpSupport {
         this.formValidationSupport = formValidationSupport;
     }
 
-    public Response download(final long userId, final Request request) {
+    /** Profile picture bytes; {@code size} picks a reduced copy ({@code null}: the original). */
+    public Response download(final long userId, final ImageSize size, final Request request) {
         final User user = requireUser(userId);
         final Long imageId = user.getProfilePictureId()
                 .orElseThrow(NotFoundException::new);
-        return imageService.getImageContent(imageId)
+        return imageService.getImageContent(imageId, size)
                 .map(content -> CacheableBinaryResponses.of(request, content))
                 .orElseThrow(NotFoundException::new);
     }

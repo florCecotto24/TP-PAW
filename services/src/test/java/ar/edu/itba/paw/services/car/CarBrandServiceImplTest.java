@@ -10,7 +10,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import ar.edu.itba.paw.exception.car.CarBrandConflictException;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.persistence.car.CarBrandDao;
 
@@ -86,5 +88,27 @@ class CarBrandServiceImplTest {
         // 3. Assert
         Assertions.assertTrue(result.isPresent());
         Assertions.assertSame(created, result.get());
+    }
+
+    @Test
+    void testFindOrCreateUnvalidatedAnswersConflictWhenAConcurrentRequestCreatesItFirst() {
+        // 1. Arrange — the lookup finds nothing, but the insert hits the unique brand name.
+        Mockito.when(carBrandDao.findByNameIgnoreCase("Rivian")).thenReturn(Optional.empty());
+        Mockito.when(carBrandDao.create("Rivian", false))
+                .thenThrow(new DataIntegrityViolationException("car_brands_name_lower_uidx"));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarBrandConflictException.class, () -> carBrandService.findOrCreateUnvalidated("Rivian"));
+    }
+
+    @Test
+    void testCreateUnvalidatedAnswersConflictWhenAConcurrentRequestCreatesItFirst() {
+        // 1. Arrange — the lookup finds nothing, but the insert hits the unique brand name.
+        Mockito.when(carBrandDao.findByNameIgnoreCase("Lucid")).thenReturn(Optional.empty());
+        Mockito.when(carBrandDao.create("Lucid", false))
+                .thenThrow(new DataIntegrityViolationException("car_brands_name_lower_uidx"));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarBrandConflictException.class, () -> carBrandService.createUnvalidated("Lucid"));
     }
 }

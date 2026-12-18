@@ -10,8 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.image.ImageValidationException;
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
+import ar.edu.itba.paw.models.util.media.ImageResizer;
 import ar.edu.itba.paw.persistence.file.ImageDao;
 import ar.edu.itba.paw.util.UploadBinaryMegabyte;
 
@@ -60,7 +62,10 @@ public class ImageServiceImpl implements ImageService {
         }
         final int len = (data == null) ? 0 : data.length;
         validatePayloadLength(len);
-        return imageDao.createImage(name, contentType, data);
+        final Image image = imageDao.createImage(name, contentType, data);
+        ImageResizer.variantsOf(data).forEach((size, resized) ->
+                imageDao.createVariant(image.getId(), size, resized.contentType(), resized.data()));
+        return image;
     }
 
     private void validatePayloadLength(final long byteLength) {
@@ -82,6 +87,17 @@ public class ImageServiceImpl implements ImageService {
         // depend on the JPA entity (issue #16).
         return imageDao.getImageById(id)
                 .map(img -> new BinaryContent(img.getData(), img.getContentType(), img.getName()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BinaryContent> getImageContent(final long id, final ImageSize size) {
+        if (size == null) {
+            return getImageContent(id);
+        }
+        final Optional<BinaryContent> variant = imageDao.findVariant(id, size)
+                .map(v -> new BinaryContent(v.getData(), v.getContentType(), size.paramValue() + "-" + id));
+        return variant.isPresent() ? variant : getImageContent(id);
     }
 
     @Override

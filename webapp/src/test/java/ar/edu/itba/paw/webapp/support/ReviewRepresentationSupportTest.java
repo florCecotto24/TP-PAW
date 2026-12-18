@@ -107,6 +107,6 @@ class ReviewRepresentationSupportTest {
         Mockito.when(reviewService.getReviewById(3L)).thenReturn(Optional.of(review));
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(javax.ws.rs.NotFoundException.class, () -> support.getReviewImage(3L, null, null));
+        Assertions.assertThrows(javax.ws.rs.NotFoundException.class, () -> support.getReviewImage(3L, null, null, null));
     }
 }

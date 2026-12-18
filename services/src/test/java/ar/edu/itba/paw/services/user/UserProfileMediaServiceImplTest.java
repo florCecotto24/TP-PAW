@@ -12,6 +12,8 @@ import org.springframework.core.env.Environment;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.InvalidProfileDocumentException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
+import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
 import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicyImpl;
@@ -66,12 +68,35 @@ public class UserProfileMediaServiceImplTest {
     public void testUploadProfileDocumentThrowsWhenUserMissing() {
         // 1. Arrange — valid PDF passes upload validation, but the user row does not exist
         final byte[] pdfBytes = {0x25, 0x50, 0x44, 0x46, 0x2d}; // "%PDF-" magic header
-        Mockito.when(userService.getUserById(1L)).thenReturn(Optional.empty());
+        Mockito.when(userService.getUserByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(
                 UserNotFoundException.class,
                 () -> profileMediaService.uploadProfileDocument(
                         1L, UserDocumentType.LICENSE, "licencia.pdf", "application/pdf", pdfBytes));
+    }
+
+    @Test
+    public void testUpdateProfilePictureReadsThePreviousPictureFromTheLockedUser() {
+        // 1. Arrange — only the locking read knows the user: a plain read would answer "not found".
+        final User user = User.identities(1L, "pic@test.com", "Pic", "User");
+        Mockito.when(userService.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        Mockito.when(imageService.createImage("me.png", "image/png", new byte[] {1}))
+                .thenReturn(Image.identified(9L, "me.png", "image/png", new byte[] {1}));
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(
+                () -> profileMediaService.updateProfilePicture(1L, "me.png", "image/png", new byte[] {1}));
+    }
+
+    @Test
+    public void testClearProfileDocumentThrowsWhenTheLockedUserIsMissing() {
+        // 1. Arrange
+        Mockito.when(userService.getUserByIdForUpdate(1L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(UserNotFoundException.class,
+                () -> profileMediaService.clearProfileDocument(1L, UserDocumentType.LICENSE));
     }
 }

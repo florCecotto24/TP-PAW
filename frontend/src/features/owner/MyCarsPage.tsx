@@ -27,6 +27,7 @@ function OwnerCarCardMedia({ coverUri, alt }: { coverUri?: string; alt: string }
   return (
     <AuthenticatedCoverMedia
       src={coverUri}
+      size="thumb"
       alt={alt}
       className="reservation-card__media"
       style={{ objectFit: 'cover', backgroundColor: '#212529' }}

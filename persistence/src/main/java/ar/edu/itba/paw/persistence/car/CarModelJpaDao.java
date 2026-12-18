@@ -94,6 +94,9 @@ public class CarModelJpaDao implements CarModelDao {
                 .type(type)
                 .build();
         em.persist(model);
+        // Flush now so a unique-constraint violation surfaces here, inside the service's try/catch,
+        // as a DataIntegrityViolationException (not later at commit as a 500).
+        em.flush();
         return model;
     }
 

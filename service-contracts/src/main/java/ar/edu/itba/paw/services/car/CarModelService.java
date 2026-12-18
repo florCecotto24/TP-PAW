@@ -30,6 +30,9 @@ public interface CarModelService {
      * Returns the existing model with {@code name} (case-insensitive) for the brand, or creates a new one
      * with {@code validated = false} and the given body {@code type} if no match exists. Empty/blank name
      * returns {@link Optional#empty()}. Used by publish flows that intentionally reuse catalog rows.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarModelConflictException when a concurrent request creates
+     *     the same model first (409; retrying finds it).
      */
     Optional<CarModel> findOrCreateUnvalidated(long brandId, String rawName, Car.Type type);
 

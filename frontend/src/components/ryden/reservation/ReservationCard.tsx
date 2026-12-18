@@ -51,6 +51,7 @@ export default function CarReservationCard({
   const media: ReactNode = cover ? (
     <AuthenticatedImg
       src={cover}
+      size="thumb"
       alt={`${reservation.brand} ${reservation.model}`}
       className="reservation-card__media"
       fallback={placeholder}

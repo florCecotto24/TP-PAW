@@ -9,14 +9,7 @@ import ar.edu.itba.paw.exception.RydenException;
  */
 public final class CarModelConflictException extends RydenException {
 
-    private final long existingModelId;
-
-    public CarModelConflictException(final long existingModelId) {
+    public CarModelConflictException() {
         super(MessageKeys.CATALOG_MODEL_ALREADY_EXISTS);
-        this.existingModelId = existingModelId;
-    }
-
-    public long getExistingModelId() {
-        return existingModelId;
     }
 }

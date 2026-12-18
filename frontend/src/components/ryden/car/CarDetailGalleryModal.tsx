@@ -80,14 +80,19 @@ export default function CarDetailGalleryModal({
                         </>
                       ) : (
                         <>
+                          {/* The modal is always mounted: lazy keeps hidden slides from downloading
+                              their originals until the gallery is opened. The blurred backdrop only
+                              needs the reduced copy. */}
                           <img
-                            src={item.url}
+                            src={item.previewUrl ?? item.url}
+                            loading="lazy"
                             className="car-detail-carousel-backdrop"
                             alt=""
                             aria-hidden="true"
                           />
                           <img
                             src={item.url}
+                            loading="lazy"
                             className="car-detail-carousel-img"
                             alt={t('carDetailGalleryModal.photoAlt', {
                               vehicle: label,

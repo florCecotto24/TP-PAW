@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
 import { Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, starsFromRating } from '../../components/ryden';
-import { apiAssetUrl, profilePictureAssetUrl } from '../../api/uri';
+import { apiAssetUrl, imageAssetUrl, profilePictureAssetUrl } from '../../api/uri';
 import { useUserBrief } from '../browse/hooks';
 import type { ReviewDto, CarSummaryDto } from '../browse/types';
 import CarCard from './CarCard';
@@ -229,6 +229,7 @@ function ProfileReviewItem({ review }: { review: ReviewDto }) {
   const forename = authorQuery.data?.forename ?? '';
   const surname = authorQuery.data?.surname ?? '';
   const imageUrl = review.links.image ? apiAssetUrl(review.links.image) : null;
+  const imagePreviewUrl = review.links.image ? imageAssetUrl(review.links.image, 'thumb') : null;
   const avatarUrl = profilePictureAssetUrl(authorQuery.data?.links);
 
   return (
@@ -239,6 +240,7 @@ function ProfileReviewItem({ review }: { review: ReviewDto }) {
       rating={review.rating ?? 0}
       comment={review.comment}
       imageUrl={imageUrl}
+      imagePreviewUrl={imagePreviewUrl}
       avatarUrl={avatarUrl}
     />
   );

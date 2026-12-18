@@ -134,6 +134,9 @@ public class CarJpaDao implements CarDao {
                 .build();
         car.setCarModel(carModel);
         em.persist(car);
+        // Flush now so a unique-constraint violation surfaces here, inside the service's try/catch,
+        // as a DataIntegrityViolationException (not later at commit as a 500).
+        em.flush();
         return car;
     }
 
@@ -156,6 +159,16 @@ public class CarJpaDao implements CarDao {
                 .getResultList()
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public Optional<Car> getCarByIdForUpdate(final long id) {
+        final Car car = em.find(Car.class, id);
+        if (car != null) {
+            // refresh, not find(..., lock): find returns the cached instance without re-reading it.
+            em.refresh(car, LockModeType.PESSIMISTIC_WRITE);
+        }
+        return Optional.ofNullable(car);
     }
 
     @Override

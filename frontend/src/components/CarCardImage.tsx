@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { apiAssetUrl } from '../api/uri';
+import { imageAssetUrl } from '../api/uri';
 import AuthenticatedImg from './ryden/media/AuthenticatedImg';
 
 /** Thumbnail de tarjeta de auto: usa {@code links.cover} cuando la API lo proyecta. */
@@ -16,7 +16,7 @@ export default function CarCardImage({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const publicSrc = coverUri && !authenticated ? apiAssetUrl(coverUri) : null;
+  const publicSrc = coverUri && !authenticated ? imageAssetUrl(coverUri, 'thumb') : null;
   const authSrc = coverUri && authenticated ? coverUri : null;
 
   // Cached images often fire {@code load} before React attaches onLoad — mark them loaded.
@@ -41,6 +41,7 @@ export default function CarCardImage({
         {authSrc ? (
           <AuthenticatedImg
             src={authSrc}
+            size="thumb"
             alt=""
             className="img-loaded"
             fallback={placeholder}

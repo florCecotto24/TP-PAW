@@ -192,6 +192,12 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
+    @Transactional
+    public void lockForGalleryWrite(final long carId) {
+        carDao.getCarByIdForUpdate(carId);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Page<CarCard> getOwnerCarCards(final OwnerCarSearchCriteria criteria) {
         return carDao.getOwnerCarCards(criteria);
@@ -554,7 +560,8 @@ public class CarServiceImpl implements CarService {
         // Defense-in-depth: insurance upload can promote a LACK_DOC car back to ACTIVE, so a blocked
         // owner could re-introduce a bookable car this way. Reject before touching storage.
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
-        final Optional<Car> carOpt = carDao.getCarById(carId);
+        // Lock before reading the previous insurance id: a concurrent replacement waits and sees ours.
+        final Optional<Car> carOpt = carDao.getCarByIdForUpdate(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
             throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
         }
@@ -566,7 +573,6 @@ public class CarServiceImpl implements CarService {
                 originalFilename != null ? originalFilename : "insurance",
                 contentType,
                 data);
-        carDao.lockForReservationWrite(carId);
         carDao.updateInsuranceDocument(carId, stored.getId());
         if (previousInsuranceId != null && previousInsuranceId > 0 && !previousInsuranceId.equals(stored.getId())) {
             storedFileService.deleteById(previousInsuranceId);
@@ -583,13 +589,13 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void clearCarInsuranceDocument(final long ownerId, final long carId) {
-        final Optional<Car> carOpt = carDao.getCarById(carId);
+        // Lock before reading the previous insurance id (same as the upload).
+        final Optional<Car> carOpt = carDao.getCarByIdForUpdate(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
             throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
         }
         final Car car = carOpt.get();
         final Long previousInsuranceId = car.getInsuranceFileId().orElse(null);
-        carDao.lockForReservationWrite(carId);
         carDao.clearInsuranceDocument(carId);
         if (previousInsuranceId != null && previousInsuranceId > 0) {
             storedFileService.deleteById(previousInsuranceId);
