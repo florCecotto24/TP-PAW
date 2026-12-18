@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.util.List;
-
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
@@ -22,13 +20,5 @@ public class CarGalleryUploadSupport {
 
     public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
         return carGalleryMediaService.appendGalleryMedia(ownerId, carId, media);
-    }
-
-    public void attachGalleryMedia(
-            final long ownerId,
-            final long carId,
-            final List<GalleryMediaUpload> galleryMedia,
-            final int startingDisplayOrder) {
-        carGalleryMediaService.attachGalleryMedia(ownerId, carId, galleryMedia, startingDisplayOrder);
     }
 }
