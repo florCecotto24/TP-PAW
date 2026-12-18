@@ -59,7 +59,7 @@ public class PostgresCarSearchTestConfig {
         factoryBean.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
         final Properties properties = new Properties();
         properties.setProperty("hibernate.hbm2ddl.auto", "none");
-        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
+        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL10Dialect");
         factoryBean.setJpaProperties(properties);
         return factoryBean;
     }

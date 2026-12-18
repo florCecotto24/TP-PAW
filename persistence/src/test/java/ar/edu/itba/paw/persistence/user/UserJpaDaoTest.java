@@ -6,6 +6,7 @@ import java.util.Map;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -116,6 +117,21 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         // 2. Act / 3. Assert — the DAO flushes, so the violation surfaces here, translated by Spring.
         Assertions.assertThrows(DataIntegrityViolationException.class,
                 () -> dao.createUser("race@test.com", "Second", "Request", "hash"));
+    }
+
+    @Test
+    void testUpdateLicenseDocumentRejectsAFileThatIsAlreadyTheLicenseOfAnotherUser() {
+        // 1.Arrange
+        final User holder = dao.createUser("holder@test.com", "Ada", "Holder", "hash");
+        final User other = dao.createUser("other@test.com", "Eve", "Other", "hash");
+        final long fileId = insertStoredFile(holder.getId(), "license.pdf");
+        jdbcTemplate.update("UPDATE users SET license_file_id = ? WHERE id = ?", fileId, holder.getId());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(PersistenceException.class, () -> {
+            dao.updateLicenseDocument(other.getId(), fileId, false);
+            em.flush();
+        });
     }
 
     @Test
@@ -372,5 +388,13 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
     private String blockReasonOf(final long userId) {
         return jdbcTemplate.queryForObject("SELECT block_reason FROM users WHERE id = ?", String.class, userId);
+    }
+
+    private long insertStoredFile(final long uploaderId, final String fileName) {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                uploaderId, fileName, "application/pdf", new byte[] {1}, 1);
+        return jdbcTemplate.queryForObject("SELECT id FROM stored_files WHERE file_name = ?", Long.class, fileName);
     }
 }

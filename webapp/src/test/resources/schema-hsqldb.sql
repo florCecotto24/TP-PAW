@@ -45,7 +45,10 @@ CREATE TABLE IF NOT EXISTS users(
     CONSTRAINT users_block_reason_check
         CHECK ((blocked AND block_reason IS NOT NULL AND block_reason IN ('ADMIN', 'REFUND_OVERDUE'))
             OR (NOT blocked AND block_reason IS NULL)),
-    CONSTRAINT users_email_lowercase_chk CHECK (email = LOWER(email))
+    CONSTRAINT users_email_lowercase_chk CHECK (email = LOWER(email)),
+    CONSTRAINT users_profile_picture_id_unique UNIQUE (profile_picture_id),
+    CONSTRAINT users_license_file_id_unique UNIQUE (license_file_id),
+    CONSTRAINT users_identity_file_id_unique UNIQUE (identity_file_id)
 );
 
 CREATE TABLE IF NOT EXISTS cars (
@@ -68,6 +71,7 @@ CREATE TABLE IF NOT EXISTS cars (
     CONSTRAINT cars_status_check CHECK (status IN ('active', 'paused', 'admin_paused', 'lack_doc', 'unavailable', 'deactivated')),
     CONSTRAINT cars_manufacture_year_check CHECK (manufacture_year IS NULL OR manufacture_year >= 1886),
     CONSTRAINT cars_minimum_rental_days_positive CHECK (minimum_rental_days >= 1),
+    CONSTRAINT cars_insurance_file_id_unique UNIQUE (insurance_file_id),
     FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 
@@ -158,7 +162,9 @@ CREATE TABLE IF NOT EXISTS reservations (
     FOREIGN KEY (rider_id) REFERENCES users(id) ON DELETE RESTRICT,
     FOREIGN KEY (car_id) REFERENCES cars(id),
     FOREIGN KEY (payment_receipt_file_id) REFERENCES stored_files(id) ON DELETE SET NULL,
-    FOREIGN KEY (payment_refund_receipt_file_id) REFERENCES stored_files(id) ON DELETE SET NULL
+    FOREIGN KEY (payment_refund_receipt_file_id) REFERENCES stored_files(id) ON DELETE SET NULL,
+    CONSTRAINT reservations_payment_receipt_file_id_unique UNIQUE (payment_receipt_file_id),
+    CONSTRAINT reservations_payment_refund_receipt_file_id_unique UNIQUE (payment_refund_receipt_file_id)
 );
 
 CREATE INDEX IF NOT EXISTS reservations_rider_id_idx ON reservations (rider_id);
@@ -216,7 +222,8 @@ CREATE TABLE IF NOT EXISTS reservation_messages (
     seen BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (reservation_id) REFERENCES reservations(id) ON DELETE CASCADE,
     FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE RESTRICT,
-    FOREIGN KEY (attachment_file_id) REFERENCES stored_files(id) ON DELETE SET NULL
+    FOREIGN KEY (attachment_file_id) REFERENCES stored_files(id) ON DELETE SET NULL,
+    CONSTRAINT reservation_messages_attachment_file_id_unique UNIQUE (attachment_file_id)
 );
 
 CREATE TABLE IF NOT EXISTS car_pictures (
