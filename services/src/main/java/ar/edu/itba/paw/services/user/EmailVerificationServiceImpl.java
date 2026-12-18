@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
-import ar.edu.itba.paw.exception.user.VerificationCodeAlreadyActiveException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -67,30 +66,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     @Override
     @Transactional
-    public void ensurePendingVerificationCode(final long userId, final String email, final Locale locale) {
-        final Instant now = Instant.now();
-        if (emailVerificationCodeDao.hasActiveCode(userId, now)) {
-            return;
-        }
-        emailVerificationCodeDao.deleteForUser(userId);
-        insertAndSend(userId, email, locale);
-    }
-
-    @Override
-    @Transactional
-    public void resendVerificationCode(final long userId, final String email, final Locale locale) {
-        final Instant now = Instant.now();
-        if (emailVerificationCodeDao.hasActiveCode(userId, now)) {
-            throw new VerificationCodeAlreadyActiveException(MessageKeys.USER_VERIFICATION_CODE_ALREADY_ACTIVE);
-        }
-        emailVerificationCodeDao.deleteForUser(userId);
-        insertAndSend(userId, email, locale);
-    }
-
-    @Override
-    @Transactional
     public void requestVerificationCode(final long userId, final Locale locale) {
-        final User user = userService.getUserById(userId)
+        final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (user.isDeleted()) {
             throw new UserDeletedException();
@@ -158,7 +135,10 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     public long verifyEmailAndConsumeCode(final String email, final String code) {
         final String normalized = EmailNormalizer.normalize(email);
         otpAttemptLimiter.assertAllowed(normalized);
-        final User user = userService.findByEmail(normalized)
+        final User found = userService.findByEmail(normalized)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        final User user = userService.getUserByIdForUpdate(found.getId())
+                .filter(locked -> !locked.isDeleted())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final Instant now = Instant.now();
         final boolean ok = emailVerificationCodeDao.findActiveCodes(user.getId(), now).stream()

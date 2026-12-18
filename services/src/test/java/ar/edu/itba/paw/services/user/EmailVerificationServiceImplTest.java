@@ -19,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
-import ar.edu.itba.paw.exception.user.VerificationCodeAlreadyActiveException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.domain.user.EmailVerificationCode;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -93,7 +92,7 @@ class EmailVerificationServiceImplTest {
                 .emailValidated(false)
                 .build();
         deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -111,7 +110,7 @@ class EmailVerificationServiceImplTest {
                 .emailValidated(false)
                 .build();
         deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
 
         // 2.Act
         Assertions.assertThrows(
@@ -124,7 +123,7 @@ class EmailVerificationServiceImplTest {
     @Test
     void testRequestVerificationCodeThrowsWhenUserMissing() {
         // 1.Arrange
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.empty());
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -141,7 +140,7 @@ class EmailVerificationServiceImplTest {
                 .surname("Lovelace")
                 .emailValidated(false)
                 .build();
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(pending));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(pending));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
                 .thenReturn(Locale.ENGLISH);
 
@@ -162,7 +161,7 @@ class EmailVerificationServiceImplTest {
                 .surname("Lovelace")
                 .emailValidated(true)
                 .build();
-        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(verified));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(verified));
 
         // 2.Act
         service.requestVerificationCode(USER_ID, Locale.ENGLISH);
@@ -187,13 +186,21 @@ class EmailVerificationServiceImplTest {
     }
 
     @Test
-    void testEnsurePendingVerificationCodeShortCircuitsWhenActiveCodeExists() {
+    void testRequestVerificationCodeKeepsAnActiveCode() {
         // 1.Arrange
+        final User pending = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(false)
+                .build();
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(pending));
         final String existingDigest = otpCodeDigest.digest(SALT, "111111");
         dao.seedCode(USER_ID, SALT, existingDigest, Instant.now().plus(Duration.ofMinutes(5)));
 
         // 2.Act
-        service.ensurePendingVerificationCode(USER_ID, EMAIL, Locale.ENGLISH);
+        service.requestVerificationCode(USER_ID, Locale.ENGLISH);
 
         // 3.Assert
         Assertions.assertEquals(Optional.of(existingDigest), dao.storedCodeFor(USER_ID),
@@ -201,42 +208,22 @@ class EmailVerificationServiceImplTest {
     }
 
     @Test
-    void testEnsurePendingVerificationCodeIssuesNewCodeWhenNoneActive() {
+    void testRequestVerificationCodeReplacesAnExpiredCode() {
         // 1.Arrange
-        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
-                .thenReturn(Locale.ENGLISH);
-
-        // 2.Act
-        service.ensurePendingVerificationCode(USER_ID, EMAIL, Locale.ENGLISH);
-
-        // 3.Assert
-        Assertions.assertTrue(dao.storedCodeFor(USER_ID).orElseThrow().matches("[0-9a-f]{64}"),
-                "a digest must be persisted when no code was active");
-    }
-
-    @Test
-    void testResendVerificationCodeThrowsWhenAlreadyActive() {
-        // 1.Arrange
-        final String existingDigest = otpCodeDigest.digest(SALT, "111111");
-        dao.seedCode(USER_ID, SALT, existingDigest, Instant.now().plus(Duration.ofMinutes(5)));
-
-        // 2.Act / 3.Assert
-        final VerificationCodeAlreadyActiveException ex = Assertions.assertThrows(
-                VerificationCodeAlreadyActiveException.class,
-                () -> service.resendVerificationCode(USER_ID, EMAIL, Locale.ENGLISH));
-
-        Assertions.assertEquals(MessageKeys.USER_VERIFICATION_CODE_ALREADY_ACTIVE, ex.getMessageCode());
-    }
-
-    @Test
-    void testResendVerificationCodePersistsNewCodeWhenNoneActive() {
-        // 1.Arrange
+        final User pending = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(false)
+                .build();
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(pending));
         dao.seedCode(USER_ID, SALT, "EXPIRED-SENTINEL", Instant.now().minusSeconds(60));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
                 .thenReturn(Locale.ENGLISH);
 
         // 2.Act
-        service.resendVerificationCode(USER_ID, EMAIL, Locale.ENGLISH);
+        service.requestVerificationCode(USER_ID, Locale.ENGLISH);
 
         // 3.Assert
         Assertions.assertTrue(dao.storedCodeFor(USER_ID).orElseThrow().matches("[0-9a-f]{64}"),
@@ -260,6 +247,7 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
                 Instant.now().plus(Duration.ofMinutes(5)));
 
@@ -276,6 +264,7 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
                 Instant.now().minusSeconds(60));
 
@@ -292,6 +281,7 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
                 Instant.now().plus(Duration.ofMinutes(5)));
 
@@ -307,6 +297,7 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
                 Instant.now().plus(Duration.ofMinutes(5)));
 
@@ -319,10 +310,32 @@ class EmailVerificationServiceImplTest {
     }
 
     @Test
+    void testVerifyEmailAndConsumeCodeKeepsTheCodeWhenTheAccountWasDeletedWhileWaiting() {
+        // 1.Arrange
+        final User found = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        final User deleted = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(found));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
+        final String digest = otpCodeDigest.digest(SALT, "123456");
+        dao.seedCode(USER_ID, SALT, digest, Instant.now().plus(Duration.ofMinutes(5)));
+
+        // 2.Act
+        final UserNotFoundException ex = Assertions.assertThrows(UserNotFoundException.class,
+                () -> service.verifyEmailAndConsumeCode(EMAIL, "123456"));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.USER_ACCOUNT_NOT_FOUND, ex.getMessageCode());
+        Assertions.assertEquals(Optional.of(digest), dao.storedCodeFor(USER_ID),
+                "the account must be checked under the lock, before the code is consumed");
+    }
+
+    @Test
     void testVerifyEmailAndConsumeCodeRejectsTheRightCodeUnderAnotherSalt() {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, OTHER_SALT, otpCodeDigest.digest(SALT, "123456"),
                 Instant.now().plus(Duration.ofMinutes(5)));
 
@@ -337,6 +350,7 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
                 .thenReturn(Locale.ENGLISH);
         service.issueFreshVerificationCode(USER_ID, EMAIL, Locale.ENGLISH);

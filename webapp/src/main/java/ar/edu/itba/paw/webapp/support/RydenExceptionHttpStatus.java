@@ -36,7 +36,6 @@ import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
-import ar.edu.itba.paw.exception.user.VerificationCodeAlreadyActiveException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 
 /**
@@ -102,7 +101,6 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof UserDeletedException
                 || exception instanceof UserDeletionConflictException
                 || exception instanceof CarNotAdminPausedException
-                || exception instanceof VerificationCodeAlreadyActiveException
                 || exception instanceof UserAlreadyAdminException
                 || exception instanceof AdminCannotBlockSelfException
                 || exception instanceof AdminCannotBlockGrantorException

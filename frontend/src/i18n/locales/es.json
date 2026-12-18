@@ -104,7 +104,6 @@
       "user.email.alreadyExists": "Ese email ya está registrado.",
       "user.account.notFound": "No se encontró el usuario.",
       "user.verification.codeInvalid": "El código de verificación es inválido o expiró.",
-      "user.verification.codeAlreadyActive": "El email ya está verificado.",
       "user.passwordReset.codeInvalid": "El código de recuperación es inválido o expiró.",
       "user.password.currentIncorrect": "La contraseña actual es incorrecta.",
       "user.registration.passwordMismatch": "Las contraseñas no coinciden.",

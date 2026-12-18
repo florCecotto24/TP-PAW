@@ -78,9 +78,14 @@ class OtpCodeDigestTest {
     }
 
     @Test
-    void testMatchesRejectsABlankCode() {
+    void testMatchesRejectsANullCode() {
         // 2.Act / 3.Assert
         Assertions.assertFalse(otpCodeDigest.matches(null, SALT, otpCodeDigest.digest(SALT, CODE)));
+    }
+
+    @Test
+    void testMatchesRejectsABlankCode() {
+        // 2.Act / 3.Assert
         Assertions.assertFalse(otpCodeDigest.matches("  ", SALT, otpCodeDigest.digest(SALT, "")));
     }
 }

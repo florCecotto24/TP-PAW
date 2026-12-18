@@ -18,7 +18,6 @@ import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
 import ar.edu.itba.paw.exception.user.CBUNotFoundException;
-import ar.edu.itba.paw.exception.user.VerificationCodeAlreadyActiveException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
@@ -197,11 +196,9 @@ class RydenExceptionHttpStatusTest {
     }
 
     @Test
-    void testUserStateExceptionsMapByMeaning() {
+    void testCbuNotFoundMapsToNotFound() {
         // 1.Arrange / 2.Act / 3.Assert
         assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(new CBUNotFoundException(1L)));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(
-                new VerificationCodeAlreadyActiveException(MessageKeys.USER_VERIFICATION_CODE_ALREADY_ACTIVE)));
     }
 
     private static Response.Status statusOfCar(final String code) {

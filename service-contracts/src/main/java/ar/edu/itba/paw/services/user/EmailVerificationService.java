@@ -13,16 +13,6 @@ public interface EmailVerificationService {
     void issueFreshVerificationCode(long userId, String email, Locale locale);
 
     /**
-     * If there is no active code, generates and sends one (e.g. login with unverified email).
-     */
-    void ensurePendingVerificationCode(long userId, String email, Locale locale);
-
-    /**
-     * Explicit re-send: fails if there is an active code.
-     */
-    void resendVerificationCode(long userId, String email, Locale locale);
-
-    /**
      * Re-issues the verification code of a pending account ({@code PATCH /users/{id}} with
      * {@code {"emailVerified": false}}, no session needed). An already verified account, an active
      * code or a spent issuance quota are silent no-ops.
