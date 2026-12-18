@@ -289,7 +289,7 @@ export function useBrowseCarFavorite(car: CarSummaryDto) {
     favorited,
     favoriteBusy: toggleFavorite.isPending || favIdsQuery.isLoading,
     onToggleFavorite: () => {
-      void toggleFavorite.mutateAsync({ car, makeFavorite: !favorited });
+      toggleFavorite.mutate({ car, makeFavorite: !favorited });
     },
   };
 }
@@ -307,7 +307,9 @@ export function useToggleFavorite() {
         await removeFavorite(favoritesLink, carSelf);
       }
     },
-    onSuccess: () => {
+    // onSettled, not onSuccess: after a 409 (already a favorite, e.g. from another tab) or any other
+    // failure, re-read the favorites so the heart shows the server's state instead of a stale one.
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['browse', 'favorites'] });
       void qc.invalidateQueries({ queryKey: ['profile', 'favorites'] });
     },

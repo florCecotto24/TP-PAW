@@ -245,7 +245,7 @@ export default function CarDetailPage() {
                   title={favoriteAria}
                   disabled={favoriteBusy || favoriteQuery.isLoading}
                   onClick={() =>
-                    void toggleFavorite.mutateAsync({
+                    toggleFavorite.mutate({
                       car,
                       makeFavorite: !isFavorited,
                     })
