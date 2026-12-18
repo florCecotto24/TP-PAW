@@ -64,15 +64,27 @@ class DataIntegrityViolationExceptionMapperTest {
     }
 
     @Test
-    void testViolationWithoutSqlStateIsAConflict() {
-        // 1.Arrange
+    void testForeignKeyViolationIsABadRequest() {
+        // 1.Arrange — a referenced id that does not exist
+        final DataIntegrityViolationException exception = withSqlState("23503");
+
+        // 2.Act
+        final Response response = mapper.toResponse(exception);
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testViolationWithoutSqlStateIsABadRequest() {
+        // 1.Arrange — e.g. Hibernate's own not-null check, raised before any SQL runs
         final DataIntegrityViolationException exception = new DataIntegrityViolationException("no cause");
 
         // 2.Act
         final Response response = mapper.toResponse(exception);
 
         // 3.Assert
-        Assertions.assertEquals(Response.Status.CONFLICT.getStatusCode(), response.getStatus());
+        Assertions.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatus());
     }
 
     @Test

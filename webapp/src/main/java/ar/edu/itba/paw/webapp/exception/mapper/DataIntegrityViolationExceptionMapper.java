@@ -18,9 +18,10 @@ import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * Database constraint violations that no service turned into a domain error (for example, a race that
- * only shows up at commit). They are client errors, so 4xx and never 500: a unique or foreign-key
- * violation conflicts with the current state ({@code 409}); other integrity or data errors (not null,
- * check, value too long) mean invalid data ({@code 400}). Never exposes the database message.
+ * only shows up at commit). They are client errors, so 4xx and never 500: a unique violation conflicts
+ * with the current state ({@code 409}); anything else (a referenced id that does not exist, not null,
+ * check, value too long) means invalid data ({@code 400}, as the course corrections ask for foreign keys).
+ * Never exposes the database message.
  */
 @Provider
 @Component
@@ -29,7 +30,6 @@ public final class DataIntegrityViolationExceptionMapper implements ExceptionMap
     private static final Logger LOGGER = LoggerFactory.getLogger(DataIntegrityViolationExceptionMapper.class);
 
     private static final String UNIQUE_VIOLATION = "23505";
-    private static final String FOREIGN_KEY_VIOLATION = "23503";
 
     private final LocaleMessages localeMessages;
 
@@ -41,9 +41,7 @@ public final class DataIntegrityViolationExceptionMapper implements ExceptionMap
     @Override
     public Response toResponse(final DataIntegrityViolationException exception) {
         final String sqlState = sqlStateOf(exception);
-        final boolean conflict = sqlState == null
-                || UNIQUE_VIOLATION.equals(sqlState)
-                || FOREIGN_KEY_VIOLATION.equals(sqlState);
+        final boolean conflict = UNIQUE_VIOLATION.equals(sqlState);
         final Response.Status status = conflict ? Response.Status.CONFLICT : Response.Status.BAD_REQUEST;
         final String code = conflict ? MessageKeys.ERROR_CONFLICT : MessageKeys.ERROR_INVALID_REQUEST_PARAMETER;
         LOGGER.atWarn()
