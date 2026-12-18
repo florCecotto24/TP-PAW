@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
-import type { ApiResponse } from '../../../api/client';
+import { ApiError, type ApiResponse } from '../../../api/client';
 import { getCar, getReservation, getUserContact, listReviews, type UserContactView } from '../api';
 import type { ReservationDto } from '../types';
 import ReservationDetailPage from './ReservationDetailPage';
@@ -93,6 +93,7 @@ describe('ReservationDetailPage contact panel', () => {
   });
 
   afterEach(() => {
+    cleanup();
     useSessionStore.setState({ currentUserUri: null });
   });
 
@@ -124,6 +125,19 @@ describe('ReservationDetailPage contact panel', () => {
     expect(await screen.findByText(i18n.t('res.detail.deletedUser'))).toBeInTheDocument();
     expect(screen.queryByText('Olga Owner')).not.toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"], a[href^="tel:"]')).toBeNull();
+  });
+
+  it('testARejectedContactLeavesTheRestOfTheDetail', async () => {
+    // 1.Arrange
+    vi.mocked(getUserContact).mockRejectedValue(new ApiError(403));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findAllByText('Fiat Cronos')).not.toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('res.detail.title') })).toBeInTheDocument();
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
   it('testSomeoneWhoIsNotAParticipantSeesNoContact', async () => {

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -17,23 +18,17 @@ import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
- * Field-scoped PATCH orchestration for {@code PATCH /cars/{id}}.
- * Authorization predicates stay on {@link CarResourceAccess}; this class only sequences HTTP fields
- * into service calls (no domain rules).
+ * Translates {@code PATCH /cars/{id}} into one {@link CarService#patchCar} call and answers the updated car.
+ * Authorization of each field and the order they are applied in live in the service.
  */
 @Component
 public final class CarPatchSupport {
 
     private final CarService carService;
-    private final CarResourceAccess carResourceAccess;
     private final CarPictureService carPictureService;
 
-    public CarPatchSupport(
-            final CarService carService,
-            final CarResourceAccess carResourceAccess,
-            final CarPictureService carPictureService) {
+    public CarPatchSupport(final CarService carService, final CarPictureService carPictureService) {
         this.carService = carService;
-        this.carResourceAccess = carResourceAccess;
         this.carPictureService = carPictureService;
     }
 
@@ -42,24 +37,12 @@ public final class CarPatchSupport {
             final CarPatchForm patch,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
-
-        // Authorize description/min-days before status so a mixed body cannot partially commit.
-        // @PreAuthorize already gates owner/admin; keep the explicit require for field scope clarity.
-        if (patch.getDescription() != null || patch.getMinimumRentalDays() != null) {
-            carResourceAccess.requireOwnerOrAdmin(car, viewer);
-        }
-        if (patch.getStatus() != null) {
-            final Car.Status target = CarRestEnums.parseStatus(patch.getStatus());
-            carService.applyStatusTransition(car.getId(), target, viewer.getUserId());
-        }
-        if (patch.getDescription() != null) {
-            carService.updateDescription(car.getOwnerId(), carId, patch.getDescription());
-        }
-        if (patch.getMinimumRentalDays() != null) {
-            carService.updateMinimumRentalDays(carId, patch.getMinimumRentalDays());
-        }
+        final CarPatchCommand command = CarPatchCommand.builder()
+                .status(patch.getStatus() == null ? null : CarRestEnums.parseStatus(patch.getStatus()))
+                .description(patch.getDescription())
+                .minimumRentalDays(patch.getMinimumRentalDays())
+                .build();
+        carService.patchCar(carId, command, viewer.getUserId());
 
         final Car updated = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));

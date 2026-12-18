@@ -17,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
@@ -24,8 +26,10 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.persistence.car.CarDao;
 
 import ar.edu.itba.paw.services.email.EmailService;
@@ -470,5 +474,114 @@ public class CarServiceImplTest {
 
         // 3. Assert
         Assertions.assertTrue(deactivated);
+    }
+
+    @Test
+    public void testPatchCarRejectsAMinimumBelowOne() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        final CarPatchCommand patch = CarPatchCommand.builder().minimumRentalDays(0).build();
+
+        // 2.Act
+        final CarValidationException thrown =
+                Assertions.assertThrows(CarValidationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_MIN_RENTAL_DAYS_INVALID, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testPatchCarHidesTheCarFromAStrangerEditingTheListing() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.findRolesForUser(3L)).thenReturn(List.of(UserRole.USER));
+        final CarPatchCommand patch = CarPatchCommand.builder().description("Mine now").build();
+
+        // 2.Act
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.patchCar(1L, patch, 3L));
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of("Original"), car.getDescription());
+    }
+
+    @Test
+    public void testPatchCarLetsAnAdminEditAnotherOwnersDescription() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
+        final CarPatchCommand patch = CarPatchCommand.builder().description("  Moderated  ").build();
+
+        // 2.Act
+        carService.patchCar(1L, patch, 9L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of("Moderated"), car.getDescription());
+    }
+
+    @Test
+    public void testPatchCarClearsABlankDescription() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        final CarPatchCommand patch = CarPatchCommand.builder().description("   ").build();
+
+        // 2.Act
+        carService.patchCar(1L, patch, 2L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.empty(), car.getDescription());
+    }
+
+    @Test
+    public void testPatchCarRejectsAPauseFromSomeoneOtherThanTheOwner() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
+
+        // 2.Act
+        final CarValidationException thrown =
+                Assertions.assertThrows(CarValidationException.class, () -> carService.patchCar(1L, patch, 9L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_NOT_FOUND, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testPatchCarRejectsDeactivationByStatus() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.findRolesForUser(2L)).thenReturn(List.of(UserRole.USER));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.DEACTIVATED).build();
+
+        // 2.Act and 3.Assert
+        Assertions.assertThrows(CarStatusTransitionConflictException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchCarOfAMissingCarIsNotFound() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.empty());
+        final CarPatchCommand patch = CarPatchCommand.builder().description("Anything").build();
+
+        // 2.Act and 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    private static Car activeCarOwnedBy(final long ownerId) {
+        return Car.builder()
+                .id(1L)
+                .owner(User.identities(ownerId, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .description("Original")
+                .build();
     }
 }

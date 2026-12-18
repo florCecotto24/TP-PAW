@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.form.car;
 
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarPatchHasField;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ListingMinimumRentalDays;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatus;
 
 /** REST body for {@code PATCH /cars/{id}} ({@code CarPatchDto}). */
@@ -10,6 +11,7 @@ public final class CarPatchForm {
     @ValidCarStatus
     private String status;
     private String description;
+    @ListingMinimumRentalDays
     private Integer minimumRentalDays;
 
     public String getStatus() {

@@ -100,7 +100,7 @@ class PasswordResetOtpFlowTest {
                 new WebAuthConfig().authenticationManager(provider), tokenService, userService,
                 new LocaleMessages(new StaticMessageSource()));
         userPatchSupport = new UserPatchSupport(
-                userService, passwordResetService, null, null, null,
+                userService, passwordResetService, null, null,
                 new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));
 
         // The code request needs no session: PATCH {"password": null}.

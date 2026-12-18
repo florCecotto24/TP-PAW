@@ -36,7 +36,7 @@ class UserPatchSupportTest {
 
     @BeforeEach
     void setUp() {
-        support = new UserPatchSupport(null, null, null, null, null, null);
+        support = new UserPatchSupport(null, null, null, null, null);
         SecurityContextHolder.clearContext();
     }
 
@@ -165,7 +165,6 @@ class UserPatchSupportTest {
                 null,
                 Mockito.mock(PasswordResetService.class),
                 Mockito.mock(EmailVerificationService.class),
-                null,
                 null,
                 null);
     }

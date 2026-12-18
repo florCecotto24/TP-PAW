@@ -38,6 +38,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
+import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.Page;
@@ -287,7 +288,26 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void applyStatusTransition(
+    public void patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
+        if (patch.hasListingFields()) {
+            final Car car = carDao.getCarById(carId)
+                    .orElseThrow(() -> new CarNotFoundException(carId));
+            if (car.getOwnerId() != actingUserId && !isAdmin(actingUserId)) {
+                throw new CarNotFoundException(carId);
+            }
+        }
+        if (patch.getStatus() != null) {
+            applyStatusTransition(carId, patch.getStatus(), actingUserId);
+        }
+        if (patch.getDescription() != null) {
+            updateDescription(carId, patch.getDescription());
+        }
+        if (patch.getMinimumRentalDays() != null) {
+            updateMinimumRentalDays(carId, patch.getMinimumRentalDays());
+        }
+    }
+
+    private void applyStatusTransition(
             final long carId,
             final Car.Status target,
             final long actingUserId) {
@@ -322,7 +342,7 @@ public class CarServiceImpl implements CarService {
             final Car car,
             final Car.Status target,
             final long actingUserId) {
-        final boolean actingUserIsAdmin = userService.findRolesForUser(actingUserId).contains(UserRole.ADMIN);
+        final boolean actingUserIsAdmin = isAdmin(actingUserId);
         switch (target) {
             case ACTIVE -> {
                 if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
@@ -650,17 +670,19 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void updateMinimumRentalDays(final long carId, final int days) {
+        if (days < 1) {
+            throw new CarValidationException(MessageKeys.CAR_MIN_RENTAL_DAYS_INVALID);
+        }
         carDao.updateMinimumRentalDays(carId, days);
     }
 
-    @Override
-    @Transactional
-    public void updateDescription(final long ownerId, final long carId, final String description) {
-        final Optional<Car> carOpt = carDao.getCarById(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
-            throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
-        }
-        final Car car = carOpt.get();
+    private boolean isAdmin(final long userId) {
+        return userService.findRolesForUser(userId).contains(UserRole.ADMIN);
+    }
+
+    private void updateDescription(final long carId, final String description) {
+        final Car car = carDao.getCarById(carId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
         if (description != null && !description.isBlank()) {
             car.setDescription(description.strip());
         } else {

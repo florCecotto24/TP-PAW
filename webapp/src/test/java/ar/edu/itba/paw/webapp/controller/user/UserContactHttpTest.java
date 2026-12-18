@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -153,6 +155,21 @@ class UserContactHttpTest {
         // 3.Assert
         assertTrue(response.getHeader("Cache-Control").contains("private"));
         assertTrue(String.join(",", response.getHeaders("Vary")).contains("Authorization"));
+    }
+
+    @Test
+    void testContactVariesOnAccept() throws Exception {
+        // 1.Arrange — the reservation of setUp
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(userPath(OWNER), VndMediaType.USER_CONTACT_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        final List<String> vary = Arrays.stream(String.join(",", response.getHeaders("Vary")).split(","))
+                .map(String::trim)
+                .toList();
+        assertTrue(vary.contains("Accept"), vary::toString);
     }
 
     @Test

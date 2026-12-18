@@ -1,0 +1,199 @@
+package ar.edu.itba.paw.webapp.controller.car;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.web.context.WebApplicationContext;
+
+import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
+import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/**
+ * {@code PATCH /cars/{id}} through the real filters down to an in-memory database: the whole body is applied
+ * or none of it. The form already stops an invalid minimum, so one test calls the service itself to see its
+ * transaction roll back a status change it had already made.
+ */
+@SpringJUnitWebConfig(WebContextSmokeConfig.class)
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long"
+})
+class CarPatchHttpTest {
+
+    private static final String OWNER = "owner@example.com";
+    private static final String STRANGER = "stranger@example.com";
+    private static final String ADMIN = "admin@example.com";
+    private static final String PASSWORD = "secret-pass-12";
+    private static final String PLATE = "PAT001";
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private CarService carService;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        insertAccount(OWNER, "USER");
+        insertAccount(STRANGER, "USER");
+        insertAccount(ADMIN, "ADMIN");
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, description)"
+                        + " VALUES (?, ?, 'MANUAL', 'GASOLINE', 'Original')",
+                idOf(OWNER), PLATE);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "users");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-5, 0, 366})
+    void testAnInvalidMinimumIsABadRequestAndLeavesTheStatus(final int days) throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch("{\"status\": \"paused\", \"minimumRentalDays\": " + days + "}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("active", carColumn("status"));
+        assertEquals("1", carColumn("minimum_rental_days"));
+    }
+
+    @Test
+    void testAMinimumTheServiceRejectsRollsBackTheStatusItChanged() {
+        // 1.Arrange
+        final CarPatchCommand patch = CarPatchCommand.builder()
+                .status(Car.Status.PAUSED)
+                .description("Updated")
+                .minimumRentalDays(-5)
+                .build();
+
+        // 2.Act
+        assertThrows(CarValidationException.class, () -> carService.patchCar(carId(), patch, idOf(OWNER)));
+
+        // 3.Assert
+        assertEquals("active", carColumn("status"));
+        assertEquals("Original", carColumn("description"));
+    }
+
+    @Test
+    void testTheOwnerChangesStatusDescriptionAndMinimumTogether() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(
+                "{\"status\": \"paused\", \"description\": \"Updated\", \"minimumRentalDays\": 3}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("paused", carColumn("status"));
+        assertEquals("Updated", carColumn("description"));
+        assertEquals("3", carColumn("minimum_rental_days"));
+    }
+
+    @Test
+    void testAnAdminEditsTheDescriptionOfAnotherOwnersCar() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"description\": \"Moderated\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("Moderated", carColumn("description"));
+    }
+
+    @Test
+    void testAnAdminCannotPauseAnotherOwnersCarAsTheOwner() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch("{\"status\": \"paused\", \"description\": \"Moderated\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("active", carColumn("status"));
+        assertEquals("Original", carColumn("description"));
+    }
+
+    @Test
+    void testAStrangerGetsNotFoundAndChangesNothing() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"description\": \"Mine now\"}", STRANGER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals("Original", carColumn("description"));
+    }
+
+    private MockHttpServletResponse patch(final String body, final String signedInAs) throws Exception {
+        return api.patch(
+                "/cars/" + carId(),
+                VndMediaType.CAR_V1_JSON,
+                body,
+                VndMediaType.CAR_PRIVATE_V1_JSON,
+                ApiHttpClient.basic(signedInAs, PASSWORD));
+    }
+
+    private long carId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = ?", Long.class, PLATE);
+    }
+
+    private String carColumn(final String column) {
+        return jdbcTemplate.queryForObject(
+                "SELECT CAST(" + column + " AS VARCHAR(200)) FROM cars WHERE plate = ?", String.class, PLATE);
+    }
+
+    private long idOf(final String email) {
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private void insertAccount(final String email, final String role) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', ?)",
+                email, passwordEncoder.encode(PASSWORD), role);
+    }
+}

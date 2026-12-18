@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.user;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -17,10 +18,12 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
+import ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException;
 import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
+import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -505,5 +508,76 @@ public class UserServiceImplTest {
         Assertions.assertEquals(UserRole.ADMIN, result.getUserRole());
         Assertions.assertEquals(10L, result.getRoleAssignedBy().orElse(null));
         Assertions.assertTrue(result.getEmailValidated().orElse(false));
+    }
+
+    @Test
+    public void testPatchUserRejectsAnotherUsersPasswordChange() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        final UserPatchCommand patch = UserPatchCommand.builder()
+                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
+                .build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchUserRejectsAnAdminChangingAnotherUsersPassword() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
+        final UserPatchCommand patch = UserPatchCommand.builder()
+                .about("Moderated")
+                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
+                .build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 9L));
+    }
+
+    @Test
+    public void testPatchUserRejectsAdminFieldsFromAUserBeforeThePassword() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.findRolesForUser(1L)).thenReturn(List.of(UserRole.USER));
+        final UserPatchCommand patch = UserPatchCommand.builder()
+                .role("admin")
+                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
+                .build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class, () -> userService.patchUser(1L, patch, 1L));
+    }
+
+    @Test
+    public void testPatchUserRejectsAWrongCurrentPassword() {
+        // 1. Arrange
+        final User user = User.builder()
+                .id(1L)
+                .email("a@test.com")
+                .forename("A")
+                .surname("A")
+                .passwordHash("ENC")
+                .build();
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
+        Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
+        Mockito.when(passwordEncoder.matches("wrong-pass", "ENC")).thenReturn(false);
+        final UserPatchCommand patch = UserPatchCommand.builder()
+                .passwordChange("wrong-pass", "brand-new-pass", "brand-new-pass")
+                .build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(IncorrectCurrentPasswordException.class, () -> userService.patchUser(1L, patch, 1L));
+    }
+
+    @Test
+    public void testPatchUserOfAMissingUserIsNotFound() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.empty());
+        final UserPatchCommand patch = UserPatchCommand.builder().about("Hello").build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(UserNotFoundException.class, () -> userService.patchUser(1L, patch, 2L));
     }
 }

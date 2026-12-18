@@ -69,7 +69,26 @@ public final class ApiHttpClient {
             final String body,
             final String accept,
             final String authorization) throws Exception {
-        final MockHttpServletRequest request = request("POST", path, accept, authorization);
+        return sendBody("POST", path, contentType, body, accept, authorization);
+    }
+
+    public MockHttpServletResponse patch(
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization) throws Exception {
+        return sendBody("PATCH", path, contentType, body, accept, authorization);
+    }
+
+    private MockHttpServletResponse sendBody(
+            final String method,
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization) throws Exception {
+        final MockHttpServletRequest request = request(method, path, accept, authorization);
         request.setContentType(contentType);
         request.setContent(body.getBytes(StandardCharsets.UTF_8));
         return send(request);

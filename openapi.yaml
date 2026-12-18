@@ -317,7 +317,7 @@ paths:
         atributos a cambiar; el resource autoriza según quién sea el llamante:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, cbu, locale): self (Bearer).
-        - Cambiar password (logueado) → { "password": "...", "currentPassword": "..." }.
+        - Cambiar password (logueado, solo self) → { "password": "...", "currentPassword": "..." }.
         - Pedir el código de reset de password → exactamente `{ "password": null }`, sin sesión
           → 204 y código por mail. La contraseña NO se borra: la actual sigue andando hasta que se
           use el código (si se borrara, cualquiera podría dejar sin acceso a cualquier usuario).
@@ -334,6 +334,9 @@ paths:
         - Promover/degradar admin → { "role": "admin" | "user" } (solo admin).
         - Bloquear/desbloquear → { "blocked": true | false } (solo admin).
         - Validar documentos/identidad → { "identityValidated": true } (solo admin).
+
+        Con sesión, la password propia y los campos de perfil y de admin de un mismo body se
+        aplican juntos o ninguno: si uno falla, no queda ningún cambio.
 
         La verificación de email en sí NO usa PATCH: el OTP se presenta como
         Basic email:otp en cualquier request autenticado (p. ej. login);
@@ -972,8 +975,9 @@ paths:
           (cancela reservas en cascada y notifica al owner).
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
-        - Descripción / minimumRentalDays cuando vienen en el body.
-        El resource valida transición permitida y permisos (owner vs admin).
+        - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
+        El resource valida transición permitida y permisos (owner vs admin). El body se aplica
+        entero o nada: si un campo falla, el estado tampoco cambia.
       requestBody:
         required: true
         content:
@@ -2558,7 +2562,7 @@ components:
       properties:
         status: { $ref: "#/components/schemas/CarStatus" }
         description: { type: string }
-        minimumRentalDays: { type: integer }
+        minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 
     AvailabilityDto:
       type: object

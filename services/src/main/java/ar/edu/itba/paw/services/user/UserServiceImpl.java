@@ -255,11 +255,15 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void patchUser(final long userId, final UserPatchCommand patch, final long actingUserId) {
-        assertCanPatchUser(userId, patch, actingUserId);
         final User user = userDao.getUserById(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        assertCanPatchUser(userId, patch, actingUserId);
         if (user.isDeleted()) {
             throw new UserDeletedException();
+        }
+        if (patch.hasPasswordChange()) {
+            changePassword(
+                    userId, patch.getCurrentPassword(), patch.getNewPassword(), patch.getNewPasswordConfirm());
         }
         if (patch.hasProfileFields()) {
             if (patch.getForename() != null || patch.getSurname() != null) {
@@ -304,22 +308,22 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public void assertCanPatchUser(
+    private void assertCanPatchUser(
             final long userId,
             final UserPatchCommand patch,
             final long actingUserId) {
-        if (!patch.hasProfileFields() && !patch.hasAdminFields()) {
-            return;
-        }
         final boolean isSelf = userId == actingUserId;
-        final boolean isAdmin = findRolesForUser(actingUserId).contains(UserRole.ADMIN);
-        if (patch.hasProfileFields() && !isSelf && !isAdmin) {
-            throw new UserForbiddenException();
+        if (patch.hasProfileFields() || patch.hasAdminFields()) {
+            final boolean isAdmin = findRolesForUser(actingUserId).contains(UserRole.ADMIN);
+            if (patch.hasProfileFields() && !isSelf && !isAdmin) {
+                throw new UserForbiddenException();
+            }
+            if (patch.hasAdminFields() && !isAdmin) {
+                throw new AdminPromoterNotAdminException();
+            }
         }
-        if (patch.hasAdminFields() && !isAdmin) {
-            throw new AdminPromoterNotAdminException();
+        if (patch.hasPasswordChange() && !isSelf) {
+            throw new UserForbiddenException();
         }
     }
 
@@ -368,9 +372,7 @@ public class UserServiceImpl implements UserService {
         userProfileMediaService.clearProfileDocument(userId, documentType);
     }
 
-    @Override
-    @Transactional
-    public void changePassword(
+    private void changePassword(
             final long userId,
             final String currentPassword,
             final String newPassword,
