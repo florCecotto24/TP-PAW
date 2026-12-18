@@ -2110,6 +2110,8 @@ components:
       content:
         application/vnd.paw.validation-error.v1+json:
           schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryImage:
       description: Bytes de una imagen (content-type detectado).
       content:
@@ -2595,7 +2597,7 @@ components:
         dayPrice: { type: number }
         startPointStreet: { type: string }
         startPointNumber: { type: string }
-        neighborhoodUri: { type: string, format: uri, description: Canonical neighborhood URN (GET /neighborhoods/{id}). }
+        neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
 

@@ -86,6 +86,7 @@ public class WebContextSmokeConfig {
     @Bean
     public DataSource dataSource() {
         return new EmbeddedDatabaseBuilder()
+                .generateUniqueName(true)
                 .setType(EmbeddedDatabaseType.HSQL)
                 .addScript("classpath:schema-hsqldb.sql")
                 .addScript("classpath:seed-neighborhoods.sql")

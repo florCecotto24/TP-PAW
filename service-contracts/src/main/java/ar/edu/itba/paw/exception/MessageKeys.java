@@ -192,4 +192,7 @@ public final class MessageKeys {
 
     /** The request conflicts with the current state (for example, a unique constraint hit by a race). */
     public static final String ERROR_CONFLICT = "error.conflict";
+
+    /** The request body is not valid JSON or its values do not fit the expected types. */
+    public static final String ERROR_MALFORMED_JSON = "error.malformedJson";
 }
