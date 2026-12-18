@@ -31,6 +31,7 @@ export default function Layout() {
           <BlockedUserBanner
             blockReason={currentUser?.blockReason}
             blockedOverdueReservationUri={currentUser?.links?.['blocked-overdue-reservation']}
+            overdueRefundProofCount={currentUser?.overdueRefundProofCount}
           />
         ) : null}
         <main>

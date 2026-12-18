@@ -29,7 +29,8 @@ export interface UserDto {
   blocked?: boolean;
   /** Por qué está bloqueado: `refund_overdue` se levanta solo al subir los comprobantes; `admin`, no. */
   blockReason?: 'admin' | 'refund_overdue' | null;
-  /** Deep-link a la reserva con comprobante de reembolso vencido (links.blocked-overdue-reservation). */
+  /** Reservations with an overdue refund proof (user.private); the most overdue is links.blocked-overdue-reservation. */
+  overdueRefundProofCount?: number;
   role?: 'user' | 'admin';
   ratingAsRider?: number | null;
   ratingAsOwner?: number | null;
@@ -44,6 +45,8 @@ export interface UserDto {
     'favorite-cars'?: string;
     reviews?: string;
     profilePicture?: string;
+    /** The reservation whose refund proof is the most overdue, when blocked for refund_overdue. */
+    'blocked-overdue-reservation'?: string;
   };
 }
 

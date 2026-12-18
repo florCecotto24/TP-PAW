@@ -33,6 +33,7 @@ public final class UserPrivateDto {
     private boolean hasProfilePicture;
     private boolean blocked;
     private String blockReason;
+    private int overdueRefundProofCount;
     private boolean deleted;
     private String role;
     private BigDecimal ratingAsRider;
@@ -53,6 +54,7 @@ public final class UserPrivateDto {
         private BigDecimal ratingAsOwner;
         private BigDecimal ratingAsRider;
         private String blockedOverdueReservationUri;
+        private int overdueRefundProofCount;
 
         private Builder(final User user, final UriInfo uriInfo) {
             this.user = user;
@@ -66,11 +68,13 @@ public final class UserPrivateDto {
         }
 
         /**
-         * When the account is blocked for an overdue refund and exactly one reservation has an overdue
-         * refund proof, its canonical reservation URI (deep-link target for the blocked banner CTA).
+         * When the account is blocked for an overdue refund: the reservation whose refund proof is the
+         * most overdue (canonical URI, the blocked banner names it and links to it) and how many
+         * reservations have an overdue refund proof.
          */
-        public Builder blockedOverdueReservationUri(final String blockedOverdueReservationUri) {
-            this.blockedOverdueReservationUri = blockedOverdueReservationUri;
+        public Builder overdueRefundProofs(final String firstReservationUri, final int count) {
+            this.blockedOverdueReservationUri = firstReservationUri;
+            this.overdueRefundProofCount = count;
             return this;
         }
 
@@ -95,6 +99,7 @@ public final class UserPrivateDto {
             dto.blockReason = user.getBlockReason()
                     .map(reason -> reason.name().toLowerCase(Locale.ROOT))
                     .orElse(null);
+            dto.overdueRefundProofCount = overdueRefundProofCount;
             dto.deleted = user.isDeleted();
             dto.role = user.getUserRole() == null
                     ? UserRole.USER.name().toLowerCase(Locale.ROOT)
@@ -252,6 +257,15 @@ public final class UserPrivateDto {
 
     public void setBlockReason(final String blockReason) {
         this.blockReason = blockReason;
+    }
+
+    /** Reservations with an overdue refund proof; 0 unless the account is blocked for that reason. */
+    public int getOverdueRefundProofCount() {
+        return overdueRefundProofCount;
+    }
+
+    public void setOverdueRefundProofCount(final int overdueRefundProofCount) {
+        this.overdueRefundProofCount = overdueRefundProofCount;
     }
 
     public boolean isDeleted() {

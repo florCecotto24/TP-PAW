@@ -62,6 +62,8 @@ export interface ClientConfigDto {
   cbuRequiredDigits: number;
   maxBillableDays: number;
   pickupLeadHours: number;
+  /** Who a user writes to about their account, e.g. an admin block (`app.support.email`). */
+  supportEmail: string;
   car: ClientConfigCarLimits;
   upload: ClientConfigUploadLimits;
   money: ClientConfigMoneyLimits;
@@ -76,6 +78,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
   cbuRequiredDigits: 22,
   maxBillableDays: 30,
   pickupLeadHours: 24,
+  supportEmail: 'paw.ryden@gmail.com',
   car: {
     brandMinLength: 2,
     brandMaxLength: 30,
