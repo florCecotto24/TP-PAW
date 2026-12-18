@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -68,6 +70,26 @@ class EmailVerificationServiceImplTest {
         Assertions.assertTrue(stored.isPresent());
         Assertions.assertTrue(stored.get().matches("\\d{6}"),
                 "persisted code must be six decimal digits");
+    }
+
+    @Test
+    void testIssuePublicVerificationCodeStoresNoCodeForADeletedAccount() {
+        // 1.Arrange — unverified, so only the deletion keeps a code (and its mail) from being issued.
+        final User deleted = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .forename("Ada")
+                .surname("Lovelace")
+                .emailValidated(false)
+                .build();
+        deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(deleted));
+
+        // 2.Act
+        service.issuePublicVerificationCode(USER_ID, new Locale("es"));
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty());
     }
 
     @Test

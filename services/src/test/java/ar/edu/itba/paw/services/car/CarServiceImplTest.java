@@ -30,6 +30,11 @@ import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
+/**
+ * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
+ * car it locks, which a test with a mocked DAO could only see through interaction checks (banned by
+ * {@code testing.md}). The DAO reads it relies on are tested in {@code CarJpaDaoTest}.
+ */
 @ExtendWith(MockitoExtension.class)
 public class CarServiceImplTest {
 

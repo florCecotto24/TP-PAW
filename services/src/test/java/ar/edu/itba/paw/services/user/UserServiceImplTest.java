@@ -33,6 +33,11 @@ import ar.edu.itba.paw.policy.UserValidationPolicy;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.user.AdminService;
+/**
+ * Not tested here: {@code markDeleted}. It only hashes a fresh random secret and hands it to
+ * {@code UserDao.markDeleted}, whose effect on the row is tested in {@code UserJpaDaoTest}; checking the
+ * arguments from here would need an argument captor (banned by {@code testing.md}).
+ */
 @ExtendWith(MockitoExtension.class)
 public class UserServiceImplTest {
 
