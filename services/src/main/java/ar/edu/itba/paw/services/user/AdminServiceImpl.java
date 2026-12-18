@@ -29,6 +29,7 @@ import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
@@ -155,7 +156,9 @@ public class AdminServiceImpl implements AdminService {
             throw new AdminCannotBlockSelfException();
         }
         assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
-        userService.blockUser(targetUserId);
+        // Always ADMIN, also over a refund-overdue block: an admin block must not clear itself when the
+        // owner later uploads the missing refund receipts.
+        userService.blockUser(targetUserId, UserBlockReason.ADMIN);
     }
 
     @Override

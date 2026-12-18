@@ -488,8 +488,9 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
      */
     private long[] seedBlockedOwnerCatalogFixture() {
         jdbcTemplate.update(
-                "INSERT INTO users (email, forename, surname, member_since, blocked) VALUES (?, ?, ?, CURRENT_DATE, ?)",
-                "blocked-owner@test.com", "Bad", "Owner", true);
+                "INSERT INTO users (email, forename, surname, member_since, blocked, block_reason)"
+                        + " VALUES (?, ?, ?, CURRENT_DATE, ?, ?)",
+                "blocked-owner@test.com", "Bad", "Owner", true, "ADMIN");
         final long blockedOwnerId = jdbcTemplate.queryForObject(
                 "SELECT id FROM users WHERE email = ?", Long.class, "blocked-owner@test.com");
 

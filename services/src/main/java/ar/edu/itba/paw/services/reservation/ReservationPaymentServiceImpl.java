@@ -21,6 +21,7 @@ import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
@@ -215,10 +216,11 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             storedFileService.deleteById(file.getId());
             throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
+        // Owner becomes eligible for auto-unblock as soon as no overdue refund proof remains. Before the
+        // mail, so a failing unblock rolls the upload back without having emailed the rider.
+        unblockOwnerIfNoMoreRefundOverdue(ownerUserId);
         final Reservation after = queryService.getOwnerReservationById(ownerUserId, reservationId).orElse(r);
         mailComposer.sendRiderRefundProofReceived(reservationId, after);
-        // Owner becomes eligible for auto-unblock as soon as no overdue refund proof remains.
-        unblockOwnerIfNoMoreRefundOverdue(ownerUserId);
         LOGGER.atInfo().addArgument(ownerUserId).addArgument(reservationId)
                 .log("Owner ownerUserId={} attached refund receipt for reservation id={}");
     }
@@ -293,26 +295,19 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     }
 
     /**
-     * Unblocks {@code ownerUserId} when no refund-proof deadline remains overdue. Safe to call
-     * after every refund-proof upload; idempotent if the owner is not blocked.
+     * Unblocks {@code ownerUserId} when they are blocked for {@link UserBlockReason#REFUND_OVERDUE} and no
+     * refund-proof deadline remains overdue; an {@link UserBlockReason#ADMIN} block is left alone. Runs in
+     * the caller's transaction on purpose, without swallowing errors: the count sees the receipt just
+     * attached, and the receipt and the unblock commit (or roll back) together.
      */
     private void unblockOwnerIfNoMoreRefundOverdue(final long ownerUserId) {
-        try {
-            final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-            final long remaining = reservationService.countOverdueRefundProofsForOwner(ownerUserId, now);
-            if (remaining > 0L) {
-                return;
-            }
-            final Optional<User> ownerOpt = userService.getUserById(ownerUserId);
-            if (ownerOpt.isEmpty() || !ownerOpt.get().isBlocked()) {
-                return;
-            }
-            userService.unblockUser(ownerUserId);
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (reservationService.countOverdueRefundProofsForOwner(ownerUserId, now) > 0L) {
+            return;
+        }
+        if (userService.unblockUserIfBlockedFor(ownerUserId, UserBlockReason.REFUND_OVERDUE)) {
             LOGGER.atInfo().addArgument(ownerUserId)
                     .log("Auto-unblocked ownerId={} after all refund-proof debts cleared");
-        } catch (final RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(ownerUserId)
-                    .log("Failed to evaluate owner auto-unblock after refund-proof upload (ownerId={})");
         }
     }
 

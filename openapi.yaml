@@ -2112,8 +2112,8 @@ components:
           type: string
           format: uri
           description: >
-            Present on a blocked user's private profile when exactly one reservation has an overdue
-            refund proof (deep-link CTA for the blocked-owner banner).
+            Present on a user's private profile blocked for refund_overdue when exactly one reservation
+            has an overdue refund proof (deep-link CTA for the blocked-owner banner).
       required: [self]
 
     ApiIndex:
@@ -2281,6 +2281,13 @@ components:
         identityUploaded: { type: boolean }
         hasProfilePicture: { type: boolean, description: True cuando hay bytes de foto; links.profilePicture se anuncia siempre. }
         blocked: { type: boolean }
+        blockReason:
+          type: string
+          enum: [admin, refund_overdue]
+          nullable: true
+          description: >
+            Por qué está bloqueado; null si no lo está. refund_overdue se levanta solo cuando no queda
+            ningún comprobante de reembolso vencido; admin, solo cuando un admin desbloquea.
         role: { type: string, enum: [user, admin] }
         ratingAsRider: { type: number, nullable: true }
         ratingAsOwner: { type: number, nullable: true }

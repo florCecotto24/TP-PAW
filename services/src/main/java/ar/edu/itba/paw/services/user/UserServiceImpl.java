@@ -36,6 +36,7 @@ import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
@@ -602,14 +603,20 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void blockUser(final long userId) {
-        userDao.blockUser(userId);
+    public void blockUser(final long userId, final UserBlockReason reason) {
+        userDao.blockUser(userId, reason);
     }
 
     @Override
     @Transactional
     public void unblockUser(final long userId) {
         userDao.unblockUser(userId);
+    }
+
+    @Override
+    @Transactional
+    public boolean unblockUserIfBlockedFor(final long userId, final UserBlockReason reason) {
+        return userDao.unblockUserIfBlockedFor(userId, reason);
     }
 
     @Override

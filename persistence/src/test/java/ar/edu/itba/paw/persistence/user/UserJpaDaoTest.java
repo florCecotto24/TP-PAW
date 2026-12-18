@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
@@ -97,5 +98,92 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         final Integer version = jdbcTemplate.queryForObject(
                 "SELECT password_version FROM users WHERE id = ?", Integer.class, created.getId());
         Assertions.assertEquals(0, version);
+    }
+
+    @Test
+    void testBlockUserPersistsBlockedFlagAndReason() {
+        // 1.Arrange
+        final long userId = insertUser("block@test.com", null);
+
+        // 2.Act
+        dao.blockUser(userId, UserBlockReason.REFUND_OVERDUE);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(Boolean.TRUE, blockedOf(userId));
+        Assertions.assertEquals("REFUND_OVERDUE", blockReasonOf(userId));
+    }
+
+    @Test
+    void testBlockUserReplacesRefundOverdueReasonWithAdmin() {
+        // 1.Arrange
+        final long userId = insertUser("escalate@test.com", UserBlockReason.REFUND_OVERDUE);
+
+        // 2.Act
+        dao.blockUser(userId, UserBlockReason.ADMIN);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("ADMIN", blockReasonOf(userId));
+    }
+
+    @Test
+    void testUnblockUserClearsBlockedFlagAndReason() {
+        // 1.Arrange
+        final long userId = insertUser("unblock@test.com", UserBlockReason.ADMIN);
+
+        // 2.Act
+        dao.unblockUser(userId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(Boolean.FALSE, blockedOf(userId));
+        Assertions.assertNull(blockReasonOf(userId));
+    }
+
+    @Test
+    void testUnblockUserIfBlockedForMatchingReasonUnblocks() {
+        // 1.Arrange
+        final long userId = insertUser("refund-paid@test.com", UserBlockReason.REFUND_OVERDUE);
+
+        // 2.Act
+        final boolean unblocked = dao.unblockUserIfBlockedFor(userId, UserBlockReason.REFUND_OVERDUE);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertTrue(unblocked);
+        Assertions.assertEquals(Boolean.FALSE, blockedOf(userId));
+        Assertions.assertNull(blockReasonOf(userId));
+    }
+
+    @Test
+    void testUnblockUserIfBlockedForOtherReasonKeepsAdminBlock() {
+        // 1.Arrange
+        final long userId = insertUser("admin-blocked@test.com", UserBlockReason.ADMIN);
+
+        // 2.Act
+        final boolean unblocked = dao.unblockUserIfBlockedFor(userId, UserBlockReason.REFUND_OVERDUE);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertFalse(unblocked);
+        Assertions.assertEquals(Boolean.TRUE, blockedOf(userId));
+        Assertions.assertEquals("ADMIN", blockReasonOf(userId));
+    }
+
+    private long insertUser(final String email, final UserBlockReason blockReason) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, blocked, block_reason)"
+                        + " VALUES (?, ?, ?, CURRENT_DATE, ?, ?)",
+                email, "Ada", "Lovelace", blockReason != null, blockReason == null ? null : blockReason.name());
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private Boolean blockedOf(final long userId) {
+        return jdbcTemplate.queryForObject("SELECT blocked FROM users WHERE id = ?", Boolean.class, userId);
+    }
+
+    private String blockReasonOf(final long userId) {
+        return jdbcTemplate.queryForObject("SELECT block_reason FROM users WHERE id = ?", String.class, userId);
     }
 }

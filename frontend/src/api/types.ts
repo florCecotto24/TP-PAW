@@ -25,6 +25,8 @@ export interface UserDto {
   identityUploaded?: boolean;
   hasProfilePicture?: boolean;
   blocked?: boolean;
+  /** Por qué está bloqueado: `refund_overdue` se levanta solo al subir los comprobantes; `admin`, no. */
+  blockReason?: 'admin' | 'refund_overdue' | null;
   /** Deep-link a la reserva con comprobante de reembolso vencido (links.blocked-overdue-reservation). */
   role?: 'user' | 'admin';
   ratingAsRider?: number | null;

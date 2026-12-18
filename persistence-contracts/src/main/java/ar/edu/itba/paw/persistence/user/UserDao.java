@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 
@@ -82,9 +83,17 @@ public interface UserDao {
      */
     void updateUserRoleAndGrantor(long userId, UserRole role, Long assignedByUserId);
 
-    void blockUser(long userId);
+    /** Blocks {@code userId} for {@code reason}, replacing any previous reason. No-op for an unknown id. */
+    void blockUser(long userId, UserBlockReason reason);
 
+    /** Lifts {@code userId}'s block and clears its reason. No-op for an unknown id. */
     void unblockUser(long userId);
+
+    /**
+     * Lifts {@code userId}'s block only if it is blocked for {@code reason}; a block for any other reason
+     * is left as is. Returns whether it unblocked.
+     */
+    boolean unblockUserIfBlockedFor(long userId, UserBlockReason reason);
 
     Page<User> findAllUsersPaginated(int page, int pageSize);
 

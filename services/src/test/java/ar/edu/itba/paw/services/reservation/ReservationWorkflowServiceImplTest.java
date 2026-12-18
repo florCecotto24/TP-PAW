@@ -26,6 +26,7 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.services.reservation.ReservationPricingService.ReservationPlan;
 import ar.edu.itba.paw.util.ReservationMailComposer;
 
@@ -89,7 +90,7 @@ class ReservationWorkflowServiceImplTest {
         final long ownerId = 10L;
         final User blockedOwner = User.builder()
                 .id(ownerId).email("o@test.com").forename("Owner").surname("Test")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         final Car car = Car.builder()
                 .id(carId)
@@ -116,7 +117,7 @@ class ReservationWorkflowServiceImplTest {
         final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
         final User blockedRider = User.builder()
                 .id(riderId).email("rider@test.com").forename("Rider").surname("Test")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         final Car car = Car.builder()
                 .id(carId)

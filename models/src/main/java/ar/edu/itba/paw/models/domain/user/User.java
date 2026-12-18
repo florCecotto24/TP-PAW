@@ -11,6 +11,8 @@ import javax.persistence.Column;
 import javax.persistence.Convert;
 import javax.persistence.Converter;
 import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
 import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
@@ -144,6 +146,11 @@ public class User {
     @Column(nullable = false)
     private boolean blocked;
 
+    /** Why the user is blocked; non-null iff {@link #blocked} (enforced by {@code users_block_reason_check}). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "block_reason", length = 20)
+    private UserBlockReason blockReason;
+
     /* package */ User() {
         // For Hibernate
     }
@@ -169,7 +176,8 @@ public class User {
         this.identityValidated = b.identityValidated;
         this.userRole = b.userRole;
         this.roleAssignedBy = b.roleAssignedBy;
-        this.blocked = b.blocked;
+        this.blockReason = b.blockReason;
+        this.blocked = b.blockReason != null;
     }
 
     /** Minimal user row (no password hash, no optional profile fields). */
@@ -202,7 +210,7 @@ public class User {
         private boolean identityValidated;
         private UserRole userRole = UserRole.USER;
         private Long roleAssignedBy = null;
-        private boolean blocked = false;
+        private UserBlockReason blockReason = null;
 
         public Builder id(final long id) {
             this.id = id;
@@ -304,8 +312,9 @@ public class User {
             return this;
         }
 
-        public Builder blocked(final boolean blocked) {
-            this.blocked = blocked;
+        /** Builds a blocked user for {@code reason}; {@code null} (the default) builds an unblocked one. */
+        public Builder blockReason(final UserBlockReason blockReason) {
+            this.blockReason = blockReason;
             return this;
         }
 
@@ -416,6 +425,11 @@ public class User {
         return blocked;
     }
 
+    /** Why the user is blocked; empty iff not blocked. */
+    public Optional<UserBlockReason> getBlockReason() {
+        return Optional.ofNullable(blockReason);
+    }
+
     public boolean isAdmin() {
         return UserRole.ADMIN == this.userRole;
     }
@@ -428,8 +442,16 @@ public class User {
         this.roleAssignedBy = roleAssignedBy;
     }
 
-    public void setBlocked(final boolean blocked) {
-        this.blocked = blocked;
+    /** Blocks the user for {@code reason}, replacing any previous reason. */
+    public void block(final UserBlockReason reason) {
+        this.blockReason = Objects.requireNonNull(reason, "reason");
+        this.blocked = true;
+    }
+
+    /** Lifts the block, whatever its reason. */
+    public void unblock() {
+        this.blockReason = null;
+        this.blocked = false;
     }
 
     public void setForename(final String forename) {

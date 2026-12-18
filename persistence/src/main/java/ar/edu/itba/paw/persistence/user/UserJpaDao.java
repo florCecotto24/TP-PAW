@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
@@ -48,7 +49,6 @@ public class UserJpaDao implements UserDao {
                 .identityValidated(false)
                 .userRole(role)
                 .roleAssignedBy(assignedByUserId)
-                .blocked(false)
                 .build();
         em.persist(user);
         return user;
@@ -259,12 +259,12 @@ public class UserJpaDao implements UserDao {
 
     @Override
     @Transactional
-    public void blockUser(final long userId) {
+    public void blockUser(final long userId, final UserBlockReason reason) {
         final User user = em.find(User.class, userId);
         if (user == null) {
             return;
         }
-        user.setBlocked(true);
+        user.block(reason);
     }
 
     @Override
@@ -274,7 +274,18 @@ public class UserJpaDao implements UserDao {
         if (user == null) {
             return;
         }
-        user.setBlocked(false);
+        user.unblock();
+    }
+
+    @Override
+    @Transactional
+    public boolean unblockUserIfBlockedFor(final long userId, final UserBlockReason reason) {
+        final User user = em.find(User.class, userId);
+        if (user == null || user.getBlockReason().filter(reason::equals).isEmpty()) {
+            return false;
+        }
+        user.unblock();
+        return true;
     }
 
     @Override

@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
@@ -226,15 +227,23 @@ public interface UserService {
             String email, String forename, String surname, String password, String passwordConfirm, Locale locale);
 
     /**
-     * Marks {@code userId} as blocked. Intended for system-driven blocks (e.g. refund-proof overdue sweep);
-     * admin-initiated blocks live in {@link AdminService#blockUser(long, long)} and include extra validations.
+     * Blocks {@code userId} for {@code reason}, replacing any previous reason. Callers own the policy:
+     * {@link AdminService#blockUser(long, long)} validates the admin and blocks for
+     * {@link UserBlockReason#ADMIN}; the refund-proof sweep blocks for {@link UserBlockReason#REFUND_OVERDUE}.
      */
-    void blockUser(long userId);
+    void blockUser(long userId, UserBlockReason reason);
 
     /**
-     * Clears the {@code blocked} flag for {@code userId}. Idempotent — a no-op when the user is already unblocked.
+     * Lifts {@code userId}'s block, whatever its reason. Idempotent — a no-op when the user is already unblocked.
      */
     void unblockUser(long userId);
+
+    /**
+     * Lifts {@code userId}'s block only if it is blocked for {@code reason} (e.g. the refund-receipt upload
+     * clears {@link UserBlockReason#REFUND_OVERDUE} but never an {@link UserBlockReason#ADMIN} block).
+     * Returns whether it unblocked.
+     */
+    boolean unblockUserIfBlockedFor(long userId, UserBlockReason reason);
 
     // -----------------------------------------------------------------------------------------------------------
     // Admin-orchestrated operations on user rows.

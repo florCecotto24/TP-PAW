@@ -19,6 +19,7 @@ import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.persistence.car.CarDao;
@@ -183,7 +184,7 @@ public class CarServiceImplTest {
                 .forename("O")
                 .surname("O")
                 .cbu("0000000000000000000000")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         blockedOwner.setIdentityFile(StoredFile.identified(
                 5L, blockedOwner, "dni.pdf", "application/pdf", new byte[]{1}, null));
@@ -223,7 +224,7 @@ public class CarServiceImplTest {
                 .email("o@test.com")
                 .forename("O")
                 .surname("O")
-                .blocked(true)
+                .blockReason(UserBlockReason.ADMIN)
                 .build();
         final Car activeCar = Car.builder()
                 .id(carId)

@@ -484,6 +484,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'identityUploaded',
       'hasProfilePicture',
       'blocked',
+      'blockReason',
       'role',
       'ratingAsRider',
       'ratingAsOwner',

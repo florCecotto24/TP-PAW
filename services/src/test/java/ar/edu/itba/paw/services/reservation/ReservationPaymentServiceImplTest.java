@@ -21,6 +21,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicyImpl;
 import ar.edu.itba.paw.util.ReservationMailComposer;
@@ -192,6 +193,39 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
+    void testAttachRefundReceiptPropagatesAutoUnblockFailure() {
+        // 1. Arrange — receipt attached, no refund proof left overdue, and the unblock write fails:
+        // the failure must surface (and roll the upload back) instead of being swallowed.
+        final Reservation cancelled = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
+                .paymentRefundRequired(true)
+                .build();
+        final StoredFile file = StoredFile.identified(
+                78L, User.identities(OWNER_ID, "o@test.com", "O", "Owner"),
+                "refund.pdf", "application/pdf", PDF_BYTES, null);
+        final IllegalStateException unblockFailure = new IllegalStateException("unblock failed");
+        Mockito.when(queryService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(cancelled));
+        Mockito.when(storedFileService.create(OWNER_ID, "refund.pdf", "application/pdf", PDF_BYTES))
+                .thenReturn(file);
+        Mockito.when(reservationService.attachRefundReceipt(RESERVATION_ID, OWNER_ID, 78L))
+                .thenReturn(1);
+        Mockito.when(reservationService.countOverdueRefundProofsForOwner(
+                        Mockito.eq(OWNER_ID), Mockito.any(OffsetDateTime.class)))
+                .thenReturn(0L);
+        Mockito.when(userService.unblockUserIfBlockedFor(OWNER_ID, UserBlockReason.REFUND_OVERDUE))
+                .thenThrow(unblockFailure);
+
+        // 2. Act
+        final IllegalStateException thrown = Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.attachRefundReceiptByOwner(
+                        OWNER_ID, RESERVATION_ID, "refund.pdf", "application/pdf", PDF_BYTES));
+
+        // 3. Assert
+        Assertions.assertSame(unblockFailure, thrown);
+    }
+
+    @Test
     void testSweepRefundOverdueBlocksEligibleOwner() {
         // 1. Arrange
         final User owner = User.builder()
@@ -199,7 +233,6 @@ class ReservationPaymentServiceImplTest {
                 .email("o@test.com")
                 .forename("O")
                 .surname("Owner")
-                .blocked(false)
                 .build();
         final Reservation overdue = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
                 .paymentRefundRequired(true)
