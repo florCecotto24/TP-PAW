@@ -34,4 +34,7 @@ public interface EmailVerificationService {
      * @throws ar.edu.itba.paw.exception.RydenException when the code is unknown, expired, or already consumed
      */
     long verifyEmailAndConsumeCode(String email, String code);
+
+    /** Deletes every verification code of {@code userId}, used or not, for an account being deleted. */
+    void discardCodesOf(long userId);
 }

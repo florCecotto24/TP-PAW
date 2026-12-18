@@ -1,0 +1,123 @@
+package ar.edu.itba.paw.services.user;
+
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
+import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
+import ar.edu.itba.paw.exception.user.UserNotFoundException;
+import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.car.FavCarService;
+import ar.edu.itba.paw.services.reservation.ReservationService;
+
+@ExtendWith(MockitoExtension.class)
+class UserAccountDeletionServiceImplTest {
+
+    private static final long USER_ID = 7L;
+    private static final String EMAIL = "leaving@test.com";
+    private static final int MAX_FAILED_ATTEMPTS = 2;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private CarService carService;
+
+    @Mock
+    private ReservationService reservationService;
+
+    @Mock
+    private FavCarService favCarService;
+
+    @Mock
+    private UserProfileMediaService userProfileMediaService;
+
+    @Mock
+    private PasswordResetService passwordResetService;
+
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
+    private OtpAttemptLimiter otpAttemptLimiter;
+
+    private UserAccountDeletionServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        otpAttemptLimiter = OtpAttemptLimiter.forTests(MAX_FAILED_ATTEMPTS, Duration.ofMinutes(15));
+        service = new UserAccountDeletionServiceImpl(
+                userService,
+                carService,
+                reservationService,
+                favCarService,
+                userProfileMediaService,
+                passwordResetService,
+                emailVerificationService,
+                otpAttemptLimiter);
+    }
+
+    @Test
+    void testDeleteAccountThrowsNotFoundForAnUnknownUser() {
+        // 1.Arrange
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(UserNotFoundException.class, () -> service.deleteAccount(USER_ID));
+    }
+
+    @Test
+    void testDeleteAccountThrowsConflictWhileAReservationIsRunningOrARefundIsPending() {
+        // 1.Arrange
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(liveUser()));
+        Mockito.when(reservationService.hasActiveReservationsOrPendingRefunds(USER_ID)).thenReturn(true);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(UserDeletionConflictException.class, () -> service.deleteAccount(USER_ID));
+    }
+
+    @Test
+    void testDeleteAccountOfAnAlreadyDeletedAccountDoesNothing() {
+        // 1.Arrange — touching the cars would mean the deletion ran a second time.
+        final User deleted = liveUser();
+        deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
+        Mockito.lenient().doThrow(new IllegalStateException("deleted twice"))
+                .when(carService).deactivateAllCarsOfOwner(USER_ID);
+
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> service.deleteAccount(USER_ID));
+    }
+
+    @Test
+    void testDeleteAccountClearsTheOtpAttemptWindowsOfTheOriginalEmail() {
+        // 1.Arrange — the original address is locked out of OTP attempts and of code issuance.
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(liveUser()));
+        Mockito.when(reservationService.hasActiveReservationsOrPendingRefunds(USER_ID)).thenReturn(false);
+        for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
+            otpAttemptLimiter.recordFailure(EMAIL);
+            otpAttemptLimiter.recordFailure(OtpAttemptLimiter.issuanceKey(EMAIL));
+        }
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> otpAttemptLimiter.assertAllowed(EMAIL));
+
+        // 2.Act
+        service.deleteAccount(USER_ID);
+
+        // 3.Assert — the windows were keyed by a personal datum: none is left.
+        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.assertAllowed(EMAIL));
+        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.assertAllowed(OtpAttemptLimiter.issuanceKey(EMAIL)));
+    }
+
+    private static User liveUser() {
+        return User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+    }
+}

@@ -5,6 +5,7 @@ import javax.validation.constraints.NotBlank;
 
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 import ar.edu.itba.paw.webapp.validation.constraint.user.NoPunctuation;
+import ar.edu.itba.paw.webapp.validation.constraint.user.NotReservedEmailDomain;
 import ar.edu.itba.paw.webapp.validation.constraint.user.RegistrationPasswordRules;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength.Kind;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength;
@@ -31,6 +32,7 @@ public final class RegistrationAccountForm implements RegistrationPasswordConfir
 
     @NotBlank(message = "{register.email.required}", groups = ValidationGroups.OnRegistration.class)
     @Email(message = "{register.email.invalid}", groups = ValidationGroups.OnRegistration.class)
+    @NotReservedEmailDomain(groups = ValidationGroups.OnRegistration.class)
     @UserValidationMaxLength(
             kind = Kind.REGISTRATION_EMAIL,
             messageKey = "validation.registration.email.maxLength",

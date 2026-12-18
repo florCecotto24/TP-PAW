@@ -23,6 +23,7 @@ import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
@@ -53,7 +54,7 @@ import ar.edu.itba.paw.services.reservation.ReservationWorkflowService;
  * <p>This service is a pure orchestrator: it never talks to any DAO directly (project rule: a service may
  * only call its own DAO). All persistence access is delegated to the corresponding peer services
  * ({@link UserService}, {@link CarService}, {@link CarBrandService}, {@link CarModelService},
- * {@link ReservationService}, {@link ReservationMessageService}).</p>
+ * {@link ReservationService}, {@link ReservationMessageService}, {@link UserAccountDeletionService}).</p>
  */
 // Not final: webapp's @EnableMethodSecurity(proxyTargetClass = true) proxies via CGLIB subclassing.
 @Service
@@ -77,6 +78,7 @@ public class AdminServiceImpl implements AdminService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetService passwordResetService;
+    private final UserAccountDeletionService userAccountDeletionService;
 
     @Autowired
     public AdminServiceImpl(
@@ -90,7 +92,8 @@ public class AdminServiceImpl implements AdminService {
             final ReservationMessageService reservationMessageService,
             final EmailService emailService,
             final PasswordEncoder passwordEncoder,
-            final PasswordResetService passwordResetService) {
+            final PasswordResetService passwordResetService,
+            final UserAccountDeletionService userAccountDeletionService) {
         this.userService = userService;
         this.userLocaleService = userLocaleService;
         this.carService = carService;
@@ -102,6 +105,7 @@ public class AdminServiceImpl implements AdminService {
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
         this.passwordResetService = passwordResetService;
+        this.userAccountDeletionService = userAccountDeletionService;
     }
 
     @Override
@@ -156,6 +160,7 @@ public class AdminServiceImpl implements AdminService {
             throw new AdminCannotBlockSelfException();
         }
         assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
+        assertTargetNotDeleted(targetUserId);
         // Always ADMIN, also over a refund-overdue block: an admin block must not clear itself when the
         // owner later uploads the missing refund receipts.
         userService.blockUser(targetUserId, UserBlockReason.ADMIN);
@@ -165,6 +170,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void unblockUser(final long targetUserId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
+        assertTargetNotDeleted(targetUserId);
         userService.unblockUser(targetUserId);
     }
 
@@ -176,7 +182,7 @@ public class AdminServiceImpl implements AdminService {
             throw new AdminCannotBlockSelfException();
         }
         assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
-        userService.deleteUser(targetUserId);
+        userAccountDeletionService.deleteAccount(targetUserId);
     }
 
     @Override
@@ -394,6 +400,16 @@ public class AdminServiceImpl implements AdminService {
                 throw new AdminCannotBlockGrantorException();
             }
         });
+    }
+
+    /**
+     * A deleted account can no longer be blocked or unblocked. An unknown id passes: blocking it stays the
+     * no-op it was before.
+     */
+    private void assertTargetNotDeleted(final long targetUserId) {
+        if (userService.getUserById(targetUserId).filter(User::isDeleted).isPresent()) {
+            throw new UserDeletedException();
+        }
     }
 
     private void assertAdminCaller(final long actingAdminId) {

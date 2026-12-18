@@ -99,6 +99,8 @@ public interface UserService {
      * Applies non-password fields from a {@code PATCH /users/{id}} body in one transaction.
      * Profile and admin facets are applied only when the corresponding properties are non-null.
      * Authorization (self vs admin) is enforced here so callers only supply the acting user id.
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
      */
     void patchUser(long userId, UserPatchCommand patch, long actingUserId);
 
@@ -348,9 +350,11 @@ public interface UserService {
     void clearIdentityDocumentFk(long userId);
 
     /**
-     * Permanently deletes the user row. Related rows cascade at the database layer.
+     * Anonymizes the user row and marks it deleted (see {@link User#anonymize}); the row is never removed.
+     * The password hash is replaced by the hash of a random secret that is thrown away.
      *
-     * @throws UserNotFoundException when {@code userId} does not exist
+     * <p>Only for {@link UserAccountDeletionService}, which first releases the account's cars, favorites,
+     * files and codes in the same transaction. No-op for an unknown id.</p>
      */
-    void deleteUser(long userId);
+    void markDeleted(long userId);
 }

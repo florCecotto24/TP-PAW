@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -19,9 +20,11 @@ import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
 import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.user.UserDao;
@@ -97,6 +100,18 @@ public class UserServiceImplTest {
         Assertions.assertEquals("test@test.com", result.get().getEmail());
         Assertions.assertEquals("TestName", result.get().getForename());
         Assertions.assertEquals("TestSurname", result.get().getSurname());
+    }
+
+    @Test
+    public void testPatchUserRejectsADeletedAccount() {
+        // 1. Arrange
+        final User deleted = User.identities(1L, "gone@test.com", "Gone", "User");
+        deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(deleted));
+        final UserPatchCommand patch = UserPatchCommand.builder().about("Still here").build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(UserDeletedException.class, () -> userService.patchUser(1L, patch, 1L));
     }
 
     @Test

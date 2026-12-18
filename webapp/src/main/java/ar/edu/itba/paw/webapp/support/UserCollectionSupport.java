@@ -11,11 +11,10 @@ import javax.ws.rs.core.UriInfo;
 
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.user.AdminService;
+import ar.edu.itba.paw.services.user.UserAccountDeletionService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -33,16 +32,19 @@ public final class UserCollectionSupport {
 
     private final UserService userService;
     private final AdminService adminService;
+    private final UserAccountDeletionService userAccountDeletionService;
     private final FormValidationSupport formValidationSupport;
     private final UserRepresentationSupport userRepresentationSupport;
 
     public UserCollectionSupport(
             final UserService userService,
             final AdminService adminService,
+            final UserAccountDeletionService userAccountDeletionService,
             final FormValidationSupport formValidationSupport,
             final UserRepresentationSupport userRepresentationSupport) {
         this.userService = userService;
         this.adminService = adminService;
+        this.userAccountDeletionService = userAccountDeletionService;
         this.formValidationSupport = formValidationSupport;
         this.userRepresentationSupport = userRepresentationSupport;
     }
@@ -110,11 +112,9 @@ public final class UserCollectionSupport {
     }
 
     public Response delete(final long userId, final RydenUserDetails viewer) {
-        userService.getUserById(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final long actingUserId = viewer.getUserId();
         if (actingUserId == userId) {
-            userService.deleteUser(userId);
+            userAccountDeletionService.deleteAccount(userId);
         } else {
             adminService.deleteUser(userId, actingUserId);
         }

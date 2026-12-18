@@ -91,6 +91,12 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                     .log("Public verification-code request for unknown user id={} (silent no-op)");
             return;
         }
+        if (user.isDeleted()) {
+            // Never mail a deleted account; silent like an unknown id, so nothing is revealed.
+            LOGGER.atDebug().addArgument(userId)
+                    .log("Public verification-code request for deleted user id={} (silent no-op)");
+            return;
+        }
         if (Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
             LOGGER.atDebug().addArgument(userId)
                     .log("Public verification-code request for already verified user id={} (silent no-op)");
@@ -160,5 +166,11 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         userService.markEmailVerified(user.getId());
         LOGGER.atInfo().addArgument(user.getId()).log("Email verified for user id={}");
         return user.getId();
+    }
+
+    @Override
+    @Transactional
+    public void discardCodesOf(final long userId) {
+        emailVerificationCodeDao.deleteForUser(userId);
     }
 }

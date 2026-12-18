@@ -128,6 +128,14 @@ public class FavCarJpaDao implements FavCarDao {
     }
 
     @Override
+    @Transactional
+    public void removeAllFavoritesOf(final long userId) {
+        em.createQuery("DELETE FROM FavCar fc WHERE fc.id.userId = :userId")
+                .setParameter("userId", userId)
+                .executeUpdate();
+    }
+
+    @Override
     public Page<CarCard> findFavoriteCarCards(
             final long userId,
             final Collection<Car.Status> allowedStatuses,

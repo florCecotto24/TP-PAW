@@ -2,6 +2,7 @@ package ar.edu.itba.paw.models.domain.user;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +27,7 @@ import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
 import ar.edu.itba.paw.models.security.UserRole;
+import ar.edu.itba.paw.models.util.format.DeletedAccountEmails;
 
 /**
  * Domain user. Prefer {@link #builder()} or {@link #identities(long, String, String, String)} over ad-hoc construction.
@@ -33,6 +35,12 @@ import ar.edu.itba.paw.models.security.UserRole;
 @Entity
 @Table(name = "users")
 public class User {
+
+    /** Display name kept by a deleted account; clients show a translated label instead. */
+    public static final String DELETED_FORENAME = "Deleted";
+
+    /** Display surname kept by a deleted account; clients show a translated label instead. */
+    public static final String DELETED_SURNAME = "user";
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "users_id_seq")
@@ -150,6 +158,10 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(name = "block_reason", length = 20)
     private UserBlockReason blockReason;
+
+    /** When the account was deleted; {@code null} for a live account. See {@link #anonymize}. */
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
 
     /* package */ User() {
         // For Hibernate
@@ -432,6 +444,43 @@ public class User {
 
     public boolean isAdmin() {
         return UserRole.ADMIN == this.userRole;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    /** When the account was deleted; empty for a live account. */
+    public Optional<OffsetDateTime> getDeletedAt() {
+        return Optional.ofNullable(deletedAt);
+    }
+
+    /**
+     * Turns this account into a deleted one: the row stays (reservations, reviews, messages and cars
+     * still point to it) but without personal data. The email becomes the unique
+     * {@link DeletedAccountEmails#forUserId} address, so the original one can be registered again, and the
+     * credentials epoch moves forward so every token issued before is rejected.
+     *
+     * <p>{@code unusableHash} must be the hash of a secret nobody knows, never {@code null} or blank:
+     * an account without a hash is treated as a legacy one and gets a new password by mail.
+     * Profile picture and documents are files: the caller deletes them before calling this.</p>
+     */
+    public void anonymize(final OffsetDateTime deletedAt, final String unusableHash) {
+        Objects.requireNonNull(deletedAt, "deletedAt");
+        if (unusableHash == null || unusableHash.isBlank()) {
+            throw new IllegalArgumentException("unusableHash must not be blank");
+        }
+        this.deletedAt = deletedAt;
+        this.email = DeletedAccountEmails.forUserId(id);
+        this.forename = DELETED_FORENAME;
+        this.surname = DELETED_SURNAME;
+        this.passwordHash = unusableHash;
+        this.passwordVersion++;
+        this.phoneNumber = null;
+        this.birthDate = null;
+        this.about = null;
+        this.cbu = null;
+        this.latestLocale = null;
     }
 
     public void setUserRole(final UserRole userRole) {

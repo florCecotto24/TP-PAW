@@ -24,4 +24,7 @@ public interface PasswordResetService {
      * (does not consume the code).
      */
     boolean matchesResetCode(String email, String code);
+
+    /** Deletes every password-reset code of {@code userId}, used or not, for an account being deleted. */
+    void discardCodesOf(long userId);
 }

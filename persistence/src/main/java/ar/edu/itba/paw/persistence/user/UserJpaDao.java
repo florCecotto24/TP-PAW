@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.user;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -67,6 +68,9 @@ public class UserJpaDao implements UserDao {
     public Optional<User> getUserByIdForUpdate(final long id) {
         final User user = em.find(User.class, id);
         if (user != null) {
+            // refresh discards unflushed changes: flush first so this transaction's own writes survive
+            // when it locks the same user twice (e.g. clearing the picture and then a document).
+            em.flush();
             // refresh, not find(..., lock): find returns the cached instance without re-reading it.
             em.refresh(user, LockModeType.PESSIMISTIC_WRITE);
         }
@@ -86,7 +90,7 @@ public class UserJpaDao implements UserDao {
     @Override
     public Optional<User> findByEmail(final String email) {
         final String normalizedEmail = EmailNormalizer.normalize(email);
-        return em.createQuery("FROM User u WHERE u.email = :email", User.class)
+        return em.createQuery("FROM User u WHERE u.email = :email AND u.deletedAt IS NULL", User.class)
                 .setParameter("email", normalizedEmail)
                 .getResultList().stream().findFirst();
     }
@@ -314,7 +318,7 @@ public class UserJpaDao implements UserDao {
             final Boolean blocked,
             final UserRole role,
             final String query) {
-        final StringBuilder where = new StringBuilder(" WHERE 1=1 ");
+        final StringBuilder where = new StringBuilder(" WHERE u.deleted_at IS NULL ");
         if (blocked != null) {
             where.append("AND u.blocked = :blocked ");
         }
@@ -405,10 +409,11 @@ public class UserJpaDao implements UserDao {
 
     @Override
     @Transactional
-    public void deleteUser(final long userId) {
+    public void markDeleted(final long userId, final OffsetDateTime deletedAt, final String unusableHash) {
         final User user = em.find(User.class, userId);
-        if (user != null) {
-            em.remove(user);
+        if (user == null) {
+            return;
         }
+        user.anonymize(deletedAt, unusableHash);
     }
 }

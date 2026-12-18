@@ -160,4 +160,10 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         userService.replacePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset completed for user id={}");
     }
+
+    @Override
+    @Transactional
+    public void discardCodesOf(final long userId) {
+        passwordResetCodeDao.deleteForUser(userId);
+    }
 }

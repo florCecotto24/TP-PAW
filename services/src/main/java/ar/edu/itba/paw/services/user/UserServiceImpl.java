@@ -4,6 +4,8 @@ package ar.edu.itba.paw.services.user;
 import java.security.SecureRandom;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +32,7 @@ import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
+import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.security.UserRole;
@@ -67,6 +70,7 @@ public class UserServiceImpl implements UserService {
             "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789".toCharArray();
     private static final int MIGRATION_PASSWORD_LENGTH = 14;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final int UNUSABLE_SECRET_BYTES = 32;
 
     private final UserDao userDao;
     private final EmailService emailService;
@@ -248,6 +252,9 @@ public class UserServiceImpl implements UserService {
         assertCanPatchUser(userId, patch, actingUserId);
         final User user = userDao.getUserById(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        if (user.isDeleted()) {
+            throw new UserDeletedException();
+        }
         if (patch.hasProfileFields()) {
             if (patch.getForename() != null || patch.getSurname() != null) {
                 updateDisplayName(
@@ -759,8 +766,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void deleteUser(final long userId) {
-        userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        userDao.deleteUser(userId);
+    public void markDeleted(final long userId) {
+        userDao.markDeleted(userId, OffsetDateTime.now(), passwordEncoder.encode(randomUnusableSecret()));
+    }
+
+    /** A secret nobody gets to see: its hash keeps the account from ever signing in again. */
+    private static String randomUnusableSecret() {
+        final byte[] secret = new byte[UNUSABLE_SECRET_BYTES];
+        SECURE_RANDOM.nextBytes(secret);
+        return Base64.getEncoder().encodeToString(secret);
     }
 }

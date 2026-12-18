@@ -64,6 +64,8 @@ public final class MessageKeys {
     // user
     public static final String USER_EMAIL_ALREADY_EXISTS = "user.email.alreadyExists";
     public static final String USER_ACCOUNT_NOT_FOUND = "user.account.notFound";
+    public static final String USER_ACCOUNT_DELETED = "user.account.deleted";
+    public static final String USER_DELETE_ACTIVE_RESERVATIONS = "user.delete.activeReservations";
     public static final String USER_PROFILE_PHONE_INVALID = "user.profile.phoneInvalid";
     public static final String USER_PROFILE_BIRTH_DATE_FUTURE = "user.profile.birthDateFuture";
     public static final String USER_VERIFICATION_CODE_INVALID = "user.verification.codeInvalid";

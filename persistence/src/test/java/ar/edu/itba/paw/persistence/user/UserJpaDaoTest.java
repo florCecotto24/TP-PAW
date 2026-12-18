@@ -1,5 +1,9 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
@@ -10,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
@@ -206,6 +211,117 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertFalse(unblocked);
         Assertions.assertEquals(Boolean.TRUE, blockedOf(userId));
         Assertions.assertEquals("ADMIN", blockReasonOf(userId));
+    }
+
+    @Test
+    void testMarkDeletedAnonymizesTheRowAndMovesTheCredentialsEpoch() {
+        // 1.Arrange — a live account with every personal field filled.
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, password_hash, password_version,"
+                        + " phone_number, birth_date, about, cbu, latest_locale)"
+                        + " VALUES (?, 'Ada', 'Lovelace', CURRENT_DATE, 'OLD_HASH', 3,"
+                        + " '1155554444', DATE '1990-05-01', 'About me', '0000003100010000000001', 'es')",
+                "leaving@test.com");
+        final long userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "leaving@test.com");
+        final OffsetDateTime deletedAt = OffsetDateTime.parse("2026-12-18T12:00:00Z");
+
+        // 2.Act
+        dao.markDeleted(userId, deletedAt, "UNUSABLE_HASH");
+        em.flush();
+
+        // 3.Assert
+        final Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", userId);
+        Assertions.assertEquals("deleted-" + userId + "@invalid", row.get("EMAIL"));
+        Assertions.assertEquals(User.DELETED_FORENAME, row.get("FORENAME"));
+        Assertions.assertEquals(User.DELETED_SURNAME, row.get("SURNAME"));
+        Assertions.assertEquals("UNUSABLE_HASH", row.get("PASSWORD_HASH"));
+        Assertions.assertEquals(4, ((Number) row.get("PASSWORD_VERSION")).intValue());
+        Assertions.assertNull(row.get("PHONE_NUMBER"));
+        Assertions.assertNull(row.get("BIRTH_DATE"));
+        Assertions.assertNull(row.get("ABOUT"));
+        Assertions.assertNull(row.get("CBU"));
+        Assertions.assertNull(row.get("LATEST_LOCALE"));
+        Assertions.assertNotNull(row.get("DELETED_AT"));
+    }
+
+    @Test
+    void testMarkDeletedIsANoOpForAnUnknownId() {
+        // 1.Arrange
+        final long unknownId = 999_999L;
+
+        // 2.Act
+        dao.markDeleted(unknownId, OffsetDateTime.now(), "UNUSABLE_HASH");
+        em.flush();
+
+        // 3.Assert
+        final Integer rows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE id = ?", Integer.class, unknownId);
+        Assertions.assertEquals(0, rows);
+    }
+
+    @Test
+    void testFindByEmailSkipsADeletedAccount() {
+        // 1.Arrange — a deleted row that still carries a normal address (written by hand, as a script would).
+        insertDeletedUser("ghost@test.com");
+
+        // 2.Act
+        final boolean found = dao.findByEmail("ghost@test.com").isPresent();
+        final boolean foundForAuthentication = dao.findByEmailForAuthentication("ghost@test.com").isPresent();
+
+        // 3.Assert
+        Assertions.assertFalse(found);
+        Assertions.assertFalse(foundForAuthentication);
+    }
+
+    @Test
+    void testFindUsersPaginatedLeavesDeletedAccountsOut() {
+        // 1.Arrange
+        final long liveId = insertUser("live@test.com", null);
+        insertDeletedUser("ghost@test.com");
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, null, null);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+        Assertions.assertEquals(List.of(liveId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @Test
+    void testTheDatabaseRejectsDeletingAUserWhoOwnsACar() {
+        // 1.Arrange
+        final long ownerId = insertUser("owner@test.com", null);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, powertrain, transmission) VALUES (?, 'AA123BB', 'GASOLINE', 'MANUAL')",
+                ownerId);
+
+        // 2.Act / 3.Assert — ON DELETE RESTRICT: the car, and the history around it, outlive any delete attempt.
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> jdbcTemplate.update("DELETE FROM users WHERE id = ?", ownerId));
+    }
+
+    @Test
+    void testGetUserByIdForUpdateKeepsAnUnflushedChangeOfTheSameTransaction() {
+        // 1.Arrange — a change still pending in the persistence context.
+        final User created = dao.createUser("pending@test.com", "Before", "Change", "hash");
+        em.flush();
+        dao.updateUserName(created.getId(), "After", "Change");
+
+        // 2.Act
+        final User locked = dao.getUserByIdForUpdate(created.getId()).orElseThrow();
+
+        // 3.Assert — the re-read does not throw the pending change away.
+        Assertions.assertEquals("After", locked.getForename());
+        Assertions.assertEquals("After", jdbcTemplate.queryForObject(
+                "SELECT forename FROM users WHERE id = ?", String.class, created.getId()));
+    }
+
+    private void insertDeletedUser(final String email) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, deleted_at)"
+                        + " VALUES (?, 'Deleted', 'user', CURRENT_DATE, CURRENT_TIMESTAMP)",
+                email);
     }
 
     private long insertUser(final String email, final UserBlockReason blockReason) {

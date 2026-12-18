@@ -587,6 +587,60 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueForTheRiderOfARunningReservation() {
+        // 1. Arrange
+        insertReservation("accepted", false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueForTheOwnerOfARunningReservation() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsTrueWhileARefundReceiptIsMissing() {
+        // 1. Arrange — cancelled, refund required, no receipt yet: the rider still waits for the money.
+        insertReservation("cancelled_by_owner", true, null, OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final boolean riderBlocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+        final boolean ownerBlocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(riderBlocked);
+        Assertions.assertTrue(ownerBlocked);
+    }
+
+    @Test
+    void testHasActiveReservationsOrPendingRefundsIsFalseForClosedReservations() {
+        // 1. Arrange — finished, and cancelled with its refund receipt already uploaded.
+        insertReservation("finished", false, null, null);
+        insertReservation("cancelled_by_rider", true, insertStoredFile("refund.pdf"),
+                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final boolean riderBlocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+        final boolean ownerBlocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(riderBlocked);
+        Assertions.assertFalse(ownerBlocked);
+    }
+
     private void insertReview(final long reservationId, final boolean madeByRider) {
         jdbcTemplate.update(
                 "INSERT INTO reviews (reservation_id, made_by_rider, car_id, created_at, rating) "
