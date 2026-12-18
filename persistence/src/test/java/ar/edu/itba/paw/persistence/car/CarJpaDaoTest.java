@@ -692,4 +692,60 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert — the locking read sees the current row, not the stale cached value.
         Assertions.assertEquals(Car.Status.PAUSED, locked.getStatus());
     }
+
+    /** An ACTIVE car already loaded into the persistence context. */
+    private Car loadedActiveCar(final String plate) {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Lock" + plate, true);
+        final Long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Lock" + plate);
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
+                brandId, "Model" + plate, true, "SEDAN");
+        final Long carModelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = ?", Long.class, "Model" + plate);
+        final Car created = dao.createCar(
+                ownerId, plate, carModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        return dao.getCarById(created.getId()).orElseThrow();
+    }
+
+    @Test
+    void testLockForReservationWriteRereadsAStatusChangedAfterLoading() {
+        // 1. Arrange — the owner paused the car in another request after this one loaded it
+        final Car car = loadedActiveCar("LCK002");
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", car.getId());
+
+        // 2. Act
+        dao.lockForReservationWrite(car.getId());
+
+        // 3. Assert — the instance the booking flow re-checks now holds the current status
+        Assertions.assertEquals(Car.Status.PAUSED, car.getStatus());
+    }
+
+    @Test
+    void testUpdateCarStatusIfCurrentComparesAgainstTheCurrentRow() {
+        // 1. Arrange — loaded as ACTIVE, but the row is already PAUSED
+        final Car car = loadedActiveCar("LCK003");
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", car.getId());
+
+        // 2. Act
+        final boolean updated = dao.updateCarStatusIfCurrent(car.getId(), Car.Status.LACK_DOC, Car.Status.ACTIVE);
+
+        // 3. Assert — the compare-and-set does not overwrite the pause
+        Assertions.assertFalse(updated);
+    }
+
+    @Test
+    void testLockForReservationWriteKeepsChangesMadeEarlierInTheTransaction() {
+        // 1. Arrange — a change not flushed yet (like an admin pause set just before taking the lock again)
+        final Car car = loadedActiveCar("LCK004");
+        car.setDescription("Edited before the lock");
+
+        // 2. Act
+        dao.lockForReservationWrite(car.getId());
+        em.flush();
+
+        // 3. Assert — the refresh did not discard it
+        Assertions.assertEquals("Edited before the lock", jdbcTemplate.queryForObject(
+                "SELECT description FROM cars WHERE id = ?", String.class, car.getId()));
+    }
 }

@@ -68,6 +68,8 @@ public class UserJpaDao implements UserDao {
         final User user = em.find(User.class, id);
         if (user != null) {
             // refresh, not find(..., lock): find returns the cached instance without re-reading it.
+            // Flush first so the refresh does not discard changes this transaction already made.
+            em.flush();
             em.refresh(user, LockModeType.PESSIMISTIC_WRITE);
         }
         return Optional.ofNullable(user);

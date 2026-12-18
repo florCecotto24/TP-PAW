@@ -91,6 +91,22 @@ public class ReservationJpaDao implements ReservationDao {
         this.paymentProofReminderLeadHours = paymentProofReminderLeadHours;
     }
 
+    /**
+     * Locks the reservation row ({@code SELECT ... FOR UPDATE}) until the transaction ends and re-reads it.
+     * {@code em.find(..., PESSIMISTIC_WRITE)} alone is not enough: when the reservation is already in the
+     * persistence context (open-entity-manager-in-view, or loaded earlier by the service) Hibernate only locks
+     * the row and keeps the old column values, so the checks below would run on stale state. Flushes first so
+     * the refresh does not discard changes this transaction already made.
+     */
+    private Reservation findForUpdate(final long reservationId) {
+        final Reservation reservation = em.find(Reservation.class, reservationId);
+        if (reservation != null) {
+            em.flush();
+            em.refresh(reservation, LockModeType.PESSIMISTIC_WRITE);
+        }
+        return reservation;
+    }
+
     @Override
     public boolean hasActiveOverlapByCar(final long carId, final OffsetDateTime startDate, final OffsetDateTime endDate) {
         final Number count = (Number) em.createQuery(
@@ -242,10 +258,10 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int cancelPendingMissingPaymentProofIfEligible(final long reservationId, final OffsetDateTime now) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null
                 || r.getStatus() != Reservation.Status.PENDING
-                || hasPaymentReceiptFileId(reservationId)) {
+                || r.getPaymentReceiptFileId().isPresent()) {
             return 0;
         }
         if (r.getPaymentProofDeadlineAt().map(deadline -> !now.isAfter(deadline)).orElse(true)) {
@@ -256,19 +272,11 @@ public class ReservationJpaDao implements ReservationDao {
         return 1;
     }
 
-    private boolean hasPaymentReceiptFileId(final long reservationId) {
-        final Number count = (Number) em.createNativeQuery(
-                        "SELECT COUNT(*) FROM reservations WHERE id = :id AND payment_receipt_file_id IS NOT NULL")
-                .setParameter("id", reservationId)
-                .getSingleResult();
-        return count != null && count.longValue() > 0L;
-    }
-
     @Override
     @Transactional
     public int attachPaymentReceiptAndAccept(final long reservationId, final long riderId, final long storedFileId) {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null
                 || r.getRiderId() != riderId
                 || r.getStatus() != Reservation.Status.PENDING
@@ -385,7 +393,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int transitionAcceptedToStartedIfDue(final long reservationId, final OffsetDateTime now) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null
                 || r.getStatus() != Reservation.Status.ACCEPTED
                 || r.getStartDate().isAfter(now)) {
@@ -428,7 +436,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int updateReservationStatus(final long reservationId, final String status) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
@@ -448,7 +456,7 @@ public class ReservationJpaDao implements ReservationDao {
             final OffsetDateTime newPaymentProofDeadlineAt) {
         // Pessimistic write lock so a concurrent overlap check / payment-proof upload cannot race with
         // the period mutation: the row must stay in PENDING + no-receipt while we re-validate and write.
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null
                 || r.getRiderId() != riderId
                 || r.getStatus() != Reservation.Status.PENDING
@@ -632,7 +640,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int markCarReturned(final long reservationId, final long ownerUserId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.getCar().getOwner().getId() != ownerUserId) {
             return 0;
         }
@@ -752,7 +760,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int claimReturnReminderEmailSent(final long reservationId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.isReturnReminderEmailSent()) {
             return 0;
         }
@@ -764,7 +772,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int claimPickupReminderEmailSent(final long reservationId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.isPickupReminderEmailSent()) {
             return 0;
         }
@@ -776,7 +784,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int claimReturnCheckoutEmailSent(final long reservationId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.isReturnCheckoutEmailSent()) {
             return 0;
         }
@@ -788,7 +796,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int claimRiderReviewInviteEmailSent(final long reservationId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.isRiderReviewInviteEmailSent()) {
             return 0;
         }
@@ -818,7 +826,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int claimPendingPaymentProofEmailSent(final long reservationId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.isPendingPaymentproofEmailSent()) {
             return 0;
         }
@@ -834,7 +842,7 @@ public class ReservationJpaDao implements ReservationDao {
             final String statusLower,
             final boolean paymentRefundRequired,
             final OffsetDateTime refundProofDeadlineAtOrNull) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
@@ -870,7 +878,7 @@ public class ReservationJpaDao implements ReservationDao {
             final long reservationId,
             final boolean paymentRefundRequired,
             final OffsetDateTime refundProofDeadlineAtOrNull) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
@@ -919,7 +927,7 @@ public class ReservationJpaDao implements ReservationDao {
     public int attachRefundReceipt(final long reservationId, final long ownerUserId, final long storedFileId) {
         // PESSIMISTIC_WRITE on the reservation row only (same pattern as attachPaymentReceiptAndAccept).
         // Ownership uses getOwnerId() on the car proxy — no JOIN FETCH that would widen FOR UPDATE.
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
@@ -960,7 +968,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     @Transactional
     public int claimPendingRefundEmailSent(final long reservationId) {
-        final Reservation r = em.find(Reservation.class, reservationId, LockModeType.PESSIMISTIC_WRITE);
+        final Reservation r = findForUpdate(reservationId);
         if (r == null || r.isPendingRefundEmailSent()) {
             return 0;
         }

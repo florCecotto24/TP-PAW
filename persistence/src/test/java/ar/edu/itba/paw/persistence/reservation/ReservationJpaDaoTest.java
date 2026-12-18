@@ -530,6 +530,80 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT MAX(id) FROM reservations WHERE car_id = ?", Long.class, carId);
     }
 
+    // --- Lock-and-refresh (F-05): the locked write must decide on the current row, not on the copy the
+    // persistence context already holds. Each test loads the reservation first, then changes the row with
+    // JDBC (as another committed transaction would) and calls the locked DAO method.
+
+    /** A PENDING, receipt-less reservation already loaded into the persistence context. */
+    private long loadedPendingReservation() {
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.plusDays(1), null);
+        dao.getReservationById(reservationId).orElseThrow();
+        return reservationId;
+    }
+
+    @Test
+    void testAttachPaymentReceiptAndAcceptRejectsAReservationCancelledAfterItWasLoaded() {
+        // 1. Arrange — the rider cancelled in another request after this one loaded the reservation
+        final long reservationId = loadedPendingReservation();
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
+        final long receiptId = insertStoredFile("late-receipt.pdf");
+
+        // 2. Act
+        final int updated = dao.attachPaymentReceiptAndAccept(reservationId, riderId, receiptId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
+    }
+
+    @Test
+    void testUpdateRiderPendingReservationPeriodRejectsAReceiptAttachedAfterLoading() {
+        // 1. Arrange — the payment proof arrived in another request after this one loaded the reservation
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("paid-meanwhile.pdf");
+        jdbcTemplate.update("UPDATE reservations SET payment_receipt_file_id = ? WHERE id = ?", receiptId, reservationId);
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+
+        // 2. Act
+        final int updated = dao.updateRiderPendingReservationPeriod(
+                reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"), now.plusDays(2));
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
+    }
+
+    @Test
+    void testClaimPendingPaymentProofEmailSentDoesNotClaimTwice() {
+        // 1. Arrange — another request (or scheduler run) already claimed the reminder
+        final long reservationId = loadedPendingReservation();
+        jdbcTemplate.update(
+                "UPDATE reservations SET pending_paymentproof_email_sent = TRUE WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimPendingPaymentProofEmailSent(reservationId);
+
+        // 3. Assert — no second email
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testCancelPendingMissingPaymentProofIfEligibleRejectsAReceiptAttachedAfterLoading() {
+        // 1. Arrange — overdue PENDING loaded here; the receipt arrived in another request
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), null);
+        dao.getReservationById(reservationId).orElseThrow();
+        final long receiptId = insertStoredFile("just-in-time.pdf");
+        jdbcTemplate.update("UPDATE reservations SET payment_receipt_file_id = ? WHERE id = ?", receiptId, reservationId);
+
+        // 2. Act
+        final int cancelled = dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
+
+        // 3. Assert
+        Assertions.assertEquals(0, cancelled);
+    }
+
     private static java.sql.Timestamp toTimestamp(final OffsetDateTime value) {
         return java.sql.Timestamp.from(value.toInstant());
     }

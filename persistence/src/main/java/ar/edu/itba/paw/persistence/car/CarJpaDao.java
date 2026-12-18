@@ -163,18 +163,29 @@ public class CarJpaDao implements CarDao {
 
     @Override
     public Optional<Car> getCarByIdForUpdate(final long id) {
-        final Car car = em.find(Car.class, id);
-        if (car != null) {
-            // refresh, not find(..., lock): find returns the cached instance without re-reading it.
-            em.refresh(car, LockModeType.PESSIMISTIC_WRITE);
-        }
-        return Optional.ofNullable(car);
+        return Optional.ofNullable(findForUpdate(id));
     }
 
     @Override
     @Transactional
     public void lockForReservationWrite(final long carId) {
-        em.find(Car.class, carId, LockModeType.PESSIMISTIC_WRITE);
+        // The refreshed instance is the managed one, so the caller's next getCarById sees the current row.
+        findForUpdate(carId);
+    }
+
+    /**
+     * Locks the car row ({@code SELECT ... FOR UPDATE}) until the transaction ends and re-reads it.
+     * {@code em.find(..., PESSIMISTIC_WRITE)} alone only locks a car already in the persistence context
+     * (open-entity-manager-in-view) and keeps its old values. Flushes first so the refresh does not discard
+     * changes this transaction already made (for example, an admin pause set just before).
+     */
+    private Car findForUpdate(final long carId) {
+        final Car car = em.find(Car.class, carId);
+        if (car != null) {
+            em.flush();
+            em.refresh(car, LockModeType.PESSIMISTIC_WRITE);
+        }
+        return car;
     }
 
     // -------------------------------------------------------------------------
@@ -446,7 +457,7 @@ public class CarJpaDao implements CarDao {
     @Override
     @Transactional
     public void setCarStatus(final long carId, final Car.Status newStatus) {
-        final Car car = em.find(Car.class, carId, LockModeType.PESSIMISTIC_WRITE);
+        final Car car = findForUpdate(carId);
         if (car != null) {
             car.setStatus(newStatus);
             car.setUpdatedAt(OffsetDateTime.now());
@@ -553,7 +564,8 @@ public class CarJpaDao implements CarDao {
     @Transactional
     public boolean updateCarStatusIfCurrent(
             final long carId, final Car.Status newStatus, final Car.Status expected) {
-        final Car car = em.find(Car.class, carId, LockModeType.PESSIMISTIC_WRITE);
+        // Compare-and-set: the comparison must be against the current row, hence the refresh.
+        final Car car = findForUpdate(carId);
         if (car == null || car.getStatus() != expected) {
             return false;
         }
