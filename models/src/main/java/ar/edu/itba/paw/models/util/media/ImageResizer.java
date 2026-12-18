@@ -31,7 +31,7 @@ import ar.edu.itba.paw.models.domain.file.ImageSize;
  * result inside each size's square keeping its proportions. Output is JPEG, or PNG when the image has
  * transparency. Re-encoding also drops the original metadata (for example, GPS position).
  *
- * <p>A size is left out when the image already fits in it, when the JDK's ImageIO cannot decode the format
+ * A size is left out when the image already fits in it, when the JDK's ImageIO cannot decode the format
  * (WebP, AVIF), or when the image is too large to decode safely. Callers then serve the original, so a missing
  * variant is never an error. WebP is left out on purpose: the available Java decoder needs about 25 bytes of
  * heap per pixel (some 350 MB for a 12-megapixel photo) whatever the target size, too much for a shared

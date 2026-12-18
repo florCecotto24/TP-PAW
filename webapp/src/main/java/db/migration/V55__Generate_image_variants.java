@@ -19,8 +19,9 @@ import ar.edu.itba.paw.models.util.media.ImageResizer;
  * pictures already in the database stop being served at full size. New uploads get them in
  * {@code ImageServiceImpl.createImage}. Java and not SQL because resizing needs {@link ImageResizer}.
  *
- * <p>Runs once, like any migration. Loads one image at a time to keep memory flat. Images with no applicable
- * size (already small, or a format ImageIO cannot decode, such as AVIF) get no rows and keep being served whole.
+ * Runs once, like any migration. Loads one image at a time to keep memory flat. Images with no applicable
+ * size (already small, or a format ImageIO cannot decode, such as WebP or AVIF) get no rows and keep being
+ * served whole.
  */
 public class V55__Generate_image_variants extends BaseJavaMigration {
 

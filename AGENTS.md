@@ -91,7 +91,7 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
   - `email/` — typed mail payloads consumed by `services/mail/`.
   - `pagination/` — `Page` slice (`SingleLayerPageWindow`) and `UiPaging`. UI page sizes live in `AppPaginationProperties` (webapp); DAOs paginate in SQL with `LIMIT`/`OFFSET` from those sizes. Services do not read pagination policy.
   - `security/` — `UserRole`.
-  - `util/` — split by concern: `util/time/` (`AppTimezone`, wall-clock parsing/format, bookable calendar), `util/search/` (search criteria + sort sanitisers), `util/format/` (money, email normalisation), `util/rules/` (CBU, supported locales), `util/media/` (gallery + chat attachment content types). Business timezone single source of truth is `util/time/AppTimezone.WALL_ZONE`.
+  - `util/` — split by concern: `util/time/` (`AppTimezone`, wall-clock parsing/format, bookable calendar), `util/search/` (search criteria + sort sanitisers), `util/format/` (money, email normalisation), `util/rules/` (CBU, supported locales), `util/media/` (gallery + chat attachment content types; `ImageResizer` builds the `thumb`/`medium` copies of uploaded images, see `ImageSize` / `ImageVariant`). Business timezone single source of truth is `util/time/AppTimezone.WALL_ZONE`.
 - **persistence-contracts** — DAO interfaces (`CarDao`, `ReservationDao`, …).
 - **persistence** — JPA DAOs under feature packages (`persistence/car/`, `persistence/reservation/`, …) as `*JpaDao`. Tests run against HSQLDB.
 - **service-contracts** — Service interfaces, shared exceptions, `MessageKeys` for i18n codes.
@@ -256,7 +256,7 @@ Domain / validation exception copy: **`exception-messages.properties`** (+ `_es`
 - **Car & availability**: `CarService` / `CarDao`, `CarAvailabilityService` / `CarAvailabilityDao`.
 - **Reservation**: `ReservationService` (and related workflow/pricing services) / `ReservationDao`.
 - **Email & verification**: `EmailService`, `EmailVerificationService`, `PasswordResetService` and related DAOs.
-- **Images**: `ImageService` / `ImageDao`, `CarPictureService` / `CarPictureDao`.
+- **Images**: `ImageService` / `ImageDao` (also the reduced copies in `image_variants`, served with `?size=thumb|medium` on each image URN), `CarPictureService` / `CarPictureDao`.
 - **Reviews / favorites / location**: matching `*Service` / `*Dao` pairs under the same feature packages.
 
 ## Logging
