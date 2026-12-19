@@ -32,6 +32,7 @@ import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
+import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -145,10 +146,12 @@ public class UserServiceImplTest {
         final User deleted = User.identities(1L, "gone@test.com", "Gone", "User");
         deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(deleted));
+        Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
+        Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
         final UserPatchCommand patch = UserPatchCommand.builder().about("Still here").build();
 
         // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserDeletedException.class, () -> userService.patchUser(1L, patch, 1L));
+        Assertions.assertThrows(UserDeletedException.class, () -> userService.patchUser(1L, patch, 9L, 0));
     }
 
     @Test
@@ -577,11 +580,34 @@ public class UserServiceImplTest {
         final UserPatchCommand patch = UserPatchCommand.builder().forename("Grace").build();
 
         // 2. Execute
-        userService.patchUser(1L, patch, 1L);
+        userService.patchUser(1L, patch, 1L, 0);
 
         // 3. Assert
         Assertions.assertEquals("Grace", refreshed.getForename());
         Assertions.assertEquals("Changed", refreshed.getSurname());
+    }
+
+    @Test
+    public void testPatchUserRejectsASessionOlderThanTheUsersPassword() {
+        // 1. Arrange: the password was reset while this request waited for the row
+        final User reset = User.builder()
+                .id(1L).email("a@test.com").forename("A").surname("A").passwordVersion(4).build();
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(reset));
+        final UserPatchCommand patch = UserPatchCommand.builder().about("Stolen").build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(SessionRevokedException.class, () -> userService.patchUser(1L, patch, 1L, 3));
+    }
+
+    @Test
+    public void testPatchUserRejectsASessionOlderThanTheAdminsPassword() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(4));
+        final UserPatchCommand patch = UserPatchCommand.builder().role("admin").build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(SessionRevokedException.class, () -> userService.patchUser(1L, patch, 9L, 3));
     }
 
     @Test
@@ -591,15 +617,17 @@ public class UserServiceImplTest {
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
                 .build();
+        Mockito.when(userDao.findPasswordVersion(2L)).thenReturn(Optional.of(0));
 
         // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 2L));
+        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 2L, 0));
     }
 
     @Test
     public void testPatchUserRejectsAnAdminChangingAnotherUsersPassword() {
         // 1. Arrange
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
         Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .about("Moderated")
@@ -607,7 +635,7 @@ public class UserServiceImplTest {
                 .build();
 
         // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 9L));
+        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 9L, 0));
     }
 
     @Test
@@ -621,7 +649,7 @@ public class UserServiceImplTest {
                 .build();
 
         // 2. Execute and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class, () -> userService.patchUser(1L, patch, 1L));
+        Assertions.assertThrows(AdminPromoterNotAdminException.class, () -> userService.patchUser(1L, patch, 1L, 0));
     }
 
     @Test
@@ -643,7 +671,7 @@ public class UserServiceImplTest {
                 .build();
 
         // 2. Execute and 3. Assert
-        Assertions.assertThrows(IncorrectCurrentPasswordException.class, () -> userService.patchUser(1L, patch, 1L));
+        Assertions.assertThrows(IncorrectCurrentPasswordException.class, () -> userService.patchUser(1L, patch, 1L, 0));
         Assertions.assertEquals(Optional.of("RESET-DIGEST"), passwordResetCodes.storedCodeFor(1L),
                 "a rejected password change must keep the user's reset code");
     }
@@ -668,7 +696,7 @@ public class UserServiceImplTest {
                 .build();
 
         // 2. Execute
-        userService.patchUser(1L, patch, 1L);
+        userService.patchUser(1L, patch, 1L, 0);
 
         // 3. Assert
         Assertions.assertTrue(passwordResetCodes.storedCodeFor(1L).isEmpty(),
@@ -709,7 +737,7 @@ public class UserServiceImplTest {
 
         // 2. Execute
         final RegistrationPasswordException thrown = Assertions.assertThrows(RegistrationPasswordException.class,
-                () -> userService.patchUser(1L, patch, 1L));
+                () -> userService.patchUser(1L, patch, 1L, 0));
 
         // 3. Assert
         Assertions.assertEquals(expectedCode, thrown.getMessageCode());
@@ -728,6 +756,6 @@ public class UserServiceImplTest {
         final UserPatchCommand patch = UserPatchCommand.builder().about("Hello").build();
 
         // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserNotFoundException.class, () -> userService.patchUser(1L, patch, 2L));
+        Assertions.assertThrows(UserNotFoundException.class, () -> userService.patchUser(1L, patch, 2L, 0));
     }
 }

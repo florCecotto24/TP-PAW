@@ -598,6 +598,27 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testLockForGalleryWriteLocksTheOwnerBeforeTheCar() {
+        // 1.Arrange
+        final AtomicBoolean ownerLocked = new AtomicBoolean();
+        final AtomicBoolean carLockedAfterOwner = new AtomicBoolean();
+        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
+            ownerLocked.set(true);
+            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
+        });
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenAnswer(invocation -> {
+            carLockedAfterOwner.set(ownerLocked.get());
+            return Optional.of(activeCarOwnedBy(2L));
+        });
+
+        // 2.Act
+        carService.lockForGalleryWrite(2L, 1L);
+
+        // 3.Assert
+        Assertions.assertTrue(carLockedAfterOwner.get());
+    }
+
+    @Test
     public void testPatchCarClearsABlankDescription() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);

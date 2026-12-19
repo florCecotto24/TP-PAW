@@ -19,7 +19,6 @@ import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -172,7 +171,6 @@ public class ReviewServiceImpl implements ReviewService {
                 throw new RiderReservationException(MessageKeys.REVIEW_ALREADY_SUBMITTED);
             }
             insertReviewCatchingDuplicate(reservationId, false, null, null, null);
-            refreshAggregatesAfterOwnerReview(r);
             return;
         }
 
@@ -197,6 +195,8 @@ public class ReviewServiceImpl implements ReviewService {
             throw new RiderReservationException(MessageKeys.REVIEW_ALREADY_SUBMITTED);
         }
         final Long imageId = persistOptionalReviewImage(imageName, imageContentType, imageBytes);
+        // Before the insert, which share-locks the reservation and the car: a user goes before both.
+        userService.getUserByIdForUpdate(r.getRiderId());
         insertReviewCatchingDuplicate(reservationId, false, rating, storedComment, imageId);
         refreshAggregatesAfterOwnerReview(r);
     }
@@ -226,7 +226,6 @@ public class ReviewServiceImpl implements ReviewService {
                 throw new RiderReservationException(MessageKeys.REVIEW_ALREADY_SUBMITTED);
             }
             insertReviewCatchingDuplicate(reservationId, true, null, null, null);
-            refreshAggregatesAfterRiderReview(r);
             return;
         }
 
@@ -249,6 +248,8 @@ public class ReviewServiceImpl implements ReviewService {
             throw new RiderReservationException(MessageKeys.REVIEW_ALREADY_SUBMITTED);
         }
         final Long imageId = persistOptionalReviewImage(imageName, imageContentType, imageBytes);
+        // Before the insert, which share-locks the reservation and the car: a user goes before both.
+        userService.getUserByIdForUpdate(r.getCar().getOwnerId());
         insertReviewCatchingDuplicate(reservationId, true, rating, storedComment, imageId);
         refreshAggregatesAfterRiderReview(r);
     }
@@ -304,7 +305,8 @@ public class ReviewServiceImpl implements ReviewService {
 
     /**
      * After an owner-side review (owner reviews rider): recompute only the rider's
-     * {@code rating_as_rider}. Owner→rider scores must not touch {@code cars.rating_avg}.
+     * {@code rating_as_rider}. Owner→rider scores must not touch {@code cars.rating_avg}. An omitted
+     * review (no rating) does not change any average, so it neither calls this nor locks the user.
      *
      * Transactional contract: must be called from a method that already opened a
      * transaction (typically {@code @Transactional} on the calling submit method). The helper is
@@ -328,13 +330,9 @@ public class ReviewServiceImpl implements ReviewService {
      */
     private void refreshAggregatesAfterRiderReview(final Reservation r) {
         final long carId = r.getCarId();
-        carService.getCarById(carId)
-                .map(Car::getOwner)
-                .ifPresent(owner -> {
-                    final BigDecimal ownerAvg = reviewDao.findAverageRatingForCounterparty(owner.getId(), true)
-                            .orElse(null);
-                    userService.updateRatingAsOwner(owner.getId(), ownerAvg);
-                });
+        final long ownerId = r.getCar().getOwnerId();
+        final BigDecimal ownerAvg = reviewDao.findAverageRatingForCounterparty(ownerId, true).orElse(null);
+        userService.updateRatingAsOwner(ownerId, ownerAvg);
         final BigDecimal carAvg = reviewDao.findAverageRatingForCar(carId).orElse(null);
         carService.updateRatingAvg(carId, carAvg);
     }

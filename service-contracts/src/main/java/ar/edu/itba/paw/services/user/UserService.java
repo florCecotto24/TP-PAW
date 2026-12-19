@@ -105,16 +105,20 @@ public interface UserService {
      * Applies a signed-in {@code PATCH /users/{id}} body in one transaction: the user's own password change,
      * then the profile and admin facets, each only when its properties are non-null. Every facet is
      * authorized before anything is written: the password only by the user, the profile by the user or an
-     * admin, the admin facet only by an admin.
+     * admin, the admin facet only by an admin. The body may arrive long after the caller signed in, so the
+     * caller's role and {@code actingPasswordVersion} (the one they signed in with) are checked against the
+     * database.
      *
      * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when the user does not exist
+     * @throws ar.edu.itba.paw.exception.user.SessionRevokedException when the acting user's password version
+     *         is no longer {@code actingPasswordVersion}
      * @throws ar.edu.itba.paw.exception.user.UserForbiddenException when the acting user may not change the
      *         password or the profile
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when a non-admin sends admin fields
      * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
      * @throws ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException if the current password does not match
      */
-    void patchUser(long userId, UserPatchCommand patch, long actingUserId);
+    void patchUser(long userId, UserPatchCommand patch, long actingUserId, int actingPasswordVersion);
 
     /**
      * Stores a new profile picture and removes the previous image row when present.
@@ -144,10 +148,10 @@ public interface UserService {
     /** Persists the user's preferred UI/mail locale tag (BCP 47, truncated to 32 chars). */
     void updateLatestLocale(long userId, String localeTag);
 
-    /** Persists the user's average rating as rider; {@code null} clears the value. */
+    /** Persists the user's average rating as rider; {@code null} clears the value. The caller locked the user. */
     void updateRatingAsRider(long userId, BigDecimal average);
 
-    /** Persists the user's average rating as owner; {@code null} clears the value. */
+    /** Persists the user's average rating as owner; {@code null} clears the value. The caller locked the user. */
     void updateRatingAsOwner(long userId, BigDecimal average);
 
     /**

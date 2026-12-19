@@ -90,7 +90,7 @@ public final class UserPatchSupport {
             if (patch.getPassword() != null) {
                 validatePasswordChange(patch);
             }
-            userService.patchUser(userId, command, viewer.getUserId());
+            userService.patchUser(userId, command, viewer.getUserId(), viewer.getPasswordVersion());
         }
 
         final User updated = userService.getUserById(userId)

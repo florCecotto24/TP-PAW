@@ -32,6 +32,7 @@ import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
+import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -253,9 +254,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void patchUser(final long userId, final UserPatchCommand patch, final long actingUserId) {
+    public void patchUser(
+            final long userId,
+            final UserPatchCommand patch,
+            final long actingUserId,
+            final int actingPasswordVersion) {
         final User user = userDao.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        assertSessionStillHolds(user, actingUserId, actingPasswordVersion);
         assertCanPatchUser(userId, patch, actingUserId);
         if (user.isDeleted()) {
             throw new UserDeletedException();
@@ -304,6 +310,18 @@ public class UserServiceImpl implements UserService {
             if (patch.getLicenseValidated() != null) {
                 updateLicenseValidated(userId, patch.getLicenseValidated());
             }
+        }
+    }
+
+    private void assertSessionStillHolds(
+            final User lockedUser,
+            final long actingUserId,
+            final int actingPasswordVersion) {
+        final Optional<Integer> currentVersion = lockedUser.getId() == actingUserId
+                ? Optional.of(lockedUser.getPasswordVersion())
+                : userDao.findPasswordVersion(actingUserId);
+        if (currentVersion.filter(version -> version == actingPasswordVersion).isEmpty()) {
+            throw new SessionRevokedException();
         }
     }
 

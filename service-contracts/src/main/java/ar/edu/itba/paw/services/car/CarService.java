@@ -280,7 +280,7 @@ public interface CarService {
      */
     void updateMinimumRentalDays(long carId, int days);
 
-    /** Persists the car's average rating via dirty-checking; {@code null} clears the value. */
+    /** Persists the car's average rating with its row locked; {@code null} clears the value. */
     void updateRatingAvg(long carId, BigDecimal average);
 
     /**

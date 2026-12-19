@@ -33,6 +33,7 @@ import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
 import ar.edu.itba.paw.exception.user.EmailNotVerifiedException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
+import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
@@ -110,7 +111,8 @@ public final class RydenExceptionHttpStatus {
             return Response.Status.CONFLICT;
         }
         if (exception instanceof VerificationCodeInvalidException
-                || exception instanceof PasswordResetCodeInvalidException) {
+                || exception instanceof PasswordResetCodeInvalidException
+                || exception instanceof SessionRevokedException) {
             return Response.Status.UNAUTHORIZED;
         }
         if (exception instanceof OtpAttemptsExceededException) {

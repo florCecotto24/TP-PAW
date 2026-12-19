@@ -66,6 +66,7 @@ class UserPatchHttpTest {
 
     private JdbcTemplate jdbcTemplate;
     private ApiHttpClient api;
+    private Runnable beforeTheBodyIsRead = () -> { };
 
     @BeforeEach
     void setUp() throws Exception {
@@ -73,7 +74,12 @@ class UserPatchHttpTest {
         insertAccount(USER, "USER");
         insertAccount(STRANGER, "USER");
         insertAccount(ADMIN, "ADMIN");
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
+        final Filter slowBodyFilterChain = (request, response, chain) -> springSecurityFilterChain.doFilter(
+                request, response, (securedRequest, securedResponse) -> {
+                    beforeTheBodyIsRead.run();
+                    chain.doFilter(securedRequest, securedResponse);
+                });
+        api = new ApiHttpClient(applicationContext, slowBodyFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach
@@ -211,6 +217,60 @@ class UserPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
         assertTrue(passwordMatches(USER, PASSWORD));
+    }
+
+    @Test
+    void testAnAdminDemotedBeforeTheBodyArrivesPromotesNobody() throws Exception {
+        // 1.Arrange
+        beforeTheBodyIsRead = () ->
+                jdbcTemplate.update("UPDATE users SET user_role = 'USER' WHERE email = ?", ADMIN);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(USER, "{\"role\": \"admin\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals("USER", userColumn(USER, "user_role"));
+    }
+
+    @Test
+    void testAnAdminWhosePasswordWasResetBeforeTheBodyArrivesPromotesNobody() throws Exception {
+        // 1.Arrange
+        beforeTheBodyIsRead = () -> bumpPasswordVersion(ADMIN);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(USER, "{\"role\": \"admin\"}", ADMIN);
+
+        // 3.Assert
+        assertRevokedSession(response);
+        assertEquals("USER", userColumn(USER, "user_role"));
+    }
+
+    @Test
+    void testASessionRevokedBeforeTheBodyArrivesEditsNothing() throws Exception {
+        // 1.Arrange
+        final String accessToken = api.get("/config", VndMediaType.CLIENT_CONFIG_V1_JSON,
+                ApiHttpClient.basic(USER, PASSWORD)).getHeader("X-Access-Token");
+        beforeTheBodyIsRead = () -> bumpPasswordVersion(USER);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/users/" + userColumn(USER, "id"), VndMediaType.USER_V1_JSON, "{\"about\": \"Stolen\"}",
+                VndMediaType.USER_PRIVATE_V1_JSON, "Bearer " + accessToken);
+
+        // 3.Assert
+        assertRevokedSession(response);
+        assertNull(userColumn(USER, "about"));
+    }
+
+    private static void assertRevokedSession(final MockHttpServletResponse response) throws Exception {
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals("Bearer realm=\"ryden\", error=\"invalid_token\"", response.getHeader("WWW-Authenticate"));
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("\"code\":\"invalid_token\""));
+    }
+
+    private void bumpPasswordVersion(final String email) {
+        jdbcTemplate.update("UPDATE users SET password_version = password_version + 1 WHERE email = ?", email);
     }
 
     private MockHttpServletResponse patch(final String target, final String body, final String signedInAs)

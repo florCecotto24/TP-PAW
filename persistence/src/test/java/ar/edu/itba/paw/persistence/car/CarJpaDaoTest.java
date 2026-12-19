@@ -710,6 +710,23 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testUpdateRatingAvgKeepsAPauseMadeAfterTheCarWasLoaded() {
+        // 1. Arrange — the owner paused the car in another request after this one loaded it
+        final Car car = loadedActiveCar("LCK009");
+        jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", car.getId());
+
+        // 2. Act
+        dao.updateRatingAvg(car.getId(), new BigDecimal("4.50"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("paused", jdbcTemplate.queryForObject(
+                "SELECT status FROM cars WHERE id = ?", String.class, car.getId()));
+        Assertions.assertEquals(0, new BigDecimal("4.50").compareTo(jdbcTemplate.queryForObject(
+                "SELECT rating_avg FROM cars WHERE id = ?", BigDecimal.class, car.getId())));
+    }
+
+    @Test
     void testLockForReservationWriteRereadsAStatusChangedAfterLoading() {
         // 1. Arrange — the owner paused the car in another request after this one loaded it
         final Car car = loadedActiveCar("LCK002");
