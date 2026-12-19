@@ -2075,10 +2075,24 @@ components:
     X-Refresh-Token:
       description: Refresh Token (JWT, vida larga). Devuelto tras Basic auth o refresh.
       schema: { type: string }
+    WWW-Authenticate:
+      description: >
+        Desafío de todo 401 (RFC 7235). Siempre `Bearer realm="ryden"`, nunca
+        `Basic`; ante un `Bearer` rechazado agrega `error="invalid_token"`
+        (RFC 6750).
+      schema: { type: string }
 
   responses:
     Unauthorized:
-      description: 401 — Falta autenticación o token inválido/vencido.
+      description: >
+        401 — Falta autenticación o el token es inválido o vencido. Un `Bearer`
+        que no autentica da 401 también en endpoints públicos, con `code`
+        `token_expired` o `invalid_token`: el cliente renueva con el refresh o
+        sigue sin `Authorization`. El esquema no distingue mayúsculas y un
+        `Bearer` sin token también es `invalid_token`; el `message` va en el
+        idioma de `Accept-Language`.
+      headers:
+        WWW-Authenticate: { $ref: "#/components/headers/WWW-Authenticate" }
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -2163,8 +2177,9 @@ components:
           type: string
           format: uri
           description: >
-            Present on a user's private profile blocked for refund_overdue when exactly one reservation
-            has an overdue refund proof (deep-link CTA for the blocked-owner banner).
+            Present on a user's private profile blocked for refund_overdue: the reservation whose refund
+            proof is the most overdue (the blocked-owner banner names it and links to it).
+            overdueRefundProofCount says how many there are.
       required: [self]
 
     ApiIndex:
@@ -2208,6 +2223,10 @@ components:
         cbuRequiredDigits: { type: integer, minimum: 1 }
         maxBillableDays: { type: integer, minimum: 1 }
         pickupLeadHours: { type: integer, minimum: 0 }
+        supportEmail:
+          type: string
+          format: email
+          description: A quién escribe un usuario por su cuenta, p. ej. si un admin la bloqueó (app.support.email).
         car:
           type: object
           properties:
@@ -2289,7 +2308,7 @@ components:
             - addressNumberMaxLength
             - pricePerDayIntegerDigits
             - pricePerDayFractionDigits
-      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, car, upload, money, user, chat, review, listing]
+      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, supportEmail, car, upload, money, user, chat, review, listing]
 
     # ----- USER -----
     UserDto:
@@ -2344,6 +2363,12 @@ components:
           description: >
             Por qué está bloqueado; null si no lo está. refund_overdue se levanta solo cuando no queda
             ningún comprobante de reembolso vencido; admin, solo cuando un admin desbloquea.
+        overdueRefundProofCount:
+          type: integer
+          minimum: 0
+          description: >
+            Cuántas reservas tienen el comprobante de reembolso vencido; 0 salvo que blockReason sea
+            refund_overdue. La más vencida es links.blocked-overdue-reservation.
         deleted: { type: boolean, description: True si la cuenta fue borrada (datos personales anonimizados). }
         role: { type: string, enum: [user, admin] }
         ratingAsRider: { type: number, nullable: true }

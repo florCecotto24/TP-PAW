@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -41,8 +42,10 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.security.auth.PendingCatalogRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthenticationProvider;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetailsService;
+import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.security.jwt.JwtAuthenticationFilter;
 import ar.edu.itba.paw.webapp.security.jwt.TokenService;
+import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * Stateless Spring Security for the REST API (LINEAMIENTOS-SPA-REST.md §1.8): no sessions, no form login,
@@ -108,8 +111,9 @@ public class WebAuthConfig {
     public JwtAuthenticationFilter jwtAuthenticationFilter(
             final AuthenticationManager authenticationManager,
             final TokenService tokenService,
-            final UserService userService) {
-        return new JwtAuthenticationFilter(authenticationManager, tokenService, userService);
+            final UserService userService,
+            final LocaleMessages localeMessages) {
+        return new JwtAuthenticationFilter(authenticationManager, tokenService, userService, localeMessages);
     }
 
     @Bean
@@ -241,7 +245,7 @@ public class WebAuthConfig {
             // link, no-JS request) pop up its native credential dialog, which this stateless JWT API
             // never wants (another group's graded correction: "login form nativo del browser producto
             // de un 401 mal manejado").
-            response.setHeader("WWW-Authenticate", "Bearer realm=\"ryden\"");
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "unauthorized",
                     "Authentication required.");
         };

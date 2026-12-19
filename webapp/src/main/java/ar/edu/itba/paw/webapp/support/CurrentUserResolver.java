@@ -6,6 +6,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 
 /**
  * Resolves the authenticated principal from the stateless JWT security context inside JAX-RS resources.
@@ -17,8 +18,8 @@ public final class CurrentUserResolver {
         final RydenUserDetails details = currentPrincipalOrNull();
         if (details == null) {
             // 2-arg overload: (message, challenge). The 1-arg form would treat its String as the
-            // WWW-Authenticate challenge, emitting a malformed header; pass "Bearer" explicitly (RFC 7235).
-            throw new javax.ws.rs.NotAuthorizedException("Authentication required.", "Bearer");
+            // WWW-Authenticate challenge, emitting a malformed header; pass the challenge explicitly (RFC 7235).
+            throw new javax.ws.rs.NotAuthorizedException("Authentication required.", BearerChallenge.DEFAULT);
         }
         return details;
     }

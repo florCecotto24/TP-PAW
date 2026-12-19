@@ -1,4 +1,3 @@
-import { isAccessTokenExpired } from './jwt';
 import { MediaTypes } from './mediaTypes';
 import type { ErrorDto, PageLinks } from './types';
 import { resolveApiUrl } from './uri';
@@ -13,10 +12,12 @@ import { resolveApiUrl } from './uri';
 //               la respuesta trae X-Access-Token / X-Refresh-Token y un header
 //               Link rel="authenticated-user" con la URN del usuario logueado.
 //             * requests normales = Bearer <accessToken>.
-//             * si el access ya expiró (lectura del claim `exp`), renueva antes del
-//               request con Bearer <refreshToken> a {@link AUTH_PROBE_PATH}.
 //             * ante 401, reintenta UNA vez con Bearer <refreshToken> al MISMO
 //               endpoint; la respuesta trae un par nuevo de tokens en headers.
+//             * one refresh at a time: the 401s that arrive while it is in flight wait for
+//               it and repeat their request with the new access token.
+//             * if the refresh is rejected too, the session is gone: the store drops it
+//               (onSessionExpired) and the request is repeated without Authorization.
 //   - §1.6  paginación SOLO por header `Link` (RFC 5988) + X-Total-Count.
 //   - hipervínculos: se navega por los `links` de los DTOs (follow), no se
 //     construyen URLs a mano.
@@ -35,6 +36,8 @@ export interface TokenAccessors {
   onTokens: (access: string, refresh: string) => void;
   /** Reporta la URN del usuario logueado (Link rel="authenticated-user"). */
   onAuthenticatedUser?: (userUri: string) => void;
+  /** The server rejected this refresh token (expired, password changed, account gone): drop the session. */
+  onSessionExpired?: (rejectedRefresh: string) => void;
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -222,7 +225,7 @@ function parseXhrHeaders(raw: string): Headers {
 }
 
 export class HypermediaClient {
-  /** Serializa renovaciones concurrentes cuando el access ya expiró. */
+  /** The request retrying with the refresh token; other 401s wait for it instead of reusing the token. */
   private refreshInFlight: Promise<void> | null = null;
   private readonly conditionalGetCache = new Map<string, ConditionalGetCacheEntry>();
 
@@ -234,49 +237,68 @@ export class HypermediaClient {
   }
 
   /**
-   * Shared token refresh used by fetch requests and {@link postWithProgress}.
-   * Concurrent callers await the same in-flight refresh (N-21).
+   * Repeats a request that got a 401 with a renewed session, sharing a single refresh among
+   * concurrent requests: the first one retries itself with the refresh token (the response carries
+   * the new pair), and the 401s that arrive meanwhile wait for it and repeat with the new access.
+   * A refresh token is sent only once, so it can be single-use. When the refresh is rejected as well,
+   * the session is dropped and the request goes again without `Authorization`.
+   *
+   * @param usedAccess the access token the failed request carried
+   * @param send repeats the request with the given `Authorization` (and absorbs its auth headers)
+   * @return the repeated response, or `null` when there is nothing to retry with
    */
-  private async refreshSessionTokens(): Promise<void> {
+  private async retryUnauthorized<R extends { status: number; headers: Headers }>(
+    usedAccess: string | null,
+    send: (authorization: string | null) => Promise<R>,
+  ): Promise<R | null> {
+    if (this.refreshInFlight) {
+      await this.refreshInFlight;
+    }
+    const current = this.tokens.getAccessToken();
+    if (current && current !== usedAccess) {
+      return send(`Bearer ${current}`);
+    }
     const refresh = this.tokens.getRefreshToken();
     if (!refresh) {
-      throw new ApiError(401);
+      // A refresh that ran meanwhile was rejected: go on as a visitor, like the request that ran it.
+      return usedAccess ? send(null) : null;
     }
-    if (!this.refreshInFlight) {
-      this.refreshInFlight = this.performTokenRefresh().finally(() => {
-        this.refreshInFlight = null;
-      });
+
+    let release!: () => void;
+    this.refreshInFlight = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let retryRes: R;
+    try {
+      retryRes = await send(`Bearer ${refresh}`);
+      // No new pair: the refresh was rejected too. Drop the session before releasing the waiters.
+      if (retryRes.status === 401 && !retryRes.headers.has('X-Access-Token')) {
+        this.expireSession(refresh);
+      }
+    } finally {
+      this.refreshInFlight = null;
+      release();
     }
-    await this.refreshInFlight;
+
+    if (retryRes.status !== 401) return retryRes;
+    if (!retryRes.headers.has('X-Access-Token')) {
+      // The server answers a dead token with 401 even on public endpoints: go on as a visitor.
+      return send(null);
+    }
+    // The refresh was accepted but the request itself is a 401 (e.g. a wrong code). If the pair
+    // rotated, repeat it once more with the new access; otherwise that 401 is the answer.
+    const fresh = this.tokens.getAccessToken();
+    return fresh && fresh !== usedAccess ? send(`Bearer ${fresh}`) : retryRes;
   }
 
   /**
-   * Renueva el par de tokens con el refresh antes del request si el access venció.
-   * Evita mandar Bearer expirado (ruido en server) y el roundtrip 401→refresh.
+   * Drops a session whose refresh token the server rejected. Skipped when the store already holds
+   * another refresh token (a login or a rotation happened meanwhile).
    */
-  private async ensureFreshAccessToken(): Promise<void> {
-    const access = this.tokens.getAccessToken();
-    const refresh = this.tokens.getRefreshToken();
-    if (!access || !refresh || !isAccessTokenExpired(access)) {
-      return;
-    }
-    await this.refreshSessionTokens();
-  }
-
-  /** GET {@link AUTH_PROBE_PATH} con Bearer refresh; absorbe X-Access-Token / X-Refresh-Token. */
-  private async performTokenRefresh(): Promise<void> {
-    const refresh = this.tokens.getRefreshToken();
-    if (!refresh) return;
-
-    const url = this.buildUrl(AUTH_PROBE_PATH);
-    const res = await fetch(
-      url,
-      this.buildInit(
-        { method: 'GET', accept: MediaTypes.api, retryOnUnauthorized: false },
-        `Bearer ${refresh}`,
-      ),
-    );
-    this.absorbAuthHeaders(res.headers);
+  private expireSession(rejectedRefresh: string): void {
+    if (this.tokens.getRefreshToken() !== rejectedRefresh) return;
+    this.conditionalGetCache.clear();
+    this.tokens.onSessionExpired?.(rejectedRefresh);
   }
 
   // --- Lectura de headers de auth tras CUALQUIER respuesta -------------------
@@ -401,47 +423,30 @@ export class HypermediaClient {
   }
 
   /**
-   * Arma el request, agrega Authorization, absorbe tokens de la respuesta y, ante 401,
-   * reintenta con el refresh token sobre el mismo request. Si el retry solo rota el par
-   * sin completar la operación, hace un tercer intento con el access absorbido.
+   * Arma el request, agrega Authorization, absorbe tokens de la respuesta y, ante 401, lo repite con
+   * la sesión renovada ({@link retryUnauthorized}).
    */
   private async fetchWithRetry(path: string, opts: RequestOptions, method: HttpMethod): Promise<Response> {
     const url = this.buildUrl(path, opts.query);
     const requestOpts = { ...opts, method };
+    const send = async (authorization: string | null): Promise<Response> => {
+      const res = await fetch(url, this.buildInit(requestOpts, authorization));
+      this.absorbAuthHeaders(res.headers);
+      return res;
+    };
 
     const explicitAuth = opts.authorization ?? null;
-    if (!explicitAuth && !opts.anonymous) {
-      await this.ensureFreshAccessToken();
+    const usesSession = !explicitAuth && !opts.anonymous;
+    if (usesSession && this.refreshInFlight) {
+      // The stored access is being replaced: wait instead of sending it and collecting a 401.
+      await this.refreshInFlight;
     }
+    const access = usesSession ? this.tokens.getAccessToken() : null;
+    const res = await send(explicitAuth ?? (access ? `Bearer ${access}` : null));
 
-    const access = opts.anonymous ? null : this.tokens.getAccessToken();
-    const firstAuth = explicitAuth ?? (access ? `Bearer ${access}` : null);
-
-    const res = await fetch(url, this.buildInit(requestOpts, firstAuth));
-    this.absorbAuthHeaders(res.headers);
-
-    // Reintento 401 -> refresh (solo si no fue un intento explícito/anónimo).
-    const canRetry =
-      res.status === 401 &&
-      opts.retryOnUnauthorized !== false &&
-      !explicitAuth &&
-      !opts.anonymous;
-
-    if (canRetry) {
-      const refresh = this.tokens.getRefreshToken();
-      if (refresh) {
-        const retryRes = await fetch(url, this.buildInit(requestOpts, `Bearer ${refresh}`));
-        this.absorbAuthHeaders(retryRes.headers);
-        if (retryRes.status === 401) {
-          const freshAccess = this.tokens.getAccessToken();
-          if (freshAccess && freshAccess !== access) {
-            return fetch(url, this.buildInit(requestOpts, `Bearer ${freshAccess}`));
-          }
-        }
-        return retryRes;
-      }
+    if (res.status === 401 && usesSession && opts.retryOnUnauthorized !== false) {
+      return (await this.retryUnauthorized(access, send)) ?? res;
     }
-
     return res;
   }
 
@@ -527,18 +532,21 @@ export class HypermediaClient {
   /**
    * POST with upload progress, for chat attachments: fetch reports no upload progress, so this one
    * request goes through XMLHttpRequest. Same Authorization, Accept-Language, token absorption,
-   * single 401 → refresh retry and conditional-GET invalidation as {@link request}.
+   * shared 401 → refresh retry and conditional-GET invalidation as {@link request}.
    */
   async postWithProgress<T = unknown>(
     path: string,
     body: Uint8Array,
     opts: UploadOptions,
   ): Promise<ApiResponse<T>> {
-    await this.ensureFreshAccessToken();
-    let res = await this.sendXhr(path, body, opts, this.tokens.getAccessToken());
-    if (res.status === 401 && this.tokens.getRefreshToken()) {
-      await this.refreshSessionTokens();
-      res = await this.sendXhr(path, body, opts, this.tokens.getAccessToken());
+    if (this.refreshInFlight) {
+      await this.refreshInFlight;
+    }
+    const access = this.tokens.getAccessToken();
+    const send = (authorization: string | null) => this.sendXhr(path, body, opts, authorization);
+    let res = await send(access ? `Bearer ${access}` : null);
+    if (res.status === 401) {
+      res = (await this.retryUnauthorized(access, send)) ?? res;
     }
     if (res.status < 200 || res.status >= 300) {
       throw new ApiError(res.status, (res.data as ErrorDto) ?? undefined);
@@ -557,7 +565,7 @@ export class HypermediaClient {
     path: string,
     body: Uint8Array,
     opts: UploadOptions,
-    access: string | null,
+    authorization: string | null,
   ): Promise<{ status: number; data: unknown; headers: Headers }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -567,7 +575,7 @@ export class HypermediaClient {
       xhr.setRequestHeader('Content-Type', opts.contentType);
       const acceptLanguage = acceptLanguageProvider();
       if (acceptLanguage) xhr.setRequestHeader('Accept-Language', acceptLanguage);
-      if (access) xhr.setRequestHeader('Authorization', `Bearer ${access}`);
+      if (authorization) xhr.setRequestHeader('Authorization', authorization);
 
       xhr.upload.onprogress = (ev) => {
         if (opts.onProgress && ev.lengthComputable) {

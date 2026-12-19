@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.exception.mapper;
 import java.util.Locale;
 
 import javax.ws.rs.WebApplicationException;
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.ext.ExceptionMapper;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
+import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
@@ -81,6 +83,9 @@ public final class WebApplicationExceptionMapper implements ExceptionMapper<WebA
                 .type(ErrorDto.mediaType())
                 .entity(ErrorDto.of(status.getStatusCode(), code, message));
         copyChallengeHeaders(original.getHeaders(), builder);
+        if (status == Response.Status.UNAUTHORIZED && !original.getHeaders().containsKey(HttpHeaders.WWW_AUTHENTICATE)) {
+            builder.header(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
+        }
         return builder.build();
     }
 

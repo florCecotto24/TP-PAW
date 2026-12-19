@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -47,6 +48,7 @@ import ar.edu.itba.paw.webapp.security.jwt.JwtTokenService;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.UserPatchSupport;
 import ar.edu.itba.paw.webapp.support.UserRepresentationSupport;
+import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * The password reset end to end through the real authentication stack: {@link JwtAuthenticationFilter},
@@ -95,7 +97,8 @@ class PasswordResetOtpFlowTest {
         final JwtTokenService tokenService =
                 new JwtTokenService(new AppSecurityJwtProperties(SECRET, "ryden", 15, 30), environment);
         filter = new JwtAuthenticationFilter(
-                new WebAuthConfig().authenticationManager(provider), tokenService, userService);
+                new WebAuthConfig().authenticationManager(provider), tokenService, userService,
+                new LocaleMessages(new StaticMessageSource()));
         userPatchSupport = new UserPatchSupport(
                 userService, passwordResetService, null, null, null,
                 new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));

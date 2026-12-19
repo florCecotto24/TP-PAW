@@ -63,22 +63,21 @@ public final class UserRepresentationSupport {
     }
 
     /**
-     * Deep-link target for the blocked-account banner: when exactly one reservation has an overdue
-     * refund proof, its id (so the CTA can go straight to the upload button); {@code null} for zero
-     * (race with auto-unblock) or many, where the caller should fall back to a listing link instead.
+     * What the blocked-account banner names: the most overdue reservation ({@code overdueIds} come ordered
+     * by refund deadline) and how many there are. Nothing for an admin block, which uploading receipts does
+     * not clear, nor when the list is empty (race with the auto-unblock).
      */
-    private String resolveBlockedOverdueReservationUri(
+    private static UserPrivateDto.Builder withOverdueRefundProofs(
+            final UserPrivateDto.Builder builder,
             final User user,
             final List<Long> overdueIds,
             final javax.ws.rs.core.UriInfo uriInfo) {
-        // Only a refund-overdue block clears by uploading the receipt; an admin block gets no upload CTA.
-        if (user.getBlockReason().filter(UserBlockReason.REFUND_OVERDUE::equals).isEmpty()) {
-            return null;
+        if (user.getBlockReason().filter(UserBlockReason.REFUND_OVERDUE::equals).isEmpty()
+                || overdueIds == null || overdueIds.isEmpty()) {
+            return builder;
         }
-        if (overdueIds == null || overdueIds.size() != 1) {
-            return null;
-        }
-        return RestUriUtils.reservationUri(uriInfo, overdueIds.get(0)).toString();
+        return builder.overdueRefundProofs(
+                RestUriUtils.reservationUri(uriInfo, overdueIds.get(0)).toString(), overdueIds.size());
     }
 
     private List<Long> loadOverdueIdsForUser(final User user) {
@@ -124,10 +123,9 @@ public final class UserRepresentationSupport {
             if (!userResourceAccess.isSelfOrAdmin(user.getId(), viewer)) {
                 throw new AccessDeniedException("You do not have permission to perform this action.");
             }
-            return Response.ok(UserPrivateDto.builder(user, uriInfo)
-                            .ratings(ratingAsOwner, ratingAsRider)
-                            .blockedOverdueReservationUri(resolveBlockedOverdueReservationUri(
-                                    user, loadOverdueIdsForUser(user), uriInfo))
+            return Response.ok(withOverdueRefundProofs(
+                                    UserPrivateDto.builder(user, uriInfo).ratings(ratingAsOwner, ratingAsRider),
+                                    user, loadOverdueIdsForUser(user), uriInfo)
                             .build())
                     .type(VndMediaType.USER_PRIVATE_V1_JSON)
                     .build();
@@ -150,10 +148,9 @@ public final class UserRepresentationSupport {
             final User user, final javax.ws.rs.core.UriInfo uriInfo) {
         final BigDecimal ratingAsOwner = reviewService.getAverageRatingForCounterparty(user.getId(), true);
         final BigDecimal ratingAsRider = reviewService.getAverageRatingForCounterparty(user.getId(), false);
-        return UserPrivateDto.builder(user, uriInfo)
-                .ratings(ratingAsOwner, ratingAsRider)
-                .blockedOverdueReservationUri(resolveBlockedOverdueReservationUri(
-                        user, loadOverdueIdsForUser(user), uriInfo))
+        return withOverdueRefundProofs(
+                        UserPrivateDto.builder(user, uriInfo).ratings(ratingAsOwner, ratingAsRider),
+                        user, loadOverdueIdsForUser(user), uriInfo)
                 .build();
     }
 
@@ -170,14 +167,13 @@ public final class UserRepresentationSupport {
         final Map<Long, List<Long>> overdueIdsByOwner =
                 reservationService.findOverdueRefundProofReservationIdsByOwnerIds(userIds);
         return users.stream()
-                .map(user -> UserPrivateDto.builder(user, uriInfo)
-                        .ratings(
-                                ratingAsOwnerByUser.get(user.getId()),
-                                ratingAsRiderByUser.get(user.getId()))
-                        .blockedOverdueReservationUri(resolveBlockedOverdueReservationUri(
+                .map(user -> withOverdueRefundProofs(
+                                UserPrivateDto.builder(user, uriInfo).ratings(
+                                        ratingAsOwnerByUser.get(user.getId()),
+                                        ratingAsRiderByUser.get(user.getId())),
                                 user,
                                 overdueIdsByOwner.getOrDefault(user.getId(), List.of()),
-                                uriInfo))
+                                uriInfo)
                         .build())
                 .collect(Collectors.toList());
     }

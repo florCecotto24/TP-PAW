@@ -98,6 +98,29 @@ function hydrateLocaleFromUser(user: UserDto | null): void {
 /** Invalidates in-flight {@link fetchCurrentUser} calls (login/logout must win over boot rehydration). */
 let userFetchSeq = 0;
 
+/**
+ * The server rejected the refresh token: drop the credentials and go on as a visitor. Unlike
+ * {@link SessionState.logout} it only removes the queries no screen is showing: clearing the mounted
+ * ones would cancel the requests being repeated without the token right now. {@link SessionState.login}
+ * clears the rest before the next session starts.
+ */
+function expireSession(rejectedRefresh: string): void {
+  userFetchSeq++;
+  queryClient.removeQueries({ type: 'inactive' });
+  useSessionStore.setState({
+    accessToken: null,
+    refreshToken: null,
+    currentUserUri: null,
+    currentUser: null,
+    status: 'anonymous',
+    error: null,
+  });
+  // Another tab may already have stored a newer session (e.g. after a password change there).
+  if (readStorage()?.refreshToken === rejectedRefresh) {
+    writeStorage({ accessToken: null, refreshToken: null, currentUserUri: null });
+  }
+}
+
 function fetchCurrentUser(
   uri: string,
   get: () => SessionState,
@@ -161,6 +184,10 @@ export const useSessionStore = create<SessionState>((set, get) => {
 
   login: async (email, password) => {
     userFetchSeq++;
+    if (!get().currentUserUri) {
+      // No live session to re-authenticate: drop what a previous (expired) session left cached.
+      queryClient.clear();
+    }
     set({ status: 'authenticating', error: null });
     try {
       // 1) Basic -> tokens en headers + Link rel="authenticated-user".
@@ -225,6 +252,7 @@ const tokenAccessors: TokenAccessors = {
   getAccessToken: () => useSessionStore.getState().accessToken,
   getRefreshToken: () => useSessionStore.getState().refreshToken,
   onTokens: (access, refresh) => useSessionStore.getState().applyTokens(access, refresh),
+  onSessionExpired: expireSession,
   onAuthenticatedUser: (userUri) => {
     const canonicalUserUri = canonicalApiUserPath(userUri);
     useSessionStore.setState({ currentUserUri: canonicalUserUri });
