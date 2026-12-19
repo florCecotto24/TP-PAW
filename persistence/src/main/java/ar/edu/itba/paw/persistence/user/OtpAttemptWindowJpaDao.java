@@ -2,7 +2,6 @@ package ar.edu.itba.paw.persistence.user;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
@@ -21,17 +20,13 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
     private EntityManager em;
 
     @Override
-    @Transactional(readOnly = true)
-    public Optional<OtpAttemptWindow> findByEmailKey(final String emailKey) {
-        return Optional.ofNullable(em.find(OtpAttemptWindow.class, emailKey));
-    }
-
-    @Override
     public void deleteByEmailKey(final String emailKey) {
-        final OtpAttemptWindow existing = em.find(OtpAttemptWindow.class, emailKey);
-        if (existing != null) {
-            em.remove(existing);
-        }
+        // Not find + refresh: refreshing a row that a concurrent clear deleted marks the transaction rollback-only.
+        em.createQuery("SELECT w FROM OtpAttemptWindow w WHERE w.emailKey = :emailKey", OtpAttemptWindow.class)
+                .setParameter("emailKey", emailKey)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList()
+                .forEach(em::remove);
     }
 
     @Override

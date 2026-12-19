@@ -26,12 +26,17 @@ public interface PasswordResetService {
      */
     void requestPasswordReset(long userId, Locale locale);
 
-    /** Completes password recovery after the user provides the code and a new password pair. */
+    /**
+     * Completes password recovery after the user provides the code and a new password pair. It checks the code
+     * again but counts no attempt: {@link #matchesResetCode} already counted the one of this request.
+     */
     void completePasswordReset(String email, String code, String newPassword, String newPasswordConfirm);
 
     /**
      * Checks whether {@code code} is a valid, non-expired password-reset OTP for {@code email}
-     * (does not consume the code).
+     * (does not consume the code). Counts an attempt before checking; a match clears the count.
+     *
+     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException when the attempts ran out
      */
     boolean matchesResetCode(String email, String code);
 

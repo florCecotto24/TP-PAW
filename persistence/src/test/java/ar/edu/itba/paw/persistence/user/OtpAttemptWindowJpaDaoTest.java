@@ -4,6 +4,8 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -121,6 +123,35 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
                 jdbcTemplate, "otp_attempt_windows", "email_key = '" + OTHER_KEY + "' AND failures = 4"));
     }
 
+    @Test
+    void testDeleteByEmailKeyDeletesOnlyThatWindow() {
+        // 1.Arrange
+        insertWindow(KEY, 3, NOW);
+        insertWindow(OTHER_KEY, 4, NOW);
+
+        // 2.Act
+        dao.deleteByEmailKey(KEY);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(OTHER_KEY),
+                jdbcTemplate.queryForList("SELECT email_key FROM otp_attempt_windows", String.class));
+    }
+
+    @Test
+    void testDeleteByEmailKeyDoesNothingWhenTheLoadedWindowIsAlreadyGone() {
+        // 1.Arrange
+        insertWindow(KEY, 1, NOW);
+        em.find(OtpAttemptWindow.class, KEY);
+        jdbcTemplate.update("DELETE FROM otp_attempt_windows WHERE email_key = ?", KEY);
+
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> {
+            dao.deleteByEmailKey(KEY);
+            em.flush();
+        });
+    }
+
     private void insertWindow(final String key, final int failures, final Instant windowStart) {
         jdbcTemplate.update(
                 "INSERT INTO otp_attempt_windows (email_key, failures, window_start) VALUES (?, ?, ?)",
@@ -128,13 +159,9 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     private void assertStoredWindow(final int failures, final Instant windowStart) {
-        Assertions.assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
-        jdbcTemplate.query(
-                "SELECT failures, window_start FROM otp_attempt_windows WHERE email_key = ?",
-                rs -> {
-                    Assertions.assertEquals(failures, rs.getInt("failures"));
-                    Assertions.assertEquals(windowStart, rs.getTimestamp("window_start").toInstant());
-                },
-                KEY);
+        final Map<String, Object> stored = jdbcTemplate.queryForMap(
+                "SELECT failures, window_start FROM otp_attempt_windows WHERE email_key = ?", KEY);
+        Assertions.assertEquals(failures, stored.get("failures"));
+        Assertions.assertEquals(Timestamp.from(windowStart), stored.get("window_start"));
     }
 }

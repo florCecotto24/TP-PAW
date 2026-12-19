@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
@@ -35,6 +37,7 @@ import ar.edu.itba.paw.services.support.RecordingEmailService;
 class PasswordResetServiceImplTest {
 
     private static final long USER_ID = 7L;
+    private static final int MAX_ATTEMPTS = 8;
     private static final String EMAIL = "user@example.com";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
     private static final String OTHER_SALT = "fedcba9876543210fedcba9876543210";
@@ -65,11 +68,15 @@ class PasswordResetServiceImplTest {
         emailService = RecordingEmailService.create();
         validationPolicy = UserValidationPolicy.fromValidatedConfiguration(
                 8, 72, 200, 50, 30, 500, "^[0-9+]+$");
-        service = new PasswordResetServiceImpl(
-                dao, emailService, passwordEncoder, validationPolicy,
+        service = serviceOver(dao);
+    }
+
+    private PasswordResetServiceImpl serviceOver(final InMemoryPasswordResetCodeDao codes) {
+        return new PasswordResetServiceImpl(
+                codes, emailService, passwordEncoder, validationPolicy,
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5), userService,
                 userLocaleService,
-                OtpAttemptLimiter.forTests(8, Duration.ofMinutes(15)),
+                OtpAttemptLimiter.forTests(MAX_ATTEMPTS, Duration.ofMinutes(15)),
                 otpCodeDigest);
     }
 
@@ -440,5 +447,75 @@ class PasswordResetServiceImplTest {
 
         // 3.Assert
         Assertions.assertFalse(result);
+    }
+
+    @Test
+    void testMatchesResetCodeRejectsTheRightCodeAfterTheLastAttempt() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            Assertions.assertFalse(service.matchesResetCode(EMAIL, "000000"));
+        }
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> service.matchesResetCode(EMAIL, "123456"));
+    }
+
+    @Test
+    void testMatchesResetCodeClearsTheAttemptsOnAMatch() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+        for (int i = 1; i < MAX_ATTEMPTS; i++) {
+            Assertions.assertFalse(service.matchesResetCode(EMAIL, "000000"));
+        }
+
+        // 2.Act
+        final boolean eighth = service.matchesResetCode(EMAIL, "123456");
+
+        // 3.Assert
+        Assertions.assertTrue(eighth);
+        Assertions.assertTrue(service.matchesResetCode(EMAIL, "123456"));
+    }
+
+    @Test
+    void testMatchesResetCodeChecksOnlyTheAllowedAttemptsWhenTheyOverlap() {
+        // 1.Arrange — every check of the code starts the next attempt before it ends.
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        final AtomicInteger sent = new AtomicInteger();
+        final AtomicInteger checked = new AtomicInteger();
+        service = serviceOver(new InMemoryPasswordResetCodeDao() {
+            @Override
+            public Optional<PasswordResetCode> findActiveCode(final long userId, final Instant now) {
+                checked.incrementAndGet();
+                sendWrongCode(sent);
+                return super.findActiveCode(userId, now);
+            }
+        });
+
+        // 2.Act
+        while (sent.get() < 40) {
+            sendWrongCode(sent);
+        }
+
+        // 3.Assert
+        Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+    }
+
+    private void sendWrongCode(final AtomicInteger sent) {
+        if (sent.getAndIncrement() >= 40) {
+            return;
+        }
+        try {
+            service.matchesResetCode(EMAIL, "000000");
+        } catch (final OtpAttemptsExceededException expectedPastTheLimit) {
+            Assertions.assertTrue(sent.get() > MAX_ATTEMPTS);
+        }
     }
 }

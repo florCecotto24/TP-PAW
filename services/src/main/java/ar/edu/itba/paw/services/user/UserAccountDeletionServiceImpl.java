@@ -77,8 +77,7 @@ public class UserAccountDeletionServiceImpl implements UserAccountDeletionServic
         passwordResetService.discardCodesOf(userId);
         emailVerificationService.discardCodesOf(userId);
         userService.markDeleted(userId);
-        // The attempt windows are keyed by the email, a personal datum. They are cleared in their own
-        // transaction, so they stay cleared even if this one fails afterwards; that does no harm.
+        // The attempt windows are keyed by the email, a personal datum.
         otpAttemptLimiter.clear(originalEmail);
         otpAttemptLimiter.clear(OtpAttemptLimiter.issuanceKey(originalEmail));
         LOGGER.atInfo().addArgument(userId).log("Deleted and anonymized the account of user id={}");

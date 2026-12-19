@@ -1,0 +1,294 @@
+package ar.edu.itba.paw.webapp.integration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+
+import javax.persistence.EntityManager;
+import javax.persistence.EntityManagerFactory;
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+
+import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
+import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
+import ar.edu.itba.paw.services.user.OtpAttemptLimiter;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/**
+ * The paths of the OTP attempt limit through the real filters of {@code web.xml}, over a data source that
+ * refuses a second connection while the first one is taken.
+ */
+@SpringJUnitWebConfig({WebContextSmokeConfig.class, OtpAttemptHttpTest.OneConnectionConfig.class})
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
+})
+class OtpAttemptHttpTest {
+
+    private static final String EMAIL = "user@example.com";
+    private static final String ISSUANCE_KEY = "issue:" + EMAIL;
+    private static final String PASSWORD = "secret-pass-12";
+    private static final String NEW_PASSWORD = "brand-new-pass-34";
+    private static final String CODE = "123456";
+    private static final String WRONG_CODE = "000000";
+    private static final String SALT = "0123456789abcdef0123456789abcdef";
+
+    static class OneConnectionConfig {
+
+        @Bean
+        static BeanPostProcessor oneConnectionAtATime() {
+            return new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(final Object bean, final String beanName) {
+                    return bean instanceof DataSource dataSource ? new OneConnectionDataSource(dataSource) : bean;
+                }
+            };
+        }
+    }
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private OtpCodeDigest otpCodeDigest;
+    @Autowired
+    private OtpAttemptLimiter otpAttemptLimiter;
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(
+                jdbcTemplate, "email_verification_codes", "password_reset_codes", "otp_attempt_windows", "users");
+    }
+
+    @Test
+    void testAWrongVerificationCodeIsCountedThoughTheCheckRollsBack() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(WRONG_CODE);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals(1, attempts(EMAIL));
+    }
+
+    @Test
+    void testAWrongResetCodeIsCounted() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(WRONG_CODE);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals(1, attempts(EMAIL));
+    }
+
+    @Test
+    void testTheEighthAttemptWithTheRightCodeVerifiesTheEmailAndClearsTheWindow() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertCode("email_verification_codes");
+        insertWindow(EMAIL, 7);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(CODE);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "users", "email_validated = TRUE"));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testTheNinthAttemptIsRejectedWithTheRightCode() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertCode("email_verification_codes");
+        insertWindow(EMAIL, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(CODE);
+
+        // 3.Assert
+        assertEquals(429, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "email_verification_codes"));
+    }
+
+    @Test
+    void testTheRightResetCodeChangesThePasswordAndClearsTheWindow() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        insertWindow(EMAIL, 7);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser(
+                "{\"password\": \"" + NEW_PASSWORD + "\", \"passwordConfirm\": \"" + NEW_PASSWORD + "\"}",
+                ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(passwordEncoder.matches(NEW_PASSWORD, jdbcTemplate.queryForObject(
+                "SELECT password_hash FROM users WHERE email = ?", String.class, EMAIL)));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testARequestedVerificationCodeIsCountedAgainstTheIssuanceQuota() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser("{\"emailVerified\": false}", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "email_verification_codes"));
+        assertEquals(1, attempts(ISSUANCE_KEY));
+    }
+
+    @Test
+    void testAVerificationCodeRequestOverTheQuotaIssuesNothing() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertWindow(ISSUANCE_KEY, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser("{\"emailVerified\": false}", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "email_verification_codes"));
+    }
+
+    @Test
+    void testDeletingTheAccountClearsItsWindows() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(EMAIL, 3);
+        insertWindow(ISSUANCE_KEY, 3);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.delete("/users/" + userId(), null, ApiHttpClient.basic(EMAIL, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testAnAttemptWhoseWindowWasJustClearedIsCountedOnTheSameEntityManager() {
+        // 1.Arrange — the request loaded a window that is no longer stored
+        insertWindow(EMAIL, 3);
+        final EntityManager requestEntityManager = entityManagerFactory.createEntityManager();
+        TransactionSynchronizationManager.bindResource(
+                entityManagerFactory, new EntityManagerHolder(requestEntityManager));
+        try {
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                requestEntityManager.find(OtpAttemptWindow.class, EMAIL);
+                requestEntityManager.createNativeQuery("DELETE FROM otp_attempt_windows").executeUpdate();
+            });
+
+            // 2.Act
+            otpAttemptLimiter.registerAttempt(EMAIL);
+        } finally {
+            TransactionSynchronizationManager.unbindResource(entityManagerFactory);
+            requestEntityManager.close();
+        }
+
+        // 3.Assert
+        assertEquals(1, attempts(EMAIL));
+    }
+
+    private MockHttpServletResponse signIn(final String secret) throws Exception {
+        return api.get("/config", VndMediaType.CLIENT_CONFIG_V1_JSON, ApiHttpClient.basic(EMAIL, secret));
+    }
+
+    private MockHttpServletResponse patchUser(final String body, final String authorization) throws Exception {
+        return api.patch("/users/" + userId(), VndMediaType.USER_V1_JSON, body,
+                VndMediaType.USER_PRIVATE_V1_JSON + ", " + VndMediaType.USER_V1_JSON, authorization);
+    }
+
+    private long userId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, EMAIL);
+    }
+
+    private int attempts(final String key) {
+        return jdbcTemplate.queryForObject(
+                "SELECT failures FROM otp_attempt_windows WHERE email_key = ?", Integer.class, key);
+    }
+
+    private void insertAccount(final boolean verified) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Account', ?, ?, DATE '2024-01-01', 'USER')",
+                EMAIL, passwordEncoder.encode(PASSWORD), verified);
+    }
+
+    private void insertCode(final String table) {
+        final Instant now = Instant.now();
+        jdbcTemplate.update(
+                "INSERT INTO " + table + " (user_id, salt, code, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
+                userId(), SALT, otpCodeDigest.digest(SALT, CODE),
+                Timestamp.from(now.plus(Duration.ofMinutes(5))), Timestamp.from(now));
+    }
+
+    private void insertWindow(final String key, final int failures) {
+        jdbcTemplate.update(
+                "INSERT INTO otp_attempt_windows (email_key, failures, window_start) VALUES (?, ?, ?)",
+                key, failures, Timestamp.from(Instant.now()));
+    }
+}

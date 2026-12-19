@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -25,79 +24,88 @@ class OtpAttemptLimiterTest {
     private static final String EMAIL = "user@example.com";
 
     @Test
-    void testAllowsUntilMaxFailuresThenLocks() {
+    void testRegisterAttemptRejectsTheOnePastTheMaximum() {
         // 1.Arrange
         final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(3, Duration.ofMinutes(15));
-        final String email = "user@example.com";
+        limiter.registerAttempt(EMAIL);
+        limiter.registerAttempt(EMAIL);
 
-        // 2.Act
-        limiter.recordFailure(email);
-        limiter.recordFailure(email);
-        limiter.assertAllowed(email);
-        limiter.recordFailure(email);
-
-        // 3.Assert
-        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.assertAllowed(email));
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
     }
 
     @Test
     void testClearResetsWindow() {
         // 1.Arrange
         final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(2, Duration.ofMinutes(15));
-        final String email = "user@example.com";
-        limiter.recordFailure(email);
-        limiter.recordFailure(email);
+        limiter.registerAttempt(EMAIL);
+        limiter.registerAttempt(EMAIL);
 
         // 2.Act
-        limiter.clear(email);
+        limiter.clear(EMAIL);
 
         // 3.Assert
-        Assertions.assertDoesNotThrow(() -> limiter.assertAllowed(email));
+        Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
     }
 
     @Test
-    void testRecordFailureStoresTheFailureUnderTheNormalizedEmail() {
+    void testRegisterAttemptStoresTheAttemptUnderTheNormalizedEmail() {
         // 1.Arrange
         final StoredWindowDao dao = new StoredWindowDao(List.of());
         final OtpAttemptLimiter limiter = persistentLimiter(dao);
 
         // 2.Act
-        limiter.recordFailure("  User@Example.com ");
+        limiter.registerAttempt("  User@Example.com ");
 
         // 3.Assert
         Assertions.assertEquals(1, dao.window.getFailures());
         Assertions.assertEquals(EMAIL, dao.window.getEmailKey());
     }
 
+    @Test
+    void testRegisterAttemptRejectsTheNinthOnTheStoredWindow() {
+        // 1.Arrange
+        final OtpAttemptLimiter limiter = persistentLimiter(new StoredWindowDao(List.of()));
+        for (int i = 0; i < 8; i++) {
+            limiter.registerAttempt(EMAIL);
+        }
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
+    }
+
     @ParameterizedTest
     @MethodSource("concurrentChanges")
-    void testRecordFailureCountsTheFailureWhenTheWindowChangedConcurrently(final DataAccessException conflict) {
+    void testRegisterAttemptCountsOnceWhenTheWindowChangedConcurrently(final List<DataAccessException> conflicts) {
         // 1.Arrange
-        final StoredWindowDao dao = new StoredWindowDao(List.of(conflict));
+        final StoredWindowDao dao = new StoredWindowDao(conflicts);
         final OtpAttemptLimiter limiter = persistentLimiter(dao);
 
         // 2.Act
-        limiter.recordFailure(EMAIL);
+        limiter.registerAttempt(EMAIL);
 
         // 3.Assert
         Assertions.assertEquals(1, dao.window.getFailures());
     }
 
     @Test
-    void testRecordFailureThrowsWhenTheRetryConflictsToo() {
+    void testRegisterAttemptThrowsWhenTheThirdTryConflictsToo() {
         // 1.Arrange
         final OtpAttemptLimiter limiter = persistentLimiter(new StoredWindowDao(List.of(
-                new DataIntegrityViolationException("first try"),
-                new DataIntegrityViolationException("second try"))));
+                new DataRetrievalFailureException("first try"),
+                new DataIntegrityViolationException("second try"),
+                new DataIntegrityViolationException("third try"))));
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(DataIntegrityViolationException.class, () -> limiter.recordFailure(EMAIL));
+        Assertions.assertThrows(DataIntegrityViolationException.class, () -> limiter.registerAttempt(EMAIL));
     }
 
-    private static List<DataAccessException> concurrentChanges() {
-        return List.of(
-                new DataIntegrityViolationException("another first failure won the insert"),
-                new DataRetrievalFailureException("the window was cleared"));
+    private static List<List<DataAccessException>> concurrentChanges() {
+        final DataAccessException insertedByAnother =
+                new DataIntegrityViolationException("another first attempt won the insert");
+        final DataAccessException cleared = new DataRetrievalFailureException("the window was cleared");
+        return List.of(List.of(insertedByAnother), List.of(cleared), List.of(cleared, insertedByAnother));
     }
 
     private static OtpAttemptLimiter persistentLimiter(final OtpAttemptWindowDao dao) {
@@ -112,11 +120,6 @@ class OtpAttemptLimiterTest {
 
         private StoredWindowDao(final List<DataAccessException> conflicts) {
             this.conflicts = new ArrayDeque<>(conflicts);
-        }
-
-        @Override
-        public Optional<OtpAttemptWindow> findByEmailKey(final String emailKey) {
-            return Optional.ofNullable(window);
         }
 
         @Override

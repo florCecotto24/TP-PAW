@@ -22,11 +22,12 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.testcontainers.DockerClientFactory;
 
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.services.user.OtpAttemptLimiter;
 import ar.edu.itba.paw.services.user.OtpFailureRecorder;
 
 /**
- * Not {@code @Transactional}: each thread commits its own failure. Named {@code *IT} so Surefire skips it.
+ * Not {@code @Transactional}: each thread commits its own attempt. Named {@code *IT} so Surefire skips it.
  * Run it with:
  * <pre>mvn test -pl webapp -am -Dtest=OtpAttemptLimiterPostgresIT -Dsurefire.failIfNoSpecifiedTests=false</pre>
  */
@@ -36,8 +37,8 @@ import ar.edu.itba.paw.services.user.OtpFailureRecorder;
 class OtpAttemptLimiterPostgresIT {
 
     private static final String EMAIL = "otp-race@test.com";
-    private static final int THREADS = 8;
-    private static final int FAILURES_PER_THREAD = 5;
+    private static final int ATTEMPTS = 40;
+    private static final int MAX_ATTEMPTS = 8;
 
     @Configuration
     @Import({PostgresCarSearchTestConfig.class, OtpFailureRecorder.class, OtpAttemptLimiter.class})
@@ -60,34 +61,40 @@ class OtpAttemptLimiterPostgresIT {
     }
 
     @Test
-    void testConcurrentFailuresFromTheFirstOneAreAllCounted() throws Exception {
+    void testSimultaneousAttemptsAreAllCountedAndOnlyTheAllowedOnesPass() throws Exception {
         // 1.Arrange
-        final CyclicBarrier start = new CyclicBarrier(THREADS);
-        final Callable<Void> failures = () -> {
+        final CyclicBarrier start = new CyclicBarrier(ATTEMPTS);
+        final Callable<Boolean> attempt = () -> {
             start.await();
-            for (int i = 0; i < FAILURES_PER_THREAD; i++) {
-                limiter.recordFailure(EMAIL);
+            try {
+                limiter.registerAttempt(EMAIL);
+                return true;
+            } catch (final OtpAttemptsExceededException ex) {
+                return false;
             }
-            return null;
         };
 
         // 2.Act
-        runInParallel(failures);
+        final long passed = runInParallel(attempt).stream().filter(Boolean::booleanValue).count();
 
         // 3.Assert
-        Assertions.assertEquals(THREADS * FAILURES_PER_THREAD, storedFailures());
+        Assertions.assertEquals(MAX_ATTEMPTS, passed);
+        Assertions.assertEquals(ATTEMPTS, storedFailures());
     }
 
-    private static void runInParallel(final Callable<Void> task) throws InterruptedException, ExecutionException {
-        final ExecutorService pool = Executors.newFixedThreadPool(THREADS);
+    private static List<Boolean> runInParallel(final Callable<Boolean> task)
+            throws InterruptedException, ExecutionException {
+        final ExecutorService pool = Executors.newFixedThreadPool(ATTEMPTS);
         try {
-            final List<Future<Void>> results = new ArrayList<>();
-            for (int i = 0; i < THREADS; i++) {
+            final List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < ATTEMPTS; i++) {
                 results.add(pool.submit(task));
             }
-            for (final Future<Void> result : results) {
-                result.get();
+            final List<Boolean> outcomes = new ArrayList<>();
+            for (final Future<Boolean> result : results) {
+                outcomes.add(result.get());
             }
+            return outcomes;
         } finally {
             pool.shutdownNow();
         }

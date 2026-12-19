@@ -5,8 +5,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +19,8 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.RydenException;
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
@@ -33,6 +37,7 @@ import ar.edu.itba.paw.services.support.RecordingEmailService;
 class EmailVerificationServiceImplTest {
 
     private static final long USER_ID = 11L;
+    private static final int MAX_ATTEMPTS = 8;
     private static final String EMAIL = "user@example.com";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
     private static final String OTHER_SALT = "fedcba9876543210fedcba9876543210";
@@ -57,11 +62,17 @@ class EmailVerificationServiceImplTest {
     void setUp() {
         dao = new InMemoryEmailVerificationCodeDao();
         emailService = RecordingEmailService.create();
-        service = new EmailVerificationServiceImpl(
-                dao, emailService, userService, userLocaleService,
+        service = serviceOver(dao);
+    }
+
+    private EmailVerificationServiceImpl serviceOver(final InMemoryEmailVerificationCodeDao codes) {
+        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(MAX_ATTEMPTS, Duration.ofMinutes(15));
+        return new EmailVerificationServiceImpl(
+                codes, emailService, userService, userLocaleService,
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5),
-                OtpAttemptLimiter.forTests(8, Duration.ofMinutes(15)),
-                otpCodeDigest);
+                limiter,
+                otpCodeDigest,
+                new EmailVerificationCodeConsumer(codes, userService, limiter, otpCodeDigest));
     }
 
     @Test
@@ -328,6 +339,59 @@ class EmailVerificationServiceImplTest {
         Assertions.assertEquals(MessageKeys.USER_ACCOUNT_NOT_FOUND, ex.getMessageCode());
         Assertions.assertEquals(Optional.of(digest), dao.storedCodeFor(USER_ID),
                 "the account must be checked under the lock, before the code is consumed");
+    }
+
+    @Test
+    void testVerifyEmailAndConsumeCodeRejectsTheRightCodeAfterTheLastAttempt() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        final String digest = otpCodeDigest.digest(SALT, "123456");
+        dao.seedCode(USER_ID, SALT, digest, Instant.now().plus(Duration.ofMinutes(5)));
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            Assertions.assertThrows(VerificationCodeInvalidException.class,
+                    () -> service.verifyEmailAndConsumeCode(EMAIL, "000000"));
+        }
+
+        // 2.Act
+        Assertions.assertThrows(OtpAttemptsExceededException.class,
+                () -> service.verifyEmailAndConsumeCode(EMAIL, "123456"));
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(digest), dao.storedCodeFor(USER_ID));
+    }
+
+    @Test
+    void testVerifyEmailAndConsumeCodeChecksOnlyTheAllowedAttemptsWhenTheyOverlap() {
+        // 1.Arrange — every check of the code starts the next attempt before it ends.
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        final AtomicInteger sent = new AtomicInteger();
+        final AtomicInteger checked = new AtomicInteger();
+        service = serviceOver(new InMemoryEmailVerificationCodeDao() {
+            @Override
+            public List<EmailVerificationCode> findActiveCodes(final long userId, final Instant now) {
+                checked.incrementAndGet();
+                sendWrongCode(sent);
+                return super.findActiveCodes(userId, now);
+            }
+        });
+
+        // 2.Act
+        while (sent.get() < 40) {
+            sendWrongCode(sent);
+        }
+
+        // 3.Assert
+        Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+    }
+
+    private void sendWrongCode(final AtomicInteger sent) {
+        if (sent.getAndIncrement() < 40) {
+            Assertions.assertThrows(RydenException.class, () -> service.verifyEmailAndConsumeCode(EMAIL, "000000"));
+        }
     }
 
     @Test

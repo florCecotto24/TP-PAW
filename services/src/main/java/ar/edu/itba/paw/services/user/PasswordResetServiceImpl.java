@@ -127,23 +127,24 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         return String.format("%0" + length + "d", RANDOM.nextInt(upperBound));
     }
 
+    /**
+     * Deliberately NOT {@code @Transactional}: the attempt commits before the code is checked, and a conflict
+     * while counting it needs a new transaction.
+     */
     @Override
-    @Transactional(readOnly = true)
     public boolean matchesResetCode(final String email, final String code) {
         if (email == null || email.isBlank() || code == null || code.isBlank()) {
             return false;
         }
         final String normalized = EmailNormalizer.normalize(email);
-        otpAttemptLimiter.assertAllowed(normalized);
         final Optional<User> userOpt = userService.findByEmail(normalized);
         if (userOpt.isEmpty()) {
             return false;
         }
+        otpAttemptLimiter.registerAttempt(normalized);
         final boolean ok = findMatchingCode(userOpt.get().getId(), code, Instant.now()).isPresent();
         if (ok) {
             otpAttemptLimiter.clear(normalized);
-        } else {
-            otpAttemptLimiter.recordFailure(normalized);
         }
         return ok;
     }
@@ -156,7 +157,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             final String newPassword,
             final String newPasswordConfirm) {
         final String normalized = EmailNormalizer.normalize(email);
-        otpAttemptLimiter.assertAllowed(normalized);
         final User found = userService.findByEmail(normalized)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (newPassword == null || newPasswordConfirm == null || !newPassword.equals(newPasswordConfirm)) {
@@ -180,7 +180,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                 .filter(row -> passwordResetCodeDao.deleteIfValid(user.getId(), row.getCode(), now))
                 .isPresent();
         if (!ok) {
-            otpAttemptLimiter.recordFailure(normalized);
             throw new PasswordResetCodeInvalidException(MessageKeys.USER_PASSWORD_RESET_CODE_INVALID);
         }
         passwordResetCodeDao.deleteForUser(user.getId());

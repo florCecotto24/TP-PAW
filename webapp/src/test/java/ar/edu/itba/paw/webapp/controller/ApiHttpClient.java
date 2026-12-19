@@ -15,16 +15,18 @@ import org.springframework.mock.web.MockFilterConfig;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.orm.jpa.support.OpenEntityManagerInViewFilter;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Sends requests to the API through the real filters of {@code web.xml}: the Spring Security chain, then
- * Jersey with the Spring-proxied controllers.
+ * Sends requests to the API through the real filters of {@code web.xml}: {@link OpenEntityManagerInViewFilter},
+ * the Spring Security chain, then Jersey with the Spring-proxied controllers.
  */
 public final class ApiHttpClient {
 
     private static final String CONTEXT_PATH = "/paw-2026a-08";
 
+    private final Filter openEntityManagerInViewFilter;
     private final Filter springSecurityFilterChain;
     private final MockServletContext servletContext;
     private final ServletContainer jersey;
@@ -35,6 +37,8 @@ public final class ApiHttpClient {
         servletContext = new JerseyServletContext();
         servletContext.setAttribute(
                 WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, applicationContext);
+        openEntityManagerInViewFilter = new OpenEntityManagerInViewFilter();
+        openEntityManagerInViewFilter.init(new MockFilterConfig(servletContext, "openEntityManagerInViewFilter"));
         final MockFilterConfig config = new MockFilterConfig(servletContext, "jersey");
         config.addInitParameter("jersey.config.server.provider.packages",
                 "ar.edu.itba.paw.webapp.controller,ar.edu.itba.paw.webapp.exception.mapper,"
@@ -81,6 +85,11 @@ public final class ApiHttpClient {
         return sendBody("PATCH", path, contentType, body, accept, authorization);
     }
 
+    public MockHttpServletResponse delete(final String path, final String accept, final String authorization)
+            throws Exception {
+        return send(request("DELETE", path, accept, authorization));
+    }
+
     private MockHttpServletResponse sendBody(
             final String method,
             final String path,
@@ -113,8 +122,10 @@ public final class ApiHttpClient {
     private MockHttpServletResponse send(final MockHttpServletRequest request) throws Exception {
         final MockHttpServletResponse response = new MockHttpServletResponse();
         final MockFilterChain jerseyChain = new MockFilterChain();
-        springSecurityFilterChain.doFilter(request, response,
-                (securedRequest, securedResponse) -> jersey.doFilter(securedRequest, securedResponse, jerseyChain));
+        openEntityManagerInViewFilter.doFilter(request, response,
+                (viewRequest, viewResponse) -> springSecurityFilterChain.doFilter(viewRequest, viewResponse,
+                        (securedRequest, securedResponse) ->
+                                jersey.doFilter(securedRequest, securedResponse, jerseyChain)));
         return response;
     }
 

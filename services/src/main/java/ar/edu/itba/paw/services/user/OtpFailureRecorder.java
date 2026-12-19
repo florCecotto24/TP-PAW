@@ -5,12 +5,11 @@ import java.time.Instant;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
 
-/** Separate bean so the Spring proxy opens a new transaction per try of {@link OtpAttemptLimiter}. */
+/** Separate bean so each try of {@link OtpAttemptLimiter} gets its own transaction from the Spring proxy. */
 @Component
 public class OtpFailureRecorder {
 
@@ -21,8 +20,9 @@ public class OtpFailureRecorder {
         this.otpAttemptWindowDao = otpAttemptWindowDao;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void record(final String emailKey, final Instant now, final Duration lockoutWindow) {
-        otpAttemptWindowDao.registerFailure(emailKey, now, lockoutWindow);
+    /** @return the attempts the window holds, this one included */
+    @Transactional
+    public int record(final String emailKey, final Instant now, final Duration lockoutWindow) {
+        return otpAttemptWindowDao.registerFailure(emailKey, now, lockoutWindow).getFailures();
     }
 }

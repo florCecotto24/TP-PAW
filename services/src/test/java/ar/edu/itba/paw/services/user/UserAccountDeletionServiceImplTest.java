@@ -94,7 +94,7 @@ class UserAccountDeletionServiceImplTest {
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
         final String anonymizedEmail = DeletedAccountEmails.forUserId(USER_ID);
         for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
-            otpAttemptLimiter.recordFailure(anonymizedEmail);
+            otpAttemptLimiter.registerAttempt(anonymizedEmail);
         }
 
         // 2.Act
@@ -102,7 +102,7 @@ class UserAccountDeletionServiceImplTest {
 
         // 3.Assert — the window is still there: the deletion returned before doing anything.
         Assertions.assertThrows(
-                OtpAttemptsExceededException.class, () -> otpAttemptLimiter.assertAllowed(anonymizedEmail));
+                OtpAttemptsExceededException.class, () -> otpAttemptLimiter.registerAttempt(anonymizedEmail));
     }
 
     @Test
@@ -111,17 +111,17 @@ class UserAccountDeletionServiceImplTest {
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(liveUser()));
         Mockito.when(reservationService.hasActiveReservationsOrPendingRefunds(USER_ID)).thenReturn(false);
         for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
-            otpAttemptLimiter.recordFailure(EMAIL);
-            otpAttemptLimiter.recordFailure(OtpAttemptLimiter.issuanceKey(EMAIL));
+            otpAttemptLimiter.registerAttempt(EMAIL);
+            otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL));
         }
-        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> otpAttemptLimiter.assertAllowed(EMAIL));
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> otpAttemptLimiter.registerAttempt(EMAIL));
 
         // 2.Act
         service.deleteAccount(USER_ID);
 
         // 3.Assert — the windows were keyed by a personal datum: none is left.
-        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.assertAllowed(EMAIL));
-        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.assertAllowed(OtpAttemptLimiter.issuanceKey(EMAIL)));
+        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(EMAIL));
+        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL)));
     }
 
     private static User liveUser() {

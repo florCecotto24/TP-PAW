@@ -11,9 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
-import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
@@ -38,6 +38,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private final VerificationCodePolicy verificationCodePolicy;
     private final OtpAttemptLimiter otpAttemptLimiter;
     private final OtpCodeDigest otpCodeDigest;
+    private final EmailVerificationCodeConsumer emailVerificationCodeConsumer;
 
     @Autowired
     public EmailVerificationServiceImpl(
@@ -47,7 +48,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             final UserLocaleService userLocaleService,
             final VerificationCodePolicy verificationCodePolicy,
             final OtpAttemptLimiter otpAttemptLimiter,
-            final OtpCodeDigest otpCodeDigest) {
+            final OtpCodeDigest otpCodeDigest,
+            final EmailVerificationCodeConsumer emailVerificationCodeConsumer) {
         this.emailVerificationCodeDao = emailVerificationCodeDao;
         this.emailService = emailService;
         this.userService = userService;
@@ -55,6 +57,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         this.verificationCodePolicy = verificationCodePolicy;
         this.otpAttemptLimiter = otpAttemptLimiter;
         this.otpCodeDigest = otpCodeDigest;
+        this.emailVerificationCodeConsumer = emailVerificationCodeConsumer;
     }
 
     @Override
@@ -87,8 +90,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         // attempt limiting. Over quota is a silent no-op, like an active code.
         final String issuanceKey = OtpAttemptLimiter.issuanceKey(user.getEmail());
         try {
-            otpAttemptLimiter.assertAllowed(issuanceKey);
-        } catch (final ar.edu.itba.paw.exception.user.OtpAttemptsExceededException ex) {
+            otpAttemptLimiter.registerAttempt(issuanceKey);
+        } catch (final OtpAttemptsExceededException ex) {
             LOGGER.atDebug().addArgument(userId)
                     .log("Verification-code issuance rate-limited for user id={} (no-op)");
             return;
@@ -96,7 +99,6 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         emailVerificationCodeDao.deleteForUser(userId);
         try {
             insertAndSend(userId, user.getEmail(), locale);
-            otpAttemptLimiter.recordFailure(issuanceKey);
         } catch (final RuntimeException e) {
             LOGGER.atWarn()
                     .addArgument(userId)
@@ -130,28 +132,20 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         return String.format("%0" + length + "d", RANDOM.nextInt(upperBound));
     }
 
+    /**
+     * Deliberately NOT {@code @Transactional}: the attempt commits before the code is checked, so it stays
+     * counted when the check rolls back.
+     */
     @Override
-    @Transactional
     public long verifyEmailAndConsumeCode(final String email, final String code) {
         final String normalized = EmailNormalizer.normalize(email);
-        otpAttemptLimiter.assertAllowed(normalized);
-        final User found = userService.findByEmail(normalized)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final User user = userService.getUserByIdForUpdate(found.getId())
-                .filter(locked -> !locked.isDeleted())
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final Instant now = Instant.now();
-        final boolean ok = emailVerificationCodeDao.findActiveCodes(user.getId(), now).stream()
-                .filter(row -> otpCodeDigest.matches(code, row.getSalt(), row.getCode()))
-                .anyMatch(row -> emailVerificationCodeDao.deleteIfValid(user.getId(), row.getCode(), now));
-        if (!ok) {
-            otpAttemptLimiter.recordFailure(normalized);
-            throw new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID);
-        }
-        otpAttemptLimiter.clear(normalized);
-        userService.markEmailVerified(user.getId());
-        LOGGER.atInfo().addArgument(user.getId()).log("Email verified for user id={}");
-        return user.getId();
+        final long userId = userService.findByEmail(normalized)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND))
+                .getId();
+        otpAttemptLimiter.registerAttempt(normalized);
+        emailVerificationCodeConsumer.consume(userId, normalized, code);
+        LOGGER.atInfo().addArgument(userId).log("Email verified for user id={}");
+        return userId;
     }
 
     @Override

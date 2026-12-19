@@ -23,8 +23,10 @@ public interface EmailVerificationService {
     void requestVerificationCode(long userId, Locale locale);
 
     /**
-     * Validates the code for {@code email}, marks the account verified, and returns the user id.
+     * Validates the code for {@code email}, marks the account verified, and returns the user id. Counts an
+     * attempt before checking; a right code clears the count.
      *
+     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException when the attempts ran out
      * @throws ar.edu.itba.paw.exception.RydenException when the code is unknown, expired, or already consumed
      */
     long verifyEmailAndConsumeCode(String email, String code);
