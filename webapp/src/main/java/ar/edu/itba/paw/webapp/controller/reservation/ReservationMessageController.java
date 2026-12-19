@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.ReservationMessageHttpSupport;
 
@@ -100,6 +101,7 @@ public class ReservationMessageController {
 
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @MultipartUpload(MultipartUpload.Kind.CHAT_MESSAGE)
     @Produces(VndMediaType.MESSAGE_V1_JSON)
     @PreAuthorize(
             "@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")

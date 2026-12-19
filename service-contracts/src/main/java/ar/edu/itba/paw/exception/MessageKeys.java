@@ -133,6 +133,7 @@ public final class MessageKeys {
     public static final String CAR_GALLERY_MEDIA_INVALID_TYPE = "car.gallery.media.invalidType";
     public static final String CAR_GALLERY_PICTURES_REQUIRED = "car.gallery.pictures.required";
     public static final String CAR_GALLERY_VIDEO_TOO_LARGE = "car.gallery.video.tooLarge";
+    public static final String CAR_GALLERY_TOO_MANY_ITEMS = "car.gallery.tooManyItems";
     public static final String IMAGE_CONTENT_TYPE_NOT_IMAGE = "image.contentType.notImage";
 
     // publish form
@@ -194,4 +195,7 @@ public final class MessageKeys {
 
     /** The request body is not valid JSON or its values do not fit the expected types. */
     public static final String ERROR_MALFORMED_JSON = "error.malformedJson";
+
+    /** The request body, or a part of it, is over the limit of its endpoint. */
+    public static final String ERROR_PAYLOAD_TOO_LARGE = "error.payloadTooLarge";
 }

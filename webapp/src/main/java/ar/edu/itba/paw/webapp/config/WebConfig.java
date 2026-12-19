@@ -286,22 +286,4 @@ public class WebConfig {
                 environment.getProperty("app.scheduler.await-termination-seconds", Integer.class, 30));
         return scheduler;
     }
-
-    /**
-     * Shared upload limit helper (legacy MVC multipart bean removed). Used by tests and future Jersey multipart wiring.
-     */
-    static long resolveMaxMultipartRequestBytes(final Environment environment) {
-        final String bytesProperty = environment.getProperty("app.upload.max-multipart-request-bytes");
-        if (bytesProperty != null && !bytesProperty.isBlank()) {
-            return Long.parseLong(bytesProperty.trim());
-        }
-        final Long megabytes = environment.getProperty("app.upload.max-multipart-request-megabytes", Long.class);
-        final int bytesPerMegabyte =
-                environment.getProperty("app.upload.bytes-per-binary-megabyte", Integer.class, 1048576);
-        if (megabytes != null && megabytes > 0) {
-            return megabytes * bytesPerMegabyte;
-        }
-        return 188743680L;
-    }
-
 }

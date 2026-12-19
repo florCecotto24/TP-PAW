@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.ReviewRepresentationSupport;
 import ar.edu.itba.paw.webapp.support.ReviewSubmitSupport;
 
@@ -76,6 +77,7 @@ public final class ReviewsController {
      */
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @MultipartUpload(MultipartUpload.Kind.REVIEW)
     @Produces(VndMediaType.REVIEW_V1_JSON)
     public Response submitReview(
             @FormDataParam("reservationUri") final String reservationUri,

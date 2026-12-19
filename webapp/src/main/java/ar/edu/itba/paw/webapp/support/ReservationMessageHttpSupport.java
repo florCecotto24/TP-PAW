@@ -41,6 +41,7 @@ public final class ReservationMessageHttpSupport {
     private final PaginationSupport paginationSupport;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
 
     public ReservationMessageHttpSupport(
             final ReservationMessageService reservationMessageService,
@@ -49,7 +50,8 @@ public final class ReservationMessageHttpSupport {
             final CurrentUserResolver currentUserResolver,
             final PaginationSupport paginationSupport,
             final FormValidationSupport formValidationSupport,
-            final BinaryPayloadSupport binaryPayloadSupport) {
+            final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits) {
         this.reservationMessageService = reservationMessageService;
         this.adminService = adminService;
         this.reservationResourceAccess = reservationResourceAccess;
@@ -57,6 +59,7 @@ public final class ReservationMessageHttpSupport {
         this.paginationSupport = paginationSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
     }
 
     public Response list(
@@ -215,7 +218,7 @@ public final class ReservationMessageHttpSupport {
         if (stream == null) {
             return null;
         }
-        final byte[] bytes = binaryPayloadSupport.readBounded(stream);
+        final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimits.chatAttachment());
         return bytes.length == 0 ? null : bytes;
     }
 }

@@ -28,6 +28,7 @@ import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.CarPictureHttpSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 
 /**
@@ -77,6 +78,7 @@ public class CarPictureController {
 
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @MultipartUpload(MultipartUpload.Kind.CAR_PICTURE)
     @Produces(VndMediaType.PICTURE_V1_JSON)
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response addPicture(

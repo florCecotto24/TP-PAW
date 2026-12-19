@@ -38,6 +38,7 @@ import ar.edu.itba.paw.webapp.support.CarListSupport;
 import ar.edu.itba.paw.webapp.support.CarPatchSupport;
 import ar.edu.itba.paw.webapp.support.CarPublishSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatusList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
@@ -148,6 +149,7 @@ public class CarController {
 
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @MultipartUpload(MultipartUpload.Kind.CAR_PUBLISH)
     @Produces(VndMediaType.CAR_PRIVATE_V1_JSON)
     public Response publishCarMultipart(
             @FormDataParam("car") final InputStream carPart,

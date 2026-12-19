@@ -425,6 +425,7 @@ paths:
         "204": { description: Subida. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [users, files]
       summary: Borrar foto de perfil (self)
@@ -459,6 +460,7 @@ paths:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [users, files]
       summary: Borrar un documento (self)
@@ -652,6 +654,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
           description: Ya existe reseña de ese lado, o la reserva no está FINISHED.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /reviews/{reviewId}:
     parameters:
@@ -926,6 +929,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}:
     parameters:
@@ -1238,6 +1242,7 @@ paths:
               schema: { $ref: "#/components/schemas/PictureDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}/pictures/{pictureId}:
     parameters:
@@ -1296,7 +1301,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "413": { description: Payload demasiado grande. }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [cars, files]
       summary: Quitar el seguro (owner)
@@ -1519,6 +1524,7 @@ paths:
           description: >
             Conflicto de estado: la reserva no está PENDING, ya tiene comprobante,
             o venció el plazo de carga.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   # --- Comprobante de reintegro (owner) ---
   /reservations/{id}/refund-receipt:
@@ -1551,6 +1557,7 @@ paths:
           description: >
             Conflicto de estado: la reserva no está cancelada, el reintegro no
             es requerido, o ya tiene comprobante.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   #############################################################################
   # RESERVATION MESSAGES (chat) — entidad débil
@@ -1632,6 +1639,7 @@ paths:
         "409":
           description: >-
             El chat de la reserva no está disponible en su estado actual.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /reservations/{id}/messages/{messageId}:
     parameters:
@@ -2157,6 +2165,15 @@ components:
       content:
         application/vnd.paw.validation-error.v1+json:
           schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    PayloadTooLarge:
+      description: >
+        413 — Un archivo supera el tope de su endpoint (los de `GET /config`), y el
+        `message` dice el máximo, en el idioma de `Accept-Language`; o el pedido
+        `multipart/form-data` entero supera el de su operación, con `code`
+        `error.payloadTooLarge`.
+      content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryImage:
