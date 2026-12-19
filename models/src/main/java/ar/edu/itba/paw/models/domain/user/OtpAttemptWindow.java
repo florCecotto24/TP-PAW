@@ -9,7 +9,9 @@ import javax.persistence.Id;
 import javax.persistence.Table;
 
 /**
- * Failed OTP attempt window keyed by normalized email (email verify / password reset).
+ * Attempt window of an account. The key is the normalized email for the OTP codes tried, and the email with a
+ * prefix for the other counts: {@code login:} wrong passwords, {@code reset:} password-reset requests and
+ * {@code issue:} verification codes issued.
  * Survives JVM restart; shared across nodes that use the same database.
  */
 @Entity

@@ -39,7 +39,7 @@ public interface EmailService {
     /** Account registration / email verification code. */
     void sendEmailVerificationCode(EmailVerificationCodeEmailPayload payload);
 
-    /** Invitation to a newly created administrator account with a one-time temporary password. */
+    /** Invitation to a newly created administrator account; the code to set its password goes in a separate email. */
     void sendAdminInvitation(AdminInvitationEmailPayload payload);
 
     /** Notifies a user that they have been promoted to administrator by another administrator. */

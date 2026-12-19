@@ -1995,8 +1995,8 @@ components:
         Tras auth válida el server responde con X-Access-Token, X-Refresh-Token
         y Link rel="authenticated-user". No hay /login ni /verify.
         Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint. Las
-        contraseñas y los códigos se cuentan por separado, y un código sólo si hay uno activo: con el login
-        bloqueado, el reset de password sigue andando.
+        contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo. La
+        contraseña correcta entra siempre, también pasado el límite.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2120,9 +2120,9 @@ components:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     TooManyRequests:
       description: >
-        429 — La cuenta agotó sus contraseñas (`code` `login_rate_limited`) o sus intentos de código
-        (`code` `otp_rate_limited`) con `Basic`, o sus pedidos de código de reset (`code`
-        `user.otp.attemptsExceeded`), hasta que venza la ventana.
+        429 — Con `Basic`, la contraseña es equivocada y la cuenta agotó sus intentos (`code`
+        `login_rate_limited`), o agotó los de código (`code` `otp_rate_limited`); o agotó sus
+        pedidos de código de reset (`code` `user.otp.attemptsExceeded`), hasta que venza la ventana.
       headers:
         Retry-After: { $ref: "#/components/headers/Retry-After" }
       content:

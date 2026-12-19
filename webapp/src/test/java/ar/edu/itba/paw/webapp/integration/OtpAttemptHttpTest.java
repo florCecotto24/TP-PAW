@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
@@ -59,6 +60,7 @@ class OtpAttemptHttpTest {
     private static final String RESET_REQUEST_KEY = "reset:" + EMAIL;
     private static final String LOGIN_KEY = "login:" + EMAIL;
     private static final String PASSWORD = "secret-pass-12";
+    private static final String WRONG_PASSWORD = "wrong-pass-12";
     private static final String NEW_PASSWORD = "brand-new-pass-34";
     private static final String NEW_PASSWORD_PATCH =
             "{\"password\": \"" + NEW_PASSWORD + "\", \"passwordConfirm\": \"" + NEW_PASSWORD + "\"}";
@@ -194,7 +196,7 @@ class OtpAttemptHttpTest {
         insertAccount(true);
 
         // 2.Act
-        final MockHttpServletResponse response = signIn("wrong-pass-12");
+        final MockHttpServletResponse response = signIn(WRONG_PASSWORD);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
@@ -204,18 +206,40 @@ class OtpAttemptHttpTest {
     }
 
     @Test
-    void testPastTheLoginLimitTheRightPasswordIsRejectedAndSaysWhenToRetry() throws Exception {
+    void testPastTheLoginLimitAWrongPasswordIsRejectedAndSaysWhenToRetry() throws Exception {
         // 1.Arrange
         insertAccount(true);
         insertWindow(LOGIN_KEY, 8);
 
         // 2.Act
-        final MockHttpServletResponse response = signIn(PASSWORD);
+        final MockHttpServletResponse response = signIn(WRONG_PASSWORD);
 
         // 3.Assert
         assertEquals(429, response.getStatus());
         assertEquals("login_rate_limited", errorCode(response));
         assertRetryAfterWithin(response, Duration.ofMinutes(15));
+    }
+
+    @Test
+    void testWithEveryAttemptUsedUpOnlyTheRightPasswordSignsIn() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        insertWindow(LOGIN_KEY, 8);
+        insertWindow(EMAIL, 8);
+
+        // 2.Act
+        final MockHttpServletResponse wrong = signIn(WRONG_PASSWORD);
+        final MockHttpServletResponse right = signIn(PASSWORD);
+
+        // 3.Assert
+        assertEquals(429, wrong.getStatus());
+        assertRetryAfterWithin(wrong, Duration.ofMinutes(15));
+        assertEquals(HttpServletResponse.SC_OK, right.getStatus());
+        assertNotNull(right.getHeader("X-Access-Token"));
+        assertNotNull(right.getHeader("X-Refresh-Token"));
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(
+                jdbcTemplate, "otp_attempt_windows", "email_key = '" + LOGIN_KEY + "'"));
     }
 
     @Test

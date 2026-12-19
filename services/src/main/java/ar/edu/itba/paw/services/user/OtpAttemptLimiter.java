@@ -20,7 +20,7 @@ import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
 
 /**
  * Attempt window for numeric OTPs (email verify / password reset): every attempt counts until a right code
- * clears the window. Passwords tried at sign-in and password-reset requests have windows of their own.
+ * clears the window. Wrong passwords at sign-in and password-reset requests have windows of their own.
  * Persisted in {@code otp_attempt_windows} so restart / multi-node share the same quota.
  * Unit tests may use {@link #forTests} (in-memory only).
  */
@@ -111,8 +111,8 @@ public class OtpAttemptLimiter {
     }
 
     /**
-     * Counts one password tried at sign-in, with the same limit as the codes but in its own window.
-     * Call it before comparing the password and outside any transaction, as {@link #registerAttempt}.
+     * Counts one wrong password at sign-in, with the same limit as the codes but in its own window.
+     * Call it once the comparison failed and outside any transaction, as {@link #registerAttempt}.
      *
      * @throws OtpAttemptsExceededException when the window already had the maximum number of attempts
      */
@@ -181,7 +181,7 @@ public class OtpAttemptLimiter {
         return "issue:" + normalize(email);
     }
 
-    /** Key space for passwords tried at sign-in. */
+    /** Key space for wrong passwords at sign-in. */
     public static String loginKey(final String email) {
         return "login:" + normalize(email);
     }

@@ -18,16 +18,16 @@ public class PasswordLoginServiceImpl implements PasswordLoginService {
         this.otpAttemptLimiter = otpAttemptLimiter;
     }
 
-    /** Deliberately NOT {@code @Transactional}: the attempt commits before the password is compared. */
+    /** Deliberately NOT {@code @Transactional}: the wrong attempt commits on its own, so no rollback discards it. */
     @Override
     public boolean matchesPassword(final User user, final String rawPassword) {
         final String hash = user.getPasswordHash()
                 .orElseThrow(() -> new IllegalArgumentException("The account has no password"));
-        otpAttemptLimiter.registerLoginAttempt(user.getEmail());
-        final boolean ok = passwordEncoder.matches(rawPassword, hash);
-        if (ok) {
+        if (passwordEncoder.matches(rawPassword, hash)) {
             otpAttemptLimiter.clear(OtpAttemptLimiter.loginKey(user.getEmail()));
+            return true;
         }
-        return ok;
+        otpAttemptLimiter.registerLoginAttempt(user.getEmail());
+        return false;
     }
 }

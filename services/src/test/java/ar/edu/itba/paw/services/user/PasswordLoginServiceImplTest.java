@@ -14,6 +14,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 class PasswordLoginServiceImplTest {
 
     private static final int MAX_ATTEMPTS = 8;
+    private static final int OVERLAPPING_ATTEMPTS = 40;
     private static final String EMAIL = "ada@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String WRONG_PASSWORD = "wrong-pass-12";
@@ -31,29 +32,26 @@ class PasswordLoginServiceImplTest {
     }
 
     @Test
-    void testMatchesPasswordRejectsTheRightPasswordAfterTheLastAttempt() {
+    void testMatchesPasswordRejectsAWrongPasswordPastTheLimit() {
         // 1.Arrange
-        for (int i = 0; i < MAX_ATTEMPTS; i++) {
-            Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
-        }
+        useUpTheAttempts();
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> service.matchesPassword(user, PASSWORD));
+        Assertions.assertThrows(
+                OtpAttemptsExceededException.class, () -> service.matchesPassword(user, WRONG_PASSWORD));
     }
 
     @Test
-    void testMatchesPasswordClearsTheAttemptsOnAMatch() {
+    void testMatchesPasswordAcceptsTheRightPasswordPastTheLimitAndClearsTheAttempts() {
         // 1.Arrange
-        for (int i = 1; i < MAX_ATTEMPTS; i++) {
-            Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
-        }
+        useUpTheAttempts();
 
         // 2.Act
-        final boolean eighth = service.matchesPassword(user, PASSWORD);
+        final boolean matches = service.matchesPassword(user, PASSWORD);
 
         // 3.Assert
-        Assertions.assertTrue(eighth);
-        Assertions.assertTrue(service.matchesPassword(user, PASSWORD));
+        Assertions.assertTrue(matches);
+        Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
     }
 
     @Test
@@ -72,26 +70,23 @@ class PasswordLoginServiceImplTest {
     }
 
     @Test
-    void testMatchesPasswordComparesOnlyTheAllowedAttemptsWhenTheyOverlap() {
-        // 1.Arrange — every comparison starts the next attempt before it ends.
+    void testMatchesPasswordCountsEveryWrongPasswordWhenTheyOverlap() {
+        // 1.Arrange — every comparison runs the next attempt before it ends.
         final AtomicInteger sent = new AtomicInteger();
-        final AtomicInteger compared = new AtomicInteger();
+        final AtomicInteger rejected = new AtomicInteger();
         service = new PasswordLoginServiceImpl(new PrefixEncoder() {
             @Override
             public boolean matches(final CharSequence rawPassword, final String encodedPassword) {
-                compared.incrementAndGet();
-                sendWrongPassword(sent);
+                sendWrongPassword(sent, rejected);
                 return super.matches(rawPassword, encodedPassword);
             }
         }, limiter);
 
         // 2.Act
-        while (sent.get() < 40) {
-            sendWrongPassword(sent);
-        }
+        sendWrongPassword(sent, rejected);
 
         // 3.Assert
-        Assertions.assertEquals(MAX_ATTEMPTS, compared.get());
+        Assertions.assertEquals(OVERLAPPING_ATTEMPTS - MAX_ATTEMPTS, rejected.get());
     }
 
     @Test
@@ -104,14 +99,20 @@ class PasswordLoginServiceImplTest {
                 () -> service.matchesPassword(withoutPassword, PASSWORD));
     }
 
-    private void sendWrongPassword(final AtomicInteger sent) {
-        if (sent.getAndIncrement() >= 40) {
+    private void useUpTheAttempts() {
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
+        }
+    }
+
+    private void sendWrongPassword(final AtomicInteger sent, final AtomicInteger rejected) {
+        if (sent.getAndIncrement() >= OVERLAPPING_ATTEMPTS) {
             return;
         }
         try {
             service.matchesPassword(user, WRONG_PASSWORD);
-        } catch (final OtpAttemptsExceededException expectedPastTheLimit) {
-            Assertions.assertTrue(sent.get() > MAX_ATTEMPTS);
+        } catch (final OtpAttemptsExceededException pastTheLimit) {
+            rejected.incrementAndGet();
         }
     }
 

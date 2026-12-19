@@ -98,7 +98,7 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
                             userService.findRolesForUser(user.getId())));
                 }
             } catch (final OtpAttemptsExceededException ex) {
-                // Not thrown yet: a locked-out owner can still reset the password with the mailed code.
+                // Not thrown yet: the secret may be the mailed reset code, which gets in past the login limit.
                 loginLockout = ex;
             }
         }
