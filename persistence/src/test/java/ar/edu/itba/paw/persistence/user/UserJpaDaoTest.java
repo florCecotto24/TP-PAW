@@ -122,14 +122,14 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testUpdateLicenseDocumentRejectsAFileThatIsAlreadyTheLicenseOfAnotherUser() {
         // 1.Arrange
-        final User holder = dao.createUser("holder@test.com", "Ada", "Holder", "hash");
-        final User other = dao.createUser("other@test.com", "Eve", "Other", "hash");
-        final long fileId = insertStoredFile(holder.getId(), "license.pdf");
-        jdbcTemplate.update("UPDATE users SET license_file_id = ? WHERE id = ?", fileId, holder.getId());
+        final long holderId = insertUser("holder@test.com", null);
+        final long otherId = insertUser("other@test.com", null);
+        final long fileId = insertStoredFile(holderId, "license.pdf");
+        jdbcTemplate.update("UPDATE users SET license_file_id = ? WHERE id = ?", fileId, holderId);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(PersistenceException.class, () -> {
-            dao.updateLicenseDocument(other.getId(), fileId, false);
+            dao.updateLicenseDocument(otherId, fileId, false);
             em.flush();
         });
     }

@@ -50,6 +50,9 @@ out/
 
 # === VS CODE ===
 .vscode/
+
+# === CURSOR ===
+.cursor/
 context/
 
 # === CLAUDE ===
@@ -99,3 +102,5 @@ application-deployed.properties
 jpa_hibernate.md
 claude/
 context/
+# === LOCAL COURSE MATERIAL (Claude tooling) ===
+localdocs/

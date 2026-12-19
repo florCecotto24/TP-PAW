@@ -207,8 +207,8 @@ public class UserServiceImplTest {
     public void testRegisterUserThatLosesTheRaceForTheEmailKeepsTheCause() {
         // 1. Arrange
         final DataIntegrityViolationException collision = new DataIntegrityViolationException("users email unique");
-        Mockito.when(userDao.createUser(
-                        Mockito.eq("test@test.com"), Mockito.eq("TestName"), Mockito.eq("TestSurname"), Mockito.any()))
+        Mockito.when(passwordEncoder.encode("password12")).thenReturn("ENC");
+        Mockito.when(userDao.createUser("test@test.com", "TestName", "TestSurname", "ENC"))
                 .thenThrow(collision);
 
         // 2. Execute

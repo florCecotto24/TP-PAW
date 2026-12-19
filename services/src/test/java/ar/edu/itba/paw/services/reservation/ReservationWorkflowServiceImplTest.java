@@ -480,7 +480,7 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(afterReturn));
         Mockito.when(reservationService.markCarReturned(reservationId, ownerId)).thenReturn(1);
         Mockito.when(reservationService.updateReservationStatus(
-                ArgumentMatchers.eq(reservationId), ArgumentMatchers.anyString())).thenReturn(1);
+                reservationId, "finished")).thenReturn(1);
 
         // 2. Act and 3. Assert — orchestration completes without surfacing an exception.
         Assertions.assertDoesNotThrow(() -> workflowService.markCarReturnedByOwner(ownerId, reservationId));

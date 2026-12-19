@@ -83,9 +83,9 @@ class ApiCacheHeadersFilterTest {
         when(requestContext.getProperty(TokenService.TOKENS_ISSUED_ATTRIBUTE)).thenReturn(Boolean.TRUE);
     }
 
-    private static Request requestWithoutMatchingEtag() {
+    private static Request requestWithoutMatchingEtag(final String etagValue) {
         final Request request = mock(Request.class);
-        when(request.evaluatePreconditions(org.mockito.ArgumentMatchers.any(EntityTag.class))).thenReturn(null);
+        when(request.evaluatePreconditions(new EntityTag(etagValue))).thenReturn(null);
         return request;
     }
 
@@ -134,7 +134,7 @@ class ApiCacheHeadersFilterTest {
         authenticateUser();
         sendBearer();
         final Response response = ConditionalJsonResponses.okOrNotModified(
-                requestWithoutMatchingEtag(), "car-7-private-1", VndMediaType.CAR_PRIVATE_V1_JSON, () -> "{}");
+                requestWithoutMatchingEtag("car-7-private-1"), "car-7-private-1", VndMediaType.CAR_PRIVATE_V1_JSON, () -> "{}");
         headers = response.getMetadata();
 
         // 2.Act
@@ -152,7 +152,7 @@ class ApiCacheHeadersFilterTest {
         // 1.Arrange
         authenticateAnonymous();
         final Response response = ConditionalJsonResponses.okOrNotModified(
-                requestWithoutMatchingEtag(), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
+                requestWithoutMatchingEtag("car-7-detail-1"), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
         headers = response.getMetadata();
 
         // 2.Act
@@ -170,7 +170,14 @@ class ApiCacheHeadersFilterTest {
         authenticateUser();
         sendBearer();
         final BinaryContent content = new BinaryContent(new byte[] {1, 2, 3}, "image/png", "car.png");
-        headers = CacheableBinaryResponses.of(requestWithoutMatchingEtag(), content).getMetadata();
+        final String sha256;
+        try {
+            sha256 = java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(content.getBytes()));
+        } catch (final java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        headers = CacheableBinaryResponses.of(requestWithoutMatchingEtag(sha256), content).getMetadata();
 
         // 2.Act
         filter.filter(requestContext, responseContext);
@@ -214,7 +221,7 @@ class ApiCacheHeadersFilterTest {
         authenticateUser();
         markTokensIssued();
         final Response response = ConditionalJsonResponses.okOrNotModified(
-                requestWithoutMatchingEtag(), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
+                requestWithoutMatchingEtag("car-7-detail-1"), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
         headers = response.getMetadata();
 
         // 2.Act

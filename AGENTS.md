@@ -202,6 +202,10 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 - Versions in root `pom.xml` `<dependencyManagement>`; module POMs omit repeated versions.
 - Internal modules: `${project.version}` for siblings.
 
+### Git
+
+- Never run `git commit` or `git push` unless the user explicitly asks for it. Asking for a commit message is not asking to commit: draft it only.
+
 ### Testing
 
 - **Test method names**: **`testFunctionName`** — camelCase, must **start with `test`**, then descriptive tail (e.g. `testRegistersUser()`). No `should…`, BDD prose, snake_case, or names without the **`test`** prefix.

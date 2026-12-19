@@ -19,7 +19,7 @@ class MailPublicUrlsTest {
     private MailPublicUrls mailPublicUrls;
 
     private void useBase(final String base) {
-        Mockito.when(environment.getProperty(Mockito.eq(KEY), Mockito.anyString()))
+        Mockito.when(environment.getProperty(KEY, "http://localhost:8080/paw-2026a-08"))
                 .thenAnswer(invocation -> base != null ? base : invocation.getArgument(1));
         mailPublicUrls = new MailPublicUrls(environment);
     }

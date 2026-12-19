@@ -142,7 +142,7 @@ class FavCarServiceImplTest {
                 .build();
         final Page<CarCard> daoPage = new Page<>(List.of(card), 0, 10, 1L);
         Mockito.when(favCarDao.findFavoriteCarCards(
-                Mockito.anyLong(), Mockito.anyCollection(), Mockito.anyInt(), Mockito.anyInt()))
+                OTHER_USER_ID, java.util.EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED), 0, 10))
                 .thenReturn(daoPage);
 
         // 2. Act
