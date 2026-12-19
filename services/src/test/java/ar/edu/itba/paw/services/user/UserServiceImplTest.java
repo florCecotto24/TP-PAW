@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
@@ -143,7 +144,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         final User deleted = User.identities(1L, "gone@test.com", "Gone", "User");
         deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(deleted));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(deleted));
         final UserPatchCommand patch = UserPatchCommand.builder().about("Still here").build();
 
         // 2. Execute and 3. Assert
@@ -557,9 +558,36 @@ public class UserServiceImplTest {
     }
 
     @Test
+    public void testPatchUserReadsTheUserAfterTakingItsLock() {
+        // 1. Arrange: the lock refreshes the row, so a user read before it would be the stale one
+        final User stale = User.identities(1L, "a@test.com", "Ada", "Old");
+        final User refreshed = User.identities(1L, "a@test.com", "Ada", "Changed");
+        final AtomicBoolean locked = new AtomicBoolean();
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenAnswer(invocation -> {
+            locked.set(true);
+            return Optional.of(refreshed);
+        });
+        Mockito.when(userDao.getUserById(1L)).thenAnswer(
+                invocation -> Optional.of(locked.get() ? refreshed : stale));
+        Mockito.doAnswer(invocation -> {
+            refreshed.setForename(invocation.getArgument(1));
+            refreshed.setSurname(invocation.getArgument(2));
+            return null;
+        }).when(userDao).updateUserName(1L, "Grace", "Changed");
+        final UserPatchCommand patch = UserPatchCommand.builder().forename("Grace").build();
+
+        // 2. Execute
+        userService.patchUser(1L, patch, 1L);
+
+        // 3. Assert
+        Assertions.assertEquals("Grace", refreshed.getForename());
+        Assertions.assertEquals("Changed", refreshed.getSurname());
+    }
+
+    @Test
     public void testPatchUserRejectsAnotherUsersPasswordChange() {
         // 1. Arrange
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
                 .build();
@@ -571,7 +599,7 @@ public class UserServiceImplTest {
     @Test
     public void testPatchUserRejectsAnAdminChangingAnotherUsersPassword() {
         // 1. Arrange
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
         Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .about("Moderated")
@@ -585,7 +613,7 @@ public class UserServiceImplTest {
     @Test
     public void testPatchUserRejectsAdminFieldsFromAUserBeforeThePassword() {
         // 1. Arrange
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
         Mockito.when(userDao.findRolesForUser(1L)).thenReturn(List.of(UserRole.USER));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .role("admin")
@@ -606,7 +634,6 @@ public class UserServiceImplTest {
                 .surname("A")
                 .passwordHash("ENC")
                 .build();
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("wrong-pass", "ENC")).thenReturn(false);
@@ -631,7 +658,6 @@ public class UserServiceImplTest {
                 .surname("A")
                 .passwordHash("ENC")
                 .build();
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
@@ -674,7 +700,6 @@ public class UserServiceImplTest {
                 .surname("A")
                 .passwordHash("ENC")
                 .build();
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
@@ -699,7 +724,7 @@ public class UserServiceImplTest {
     @Test
     public void testPatchUserOfAMissingUserIsNotFound() {
         // 1. Arrange
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.empty());
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.empty());
         final UserPatchCommand patch = UserPatchCommand.builder().about("Hello").build();
 
         // 2. Execute and 3. Assert

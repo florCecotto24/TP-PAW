@@ -5,6 +5,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
@@ -27,9 +28,11 @@ public final class UserResourceAccess {
     private static final String ACCESS_DENIED_MESSAGE = "You do not have permission to perform this action.";
 
     private final ReservationService reservationService;
+    private final UserService userService;
 
-    public UserResourceAccess(final ReservationService reservationService) {
+    public UserResourceAccess(final ReservationService reservationService, final UserService userService) {
         this.reservationService = reservationService;
+        this.userService = userService;
     }
 
     public boolean isAdmin() {
@@ -49,10 +52,14 @@ public final class UserResourceAccess {
         return isSelf(userId, viewer) || isAdmin();
     }
 
-    /** The contact details of a user: themselves, an admin, or the other side of a reservation between both. */
+    /**
+     * The contact details of a user: themselves, an admin, or the other side of a reservation between both.
+     * A signed-in viewer passes for a user that does not exist, so the resource's own lookup answers the 404.
+     */
     public boolean canViewContact(final long userId, final RydenUserDetails viewer) {
         return isSelfOrAdmin(userId, viewer)
-                || (viewer != null && reservationService.existsReservationBetween(viewer.getUserId(), userId));
+                || (viewer != null && (reservationService.existsReservationBetween(viewer.getUserId(), userId)
+                        || userService.getUserById(userId).isEmpty()));
     }
 
     public void requireSelfOrAdmin(final long userId, final RydenUserDetails viewer) {

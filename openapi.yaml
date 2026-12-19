@@ -284,7 +284,7 @@ paths:
           autorizado).
         - `application/vnd.paw.user.contact.v1+json` — nombre, email y teléfono, para quien tiene una
           reserva con ese usuario (uno es el rider y el otro el dueño del auto, en cualquier estado), el
-          propio usuario o un admin. 401 sin sesión; 403 para el resto, también si el usuario no existe.
+          propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:

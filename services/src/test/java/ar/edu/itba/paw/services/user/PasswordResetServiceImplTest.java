@@ -40,6 +40,7 @@ class PasswordResetServiceImplTest {
 
     private static final long USER_ID = 7L;
     private static final int MAX_ATTEMPTS = 8;
+    private static final int OVERLAPPING_ATTEMPTS = 40;
     private static final String EMAIL = "user@example.com";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
     private static final String OTHER_SALT = "fedcba9876543210fedcba9876543210";
@@ -634,17 +635,16 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
-    void testMatchesResetCodeChecksOnlyTheAllowedAttemptsWhenTheyOverlap() {
-        // 1.Arrange — every check of the code starts the next attempt before it ends.
+    void testMatchesResetCodeRejectsEveryAttemptPastTheLimitWhenTheyOverlap() {
+        // 1.Arrange — every check of the code starts the next attempt before it ends; only the last one is right.
         final User user = verifiedUser();
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         final AtomicInteger sent = new AtomicInteger();
-        final AtomicInteger checked = new AtomicInteger();
+        final AtomicInteger rejected = new AtomicInteger();
         final InMemoryPasswordResetCodeDao overlapping = new InMemoryPasswordResetCodeDao() {
             @Override
             public Optional<PasswordResetCode> findActiveCode(final long userId, final Instant now) {
-                checked.incrementAndGet();
-                sendWrongCode(sent);
+                sendNextCode(sent, rejected);
                 return super.findActiveCode(userId, now);
             }
         };
@@ -653,12 +653,12 @@ class PasswordResetServiceImplTest {
         service = serviceOver(overlapping);
 
         // 2.Act
-        while (sent.get() < 40) {
-            sendWrongCode(sent);
+        while (sent.get() < OVERLAPPING_ATTEMPTS) {
+            sendNextCode(sent, rejected);
         }
 
         // 3.Assert
-        Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+        Assertions.assertEquals(OVERLAPPING_ATTEMPTS - MAX_ATTEMPTS, rejected.get());
     }
 
     @Test
@@ -689,14 +689,15 @@ class PasswordResetServiceImplTest {
         }
     }
 
-    private void sendWrongCode(final AtomicInteger sent) {
-        if (sent.getAndIncrement() >= 40) {
+    private void sendNextCode(final AtomicInteger sent, final AtomicInteger rejected) {
+        final int attempt = sent.incrementAndGet();
+        if (attempt > OVERLAPPING_ATTEMPTS) {
             return;
         }
         try {
-            service.matchesResetCode(EMAIL, "000000");
-        } catch (final OtpAttemptsExceededException expectedPastTheLimit) {
-            Assertions.assertTrue(sent.get() > MAX_ATTEMPTS);
+            service.matchesResetCode(EMAIL, attempt == OVERLAPPING_ATTEMPTS ? "123456" : "000000");
+        } catch (final OtpAttemptsExceededException pastTheLimit) {
+            rejected.incrementAndGet();
         }
     }
 }

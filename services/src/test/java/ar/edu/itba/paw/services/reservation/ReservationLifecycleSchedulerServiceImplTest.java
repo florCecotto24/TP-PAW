@@ -2,7 +2,9 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,9 +55,12 @@ class ReservationLifecycleSchedulerServiceImplTest {
     @Mock
     private ReservationLifecycleRowProcessor lifecycleRowProcessor;
 
-    @InjectMocks
     private ReservationLifecycleSchedulerServiceImpl schedulerService;
 
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-04-20T12:00:00Z");
+    private static final OffsetDateTime REVIEW_CUTOFF = OffsetDateTime.parse("2026-04-05T12:00:00Z");
+    private static final OffsetDateTime TOMORROW_START = OffsetDateTime.parse("2026-04-21T03:00:00Z");
+    private static final OffsetDateTime TOMORROW_END = OffsetDateTime.parse("2026-04-22T03:00:00Z");
     private static final OffsetDateTime START = OffsetDateTime.parse("2026-04-01T10:00:00Z");
     private static final OffsetDateTime END = OffsetDateTime.parse("2026-04-05T18:00:00Z");
     private static final OffsetDateTime CREATED = OffsetDateTime.parse("2026-03-01T10:00:00Z");
@@ -82,7 +86,14 @@ class ReservationLifecycleSchedulerServiceImplTest {
     }
 
     @BeforeEach
-    void defaultPolicy() {
+    void setUp() {
+        schedulerService = new ReservationLifecycleSchedulerServiceImpl(
+                reservationService,
+                reservationAvailabilityService,
+                reservationTimingPolicy,
+                mailComposer,
+                lifecycleRowProcessor,
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
         Mockito.lenient().when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
     }
 
@@ -98,10 +109,10 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final Reservation failing = finishedReservation(failingReservationId);
         final Reservation succeeding = finishedReservation(succeedingReservationId);
         Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                NOW, REVIEW_CUTOFF))
                 .thenReturn(List.of(failing, succeeding));
         Mockito.when(reservationService.findReservationsForOwnerReviewAutoSkip(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                NOW, REVIEW_CUTOFF))
                 .thenReturn(List.of());
         Mockito.doThrow(new RiderReservationException("err"))
                 .when(lifecycleRowProcessor).autoSkipRiderReview(RIDER_ID, failingReservationId);
@@ -119,7 +130,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final Reservation reservation = finishedReservation(RESERVATION_ID);
         final ReservationMailPayload payload = reminderPayload(RESERVATION_ID);
         Mockito.when(reservationService.findReminderReservations(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                TOMORROW_START, TOMORROW_END))
                 .thenReturn(List.of(reservation));
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
@@ -142,7 +153,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         // built and nothing is claimed or queued.
         final Reservation reservation = finishedReservation(RESERVATION_ID);
         Mockito.when(reservationService.findReminderReservations(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                TOMORROW_START, TOMORROW_END))
                 .thenReturn(List.of(reservation));
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
@@ -164,7 +175,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final Reservation failing = finishedReservation(RESERVATION_ID);
         final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
         Mockito.when(reservationService.findReminderReservations(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                TOMORROW_START, TOMORROW_END))
                 .thenReturn(List.of(failing, succeeding));
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID, RESERVATION_ID + 1)))
@@ -191,7 +202,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
         Mockito.when(reservationTimingPolicy.getReturnReminderHoursBeforeCheckout()).thenReturn(24);
         Mockito.when(reservationService.findReservationsForReturnReminderEmail(
-                Mockito.any(OffsetDateTime.class), Mockito.eq(24)))
+                NOW, 24))
                 .thenReturn(List.of(failing, succeeding));
         Mockito.when(mailComposer.buildRiderCarReturnPayload(failing))
                 .thenThrow(new IllegalStateException("broken row"));
@@ -210,7 +221,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         // 1. Arrange
         final Reservation failing = finishedReservation(RESERVATION_ID);
         final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
-        Mockito.when(reservationService.findReservationsForReturnCheckoutEmail(Mockito.any(OffsetDateTime.class)))
+        Mockito.when(reservationService.findReservationsForReturnCheckoutEmail(NOW))
                 .thenReturn(List.of(failing, succeeding));
         Mockito.when(mailComposer.buildRiderCarReturnPayload(failing)).thenReturn(Optional.of(returnPayload()));
         Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding)).thenReturn(Optional.of(returnPayload()));
@@ -230,7 +241,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         // 1. Arrange
         final Reservation failing = finishedReservation(RESERVATION_ID);
         final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
-        Mockito.when(reservationService.findReservationsForRiderReviewInviteEmail(Mockito.any(OffsetDateTime.class)))
+        Mockito.when(reservationService.findReservationsForRiderReviewInviteEmail(NOW))
                 .thenReturn(List.of(failing, succeeding));
         Mockito.when(mailComposer.buildRiderReviewInvitePayload(failing)).thenReturn(Optional.of(invitePayload()));
         Mockito.when(mailComposer.buildRiderReviewInvitePayload(succeeding)).thenReturn(Optional.of(invitePayload()));

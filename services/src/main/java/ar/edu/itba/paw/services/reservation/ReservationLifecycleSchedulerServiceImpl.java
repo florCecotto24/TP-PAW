@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
@@ -48,6 +49,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final ReservationMailComposer mailComposer;
     private final ReservationLifecycleRowProcessor lifecycleRowProcessor;
+    private final Clock clock;
 
     @Autowired
     public ReservationLifecycleSchedulerServiceImpl(
@@ -55,12 +57,14 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
             final ReservationAvailabilityService reservationAvailabilityService,
             final ReservationTimingPolicy reservationTimingPolicy,
             final ReservationMailComposer mailComposer,
-            final ReservationLifecycleRowProcessor lifecycleRowProcessor) {
+            final ReservationLifecycleRowProcessor lifecycleRowProcessor,
+            final Clock clock) {
         this.reservationService = reservationService;
         this.reservationAvailabilityService = reservationAvailabilityService;
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.mailComposer = mailComposer;
         this.lifecycleRowProcessor = lifecycleRowProcessor;
+        this.clock = clock;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -75,7 +79,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
      */
     @Override
     public int dispatchReservationReminderEmails() {
-        final LocalDate tomorrow = LocalDate.now(AppTimezone.WALL_ZONE).plusDays(1);
+        final LocalDate tomorrow = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)).plusDays(1);
         final OffsetDateTime from =
                 tomorrow.atStartOfDay(AppTimezone.WALL_ZONE).toInstant().atOffset(ZoneOffset.UTC);
         final OffsetDateTime to =
@@ -116,7 +120,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
      */
     @Override
     public int dispatchReturnReminderEmails() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final int hours = reservationTimingPolicy.getReturnReminderHoursBeforeCheckout();
         final List<Reservation> candidates = reservationService.findReservationsForReturnReminderEmail(now, hours);
         LOGGER.atInfo().addArgument(candidates.size()).addArgument(hours)
@@ -150,7 +154,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
      */
     @Override
     public int dispatchReturnCheckoutEmails() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Reservation> candidates = reservationService.findReservationsForReturnCheckoutEmail(now);
         LOGGER.atInfo().addArgument(candidates.size()).log("Return checkout email run: {} candidate reservation(s)");
         int queued = 0;
@@ -182,7 +186,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
      */
     @Override
     public int dispatchRiderReviewInviteEmails() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Reservation> candidates = reservationService.findReservationsForRiderReviewInviteEmail(now);
         LOGGER.atInfo().addArgument(candidates.size()).log("Rider review invite run: {} candidate reservation(s)");
         int queued = 0;
@@ -219,7 +223,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
             LOGGER.atInfo().addArgument(days).log("Review auto-skip run skipped: feature disabled (days={})");
             return 0;
         }
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final OffsetDateTime endDateCutoff = now.minusDays(days);
         final OffsetDateTime carReturnedAtCutoff = now.minusDays(days);
 
@@ -273,7 +277,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
      */
     @Override
     public int transitionAcceptedReservationsToStarted() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Long> candidateIds = reservationService.findAcceptedReservationIdsWithStartOnOrBefore(now);
         LOGGER.atInfo().addArgument(candidateIds.size())
                 .log("Reservation start transition run: {} accepted reservation(s) at or past pickup time");
@@ -344,7 +348,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     @Override
     @Transactional(readOnly = true)
     public long getCarReservationsThisMonth(final long ownerId, final long carId) {
-        final YearMonth current = YearMonth.now(AppTimezone.WALL_ZONE);
+        final YearMonth current = YearMonth.now(clock.withZone(AppTimezone.WALL_ZONE));
         final OffsetDateTime monthStart =
                 current.atDay(1).atStartOfDay(AppTimezone.WALL_ZONE).toOffsetDateTime();
         final OffsetDateTime nextMonthStart =
@@ -356,6 +360,6 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     @Transactional(readOnly = true)
     public Optional<OffsetDateTime> getCarNextReservationDate(final long ownerId, final long carId) {
         return reservationService.findCarNextActiveReservationDate(
-                ownerId, carId, OffsetDateTime.now(ZoneOffset.UTC));
+                ownerId, carId, OffsetDateTime.now(clock));
     }
 }

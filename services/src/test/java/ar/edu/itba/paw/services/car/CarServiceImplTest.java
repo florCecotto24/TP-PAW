@@ -3,10 +3,12 @@ package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Assertions;
@@ -48,6 +50,8 @@ import ar.edu.itba.paw.services.user.UserService;
  */
 @ExtendWith(MockitoExtension.class)
 public class CarServiceImplTest {
+
+    private static final byte[] PDF = {0x25, 0x50, 0x44, 0x46, 0x2d};
 
     @Mock
     private CarDao carDao;
@@ -528,6 +532,72 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testUploadInsuranceActivatesTheCarWithTheLockedCopyOfItsOwner() {
+        // 1.Arrange: the identity document was committed while this upload waited for the owner's row
+        final User refreshedOwner = User.identities(2L, "o@test.com", "O", "O");
+        final Car car = carWithInsurance(70L, Car.Status.LACK_DOC);
+        Mockito.when(userService.getUserByIdForUpdate(2L)).thenReturn(Optional.of(refreshedOwner));
+        Mockito.when(userReadinessService.meetsPublishingPrerequisites(refreshedOwner)).thenReturn(true);
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(storedFileService.create(2L, "policy.pdf", "application/pdf", PDF)).thenReturn(storedFile(80L));
+        Mockito.when(carDao.updateCarStatusIfCurrent(1L, Car.Status.ACTIVE, Car.Status.LACK_DOC))
+                .thenAnswer(invocation -> {
+                    car.setStatus(Car.Status.ACTIVE);
+                    return true;
+                });
+
+        // 2.Act
+        carService.uploadValidatedCarInsuranceDocument(2L, 1L, "policy.pdf", "application/pdf", PDF);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.ACTIVE, car.getStatus());
+    }
+
+    @Test
+    public void testUploadInsuranceReadsTheCarAfterTakingTheOwnersLock() {
+        // 1.Arrange: another upload replaced file 70 with 71 while this one waited for the owner's row
+        final Set<Long> storedFiles = new HashSet<>(Set.of(71L));
+        final AtomicBoolean ownerLocked = new AtomicBoolean();
+        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
+            ownerLocked.set(true);
+            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
+        });
+        final Car stale = carWithInsurance(70L, Car.Status.ACTIVE);
+        final Car refreshed = carWithInsurance(71L, Car.Status.ACTIVE);
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenAnswer(
+                invocation -> Optional.of(ownerLocked.get() ? refreshed : stale));
+        Mockito.when(storedFileService.create(2L, "policy.pdf", "application/pdf", PDF)).thenAnswer(invocation -> {
+            storedFiles.add(80L);
+            return storedFile(80L);
+        });
+        Mockito.doAnswer(invocation -> {
+            storedFiles.remove(invocation.<Long>getArgument(0));
+            return null;
+        }).when(storedFileService).deleteById(71L);
+
+        // 2.Act
+        carService.uploadValidatedCarInsuranceDocument(2L, 1L, "policy.pdf", "application/pdf", PDF);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of(80L), storedFiles);
+    }
+
+    @Test
+    public void testLockForGalleryWriteFailsWhenTheOwnerCannotBeLocked() {
+        // 1.Arrange
+        final IllegalStateException lockFailure = new IllegalStateException("lock timeout");
+        Mockito.when(userService.getUserByIdForUpdate(2L)).thenThrow(lockFailure);
+
+        // 2.Act
+        final IllegalStateException thrown = Assertions.assertThrows(
+                IllegalStateException.class, () -> carService.lockForGalleryWrite(2L, 1L));
+
+        // 3.Assert
+        Assertions.assertSame(lockFailure, thrown);
+    }
+
+    @Test
     public void testPatchCarClearsABlankDescription() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);
@@ -591,6 +661,18 @@ public class CarServiceImplTest {
 
         // 2.Act and 3.Assert
         Assertions.assertDoesNotThrow(() -> carService.refreshExhaustedCarsToPaused());
+    }
+
+    private static Car carWithInsurance(final long storedFileId, final Car.Status status) {
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(status);
+        car.setInsuranceFile(storedFile(storedFileId));
+        return car;
+    }
+
+    private static StoredFile storedFile(final long id) {
+        return StoredFile.identified(
+                id, User.identities(2L, "o@test.com", "O", "O"), "policy.pdf", "application/pdf", PDF, null);
     }
 
     private static Car activeCarOwnedBy(final long ownerId) {

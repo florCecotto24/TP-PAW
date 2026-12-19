@@ -219,11 +219,8 @@ class UserContactHttpTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            ADMIN + "," + HttpServletResponse.SC_NOT_FOUND,
-            STRANGER + "," + HttpServletResponse.SC_FORBIDDEN
-    })
-    void testOnlyAnAdminLearnsThatAUserDoesNotExist(final String viewer, final int status) throws Exception {
+    @ValueSource(strings = {ADMIN, STRANGER})
+    void testContactOfAMissingUserIsNotFound(final String viewer) throws Exception {
         // 1.Arrange — no user has MISSING_USER_ID
 
         // 2.Act
@@ -231,7 +228,19 @@ class UserContactHttpTest {
                 api.get("/users/" + MISSING_USER_ID, VndMediaType.USER_CONTACT_V1_JSON, basic(viewer));
 
         // 3.Assert
-        assertEquals(status, response.getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testContactOfAMissingUserNeedsASession() throws Exception {
+        // 1.Arrange — no session, and no user has MISSING_USER_ID
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get("/users/" + MISSING_USER_ID, VndMediaType.USER_CONTACT_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
     }
 
     @ParameterizedTest

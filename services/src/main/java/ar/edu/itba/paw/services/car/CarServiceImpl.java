@@ -206,7 +206,8 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void lockForGalleryWrite(final long carId) {
+    public void lockForGalleryWrite(final long ownerId, final long carId) {
+        userService.getUserByIdForUpdate(ownerId);
         carDao.getCarByIdForUpdate(carId);
     }
 
@@ -606,6 +607,8 @@ public class CarServiceImpl implements CarService {
             final String originalFilename,
             final String contentType,
             final byte[] data) {
+        // Before the car: the file insert below share-locks the owner, and identity changes lock owner, then cars.
+        final Optional<User> owner = userService.getUserByIdForUpdate(ownerId);
         // Defense-in-depth: insurance upload can promote a LACK_DOC car back to ACTIVE, so a blocked
         // owner could re-introduce a bookable car this way. Reject before touching storage.
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
@@ -627,11 +630,9 @@ public class CarServiceImpl implements CarService {
             storedFileService.deleteById(previousInsuranceId);
         }
         final Car locked = carDao.getCarById(carId).orElse(car);
-        if (locked.getStatus() == Car.Status.LACK_DOC) {
-            final User owner = userService.getUserById(ownerId).orElse(null);
-            if (owner != null && userReadinessService.meetsPublishingPrerequisites(owner)) {
-                carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
-            }
+        if (locked.getStatus() == Car.Status.LACK_DOC
+                && owner.filter(userReadinessService::meetsPublishingPrerequisites).isPresent()) {
+            carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
         }
     }
 

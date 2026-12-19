@@ -254,7 +254,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void patchUser(final long userId, final UserPatchCommand patch, final long actingUserId) {
-        final User user = userDao.getUserById(userId)
+        final User user = userDao.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         assertCanPatchUser(userId, patch, actingUserId);
         if (user.isDeleted()) {
@@ -262,7 +262,7 @@ public class UserServiceImpl implements UserService {
         }
         if (patch.hasPasswordChange()) {
             changePassword(
-                    userId, patch.getCurrentPassword(), patch.getNewPassword(), patch.getNewPasswordConfirm());
+                    user, patch.getCurrentPassword(), patch.getNewPassword(), patch.getNewPasswordConfirm());
         }
         if (patch.hasProfileFields()) {
             if (patch.getForename() != null || patch.getSurname() != null) {
@@ -372,12 +372,11 @@ public class UserServiceImpl implements UserService {
     }
 
     private void changePassword(
-            final long userId,
+            final User user,
             final String currentPassword,
             final String newPassword,
             final String newPasswordConfirm) {
-        final User basic = userDao.getUserByIdForUpdate(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final User withHash = userDao.findByEmailForAuthentication(basic.getEmail())
+        final User withHash = userDao.findByEmailForAuthentication(user.getEmail())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final String hash = withHash.getPasswordHash().filter(h -> !h.isBlank())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
@@ -385,8 +384,8 @@ public class UserServiceImpl implements UserService {
             throw new IncorrectCurrentPasswordException(MessageKeys.USER_PASSWORD_CURRENT_INCORRECT);
         }
         assertNewPasswordPair(newPassword, newPasswordConfirm);
-        userDao.updatePasswordHash(userId, passwordEncoder.encode(newPassword));
-        passwordResetService.discardCodesOf(userId);
+        userDao.updatePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
+        passwordResetService.discardCodesOf(user.getId());
     }
 
     @Override

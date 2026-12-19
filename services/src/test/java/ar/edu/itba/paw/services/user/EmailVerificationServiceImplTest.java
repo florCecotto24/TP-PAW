@@ -19,7 +19,6 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -38,6 +37,7 @@ class EmailVerificationServiceImplTest {
 
     private static final long USER_ID = 11L;
     private static final int MAX_ATTEMPTS = 8;
+    private static final int OVERLAPPING_ATTEMPTS = 40;
     private static final String EMAIL = "user@example.com";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
     private static final String OTHER_SALT = "fedcba9876543210fedcba9876543210";
@@ -362,18 +362,17 @@ class EmailVerificationServiceImplTest {
     }
 
     @Test
-    void testVerifyEmailAndConsumeCodeChecksOnlyTheAllowedAttemptsWhenTheyOverlap() {
-        // 1.Arrange — every check of the code starts the next attempt before it ends.
+    void testVerifyEmailAndConsumeCodeRejectsEveryAttemptPastTheLimitWhenTheyOverlap() {
+        // 1.Arrange — every check of the code starts the next attempt before it ends; only the last one is right.
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         final AtomicInteger sent = new AtomicInteger();
-        final AtomicInteger checked = new AtomicInteger();
+        final AtomicInteger rejected = new AtomicInteger();
         final InMemoryEmailVerificationCodeDao overlapping = new InMemoryEmailVerificationCodeDao() {
             @Override
             public List<EmailVerificationCode> findActiveCodes(final long userId, final Instant now) {
-                checked.incrementAndGet();
-                sendWrongCode(sent);
+                sendNextCode(sent, rejected);
                 return super.findActiveCodes(userId, now);
             }
         };
@@ -382,12 +381,12 @@ class EmailVerificationServiceImplTest {
         service = serviceOver(overlapping);
 
         // 2.Act
-        while (sent.get() < 40) {
-            sendWrongCode(sent);
+        while (sent.get() < OVERLAPPING_ATTEMPTS) {
+            sendNextCode(sent, rejected);
         }
 
         // 3.Assert
-        Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+        Assertions.assertEquals(OVERLAPPING_ATTEMPTS - MAX_ATTEMPTS, rejected.get());
     }
 
     @Test
@@ -410,9 +409,17 @@ class EmailVerificationServiceImplTest {
         Assertions.assertEquals(USER_ID, verifiedId);
     }
 
-    private void sendWrongCode(final AtomicInteger sent) {
-        if (sent.getAndIncrement() < 40) {
-            Assertions.assertThrows(RydenException.class, () -> service.verifyEmailAndConsumeCode(EMAIL, "000000"));
+    private void sendNextCode(final AtomicInteger sent, final AtomicInteger rejected) {
+        final int attempt = sent.incrementAndGet();
+        if (attempt > OVERLAPPING_ATTEMPTS) {
+            return;
+        }
+        try {
+            service.verifyEmailAndConsumeCode(EMAIL, attempt == OVERLAPPING_ATTEMPTS ? "123456" : "000000");
+        } catch (final VerificationCodeInvalidException wrongCode) {
+            Assertions.assertEquals(MessageKeys.USER_VERIFICATION_CODE_INVALID, wrongCode.getMessageCode());
+        } catch (final OtpAttemptsExceededException pastTheLimit) {
+            rejected.incrementAndGet();
         }
     }
 

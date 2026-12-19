@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.config;
 
+import java.time.Clock;
 import java.util.Properties;
 import java.util.concurrent.Executor;
 
@@ -133,6 +134,11 @@ public class WebContextSmokeConfig {
             protected void doSend(final MimeMessage[] mimeMessages, final Object[] originalMessages) {
             }
         };
+    }
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 
     @Bean

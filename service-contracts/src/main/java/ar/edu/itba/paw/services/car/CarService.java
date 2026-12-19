@@ -75,9 +75,10 @@ public interface CarService {
 
     /**
      * Locks the car row until the transaction ends, so gallery uploads for that car run one at a time
-     * (each reads the last {@code displayOrder} and inserts the next one).
+     * (each reads the last {@code displayOrder} and inserts the next one). Locks the owner's row first:
+     * storing a video share-locks it, and whoever locks both takes the user before the car.
      */
-    void lockForGalleryWrite(long carId);
+    void lockForGalleryWrite(long ownerId, long carId);
 
     /** All cars for the owner (with or without an active/paused listing), paginated and filtered. */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);

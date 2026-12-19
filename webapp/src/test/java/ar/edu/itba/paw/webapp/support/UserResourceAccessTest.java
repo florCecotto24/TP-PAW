@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +20,9 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
@@ -32,6 +35,9 @@ class UserResourceAccessTest {
 
     @Mock
     private ReservationService reservationService;
+
+    @Mock
+    private UserService userService;
 
     @InjectMocks
     private UserResourceAccess access;
@@ -93,6 +99,8 @@ class UserResourceAccessTest {
     void testContactIsHiddenWithoutAReservationInCommon() {
         // 1.Arrange
         Mockito.when(reservationService.existsReservationBetween(99L, 10L)).thenReturn(false);
+        Mockito.when(userService.getUserById(10L))
+                .thenReturn(Optional.of(User.identities(10L, "u@example.com", "A", "B")));
 
         // 2.Act
         final boolean visible = access.canViewContact(10L, stranger);
