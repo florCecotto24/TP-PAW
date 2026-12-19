@@ -195,6 +195,51 @@ class AnonymousRoutesHttpTest {
         assertEquals(before, accountRow());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/brands", "/brands/", "/models", "/models/"})
+    void testThePendingCatalogQueueAsksForASession(final String path) throws Exception {
+        // 1.Arrange — the moderation queue is admin-only, also with the trailing slash the public reads allow
+        final String accept = path.startsWith("/brands") ? VndMediaType.BRAND_V1_JSON : VndMediaType.MODEL_V1_JSON;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, accept, null, request -> {
+            request.setQueryString("validated=false");
+            request.setParameter("validated", "false");
+        });
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @Test
+    void testAPendingBrandIsNotFoundWithoutASession() throws Exception {
+        // 1.Arrange — a brand proposed while publishing a car, not yet validated
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Pending', FALSE)");
+        final long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = 'Pending'", Long.class);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/brands/" + brandId, VndMediaType.BRAND_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testAPendingModelIsNotFoundWithoutASession() throws Exception {
+        // 1.Arrange — a model proposed under the validated brand of setUp
+        jdbcTemplate.update("INSERT INTO car_models (brand_id, name, validated, type)"
+                + " SELECT id, 'Pending', FALSE, 'SEDAN' FROM car_brands WHERE name = 'Sweep'");
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = 'Pending'", Long.class);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/models/" + modelId, VndMediaType.MODEL_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
     /** A body Jersey cannot read gets a 415 before any code asks who is calling, so an open write shows. */
     private Set<String> answeredWithoutASession() throws Exception {
         final Set<String> answered = new TreeSet<>();
