@@ -1,11 +1,13 @@
 package ar.edu.itba.paw.webapp.config;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 
@@ -53,6 +55,8 @@ class WebApplicationContextSmokeTest {
                 context.getBean(ReservationWorkflowService.class);
         final String[] messageControllerBeans =
                 context.getBeanNamesForType(ReservationMessageController.class);
+        final String[] validatorBinderBeans = context.getBeanNamesForType(SpringValidatorBinder.class);
+        final String[] corsSourceBeans = context.getBeanNamesForType(CorsConfigurationSource.class);
 
         // 3.Assert
         assertNotNull(context);
@@ -68,5 +72,7 @@ class WebApplicationContextSmokeTest {
         assertNotNull(userService);
         assertNotNull(reservationWorkflowService);
         assertTrue(messageControllerBeans.length >= 1, "sub-resources must wire too");
+        assertEquals(1, validatorBinderBeans.length, "Jersey validator binder must be a bean");
+        assertEquals(0, corsSourceBeans.length, "no CORS source: the Vite proxy covers development");
     }
 }

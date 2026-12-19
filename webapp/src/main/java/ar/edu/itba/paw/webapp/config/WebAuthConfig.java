@@ -8,8 +8,6 @@ import java.util.Map;
 
 import javax.servlet.http.HttpServletResponse;
 
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.web.cors.CorsConfigurationSource;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.context.annotation.Bean;
@@ -119,7 +117,6 @@ public class WebAuthConfig {
             final HttpSecurity http,
             final AuthenticationManager authenticationManager,
             final JwtAuthenticationFilter jwtFilter,
-            final ObjectProvider<CorsConfigurationSource> corsConfigurationSource,
             final SecurityContextRepository securityContextRepository) throws Exception {
 
         http
@@ -210,14 +207,7 @@ public class WebAuthConfig {
                         .accessDeniedHandler(restAccessDeniedHandler()))
                 // Runs before anonymous + authorization so a valid token populates the context first.
                 .addFilterBefore(jwtFilter, AnonymousAuthenticationFilter.class)
-                .cors(cors -> {
-                    final CorsConfigurationSource source = corsConfigurationSource.getIfAvailable();
-                    if (source != null) {
-                        cors.configurationSource(source);
-                    } else {
-                        cors.disable();
-                    }
-                });
+                .cors(cors -> cors.disable());
 
         return http.build();
     }

@@ -26,5 +26,4 @@ hibernate.show_sql=true
 hibernate.format_sql=true
 hibernate.use_sql_comments=true
 
-# CORS: enabled only with spring.profiles.active=local (see LocalCorsConfig). Vite/Postman against Jetty.
-# Deployed WAR (SPA + /api same-origin) disables CORS — no property needed here beyond the profile.
+# CORS: off. Locally the Vite proxy resolves it; the deployed WAR is same-origin.

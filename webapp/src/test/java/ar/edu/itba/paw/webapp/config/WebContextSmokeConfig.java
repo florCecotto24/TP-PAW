@@ -62,7 +62,7 @@ import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
 @EnableAsync
 @EnableTransactionManagement
 @Configuration
-@Import({JacksonConfig.class, SpringMailConfig.class, WebAuthConfig.class})
+@Import({JacksonConfig.class, SpringMailConfig.class, SpringValidatorBinder.class, WebAuthConfig.class})
 @PropertySource("classpath:application/application.properties")
 @ComponentScan(
         basePackages = {

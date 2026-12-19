@@ -64,6 +64,7 @@ import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
     LocalApplicationEnvironmentConfig.class,
     DeployedApplicationEnvironmentConfig.class,
     SpringMailConfig.class,
+    SpringValidatorBinder.class,
     WebAuthConfig.class
 })
 @PropertySource("classpath:application/application.properties")

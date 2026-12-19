@@ -26,5 +26,4 @@ mail.server.password=change-me-smtp
 # versioned migrations; do not override this to none/validate in the deployed profile.
 # hibernate.hbm2ddl.auto=update
 
-# CORS is disabled when the "local" profile is inactive (default on Pampero): SPA and API share the same
-# origin from this WAR. Do not re-enable wildcard CORS in production.
+# CORS: off. The SPA and the API share the same origin from this WAR.
