@@ -122,9 +122,9 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                                 "mail.reservationCancelled.intro.generic", null, riderLocale));
                 sendReservationCancellationToClient(reservationPayload, riderCtx,
                         reservationPayload.getRecipientEmail());
-                LOGGER.atInfo().addArgument(reservationPayload.getRecipientEmail())
+                LOGGER.atInfo().addArgument(reservationPayload.getReservationId())
                         .addArgument(reservationPayload.getCarId())
-                        .log("Reservation cancellation email sent to {} (car id={})");
+                        .log("Reservation cancellation email sent (reservation id={}, car id={})");
             } catch (final EmailMessagingException | RuntimeException e) {
                 LOGGER.atError().setCause(e).addArgument(reservationPayload.getCarId())
                         .log("Failed to send reservation cancellation email (car id={})");
@@ -141,8 +141,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
             ownerCtx.setVariable("ctaUrl", mailPublicUrls.absolutePathWithSelf(
                     "/my-cars/car/" + ownerPayload.getCarId(), "cars", ownerPayload.getCarId()));
             sendListingDeletionToOwner(ownerPayload, ownerCtx);
-            LOGGER.atInfo().addArgument(ownerPayload.getOwnerEmail()).addArgument(ownerPayload.getCarId())
-                    .log("Listing deletion owner email sent to {} (car id={})");
+            LOGGER.atInfo().addArgument(ownerPayload.getCarId())
+                    .log("Listing deletion owner email sent (car id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(ownerPayload.getCarId())
                     .log("Failed to send listing deletion owner email (car id={})");
@@ -207,8 +207,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         new Object[] { payload.getVehicleLabel() }, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).addArgument(payload.getReservationId())
-                    .log("Owner payment-proof email queued for {} (reservation id={})");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Owner payment-proof email queued (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
                     .log("Failed to queue owner payment-proof email (reservation id={})");
@@ -250,8 +250,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         subjectKey, new Object[] { payload.getVehicleLabel() }, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).addArgument(payload.getReservationId())
-                    .log("Owner refund-proof email queued for {} (reservation id={})");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Owner refund-proof email queued (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
                     .log("Failed to queue owner refund-proof email (reservation id={})");
@@ -278,6 +278,7 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         r.getReservationTotal()))
                 .collect(Collectors.toList());
         ctx.setVariable("overdueReservations", rows);
+        final List<Long> reservationIds = rows.stream().map(OwnerBlockedTemplateRow::getReservationId).toList();
         ctx.setVariable("ctaUrl", mailPublicUrls.absolutePath("/my-reservations?role=owner"));
         final String to = payload.getRecipientEmail();
         try {
@@ -287,10 +288,11 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         "mail.ownerBlocked.subject", new Object[0], mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).addArgument(rows.size())
-                    .log("Owner-blocked email queued for {} ({} overdue refund proofs)");
+            LOGGER.atInfo().addArgument(reservationIds)
+                    .log("Owner-blocked email queued (overdue refund proof reservation ids={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to queue owner-blocked email for {}");
+            LOGGER.atError().setCause(e).addArgument(reservationIds)
+                    .log("Failed to queue owner-blocked email (overdue refund proof reservation ids={})");
         }
     }
 
@@ -341,8 +343,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         "mail.carPausedMissingCbu.subject", new Object[] { vehicleLabel }, locale);
                 mailDispatch.sendEmail(ownerEmail, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(ownerEmail).addArgument(carId)
-                    .log("Car paused (missing CBU) email sent to {} (car id={})");
+            LOGGER.atInfo().addArgument(carId)
+                    .log("Car paused (missing CBU) email sent (car id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(carId)
                     .log("Failed to send car paused (missing CBU) email (car id={})");
@@ -374,8 +376,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         "mail.carPausedMissingIdentity.subject", new Object[] { vehicleLabel }, locale);
                 mailDispatch.sendEmail(ownerEmail, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(ownerEmail).addArgument(carId)
-                    .log("Car paused (missing identity) email sent to {} (car id={})");
+            LOGGER.atInfo().addArgument(carId)
+                    .log("Car paused (missing identity) email sent (car id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(carId)
                     .log("Failed to send car paused (missing identity) email (car id={})");
@@ -406,8 +408,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         "mail.carPausedByAdmin.subject", new Object[] { vehicleLabel }, locale);
                 mailDispatch.sendEmail(ownerEmail, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(ownerEmail).addArgument(carId)
-                    .log("Car paused by admin email sent to {} (car id={})");
+            LOGGER.atInfo().addArgument(carId)
+                    .log("Car paused by admin email sent (car id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(carId)
                     .log("Failed to send car paused by admin email (car id={})");
@@ -445,8 +447,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         "mail.carRejectedByAdmin.subject", new Object[] { vehicleLabel }, locale);
                 mailDispatch.sendEmail(ownerEmail, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(ownerEmail).addArgument(carId)
-                    .log("Catalog entry rejected by admin email sent to {} (car id={})");
+            LOGGER.atInfo().addArgument(carId)
+                    .log("Catalog entry rejected by admin email sent (car id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(carId)
                     .log("Failed to send catalog entry rejected by admin email (car id={})");
@@ -483,8 +485,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                         "mail.carValidatedByAdmin.subject", new Object[] { vehicleLabel }, locale);
                 mailDispatch.sendEmail(ownerEmail, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(ownerEmail).addArgument(carId)
-                    .log("Catalog entry validated by admin email sent to {} (car id={})");
+            LOGGER.atInfo().addArgument(carId)
+                    .log("Catalog entry validated by admin email sent (car id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(carId)
                     .log("Failed to send catalog entry validated by admin email (car id={})");

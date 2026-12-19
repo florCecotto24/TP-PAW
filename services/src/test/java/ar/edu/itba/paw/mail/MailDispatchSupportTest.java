@@ -10,6 +10,8 @@ import org.springframework.core.env.StandardEnvironment;
 
 import ar.edu.itba.paw.exception.email.EmailMessagingException;
 import ar.edu.itba.paw.services.support.RecordingJavaMailSender;
+import ar.edu.itba.paw.services.support.RecordingLogProvider;
+import ar.edu.itba.paw.services.support.RejectingJavaMailSender;
 
 class MailDispatchSupportTest {
 
@@ -45,5 +47,36 @@ class MailDispatchSupportTest {
         // 3.Assert
         Assertions.assertEquals(1, mailSender.sent().size());
         Assertions.assertEquals(to, mailSender.sent().get(0).getRecipients(Message.RecipientType.TO)[0].toString());
+    }
+
+    @Test
+    void testSendEmailRejectedBySmtpKeepsTheReplyWithoutTheAddress() {
+        // 1.Arrange
+        final MailDispatchSupport rejecting =
+                new MailDispatchSupport(new StandardEnvironment(), new RejectingJavaMailSender(), null, null);
+
+        // 2.Act
+        final EmailMessagingException failure = Assertions.assertThrows(EmailMessagingException.class,
+                () -> rejecting.sendEmail("someone@example.com", "Subject", "<p>Body</p>"));
+
+        // 3.Assert
+        Assertions.assertTrue(failure.getMessage().contains("550 5.1.1 <[address]>: Recipient address rejected"));
+        Assertions.assertFalse(failure.getMessage().contains("someone@example.com"));
+        Assertions.assertNull(failure.getCause());
+    }
+
+    @Test
+    void testSendEmailToAMalformedAddressLogsTheSubjectWithoutTheAddress() {
+        // 1.Arrange
+        RecordingLogProvider.clear();
+
+        // 2.Act
+        Assertions.assertThrows(EmailMessagingException.class,
+                () -> mailDispatchSupport.sendEmail("someone@exa mple.com", "Subject", "<p>Body</p>"));
+
+        // 3.Assert
+        final String log = String.join("\n", RecordingLogProvider.entries());
+        Assertions.assertTrue(log.startsWith("ERROR Error sending the email with subject \"Subject\""), log);
+        Assertions.assertFalse(log.contains("someone@"), log);
     }
 }

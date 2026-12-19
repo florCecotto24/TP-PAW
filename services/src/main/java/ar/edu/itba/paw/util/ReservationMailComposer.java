@@ -126,8 +126,8 @@ public final class ReservationMailComposer {
                     .ownerMailLocale(userLocaleService.resolveMailLocaleFor(carOwner))
                     .ownerCbu(ownerCbu)
                     .build();
-            LOGGER.atInfo().addArgument(rider.getEmail()).addArgument(reservation.getId())
-                    .log("Queueing car-based reservation confirmation email to {} for reservation id={}");
+            LOGGER.atInfo().addArgument(rider.getId()).addArgument(reservation.getId())
+                    .log("Queueing car-based reservation confirmation email to user id={} for reservation id={}");
             emailService.sendReservationConfirmationEmail(payload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservation.getId())
@@ -238,8 +238,8 @@ public final class ReservationMailComposer {
                     .cancellationStatus(reservation.getStatus())
                     .notifyOwnerCancellation(notifyOwnerCancellation)
                     .build();
-            LOGGER.atInfo().addArgument(rider.getEmail()).addArgument(reservation.getId())
-                    .log("Queueing reservation cancellation email to {} for reservation id={}");
+            LOGGER.atInfo().addArgument(rider.getId()).addArgument(reservation.getId())
+                    .log("Queueing reservation cancellation email to user id={} for reservation id={}");
             emailService.sendReservationCancellationEmail(cancelPayload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservation.getId())
@@ -286,8 +286,8 @@ public final class ReservationMailComposer {
                     .riderMailLocale(userLocaleService.resolveMailLocaleFor(rider))
                     .ownerMailLocale(userLocaleService.resolveMailLocaleFor(listingOwner))
                     .build();
-            LOGGER.atInfo().addArgument(rider.getEmail()).addArgument(reservation.getId())
-                    .log("Queueing rider reservation confirmed-after-proof email to {} for reservation id={}");
+            LOGGER.atInfo().addArgument(rider.getId()).addArgument(reservation.getId())
+                    .log("Queueing rider reservation confirmed-after-proof email to user id={} for reservation id={}");
             emailService.sendRiderReservationConfirmedAfterPaymentProof(payload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservation.getId())
@@ -318,8 +318,8 @@ public final class ReservationMailComposer {
                     .startDate(reservation.getStartDate())
                     .endDate(reservation.getEndDate())
                     .build();
-            LOGGER.atInfo().addArgument(owner.getEmail()).addArgument(reservationId)
-                    .log("Queueing owner payment-proof email to {} (reservation id={})");
+            LOGGER.atInfo().addArgument(owner.getId()).addArgument(reservationId)
+                    .log("Queueing owner payment-proof email to user id={} (reservation id={})");
             emailService.sendOwnerPaymentProofReceivedEmail(mailPayload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservationId)
@@ -354,8 +354,8 @@ public final class ReservationMailComposer {
                     .startDate(reservation.getStartDate())
                     .endDate(reservation.getEndDate())
                     .build();
-            LOGGER.atInfo().addArgument(rider.getEmail()).addArgument(reservationId)
-                    .log("Queueing rider refund-proof email to {} (reservation id={})");
+            LOGGER.atInfo().addArgument(rider.getId()).addArgument(reservationId)
+                    .log("Queueing rider refund-proof email to user id={} (reservation id={})");
             emailService.sendRiderRefundProofReceivedEmail(mailPayload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservationId)
@@ -398,8 +398,8 @@ public final class ReservationMailComposer {
                     .refundProofDeadlineAt(deadlineOpt.get())
                     .dueReminder(dueReminder)
                     .build();
-            LOGGER.atInfo().addArgument(owner.getEmail()).addArgument(reservation.getId())
-                    .log("Queueing owner refund-proof obligation email to {} (reservation id={})");
+            LOGGER.atInfo().addArgument(owner.getId()).addArgument(reservation.getId())
+                    .log("Queueing owner refund-proof obligation email to user id={} (reservation id={})");
             emailService.sendOwnerRefundProofObligationEmail(mailPayload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservation.getId())

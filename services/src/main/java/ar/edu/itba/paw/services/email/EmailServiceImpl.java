@@ -30,6 +30,7 @@ import ar.edu.itba.paw.models.email.reservation.OwnerPaymentProofReceivedEmailPa
 import ar.edu.itba.paw.models.email.reservation.OwnerRefundProofObligationEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestConversationEntry;
 import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
@@ -216,10 +217,8 @@ public class EmailServiceImpl implements EmailService {
         try {
             sendReservationConfirmationToClient(payload, riderCtx);
             sendReservationConfirmationToOwner(payload, ownerCtx);
-            LOGGER.atInfo().addArgument(payload.getRecipientEmail()).addArgument(payload.getReservationId())
-                    .log("Reservation confirmation email sent to {} (reservation id={})");
-            LOGGER.atInfo().addArgument(payload.getOwnerEmail()).addArgument(payload.getReservationId())
-                    .log("Reservation confirmation email sent to {} (reservation id={})");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Reservation confirmation emails sent to the rider and the owner (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
                     .log("Failed to send reservation confirmation email (reservation id={})");
@@ -242,8 +241,8 @@ public class EmailServiceImpl implements EmailService {
                         payload.getMessageLocale());
                 mailDispatch.sendEmail(payload.getRecipientEmail(), subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(payload.getRecipientEmail()).addArgument(payload.getReservationId())
-                    .log("Rider reservation confirmed-after-proof email sent to {} (reservation id={})");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Rider reservation confirmed-after-proof email sent (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
                     .log("Failed to send rider confirmed-after-proof email (reservation id={})");
@@ -265,9 +264,11 @@ public class EmailServiceImpl implements EmailService {
                 final String subject = emailMessageSource.getMessage("mail.reservationReminder.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Reminder sent to {}");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Reservation reminder email sent (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send reservation reminder email to {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
+                    .log("Failed to send reservation reminder email (reservation id={})");
         }
     }
 
@@ -290,9 +291,11 @@ public class EmailServiceImpl implements EmailService {
                         mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Due payment proof reminder email queued for {}");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Due payment proof reminder email queued (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to queue due payment proof reminder email for {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
+                    .log("Failed to queue due payment proof reminder email (reservation id={})");
         }
     }
 
@@ -316,10 +319,8 @@ public class EmailServiceImpl implements EmailService {
         try {
             sendReservationCancellationToClient(mail, riderCtx, mail.getRecipientEmail());
             sendReservationCancellationToOwner(mail, ownerCtx);
-            LOGGER.atInfo().addArgument(mail.getRecipientEmail()).addArgument(mail.getReservationId())
-                    .log("Reservation cancellation email sent to {} (reservation id={})");
-            LOGGER.atInfo().addArgument(mail.getOwnerEmail()).addArgument(mail.getReservationId())
-                    .log("Reservation cancellation email sent to {} (reservation id={})");
+            LOGGER.atInfo().addArgument(mail.getReservationId())
+                    .log("Reservation cancellation emails sent to the rider and the owner (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(mail.getReservationId())
                     .log("Failed to send reservation cancellation email (reservation id={})");
@@ -341,9 +342,11 @@ public class EmailServiceImpl implements EmailService {
                 final String subject = emailMessageSource.getMessage("mail.riderReturnReminder.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Return reminder email queued for {}");
+            LOGGER.atInfo().addArgument(payload.getReservationDetailPath())
+                    .log("Return reminder email queued (reservation path={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to queue return reminder email for {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getReservationDetailPath())
+                    .log("Failed to queue return reminder email (reservation path={})");
         }
     }
 
@@ -362,9 +365,11 @@ public class EmailServiceImpl implements EmailService {
                 final String subject = emailMessageSource.getMessage("mail.riderReturnCheckout.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Return checkout email queued for {}");
+            LOGGER.atInfo().addArgument(payload.getReservationDetailPath())
+                    .log("Return checkout email queued (reservation path={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to queue return checkout email for {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getReservationDetailPath())
+                    .log("Failed to queue return checkout email (reservation path={})");
         }
     }
 
@@ -387,9 +392,11 @@ public class EmailServiceImpl implements EmailService {
                 final String subject = emailMessageSource.getMessage("mail.riderReviewInvite.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Rider review invite email queued for {}");
+            LOGGER.atInfo().addArgument(payload.getReviewSectionPath())
+                    .log("Rider review invite email queued (reservation path={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to queue rider review invite email for {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getReviewSectionPath())
+                    .log("Failed to queue rider review invite email (reservation path={})");
         }
     }
 
@@ -423,8 +430,8 @@ public class EmailServiceImpl implements EmailService {
                         new Object[] { payload.getVehicleLabel() }, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).addArgument(payload.getReservationId())
-                    .log("Rider refund-proof email queued for {} (reservation id={})");
+            LOGGER.atInfo().addArgument(payload.getReservationId())
+                    .log("Rider refund-proof email queued (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
                     .log("Failed to queue rider refund-proof email (reservation id={})");
@@ -452,6 +459,9 @@ public class EmailServiceImpl implements EmailService {
         ctx.setVariable("totalMessageCount", payload.getTotalMessageCount());
         ctx.setVariable("conversationCount", payload.getConversations().size());
         ctx.setVariable("conversations", payload.getConversations());
+        final List<Long> reservationIds = payload.getConversations().stream()
+                .map(ReservationChatDigestConversationEntry::getReservationId)
+                .toList();
         try {
             mailDispatch.runMail(() -> {
                 final String htmlContent = htmlTemplateEngine.process(RESERVATION_CHAT_DIGEST_TEMPLATE, ctx);
@@ -460,11 +470,11 @@ public class EmailServiceImpl implements EmailService {
                         new Object[] { payload.getTotalMessageCount() }, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).addArgument(payload.getTotalMessageCount())
-                    .log("Reservation chat digest email sent to {} ({} message(s))");
+            LOGGER.atInfo().addArgument(payload.getTotalMessageCount()).addArgument(reservationIds)
+                    .log("Reservation chat digest email sent ({} message(s), reservation ids={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to)
-                    .log("Failed to send reservation chat digest email to {}");
+            LOGGER.atError().setCause(e).addArgument(reservationIds)
+                    .log("Failed to send reservation chat digest email (reservation ids={})");
         }
     }
 

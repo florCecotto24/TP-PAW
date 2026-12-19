@@ -83,9 +83,8 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.emailVerification.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Email verification code sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send email verification code to {}");
+            LOGGER.atError().setCause(e).log("Failed to send email verification code");
         }
     }
 
@@ -110,9 +109,8 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.adminInvitation.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Admin invitation email sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send admin invitation email to {}");
+            LOGGER.atError().setCause(e).log("Failed to send admin invitation email");
         }
     }
 
@@ -141,12 +139,11 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.adminPromoted.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo()
-                    .addArgument(to)
-                    .addArgument(payload.getTargetUserId())
-                    .log("Admin promoted email sent to {} (target user id={})");
+            LOGGER.atInfo().addArgument(payload.getTargetUserId())
+                    .log("Admin promoted email sent (target user id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send admin promoted email to {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getTargetUserId())
+                    .log("Failed to send admin promoted email (target user id={})");
         }
     }
 
@@ -177,9 +174,8 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.passwordReset.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Password reset code sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send password reset code to {}");
+            LOGGER.atError().setCause(e).log("Failed to send password reset code");
         }
     }
 }
