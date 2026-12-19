@@ -20,6 +20,7 @@ import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.car.CarBrandService;
+import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.user.AdminService;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,13 +31,16 @@ class BrandCatalogSupportTest {
     @Mock
     private CarBrandService carBrandService;
     @Mock
+    private CarModelService carModelService;
+    @Mock
     private AdminService adminService;
 
     private BrandCatalogSupport support;
 
     @BeforeEach
     void setUp() {
-        support = new BrandCatalogSupport(carBrandService, adminService);
+        support = new BrandCatalogSupport(
+                carBrandService, adminService, new CatalogResourceAccess(carBrandService, carModelService));
         SecurityContextHolder.clearContext();
     }
 

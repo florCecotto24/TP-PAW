@@ -8,7 +8,6 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
@@ -20,7 +19,6 @@ import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.BrandDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
-import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 
 /**
  * HTTP orchestration for the brand catalog ({@code /brands}). Models live in {@code /models}.
@@ -30,12 +28,15 @@ public final class BrandCatalogSupport {
 
     private final CarBrandService carBrandService;
     private final AdminService adminService;
+    private final CatalogResourceAccess catalogResourceAccess;
 
     public BrandCatalogSupport(
             final CarBrandService carBrandService,
-            final AdminService adminService) {
+            final AdminService adminService,
+            final CatalogResourceAccess catalogResourceAccess) {
         this.carBrandService = carBrandService;
         this.adminService = adminService;
+        this.catalogResourceAccess = catalogResourceAccess;
     }
 
     public Response listBrands(
@@ -43,7 +44,7 @@ public final class BrandCatalogSupport {
             final PaginationParams paging,
             final UriInfo uriInfo) {
         // validated=false is admin-only (WebAuthConfig). Without the param, non-admins get only validated brands.
-        final Boolean visible = validated == null && !isAdmin() ? Boolean.TRUE : validated;
+        final Boolean visible = validated == null && !catalogResourceAccess.isAdmin() ? Boolean.TRUE : validated;
         final Page<CarBrand> brandPage =
                 carBrandService.findPage(visible, paging.getZeroBasedPage(), paging.getPageSize());
         final List<BrandDto> dtos = brandPage.getContent().stream()
@@ -93,9 +94,5 @@ public final class BrandCatalogSupport {
         }
         adminService.rejectCarBrand(id);
         return Response.noContent().build();
-    }
-
-    private static boolean isAdmin() {
-        return AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication());
     }
 }
