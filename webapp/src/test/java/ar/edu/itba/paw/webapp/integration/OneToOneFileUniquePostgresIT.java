@@ -28,7 +28,7 @@ import org.testcontainers.DockerClientFactory;
 @EnabledIf("dockerAvailable")
 class OneToOneFileUniquePostgresIT {
 
-    private static final String MIGRATION = "db/migration/V61__one_to_one_file_fks_unique.sql";
+    private static final String MIGRATION = "db/migration/V60__one_to_one_file_fks_unique.sql";
 
     private static final List<String> EXPECTED_CONSTRAINTS = List.of(
             "cars_insurance_file_id_unique",
