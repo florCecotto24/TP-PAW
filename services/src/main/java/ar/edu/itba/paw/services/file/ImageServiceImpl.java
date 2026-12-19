@@ -13,7 +13,6 @@ import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
-import ar.edu.itba.paw.models.util.media.ImageResizer;
 import ar.edu.itba.paw.persistence.file.ImageDao;
 import ar.edu.itba.paw.util.UploadBinaryMegabyte;
 

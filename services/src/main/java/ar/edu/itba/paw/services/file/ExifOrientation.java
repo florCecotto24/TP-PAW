@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.models.util.media;
+package ar.edu.itba.paw.services.file;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;

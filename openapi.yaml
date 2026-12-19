@@ -2064,7 +2064,8 @@ components:
         hasta 320 px, para tarjetas, avatares y tiras de miniaturas) o `medium`
         (hasta 1024 px, para la foto principal de un detalle). Sin el parámetro
         se sirve el original. Si la imagen ya entra en ese tamaño (o su formato
-        no se decodifica en el servidor: WebP y AVIF), se sirve el original. Cada
+        no se decodifica en el servidor: WebP y AVIF), o si se subió antes de que
+        existieran las copias, se sirve el original. Cada
         variante tiene su propio `ETag`. Un valor desconocido → `400`. El
         cliente lo agrega al link que recibe (`links.cover`, `links.self` de una
         foto, `links.profilePicture`, `links.image` de una reseña); no arma URIs.
