@@ -29,6 +29,7 @@ public final class RydenDataSourceFactory {
         config.setJdbcUrl(url);
         config.setUsername(username);
         config.setPassword(password);
+        config.addDataSourceProperty("logServerErrorDetail", "false");
         config.setPoolName("ryden-pool");
         config.setMaximumPoolSize(MAX_POOL_SIZE);
         config.setMinimumIdle(MIN_IDLE);

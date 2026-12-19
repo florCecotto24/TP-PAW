@@ -294,7 +294,7 @@ Rules:
 
 ## Transactions
 
-All service methods need `@Transactional` (`org.springframework.transaction.annotation.Transactional`). Read-only methods: `@Transactional(readOnly = true)` (pool hint for primary/replica).
+All service methods need `@Transactional` (`org.springframework.transaction.annotation.Transactional`). Read-only methods: `@Transactional(readOnly = true)` (Hibernate then skips the automatic flush; PostgreSQL does not reject a write there, so never put one in such a method).
 
 With JPA, transactional boundaries also control **dirty checking** and **auto-flush**: a `@Transactional(readOnly = true)` method must not rely on persisted mutations from that method — use a writable transaction when the entity state should commit.
 
@@ -302,7 +302,7 @@ With JPA, transactional boundaries also control **dirty checking** and **auto-fl
 
 **Proxy limitation**: Internal `this.someMethod()` calls skip the proxy and ignore `@Transactional`. Only external calls through the proxy apply. Annotate public service methods individually; do not rely on class-level + internal delegation.
 
-**One connection per request**: never open a transaction (`REQUIRES_NEW`, or `NOT_SUPPORTED` with another transaction inside) while the request has one open. `OpenEntityManagerInViewFilter` keeps the first connection until the request ends, so the second one is taken on top of it, and with every connection of a pool taken that way the API stalls. When something must stay committed although the operation rolls back, the public service method goes without `@Transactional` and calls one transactional bean after another: each commits before the next opens, all on the request's connection. That is how an OTP attempt is counted: `OtpAttemptLimiter.registerAttempt` commits before the code is checked (`PasswordResetServiceImpl.matchesResetCode`, `EmailVerificationServiceImpl.verifyEmailAndConsumeCode` with `EmailVerificationCodeConsumer`). A wrong password at sign-in is counted the same way, once the comparison fails (`PasswordLoginServiceImpl.matchesPassword`). `REQUIRES_NEW` per row is for the scheduled sweeps, which have no transaction open.
+**One connection per request**: never open a transaction (`REQUIRES_NEW`, or `NOT_SUPPORTED` with another transaction inside) while the request has one open. The connection goes back to the pool when each transaction ends (`hibernate.connection.handling_mode` in `WebConfig`), but a transaction opened inside another still takes a second one on top of the first, and with every connection of a pool taken that way the API stalls. When something must stay committed although the operation rolls back, the public service method goes without `@Transactional` and calls one transactional bean after another: each commits and returns its connection before the next opens. That is how an OTP attempt is counted: `OtpAttemptLimiter.registerAttempt` commits before the code is checked (`PasswordResetServiceImpl.matchesResetCode`, `EmailVerificationServiceImpl.verifyEmailAndConsumeCode` with `EmailVerificationCodeConsumer`). A wrong password at sign-in is counted the same way, once the comparison fails (`PasswordLoginServiceImpl.matchesPassword`). `REQUIRES_NEW` per row is for the scheduled sweeps, which have no transaction open.
 
 ### PR checks (transactionality)
 

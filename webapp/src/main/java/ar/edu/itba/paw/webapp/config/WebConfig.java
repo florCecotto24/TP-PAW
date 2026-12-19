@@ -213,8 +213,9 @@ public class WebConfig {
 
     /**
      * Hibernate JPA properties are read from the {@link Environment} (application.properties + active profile
-     * override). Verbose SQL logging is off by default; enable it per environment via {@code hibernate.show_sql} /
-     * {@code hibernate.format_sql} in {@code application-local.properties}.
+     * override), except the connection handling mode, which is the same everywhere. Verbose SQL logging is off by
+     * default; enable it per environment via {@code hibernate.show_sql} / {@code hibernate.format_sql} in
+     * {@code application-local.properties}.
      */
     @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(
@@ -234,6 +235,8 @@ public class WebConfig {
         copyIfPresent(environment, properties, "hibernate.show_sql");
         copyIfPresent(environment, properties, "hibernate.format_sql");
         copyIfPresent(environment, properties, "hibernate.use_sql_comments");
+        properties.setProperty(
+                "hibernate.connection.handling_mode", "DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION");
         return properties;
     }
 
@@ -253,8 +256,9 @@ public class WebConfig {
     @Bean(name = "mailTaskExecutor")
     public Executor mailTaskExecutor(final Environment environment) {
         final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(environment.getProperty("app.mail.pool.core-size", Integer.class, 1));
+        executor.setCorePoolSize(environment.getProperty("app.mail.pool.core-size", Integer.class, 4));
         executor.setMaxPoolSize(environment.getProperty("app.mail.pool.max-size", Integer.class, 4));
+        executor.setAllowCoreThreadTimeOut(true);
         executor.setQueueCapacity(environment.getProperty("app.mail.pool.queue-capacity", Integer.class, 200));
         executor.setThreadNamePrefix("mail-async-");
         final ClassLoader webAppClassLoader = WebConfig.class.getClassLoader();

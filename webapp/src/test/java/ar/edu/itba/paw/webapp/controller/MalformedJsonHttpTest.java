@@ -92,6 +92,20 @@ class MalformedJsonHttpTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"{\"forename\": %s}", "{\"forename\": {\"nested\": %s}}"})
+    void testANumberLongerThanTheParserAcceptsIsABadRequestWithTheErrorType(final String template) throws Exception {
+        // 1.Arrange
+        final String body = String.format(template, "1".repeat(1001));
+
+        // 2.Act
+        final MockHttpServletResponse response = register(body);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentType().startsWith(ErrorDto.mediaType()), response.getContentType());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"{\"forename\": \"Ada\", ", "{\"forename\": {\"nested\": 1}}"})
     void testTheBodyNamesNothingOfTheFramework(final String body) throws Exception {
         // 1.Arrange — no session

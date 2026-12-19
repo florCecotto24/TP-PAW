@@ -38,4 +38,16 @@ class RydenDataSourceFactoryTest {
         assertEquals("user", config.getUsername());
         assertEquals("secret", config.getPassword());
     }
+
+    @Test
+    void testPoolConfigKeepsRowValuesOutOfDatabaseErrors() {
+        // 1.Arrange
+        final String url = "jdbc:postgresql://localhost:5432/paw";
+
+        // 2.Act
+        final HikariConfig config = RydenDataSourceFactory.poolConfig(url, "user", "secret");
+
+        // 3.Assert
+        assertEquals("false", config.getDataSourceProperties().getProperty("logServerErrorDetail"));
+    }
 }

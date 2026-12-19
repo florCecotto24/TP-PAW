@@ -43,6 +43,22 @@ class WebConfigExecutorsTest {
     }
 
     @Test
+    void testMailTaskExecutorStartsEveryThreadBeforeQueueing() throws IOException {
+        // 1.Arrange
+        final MockEnvironment environment = shippedEnvironment();
+
+        // 2.Act
+        final ThreadPoolTaskExecutor executor = (ThreadPoolTaskExecutor) new WebConfig().mailTaskExecutor(environment);
+
+        // 3.Assert
+        final ThreadPoolExecutor pool = executor.getThreadPoolExecutor();
+        assertTrue(pool.getCorePoolSize() > 1, "a single thread lets a chat digest delay a verification code");
+        assertEquals(pool.getMaximumPoolSize(), pool.getCorePoolSize());
+        assertTrue(pool.allowsCoreThreadTimeOut());
+        executor.shutdown();
+    }
+
+    @Test
     void testTaskSchedulerUsesConfiguredPoolSize() throws IOException {
         // 1.Arrange
         final MockEnvironment environment = shippedEnvironment();
