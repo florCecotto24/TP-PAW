@@ -5,10 +5,10 @@ import { Alert, Button, Form } from 'react-bootstrap';
 import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
 import { ApiError } from '../../api/client';
-import { apiErrorMessage } from './errorMessage';
+import { useClientConfig } from '../../api/clientConfig';
+import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { findUserUriByEmail, requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
-  registrationPasswordLimits,
   validatePassword,
   validatePasswordConfirm,
 } from './passwordValidation';
@@ -37,10 +37,11 @@ export default function ForgotResetPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [codeRejected, setCodeRejected] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const limits = registrationPasswordLimits();
+  const limits = useClientConfig().user;
 
   useEffect(() => {
     document.body.classList.add('auth-page');
@@ -117,6 +118,7 @@ export default function ForgotResetPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    setCodeRejected(false);
 
     const passwordOk = applyPasswordValidation(password);
     const confirmOk = applyPasswordConfirmValidation(password, passwordConfirm);
@@ -143,10 +145,22 @@ export default function ForgotResetPage() {
       await resetPasswordAndSignIn(userUri, trimmedEmail, resetCode.trim(), body);
       navigate(paths.home, { replace: true });
     } catch (err) {
-      setError(apiErrorMessage(t, err));
+      if (isRejectedCode(err)) {
+        setCodeRejected(true);
+        setError(t('error.byCode.user.passwordReset.codeInvalid'));
+      } else {
+        setError(apiErrorMessage(t, err));
+      }
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function askForAnotherCode() {
+    setStep('request');
+    setError(null);
+    setCodeRejected(false);
+    setResetCode('');
   }
 
   const isReset = step === 'reset';
@@ -158,7 +172,7 @@ export default function ForgotResetPage() {
           <div className="bg-white rounded-4 shadow-sm p-4 p-md-5">
             <h1 className="h4 mb-3">{t('auth.forgot.title')}</h1>
             <p className="text-muted small mb-4">
-              {isReset ? t('auth.forgot.reset.intro') : t('auth.forgot.intro')}
+              {isReset ? t('auth.forgot.resetIntro') : t('auth.forgot.intro')}
             </p>
 
             {error && (
@@ -170,6 +184,18 @@ export default function ForgotResetPage() {
                     <Link to={paths.verifyEmail} state={{ email: email.trim() }} className="alert-link">
                       {t('auth.forgot.verifyFirstLink')}
                     </Link>
+                  </>
+                )}
+                {codeRejected && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="btn btn-link alert-link p-0 align-baseline"
+                      onClick={askForAnotherCode}
+                    >
+                      {t('auth.forgot.askAnother')}
+                    </button>
                   </>
                 )}
               </Alert>

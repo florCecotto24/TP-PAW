@@ -2,11 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
+import { useClientConfig } from '../../api/clientConfig';
 import { hrefToRelativeApiPath } from '../../api/uri';
 import { useSessionStore } from '../../session/sessionStore';
-import { apiErrorMessage } from './errorMessage';
+import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { paths } from '../../routes/paths';
-import { registrationPasswordLimits } from './passwordValidation';
 import { findUserUriByEmail, requestVerificationCode } from './accountCodes';
 
 /** Accepts only a same-origin user URN (`/users/{id}`) from the query string before PATCHing it. */
@@ -37,6 +37,7 @@ function isTrustedUserUri(userUri: string): boolean {
 // PATCH {"emailVerified": false} on the user: links.self of the registration 201, or GET /users?email=.
 export default function VerifyEmailPage() {
   const { t } = useTranslation();
+  const { otpCodeTtlMinutes } = useClientConfig().user;
   const navigate = useNavigate();
   const login = useSessionStore((s) => s.login);
   const [params] = useSearchParams();
@@ -76,7 +77,7 @@ export default function VerifyEmailPage() {
       await login(email.trim(), code.trim());
       navigate('/');
     } catch (err) {
-      setError(apiErrorMessage(t, err));
+      setError(isRejectedCode(err) ? t('error.byCode.user.verification.codeInvalid') : apiErrorMessage(t, err));
     } finally {
       setSubmitting(false);
     }
@@ -104,7 +105,7 @@ export default function VerifyEmailPage() {
         return;
       }
       await requestVerificationCode(userUri);
-      setInfo(t('auth.verify.resent', { minutes: registrationPasswordLimits().otpCodeTtlMinutes }));
+      setInfo(t('auth.verify.resent', { minutes: otpCodeTtlMinutes }));
     } catch (err) {
       setError(apiErrorMessage(t, err));
     } finally {
@@ -121,7 +122,7 @@ export default function VerifyEmailPage() {
             <p className="text-muted small mb-4">{t('auth.verify.intro')}</p>
 
             {emailFromLink && (
-              <p>{t(emailFromReset ? 'auth.verify.askForCode' : 'auth.verify.sentTo', { email: emailFromLink, minutes: registrationPasswordLimits().otpCodeTtlMinutes })}</p>
+              <p>{t(emailFromReset ? 'auth.verify.askForCode' : 'auth.verify.sentTo', { email: emailFromLink, minutes: otpCodeTtlMinutes })}</p>
             )}
 
             {error && (

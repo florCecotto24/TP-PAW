@@ -161,6 +161,11 @@ export function getClientConfig(): ClientConfigDto {
   return useClientConfigStore.getState().config ?? CLIENT_CONFIG_FALLBACK;
 }
 
+/** The limits for a render: the screen follows {@code GET /config} when it answers after the first paint. */
+export function useClientConfig(): ClientConfigDto {
+  return useClientConfigStore((s) => s.config) ?? CLIENT_CONFIG_FALLBACK;
+}
+
 export function megabytesToBytes(megabytes: number): number {
   return megabytes * 1024 * 1024;
 }

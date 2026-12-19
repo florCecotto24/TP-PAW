@@ -48,7 +48,7 @@ const es: Record<string, string> = {
 
   'auth.forgot.title': 'Recuperar contraseña',
   'auth.forgot.intro': 'Ingresá tu email y te enviaremos un código para restablecer tu contraseña.',
-  'auth.forgot.reset.intro': 'Ingresá el código que recibiste y tu nueva contraseña.',
+  'auth.forgot.resetIntro': 'Ingresá el código que recibiste y tu nueva contraseña.',
   'auth.forgot.back': 'Volver',
   'auth.forgot.email': 'Email',
   'auth.forgot.submit': 'Enviar código',
@@ -60,6 +60,7 @@ const es: Record<string, string> = {
   'auth.forgot.confirmPassword': 'Confirmar nueva contraseña',
   'auth.forgot.reset': 'Restablecer contraseña',
   'auth.forgot.resetting': 'Restableciendo...',
+  'auth.forgot.askAnother': 'Pedir otro código',
   'auth.forgot.missingUser': 'Completá tu email y el código que te enviamos para poder continuar.',
   'auth.forgot.unknownEmail': 'No hay ninguna cuenta con ese email.',
   'auth.forgot.verifyFirst': 'Verificá tu email primero: hasta entonces no podemos enviarte un código para restablecer la contraseña.',
@@ -112,7 +113,7 @@ const en: Record<string, string> = {
 
   'auth.forgot.title': 'Reset password',
   'auth.forgot.intro': "Enter your email and we'll send you a code to reset your password.",
-  'auth.forgot.reset.intro': 'Enter the code you received and your new password.',
+  'auth.forgot.resetIntro': 'Enter the code you received and your new password.',
   'auth.forgot.back': 'Back',
   'auth.forgot.email': 'Email',
   'auth.forgot.submit': 'Send code',
@@ -124,6 +125,7 @@ const en: Record<string, string> = {
   'auth.forgot.confirmPassword': 'Confirm new password',
   'auth.forgot.reset': 'Reset password',
   'auth.forgot.resetting': 'Resetting...',
+  'auth.forgot.askAnother': 'Ask for another code',
   'auth.forgot.missingUser': 'Enter your email and the code we sent you to continue.',
   'auth.forgot.unknownEmail': 'There is no account with that email.',
   'auth.forgot.verifyFirst': 'Verify your email first: until then we cannot send you a code to reset your password.',

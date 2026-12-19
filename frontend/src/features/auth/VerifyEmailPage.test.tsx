@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +17,7 @@ describe('VerifyEmailPage', () => {
   });
 
   afterEach(async () => {
+    cleanup();
     await i18n.changeLanguage('es');
     vi.unstubAllGlobals();
     useClientConfigStore.setState({ config: null, ready: false });
@@ -103,5 +104,45 @@ describe('VerifyEmailPage', () => {
     // 3.Assert
     expect(screen.getByText(/^Pedí un código nuevo para ada@example\.com/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Verificar' })).toHaveProperty('disabled', false);
+  });
+
+  it.each([
+    ['es', 'Código de verificación', 'Verificar', 'El código de verificación es inválido o expiró.'],
+    ['en', 'Verification code', 'Verify', 'The verification code is invalid or expired.'],
+  ])('testAUsedCodeIsNamedIn_%s', async (language, label, button, expected) => {
+    // 1.Arrange
+    await i18n.changeLanguage(language);
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ status: 401, code: 'invalid_credentials' }), { status: 401 }));
+    render(
+      <MemoryRouter initialEntries={['/verify-email?email=ada@example.com']}>
+        <VerifyEmailPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '000000' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: button }));
+
+    // 3.Assert
+    expect((await screen.findByRole('alert')).textContent).toBe(expected);
+  });
+
+  it('testTheMinutesFollowAConfigurationThatArrivesLate', () => {
+    // 1.Arrange
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: { email: 'ada@example.com' } }]}>
+        <VerifyEmailPage />
+      </MemoryRouter>,
+    );
+
+    // 2.Act
+    act(() => useClientConfigStore.setState({
+      config: { ...CLIENT_CONFIG_FALLBACK, user: { ...CLIENT_CONFIG_FALLBACK.user, otpCodeTtlMinutes: 7 } },
+      ready: true,
+    }));
+
+    // 3.Assert
+    expect(screen.getByText(/vence a los 7 min\./)).toBeTruthy();
   });
 });

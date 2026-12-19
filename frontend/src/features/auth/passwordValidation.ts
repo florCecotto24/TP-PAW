@@ -2,7 +2,7 @@ import { getClientConfig } from '../../api/clientConfig';
 
 export type PasswordPairValidationError = 'tooShort' | 'tooLong' | 'mismatch';
 
-export function registrationPasswordLimits() {
+function registrationPasswordLimits() {
   return getClientConfig().user;
 }
 

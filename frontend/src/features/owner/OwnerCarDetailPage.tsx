@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Modal } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
+import { useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
 import {
   deactivateCar,
@@ -70,7 +71,7 @@ export default function OwnerCarDetailPage() {
   const [minDays, setMinDays] = useState('1');
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [minDaysError, setMinDaysError] = useState<string | null>(null);
-  const carValidation = carValidationLimits();
+  const carValidation = carValidationLimits(useClientConfig());
 
   useEffect(() => {
     if (!carSelfUri || !ownerId) return;
@@ -144,7 +145,11 @@ export default function OwnerCarDetailPage() {
     setEditingAttributes(false);
   }
 
-  async function applyPatch(patch: Parameters<typeof patchCar>[1], failKey?: string) {
+  async function applyPatch(
+    patch: Parameters<typeof patchCar>[1],
+    failKey?: string,
+    shownInForm?: (err: unknown) => boolean,
+  ) {
     const self = car?.links.self ?? carSelfUri;
     if (!self) return;
     setError(null);
@@ -155,7 +160,7 @@ export default function OwnerCarDetailPage() {
       syncAttributesFromCar(res.data);
       return res.data;
     } catch (err) {
-      setError(errorMessage(err, failKey));
+      if (!shownInForm?.(err)) setError(errorMessage(err, failKey));
       return null;
     } finally {
       setBusy(false);
@@ -178,6 +183,18 @@ export default function OwnerCarDetailPage() {
     void applyPatch({ status: 'paused' }, 'owner.detail.errors.statusFailed');
   }
 
+  function showAttributeErrors(err: unknown): boolean {
+    const errors = (err instanceof ApiError && err.body?.errors) || [];
+    const descriptionMessage = errors.find((fe) => fe.field === 'description')?.message;
+    const minDaysMessage = errors.find((fe) => fe.field === 'minimumRentalDays')?.message;
+    if (descriptionMessage) setDescriptionError(descriptionMessage);
+    if (minDaysMessage) setMinDaysError(minDaysMessage);
+    if (descriptionMessage) document.getElementById('detailDescription')?.focus();
+    else if (minDaysMessage) document.getElementById('detailMinDays')?.focus();
+    return errors.length > 0
+      && errors.every((fe) => fe.field === 'description' || fe.field === 'minimumRentalDays');
+  }
+
   async function onSaveAttributes(e: FormEvent) {
     e.preventDefault();
     const descKey = validatePublishDescription(description);
@@ -195,6 +212,7 @@ export default function OwnerCarDetailPage() {
     const saved = await applyPatch(
       { description: description.trim(), minimumRentalDays: Number(minDays) || 1 },
       'owner.detail.errors.saveFailed',
+      showAttributeErrors,
     );
     if (saved) {
       setEditingAttributes(false);

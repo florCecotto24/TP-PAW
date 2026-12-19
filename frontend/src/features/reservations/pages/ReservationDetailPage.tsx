@@ -32,7 +32,7 @@ import {
 import { useCurrentUser } from '../useCurrentUser';
 import type { ReservationDto, ReviewDto } from '../types';
 
-import { getClientConfig } from '../../../api/clientConfig';
+import { useClientConfig } from '../../../api/clientConfig';
 
 function pickupAddress(reservation: ReservationDto): string {
   const parts = [
@@ -60,7 +60,7 @@ function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
 
 export default function ReservationDetailPage() {
   const { t } = useTranslation();
-  const reviewCommentMaxLength = getClientConfig().review.commentMaxLength;
+  const reviewCommentMaxLength = useClientConfig().review.commentMaxLength;
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const reservationSelfFromNav = (location.state as ReservationDetailLocationState | null)?.reservationSelf;

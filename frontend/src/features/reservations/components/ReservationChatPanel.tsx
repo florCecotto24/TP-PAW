@@ -4,6 +4,7 @@ import { ApiError } from '../../../api/client';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
 import { sessionClient } from '../../../session/sessionStore';
+import { useClientConfig } from '../../../api/clientConfig';
 import { idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
 import {
   CHAT_FILE_ACCEPT,
@@ -145,6 +146,7 @@ export default function ReservationChatPanel({
   counterparty,
 }: ReservationChatPanelProps) {
   const { t, i18n } = useTranslation();
+  const { messageMaxLength } = useClientConfig().chat;
   const { id: myId } = useCurrentUser();
   const messagesUri = reservation.links.messages;
   const chatAvailable = isChatAvailable(reservation);
@@ -549,7 +551,7 @@ export default function ReservationChatPanel({
               id="chatBody"
               className="form-control reservation-chat-page__input"
               rows={1}
-              maxLength={chatLimits().messageMaxLength}
+              maxLength={messageMaxLength}
               value={body}
               disabled={composerDisabled}
               onChange={(e) => setBody(e.target.value)}

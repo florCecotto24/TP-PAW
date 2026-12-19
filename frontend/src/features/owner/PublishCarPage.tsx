@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
-import { getClientConfig } from '../../api/clientConfig';
+import { useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
 import type { UserDto } from '../../api/types';
 import { paths, myCarDetail } from '../../routes/paths';
@@ -181,6 +181,7 @@ function PublishPrerequisites({
 }) {
   const { t } = useTranslation();
   const userUri = useSessionStore((s) => s.currentUserUri);
+  const digits = useClientConfig().cbuRequiredDigits;
 
   const [cbu, setCbu] = useState('');
   const [cbuError, setCbuError] = useState<string | null>(null);
@@ -193,7 +194,6 @@ function PublishPrerequisites({
     e.preventDefault();
     setCbuError(null);
     const trimmed = cbu.trim();
-    const digits = getClientConfig().cbuRequiredDigits;
     if (!trimmed) {
       setCbuError(t('owner.prereq.errors.cbuRequired'));
       return;
@@ -268,7 +268,7 @@ function PublishPrerequisites({
                       id="prereqCbu"
                       className={`form-control${cbuError ? ' is-invalid' : ''}`}
                       inputMode="numeric"
-                      maxLength={getClientConfig().cbuRequiredDigits}
+                      maxLength={digits}
                       value={cbu}
                       placeholder={t('owner.prereq.cbuPlaceholder')}
                       aria-invalid={cbuError ? true : undefined}
@@ -280,7 +280,6 @@ function PublishPrerequisites({
                       onBlur={() => {
                         const trimmed = cbu.trim();
                         if (!trimmed) return;
-                        const digits = getClientConfig().cbuRequiredDigits;
                         if (!new RegExp(`^\\d{${digits}}$`).test(trimmed)) {
                           setCbuError(t('profile.me.cbuInvalid', { digits }));
                         }
@@ -496,7 +495,7 @@ function PublishCarForm({
 }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
-  const carValidation = carValidationLimits();
+  const carValidation = carValidationLimits(useClientConfig());
 
   // Catálogo.
   const [brands, setBrands] = useState<BrandDto[]>([]);

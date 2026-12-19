@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +16,9 @@ describe('ForgotResetPage', () => {
     await i18n.changeLanguage('es');
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('es');
     vi.unstubAllGlobals();
     useClientConfigStore.setState({ config: null, ready: false });
   });
@@ -115,5 +117,81 @@ describe('ForgotResetPage', () => {
       'href',
       expect.stringMatching(/\/verify-email$/),
     );
+  });
+
+  async function resetWithARejectedCode(language: string, labels: Record<string, string>) {
+    await i18n.changeLanguage(language);
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      init.method === 'PATCH'
+        ? new Response(JSON.stringify({ status: 401, code: 'invalid_credentials' }), { status: 401 })
+        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password?email=ada@example.com']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(labels.code), { target: { value: '000000' } });
+    fireEvent.change(screen.getByLabelText(labels.password), { target: { value: 'una-clave-larga' } });
+    fireEvent.change(screen.getByLabelText(labels.confirm), { target: { value: 'una-clave-larga' } });
+    fireEvent.click(screen.getByRole('button', { name: labels.submit }));
+    return screen.findByRole('alert');
+  }
+
+  const ES = {
+    code: 'Código de recuperación',
+    password: 'Nueva contraseña',
+    confirm: 'Confirmar nueva contraseña',
+    submit: 'Restablecer contraseña',
+  };
+  const EN = {
+    code: 'Reset code',
+    password: 'New password',
+    confirm: 'Confirm new password',
+    submit: 'Reset password',
+  };
+
+  it.each([
+    ['es', ES, 'El código de recuperación es inválido o expiró. Pedir otro código'],
+    ['en', EN, 'The reset code is invalid or expired. Ask for another code'],
+  ])('testARejectedCodeIsNamedAndAnotherCanBeAskedForIn_%s', async (language, labels, expected) => {
+    // 1.Arrange / 2.Act
+    const alert = await resetWithARejectedCode(language, labels);
+
+    // 3.Assert
+    expect(alert.textContent).toBe(expected);
+  });
+
+  it('testAskingForAnotherCodeGoesBackToTheFirstStepWithTheEmail', async () => {
+    // 1.Arrange
+    await resetWithARejectedCode('es', ES);
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir otro código' }));
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: 'Enviar código' })).toBeTruthy();
+    expect(screen.getByLabelText('Email')).toHaveProperty('value', 'ada@example.com');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('testThePasswordHintFollowsAConfigurationThatArrivesLate', () => {
+    // 1.Arrange
+    render(
+      <MemoryRouter initialEntries={['/forgot-password?email=ada@example.com']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+
+    // 2.Act
+    act(() => useClientConfigStore.setState({
+      config: {
+        ...CLIENT_CONFIG_FALLBACK,
+        user: { ...CLIENT_CONFIG_FALLBACK.user, registrationPasswordMinLength: 11 },
+      },
+      ready: true,
+    }));
+
+    // 3.Assert
+    expect(screen.getByText('Usá entre 11 y 72 caracteres.')).toBeTruthy();
   });
 });
