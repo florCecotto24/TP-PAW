@@ -38,7 +38,7 @@ class WebConfigConnectionReleaseTest {
         pool.setMaximumPoolSize(2);
         final MockEnvironment environment = new MockEnvironment()
                 .withProperty("hibernate.hbm2ddl.auto", "none")
-                .withProperty("hibernate.dialect", "org.hibernate.dialect.HSQLDialect");
+                .withProperty("hibernate.dialect", HsqlTimestampTzDialect.class.getName());
         final WebConfig webConfig = new WebConfig();
         factoryBean = webConfig.entityManagerFactory(pool, environment);
         factoryBean.afterPropertiesSet();

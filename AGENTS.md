@@ -133,7 +133,7 @@ Key enums (on model classes): `Car.Type`, `Car.Powertrain`, `Car.Transmission`, 
 
 Credentials live in **`webapp/src/main/resources/application/application.properties`**. **`RydenDataSourceFactory`** builds the PostgreSQL `DataSource`: it runs the idempotent baseline **`classpath:db/ryden_baseline.sql`**, then **Flyway** on **`classpath:db/migration`** (files under `webapp/src/main/resources/db/migration/`).
 
-Tests use **in-memory HSQLDB** via `TestPersistenceConfig` (`schema-hsqldb.sql` in `persistence/src/test/resources`) — no PostgreSQL required for tests. Where useful, tests combine `JdbcTemplate` and the test `EntityManagerFactory` on the same `DataSource` to assert persisted state independently of the DAO under test.
+Tests use **in-memory HSQLDB** via `TestPersistenceConfig` (`schema-hsqldb.sql` in `persistence/src/test/resources`) — no PostgreSQL required for tests. `schema-hsqldb.sql` has two identical copies (`persistence` and `webapp` test resources) that mirror PostgreSQL after the last migration: same types (`TIMESTAMP WITH TIME ZONE`), constraints and `ON DELETE` actions; every migration changes both. `HsqlTimestampTzDialect` makes native queries read those timestamps as `java.sql.Timestamp`, as PostgreSQL does. Where useful, tests combine `JdbcTemplate` and the test `EntityManagerFactory` on the same `DataSource` to assert persisted state independently of the DAO under test.
 
 ### Flyway migrations
 

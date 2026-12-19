@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -181,9 +180,11 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     private void assertStoredWindow(final int failures, final Instant windowStart) {
-        final Map<String, Object> stored = jdbcTemplate.queryForMap(
-                "SELECT failures, window_start FROM otp_attempt_windows WHERE email_key = ?", KEY);
-        Assertions.assertEquals(failures, stored.get("failures"));
-        Assertions.assertEquals(Timestamp.from(windowStart), stored.get("window_start"));
+        final Integer storedFailures = jdbcTemplate.queryForObject(
+                "SELECT failures FROM otp_attempt_windows WHERE email_key = ?", Integer.class, KEY);
+        final Timestamp storedStart = jdbcTemplate.queryForObject(
+                "SELECT window_start FROM otp_attempt_windows WHERE email_key = ?", Timestamp.class, KEY);
+        Assertions.assertEquals(failures, storedFailures);
+        Assertions.assertEquals(windowStart, storedStart.toInstant());
     }
 }

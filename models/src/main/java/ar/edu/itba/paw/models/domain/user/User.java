@@ -66,7 +66,7 @@ public class User {
     @Column(name = "password_version", nullable = false)
     private int passwordVersion;
 
-    @Column(name = "email_validated")
+    @Column(name = "email_validated", nullable = false)
     private Boolean emailValidated;
 
     @Column(name = "phone_number", length = 20)
