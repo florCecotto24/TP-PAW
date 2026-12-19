@@ -275,7 +275,6 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
                 Instant.now().minusSeconds(60));
 
@@ -370,14 +369,17 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         final AtomicInteger sent = new AtomicInteger();
         final AtomicInteger checked = new AtomicInteger();
-        service = serviceOver(new InMemoryEmailVerificationCodeDao() {
+        final InMemoryEmailVerificationCodeDao overlapping = new InMemoryEmailVerificationCodeDao() {
             @Override
             public List<EmailVerificationCode> findActiveCodes(final long userId, final Instant now) {
                 checked.incrementAndGet();
                 sendWrongCode(sent);
                 return super.findActiveCodes(userId, now);
             }
-        });
+        };
+        overlapping.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+        service = serviceOver(overlapping);
 
         // 2.Act
         while (sent.get() < 40) {
@@ -386,6 +388,26 @@ class EmailVerificationServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+    }
+
+    @Test
+    void testVerifyEmailAndConsumeCodeCountsNothingWithoutAnActiveCode() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        for (int i = 0; i <= MAX_ATTEMPTS; i++) {
+            Assertions.assertThrows(VerificationCodeInvalidException.class,
+                    () -> service.verifyEmailAndConsumeCode(EMAIL, "000000"));
+        }
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+
+        // 2.Act
+        final long verifiedId = service.verifyEmailAndConsumeCode(EMAIL, "123456");
+
+        // 3.Assert
+        Assertions.assertEquals(USER_ID, verifiedId);
     }
 
     private void sendWrongCode(final AtomicInteger sent) {

@@ -1,11 +1,9 @@
 package ar.edu.itba.paw.webapp.security.auth;
 
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,11 +19,13 @@ import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
+import ar.edu.itba.paw.services.user.PasswordLoginService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
-import ar.edu.itba.paw.webapp.security.auth.exception.LegacyPasswordMailedException;
 import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
+import ar.edu.itba.paw.webapp.security.auth.exception.LoginRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
+import ar.edu.itba.paw.webapp.security.auth.exception.PasswordResetRequiredAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
 
@@ -36,6 +36,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  *   <li>Verified account: {@code Basic email:password} (BCrypt).</li>
  *   <li>Email confirmation (OTP): {@code Basic email:otp} — consumes the verification code and marks the email verified.</li>
  *   <li>Password reset (OTP): {@code Basic email:otp} — a {@link PasswordResetOtpAuthenticationToken} that grants {@link RydenAuthorities#PASSWORD_RESET_OTP}; the code is consumed on {@code PATCH /users/{id}} with the new password.</li>
+ *   <li>Verified account without a password: only the password reset gets in.</li>
  * </ul>
  */
 @Component
@@ -50,16 +51,19 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
 
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordLoginService passwordLoginService;
     private final PasswordResetService passwordResetService;
     private final PasswordEncoder passwordEncoder;
 
     public RydenAuthenticationProvider(
             final UserService userService,
             final EmailVerificationService emailVerificationService,
+            final PasswordLoginService passwordLoginService,
             final PasswordResetService passwordResetService,
             final PasswordEncoder passwordEncoder) {
         this.userService = userService;
         this.emailVerificationService = emailVerificationService;
+        this.passwordLoginService = passwordLoginService;
         this.passwordResetService = passwordResetService;
         this.passwordEncoder = passwordEncoder;
     }
@@ -85,16 +89,18 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
             return authenticateWithEmailVerificationOtp(email, rawSecret);
         }
 
-        final String hash = user.getPasswordHash().filter(h -> !h.isBlank()).orElse(null);
-        if (hash == null) {
-            final Locale locale = LocaleContextHolder.getLocale();
-            userService.assignRandomPasswordAndEmailForLegacyUser(user.getId(), user.getEmail(), locale);
-            throw new LegacyPasswordMailedException();
-        }
-
-        if (passwordEncoder.matches(rawSecret, hash)) {
-            return buildAuthentication(user, rawSecret, UserRoleAuthorities.fromUserRoles(
-                    userService.findRolesForUser(user.getId())));
+        final boolean hasPassword = user.getPasswordHash().filter(h -> !h.isBlank()).isPresent();
+        OtpAttemptsExceededException loginLockout = null;
+        if (hasPassword) {
+            try {
+                if (passwordLoginService.matchesPassword(user, rawSecret)) {
+                    return buildAuthentication(user, rawSecret, UserRoleAuthorities.fromUserRoles(
+                            userService.findRolesForUser(user.getId())));
+                }
+            } catch (final OtpAttemptsExceededException ex) {
+                // Not thrown yet: a locked-out owner can still reset the password with the mailed code.
+                loginLockout = ex;
+            }
         }
 
         try {
@@ -109,6 +115,12 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
             throw new OtpRateLimitedAuthenticationException(ex);
         }
 
+        if (!hasPassword) {
+            throw new PasswordResetRequiredAuthenticationException();
+        }
+        if (loginLockout != null) {
+            throw new LoginRateLimitedAuthenticationException(loginLockout);
+        }
         throw new BadCredentialsException("Invalid credentials");
     }
 

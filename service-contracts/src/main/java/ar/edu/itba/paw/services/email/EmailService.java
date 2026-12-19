@@ -4,7 +4,6 @@ import java.util.List;
 import ar.edu.itba.paw.models.email.admin.AdminInvitationEmailPayload;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
@@ -39,9 +38,6 @@ public interface EmailService {
 
     /** Account registration / email verification code. */
     void sendEmailVerificationCode(EmailVerificationCodeEmailPayload payload);
-
-    /** One-time plain password for legacy migrated accounts. */
-    void sendMigratedUserPassword(MigratedUserPasswordEmailPayload payload);
 
     /** Invitation to a newly created administrator account with a one-time temporary password. */
     void sendAdminInvitation(AdminInvitationEmailPayload payload);

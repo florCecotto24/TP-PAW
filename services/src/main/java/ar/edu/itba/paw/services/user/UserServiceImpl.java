@@ -46,7 +46,6 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.profile.ProfileUpdateRequest;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
@@ -66,9 +65,6 @@ public class UserServiceImpl implements UserService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserServiceImpl.class);
 
-    private static final char[] MIGRATION_PASSWORD_ALPHABET =
-            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789".toCharArray();
-    private static final int MIGRATION_PASSWORD_LENGTH = 14;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int UNUSABLE_SECRET_BYTES = 32;
 
@@ -400,30 +396,6 @@ public class UserServiceImpl implements UserService {
         userDao.updatePasswordHash(userId, bcryptEncodedHash);
     }
 
-    @Override
-    @Transactional
-    public void assignRandomPasswordAndEmailForLegacyUser(final long userId, final String email, final Locale locale) {
-        final String normalized = EmailNormalizer.normalize(email);
-        final User withHash = userDao.findByEmailForAuthentication(normalized)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        if (withHash.getId() != userId) {
-            throw new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND);
-        }
-        if (withHash.getPasswordHash().filter(s -> !s.isBlank()).isPresent()) {
-            return;
-        }
-        final String plain = randomMigrationPlainPassword();
-        userDao.updatePasswordHash(userId, passwordEncoder.encode(plain));
-        userDao.updateEmailValidated(userId, true);
-        final Locale mailLocale = userLocaleService.resolveMailLocaleOrElse(
-                userId, locale != null ? locale : SupportedLocales.DEFAULT);
-        emailService.sendMigratedUserPassword(MigratedUserPasswordEmailPayload.builder()
-                .messageLocale(mailLocale)
-                .recipientEmail(withHash.getEmail())
-                .plainPassword(plain)
-                .build());
-    }
-
     private void assertRegistrationFieldLengths(final String normalizedEmail, final String forename, final String surname) {
         if (normalizedEmail.length() > validationPolicy.getRegistrationEmailMaxLength()) {
             throw new InvalidUserFieldLengthException(
@@ -481,14 +453,6 @@ public class UserServiceImpl implements UserService {
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG,
                     validationPolicy.getRegistrationPasswordMaxLength());
         }
-    }
-
-    private static String randomMigrationPlainPassword() {
-        final char[] buf = new char[MIGRATION_PASSWORD_LENGTH];
-        for (int i = 0; i < buf.length; i++) {
-            buf[i] = MIGRATION_PASSWORD_ALPHABET[SECURE_RANDOM.nextInt(MIGRATION_PASSWORD_ALPHABET.length)];
-        }
-        return new String(buf);
     }
 
     private static String normalizeOptionalPhone(final String phoneRaw) {

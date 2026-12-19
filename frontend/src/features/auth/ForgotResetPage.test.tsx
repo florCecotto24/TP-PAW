@@ -19,6 +19,19 @@ describe('ForgotResetPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('testTheEmailFromTheLoginIsAlreadyFilledInToAskForTheCode', () => {
+    // 1.Arrange / 2.Act
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/forgot-password', state: { email: 'ada@example.com' } }]}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+
+    // 3.Assert
+    expect(screen.getByLabelText('Email')).toHaveProperty('value', 'ada@example.com');
+    expect(screen.getByRole('button', { name: 'Enviar código' })).toBeTruthy();
+  });
+
   async function askForACode(retryAfter: Record<string, string>) {
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
       init.method === 'PATCH'

@@ -156,6 +156,27 @@ class OtpAttemptLimiterTest {
         Assertions.assertDoesNotThrow(() -> limiter.registerResetRequest(EMAIL));
     }
 
+    @Test
+    void testRegisterLoginAttemptRejectsTheOnePastTheMaximum() {
+        // 1.Arrange
+        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(2, Duration.ofMinutes(15));
+        limiter.registerLoginAttempt(EMAIL);
+        limiter.registerLoginAttempt(EMAIL);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerLoginAttempt(EMAIL));
+    }
+
+    @Test
+    void testRegisterLoginAttemptCountsApartFromTheCodes() {
+        // 1.Arrange
+        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(1, Duration.ofMinutes(15));
+        limiter.registerLoginAttempt(EMAIL);
+
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
+    }
+
     private static List<List<DataAccessException>> concurrentChanges() {
         final DataAccessException insertedByAnother =
                 new DataIntegrityViolationException("another first attempt won the insert");

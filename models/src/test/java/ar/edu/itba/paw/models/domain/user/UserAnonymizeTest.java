@@ -56,7 +56,7 @@ class UserAnonymizeTest {
     @NullSource
     @ValueSource(strings = {"", " "})
     void testAnonymizeRejectsAMissingOrBlankHash(final String unusableHash) {
-        // 1.Arrange — without a hash the account would be treated as a legacy one and get a password by mail.
+        // 1.Arrange — without a hash the account would be treated as a legacy one and offered a reset.
         final User user = userWithPersonalData();
         final OffsetDateTime deletedAt = OffsetDateTime.now();
 

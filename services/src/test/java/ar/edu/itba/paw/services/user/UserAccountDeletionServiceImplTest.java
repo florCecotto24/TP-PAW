@@ -114,6 +114,7 @@ class UserAccountDeletionServiceImplTest {
             otpAttemptLimiter.registerAttempt(EMAIL);
             otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL));
             otpAttemptLimiter.registerResetRequest(EMAIL);
+            otpAttemptLimiter.registerLoginAttempt(EMAIL);
         }
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> otpAttemptLimiter.registerAttempt(EMAIL));
 
@@ -124,6 +125,7 @@ class UserAccountDeletionServiceImplTest {
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(EMAIL));
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL)));
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerResetRequest(EMAIL));
+        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerLoginAttempt(EMAIL));
     }
 
     private static User liveUser() {

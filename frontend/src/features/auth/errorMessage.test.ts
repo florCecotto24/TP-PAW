@@ -48,6 +48,17 @@ describe('apiErrorMessage', () => {
   });
 
   it.each([
+    ['es', 'Esta cuenta todavía no tiene contraseña.'],
+    ['en', 'This account has no password yet.'],
+  ])('testAnAccountWithoutAPasswordIsNamed (%s)', (locale, expected) => {
+    // 1.Arrange
+    const err = new ApiError(401, { status: 401, code: 'password_reset_required' });
+
+    // 2.Act / 3.Assert
+    expect(apiErrorMessage(i18n.getFixedT(locale), err)).toBe(expected);
+  });
+
+  it.each([
     ['es', '840', 'Demasiados intentos. Probá de nuevo en 14 minutos.'],
     ['es', '841', 'Demasiados intentos. Probá de nuevo en 15 minutos.'],
     ['es', '1', 'Demasiados intentos. Probá de nuevo en 1 minuto.'],

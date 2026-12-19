@@ -91,7 +91,9 @@ class PasswordResetOtpFlowTest {
         passwordResetService = new InMemoryPasswordResetService(user, passwordEncoder);
 
         final RydenAuthenticationProvider provider = new RydenAuthenticationProvider(
-                userService, Mockito.mock(EmailVerificationService.class), passwordResetService, passwordEncoder);
+                userService, Mockito.mock(EmailVerificationService.class),
+                (account, rawPassword) -> passwordEncoder.matches(rawPassword, account.getPasswordHash().orElseThrow()),
+                passwordResetService, passwordEncoder);
         final MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("test");
         final JwtTokenService tokenService =

@@ -177,8 +177,8 @@ public final class MessageKeys {
     /** Wrong email or password, or a Basic header that cannot be decoded (401 {@code invalid_credentials}). */
     public static final String AUTH_CREDENTIALS_INVALID = "auth.credentials.invalid";
 
-    /** Legacy account whose new password was just emailed (401 {@code legacy_password_mailed}). */
-    public static final String AUTH_LEGACY_PASSWORD_MAILED = "auth.legacyPasswordMailed";
+    /** Account without a stored password: it has to set one with a reset code (401 {@code password_reset_required}). */
+    public static final String AUTH_PASSWORD_RESET_REQUIRED = "auth.passwordResetRequired";
 
     /** Generic forbidden (no raw Spring/Jersey message to clients). */
     public static final String ERROR_FORBIDDEN = "error.forbidden";

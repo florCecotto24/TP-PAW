@@ -141,12 +141,6 @@ public interface UserService {
      */
     void replacePasswordHash(long userId, String bcryptEncodedHash);
 
-    /**
-     * Legacy user without {@code password_hash}: generate a random password, persist the hash, and email the plain text once.
-     * If the user already has a password, no-op (idempotent).
-     */
-    void assignRandomPasswordAndEmailForLegacyUser(long userId, String email, Locale locale);
-
     /** Persists the user's preferred UI/mail locale tag (BCP 47, truncated to 32 chars). */
     void updateLatestLocale(long userId, String localeTag);
 

@@ -462,7 +462,7 @@ public class User {
      * credentials epoch moves forward so every token issued before is rejected.
      *
      * <p>{@code unusableHash} must be the hash of a secret nobody knows, never {@code null} or blank:
-     * an account without a hash is treated as a legacy one and gets a new password by mail.
+     * an account without a hash is treated as a legacy one and can only sign in after a password reset.
      * Profile picture and documents are files: the caller deletes them before calling this.</p>
      */
     public void anonymize(final OffsetDateTime deletedAt, final String unusableHash) {

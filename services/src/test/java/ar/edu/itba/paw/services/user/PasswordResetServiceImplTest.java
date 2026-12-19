@@ -550,14 +550,17 @@ class PasswordResetServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         final AtomicInteger sent = new AtomicInteger();
         final AtomicInteger checked = new AtomicInteger();
-        service = serviceOver(new InMemoryPasswordResetCodeDao() {
+        final InMemoryPasswordResetCodeDao overlapping = new InMemoryPasswordResetCodeDao() {
             @Override
             public Optional<PasswordResetCode> findActiveCode(final long userId, final Instant now) {
                 checked.incrementAndGet();
                 sendWrongCode(sent);
                 return super.findActiveCode(userId, now);
             }
-        });
+        };
+        overlapping.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+        service = serviceOver(overlapping);
 
         // 2.Act
         while (sent.get() < 40) {
@@ -566,6 +569,24 @@ class PasswordResetServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+    }
+
+    @Test
+    void testMatchesResetCodeCountsNothingWithoutAnActiveCode() {
+        // 1.Arrange — wrong passwords, or an expired code, before the account asks for a code
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        for (int i = 0; i <= MAX_ATTEMPTS; i++) {
+            Assertions.assertFalse(service.matchesResetCode(EMAIL, "wrong-pass-12"));
+        }
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+
+        // 2.Act
+        final boolean result = service.matchesResetCode(EMAIL, "123456");
+
+        // 3.Assert
+        Assertions.assertTrue(result);
     }
 
     private void useUpTheResetRequests() {

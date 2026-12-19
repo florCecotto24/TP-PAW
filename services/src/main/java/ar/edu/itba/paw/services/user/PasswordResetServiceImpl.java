@@ -150,7 +150,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         }
         final String normalized = EmailNormalizer.normalize(email);
         final Optional<User> userOpt = userService.findByEmail(normalized);
-        if (userOpt.isEmpty()) {
+        if (userOpt.isEmpty() || !passwordResetCodeDao.hasActiveCode(userOpt.get().getId(), Instant.now())) {
             return false;
         }
         otpAttemptLimiter.registerAttempt(normalized);
@@ -196,6 +196,8 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         }
         passwordResetCodeDao.deleteForUser(user.getId());
         otpAttemptLimiter.clear(normalized);
+        // Those attempts were against the password that is being replaced.
+        otpAttemptLimiter.clear(OtpAttemptLimiter.loginKey(normalized));
         userService.replacePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset completed for user id={}");
     }

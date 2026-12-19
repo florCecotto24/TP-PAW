@@ -1,10 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../i18n';
 import LoginPage from './LoginPage';
 import { useSessionStore } from '../../session/sessionStore';
+
+function ForgotPasswordProbe() {
+  return <p>{`forgot ${JSON.stringify(useLocation().state)}`}</p>;
+}
 
 describe('LoginPage', () => {
   afterEach(() => {
@@ -35,7 +39,10 @@ describe('LoginPage', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ status, code }), { status, headers }));
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <LoginPage />
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordProbe />} />
+        </Routes>
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
@@ -46,7 +53,7 @@ describe('LoginPage', () => {
 
   it('testALockedOutAccountReadsTheMinutesToWait', async () => {
     // 1.Arrange / 2.Act
-    const message = await signInAnswered(429, 'otp_rate_limited', { 'Retry-After': '600' });
+    const message = await signInAnswered(429, 'login_rate_limited', { 'Retry-After': '600' });
 
     // 3.Assert
     expect(message).toBe('Demasiados intentos. Probá de nuevo en 10 minutos.');
@@ -58,5 +65,24 @@ describe('LoginPage', () => {
 
     // 3.Assert
     expect(message).toBe('Email o contraseña incorrectos.');
+  });
+
+  it('testAnAccountWithoutAPasswordReadsWhereToResetIt', async () => {
+    // 1.Arrange / 2.Act
+    const message = await signInAnswered(401, 'password_reset_required', {});
+
+    // 3.Assert
+    expect(message).toBe('Esta cuenta todavía no tiene contraseña. Restablecé tu contraseña');
+  });
+
+  it('testTheResetLinkCarriesTheEmailInTheRouterState', async () => {
+    // 1.Arrange
+    await signInAnswered(401, 'password_reset_required', {});
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('link', { name: 'Restablecé tu contraseña' }));
+
+    // 3.Assert
+    expect(await screen.findByText('forgot {"email":"ada@example.com"}')).toBeTruthy();
   });
 });

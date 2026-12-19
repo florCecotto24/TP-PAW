@@ -25,7 +25,6 @@ import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPa
 import ar.edu.itba.paw.models.email.listing.CarRejectedByAdminOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.listing.CarValidatedByAdminOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerBlockedEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerPaymentProofReceivedEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerRefundProofObligationEmailPayload;
@@ -529,11 +528,6 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendEmailVerificationCode(final EmailVerificationCodeEmailPayload payload) {
         userAccountEmailService.sendEmailVerificationCode(payload);
-    }
-
-    @Override
-    public void sendMigratedUserPassword(final MigratedUserPasswordEmailPayload payload) {
-        userAccountEmailService.sendMigratedUserPassword(payload);
     }
 
     @Override

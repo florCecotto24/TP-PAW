@@ -19,7 +19,6 @@ import ar.edu.itba.paw.exception.email.EmailMessagingException;
 import ar.edu.itba.paw.models.email.admin.AdminInvitationEmailPayload;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
@@ -36,7 +35,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
     private static final Logger LOGGER = LoggerFactory.getLogger(UserAccountEmailServiceImpl.class);
 
     private static final String EMAIL_VERIFICATION_TEMPLATE = "html/email-verification-code";
-    private static final String MIGRATED_PASSWORD_TEMPLATE = "html/migrated-password";
     private static final String PASSWORD_RESET_TEMPLATE = "html/password-reset-code";
     private static final String ADMIN_INVITATION_TEMPLATE = "html/admin-invitation";
     private static final String ADMIN_PROMOTED_TEMPLATE = "html/admin-promoted";
@@ -83,33 +81,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
             LOGGER.atInfo().addArgument(to).log("Email verification code sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(to).log("Failed to send email verification code to {}");
-        }
-    }
-
-    @Override
-    @Async("mailTaskExecutor")
-    public void sendMigratedUserPassword(final MigratedUserPasswordEmailPayload payload) {
-        final String to = payload.getRecipientEmail();
-        final String plainPassword = payload.getPlainPassword();
-        if (to == null || to.isBlank() || plainPassword == null || plainPassword.isBlank()) {
-            LOGGER.atError().log("sendMigratedUserPassword: missing to or password");
-            return;
-        }
-        final Locale mailLocale = payload.getMessageLocale();
-        final Context ctx = new Context(mailLocale);
-        mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
-        ctx.setVariable("plainPassword", plainPassword);
-        ctx.setVariable("loginUrl", mailPublicUrls.absolutePath("/login"));
-        try {
-            mailDispatch.runMail(() -> {
-                final String htmlContent = htmlTemplateEngine.process(MIGRATED_PASSWORD_TEMPLATE, ctx);
-                final String subject = emailMessageSource.getMessage(
-                        "mail.migratedPassword.subject", null, mailLocale);
-                mailDispatch.sendEmail(to, subject, htmlContent);
-            });
-            LOGGER.atInfo().addArgument(to).log("Migrated user password email sent to {}");
-        } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send migrated password email to {}");
         }
     }
 

@@ -32,6 +32,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
 import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.services.user.OtpAttemptLimiter;
@@ -55,8 +57,11 @@ class OtpAttemptHttpTest {
     private static final String EMAIL = "user@example.com";
     private static final String ISSUANCE_KEY = "issue:" + EMAIL;
     private static final String RESET_REQUEST_KEY = "reset:" + EMAIL;
+    private static final String LOGIN_KEY = "login:" + EMAIL;
     private static final String PASSWORD = "secret-pass-12";
     private static final String NEW_PASSWORD = "brand-new-pass-34";
+    private static final String NEW_PASSWORD_PATCH =
+            "{\"password\": \"" + NEW_PASSWORD + "\", \"passwordConfirm\": \"" + NEW_PASSWORD + "\"}";
     private static final String CODE = "123456";
     private static final String WRONG_CODE = "000000";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
@@ -171,14 +176,110 @@ class OtpAttemptHttpTest {
     void testALockedOutSignInSaysWhenToRetry() throws Exception {
         // 1.Arrange
         insertAccount(true);
+        insertCode("password_reset_codes");
         insertWindow(EMAIL, 8);
 
         // 2.Act
-        final MockHttpServletResponse response = signIn(WRONG_CODE);
+        final MockHttpServletResponse response = signIn(CODE);
 
         // 3.Assert
         assertEquals(429, response.getStatus());
+        assertEquals("otp_rate_limited", errorCode(response));
         assertRetryAfterWithin(response, Duration.ofMinutes(15));
+    }
+
+    @Test
+    void testAWrongPasswordWithoutAnActiveCodeCountsOnlyAgainstTheLogin() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn("wrong-pass-12");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals("invalid_credentials", errorCode(response));
+        assertEquals(1, attempts(LOGIN_KEY));
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testPastTheLoginLimitTheRightPasswordIsRejectedAndSaysWhenToRetry() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(LOGIN_KEY, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(PASSWORD);
+
+        // 3.Assert
+        assertEquals(429, response.getStatus());
+        assertEquals("login_rate_limited", errorCode(response));
+        assertRetryAfterWithin(response, Duration.ofMinutes(15));
+    }
+
+    @Test
+    void testTheRightPasswordClearsOnlyTheLoginWindow() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(LOGIN_KEY, 7);
+        insertWindow(EMAIL, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(PASSWORD);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(8, attempts(EMAIL));
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testPastTheLoginLimitTheResetStillWorksAndTheNewPasswordSignsIn() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        insertWindow(LOGIN_KEY, 8);
+
+        // 2.Act
+        final MockHttpServletResponse reset = patchUser(NEW_PASSWORD_PATCH, ApiHttpClient.basic(EMAIL, CODE));
+        final MockHttpServletResponse login = signIn(NEW_PASSWORD);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, reset.getStatus());
+        assertEquals(HttpServletResponse.SC_OK, login.getStatus());
+    }
+
+    @Test
+    void testAnAccountWithoutAPasswordIsSentToTheResetAndNothingIsWritten() throws Exception {
+        // 1.Arrange
+        insertAccountWithoutPassword();
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(PASSWORD);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals("password_reset_required", errorCode(response));
+        assertEquals("Bearer realm=\"ryden\"", response.getHeader("WWW-Authenticate"));
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "users", "password_hash IS NULL"));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testAnAccountWithoutAPasswordSetsOneWithTheResetCode() throws Exception {
+        // 1.Arrange
+        insertAccountWithoutPassword();
+        insertCode("password_reset_codes");
+
+        // 2.Act
+        final MockHttpServletResponse reset = patchUser(NEW_PASSWORD_PATCH, ApiHttpClient.basic(EMAIL, CODE));
+        final MockHttpServletResponse login = signIn(NEW_PASSWORD);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, reset.getStatus());
+        assertEquals(HttpServletResponse.SC_OK, login.getStatus());
     }
 
     @Test
@@ -234,8 +335,7 @@ class OtpAttemptHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = patchUser(
-                "{\"password\": \"" + NEW_PASSWORD + "\", \"passwordConfirm\": \"" + NEW_PASSWORD + "\"}",
-                ApiHttpClient.basic(EMAIL, CODE));
+                NEW_PASSWORD_PATCH, ApiHttpClient.basic(EMAIL, CODE));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -322,6 +422,10 @@ class OtpAttemptHttpTest {
                 VndMediaType.USER_PRIVATE_V1_JSON + ", " + VndMediaType.USER_V1_JSON, authorization);
     }
 
+    private static String errorCode(final MockHttpServletResponse response) throws Exception {
+        return new ObjectMapper().readTree(response.getContentAsString()).path("code").asText();
+    }
+
     private static void assertRetryAfterWithin(final MockHttpServletResponse response, final Duration window) {
         final long seconds = Long.parseLong(response.getHeader("Retry-After"));
         assertTrue(seconds > window.toSeconds() - 60 && seconds <= window.toSeconds(), () -> "Retry-After: " + seconds);
@@ -341,6 +445,11 @@ class OtpAttemptHttpTest {
                 "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
                         + " VALUES (?, 'Test', 'Account', ?, ?, DATE '2024-01-01', 'USER')",
                 EMAIL, passwordEncoder.encode(PASSWORD), verified);
+    }
+
+    private void insertAccountWithoutPassword() {
+        insertAccount(true);
+        jdbcTemplate.update("UPDATE users SET password_hash = NULL WHERE email = ?", EMAIL);
     }
 
     private void insertCode(final String table) {

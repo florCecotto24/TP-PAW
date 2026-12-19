@@ -5,7 +5,7 @@ import java.time.Duration;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 
-/** Raised when an account used up its OTP attempts, or its password-reset requests, of the current window. */
+/** Raised when an account used up its OTP attempts, sign-in attempts or password-reset requests of the window. */
 public final class OtpAttemptsExceededException extends RydenException {
 
     private final long retryAfterSeconds;

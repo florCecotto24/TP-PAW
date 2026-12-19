@@ -103,6 +103,7 @@
     "tooManyAttemptsRetryIn_one": "Demasiados intentos. Probá de nuevo en {{count}} minuto.",
     "tooManyAttemptsRetryIn_other": "Demasiados intentos. Probá de nuevo en {{count}} minutos.",
     "byCode": {
+      "password_reset_required": "Esta cuenta todavía no tiene contraseña.",
       "bad_request": "No se pudo enviar el formulario. Revisá las fotos (tamaño/formato) e intentá de nuevo.",
       "user.email.alreadyExists": "Ese email ya está registrado.",
       "user.account.notFound": "No se encontró el usuario.",

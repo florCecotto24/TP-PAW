@@ -33,8 +33,9 @@ import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
-import ar.edu.itba.paw.webapp.security.auth.exception.LegacyPasswordMailedException;
+import ar.edu.itba.paw.webapp.security.auth.exception.LoginRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
+import ar.edu.itba.paw.webapp.security.auth.exception.PasswordResetRequiredAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
@@ -139,14 +140,15 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
             return true;
-        } catch (final LegacyPasswordMailedException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "legacy_password_mailed",
-                    MessageKeys.AUTH_LEGACY_PASSWORD_MAILED);
+        } catch (final PasswordResetRequiredAuthenticationException ex) {
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "password_reset_required",
+                    MessageKeys.AUTH_PASSWORD_RESET_REQUIRED);
+            return false;
+        } catch (final LoginRateLimitedAuthenticationException ex) {
+            writeTooManyAttempts(response, "login_rate_limited", ex.getRetryAfterSeconds());
             return false;
         } catch (final OtpRateLimitedAuthenticationException ex) {
-            response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()));
-            writeError(response, 429, "otp_rate_limited",
-                    MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED);
+            writeTooManyAttempts(response, "otp_rate_limited", ex.getRetryAfterSeconds());
             return false;
         } catch (final InvalidVerificationCodeAuthenticationException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.USER_VERIFICATION_CODE_INVALID,
@@ -289,6 +291,12 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
+    }
+
+    private void writeTooManyAttempts(final HttpServletResponse response,
+                                      final String code, final long retryAfterSeconds) throws IOException {
+        response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
+        writeError(response, 429, code, MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED);
     }
 
     private void writeInvalidToken(final HttpServletResponse response,

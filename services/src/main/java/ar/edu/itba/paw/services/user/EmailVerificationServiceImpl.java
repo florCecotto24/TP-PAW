@@ -14,6 +14,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
+import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
@@ -142,6 +143,9 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         final long userId = userService.findByEmail(normalized)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND))
                 .getId();
+        if (!emailVerificationCodeDao.hasActiveCode(userId, Instant.now())) {
+            throw new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID);
+        }
         otpAttemptLimiter.registerAttempt(normalized);
         emailVerificationCodeConsumer.consume(userId, normalized, code);
         LOGGER.atInfo().addArgument(userId).log("Email verified for user id={}");

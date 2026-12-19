@@ -1980,7 +1980,8 @@ components:
       description: >
         Authorization: Basic base64(email:secret) a CUALQUIER endpoint.
         El secret depende del contexto:
-        - Cuenta verificada: password (BCrypt).
+        - Cuenta verificada: password (BCrypt). Si la cuenta no tiene una guardada, 401 con `code`
+          `password_reset_required`: se define con el reset de password.
         - Verificación de email (cuenta sin verificar): OTP de 6 dígitos enviado
           por mail tras POST /users. Se consume al autenticar; devuelve JWT.
         - Reset de password olvidado: OTP enviado tras PATCH /users/{id} con
@@ -1989,7 +1990,9 @@ components:
           /users/{id} con password + passwordConfirm.
         Tras auth válida el server responde con X-Access-Token, X-Refresh-Token
         y Link rel="authenticated-user". No hay /login ni /verify.
-        Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint.
+        Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint. Las
+        contraseñas y los códigos se cuentan por separado, y un código sólo si hay uno activo: con el login
+        bloqueado, el reset de password sigue andando.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2101,7 +2104,9 @@ components:
         401 — Falta autenticación o el token es inválido o vencido. Un `Bearer`
         que no autentica da 401 también en endpoints públicos, con `code`
         `token_expired` o `invalid_token`: el cliente renueva con el refresh o
-        sigue sin `Authorization`. El esquema no distingue mayúsculas y un
+        sigue sin `Authorization`. Un `Basic` que no autentica da `invalid_credentials`,
+        `user.verification.codeInvalid` (cuenta sin verificar) o `password_reset_required`
+        (cuenta sin contraseña guardada). El esquema no distingue mayúsculas y un
         `Bearer` sin token también es `invalid_token`; el `message` va en el
         idioma de `Accept-Language`.
       headers:
@@ -2111,8 +2116,9 @@ components:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     TooManyRequests:
       description: >
-        429 — La cuenta agotó sus intentos de código con `Basic` (`code` `otp_rate_limited`) o sus
-        pedidos de código de reset (`code` `user.otp.attemptsExceeded`) hasta que venza la ventana.
+        429 — La cuenta agotó sus contraseñas (`code` `login_rate_limited`) o sus intentos de código
+        (`code` `otp_rate_limited`) con `Basic`, o sus pedidos de código de reset (`code`
+        `user.otp.attemptsExceeded`), hasta que venza la ventana.
       headers:
         Retry-After: { $ref: "#/components/headers/Retry-After" }
       content:

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
@@ -21,10 +21,12 @@ export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const emailFromLogin = (location.state as { email?: string } | null)?.email;
 
   const [step, setStep] = useState<ForgotStep>(params.get('email') ? 'reset' : 'request');
 
-  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [email, setEmail] = useState(params.get('email') ?? emailFromLogin ?? '');
   // URN found in step 1, keyed by the email it belongs to so editing the email looks it up again.
   const [account, setAccount] = useState<{ email: string; uri: string } | null>(null);
   const [resetCode, setResetCode] = useState('');
