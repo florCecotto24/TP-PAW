@@ -56,8 +56,8 @@ class RegistrationPasswordRulesValidatorTest {
     }
 
     @Test
-    void testRejects36CharactersOfFourBytes() {
-        // 1.Arrange — 19 emoji are 76 bytes
+    void testRejects19EmojiThatTake76Bytes() {
+        // 1.Arrange
         final String password = "\uD83D\uDE00".repeat(19);
 
         // 2.Act

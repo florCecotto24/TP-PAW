@@ -13,7 +13,6 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.test.jdbc.JdbcTestUtils;
 
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
@@ -98,15 +97,18 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testRegisterFailureThrowsDataRetrievalFailureWhenTheLoadedWindowWasDeleted() {
+    void testRegisterFailureOpensANewWindowWhenTheLoadedOneWasDeleted() {
         // 1.Arrange
-        insertWindow(KEY, 1, NOW);
+        insertWindow(KEY, 3, NOW.minus(5, ChronoUnit.MINUTES));
         em.find(OtpAttemptWindow.class, KEY);
         jdbcTemplate.update("DELETE FROM otp_attempt_windows WHERE email_key = ?", KEY);
 
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(DataRetrievalFailureException.class,
-                () -> dao.registerFailure(KEY, NOW, LOCKOUT));
+        // 2.Act
+        dao.registerFailure(KEY, NOW, LOCKOUT);
+        em.flush();
+
+        // 3.Assert
+        assertStoredWindow(1, NOW);
     }
 
     @Test

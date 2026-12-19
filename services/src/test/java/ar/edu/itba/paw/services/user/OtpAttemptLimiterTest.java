@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.DataRetrievalFailureException;
 
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
@@ -94,7 +93,7 @@ class OtpAttemptLimiterTest {
     void testRegisterAttemptThrowsWhenTheThirdTryConflictsToo() {
         // 1.Arrange
         final OtpAttemptLimiter limiter = persistentLimiter(new StoredWindowDao(List.of(
-                new DataRetrievalFailureException("first try"),
+                new DataIntegrityViolationException("first try"),
                 new DataIntegrityViolationException("second try"),
                 new DataIntegrityViolationException("third try"))));
 
@@ -180,8 +179,7 @@ class OtpAttemptLimiterTest {
     private static List<List<DataAccessException>> concurrentChanges() {
         final DataAccessException insertedByAnother =
                 new DataIntegrityViolationException("another first attempt won the insert");
-        final DataAccessException cleared = new DataRetrievalFailureException("the window was cleared");
-        return List.of(List.of(insertedByAnother), List.of(cleared), List.of(cleared, insertedByAnother));
+        return List.of(List.of(insertedByAnother), List.of(insertedByAnother, insertedByAnother));
     }
 
     private static OtpAttemptLimiter persistentLimiter(final OtpAttemptWindowDao dao) {

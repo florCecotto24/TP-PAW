@@ -2,6 +2,7 @@ package ar.edu.itba.paw.persistence.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
@@ -21,27 +22,24 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
 
     @Override
     public void deleteByEmailKey(final String emailKey) {
-        // Not find + refresh: refreshing a row that a concurrent clear deleted marks the transaction rollback-only.
-        em.createQuery("SELECT w FROM OtpAttemptWindow w WHERE w.emailKey = :emailKey", OtpAttemptWindow.class)
-                .setParameter("emailKey", emailKey)
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                .getResultList()
-                .forEach(em::remove);
+        lockByEmailKey(emailKey).ifPresent(em::remove);
     }
 
     @Override
     public OtpAttemptWindow registerFailure(
             final String emailKey, final Instant now, final Duration lockoutWindow) {
-        final OtpAttemptWindow existing = em.find(OtpAttemptWindow.class, emailKey);
-        if (existing == null) {
+        final Optional<OtpAttemptWindow> locked = lockByEmailKey(emailKey);
+        if (locked.isEmpty()) {
+            // A copy loaded before the row was deleted is still managed and makes persist throw.
+            Optional.ofNullable(em.find(OtpAttemptWindow.class, emailKey)).ifPresent(em::detach);
             final OtpAttemptWindow opened = OtpAttemptWindow.openedAt(emailKey, now);
             em.persist(opened);
             // Flush now so a concurrent first failure surfaces here as a DataIntegrityViolationException.
             em.flush();
             return opened;
         }
-        em.flush();
-        em.refresh(existing, LockModeType.PESSIMISTIC_WRITE);
+        final OtpAttemptWindow existing = locked.get();
+        em.refresh(existing);
         existing.registerFailure(now, lockoutWindow);
         return existing;
     }
@@ -51,5 +49,15 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
         return em.createQuery("DELETE FROM OtpAttemptWindow w WHERE w.windowStart < :cutoff")
                 .setParameter("cutoff", cutoff)
                 .executeUpdate();
+    }
+
+    private Optional<OtpAttemptWindow> lockByEmailKey(final String emailKey) {
+        // Not find + refresh: refreshing a row that a concurrent transaction deleted marks this one rollback-only.
+        return em.createQuery("SELECT w FROM OtpAttemptWindow w WHERE w.emailKey = :emailKey", OtpAttemptWindow.class)
+                .setParameter("emailKey", emailKey)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList()
+                .stream()
+                .findFirst();
     }
 }

@@ -7,11 +7,15 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,6 +30,7 @@ import ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException;
 import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
+import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -642,6 +647,53 @@ public class UserServiceImplTest {
         // 3. Assert
         Assertions.assertTrue(passwordResetCodes.storedCodeFor(1L).isEmpty(),
                 "a reset code requested before the change must not outlive the new password");
+    }
+
+    @ParameterizedTest
+    @MethodSource("unacceptablePasswords")
+    public void testRegisterUserRejectsAnUnacceptablePassword(final String password, final String expectedCode) {
+        // 1. Arrange
+        Mockito.when(userDao.findByEmail("a@test.com")).thenReturn(Optional.empty());
+
+        // 2. Execute
+        final RegistrationPasswordException thrown = Assertions.assertThrows(RegistrationPasswordException.class,
+                () -> userService.registerUser("a@test.com", "A", "A", password, password));
+
+        // 3. Assert
+        Assertions.assertEquals(expectedCode, thrown.getMessageCode());
+    }
+
+    @ParameterizedTest
+    @MethodSource("unacceptablePasswords")
+    public void testPatchUserRejectsAnUnacceptableNewPassword(final String password, final String expectedCode) {
+        // 1. Arrange
+        final User user = User.builder()
+                .id(1L)
+                .email("a@test.com")
+                .forename("A")
+                .surname("A")
+                .passwordHash("ENC")
+                .build();
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
+        Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
+        final UserPatchCommand patch = UserPatchCommand.builder()
+                .passwordChange("current-pass", password, password)
+                .build();
+
+        // 2. Execute
+        final RegistrationPasswordException thrown = Assertions.assertThrows(RegistrationPasswordException.class,
+                () -> userService.patchUser(1L, patch, 1L));
+
+        // 3. Assert
+        Assertions.assertEquals(expectedCode, thrown.getMessageCode());
+    }
+
+    private static Stream<Arguments> unacceptablePasswords() {
+        return Stream.of(
+                Arguments.of(" ".repeat(10), MessageKeys.USER_REGISTRATION_PASSWORD_TOO_SHORT),
+                Arguments.of("\u00e1".repeat(40), MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG));
     }
 
     @Test

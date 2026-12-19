@@ -104,7 +104,7 @@ export default function VerifyEmailPage() {
         return;
       }
       await requestVerificationCode(userUri);
-      setInfo(t('auth.verify.resent'));
+      setInfo(t('auth.verify.resent', { minutes: registrationPasswordLimits().otpCodeTtlMinutes }));
     } catch (err) {
       setError(apiErrorMessage(t, err));
     } finally {

@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -151,7 +150,7 @@ public class OtpAttemptLimiter {
         for (int tries = 1; ; tries++) {
             try {
                 return otpFailureRecorder.record(key, now, window);
-            } catch (final DataIntegrityViolationException | DataRetrievalFailureException e) {
+            } catch (final DataIntegrityViolationException e) {
                 if (tries == MAX_RECORD_TRIES) {
                     throw e;
                 }
