@@ -425,4 +425,68 @@ class ReviewServiceImplTest {
         Assertions.assertEquals(5, created.getRating().orElseThrow());
         Assertions.assertTrue(created.getComment().isEmpty());
     }
+
+    @Test
+    void testSubmitOwnerReviewOfRiderThrowsNotAllowedWhenReservationPending() {
+        // 1.Arrange
+        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final Reservation res = reservation(Reservation.Status.PENDING, true, past, past);
+        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(res));
+
+        // 2.Act
+        final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
+                () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 5, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
+    }
+
+    @Test
+    void testSubmitOwnerReviewOfRiderThrowsNotAllowedOnOmitWhenReservationPending() {
+        // 1.Arrange
+        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final Reservation res = reservation(Reservation.Status.PENDING, true, past, past);
+        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(res));
+
+        // 2.Act
+        final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
+                () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, null, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
+    }
+
+    @Test
+    void testSubmitRiderReviewOfOwnerThrowsNotAllowedWhenReservationPending() {
+        // 1.Arrange
+        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final Reservation res = reservation(Reservation.Status.PENDING, false, past, null);
+        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(res));
+
+        // 2.Act
+        final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
+                () -> service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, 5, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
+    }
+
+    @Test
+    void testSubmitRiderReviewOfOwnerThrowsNotAllowedOnOmitWhenReservationPending() {
+        // 1.Arrange
+        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final Reservation res = reservation(Reservation.Status.PENDING, false, past, null);
+        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(res));
+
+        // 2.Act
+        final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
+                () -> service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, null, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
+    }
 }

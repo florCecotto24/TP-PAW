@@ -492,8 +492,13 @@ public class CarServiceImpl implements CarService {
                     carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(activeCarIds);
             for (final Long carId : activeCarIds) {
                 final List<AvailabilityPeriod> bookable = bookableByCarId.getOrDefault(carId, List.of());
-                if (bookable.isEmpty() && carExhaustionRowProcessor.pauseIfStillActive(carId)) {
-                    paused++;
+                try {
+                    if (bookable.isEmpty() && carExhaustionRowProcessor.pauseIfStillExhausted(carId)) {
+                        paused++;
+                    }
+                } catch (final RuntimeException e) {
+                    LOGGER.atError().setCause(e).addArgument(carId)
+                            .log("Failed to pause exhausted car (car id={})");
                 }
             }
             if (activeCarIds.size() < batchSize) {

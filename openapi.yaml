@@ -623,7 +623,8 @@ paths:
         Misma URI de colección que el GET. La reserva se referencia mediante
         `reservationUri` en el body multipart, nunca mediante un id suelto.
         El lado (made_by_rider) se deriva del rol del llamante en la reserva.
-        Solo si la reserva está FINISHED y no existe ya una reseña de ese lado
+        Solo si la reserva no está PENDING ni cancelada, ya terminó (rider) o su auto fue
+        devuelto (owner), y no existe ya una reseña de ese lado
         (UNIQUE(reservation_id, made_by_rider)).
       requestBody:
         required: true

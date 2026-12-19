@@ -88,17 +88,17 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
                         candidates.stream().map(Reservation::getId).toList());
         int queued = 0;
         for (final Reservation reservation : candidates) {
-            final Optional<ReservationMailPayload> payload = mailComposer.buildReservationReminderPayload(
-                    reservation, pickupSnapshots.get(reservation.getId()));
-            if (payload.isEmpty()) {
-                LOGGER.atWarn().addArgument(reservation.getId())
-                        .log("Skipping reservation reminder: rider/car/owner missing (reservation id={})");
-                continue;
-            }
-            if (!lifecycleRowProcessor.claimPickupReminder(reservation.getId())) {
-                continue;
-            }
             try {
+                final Optional<ReservationMailPayload> payload = mailComposer.buildReservationReminderPayload(
+                        reservation, pickupSnapshots.get(reservation.getId()));
+                if (payload.isEmpty()) {
+                    LOGGER.atWarn().addArgument(reservation.getId())
+                            .log("Skipping reservation reminder: rider/car/owner missing (reservation id={})");
+                    continue;
+                }
+                if (!lifecycleRowProcessor.claimPickupReminder(reservation.getId())) {
+                    continue;
+                }
                 mailComposer.sendReservationReminder(payload.get());
                 queued++;
             } catch (final RuntimeException e) {
@@ -123,16 +123,16 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
                 .log("Return reminder run: {} candidate reservation(s) (within {} h before checkout)");
         int queued = 0;
         for (final Reservation reservation : candidates) {
-            final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(reservation);
-            if (payload.isEmpty()) {
-                LOGGER.atWarn().addArgument(reservation.getId())
-                        .log("Skipping return reminder: missing data (reservation id={})");
-                continue;
-            }
-            if (!lifecycleRowProcessor.claimReturnReminder(reservation.getId())) {
-                continue;
-            }
             try {
+                final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(reservation);
+                if (payload.isEmpty()) {
+                    LOGGER.atWarn().addArgument(reservation.getId())
+                            .log("Skipping return reminder: missing data (reservation id={})");
+                    continue;
+                }
+                if (!lifecycleRowProcessor.claimReturnReminder(reservation.getId())) {
+                    continue;
+                }
                 mailComposer.sendRiderReturnReminder(payload.get());
                 queued++;
             } catch (final RuntimeException e) {
@@ -155,16 +155,16 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         LOGGER.atInfo().addArgument(candidates.size()).log("Return checkout email run: {} candidate reservation(s)");
         int queued = 0;
         for (final Reservation reservation : candidates) {
-            final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(reservation);
-            if (payload.isEmpty()) {
-                LOGGER.atWarn().addArgument(reservation.getId())
-                        .log("Skipping return checkout mail: missing data (reservation id={})");
-                continue;
-            }
-            if (!lifecycleRowProcessor.claimReturnCheckout(reservation.getId())) {
-                continue;
-            }
             try {
+                final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(reservation);
+                if (payload.isEmpty()) {
+                    LOGGER.atWarn().addArgument(reservation.getId())
+                            .log("Skipping return checkout mail: missing data (reservation id={})");
+                    continue;
+                }
+                if (!lifecycleRowProcessor.claimReturnCheckout(reservation.getId())) {
+                    continue;
+                }
                 mailComposer.sendRiderReturnCheckout(payload.get());
                 queued++;
             } catch (final RuntimeException e) {
@@ -187,16 +187,16 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         LOGGER.atInfo().addArgument(candidates.size()).log("Rider review invite run: {} candidate reservation(s)");
         int queued = 0;
         for (final Reservation reservation : candidates) {
-            final Optional<RiderReviewInviteEmailPayload> payload = mailComposer.buildRiderReviewInvitePayload(reservation);
-            if (payload.isEmpty()) {
-                LOGGER.atWarn().addArgument(reservation.getId())
-                        .log("Skipping rider review invite: missing data (reservation id={})");
-                continue;
-            }
-            if (!lifecycleRowProcessor.claimRiderReviewInvite(reservation.getId())) {
-                continue;
-            }
             try {
+                final Optional<RiderReviewInviteEmailPayload> payload = mailComposer.buildRiderReviewInvitePayload(reservation);
+                if (payload.isEmpty()) {
+                    LOGGER.atWarn().addArgument(reservation.getId())
+                            .log("Skipping rider review invite: missing data (reservation id={})");
+                    continue;
+                }
+                if (!lifecycleRowProcessor.claimRiderReviewInvite(reservation.getId())) {
+                    continue;
+                }
                 mailComposer.sendRiderReviewInvite(payload.get());
                 queued++;
             } catch (final RuntimeException e) {

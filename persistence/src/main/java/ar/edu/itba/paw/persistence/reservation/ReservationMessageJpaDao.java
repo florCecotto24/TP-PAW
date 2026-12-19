@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.springframework.stereotype.Repository;
@@ -139,15 +140,17 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
 
     @Override
     @SuppressWarnings("unchecked")
-    public List<ReservationMessage> findPendingEmailNotification(final int limit) {
+    public List<ReservationMessage> findPendingEmailNotificationAfter(final Long afterId, final int limit) {
         final int safeLimit = Math.max(1, Math.min(limit, 500));
+        final long minExclusive = afterId == null ? 0L : afterId;
         // No JOIN FETCH of attachment: StoredFile.data is effectively eager without bytecode
         // enhancement; digest only needs reservation/sender (+ optional filename via FK id).
         final List<Number> idRows = em.createNativeQuery(
                         "SELECT m.id FROM reservation_messages m "
-                                + "WHERE m.email_notified = FALSE AND m.seen = FALSE "
-                                + "ORDER BY m.created_at ASC, m.id ASC "
+                                + "WHERE m.email_notified = FALSE AND m.seen = FALSE AND m.id > :afterId "
+                                + "ORDER BY m.id ASC "
                                 + "LIMIT :limit")
+                .setParameter("afterId", minExclusive)
                 .setParameter("limit", safeLimit)
                 .getResultList();
         if (idRows.isEmpty()) {
@@ -189,6 +192,7 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
                                 + "WHERE m.id IN :ids AND m.emailNotified = false AND m.seen = false",
                         ReservationMessage.class)
                 .setParameter("ids", messageIds)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultList();
         for (final ReservationMessage message : messages) {
             message.setEmailNotified(true);

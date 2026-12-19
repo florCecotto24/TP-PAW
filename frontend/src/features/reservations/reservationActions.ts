@@ -36,7 +36,7 @@ export interface ReservationActions {
   canMarkReturned: boolean;
   /** Puede cancelar (rider u owner) en estados no terminales. */
   canCancel: boolean;
-  /** Puede reseñar: rider tras endDate; owner solo tras carReturned (espejo JSP). */
+  /** Accepted, started or finished: the rider after endDate, the owner only after carReturned. */
   canReview: boolean;
 }
 
@@ -47,6 +47,8 @@ const TERMINAL = new Set([
   'cancelled_due_to_missing_payment_proof',
   'finished',
 ]);
+
+const REVIEWABLE = new Set(['accepted', 'started', 'finished']);
 
 /** Días de gracia para reseñar (espejo de {@code app.reservation.review-auto-skip-days}). */
 export const REVIEW_AUTO_SKIP_DAYS = 15;
@@ -124,13 +126,13 @@ export function availableActions(
       periodEnded &&
       (status === 'accepted' || status === 'started' || isFinished),
     canCancel: side !== 'none' && !isTerminal,
-    // JSP / ReviewServiceImpl: rider tras endDate; owner solo tras carReturned;
-    // ambos dentro de la ventana de review-auto-skip-days.
+    // Mirrors ReviewServiceImpl, including the review-auto-skip-days window.
     canReview:
-      (side === 'rider' && periodEnded && isRiderReviewWindowOpen(reservation, now)) ||
-      (side === 'owner' &&
-        reservation.carReturned === true &&
-        isOwnerReviewWindowOpen(reservation, now)),
+      REVIEWABLE.has(status) &&
+      ((side === 'rider' && periodEnded && isRiderReviewWindowOpen(reservation, now)) ||
+        (side === 'owner' &&
+          reservation.carReturned === true &&
+          isOwnerReviewWindowOpen(reservation, now))),
   };
 }
 

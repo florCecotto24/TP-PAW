@@ -108,6 +108,12 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    @Transactional
+    public void lockReservation(final long reservationId) {
+        findForUpdate(reservationId);
+    }
+
+    @Override
     public boolean hasActiveOverlapByCar(final long carId, final OffsetDateTime startDate, final OffsetDateTime endDate) {
         final Number count = (Number) em.createQuery(
                         "SELECT COUNT(r) FROM Reservation r "
@@ -774,7 +780,9 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int claimReturnReminderEmailSent(final long reservationId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.isReturnReminderEmailSent()) {
+        if (r == null
+                || r.isReturnReminderEmailSent()
+                || !RETURN_EMAIL_ACTIVE_STATUSES.contains(r.getStatus())) {
             return 0;
         }
         r.setReturnReminderEmailSent(true);
@@ -786,7 +794,9 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int claimPickupReminderEmailSent(final long reservationId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.isPickupReminderEmailSent()) {
+        if (r == null
+                || r.isPickupReminderEmailSent()
+                || r.getStatus() != Reservation.Status.ACCEPTED) {
             return 0;
         }
         r.setPickupReminderEmailSent(true);
@@ -798,7 +808,10 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int claimReturnCheckoutEmailSent(final long reservationId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.isReturnCheckoutEmailSent()) {
+        if (r == null
+                || r.isReturnCheckoutEmailSent()
+                || r.isCarReturned()
+                || !RETURN_EMAIL_ACTIVE_STATUSES.contains(r.getStatus())) {
             return 0;
         }
         r.setReturnCheckoutEmailSent(true);
@@ -810,12 +823,24 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int claimRiderReviewInviteEmailSent(final long reservationId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.isRiderReviewInviteEmailSent()) {
+        if (r == null
+                || r.isRiderReviewInviteEmailSent()
+                || !RIDER_REVIEW_INVITE_STATUSES.contains(r.getStatus())
+                || hasRiderReview(reservationId)) {
             return 0;
         }
         r.setRiderReviewInviteEmailSent(true);
         r.setUpdatedAt(OffsetDateTime.now());
         return 1;
+    }
+
+    private boolean hasRiderReview(final long reservationId) {
+        return em.createQuery(
+                        "SELECT COUNT(rv) FROM Review rv "
+                                + "WHERE rv.reservation.id = :reservationId AND rv.madeByRider = TRUE",
+                        Long.class)
+                .setParameter("reservationId", reservationId)
+                .getSingleResult() > 0L;
     }
 
     @Override
@@ -840,7 +865,10 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int claimPendingPaymentProofEmailSent(final long reservationId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.isPendingPaymentproofEmailSent()) {
+        if (r == null
+                || r.isPendingPaymentproofEmailSent()
+                || r.getStatus() != Reservation.Status.PENDING
+                || r.getPaymentReceiptFileId().isPresent()) {
             return 0;
         }
         r.setPendingPaymentproofEmailSent(true);
@@ -980,7 +1008,11 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int claimPendingRefundEmailSent(final long reservationId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.isPendingRefundEmailSent()) {
+        if (r == null
+                || r.isPendingRefundEmailSent()
+                || !r.isPaymentRefundRequired()
+                || r.getPaymentRefundReceiptFileId().isPresent()
+                || !REFUND_ELIGIBLE_CANCELLED_STATUSES.contains(r.getStatus())) {
             return 0;
         }
         r.setPendingRefundEmailSent(true);

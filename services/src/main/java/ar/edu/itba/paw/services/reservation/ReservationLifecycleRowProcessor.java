@@ -64,11 +64,13 @@ public class ReservationLifecycleRowProcessor {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void autoSkipRiderReview(final long riderId, final long reservationId) {
+        reservationService.lockReservation(reservationId);
         reviewService.submitRiderReviewOfOwner(riderId, reservationId, null, null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void autoSkipOwnerReview(final long ownerId, final long reservationId) {
+        reservationService.lockReservation(reservationId);
         reviewService.submitOwnerReviewOfRider(ownerId, reservationId, null, null);
     }
 }

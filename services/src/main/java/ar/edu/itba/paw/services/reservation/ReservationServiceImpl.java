@@ -656,6 +656,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    public void lockReservation(final long reservationId) {
+        reservationDao.lockReservation(reservationId);
+    }
+
+    @Override
+    @Transactional
     public int claimReturnReminderEmailSent(final long reservationId) {
         return reservationDao.claimReturnReminderEmailSent(reservationId);
     }

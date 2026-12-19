@@ -4,6 +4,7 @@ package ar.edu.itba.paw.services.reservation;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -22,6 +23,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
+import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicyImpl;
 import ar.edu.itba.paw.util.ReservationMailComposer;
@@ -193,6 +195,22 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
+    void testAttachRefundReceiptStoresNothingWhenTheOwnerCannotBeLocked() {
+        // 1. Arrange
+        final IllegalStateException lockFailure = new IllegalStateException("lock timeout");
+        Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenThrow(lockFailure);
+
+        // 2. Act
+        final IllegalStateException thrown = Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.attachRefundReceiptByOwner(
+                        OWNER_ID, RESERVATION_ID, "refund.pdf", "application/pdf", PDF_BYTES));
+
+        // 3. Assert
+        Assertions.assertSame(lockFailure, thrown);
+    }
+
+    @Test
     void testAttachRefundReceiptPropagatesAutoUnblockFailure() {
         // 1. Arrange — receipt attached, no refund proof left overdue, and the unblock write fails:
         // the failure must surface (and roll the upload back) instead of being swallowed.
@@ -223,6 +241,36 @@ class ReservationPaymentServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(unblockFailure, thrown);
+    }
+
+    @Test
+    void testDispatchDuePaymentProofReminderEmailsQueuesTheNextRowWhenAPayloadFails() {
+        // 1. Arrange
+        final Reservation failing = baseReservation(Reservation.Status.PENDING).build();
+        final Reservation succeeding = baseReservation(Reservation.Status.PENDING).id(RESERVATION_ID + 1).build();
+        final ReservationMailPayload payload = ReservationMailPayload.builder()
+                .recipientEmail("r@test.com")
+                .riderFullName("R Rider")
+                .reservationId(RESERVATION_ID + 1)
+                .carId(1L)
+                .vehicleLabel("Toyota Corolla")
+                .startDate(OffsetDateTime.parse("2026-04-01T10:00:00Z"))
+                .endDate(OffsetDateTime.parse("2026-04-05T18:00:00Z"))
+                .riderMailLocale(Locale.ENGLISH)
+                .ownerMailLocale(Locale.ENGLISH)
+                .build();
+        Mockito.when(reservationService.findReservationsWithDuePendingPaymentProof(Mockito.any(OffsetDateTime.class)))
+                .thenReturn(List.of(failing, succeeding));
+        Mockito.when(mailComposer.buildDuePaymentProofReminder(failing))
+                .thenThrow(new IllegalStateException("broken row"));
+        Mockito.when(mailComposer.buildDuePaymentProofReminder(succeeding)).thenReturn(Optional.of(payload));
+        Mockito.when(sweepRowProcessor.claimDuePaymentProofReminder(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = paymentService.dispatchDuePaymentProofReminderEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
     }
 
     @Test

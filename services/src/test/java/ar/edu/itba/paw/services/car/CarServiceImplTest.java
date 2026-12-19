@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -571,6 +572,20 @@ public class CarServiceImplTest {
 
         // 2.Act and 3.Assert
         Assertions.assertThrows(CarNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testRefreshExhaustedCarsToPausedReachesTheNextCarWhenOneFails() {
+        // 1.Arrange: strict stubs fail the test if the second car is never reached
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(List.of(1L, 2L));
+        Mockito.when(carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(List.of(1L, 2L)))
+                .thenReturn(Map.of());
+        Mockito.when(carExhaustionRowProcessor.pauseIfStillExhausted(1L))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(carExhaustionRowProcessor.pauseIfStillExhausted(2L)).thenReturn(true);
+
+        // 2.Act and 3.Assert
+        Assertions.assertDoesNotThrow(() -> carService.refreshExhaustedCarsToPaused());
     }
 
     private static Car activeCarOwnedBy(final long ownerId) {

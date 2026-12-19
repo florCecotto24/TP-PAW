@@ -200,6 +200,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             final byte[] data) {
         validateReceiptUpload(originalFilename, contentType, data, MessageKeys.RESERVATION_REFUND_RECEIPT_INVALID,
                 MessageKeys.RESERVATION_REFUND_RECEIPT_TOO_LARGE);
+        // Before the file insert, which share-locks the owner: two uploads upgrading that lock would deadlock.
+        userService.getUserByIdForUpdate(ownerUserId);
         final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (r.getStatus() != Reservation.Status.CANCELLED_BY_OWNER
@@ -298,7 +300,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
      * Unblocks {@code ownerUserId} when they are blocked for {@link UserBlockReason#REFUND_OVERDUE} and no
      * refund-proof deadline remains overdue; an {@link UserBlockReason#ADMIN} block is left alone. Runs in
      * the caller's transaction on purpose, without swallowing errors: the count sees the receipt just
-     * attached, and the receipt and the unblock commit (or roll back) together.
+     * attached, and the receipt and the unblock commit (or roll back) together. The caller already
+     * holds the owner row lock, as the refund-overdue sweep does before blocking.
      */
     private void unblockOwnerIfNoMoreRefundOverdue(final long ownerUserId) {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -325,14 +328,15 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         LOGGER.atInfo().addArgument(candidates.size()).log("Due payment proof reminder run: {} candidate reservation(s)");
         int queued = 0;
         for (final Reservation reservation : candidates) {
-            final Optional<ReservationMailPayload> payload = mailComposer.buildDuePaymentProofReminder(reservation);
-            if (payload.isEmpty()) {
-                LOGGER.atWarn().addArgument(reservation.getId())
-                        .log("Skipping due payment proof reminder: missing data (reservation id={})");
-                continue;
-            }
+            final Optional<ReservationMailPayload> payload;
             final boolean claimed;
             try {
+                payload = mailComposer.buildDuePaymentProofReminder(reservation);
+                if (payload.isEmpty()) {
+                    LOGGER.atWarn().addArgument(reservation.getId())
+                            .log("Skipping due payment proof reminder: missing data (reservation id={})");
+                    continue;
+                }
                 claimed = sweepRowProcessor.claimDuePaymentProofReminder(reservation.getId());
             } catch (final RuntimeException e) {
                 LOGGER.atError().setCause(e).addArgument(reservation.getId())

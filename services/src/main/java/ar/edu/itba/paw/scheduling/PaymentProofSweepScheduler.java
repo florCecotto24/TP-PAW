@@ -23,7 +23,9 @@ public final class PaymentProofSweepScheduler {
         this.reservationService = reservationService;
     }
 
-    @Scheduled(cron = "${app.scheduler.payment-proof.cron:0 0/15 * * * ?}")
+    @Scheduled(
+            cron = "${app.scheduler.payment-proof.cron:0 0/15 * * * ?}",
+            zone = "${app.scheduler.payment-proof.zone:${app.scheduler.default-zone}}")
     public void cancelStalePendingPayment() {
         try {
             reservationService.cancelExpiredPendingPaymentReservations();
