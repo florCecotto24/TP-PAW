@@ -134,7 +134,7 @@ class ClientConfigHttpTest {
     }
 
     @Test
-    void testTheConfigCannotBeReplacedWithoutASession() throws Exception {
+    void testTheConfigCannotBeReplaced() throws Exception {
         // 1.Arrange — no session
 
         // 2.Act
@@ -142,7 +142,7 @@ class ClientConfigHttpTest {
                 "/config", VndMediaType.CLIENT_CONFIG_V1_JSON, "{}", VndMediaType.CLIENT_CONFIG_V1_JSON, null);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
     }
 
     private static JsonNode json(final MockHttpServletResponse response) throws Exception {

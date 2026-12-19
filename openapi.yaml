@@ -20,6 +20,8 @@ openapi: 3.0.3
 #   - Autenticación stateless por header Authorization (Basic para "loguear",
 #     Bearer para el resto). NO hay /login, /register, /refresh. Ver
 #     securitySchemes y PROPUESTA-TP3.md §2.
+#   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
+#     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
 #   - Tras autenticar con Basic o renovar con un Refresh token, el server
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
@@ -266,6 +268,7 @@ paths:
     delete:
       tags: [users]
       summary: No permitido sobre la colección
+      security: []
       responses:
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
 

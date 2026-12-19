@@ -138,7 +138,7 @@ class ApiIndexHttpTest {
                 api.post("/", VndMediaType.API_V1_JSON, "{}", VndMediaType.API_V1_JSON, null);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
     }
 
     private static JsonNode json(final MockHttpServletResponse response) throws Exception {

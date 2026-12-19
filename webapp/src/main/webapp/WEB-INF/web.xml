@@ -122,6 +122,10 @@
       <param-value>false</param-value>
     </init-param>
     <init-param>
+      <param-name>jersey.config.server.wadl.disableWadl</param-name>
+      <param-value>true</param-value>
+    </init-param>
+    <init-param>
       <!-- Strip /api so @Path("/cars") matches /api/cars when the matched servlet is default "/". -->
       <param-name>jersey.config.servlet.filter.contextPath</param-name>
       <param-value>/api</param-value>

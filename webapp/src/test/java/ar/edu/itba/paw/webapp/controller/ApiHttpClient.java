@@ -4,11 +4,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import javax.servlet.Filter;
 import javax.servlet.FilterRegistration;
 import javax.servlet.ServletException;
+import javax.ws.rs.HttpMethod;
+import javax.ws.rs.core.MediaType;
 
+import org.glassfish.jersey.server.ExtendedResourceContext;
+import org.glassfish.jersey.server.model.Resource;
 import org.glassfish.jersey.servlet.ServletContainer;
 import org.mockito.Mockito;
 import org.springframework.mock.web.MockFilterChain;
@@ -51,12 +56,40 @@ public final class ApiHttpClient {
                 "org.glassfish.jersey.media.multipart.MultiPartFeature,"
                         + "org.glassfish.jersey.server.validation.ValidationFeature");
         config.addInitParameter("jersey.config.servlet.filter.contextPath", "/api");
+        config.addInitParameter("jersey.config.server.wadl.disableWadl", "true");
         jersey = new ServletContainer();
         jersey.init(config);
     }
 
     public void close() {
         jersey.destroy();
+    }
+
+    public record ServedMethod(String verb, String template, List<String> representations) { }
+
+    /** Read from the resource model Jersey built, after its own additions; {@code OPTIONS} is left out. */
+    public List<ServedMethod> servedMethods() {
+        return jersey.getApplicationHandler().getInjectionManager().getInstance(ExtendedResourceContext.class)
+                .getResourceModel().getRootResources().stream()
+                .flatMap(root -> servedMethods(root, ""))
+                .toList();
+    }
+
+    private static Stream<ServedMethod> servedMethods(final Resource resource, final String parentTemplate) {
+        final String template = parentTemplate + trimSlashes(resource.getPath());
+        final Stream<ServedMethod> own = resource.getResourceMethods().stream()
+                .filter(method -> !HttpMethod.OPTIONS.equals(method.getHttpMethod()))
+                .map(method -> new ServedMethod(method.getHttpMethod(), template.isEmpty() ? "/" : template,
+                        method.getProducedTypes().stream()
+                                .map(type -> new MediaType(type.getType(), type.getSubtype()).toString())
+                                .toList()));
+        return Stream.concat(own,
+                resource.getChildResources().stream().flatMap(child -> servedMethods(child, template)));
+    }
+
+    private static String trimSlashes(final String path) {
+        final String trimmed = path == null ? "" : path.replaceAll("^/+|/+$", "");
+        return trimmed.isEmpty() ? "" : "/" + trimmed;
     }
 
     public static String basic(final String email, final String password) {
@@ -140,6 +173,24 @@ public final class ApiHttpClient {
     public MockHttpServletResponse delete(final String path, final String accept, final String authorization)
             throws Exception {
         return send(request("DELETE", path, accept, authorization));
+    }
+
+    /** Any verb; {@code contentType} and {@code body} may be null too: the request then carries no body. */
+    public MockHttpServletResponse send(
+            final String verb,
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization) throws Exception {
+        final MockHttpServletRequest request = request(verb, path, accept, authorization);
+        if (contentType != null) {
+            request.setContentType(contentType);
+        }
+        if (body != null) {
+            request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        }
+        return send(request);
     }
 
     private MockHttpServletResponse sendBody(
