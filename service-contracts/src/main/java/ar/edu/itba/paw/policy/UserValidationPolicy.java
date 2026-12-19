@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.policy;
 
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -88,6 +89,11 @@ public final class UserValidationPolicy {
 
     public int getRegistrationPasswordMaxLength() {
         return registrationPasswordMaxLength;
+    }
+
+    /** BCrypt cuts at 72 bytes, so the limit counts UTF-8 bytes, not characters. */
+    public boolean isRegistrationPasswordTooLong(final String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length > registrationPasswordMaxLength;
     }
 
     public int getRegistrationEmailMaxLength() {

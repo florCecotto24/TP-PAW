@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.security.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 import javax.servlet.FilterChain;
+import javax.validation.ConstraintViolationException;
+import javax.validation.Validation;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletResponse;
@@ -45,7 +48,10 @@ import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.jwt.JwtAuthenticationFilter;
 import ar.edu.itba.paw.webapp.security.jwt.JwtTokenService;
+import ar.edu.itba.paw.policy.UserValidationPolicy;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.FormValidationSupport;
+import ar.edu.itba.paw.webapp.validation.user.RegistrationPasswordRulesValidator;
 import ar.edu.itba.paw.webapp.support.UserPatchSupport;
 import ar.edu.itba.paw.webapp.support.UserRepresentationSupport;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
@@ -102,7 +108,7 @@ class PasswordResetOtpFlowTest {
                 new WebAuthConfig().authenticationManager(provider), tokenService, userService,
                 new LocaleMessages(new StaticMessageSource()));
         userPatchSupport = new UserPatchSupport(
-                userService, passwordResetService, null, null,
+                userService, passwordResetService, null, formValidationSupport(),
                 new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));
 
         // The code request needs no session: PATCH {"password": null}.
@@ -161,6 +167,68 @@ class PasswordResetOtpFlowTest {
     }
 
     /** What Jersey does past the filter for {@code PATCH /users/{id}}: {@code UserController.patchUser}. */
+    @Test
+    void testABlankNewPasswordIsRejectedAndKeepsTheOldOne() throws Exception {
+        // 1.Arrange
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(user));
+        final MockHttpServletRequest request = resetPatchRequest(RESET_CODE);
+        final UserPatchForm blank = patch("{\"password\": \"        \", \"passwordConfirm\": \"        \"}");
+
+        // 2.Act
+        final ConstraintViolationException ex = assertThrows(ConstraintViolationException.class,
+                () -> filter.doFilter(request, new MockHttpServletResponse(), new UserPatchChain(blank)));
+
+        // 3.Assert
+        assertTrue(ex.getConstraintViolations().stream()
+                .anyMatch(v -> "password".equals(v.getPropertyPath().toString())));
+        assertTrue(passwordEncoder.matches(OLD_PASSWORD, user.getPasswordHash().orElseThrow()));
+    }
+
+    @Test
+    void testANewPasswordOver72BytesIsRejected() throws Exception {
+        // 1.Arrange — 40 characters, 80 bytes
+        Mockito.when(userService.getUserById(USER_ID)).thenReturn(Optional.of(user));
+        final MockHttpServletRequest request = resetPatchRequest(RESET_CODE);
+        final String accented = "\u00e1".repeat(40);
+        final UserPatchForm tooLong =
+                patch("{\"password\": \"" + accented + "\", \"passwordConfirm\": \"" + accented + "\"}");
+
+        // 2.Act
+        final ConstraintViolationException ex = assertThrows(ConstraintViolationException.class,
+                () -> filter.doFilter(request, new MockHttpServletResponse(), new UserPatchChain(tooLong)));
+
+        // 3.Assert
+        assertTrue(ex.getConstraintViolations().stream()
+                .anyMatch(v -> "password".equals(v.getPropertyPath().toString())));
+    }
+
+    private static FormValidationSupport formValidationSupport() {
+        final UserValidationPolicy policy =
+                UserValidationPolicy.fromValidatedConfiguration(8, 72, 200, 50, 30, 500, "^[0-9+]+$");
+        final StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        final javax.validation.Validator validator = Validation.byDefaultProvider().configure()
+                .constraintValidatorFactory(new javax.validation.ConstraintValidatorFactory() {
+                    @Override
+                    @SuppressWarnings("unchecked")
+                    public <T extends javax.validation.ConstraintValidator<?, ?>> T getInstance(final Class<T> key) {
+                        try {
+                            return key == RegistrationPasswordRulesValidator.class
+                                    ? (T) new RegistrationPasswordRulesValidator(policy, messages)
+                                    : key.getDeclaredConstructor().newInstance();
+                        } catch (ReflectiveOperationException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }
+
+                    @Override
+                    public void releaseInstance(final javax.validation.ConstraintValidator<?, ?> instance) {
+                    }
+                })
+                .buildValidatorFactory().getValidator();
+        return new FormValidationSupport(validator, List.of());
+    }
+
     private final class UserPatchChain implements FilterChain {
 
         private final UserPatchForm patch;

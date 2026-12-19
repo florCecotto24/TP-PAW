@@ -443,12 +443,12 @@ public class UserServiceImpl implements UserService {
         if (password == null || passwordConfirm == null || !password.equals(passwordConfirm)) {
             throw new RegistrationPasswordException(MessageKeys.USER_REGISTRATION_PASSWORD_MISMATCH);
         }
-        if (password.length() < validationPolicy.getRegistrationPasswordMinLength()) {
+        if (password.isBlank() || password.length() < validationPolicy.getRegistrationPasswordMinLength()) {
             throw new RegistrationPasswordException(
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_SHORT,
                     validationPolicy.getRegistrationPasswordMinLength());
         }
-        if (password.length() > validationPolicy.getRegistrationPasswordMaxLength()) {
+        if (validationPolicy.isRegistrationPasswordTooLong(password)) {
             throw new RegistrationPasswordException(
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG,
                     validationPolicy.getRegistrationPasswordMaxLength());

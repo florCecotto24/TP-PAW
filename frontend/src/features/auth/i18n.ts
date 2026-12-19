@@ -29,7 +29,7 @@ const es: Record<string, string> = {
   'auth.register.emailTaken': 'Ese email ya está registrado.',
   'auth.register.passwordHint': 'Usá entre {{min}} y {{max}} caracteres.',
   'auth.register.passwordTooShort': 'La contraseña debe tener al menos {{count}} caracteres.',
-  'auth.register.passwordTooLong': 'La contraseña puede tener como máximo {{count}} caracteres.',
+  'auth.register.passwordTooLong': 'La contraseña puede tener como máximo {{count}} caracteres, y menos si usa tildes o emojis.',
 
   'auth.verify.title': 'Verificar email',
   'auth.verify.intro': 'Ingresá el código que te enviamos por email para activar tu cuenta.',
@@ -93,7 +93,7 @@ const en: Record<string, string> = {
   'auth.register.emailTaken': 'That email is already registered.',
   'auth.register.passwordHint': 'Use between {{min}} and {{max}} characters.',
   'auth.register.passwordTooShort': 'Password must be at least {{count}} characters.',
-  'auth.register.passwordTooLong': 'Password must be at most {{count}} characters.',
+  'auth.register.passwordTooLong': 'Password must be at most {{count}} characters, and fewer if it has accented letters or emoji.',
 
   'auth.verify.title': 'Verify email',
   'auth.verify.intro': 'Enter the code we emailed you to activate your account.',

@@ -256,6 +256,36 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
+    void testCompletePasswordResetThrowsWhenPasswordIsOnlySpaces() {
+        // 1.Arrange
+        final User user = verifiedUser();
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        final String spaces = " ".repeat(10);
+
+        // 2.Act
+        final RegistrationPasswordException ex = Assertions.assertThrows(RegistrationPasswordException.class,
+                () -> service.completePasswordReset(EMAIL, "123456", spaces, spaces));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.USER_REGISTRATION_PASSWORD_TOO_SHORT, ex.getMessageCode());
+    }
+
+    @Test
+    void testCompletePasswordResetThrowsWhenPasswordExceeds72Bytes() {
+        // 1.Arrange — 40 characters, 80 bytes
+        final User user = verifiedUser();
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        final String accented = "\u00e1".repeat(40);
+
+        // 2.Act
+        final RegistrationPasswordException ex = Assertions.assertThrows(RegistrationPasswordException.class,
+                () -> service.completePasswordReset(EMAIL, "123456", accented, accented));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG, ex.getMessageCode());
+    }
+
+    @Test
     void testCompletePasswordResetThrowsWhenCodeIsInvalid() {
         // 1.Arrange
         final User user = verifiedUser();

@@ -360,6 +360,23 @@ class OtpAttemptHttpTest {
     }
 
     @Test
+    void testABlankNewPasswordIsABadRequestAndDoesNotSpendTheResetCode() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser(
+                "{\"password\": \"          \", \"passwordConfirm\": \"          \"}", ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+        assertTrue(passwordEncoder.matches(PASSWORD, jdbcTemplate.queryForObject(
+                "SELECT password_hash FROM users WHERE email = ?", String.class, EMAIL)));
+    }
+
+    @Test
     void testARequestedVerificationCodeIsCountedAgainstTheIssuanceQuota() throws Exception {
         // 1.Arrange
         insertAccount(false);

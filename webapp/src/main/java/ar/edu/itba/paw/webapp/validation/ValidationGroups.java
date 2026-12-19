@@ -21,6 +21,10 @@ public final class ValidationGroups {
     public interface OnProfilePassword {
     }
 
+    /** New password in the reset by code ({@code PATCH /users/{id}} with Basic email:code). */
+    public interface OnPasswordReset {
+    }
+
     /** Owner listing edit form ({@code /my-listings/{id}/edit}). */
     public interface OnListingEdit {
     }

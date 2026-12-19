@@ -183,12 +183,12 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         if (newPassword == null || newPasswordConfirm == null || !newPassword.equals(newPasswordConfirm)) {
             throw new RegistrationPasswordException(MessageKeys.USER_REGISTRATION_PASSWORD_MISMATCH);
         }
-        if (newPassword.length() < validationPolicy.getRegistrationPasswordMinLength()) {
+        if (newPassword.isBlank() || newPassword.length() < validationPolicy.getRegistrationPasswordMinLength()) {
             throw new RegistrationPasswordException(
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_SHORT,
                     validationPolicy.getRegistrationPasswordMinLength());
         }
-        if (newPassword.length() > validationPolicy.getRegistrationPasswordMaxLength()) {
+        if (validationPolicy.isRegistrationPasswordTooLong(newPassword)) {
             throw new RegistrationPasswordException(
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG,
                     validationPolicy.getRegistrationPasswordMaxLength());

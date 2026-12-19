@@ -20,6 +20,7 @@ import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
+import ar.edu.itba.paw.webapp.form.user.PasswordResetForm;
 import ar.edu.itba.paw.webapp.form.user.ProfilePasswordChangeForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
@@ -83,6 +84,7 @@ public final class UserPatchSupport {
             final User user = userService.getUserById(userId)
                     .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
             assertPasswordResetOtpPatchAllowed(patch, command);
+            validatePasswordReset(patch);
             completePasswordReset(user, patch);
         } else {
             if (patch.getPassword() != null) {
@@ -164,6 +166,13 @@ public final class UserPatchSupport {
                 otp.getResetCode(),
                 patch.getPassword(),
                 patch.getPasswordConfirm());
+    }
+
+    private void validatePasswordReset(final UserPatchForm patch) {
+        final PasswordResetForm form = new PasswordResetForm();
+        form.setPassword(patch.getPassword());
+        form.setPasswordConfirm(patch.getPasswordConfirm());
+        formValidationSupport.validate(form, ValidationGroups.OnPasswordReset.class);
     }
 
     private void validatePasswordChange(final UserPatchForm patch) {

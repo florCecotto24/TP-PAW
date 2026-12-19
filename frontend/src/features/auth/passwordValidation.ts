@@ -10,8 +10,8 @@ export function registrationPasswordLimits() {
 export function validatePassword(password: string): Exclude<PasswordPairValidationError, 'mismatch'> | null {
   const { registrationPasswordMinLength: min, registrationPasswordMaxLength: max } =
     registrationPasswordLimits();
-  if (password.length < min) return 'tooShort';
-  if (password.length > max) return 'tooLong';
+  if (password.trim() === '' || password.length < min) return 'tooShort';
+  if (new TextEncoder().encode(password).length > max) return 'tooLong';
   return null;
 }
 
