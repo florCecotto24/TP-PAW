@@ -34,4 +34,17 @@ describe('VerifyEmailPage', () => {
     // 3.Assert
     expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Probá de nuevo en 15 minutos.');
   });
+
+  it('testTheEmailFromTheRouterStateIsAlreadyThereAndANewCodeIsSuggested', () => {
+    // 1.Arrange / 2.Act
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: { email: 'ada@example.com' } }]}>
+        <VerifyEmailPage />
+      </MemoryRouter>,
+    );
+
+    // 3.Assert
+    expect(screen.getByText(/^Pedí un código nuevo para ada@example\.com/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Verificar' })).toHaveProperty('disabled', false);
+  });
 });

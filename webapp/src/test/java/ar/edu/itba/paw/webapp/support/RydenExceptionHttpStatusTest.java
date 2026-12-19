@@ -22,6 +22,7 @@ import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
+import ar.edu.itba.paw.exception.user.EmailNotVerifiedException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
@@ -63,6 +64,15 @@ class RydenExceptionHttpStatusTest {
         assertEquals(Response.Status.CONFLICT, emailStatus);
         assertEquals(Response.Status.CONFLICT, plateStatus);
         assertEquals(Response.Status.CONFLICT, overlapStatus);
+    }
+
+    @Test
+    void testAnUnverifiedEmailMapsTo409() {
+        // 1.Arrange / 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(new EmailNotVerifiedException());
+
+        // 3.Assert
+        assertEquals(Response.Status.CONFLICT, status);
     }
 
     @Test

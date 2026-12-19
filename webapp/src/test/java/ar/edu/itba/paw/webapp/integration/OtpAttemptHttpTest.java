@@ -297,6 +297,21 @@ class OtpAttemptHttpTest {
     }
 
     @Test
+    void testAResetRequestForAnUnverifiedAccountIsAConflictAndIssuesNothing() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("user.email.notVerified", errorCode(response));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
     void testAResetRequestOverTheQuotaIssuesNothingAndSaysWhenToRetry() throws Exception {
         // 1.Arrange
         insertAccount(true);

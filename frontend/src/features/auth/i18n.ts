@@ -35,6 +35,7 @@ const es: Record<string, string> = {
   'auth.verify.intro': 'Ingresá el código que te enviamos por email para activar tu cuenta.',
   'auth.verify.alreadyVerified': '¿Ya verificaste tu email?',
   'auth.verify.sentTo': 'Te enviamos un código a {{email}}.',
+  'auth.verify.askForCode': 'Pedí un código nuevo para {{email}} con «Reenviar código»: el del registro vence a los pocos minutos.',
   'auth.verify.code': 'Código de verificación',
   'auth.verify.submit': 'Verificar',
   'auth.verify.submitting': 'Verificando...',
@@ -61,6 +62,8 @@ const es: Record<string, string> = {
   'auth.forgot.resetting': 'Restableciendo...',
   'auth.forgot.missingUser': 'Completá tu email y el código que te enviamos para poder continuar.',
   'auth.forgot.unknownEmail': 'No hay ninguna cuenta con ese email.',
+  'auth.forgot.verifyFirst': 'Verificá tu email primero: hasta entonces no podemos enviarte un código para restablecer la contraseña.',
+  'auth.forgot.verifyFirstLink': 'Verificar mi email',
 };
 
 const en: Record<string, string> = {
@@ -96,6 +99,7 @@ const en: Record<string, string> = {
   'auth.verify.intro': 'Enter the code we emailed you to activate your account.',
   'auth.verify.alreadyVerified': 'Already verified your email?',
   'auth.verify.sentTo': 'We sent a code to {{email}}.',
+  'auth.verify.askForCode': 'Ask for a new code for {{email}} with “Resend code”: the one from sign-up expires after a few minutes.',
   'auth.verify.code': 'Verification code',
   'auth.verify.submit': 'Verify',
   'auth.verify.submitting': 'Verifying...',
@@ -122,6 +126,8 @@ const en: Record<string, string> = {
   'auth.forgot.resetting': 'Resetting...',
   'auth.forgot.missingUser': 'Enter your email and the code we sent you to continue.',
   'auth.forgot.unknownEmail': 'There is no account with that email.',
+  'auth.forgot.verifyFirst': 'Verify your email first: until then we cannot send you a code to reset your password.',
+  'auth.forgot.verifyFirstLink': 'Verify my email',
 };
 
 export const authI18n: { es: Record<string, string>; en: Record<string, string> } = { es, en };

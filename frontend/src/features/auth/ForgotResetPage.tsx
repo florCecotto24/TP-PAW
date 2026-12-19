@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Alert, Button, Form } from 'react-bootstrap';
 import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
+import { ApiError } from '../../api/client';
 import { apiErrorMessage } from './errorMessage';
 import { findUserUriByEmail, requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
@@ -35,6 +36,7 @@ export default function ForgotResetPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -88,6 +90,7 @@ export default function ForgotResetPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    setNeedsVerification(false);
 
     setSubmitting(true);
     try {
@@ -99,7 +102,12 @@ export default function ForgotResetPage() {
       await requestPasswordResetCode(userUri);
       setInfo(t('auth.forgot.sent'));
     } catch (err) {
-      setError(apiErrorMessage(t, err));
+      if (err instanceof ApiError && err.code === 'user.email.notVerified') {
+        setNeedsVerification(true);
+        setError(t('auth.forgot.verifyFirst'));
+      } else {
+        setError(apiErrorMessage(t, err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -156,6 +164,14 @@ export default function ForgotResetPage() {
             {error && (
               <Alert variant="danger" role="alert">
                 {error}
+                {needsVerification && (
+                  <>
+                    {' '}
+                    <Link to={paths.verifyEmail} state={{ email: email.trim() }} className="alert-link">
+                      {t('auth.forgot.verifyFirstLink')}
+                    </Link>
+                  </>
+                )}
               </Alert>
             )}
             {info && (

@@ -63,6 +63,7 @@ public final class MessageKeys {
 
     // user
     public static final String USER_EMAIL_ALREADY_EXISTS = "user.email.alreadyExists";
+    public static final String USER_EMAIL_NOT_VERIFIED = "user.email.notVerified";
     public static final String USER_ACCOUNT_NOT_FOUND = "user.account.notFound";
     public static final String USER_ACCOUNT_DELETED = "user.account.deleted";
     public static final String USER_DELETE_ACTIVE_RESERVATIONS = "user.delete.activeReservations";
@@ -71,7 +72,6 @@ public final class MessageKeys {
     public static final String USER_VERIFICATION_CODE_INVALID = "user.verification.codeInvalid";
     public static final String USER_OTP_ATTEMPTS_EXCEEDED = "user.otp.attemptsExceeded";
     public static final String USER_PASSWORD_RESET_CODE_INVALID = "user.passwordReset.codeInvalid";
-    public static final String USER_PASSWORD_RESET_CODE_ALREADY_ACTIVE = "user.passwordReset.codeAlreadyActive";
     public static final String USER_PASSWORD_CURRENT_INCORRECT = "user.password.currentIncorrect";
     public static final String USER_REGISTRATION_PASSWORD_MISMATCH = "user.registration.passwordMismatch";
     public static final String USER_REGISTRATION_PASSWORD_TOO_SHORT = "user.registration.passwordTooShort";

@@ -324,6 +324,8 @@ paths:
           use el código (si se borrara, cualquiera podría dejar sin acceso a cualquier usuario).
           La URN se encuentra con GET /users?email=. Si ya hay un código vigente no se emite otro;
           cada código emitido cuenta para la cuota de la cuenta, y pasada la cuota es un 429.
+          Una cuenta sin el email verificado no recibe código: es un 409 `user.email.notVerified`
+          y no cuenta para la cuota (primero se verifica el email, con su propio código).
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP).
           El OTP se consume al completar el reset (decisión D4).
@@ -371,7 +373,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: El usuario está borrado (UserDeletedException).
+          description: >
+            El usuario está borrado (UserDeletedException), o se pidió el código de reset de una
+            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }

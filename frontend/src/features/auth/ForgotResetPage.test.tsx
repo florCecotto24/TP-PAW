@@ -65,4 +65,29 @@ describe('ForgotResetPage', () => {
     // 3.Assert
     expect(message).toBe('Demasiados intentos. Probá de nuevo en unos minutos.');
   });
+
+  it('testAnUnverifiedAccountIsToldToVerifyItsEmailWithALinkToDoIt', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      init.method === 'PATCH'
+        ? new Response(JSON.stringify({ status: 409, code: 'user.email.notVerified' }), { status: 409 })
+        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+
+    // 3.Assert
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Verificá tu email primero');
+    expect(screen.getByRole('link', { name: 'Verificar mi email' })).toHaveProperty(
+      'href',
+      expect.stringMatching(/\/verify-email$/),
+    );
+  });
 });

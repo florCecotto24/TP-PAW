@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { hrefToRelativeApiPath } from '../../api/uri';
 import { useSessionStore } from '../../session/sessionStore';
@@ -39,6 +39,7 @@ export default function VerifyEmailPage() {
   const navigate = useNavigate();
   const login = useSessionStore((s) => s.login);
   const [params] = useSearchParams();
+  const location = useLocation();
 
   const rawUserUri = params.get('userUri');
   const registeredUserPath = useMemo(() => {
@@ -49,7 +50,8 @@ export default function VerifyEmailPage() {
       return null;
     }
   }, [rawUserUri]);
-  const emailFromLink = params.get('email') ?? '';
+  const emailFromReset = (location.state as { email?: string } | null)?.email;
+  const emailFromLink = params.get('email') ?? emailFromReset ?? '';
   const [email, setEmail] = useState(emailFromLink);
 
   const [code, setCode] = useState('');
@@ -117,7 +119,9 @@ export default function VerifyEmailPage() {
             <h1 className="h4 mb-3">{t('auth.verify.title')}</h1>
             <p className="text-muted small mb-4">{t('auth.verify.intro')}</p>
 
-            {emailFromLink && <p>{t('auth.verify.sentTo', { email: emailFromLink })}</p>}
+            {emailFromLink && (
+              <p>{t(emailFromReset ? 'auth.verify.askForCode' : 'auth.verify.sentTo', { email: emailFromLink })}</p>
+            )}
 
             {error && (
               <Alert variant="danger" role="alert">

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.EmailNotVerifiedException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
@@ -74,9 +75,10 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         final String normalized = EmailNormalizer.normalize(email);
         final Optional<User> userOpt = userService.findByEmail(normalized)
                 .flatMap(found -> userService.getUserByIdForUpdate(found.getId()))
-                .filter(locked -> !locked.isDeleted());
+                .filter(locked -> !locked.isDeleted())
+                .filter(PasswordResetServiceImpl::hasVerifiedEmail);
         if (userOpt.isEmpty()) {
-            LOGGER.atDebug().log("Password reset requested for unknown address (no-op).");
+            LOGGER.atDebug().log("Password reset requested for unknown or unverified address (no-op).");
             return false;
         }
         final Instant now = Instant.now();
@@ -95,12 +97,19 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         if (user.isDeleted()) {
             throw new UserDeletedException();
         }
+        if (!hasVerifiedEmail(user)) {
+            throw new EmailNotVerifiedException();
+        }
         final Instant now = Instant.now();
         if (hasActiveCode(user, now)) {
             return;
         }
         otpAttemptLimiter.registerResetRequest(user.getEmail());
         issueResetCode(user, locale, now);
+    }
+
+    private static boolean hasVerifiedEmail(final User user) {
+        return Boolean.TRUE.equals(user.getEmailValidated().orElse(false));
     }
 
     private boolean hasActiveCode(final User user, final Instant now) {
