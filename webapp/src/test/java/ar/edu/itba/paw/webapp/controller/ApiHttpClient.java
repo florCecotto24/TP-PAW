@@ -118,6 +118,15 @@ public final class ApiHttpClient {
         return sendBody("PUT", path, contentType, body, accept, authorization, request -> { });
     }
 
+    public MockHttpServletResponse put(
+            final String path,
+            final String contentType,
+            final byte[] body,
+            final String accept,
+            final String authorization) throws Exception {
+        return sendBody("PUT", path, contentType, body, accept, authorization, request -> { });
+    }
+
     public MockHttpServletResponse delete(final String path, final String accept, final String authorization)
             throws Exception {
         return send(request("DELETE", path, accept, authorization));
@@ -131,10 +140,21 @@ public final class ApiHttpClient {
             final String accept,
             final String authorization,
             final Consumer<MockHttpServletRequest> customize) throws Exception {
+        return sendBody(method, path, contentType, body.getBytes(StandardCharsets.UTF_8), accept, authorization, customize);
+    }
+
+    private MockHttpServletResponse sendBody(
+            final String method,
+            final String path,
+            final String contentType,
+            final byte[] body,
+            final String accept,
+            final String authorization,
+            final Consumer<MockHttpServletRequest> customize) throws Exception {
         final MockHttpServletRequest request = request(method, path, accept, authorization);
         customize.accept(request);
         request.setContentType(contentType);
-        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        request.setContent(body);
         return send(request);
     }
 
