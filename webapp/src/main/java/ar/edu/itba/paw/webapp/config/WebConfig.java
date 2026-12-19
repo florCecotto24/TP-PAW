@@ -26,6 +26,7 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
@@ -254,7 +255,7 @@ public class WebConfig {
         final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(environment.getProperty("app.mail.pool.core-size", Integer.class, 1));
         executor.setMaxPoolSize(environment.getProperty("app.mail.pool.max-size", Integer.class, 4));
-        executor.setQueueCapacity(environment.getProperty("app.mail.pool.queue-capacity", Integer.class, 100));
+        executor.setQueueCapacity(environment.getProperty("app.mail.pool.queue-capacity", Integer.class, 200));
         executor.setThreadNamePrefix("mail-async-");
         final ClassLoader webAppClassLoader = WebConfig.class.getClassLoader();
         executor.setTaskDecorator(runnable -> () -> {
@@ -269,9 +270,21 @@ public class WebConfig {
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(
                 environment.getProperty("app.mail.pool.await-termination-seconds", Integer.class, 30));
+        // Not AbortPolicy: there is no outbox, so a rejected mail would be lost; the caller sends it instead.
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.initialize();
         return executor;
+    }
+
+    @Bean(name = "taskScheduler")
+    public ThreadPoolTaskScheduler taskScheduler(final Environment environment) {
+        final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(environment.getProperty("app.scheduler.pool-size", Integer.class, 3));
+        scheduler.setThreadNamePrefix("scheduled-");
+        scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setAwaitTerminationSeconds(
+                environment.getProperty("app.scheduler.await-termination-seconds", Integer.class, 30));
+        return scheduler;
     }
 
     /**

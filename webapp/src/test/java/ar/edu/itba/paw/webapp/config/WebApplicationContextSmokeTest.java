@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Properties;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 
@@ -74,5 +77,19 @@ class WebApplicationContextSmokeTest {
         assertTrue(messageControllerBeans.length >= 1, "sub-resources must wire too");
         assertEquals(1, validatorBinderBeans.length, "Jersey validator binder must be a bean");
         assertEquals(0, corsSourceBeans.length, "no CORS source: the Vite proxy covers development");
+    }
+
+    @Test
+    void testMailSenderCarriesSmtpTimeouts(final ApplicationContext context) {
+        // 1.Arrange — the sender SpringMailConfig builds from javamail.properties
+        final JavaMailSenderImpl mailSender = context.getBean("mailSender", JavaMailSenderImpl.class);
+
+        // 2.Act
+        final Properties properties = mailSender.getJavaMailProperties();
+
+        // 3.Assert
+        assertEquals("5000", properties.getProperty("mail.smtp.connectiontimeout"));
+        assertEquals("10000", properties.getProperty("mail.smtp.timeout"));
+        assertEquals("10000", properties.getProperty("mail.smtp.writetimeout"));
     }
 }
