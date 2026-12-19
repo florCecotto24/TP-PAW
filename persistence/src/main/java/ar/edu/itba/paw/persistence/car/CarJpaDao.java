@@ -612,7 +612,7 @@ public class CarJpaDao implements CarDao {
     @Override
     @Transactional
     public void updateRatingAvg(final long carId, final BigDecimal average) {
-        final Car car = em.find(Car.class, carId);
+        final Car car = findForUpdate(carId);
         if (car != null) {
             car.setRatingAvg(average);
             car.setUpdatedAt(OffsetDateTime.now());

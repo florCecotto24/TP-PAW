@@ -25,8 +25,13 @@ public interface ReservationMessageDao {
 
     Optional<ReservationMessageProjection> findProjectedByIdAndReservationId(long messageId, long reservationId);
 
-    List<ReservationMessage> findPendingEmailNotification(int limit);
+    /**
+     * Up to {@code limit} unseen, not yet notified messages with {@code id > afterId} (use {@code null} or
+     * {@code 0} to start), ordered by id ascending: keyset paging for the digest job.
+     */
+    List<ReservationMessage> findPendingEmailNotificationAfter(Long afterId, int limit);
 
+    /** Marks the messages that, once locked, are still unseen and not notified. Returns how many changed. */
     int markEmailNotified(Collection<Long> messageIds);
 
     /**

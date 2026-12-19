@@ -67,7 +67,7 @@ PostgreSQL **`DataSource`** is built in **`RydenDataSourceFactory`**: idempotent
 
 Tests use **in-memory HSQLDB** via **`TestPersistenceConfig`** (`schema-hsqldb.sql` under `persistence/src/test/resources`) — no PostgreSQL required for tests.
 
-At runtime, **`application.properties`** must keep `hibernate.hbm2ddl.auto=update` — **cátedra requirement** (do not change to `none` / `validate`). `WebConfig#entityManagerFactory` reads that property. Flyway still applies versioned migrations (`V<number>__<description>.sql`) via **`RydenDataSourceFactory`**; auto-DDL does not replace shipping migrations. Flyway flags: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
+At runtime, **`application.properties`** must keep `hibernate.hbm2ddl.auto=update` — **cátedra requirement** (do not change to `none` / `validate`). `WebConfig#entityManagerFactory` reads that property. Flyway still applies versioned migrations (`V<number>__<description>.sql`) via **`RydenDataSourceFactory`**; auto-DDL does not replace shipping migrations. The dialect is `PostgreSQL10Dialect`. `unique = true` on a column that already exists creates nothing under `update`, so every one-to-one FK gets its `UNIQUE` from a migration, named `<table>_<column>_unique`. Flyway flags: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
 
 ## Architecture
 
@@ -103,7 +103,7 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
 
 - **Dependency injection**: Constructor injection with `@Autowired`.
 - **Persistence**: JPA via Hibernate. DAOs use `@PersistenceContext EntityManager em` with `em.find`, `em.persist`, JQL (`em.createQuery("FROM …", …)`), and **`em.createNativeQuery`** for DTO projections (`Object[]`) and read-only reporting. For **writable** work, prefer mutating **managed entities** (dirty checking at flush) over bulk JPQL `UPDATE`/`DELETE` or native `executeUpdate()` on entity-mapped tables unless the PR documents a justified exception. Prefer **named parameters** (`:name`) in native SQL for clarity and safe binding. `*JpaDao` classes are `@Repository` and `@Transactional` where appropriate; `EntityManagerFactory` and `JpaTransactionManager` are wired in `WebConfig` (runtime) and `TestPersistenceConfig` (tests). Entities are scanned from `ar.edu.itba.paw.models`.
-- **Pessimistic locks**: take row locks through the DAO's `findForUpdate` helper (`em.find`, then `em.flush()` and `em.refresh(entity, LockModeType.PESSIMISTIC_WRITE)`; see `ReservationJpaDao`, `CarJpaDao`, `UserJpaDao#getUserByIdForUpdate`). Never `em.find(…, PESSIMISTIC_WRITE)` alone: with `OpenEntityManagerInViewFilter` the entity is usually already in the persistence context, and Hibernate then locks the row without re-reading it, so the checks after the lock run on stale values (audit F-05). Decide state-dependent values (refund required, deadlines) inside the locked DAO method, not from the copy the service loaded earlier. Lock order: a user row before car rows (account deletion, reservation creation), and several cars by ascending id, so two transactions cannot deadlock.
+- **Pessimistic locks**: take row locks through the DAO's `findForUpdate` helper (`em.find`, then `em.flush()` and `em.refresh(entity, LockModeType.PESSIMISTIC_WRITE)`; see `ReservationJpaDao`, `CarJpaDao`, `UserJpaDao#getUserByIdForUpdate`). Never `em.find(…, PESSIMISTIC_WRITE)` alone: with `OpenEntityManagerInViewFilter` the entity is usually already in the persistence context, and Hibernate then locks the row without re-reading it, so the checks after the lock run on stale values (audit F-05). Decide state-dependent values (refund required, deadlines) inside the locked DAO method, not from the copy the service loaded earlier. Lock order: a user row before car rows (account deletion, reservation creation, insurance and gallery uploads, whose file insert share-locks the owner), before its password reset and email verification codes (issuing, using or discarding them) and its OTP attempt windows, and before the reservation for refund receipts and rated reviews (their inserts share-lock the owner, or the reservation and the car), and several cars by ascending id, so two transactions cannot deadlock. `OtpPurgeService` deletes expired rows without the user lock, one table per transaction, so it never holds rows of one table while waiting for another. A method that must tolerate the row being gone takes the lock with a query (`setLockMode`) instead: refreshing a deleted row throws and marks the transaction rollback-only (`OtpAttemptWindowJpaDao`).
 - **Entity mapping**: Prefer `@ManyToOne` / associations with `FetchType.LAZY` where the domain already models them (e.g. `Reservation` → `Car`, `Car` → `User` owner). Older scalar-FK + explicit JQL join patterns may still appear in places; do not introduce new ones without cause. Consider `OpenEntityManagerInViewFilter` for lazy navigation inside REST handlers (not view rendering).
 - **Enum persistence**: taxonomy enums (`Car.Type`, …) may use `@Enumerated(EnumType.STRING)`; lifecycle enums (`Car.Status`, `Reservation.Status`) use **`AttributeConverter`** implementations that persist **lowercase** names to match legacy SQL and `LOWER(status)` filters.
 - **IDs**: sequences use `@GeneratedValue(strategy = GenerationType.SEQUENCE, …)` with `@SequenceGenerator(…, allocationSize = 1)` aligned with PostgreSQL sequences.
@@ -144,7 +144,7 @@ New migrations: `V<number>__<description>.sql` (e.g. `V45__car_catalog_name_uniq
 ## Internationalization (i18n)
 
 - **Server messages / errors**: `ReloadableResourceBundleMessageSource` with `classpath:messages/messages` and `classpath:messages/exception/exception-messages`. Used by Jersey exception mappers, Bean Validation, and related server copy. Spanish and English property files.
-- **Server locale**: `RydenLocaleResolver` — **does not** use `Accept-Language`. Priority: signed-in user's `latest_locale`, else `RYDEN_LOCALE` cookie, else **Spanish** (`SupportedLocales.DEFAULT`). `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
+- **Server locale**: `RydenLocaleResolver` — priority: the request's supported `Accept-Language`, else the signed-in user's `latest_locale`, else the `RYDEN_LOCALE` cookie, else **Spanish** (`SupportedLocales.DEFAULT`). `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
 - **SPA UI**: **i18next** + react-i18next in `frontend/src/i18n/` — default **`es`**, fallback **`en`**. Feature modules export `*I18n` `{ es, en }` (e.g. `features/profile/i18n.ts`) merged with shared `locales/*.json`. Logged-in preference can sync via user `latestLocale` (PATCH `/users/{id}`).
 - **Mail**: `mail/messages/MailMessages.properties`, `MailMessages_es.properties`, `MailMessages_en.properties` under **services**. `@Async` mail must not rely on `LocaleContextHolder` — capture locale on the request thread (e.g. reservation mail payload getters).
 - **Exception keys**: `exception-messages.properties`, aligned with `ar.edu.itba.paw.exception.MessageKeys`.
@@ -161,7 +161,10 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 - **Login**: `Authorization: Basic` on a probe request → response headers `X-Access-Token` / `X-Refresh-Token`; `Link` rel `authenticated-user` carries the user URN (no `/me`).
 - **API calls**: `Authorization: Bearer <access>`; refresh with the refresh token when access expires (SPA retries once on 401, one shared refresh for concurrent 401s, never ahead of the request). An invalid or expired Bearer is a 401 even on public endpoints; if the refresh is rejected too, the SPA drops the session and repeats the request without `Authorization`.
+- **Rate limits**: per account, never per IP nor in memory: windows in `otp_attempt_windows` (`OtpAttemptLimiter`, limits in `application.properties`) count, each on its own, the wrong passwords sent with Basic (`PasswordLoginService`), the codes tried with Basic (only while the account has an active one), the verification codes issued and the password-reset codes issued (`PATCH /users/{id}` with `{"password": null}`). That request on an account without a verified email is a 409 `user.email.notVerified`: it issues nothing and counts nothing. Wrong passwords, codes tried and reset requests past the limit answer 429 with `Retry-After` in seconds; a verification-code request past it is a silent 204. The right password of a verified account always signs in and clears the count of wrong ones, so nobody can lock an owner out by guessing. Past the limit of wrong passwords the reset code still gets in, while its own attempts last, and completing the reset clears that count too. `OtpPurgeScheduler` (`app.scheduler.otp-purge.cron`) deletes the expired codes and the windows older than the longest window, one bulk `DELETE` per table, each in its own transaction. The SPA and the mails read how long a code lasts from `app.validation.otp-code-ttl-minutes` (`user.otpCodeTtlMinutes` of the client config), never from a typed number.
+- **Accounts without a password hash** (legacy): a verified one signs in with Basic only through the password reset; anything else is a 401 `password_reset_required`, and the SPA links to `/forgot-password`. No password is ever mailed.
 - **SPA storage**: Zustand session store + localStorage (`frontend/src/session/`).
+- **Closed by default**: outside `/api` everything is public (the WAR only holds the SPA build there, so data always goes through `/api`); under `/api` only an exact list of public routes in `WebAuthConfig` and the requests no controller serves (`UnservedApiRequestMatcher`: Jersey answers them 404 or 405) pass without a session, and the last rule stays `anyRequest().authenticated()`. A new public endpoint goes in the list of `WebAuthConfig` **and** in the one of `AnonymousRoutesHttpTest`, which calls every route without a session.
 
 **Do not** add or replace auth configuration outside `WebAuthConfig`. Do not reintroduce cookie session login for the API.
 
@@ -179,7 +182,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 - **DI**: Constructor `@Autowired` as in existing code.
 - **Service ↔ persistence**: Each `*ServiceImpl` injects its own DAOs. Cross-aggregate access goes through peer services (`UserService`, `ReservationService`, …). Use `@Lazy` on one constructor param when two services need each other to break cycles.
 - **Scheduling** (`services/.../scheduling` or `ar.edu.itba.paw.scheduling`): `@Scheduled` beans call services only, not DAOs.
-- **Validation**: `LocalValidatorFactoryBean` in `WebConfig`, bound into Jersey via `SpringValidatorBinder` / `ValidationContextResolver`. Use `@Valid` and form validation support on resources — not Spring MVC validators.
+- **Validation**: Jersey's `ValidationFeature` checks `@Valid` parameters with `ValidationContextResolver` (messages and field names), and its Spring bridge injects the constraint validators; `LocalValidatorFactoryBean` in `WebConfig` serves `FormValidationSupport` and the method validation of Spring beans. A JSON body parameter is always `@NotNull @Valid` (an empty or `null` body is then a 400 on `body`, checked before `@PreAuthorize`), and an optional text field that cannot be blank takes `@NullOrNotBlank`. Use `@Valid` and form validation support on resources — not Spring MVC validators.
 - **Javadoc**: Public contracts in `*-contracts` in **English**. Avoid HTML `<p>` in Javadoc; use extra `*` lines or `{@code}` / `{@link}`. Resources: short **English** class summary where it helps.
 
 ### Quality and security (recurring audit)
@@ -199,6 +202,10 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 - Versions in root `pom.xml` `<dependencyManagement>`; module POMs omit repeated versions.
 - Internal modules: `${project.version}` for siblings.
+
+### Git
+
+- Never run `git commit` or `git push` unless the user explicitly asks for it. Asking for a commit message is not asking to commit: draft it only.
 
 ### Testing
 
@@ -277,24 +284,27 @@ LOGGER.atDebug().setCause(ex).log("Reservation max-billable-days check skipped: 
 
 // INFO / WARN / ERROR — same pattern with atInfo / atWarn / atError
 LOGGER.atInfo().addArgument(user.getId()).log("Email verified for user id={}");
-LOGGER.atWarn().setCause(e).addArgument(to).log("Failed to send email to {}");
+LOGGER.atError().setCause(e).addArgument(reservationId).log("Failed to send reservation confirmation email (reservation id={})");
 ```
 
 Rules:
 
 - Placeholders `{}` in `.setMessage(…)` / `.log(…)`; bind values with `.addArgument(…)` — never concatenate into the message string.
+- A log carries an id (`userId`, `reservationId`, `carId`), never personal data: no email address, name, phone, CBU or code. With no id at hand, it only says what failed. An SMTP exception quotes the recipient, so `MailDispatchSupport` rethrows it with the address redacted; never log or chain the original.
 - When a `catch` block continues after logging, attach the throwable with `.setCause(ex)` so the stack trace is preserved.
 - `.log()` at the end actually emits the event; nothing is written before that call.
 
 ## Transactions
 
-All service methods need `@Transactional` (`org.springframework.transaction.annotation.Transactional`). Read-only methods: `@Transactional(readOnly = true)` (pool hint for primary/replica).
+All service methods need `@Transactional` (`org.springframework.transaction.annotation.Transactional`). Read-only methods: `@Transactional(readOnly = true)` (Hibernate then skips the automatic flush; PostgreSQL does not reject a write there, so never put one in such a method).
 
 With JPA, transactional boundaries also control **dirty checking** and **auto-flush**: a `@Transactional(readOnly = true)` method must not rely on persisted mutations from that method — use a writable transaction when the entity state should commit.
 
 **Dirty checking for writable transactions**: Any Spring `@Transactional` method that is **not** `readOnly = true` and that **writes or updates JPA-mapped domain rows** must persist those changes through Hibernate **dirty checking** (or entity lifecycle): load managed entities (`em.find`, navigable associations, or results of managed queries), mutate fields or collections (or use `em.persist` / `em.remove` for inserts and deletes), and rely on flush at commit. Do **not** use bulk JPQL `UPDATE`/`DELETE` or native `executeUpdate()` against entity-backed tables as the default way to change domain state; deviations require an explicit **PR justification**. Service beans stay free of `EntityManager` — they satisfy this rule by delegating to DAOs whose writable operations follow it. Methods with writable `@Transactional` that perform **no JPA persistence** (e.g. mail-only `@Async` senders) are exempt.
 
 **Proxy limitation**: Internal `this.someMethod()` calls skip the proxy and ignore `@Transactional`. Only external calls through the proxy apply. Annotate public service methods individually; do not rely on class-level + internal delegation.
+
+**One connection per request**: never open a transaction (`REQUIRES_NEW`, or `NOT_SUPPORTED` with another transaction inside) while the request has one open. The connection goes back to the pool when each transaction ends (`hibernate.connection.handling_mode` in `WebConfig`), but a transaction opened inside another still takes a second one on top of the first, and with every connection of a pool taken that way the API stalls. When something must stay committed although the operation rolls back, the public service method goes without `@Transactional` and calls one transactional bean after another: each commits and returns its connection before the next opens. That is how an OTP attempt is counted: `OtpAttemptLimiter.registerAttempt` commits before the code is checked (`PasswordResetServiceImpl.matchesResetCode`, `EmailVerificationServiceImpl.verifyEmailAndConsumeCode` with `EmailVerificationCodeConsumer`). A wrong password at sign-in is counted the same way, once the comparison fails (`PasswordLoginServiceImpl.matchesPassword`). `REQUIRES_NEW` per row is for the scheduled sweeps, which have no transaction open.
 
 ### PR checks (transactionality)
 

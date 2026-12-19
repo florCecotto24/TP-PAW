@@ -32,6 +32,7 @@ import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
+import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -46,7 +47,6 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.profile.ProfileUpdateRequest;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
@@ -59,16 +59,13 @@ import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.email.EmailService;
 /**
  * User rows via {@link UserDao}; blobs, mail, verification, and listing side effects use peer services.
- * {@code @Lazy} breaks cycles with {@link EmailVerificationService} and {@link CarService}.
+ * {@code @Lazy} breaks cycles with {@link EmailVerificationService}, {@link CarService} and {@link PasswordResetService}.
  */
 @Service
 public class UserServiceImpl implements UserService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserServiceImpl.class);
 
-    private static final char[] MIGRATION_PASSWORD_ALPHABET =
-            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789".toCharArray();
-    private static final int MIGRATION_PASSWORD_LENGTH = 14;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int UNUSABLE_SECRET_BYTES = 32;
 
@@ -83,6 +80,7 @@ public class UserServiceImpl implements UserService {
     private final UserReadinessService userReadinessService;
     private final UserLocaleService userLocaleService;
     private final UserOwnerCbuService userOwnerCbuService;
+    private final PasswordResetService passwordResetService;
 
     @Autowired
     public UserServiceImpl(
@@ -96,7 +94,8 @@ public class UserServiceImpl implements UserService {
             @Lazy final AdminService adminService,
             final UserReadinessService userReadinessService,
             @Lazy final UserLocaleService userLocaleService,
-            @Lazy final UserOwnerCbuService userOwnerCbuService) {
+            @Lazy final UserOwnerCbuService userOwnerCbuService,
+            @Lazy final PasswordResetService passwordResetService) {
         this.userDao = userDao;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
@@ -108,6 +107,7 @@ public class UserServiceImpl implements UserService {
         this.userReadinessService = userReadinessService;
         this.userLocaleService = userLocaleService;
         this.userOwnerCbuService = userOwnerCbuService;
+        this.passwordResetService = passwordResetService;
     }
 
     @Override
@@ -132,7 +132,7 @@ public class UserServiceImpl implements UserService {
                     surname.trim(),
                     passwordEncoder.encode(password));
         } catch (final DataIntegrityViolationException ex) {
-            throw new EmailAlreadyExistsException(MessageKeys.USER_EMAIL_ALREADY_EXISTS);
+            throw new EmailAlreadyExistsException(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
         }
         LOGGER.atInfo().addArgument(created.getId()).log("Registered new user id={}");
         return created;
@@ -254,12 +254,21 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void patchUser(final long userId, final UserPatchCommand patch, final long actingUserId) {
-        assertCanPatchUser(userId, patch, actingUserId);
-        final User user = userDao.getUserById(userId)
+    public void patchUser(
+            final long userId,
+            final UserPatchCommand patch,
+            final long actingUserId,
+            final int actingPasswordVersion) {
+        final User user = userDao.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        assertSessionStillHolds(user, actingUserId, actingPasswordVersion);
+        assertCanPatchUser(userId, patch, actingUserId);
         if (user.isDeleted()) {
             throw new UserDeletedException();
+        }
+        if (patch.hasPasswordChange()) {
+            changePassword(
+                    user, patch.getCurrentPassword(), patch.getNewPassword(), patch.getNewPasswordConfirm());
         }
         if (patch.hasProfileFields()) {
             if (patch.getForename() != null || patch.getSurname() != null) {
@@ -304,22 +313,34 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public void assertCanPatchUser(
+    private void assertSessionStillHolds(
+            final User lockedUser,
+            final long actingUserId,
+            final int actingPasswordVersion) {
+        final Optional<Integer> currentVersion = lockedUser.getId() == actingUserId
+                ? Optional.of(lockedUser.getPasswordVersion())
+                : userDao.findPasswordVersion(actingUserId);
+        if (currentVersion.filter(version -> version == actingPasswordVersion).isEmpty()) {
+            throw new SessionRevokedException();
+        }
+    }
+
+    private void assertCanPatchUser(
             final long userId,
             final UserPatchCommand patch,
             final long actingUserId) {
-        if (!patch.hasProfileFields() && !patch.hasAdminFields()) {
-            return;
-        }
         final boolean isSelf = userId == actingUserId;
-        final boolean isAdmin = findRolesForUser(actingUserId).contains(UserRole.ADMIN);
-        if (patch.hasProfileFields() && !isSelf && !isAdmin) {
-            throw new UserForbiddenException();
+        if (patch.hasProfileFields() || patch.hasAdminFields()) {
+            final boolean isAdmin = findRolesForUser(actingUserId).contains(UserRole.ADMIN);
+            if (patch.hasProfileFields() && !isSelf && !isAdmin) {
+                throw new UserForbiddenException();
+            }
+            if (patch.hasAdminFields() && !isAdmin) {
+                throw new AdminPromoterNotAdminException();
+            }
         }
-        if (patch.hasAdminFields() && !isAdmin) {
-            throw new AdminPromoterNotAdminException();
+        if (patch.hasPasswordChange() && !isSelf) {
+            throw new UserForbiddenException();
         }
     }
 
@@ -368,15 +389,12 @@ public class UserServiceImpl implements UserService {
         userProfileMediaService.clearProfileDocument(userId, documentType);
     }
 
-    @Override
-    @Transactional
-    public void changePassword(
-            final long userId,
+    private void changePassword(
+            final User user,
             final String currentPassword,
             final String newPassword,
             final String newPasswordConfirm) {
-        final User basic = userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final User withHash = userDao.findByEmailForAuthentication(basic.getEmail())
+        final User withHash = userDao.findByEmailForAuthentication(user.getEmail())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final String hash = withHash.getPasswordHash().filter(h -> !h.isBlank())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
@@ -384,7 +402,8 @@ public class UserServiceImpl implements UserService {
             throw new IncorrectCurrentPasswordException(MessageKeys.USER_PASSWORD_CURRENT_INCORRECT);
         }
         assertNewPasswordPair(newPassword, newPasswordConfirm);
-        userDao.updatePasswordHash(userId, passwordEncoder.encode(newPassword));
+        userDao.updatePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
+        passwordResetService.discardCodesOf(user.getId());
     }
 
     @Override
@@ -392,30 +411,6 @@ public class UserServiceImpl implements UserService {
     public void replacePasswordHash(final long userId, final String bcryptEncodedHash) {
         userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         userDao.updatePasswordHash(userId, bcryptEncodedHash);
-    }
-
-    @Override
-    @Transactional
-    public void assignRandomPasswordAndEmailForLegacyUser(final long userId, final String email, final Locale locale) {
-        final String normalized = EmailNormalizer.normalize(email);
-        final User withHash = userDao.findByEmailForAuthentication(normalized)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        if (withHash.getId() != userId) {
-            throw new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND);
-        }
-        if (withHash.getPasswordHash().filter(s -> !s.isBlank()).isPresent()) {
-            return;
-        }
-        final String plain = randomMigrationPlainPassword();
-        userDao.updatePasswordHash(userId, passwordEncoder.encode(plain));
-        userDao.updateEmailValidated(userId, true);
-        final Locale mailLocale = userLocaleService.resolveMailLocaleOrElse(
-                userId, locale != null ? locale : SupportedLocales.DEFAULT);
-        emailService.sendMigratedUserPassword(MigratedUserPasswordEmailPayload.builder()
-                .messageLocale(mailLocale)
-                .recipientEmail(withHash.getEmail())
-                .plainPassword(plain)
-                .build());
     }
 
     private void assertRegistrationFieldLengths(final String normalizedEmail, final String forename, final String surname) {
@@ -465,24 +460,16 @@ public class UserServiceImpl implements UserService {
         if (password == null || passwordConfirm == null || !password.equals(passwordConfirm)) {
             throw new RegistrationPasswordException(MessageKeys.USER_REGISTRATION_PASSWORD_MISMATCH);
         }
-        if (password.length() < validationPolicy.getRegistrationPasswordMinLength()) {
+        if (password.isBlank() || password.length() < validationPolicy.getRegistrationPasswordMinLength()) {
             throw new RegistrationPasswordException(
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_SHORT,
                     validationPolicy.getRegistrationPasswordMinLength());
         }
-        if (password.length() > validationPolicy.getRegistrationPasswordMaxLength()) {
+        if (validationPolicy.isRegistrationPasswordTooLong(password)) {
             throw new RegistrationPasswordException(
                     MessageKeys.USER_REGISTRATION_PASSWORD_TOO_LONG,
                     validationPolicy.getRegistrationPasswordMaxLength());
         }
-    }
-
-    private static String randomMigrationPlainPassword() {
-        final char[] buf = new char[MIGRATION_PASSWORD_LENGTH];
-        for (int i = 0; i < buf.length; i++) {
-            buf[i] = MIGRATION_PASSWORD_ALPHABET[SECURE_RANDOM.nextInt(MIGRATION_PASSWORD_ALPHABET.length)];
-        }
-        return new String(buf);
     }
 
     private static String normalizeOptionalPhone(final String phoneRaw) {
@@ -669,7 +656,8 @@ public class UserServiceImpl implements UserService {
             final String bcryptEncodedHash, final long assignedByUserId) {
         final User granting = userDao.getUserById(assignedByUserId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        if (!granting.isAdmin()) {
+        // Deleting an account keeps its role.
+        if (!granting.isAdmin() || granting.isDeleted()) {
             throw new AdminPromoterNotAdminException();
         }
         final String normalizedEmail = EmailNormalizer.normalize(email);
@@ -682,7 +670,7 @@ public class UserServiceImpl implements UserService {
             return userDao.createUser(normalizedEmail, forename, surname, bcryptEncodedHash,
                     UserRole.ADMIN, true, assignedByUserId);
         } catch (final DataIntegrityViolationException ex) {
-            throw new EmailAlreadyExistsException(MessageKeys.USER_EMAIL_ALREADY_EXISTS);
+            throw new EmailAlreadyExistsException(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
         }
     }
 

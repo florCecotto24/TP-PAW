@@ -92,6 +92,9 @@ public interface ReservationDao {
      */
     boolean existsByRiderIdAndCarId(long riderId, long carId);
 
+    /** Whether any reservation (any status) has one of these users as rider and the other as the car's owner. */
+    boolean existsBetweenUsers(long userId, long otherUserId);
+
     Page<ReservationCard> getRiderReservationCards(ReservationSearchCriteria criteria);
 
     List<Reservation> getReminderReservations(final OffsetDateTime from, final OffsetDateTime to);
@@ -179,16 +182,31 @@ public interface ReservationDao {
      */
     List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime now, OffsetDateTime carReturnedAtCutoff);
 
-    /** Sets {@code return_reminder_email_sent} if still false; returns rows updated (0 or 1). */
+    /** Locks the reservation row until the transaction ends and re-reads it. */
+    void lockReservation(long reservationId);
+
+    /**
+     * Sets {@code return_reminder_email_sent} if still false and the reservation is still accepted or started;
+     * returns rows updated (0 or 1).
+     */
     int claimReturnReminderEmailSent(long reservationId);
 
-    /** Sets {@code pickup_reminder_email_sent} if still false; returns rows updated (0 or 1). */
+    /**
+     * Sets {@code pickup_reminder_email_sent} if still false and the reservation is still accepted; returns rows
+     * updated (0 or 1).
+     */
     int claimPickupReminderEmailSent(long reservationId);
 
-    /** Sets {@code return_checkout_email_sent} if still false; returns rows updated (0 or 1). */
+    /**
+     * Sets {@code return_checkout_email_sent} if still false, the reservation is still accepted or started and
+     * the car was not returned; returns rows updated (0 or 1).
+     */
     int claimReturnCheckoutEmailSent(long reservationId);
 
-    /** Sets {@code rider_review_invite_email_sent} if still false; returns rows updated (0 or 1). */
+    /**
+     * Sets {@code rider_review_invite_email_sent} if still false, the reservation was not cancelled and the rider
+     * has not reviewed it; returns rows updated (0 or 1).
+     */
     int claimRiderReviewInviteEmailSent(long reservationId);
 
     /**
@@ -197,7 +215,10 @@ public interface ReservationDao {
      */
     List<Reservation> findReservationsWithDuePendingPaymentProof(OffsetDateTime now);
 
-    /** Sets {@code pending_paymentproof_email_sent} if still false; returns rows updated (0 or 1). */
+    /**
+     * Sets {@code pending_paymentproof_email_sent} if still false and the reservation is still pending without a
+     * receipt; returns rows updated (0 or 1).
+     */
     int claimPendingPaymentProofEmailSent(long reservationId);
 
     /**
@@ -222,6 +243,10 @@ public interface ReservationDao {
 
     List<Reservation> findReservationsWithDuePendingRefundProof(OffsetDateTime now);
 
+    /**
+     * Sets {@code pending_refund_email_sent} if still false and the cancelled reservation still owes its
+     * refund receipt; returns rows updated (0 or 1).
+     */
     int claimPendingRefundEmailSent(long reservationId);
 
     /**

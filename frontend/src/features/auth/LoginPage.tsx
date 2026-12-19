@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
+import { ApiError } from '../../api/client';
 import { useSessionStore } from '../../session/sessionStore';
+import { apiErrorMessage } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { PasswordField } from '../../components/ryden';
 
@@ -18,6 +20,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [resetEmail, setResetEmail] = useState<string | null>(null);
 
   const submitting = status === 'authenticating';
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/';
@@ -37,12 +40,16 @@ export default function LoginPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setResetEmail(null);
     try {
       await login(email, password);
       navigate(redirectTo, { replace: true });
-    } catch {
-      // El store deja status==='error'; mostramos un mensaje genérico de auth.
-      setError(t('auth.login.failed'));
+    } catch (err) {
+      // El store deja status==='error'; salvo estos dos casos, mostramos un mensaje genérico de auth.
+      const resetRequired = err instanceof ApiError && err.code === 'password_reset_required';
+      const rateLimited = err instanceof ApiError && err.status === 429;
+      if (resetRequired) setResetEmail(email.trim());
+      setError(resetRequired || rateLimited ? apiErrorMessage(t, err) : t('auth.login.failed'));
     }
   }
 
@@ -61,6 +68,14 @@ export default function LoginPage() {
             {(error || status === 'error') && (
               <Alert variant="danger" role="alert">
                 {error ?? t('auth.login.failed')}
+                {resetEmail !== null && (
+                  <>
+                    {' '}
+                    <Link to={paths.forgotPassword} state={{ email: resetEmail }} className="alert-link">
+                      {t('auth.login.resetPasswordLink')}
+                    </Link>
+                  </>
+                )}
               </Alert>
             )}
 

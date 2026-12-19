@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.user;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.DELETE;
@@ -23,8 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.form.admin.CreateAdminUserForm;
-import ar.edu.itba.paw.webapp.form.user.RegistrationAccountForm;
+import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
@@ -37,7 +37,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.ValidUserRole;
  * Users resource ({@code /users}, {@code /users/{id}}).
  * HTTP routing only; collection / PATCH binding lives in {@code *Support} helpers.
  *
- * Public vs private representations are selected via {@code Accept} (two fixed schemas),
+ * Public, private and contact representations are selected via {@code Accept} (fixed schemas),
  * not by trimming fields for the same MIME type.
  *
  * {@code PATCH /users/{id}} uses a single JSON partial body ({@link UserPatchForm}) rather than
@@ -99,27 +99,18 @@ public class UserController {
                 httpHeaders);
     }
 
+    /**
+     * Creates an account: a registration, or an admin when the body says {@code "role": "admin"},
+     * which only an admin may ask for.
+     */
     @POST
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces(VndMediaType.USER_V1_JSON)
-    public Response register(final RegistrationAccountForm form) {
-        return userCollectionSupport.register(
-                form, LocaleContextHolder.getLocale(), uriInfo, httpHeaders);
-    }
-
-    /**
-     * Admin-only variant of user creation, discriminated from {@link #register} by
-     * {@code Content-Type}: provisions a pre-verified admin account and emails an invitation
-     * plus a password-reset OTP so the invitee sets their own password (never mailed in clear).
-     */
-    @POST
-    @Consumes(VndMediaType.ADMIN_CREATE_USER_V1_JSON)
-    @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
-    @PreAuthorize("@userResourceAccess.isAdmin()")
-    public Response createAdminUser(final CreateAdminUserForm form) {
-        return userCollectionSupport.createAdminUser(
+    @PreAuthorize("@userResourceAccess.canCreateUser(#form)")
+    public Response createUser(@P("form") @NotNull @Valid final UserCreateForm form) {
+        return userCollectionSupport.create(
                 form,
-                currentUserResolver.requireUserId(),
+                currentUserResolver.currentPrincipalOrNull(),
                 LocaleContextHolder.getLocale(),
                 uriInfo);
     }
@@ -130,6 +121,15 @@ public class UserController {
     public Response getUser(@PathParam("id") final long id) {
         return userRepresentationSupport.getUserResponse(
                 id, uriInfo, currentUserResolver.currentPrincipalOrNull(), httpHeaders);
+    }
+
+    // The lower qs keeps a wildcard or missing Accept on getUser: without it both methods tie.
+    @GET
+    @Path("/{id}")
+    @Produces(VndMediaType.USER_CONTACT_V1_JSON + ";qs=0.5")
+    @PreAuthorize("@userResourceAccess.canViewContact(#id, @currentUserResolver.currentPrincipalOrNull())")
+    public Response getUserContact(@P("id") @PathParam("id") final long id) {
+        return userRepresentationSupport.getContactResponse(id, uriInfo);
     }
 
     @DELETE
@@ -146,7 +146,7 @@ public class UserController {
     @Path("/{id}")
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
-    public Response patchUser(@PathParam("id") final long id, @Valid final UserPatchForm patch) {
+    public Response patchUser(@PathParam("id") final long id, @NotNull @Valid final UserPatchForm patch) {
         return userPatchSupport.apply(
                 id,
                 patch,

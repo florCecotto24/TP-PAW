@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Properties;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -26,11 +27,13 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.SpringConstraintValidatorFactory;
 
+import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.policy.CarValidationPolicy;
 import ar.edu.itba.paw.policy.ListingFormValidationPolicy;
 import ar.edu.itba.paw.policy.MoneyFormatPolicy;
@@ -43,6 +46,7 @@ import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppReservationChatProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.AppSecurityOtpProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 import ar.edu.itba.paw.webapp.filter.RydenLocaleFilter;
 import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
@@ -51,7 +55,8 @@ import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
  * Root Spring configuration for the SPA + REST stack: JPA, validation, async mail, security, and services.
  *
  * REST endpoints live in {@code controller/} as JAX-RS resources ({@code @Path} + {@code @Component}).
- * Bean Validation is enabled via {@link SpringValidatorBinder} and {@code @Valid} / {@link FormValidationSupport}.
+ * Bean Validation runs on {@code @Valid} parameters through Jersey's {@code ValidationFeature}, set up by
+ * {@link ValidationContextResolver}, and elsewhere through {@link FormValidationSupport}.
  */
 @EnableAsync
 @EnableScheduling
@@ -96,6 +101,11 @@ public class WebConfig {
     }
 
     @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
     public MessageSource messageSource() {
         final ReloadableResourceBundleMessageSource bundle = new ReloadableResourceBundleMessageSource();
         bundle.setBasenames("classpath:messages/messages", "classpath:messages/exception/exception-messages");
@@ -117,6 +127,17 @@ public class WebConfig {
     @Bean
     public AppSecurityJwtProperties appSecurityJwtProperties(final Environment environment) {
         return AppSecurityJwtProperties.fromEnvironment(environment);
+    }
+
+    @Bean
+    public AppSecurityOtpProperties appSecurityOtpProperties(final Environment environment) {
+        return AppSecurityOtpProperties.fromEnvironment(environment);
+    }
+
+    @Bean
+    public OtpCodeDigest otpCodeDigest(
+            final AppSecurityOtpProperties appSecurityOtpProperties, final Environment environment) {
+        return appSecurityOtpProperties.toOtpCodeDigest(environment);
     }
 
     @Bean
@@ -198,8 +219,9 @@ public class WebConfig {
 
     /**
      * Hibernate JPA properties are read from the {@link Environment} (application.properties + active profile
-     * override). Verbose SQL logging is off by default; enable it per environment via {@code hibernate.show_sql} /
-     * {@code hibernate.format_sql} in {@code application-local.properties}.
+     * override), except the connection handling mode, which is the same everywhere. Verbose SQL logging is off by
+     * default; enable it per environment via {@code hibernate.show_sql} / {@code hibernate.format_sql} in
+     * {@code application-local.properties}.
      */
     @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(
@@ -219,6 +241,8 @@ public class WebConfig {
         copyIfPresent(environment, properties, "hibernate.show_sql");
         copyIfPresent(environment, properties, "hibernate.format_sql");
         copyIfPresent(environment, properties, "hibernate.use_sql_comments");
+        properties.setProperty(
+                "hibernate.connection.handling_mode", "DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION");
         return properties;
     }
 
@@ -238,9 +262,10 @@ public class WebConfig {
     @Bean(name = "mailTaskExecutor")
     public Executor mailTaskExecutor(final Environment environment) {
         final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(environment.getProperty("app.mail.pool.core-size", Integer.class, 1));
+        executor.setCorePoolSize(environment.getProperty("app.mail.pool.core-size", Integer.class, 4));
         executor.setMaxPoolSize(environment.getProperty("app.mail.pool.max-size", Integer.class, 4));
-        executor.setQueueCapacity(environment.getProperty("app.mail.pool.queue-capacity", Integer.class, 100));
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setQueueCapacity(environment.getProperty("app.mail.pool.queue-capacity", Integer.class, 200));
         executor.setThreadNamePrefix("mail-async-");
         final ClassLoader webAppClassLoader = WebConfig.class.getClassLoader();
         executor.setTaskDecorator(runnable -> () -> {
@@ -255,26 +280,20 @@ public class WebConfig {
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(
                 environment.getProperty("app.mail.pool.await-termination-seconds", Integer.class, 30));
+        // Not AbortPolicy: there is no outbox, so a rejected mail would be lost; the caller sends it instead.
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.initialize();
         return executor;
     }
 
-    /**
-     * Shared upload limit helper (legacy MVC multipart bean removed). Used by tests and future Jersey multipart wiring.
-     */
-    static long resolveMaxMultipartRequestBytes(final Environment environment) {
-        final String bytesProperty = environment.getProperty("app.upload.max-multipart-request-bytes");
-        if (bytesProperty != null && !bytesProperty.isBlank()) {
-            return Long.parseLong(bytesProperty.trim());
-        }
-        final Long megabytes = environment.getProperty("app.upload.max-multipart-request-megabytes", Long.class);
-        final int bytesPerMegabyte =
-                environment.getProperty("app.upload.bytes-per-binary-megabyte", Integer.class, 1048576);
-        if (megabytes != null && megabytes > 0) {
-            return megabytes * bytesPerMegabyte;
-        }
-        return 188743680L;
+    @Bean(name = "taskScheduler")
+    public ThreadPoolTaskScheduler taskScheduler(final Environment environment) {
+        final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(environment.getProperty("app.scheduler.pool-size", Integer.class, 3));
+        scheduler.setThreadNamePrefix("scheduled-");
+        scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setAwaitTerminationSeconds(
+                environment.getProperty("app.scheduler.await-termination-seconds", Integer.class, 30));
+        return scheduler;
     }
-
 }

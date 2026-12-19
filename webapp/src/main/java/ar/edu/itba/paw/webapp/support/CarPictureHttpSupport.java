@@ -43,6 +43,7 @@ public final class CarPictureHttpSupport {
     private final StoredFileService storedFileService;
     private final CarGalleryUploadSupport carGalleryUploadSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
     private final CarResourceAccess carResourceAccess;
 
     public CarPictureHttpSupport(
@@ -52,6 +53,7 @@ public final class CarPictureHttpSupport {
             final StoredFileService storedFileService,
             final CarGalleryUploadSupport carGalleryUploadSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits,
             final CarResourceAccess carResourceAccess) {
         this.carResourceAccess = carResourceAccess;
         this.carService = carService;
@@ -60,6 +62,7 @@ public final class CarPictureHttpSupport {
         this.storedFileService = storedFileService;
         this.carGalleryUploadSupport = carGalleryUploadSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
     }
 
     public Response list(
@@ -92,7 +95,7 @@ public final class CarPictureHttpSupport {
             final UriInfo uriInfo) throws IOException {
         final Car car = requireCarExists(carId);
         final InputStream stream = filePart == null ? null : filePart.getEntityAs(InputStream.class);
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(stream);
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(stream, uploadLimits.galleryMedia(filePart));
         final String filename = filePart.getContentDisposition() != null
                 ? filePart.getContentDisposition().getFileName()
                 : "upload";

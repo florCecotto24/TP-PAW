@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -118,41 +118,7 @@ public final class FormValidationSupport {
 
         @Override
         public Path getPropertyPath() {
-            return () -> {
-                final List<Path.Node> nodes = new ArrayList<>();
-                nodes.add(new Path.Node() {
-                    @Override
-                    public String getName() {
-                        return field;
-                    }
-
-                    @Override
-                    public boolean isInIterable() {
-                        return false;
-                    }
-
-                    @Override
-                    public Integer getIndex() {
-                        return null;
-                    }
-
-                    @Override
-                    public Object getKey() {
-                        return null;
-                    }
-
-                    @Override
-                    public ElementKind getKind() {
-                        return ElementKind.PROPERTY;
-                    }
-
-                    @Override
-                    public <T extends Path.Node> T as(final Class<T> nodeType) {
-                        return nodeType.cast(this);
-                    }
-                });
-                return nodes.iterator();
-            };
+            return new FieldPath(field);
         }
 
         @Override
@@ -168,6 +134,69 @@ public final class FormValidationSupport {
         @Override
         public <U> U unwrap(final Class<U> type) {
             throw new UnsupportedOperationException();
+        }
+    }
+
+    private static final class FieldPath implements Path {
+
+        private final String field;
+
+        private FieldPath(final String field) {
+            this.field = field;
+        }
+
+        @Override
+        public Iterator<Path.Node> iterator() {
+            return List.<Path.Node>of(new FieldNode(field)).iterator();
+        }
+
+        @Override
+        public String toString() {
+            return field;
+        }
+    }
+
+    private static final class FieldNode implements Path.Node {
+
+        private final String name;
+
+        private FieldNode(final String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public boolean isInIterable() {
+            return false;
+        }
+
+        @Override
+        public Integer getIndex() {
+            return null;
+        }
+
+        @Override
+        public Object getKey() {
+            return null;
+        }
+
+        @Override
+        public ElementKind getKind() {
+            return ElementKind.PROPERTY;
+        }
+
+        @Override
+        public <T extends Path.Node> T as(final Class<T> nodeType) {
+            return nodeType.cast(this);
+        }
+
+        @Override
+        public String toString() {
+            return name;
         }
     }
 }

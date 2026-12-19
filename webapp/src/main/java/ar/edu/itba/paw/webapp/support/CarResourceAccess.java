@@ -134,12 +134,6 @@ public final class CarResourceAccess {
         return true;
     }
 
-    public void requireOwnerOrAdmin(final Car car, final RydenUserDetails viewer) {
-        if (!isOwnerOrAdmin(car, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
     public void requireOwner(final Car car, final RydenUserDetails viewer) {
         if (!isOwner(car, viewer)) {
             throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);

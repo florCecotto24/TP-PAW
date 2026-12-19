@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.catalog;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
@@ -62,7 +63,7 @@ public class BrandController {
     @Consumes(VndMediaType.BRAND_V1_JSON)
     @Produces(VndMediaType.BRAND_V1_JSON)
     @PreAuthorize("isAuthenticated()")
-    public Response createBrand(@Valid final BrandCreateForm form) {
+    public Response createBrand(@NotNull @Valid final BrandCreateForm form) {
         return brandCatalogSupport.createBrand(form, uriInfo);
     }
 
@@ -79,7 +80,7 @@ public class BrandController {
     @PreAuthorize("@userResourceAccess.isAdmin()")
     @Consumes(VndMediaType.BRAND_V1_JSON)
     @Produces(VndMediaType.BRAND_V1_JSON)
-    public Response approveBrand(@PathParam("id") final long id, @Valid final CatalogApprovalDto patch) {
+    public Response approveBrand(@PathParam("id") final long id, @NotNull @Valid final CatalogApprovalDto patch) {
         return brandCatalogSupport.approveBrand(id, patch, uriInfo);
     }
 

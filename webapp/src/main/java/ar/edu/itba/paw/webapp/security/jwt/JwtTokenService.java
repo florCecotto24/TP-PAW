@@ -16,13 +16,13 @@ import javax.ws.rs.core.UriBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.ConfiguredSecret;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import io.jsonwebtoken.Claims;
@@ -174,15 +174,9 @@ public final class JwtTokenService implements TokenService {
     }
 
     private static SecretKey resolveSigningKey(final String configuredSecret, final Environment environment) {
-        if (configuredSecret != null && !configuredSecret.isBlank()) {
-            return Keys.hmacShaKeyFor(sha256(configuredSecret));
-        }
-        if (environment != null && environment.acceptsProfiles(Profiles.of("local", "test"))) {
-            LOGGER.atWarn().log("app.security.jwt.secret is blank — using a random key (tokens reset on restart)");
-            return Jwts.SIG.HS256.key().build();
-        }
-        throw new IllegalStateException("app.security.jwt.secret must be configured outside the local/test "
-                + "profiles; refusing to start with a random, ephemeral JWT signing key.");
+        return ConfiguredSecret.resolve("app.security.jwt.secret", configuredSecret, environment)
+                .map(secret -> Keys.hmacShaKeyFor(sha256(secret)))
+                .orElseGet(() -> Jwts.SIG.HS256.key().build());
     }
 
     private static byte[] sha256(final String value) {

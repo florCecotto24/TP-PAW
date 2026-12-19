@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import i18n from './index';
+import esCatalog from './locales/es.json';
+import enCatalog from './locales/en.json';
+
+type Catalog = Record<string, unknown>;
+const featureCatalogs = Object.values(
+  import.meta.glob<Record<string, { es: Catalog; en: Catalog }>>('../**/i18n.ts', { eager: true }),
+).flatMap((module) => Object.values(module));
 
 function leafKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const keys: string[] = [];
@@ -29,6 +36,23 @@ describe('i18n es/en parity contract', () => {
 
     // 3.Assert
     expect({ missingInEn, missingInEs }).toEqual({ missingInEn: [], missingInEs: [] });
+  });
+
+  it.each([
+    ['es', [esCatalog, ...featureCatalogs.map((c) => c.es)]],
+    ['en', [enCatalog, ...featureCatalogs.map((c) => c.en)]],
+  ])('testNoTextKeyIsAlsoThePrefixOfAnotherIn_%s', (_locale, catalogs) => {
+    // 1.Arrange
+    const keys = new Set(catalogs.flatMap((catalog) => leafKeys(catalog)));
+
+    // 2.Act
+    const collisions = [...keys].filter((key) => {
+      const parts = key.split('.');
+      return parts.some((_part, i) => i > 0 && keys.has(parts.slice(0, i).join('.')));
+    });
+
+    // 3.Assert
+    expect(collisions).toEqual([]);
   });
 
   it('testSearchFilterLabelsResolveToNonEmptyStrings', () => {

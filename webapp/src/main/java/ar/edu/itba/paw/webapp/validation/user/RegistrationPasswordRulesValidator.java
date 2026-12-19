@@ -47,7 +47,7 @@ public final class RegistrationPasswordRulesValidator implements ConstraintValid
             context.buildConstraintViolationWithTemplate(msg).addPropertyNode("password").addConstraintViolation();
             ok = false;
         }
-        if (p.length() > policy.getRegistrationPasswordMaxLength()) {
+        if (policy.isRegistrationPasswordTooLong(p)) {
             final String msg = messageSource.getMessage(
                     "validation.registration.password.maxLength",
                     new Object[] { policy.getRegistrationPasswordMaxLength() },

@@ -143,6 +143,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean existsReservationBetween(final long userId, final long otherUserId) {
+        return reservationDao.existsBetweenUsers(userId, otherUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<ReservationCard> getRiderReservationCards(final ReservationSearchCriteria criteria) {
         return reservationDao.getRiderReservationCards(criteria);
     }
@@ -646,6 +652,12 @@ public class ReservationServiceImpl implements ReservationService {
     public List<Reservation> findReservationsForOwnerReviewAutoSkip(
             final OffsetDateTime now, final OffsetDateTime carReturnedAtCutoff) {
         return reservationDao.findReservationsForOwnerReviewAutoSkip(now, carReturnedAtCutoff);
+    }
+
+    @Override
+    @Transactional
+    public void lockReservation(final long reservationId) {
+        reservationDao.lockReservation(reservationId);
     }
 
     @Override

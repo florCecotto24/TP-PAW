@@ -13,6 +13,10 @@ mail.app.base.url=http://localhost:8080/paw-2026a-08
 # key (tokens reset on restart). Set a fixed value here to keep sessions across restarts during development.
 app.security.jwt.secret=local-dev-jwt-secret-change-me
 
+# Pepper of the emailed OTP codes. Optional in the local/test profiles ONLY: if left blank the app boots with a
+# random one (codes sent before a restart stop working).
+app.security.otp.pepper=local-dev-otp-pepper-change-me
+
 # Gmail / SMTP (JavaMail) — app password, not the account password
 mail.server.password=local-mail-not-configured
 
@@ -22,5 +26,4 @@ hibernate.show_sql=true
 hibernate.format_sql=true
 hibernate.use_sql_comments=true
 
-# CORS: enabled only with spring.profiles.active=local (see LocalCorsConfig). Vite/Postman against Jetty.
-# Deployed WAR (SPA + /api same-origin) disables CORS — no property needed here beyond the profile.
+# CORS: off. Locally the Vite proxy resolves it; the deployed WAR is same-origin.

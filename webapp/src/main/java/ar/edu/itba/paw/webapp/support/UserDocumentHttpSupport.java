@@ -25,12 +25,15 @@ public final class UserDocumentHttpSupport {
 
     private final UserService userService;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
 
     public UserDocumentHttpSupport(
             final UserService userService,
-            final BinaryPayloadSupport binaryPayloadSupport) {
+            final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits) {
         this.userService = userService;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
     }
 
     public Response download(final long userId, final String documentType) {
@@ -45,7 +48,7 @@ public final class UserDocumentHttpSupport {
             throws IOException {
         requireUser(userId);
         final UserDocumentType type = parseDocumentType(documentType);
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body);
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.profileDocument());
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;

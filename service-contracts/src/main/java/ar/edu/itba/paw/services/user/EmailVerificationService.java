@@ -13,16 +13,6 @@ public interface EmailVerificationService {
     void issueFreshVerificationCode(long userId, String email, Locale locale);
 
     /**
-     * If there is no active code, generates and sends one (e.g. login with unverified email).
-     */
-    void ensurePendingVerificationCode(long userId, String email, Locale locale);
-
-    /**
-     * Explicit re-send: fails if there is an active code.
-     */
-    void resendVerificationCode(long userId, String email, Locale locale);
-
-    /**
      * Re-issues the verification code of a pending account ({@code PATCH /users/{id}} with
      * {@code {"emailVerified": false}}, no session needed). An already verified account, an active
      * code or a spent issuance quota are silent no-ops.
@@ -33,8 +23,10 @@ public interface EmailVerificationService {
     void requestVerificationCode(long userId, Locale locale);
 
     /**
-     * Validates the code for {@code email}, marks the account verified, and returns the user id.
+     * Validates the code for {@code email}, marks the account verified, and returns the user id. Counts an
+     * attempt before checking; a right code clears the count.
      *
+     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException when the attempts ran out
      * @throws ar.edu.itba.paw.exception.RydenException when the code is unknown, expired, or already consumed
      */
     long verifyEmailAndConsumeCode(String email, String code);

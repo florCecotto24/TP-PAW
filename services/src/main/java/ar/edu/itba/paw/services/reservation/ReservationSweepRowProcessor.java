@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.services.reservation;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,15 +49,19 @@ public class ReservationSweepRowProcessor {
     }
 
     /**
-     * Blocks the owner for {@link UserBlockReason#REFUND_OVERDUE} in its own transaction iff they exist and
-     * are not already blocked (an existing block, admin or not, keeps its reason).
+     * Blocks the owner for {@link UserBlockReason#REFUND_OVERDUE} in its own transaction iff, with their row
+     * locked, they exist, are not already blocked (an existing block, admin or not, keeps its reason) and
+     * still owe an overdue refund proof.
      *
      * @return the owner if this call actually blocked them (so the caller can email them), else empty.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<User> blockOwnerForRefundOverdueIfEligible(final long ownerId) {
-        final Optional<User> ownerOpt = userService.getUserById(ownerId);
+        final Optional<User> ownerOpt = userService.getUserByIdForUpdate(ownerId);
         if (ownerOpt.isEmpty() || ownerOpt.get().isBlocked()) {
+            return Optional.empty();
+        }
+        if (reservationService.countOverdueRefundProofsForOwner(ownerId, OffsetDateTime.now(ZoneOffset.UTC)) == 0L) {
             return Optional.empty();
         }
         userService.blockUser(ownerId, UserBlockReason.REFUND_OVERDUE);

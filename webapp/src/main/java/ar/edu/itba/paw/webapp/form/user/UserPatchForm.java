@@ -1,9 +1,12 @@
 package ar.edu.itba.paw.webapp.form.user;
 
+import ar.edu.itba.paw.webapp.validation.constraint.common.NullOrNotBlank;
 import ar.edu.itba.paw.webapp.validation.constraint.user.OptionalCbu;
 import ar.edu.itba.paw.webapp.validation.constraint.user.PhoneNumber;
+import ar.edu.itba.paw.webapp.validation.constraint.user.SupportedLocaleTag;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchRequestsAlone;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchHasField;
+import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchPasswordCompanions;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength;
 import ar.edu.itba.paw.webapp.validation.constraint.user.ValidIsoLocalDate;
 import ar.edu.itba.paw.webapp.validation.constraint.user.ValidUserRole;
@@ -20,11 +23,14 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength
  */
 @UserPatchHasField
 @UserPatchRequestsAlone
+@UserPatchPasswordCompanions
 public final class UserPatchForm {
 
+    @NullOrNotBlank(message = "{profile.forename.required}")
     @UserValidationMaxLength(kind = Kind.DISPLAY_NAME_PART, messageKey = "validation.profile.forename.maxLength")
     private String forename;
 
+    @NullOrNotBlank(message = "{profile.surname.required}")
     @UserValidationMaxLength(kind = Kind.DISPLAY_NAME_PART, messageKey = "validation.profile.surname.maxLength")
     private String surname;
 
@@ -38,11 +44,13 @@ public final class UserPatchForm {
 
     @OptionalCbu
     private String cbu;
+    @SupportedLocaleTag
     private String latestLocale;
     private String password;
     private boolean passwordSent;
     private String passwordConfirm;
     private String currentPassword;
+    @NullOrNotBlank(message = "{validation.role.invalid}")
     @ValidUserRole
     private String role;
     private Boolean blocked;

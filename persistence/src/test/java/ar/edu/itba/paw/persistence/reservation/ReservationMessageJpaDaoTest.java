@@ -185,19 +185,34 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindPendingEmailNotificationReturnsOnlyUnnotifiedUnseenMessages() {
+    void testFindPendingEmailNotificationAfterReturnsOnlyUnnotifiedUnseenMessages() {
         // 1. Arrange — three messages: one pending, one already notified, one already seen.
         final long pendingId = insertMessage(reservationId, riderId, "Pending");
         insertMessageWithFlags(reservationId, riderId, "Notified", true, false);
         insertMessageWithFlags(reservationId, riderId, "Seen", false, true);
 
         // 2. Act
-        final var pendingMessages = dao.findPendingEmailNotification(200);
+        final var pendingMessages = dao.findPendingEmailNotificationAfter(null, 200);
 
         // 3. Assert
         Assertions.assertEquals(1, pendingMessages.size());
         Assertions.assertEquals(pendingId, pendingMessages.get(0).getId());
         Assertions.assertEquals("Pending", pendingMessages.get(0).getBody());
+    }
+
+    @Test
+    void testFindPendingEmailNotificationAfterReturnsTheNextPageById() {
+        // 1. Arrange
+        insertMessage(reservationId, riderId, "First");
+        final long secondId = insertMessage(reservationId, riderId, "Second");
+        final long thirdId = insertMessage(reservationId, riderId, "Third");
+        insertMessage(reservationId, riderId, "Fourth");
+
+        // 2. Act
+        final var page = dao.findPendingEmailNotificationAfter(secondId, 1);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(thirdId), page.stream().map(ReservationMessage::getId).toList());
     }
 
     @Test
@@ -233,12 +248,12 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindPendingEmailNotificationExcludesSeenMessagesAfterRecipientRead() {
+    void testFindPendingEmailNotificationAfterExcludesSeenMessagesAfterRecipientRead() {
         // 1. Arrange — message from rider already marked as seen (the state markSeenByRecipient would leave).
         insertMessageWithFlags(reservationId, riderId, "Unread until owner opens chat", false, true);
 
         // 2. Act
-        final var pendingMessages = dao.findPendingEmailNotification(200);
+        final var pendingMessages = dao.findPendingEmailNotificationAfter(null, 200);
 
         // 3. Assert
         Assertions.assertTrue(pendingMessages.isEmpty());

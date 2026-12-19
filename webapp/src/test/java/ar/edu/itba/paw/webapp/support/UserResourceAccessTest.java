@@ -5,15 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
@@ -21,9 +30,17 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  * Complements {@link ar.edu.itba.paw.webapp.security.PreAuthorizeMethodSecurityTest}
  * without duplicating the CGLIB/@PreAuthorize wiring smoke.
  */
+@ExtendWith(MockitoExtension.class)
 class UserResourceAccessTest {
 
-    private final UserResourceAccess access = new UserResourceAccess();
+    @Mock
+    private ReservationService reservationService;
+
+    @Mock
+    private UserService userService;
+
+    @InjectMocks
+    private UserResourceAccess access;
 
     private RydenUserDetails self;
     private RydenUserDetails stranger;
@@ -64,7 +81,32 @@ class UserResourceAccessTest {
         // 1.Arrange / 2.Act / 3.Assert
         assertFalse(access.isSelf(10L, null));
         assertFalse(access.isSelfOrAdmin(10L, null));
-        assertThrows(AccessDeniedException.class, () -> access.requireSelf(10L, null));
+    }
+
+    @Test
+    void testContactIsVisibleToWhoeverSharesAReservation() {
+        // 1.Arrange
+        Mockito.when(reservationService.existsReservationBetween(99L, 10L)).thenReturn(true);
+
+        // 2.Act
+        final boolean visible = access.canViewContact(10L, stranger);
+
+        // 3.Assert
+        assertTrue(visible);
+    }
+
+    @Test
+    void testContactIsHiddenWithoutAReservationInCommon() {
+        // 1.Arrange
+        Mockito.when(reservationService.existsReservationBetween(99L, 10L)).thenReturn(false);
+        Mockito.when(userService.getUserById(10L))
+                .thenReturn(Optional.of(User.identities(10L, "u@example.com", "A", "B")));
+
+        // 2.Act
+        final boolean visible = access.canViewContact(10L, stranger);
+
+        // 3.Assert
+        assertFalse(visible);
     }
 
     @Test

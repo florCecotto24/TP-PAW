@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
@@ -38,6 +39,7 @@ import ar.edu.itba.paw.webapp.support.CarListSupport;
 import ar.edu.itba.paw.webapp.support.CarPatchSupport;
 import ar.edu.itba.paw.webapp.support.CarPublishSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatusList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
@@ -142,12 +144,13 @@ public class CarController {
     @POST
     @Consumes(VndMediaType.CAR_V1_JSON)
     @Produces(VndMediaType.CAR_PRIVATE_V1_JSON)
-    public Response publishCarJson(final CarCreateForm form) throws IOException {
+    public Response publishCarJson(@NotNull @Valid final CarCreateForm form) throws IOException {
         return carPublishSupport.publishJson(currentUserResolver.requireUserId(), form, uriInfo);
     }
 
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @MultipartUpload(MultipartUpload.Kind.CAR_PUBLISH)
     @Produces(VndMediaType.CAR_PRIVATE_V1_JSON)
     public Response publishCarMultipart(
             @FormDataParam("car") final InputStream carPart,
@@ -172,7 +175,7 @@ public class CarController {
     @PreAuthorize("@carResourceAccess.isOwnerOrAdminById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response patchCar(
             @P("id") @PathParam("id") final long id,
-            @Valid final CarPatchForm patch) {
+            @NotNull @Valid final CarPatchForm patch) {
         return carPatchSupport.apply(
                 id,
                 patch,

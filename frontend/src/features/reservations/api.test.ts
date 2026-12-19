@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
-import { lastUnseenReceived, listReservations, postReview } from './api';
+import { getUserContact, lastUnseenReceived, listReservations, postReview } from './api';
 import type { MessageDto } from './types';
 
 type PostCall = {
@@ -114,6 +114,15 @@ describe('reservations api hypermedia', () => {
     const res = await listReservations({ page: 1 }, userLink);
     // 3.Assert
     expect(res.data).toEqual([]);
+  });
+
+  it('testUserContactAsksTheUserUrnForTheContactRepresentation', async () => {
+    // 1.Arrange
+    const userUri = '/users/7';
+    // 2.Act
+    await getUserContact(userUri);
+    // 3.Assert
+    expect(followCalls).toEqual([{ path: userUri, opts: { accept: MediaTypes.userContact } }]);
   });
 
   it('testPostReviewPostsToDiscoveredReviewsCollection', async () => {

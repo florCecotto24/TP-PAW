@@ -3,6 +3,7 @@ package ar.edu.itba.paw.mail;
 
 import java.time.OffsetDateTime;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import javax.mail.MessagingException;
 import javax.mail.internet.MimeMessage;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -35,6 +37,8 @@ import ar.edu.itba.paw.models.util.time.WallDateTimeDisplayFormat;
 public final class MailDispatchSupport {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MailDispatchSupport.class);
+
+    private static final Pattern EMAIL_ADDRESS = Pattern.compile("[^\\s<>]+@[^\\s<>]+");
 
     /**
      * Mail templating + JavaMail dispatch lambda. Callers only need to surface
@@ -83,7 +87,7 @@ public final class MailDispatchSupport {
 
     /**
      * Sends an HTML email with the embedded {@code logo} CID image. Wraps any underlying
-     * {@link MessagingException} into {@link EmailMessagingException} so the caller's
+     * {@link MessagingException} or {@link MailException} into {@link EmailMessagingException} so the caller's
      * {@link #runMail(MailAction)} block can detect the failure (it was previously swallowed
      * here, which made wrong-headers / missing-logo failures invisible at the calling layer).
      * Addresses in the reserved {@code .invalid} domain (deleted accounts) are skipped without error.
@@ -111,9 +115,20 @@ public final class MailDispatchSupport {
             helper.addInline("logo", logo);
             mailSender.send(message);
         } catch (final MessagingException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Error sending email to {}");
-            throw EmailMessagingException.wrapping(e);
+            final EmailMessagingException failure = withoutAddresses(e);
+            LOGGER.atError().setCause(failure).addArgument(subject).log("Error sending the email with subject \"{}\"");
+            throw failure;
+        } catch (final MailException e) {
+            throw withoutAddresses(e);
         }
+    }
+
+    // JavaMail and SMTP errors quote the recipient, and callers log what is thrown here: never chain the original.
+    private static EmailMessagingException withoutAddresses(final Exception e) {
+        final EmailMessagingException failure = EmailMessagingException.withMessage(
+                EMAIL_ADDRESS.matcher(e.toString()).replaceAll("[address]"));
+        failure.setStackTrace(e.getStackTrace());
+        return failure;
     }
 
     /**

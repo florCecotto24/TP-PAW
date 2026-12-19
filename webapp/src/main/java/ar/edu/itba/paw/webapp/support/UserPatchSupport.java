@@ -20,6 +20,7 @@ import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
+import ar.edu.itba.paw.webapp.form.user.PasswordResetForm;
 import ar.edu.itba.paw.webapp.form.user.ProfilePasswordChangeForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
@@ -29,8 +30,9 @@ import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
- * Maps {@link UserPatchForm} to {@link UserPatchCommand} and applies the code-request / password OTP /
- * profile / admin branches so {@code UserController} only routes the PATCH.
+ * Maps {@link UserPatchForm} to {@link UserPatchCommand} and picks one service operation per PATCH: a code
+ * request, the password reset by OTP, or {@link UserService#patchUser} for a signed-in body (own password,
+ * profile and admin fields together), so {@code UserController} only routes the PATCH.
  *
  * <p>{@code PATCH /users/*} is open without a session for the two code requests only
  * ({@code {"password": null}} and {@code {"emailVerified": false}}); any other anonymous body is a 401.
@@ -42,7 +44,6 @@ public final class UserPatchSupport {
     private final PasswordResetService passwordResetService;
     private final EmailVerificationService emailVerificationService;
     private final FormValidationSupport formValidationSupport;
-    private final UserResourceAccess userResourceAccess;
     private final UserRepresentationSupport userRepresentationSupport;
 
     public UserPatchSupport(
@@ -50,13 +51,11 @@ public final class UserPatchSupport {
             final PasswordResetService passwordResetService,
             final EmailVerificationService emailVerificationService,
             final FormValidationSupport formValidationSupport,
-            final UserResourceAccess userResourceAccess,
             final UserRepresentationSupport userRepresentationSupport) {
         this.userService = userService;
         this.passwordResetService = passwordResetService;
         this.emailVerificationService = emailVerificationService;
         this.formValidationSupport = formValidationSupport;
-        this.userResourceAccess = userResourceAccess;
         this.userRepresentationSupport = userRepresentationSupport;
     }
 
@@ -80,23 +79,18 @@ public final class UserPatchSupport {
         if (viewer == null) {
             throw new NotAuthorizedException("Authentication required.", BearerChallenge.DEFAULT);
         }
-        final User user = userService.getUserById(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final UserPatchCommand command = toPatchCommand(patch);
-        final boolean passwordResetOtpPatch = isPasswordResetOtpPatch();
-        assertPasswordResetOtpPatchAllowed(patch, command);
-
-        // Authorize profile/admin fields before any mutation so a password+admin body cannot
-        // commit the password and then 403 on the admin facet.
-        if (!passwordResetOtpPatch && (command.hasProfileFields() || command.hasAdminFields())) {
-            userService.assertCanPatchUser(userId, command, viewer.getUserId());
-        }
-
-        if (passwordResetOtpPatch || patch.getPassword() != null) {
-            applyPasswordPatch(user, patch, viewer);
-        }
-        if (!passwordResetOtpPatch && (command.hasProfileFields() || command.hasAdminFields())) {
-            userService.patchUser(userId, command, viewer.getUserId());
+        if (isPasswordResetOtpPatch()) {
+            final User user = userService.getUserById(userId)
+                    .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+            assertPasswordResetOtpPatchAllowed(patch, command);
+            validatePasswordReset(patch);
+            completePasswordReset(user, patch);
+        } else {
+            if (patch.getPassword() != null) {
+                validatePasswordChange(patch);
+            }
+            userService.patchUser(userId, command, viewer.getUserId(), viewer.getPasswordVersion());
         }
 
         final User updated = userService.getUserById(userId)
@@ -139,6 +133,9 @@ public final class UserPatchSupport {
         if (patch.getLicenseValidated() != null) {
             builder.licenseValidated(patch.getLicenseValidated());
         }
+        if (patch.getPassword() != null) {
+            builder.passwordChange(patch.getCurrentPassword(), patch.getPassword(), patch.getPasswordConfirm());
+        }
         return builder.build();
     }
 
@@ -157,36 +154,33 @@ public final class UserPatchSupport {
         }
     }
 
-    public void applyPasswordPatch(
-            final User user,
-            final UserPatchForm patch,
-            final RydenUserDetails viewer) {
+    private void completePasswordReset(final User user, final UserPatchForm patch) {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (AuthenticationAuthorities.hasPasswordResetOtp(authentication)) {
-            // Only the token built from Basic email:code carries the code; getCredentials() is erased.
-            if (!(authentication instanceof PasswordResetOtpAuthenticationToken otp)
-                    || otp.getPrincipal().getUserId() != user.getId()) {
-                throw new AccessDeniedException("You do not have permission to perform this action.");
-            }
-            passwordResetService.completePasswordReset(
-                    user.getEmail(),
-                    otp.getResetCode(),
-                    patch.getPassword(),
-                    patch.getPasswordConfirm());
-            return;
+        // Only the token built from Basic email:code carries the code; getCredentials() is erased.
+        if (!(authentication instanceof PasswordResetOtpAuthenticationToken otp)
+                || otp.getPrincipal().getUserId() != user.getId()) {
+            throw new AccessDeniedException("You do not have permission to perform this action.");
         }
+        passwordResetService.completePasswordReset(
+                user.getEmail(),
+                otp.getResetCode(),
+                patch.getPassword(),
+                patch.getPasswordConfirm());
+    }
 
-        userResourceAccess.requireSelf(user.getId(), viewer);
+    private void validatePasswordReset(final UserPatchForm patch) {
+        final PasswordResetForm form = new PasswordResetForm();
+        form.setPassword(patch.getPassword());
+        form.setPasswordConfirm(patch.getPasswordConfirm());
+        formValidationSupport.validate(form, ValidationGroups.OnPasswordReset.class);
+    }
+
+    private void validatePasswordChange(final UserPatchForm patch) {
         final ProfilePasswordChangeForm passwordForm = new ProfilePasswordChangeForm();
         passwordForm.setCurrentPassword(patch.getCurrentPassword());
         passwordForm.setPassword(patch.getPassword());
         passwordForm.setPasswordConfirm(patch.getPasswordConfirm());
         formValidationSupport.validate(passwordForm, ValidationGroups.OnProfilePassword.class);
-        userService.changePassword(
-                user.getId(),
-                passwordForm.getCurrentPassword(),
-                passwordForm.getPassword(),
-                passwordForm.getPasswordConfirm());
     }
 
     private static LocalDate toBirthDate(final String raw) {

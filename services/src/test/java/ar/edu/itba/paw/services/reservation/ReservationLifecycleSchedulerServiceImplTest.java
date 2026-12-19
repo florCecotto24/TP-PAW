@@ -2,7 +2,9 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,12 +23,13 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
+import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.util.ReservationMailComposer;
 
 /**
- * Coverage for the review auto-skip scheduler. The other dispatch methods (return reminder,
- * checkout, review invite) are exercised through the controller and integration tests.
+ * Coverage for the reservation lifecycle sweeps: one failing row never stops the rows after it.
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationLifecycleSchedulerServiceImplTest {
@@ -53,9 +55,12 @@ class ReservationLifecycleSchedulerServiceImplTest {
     @Mock
     private ReservationLifecycleRowProcessor lifecycleRowProcessor;
 
-    @InjectMocks
     private ReservationLifecycleSchedulerServiceImpl schedulerService;
 
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-04-20T12:00:00Z");
+    private static final OffsetDateTime REVIEW_CUTOFF = OffsetDateTime.parse("2026-04-05T12:00:00Z");
+    private static final OffsetDateTime TOMORROW_START = OffsetDateTime.parse("2026-04-21T03:00:00Z");
+    private static final OffsetDateTime TOMORROW_END = OffsetDateTime.parse("2026-04-22T03:00:00Z");
     private static final OffsetDateTime START = OffsetDateTime.parse("2026-04-01T10:00:00Z");
     private static final OffsetDateTime END = OffsetDateTime.parse("2026-04-05T18:00:00Z");
     private static final OffsetDateTime CREATED = OffsetDateTime.parse("2026-03-01T10:00:00Z");
@@ -81,7 +86,14 @@ class ReservationLifecycleSchedulerServiceImplTest {
     }
 
     @BeforeEach
-    void defaultPolicy() {
+    void setUp() {
+        schedulerService = new ReservationLifecycleSchedulerServiceImpl(
+                reservationService,
+                reservationAvailabilityService,
+                reservationTimingPolicy,
+                mailComposer,
+                lifecycleRowProcessor,
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
         Mockito.lenient().when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
     }
 
@@ -97,10 +109,10 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final Reservation failing = finishedReservation(failingReservationId);
         final Reservation succeeding = finishedReservation(succeedingReservationId);
         Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                NOW, REVIEW_CUTOFF))
                 .thenReturn(List.of(failing, succeeding));
         Mockito.when(reservationService.findReservationsForOwnerReviewAutoSkip(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                NOW, REVIEW_CUTOFF))
                 .thenReturn(List.of());
         Mockito.doThrow(new RiderReservationException("err"))
                 .when(lifecycleRowProcessor).autoSkipRiderReview(RIDER_ID, failingReservationId);
@@ -116,19 +128,9 @@ class ReservationLifecycleSchedulerServiceImplTest {
     void testDispatchReservationReminderEmailsReturnsQueuedCountWhenPayloadPresentAndClaimed() {
         // 1. Arrange — one candidate whose payload builds fine and whose claim succeeds.
         final Reservation reservation = finishedReservation(RESERVATION_ID);
-        final ReservationMailPayload payload = ReservationMailPayload.builder()
-                .recipientEmail("r@test.com")
-                .riderFullName("R Rider")
-                .reservationId(RESERVATION_ID)
-                .carId(1L)
-                .vehicleLabel("Toyota Corolla")
-                .startDate(START)
-                .endDate(END)
-                .riderMailLocale(Locale.ENGLISH)
-                .ownerMailLocale(Locale.ENGLISH)
-                .build();
+        final ReservationMailPayload payload = reminderPayload(RESERVATION_ID);
         Mockito.when(reservationService.findReminderReservations(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                TOMORROW_START, TOMORROW_END))
                 .thenReturn(List.of(reservation));
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
@@ -151,7 +153,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         // built and nothing is claimed or queued.
         final Reservation reservation = finishedReservation(RESERVATION_ID);
         Mockito.when(reservationService.findReminderReservations(
-                Mockito.any(OffsetDateTime.class), Mockito.any(OffsetDateTime.class)))
+                TOMORROW_START, TOMORROW_END))
                 .thenReturn(List.of(reservation));
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
@@ -167,4 +169,124 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Assertions.assertEquals(0, queued);
     }
 
+    @Test
+    void testDispatchReservationReminderEmailsQueuesTheNextRowWhenAClaimFails() {
+        // 1. Arrange
+        final Reservation failing = finishedReservation(RESERVATION_ID);
+        final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
+        Mockito.when(reservationService.findReminderReservations(
+                TOMORROW_START, TOMORROW_END))
+                .thenReturn(List.of(failing, succeeding));
+        Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
+                List.of(RESERVATION_ID, RESERVATION_ID + 1)))
+                .thenReturn(Map.of());
+        Mockito.when(mailComposer.buildReservationReminderPayload(failing, null))
+                .thenReturn(Optional.of(reminderPayload(RESERVATION_ID)));
+        Mockito.when(mailComposer.buildReservationReminderPayload(succeeding, null))
+                .thenReturn(Optional.of(reminderPayload(RESERVATION_ID + 1)));
+        Mockito.when(lifecycleRowProcessor.claimPickupReminder(RESERVATION_ID))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(lifecycleRowProcessor.claimPickupReminder(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = schedulerService.dispatchReservationReminderEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testDispatchReturnReminderEmailsQueuesTheNextRowWhenAPayloadFails() {
+        // 1. Arrange
+        final Reservation failing = finishedReservation(RESERVATION_ID);
+        final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
+        Mockito.when(reservationTimingPolicy.getReturnReminderHoursBeforeCheckout()).thenReturn(24);
+        Mockito.when(reservationService.findReservationsForReturnReminderEmail(
+                NOW, 24))
+                .thenReturn(List.of(failing, succeeding));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(failing))
+                .thenThrow(new IllegalStateException("broken row"));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding)).thenReturn(Optional.of(returnPayload()));
+        Mockito.when(lifecycleRowProcessor.claimReturnReminder(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = schedulerService.dispatchReturnReminderEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testDispatchReturnCheckoutEmailsQueuesTheNextRowWhenAClaimFails() {
+        // 1. Arrange
+        final Reservation failing = finishedReservation(RESERVATION_ID);
+        final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
+        Mockito.when(reservationService.findReservationsForReturnCheckoutEmail(NOW))
+                .thenReturn(List.of(failing, succeeding));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(failing)).thenReturn(Optional.of(returnPayload()));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding)).thenReturn(Optional.of(returnPayload()));
+        Mockito.when(lifecycleRowProcessor.claimReturnCheckout(RESERVATION_ID))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(lifecycleRowProcessor.claimReturnCheckout(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = schedulerService.dispatchReturnCheckoutEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testDispatchRiderReviewInviteEmailsQueuesTheNextRowWhenAClaimFails() {
+        // 1. Arrange
+        final Reservation failing = finishedReservation(RESERVATION_ID);
+        final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
+        Mockito.when(reservationService.findReservationsForRiderReviewInviteEmail(NOW))
+                .thenReturn(List.of(failing, succeeding));
+        Mockito.when(mailComposer.buildRiderReviewInvitePayload(failing)).thenReturn(Optional.of(invitePayload()));
+        Mockito.when(mailComposer.buildRiderReviewInvitePayload(succeeding)).thenReturn(Optional.of(invitePayload()));
+        Mockito.when(lifecycleRowProcessor.claimRiderReviewInvite(RESERVATION_ID))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(lifecycleRowProcessor.claimRiderReviewInvite(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = schedulerService.dispatchRiderReviewInviteEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    private static ReservationMailPayload reminderPayload(final long reservationId) {
+        return ReservationMailPayload.builder()
+                .recipientEmail("r@test.com")
+                .riderFullName("R Rider")
+                .reservationId(reservationId)
+                .carId(1L)
+                .vehicleLabel("Toyota Corolla")
+                .startDate(START)
+                .endDate(END)
+                .riderMailLocale(Locale.ENGLISH)
+                .ownerMailLocale(Locale.ENGLISH)
+                .build();
+    }
+
+    private static RiderCarReturnEmailPayload returnPayload() {
+        return RiderCarReturnEmailPayload.builder()
+                .messageLocale(Locale.ENGLISH)
+                .recipientEmail("r@test.com")
+                .riderFullName("R Rider")
+                .vehicleLabel("Toyota Corolla")
+                .reservationDetailPath("/my-reservations/300")
+                .build();
+    }
+
+    private static RiderReviewInviteEmailPayload invitePayload() {
+        return RiderReviewInviteEmailPayload.builder()
+                .messageLocale(Locale.ENGLISH)
+                .recipientEmail("r@test.com")
+                .riderFullName("R Rider")
+                .vehicleLabel("Toyota Corolla")
+                .reviewSectionPath("/my-reservations/300")
+                .build();
+    }
 }

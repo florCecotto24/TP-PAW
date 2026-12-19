@@ -89,6 +89,15 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
+    public Optional<Integer> findPasswordVersion(final long id) {
+        return em.createQuery("SELECT u.passwordVersion FROM User u WHERE u.id = :id", Integer.class)
+                .setParameter("id", id)
+                .getResultList()
+                .stream()
+                .findFirst();
+    }
+
+    @Override
     public List<User> getUsersByIds(final Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();
@@ -270,9 +279,9 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public List<UserRole> findRolesForUser(final long userId) {
-        return getUserById(userId)
-                .map(u -> Collections.singletonList(u.getUserRole()))
-                .orElse(Collections.emptyList());
+        return em.createQuery("SELECT u.userRole FROM User u WHERE u.id = :id", UserRole.class)
+                .setParameter("id", userId)
+                .getResultList();
     }
 
     @Override

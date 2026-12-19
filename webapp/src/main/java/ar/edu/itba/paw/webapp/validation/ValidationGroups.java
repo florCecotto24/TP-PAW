@@ -9,7 +9,7 @@ public final class ValidationGroups {
     private ValidationGroups() {
     }
 
-    /** Registration account form ({@code /register}). */
+    /** {@code POST /users} without a role or with {@code user}. */
     public interface OnRegistration {
     }
 
@@ -19,6 +19,10 @@ public final class ValidationGroups {
 
     /** Profile password change ({@code /profile/password} POST). */
     public interface OnProfilePassword {
+    }
+
+    /** New password in the reset by code ({@code PATCH /users/{id}} with Basic email:code). */
+    public interface OnPasswordReset {
     }
 
     /** Owner listing edit form ({@code /my-listings/{id}/edit}). */
@@ -32,6 +36,10 @@ public final class ValidationGroups {
     public interface OnCreateListing {
     }
 
+    /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}, before the absent fields are filled in. */
+    public interface OnPatchAvailability {
+    }
+
     /** Email verification submit ({@code /verify-email} POST). */
     public interface OnVerifyEmail {
     }
@@ -40,7 +48,7 @@ public final class ValidationGroups {
     public interface OnResendVerification {
     }
 
-    /** Admin user creation ({@code /admin/users/create} POST). */
+    /** {@code POST /users} with the {@code admin} role. */
     public interface OnCreateAdminUser {
     }
 }

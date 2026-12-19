@@ -14,7 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Serves {@code index.html} for SPA deep-links before Jersey/Security reject unknown HTML paths,
+ * Serves {@code index.html} for SPA deep-links before Jersey rejects unknown HTML paths,
  * and routes static assets straight to the container's {@code default} servlet before Jersey.
  * Vendor JSON ({@code Accept: application/vnd.paw.*}) and binary sub-resources ({@code image/*},
  * {@code video/*}, etc.) pass through to Jersey unchanged.

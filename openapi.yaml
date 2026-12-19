@@ -20,6 +20,8 @@ openapi: 3.0.3
 #   - Autenticación stateless por header Authorization (Basic para "loguear",
 #     Bearer para el resto). NO hay /login, /register, /refresh. Ver
 #     securitySchemes y PROPUESTA-TP3.md §2.
+#   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
+#     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
 #   - Tras autenticar con Basic o renovar con un Refresh token, el server
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
@@ -143,6 +145,7 @@ paths:
           content:
             application/vnd.paw.api.v1+json:
               schema: { $ref: "#/components/schemas/ApiIndex" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /config:
     get:
@@ -225,25 +228,27 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [users]
-      summary: Registrar usuario (reemplaza POST /register), o provisionar un admin
+      summary: Crear un usuario (registrarse, o un admin que crea otro admin)
       description: >
-        Mismo endpoint de colección, dos variantes discriminadas por Content-Type:
-        - `application/vnd.paw.user.v1+json` (anónimo): "registrarse" = crear el
-          recurso usuario. NO existe /register. Queda con emailVerified=false y
-          dispara un OTP por email. Reenviar OTP: PATCH `links.self` del UserDto
-          (201) con `{"emailVerified": false}`.
-          Verificar: Basic auth email:otp (ver securitySchemes.basicAuth).
-        - `application/vnd.paw.admincreateuser.v1+json` (solo admin, Bearer): crea
-          una cuenta ya pre-verificada con `role=admin`; dispara un email de
-          invitación y un OTP de set-password (mismo flujo que forgot-password).
-          La contraseña nunca viaja en claro por mail.
+        Crea el recurso usuario; NO existe /register. El `role` del body, opcional, dice qué cuenta es:
+        - `user` (por defecto): registrarse; no hace falta sesión. Lleva `password` y `passwordConfirm`. Queda con
+          emailVerified=false y dispara un OTP por email. Reenviar OTP: PATCH `links.self` del UserDto
+          (201) con `{"emailVerified": false}`. Verificar: Basic auth email:otp (ver
+          securitySchemes.basicAuth).
+        - `admin`, sólo con la sesión de un admin: 401 sin sesión, 403 con la de un usuario común, y
+          en los dos casos no se crea nada. No lleva contraseña (400 sobre ese campo si viene): la
+          cuenta nace verificada y recibe por email una invitación y un OTP para definirla (mismo
+          flujo que forgot-password).
+
+        La respuesta es siempre el usuario público.
+      security:
+        - {}
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/vnd.paw.user.v1+json:
             schema: { $ref: "#/components/schemas/UserCreateDto" }
-          application/vnd.paw.admincreateuser.v1+json:
-            schema: { $ref: "#/components/schemas/AdminCreateUserDto" }
       responses:
         "201":
           description: Usuario creado.
@@ -252,8 +257,6 @@ paths:
           content:
             application/vnd.paw.user.v1+json:
               schema: { $ref: "#/components/schemas/UserDto" }
-            application/vnd.paw.user.private.v1+json:
-              schema: { $ref: "#/components/schemas/UserPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -265,6 +268,7 @@ paths:
     delete:
       tags: [users]
       summary: No permitido sobre la colección
+      security: []
       responses:
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
 
@@ -273,12 +277,17 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [users]
-      summary: Obtener un usuario (perfil público o privado)
+      summary: Obtener un usuario (perfil público, privado o de contacto)
       description: >
         URN canónica del usuario. La representación depende del header Accept
-        (dos schemas fijos, no recorte por permisos):
+        (tres schemas fijos, no recorte por permisos):
         - `application/vnd.paw.user.v1+json` — perfil público (sin email, CBU, teléfono, role, blocked).
-        - `application/vnd.paw.user.private.v1+json` — vista self/admin (403 si no autorizado).
+          Es también la respuesta sin `Accept` o con un comodín.
+        - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
+          autorizado).
+        - `application/vnd.paw.user.contact.v1+json` — nombre, email y teléfono, para quien tiene una
+          reserva con ese usuario (uno es el rider y el otro el dueño del auto, en cualquier estado), el
+          propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:
@@ -287,7 +296,9 @@ paths:
           schema:
             type: string
             example: application/vnd.paw.user.v1+json
-      security: []
+      security:
+        - {}
+        - bearerAuth: []
       responses:
         "200":
           description: Usuario.
@@ -296,6 +307,9 @@ paths:
               schema: { $ref: "#/components/schemas/UserDto" }
             application/vnd.paw.user.private.v1+json:
               schema: { $ref: "#/components/schemas/UserPrivateDto" }
+            application/vnd.paw.user.contact.v1+json:
+              schema: { $ref: "#/components/schemas/UserContactDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
@@ -307,11 +321,14 @@ paths:
         atributos a cambiar; el resource autoriza según quién sea el llamante:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, cbu, locale): self (Bearer).
-        - Cambiar password (logueado) → { "password": "...", "currentPassword": "..." }.
+        - Cambiar password (logueado, solo self) → { "password": "...", "currentPassword": "..." }.
         - Pedir el código de reset de password → exactamente `{ "password": null }`, sin sesión
           → 204 y código por mail. La contraseña NO se borra: la actual sigue andando hasta que se
           use el código (si se borrara, cualquiera podría dejar sin acceso a cualquier usuario).
-          La URN se encuentra con GET /users?email=.
+          La URN se encuentra con GET /users?email=. Si ya hay un código vigente no se emite otro;
+          cada código emitido cuenta para la cuota de la cuenta, y pasada la cuota es un 429.
+          Una cuenta sin el email verificado no recibe código: es un 409 `user.email.notVerified`
+          y no cuenta para la cuota (primero se verifica el email, con su propio código).
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP).
           El OTP se consume al completar el reset (decisión D4).
@@ -324,6 +341,9 @@ paths:
         - Promover/degradar admin → { "role": "admin" | "user" } (solo admin).
         - Bloquear/desbloquear → { "blocked": true | false } (solo admin).
         - Validar documentos/identidad → { "identityValidated": true } (solo admin).
+
+        Con sesión, la password propia y los campos de perfil y de admin de un mismo body se
+        aplican juntos o ninguno: si uno falla, no queda ningún cambio.
 
         La verificación de email en sí NO usa PATCH: el OTP se presenta como
         Basic email:otp en cualquier request autenticado (p. ej. login);
@@ -356,10 +376,13 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: El usuario está borrado (UserDeletedException).
+          description: >
+            El usuario está borrado (UserDeletedException), o se pidió el código de reset de una
+            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     delete:
       tags: [users]
       summary: Eliminar usuario (self/admin)
@@ -405,6 +428,7 @@ paths:
         "204": { description: Subida. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [users, files]
       summary: Borrar foto de perfil (self)
@@ -433,12 +457,19 @@ paths:
       requestBody:
         required: true
         content:
+          image/*:
+            schema: { type: string, format: binary }
+          application/pdf:
+            schema: { type: string, format: binary }
           application/octet-stream:
             schema: { type: string, format: binary }
       responses:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415":
+          description: El body es el archivo mismo (imagen o PDF); un `multipart/form-data` no se acepta.
     delete:
       tags: [users, files]
       summary: Borrar un documento (self)
@@ -505,12 +536,15 @@ paths:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
         "400":
           description: >
-            URN de auto inválida o inexistente, auto propio, o auto que no está publicado (`ACTIVE`).
+            Body vacío, URN de auto inválida o inexistente, auto propio, o auto que no está publicado (`ACTIVE`).
             Un auto oculto da el mismo error que uno inexistente, para no revelar que existe.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: El auto ya está en favoritos.
           content:
@@ -544,6 +578,7 @@ paths:
       responses:
         "204": { description: Quitado (o no estaba). }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # --- Reviews canónicas ---
   /reviews:
@@ -601,7 +636,8 @@ paths:
         Misma URI de colección que el GET. La reserva se referencia mediante
         `reservationUri` en el body multipart, nunca mediante un id suelto.
         El lado (made_by_rider) se deriva del rol del llamante en la reserva.
-        Solo si la reserva está FINISHED y no existe ya una reseña de ese lado
+        Solo si la reserva no está PENDING ni cancelada, ya terminó (rider) o su auto fue
+        devuelto (owner), y no existe ya una reseña de ese lado
         (UNIQUE(reservation_id, made_by_rider)).
       requestBody:
         required: true
@@ -631,7 +667,8 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: Ya existe reseña de ese lado, o la reserva no está FINISHED.
+          description: Ya existe reseña de ese lado, o la reserva no se puede reseñar (todavía no, o ya venció el plazo).
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /reviews/{reviewId}:
     parameters:
@@ -898,6 +935,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: No cumple prerequisitos (identidad/cbu).
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
             El dueño ya tiene un auto con esa patente, o un pedido simultáneo creó primero la misma
@@ -905,6 +943,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}:
     parameters:
@@ -964,8 +1003,9 @@ paths:
           (cancela reservas en cascada y notifica al owner).
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
-        - Descripción / minimumRentalDays cuando vienen en el body.
-        El resource valida transición permitida y permisos (owner vs admin).
+        - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
+        El resource valida transición permitida y permisos (owner vs admin). El body se aplica
+        entero o nada: si un campo falla, el estado tampoco cambia.
       requestBody:
         required: true
         content:
@@ -1054,6 +1094,10 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El modelo del auto todavía está pendiente de validación; los períodos se agregan cuando el modelo se valida.
     delete:
       tags: [cars]
       summary: Retirar disponibilidad por rango de fechas (owner)
@@ -1074,6 +1118,7 @@ paths:
         "204": { description: Rango retirado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Hay reservas activas que se solapan.
 
@@ -1100,7 +1145,7 @@ paths:
       summary: Editar un período (owner)
       description: >
         Edición parcial: los campos que no vienen en el body conservan su valor
-        actual. Si no cambian las fechas (precio, punto de encuentro, barrio u
+        actual, y tiene que venir al menos uno. Si no cambian las fechas (precio, punto de encuentro, barrio u
         horarios), el período se actualiza en el lugar y conserva su URN. Si
         cambian las fechas, el período resultante es uno nuevo (fila OFFERED
         nueva + filas WITHDRAWN para los días retirados, porque el calendario
@@ -1119,6 +1164,7 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
@@ -1126,6 +1172,7 @@ paths:
       responses:
         "204": { description: Retirado. }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Hay reservas activas que se solapan (CarValidationException).
 
@@ -1207,7 +1254,10 @@ paths:
           content:
             application/vnd.paw.picture.v1+json:
               schema: { $ref: "#/components/schemas/PictureDto" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}/pictures/{pictureId}:
     parameters:
@@ -1236,6 +1286,7 @@ paths:
       responses:
         "204": { description: Quitado. }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # --- Seguro del auto (sub-recurso binario débil) ---
   /cars/{id}/insurance:
@@ -1264,7 +1315,8 @@ paths:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "413": { description: Payload demasiado grande. }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [cars, files]
       summary: Quitar el seguro (owner)
@@ -1389,6 +1441,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "403":
           description: Rider sin documentos, owner sin cbu, o reserva sobre auto propio.
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
             Conflicto de fechas (ReservationConflictException), o el rider borró su cuenta mientras
@@ -1454,21 +1507,6 @@ paths:
         "409":
           description: Transición no permitida desde el estado actual.
 
-  /reservations/{id}/counterparty:
-    parameters:
-      - $ref: "#/components/parameters/idPath"
-    get:
-      tags: [reservations]
-      summary: Datos de contacto de la contraparte de la reserva (rider ve al owner, owner ve al rider)
-      responses:
-        "200":
-          description: Contacto de la contraparte.
-          content:
-            application/vnd.paw.counterpartycontact.v1+json:
-              schema: { $ref: "#/components/schemas/CounterpartyContactDto" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   # --- Comprobante de pago (rider) ---
   /reservations/{id}/payment-receipt:
     parameters:
@@ -1501,6 +1539,7 @@ paths:
           description: >
             Conflicto de estado: la reserva no está PENDING, ya tiene comprobante,
             o venció el plazo de carga.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   # --- Comprobante de reintegro (owner) ---
   /reservations/{id}/refund-receipt:
@@ -1533,6 +1572,7 @@ paths:
           description: >
             Conflicto de estado: la reserva no está cancelada, el reintegro no
             es requerido, o ya tiene comprobante.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   #############################################################################
   # RESERVATION MESSAGES (chat) — entidad débil
@@ -1610,6 +1650,11 @@ paths:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual.
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /reservations/{id}/messages/{messageId}:
     parameters:
@@ -1633,24 +1678,33 @@ paths:
       tags: [reservations]
       summary: Marcar un mensaje como leído (destinatario)
       description: >
-        El body es el JSON del mensaje con `{"seen": true}`; es lo único que se
-        puede cambiar y no se puede volver a `false`. Marca también como leídos
+        El body es `{"seen": true}`: es lo único que se puede cambiar, no se
+        puede volver a `false`, y cualquier otro campo es un 400. Marca también como leídos
         los mensajes anteriores que el llamante recibió en esa reserva ("leído
         hasta acá"). Solo lo puede hacer quien recibió el mensaje.
       requestBody:
         required: true
         content:
           application/vnd.paw.message.v1+json:
-            schema: { $ref: "#/components/schemas/MessageDto" }
+            schema: { $ref: "#/components/schemas/MessagePatchDto" }
       responses:
         "200":
           description: El mensaje, ya leído.
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
-        "400": { description: "El body no es `{\"seen\": true}`." }
+        "400":
+          description: 'El body no es `{"seen": true}`.'
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual.
 
   /reservations/{id}/messages/{messageId}/attachment:
     parameters:
@@ -1971,7 +2025,8 @@ components:
       description: >
         Authorization: Basic base64(email:secret) a CUALQUIER endpoint.
         El secret depende del contexto:
-        - Cuenta verificada: password (BCrypt).
+        - Cuenta verificada: password (BCrypt). Si la cuenta no tiene una guardada, 401 con `code`
+          `password_reset_required`: se define con el reset de password.
         - Verificación de email (cuenta sin verificar): OTP de 6 dígitos enviado
           por mail tras POST /users. Se consume al autenticar; devuelve JWT.
         - Reset de password olvidado: OTP enviado tras PATCH /users/{id} con
@@ -1980,6 +2035,9 @@ components:
           /users/{id} con password + passwordConfirm.
         Tras auth válida el server responde con X-Access-Token, X-Refresh-Token
         y Link rel="authenticated-user". No hay /login ni /verify.
+        Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint. Las
+        contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo. La
+        contraseña correcta de una cuenta verificada entra siempre, también pasado el límite.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2081,6 +2139,9 @@ components:
         `Basic`; ante un `Bearer` rechazado agrega `error="invalid_token"`
         (RFC 6750).
       schema: { type: string }
+    Retry-After:
+      description: Segundos enteros que faltan para poder reintentar, siempre mayor que 0 (RFC 7231 §7.1.3).
+      schema: { type: integer, minimum: 1 }
 
   responses:
     Unauthorized:
@@ -2088,11 +2149,23 @@ components:
         401 — Falta autenticación o el token es inválido o vencido. Un `Bearer`
         que no autentica da 401 también en endpoints públicos, con `code`
         `token_expired` o `invalid_token`: el cliente renueva con el refresh o
-        sigue sin `Authorization`. El esquema no distingue mayúsculas y un
+        sigue sin `Authorization`. Un `Basic` que no autentica da `invalid_credentials`,
+        `user.verification.codeInvalid` (cuenta sin verificar) o `password_reset_required`
+        (cuenta sin contraseña guardada). El esquema no distingue mayúsculas y un
         `Bearer` sin token también es `invalid_token`; el `message` va en el
         idioma de `Accept-Language`.
       headers:
         WWW-Authenticate: { $ref: "#/components/headers/WWW-Authenticate" }
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    TooManyRequests:
+      description: >
+        429 — Con `Basic`, la contraseña es equivocada y la cuenta agotó sus intentos (`code`
+        `login_rate_limited`), o agotó los de código (`code` `otp_rate_limited`); o agotó sus
+        pedidos de código de reset (`code` `user.otp.attemptsExceeded`), hasta que venza la ventana.
+      headers:
+        Retry-After: { $ref: "#/components/headers/Retry-After" }
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -2121,10 +2194,23 @@ components:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     ValidationError:
-      description: 400 — Request mal formado o validación fallida.
+      description: >
+        400 — Request mal formado o validación fallida. Un body JSON vacío o con el literal `null`
+        es un error de validación sobre el campo `body`.
       content:
         application/vnd.paw.validation-error.v1+json:
           schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    PayloadTooLarge:
+      description: >
+        413 — Un archivo supera el tope de su endpoint (los de `GET /config`), y el
+        `message` dice el máximo, en el idioma de `Accept-Language`; o el pedido
+        `multipart/form-data` entero supera el de su operación, con `code`
+        `error.payloadTooLarge`.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryImage:
       description: Bytes de una imagen (content-type detectado).
       content:
@@ -2274,6 +2360,7 @@ components:
             registrationPasswordMaxLength: { type: integer }
             registrationEmailMaxLength: { type: integer }
             profilePhoneMaxLength: { type: integer }
+            otpCodeTtlMinutes: { type: integer, description: "Minutes a verification or password-reset code stays valid (app.validation.otp-code-ttl-minutes)." }
           required:
             - displayNamePartMaxLength
             - profileAboutMaxLength
@@ -2281,6 +2368,7 @@ components:
             - registrationPasswordMaxLength
             - registrationEmailMaxLength
             - profilePhoneMaxLength
+            - otpCodeTtlMinutes
         chat:
           type: object
           description: Reservation chat limits (mirrors app.reservation.chat.* and upload policy).
@@ -2334,6 +2422,22 @@ components:
             - $ref: "#/components/schemas/Links"
           description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews. Si deleted=true, sólo self, cars y reviews.
 
+    UserContactDto:
+      type: object
+      description: >
+        Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
+        reserva con el usuario, el propio usuario o un admin.
+      properties:
+        forename: { type: string }
+        surname: { type: string }
+        email: { type: string, format: email, nullable: true, description: Null si la cuenta fue borrada. }
+        phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
+        deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
+        links:
+          allOf:
+            - $ref: "#/components/schemas/Links"
+          description: self y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
+
     UserPrivateDto:
       type: object
       description: >
@@ -2383,24 +2487,21 @@ components:
 
     UserCreateDto:
       type: object
-      required: [email, forename, surname, password, passwordConfirm]
+      description: >
+        `password` y `passwordConfirm` son obligatorias sin `role` o con `role=user`, y no van con
+        `role=admin`.
+      required: [email, forename, surname]
       properties:
         email: { type: string, format: email }
         forename: { type: string }
         surname: { type: string }
         password: { type: string, format: password, writeOnly: true }
         passwordConfirm: { type: string, format: password, writeOnly: true }
-
-    AdminCreateUserDto:
-      type: object
-      description: >
-        Body de POST /users con Content-Type admincreateuser. Sin password: el
-        servidor emite un OTP de set-password (mismo flujo que forgot-password).
-      required: [email, forename, surname]
-      properties:
-        email: { type: string, format: email }
-        forename: { type: string }
-        surname: { type: string }
+        role:
+          type: string
+          enum: [user, admin]
+          default: user
+          description: Sólo un admin puede mandar `admin`.
 
     UserPatchDto:
       type: object
@@ -2411,13 +2512,13 @@ components:
         la credencial presentada. `{ "password": null }` y `{ "emailVerified": false }`,
         cada uno solo, son pedidos de código y no necesitan sesión.
       properties:
-        forename: { type: string }
-        surname: { type: string }
-        phoneNumber: { type: string }
+        forename: { type: string, minLength: 1, maxLength: 50 }
+        surname: { type: string, minLength: 1, maxLength: 50 }
+        phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
         birthDate: { type: string, format: date }
-        about: { type: string }
-        cbu: { type: string }
-        latestLocale: { type: string }
+        about: { type: string, maxLength: 500, description: Vacío lo borra. }
+        cbu: { type: string, description: 22 dígitos; vacío lo borra. }
+        latestLocale: { type: string, example: es, description: Etiqueta de idioma; sólo `es` o `en` (con región o sin ella). }
         password:
           type: string
           format: password
@@ -2428,8 +2529,8 @@ components:
           type: boolean
           enum: [false]
           description: Solo false, y nada más en el body; pide un código de verificación nuevo.
-        passwordConfirm: { type: string, format: password, writeOnly: true, description: Requerido junto con password en reset olvidado. }
-        currentPassword: { type: string, format: password, writeOnly: true, description: Requerido al cambiar password estando logueado. }
+        passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password en reset olvidado; sin password, 400 sobre este campo." }
+        currentPassword: { type: string, format: password, writeOnly: true, description: "Requerido al cambiar password estando logueado; sin password, 400 sobre este campo." }
         role: { type: string, enum: [user, admin], description: Solo admin. }
         blocked: { type: boolean, description: Solo admin. }
         identityValidated: { type: boolean, description: Solo admin. }
@@ -2545,8 +2646,8 @@ components:
         year: { type: integer }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
-        description: { type: string }
-        minimumRentalDays: { type: integer, default: 1 }
+        description: { type: string, maxLength: 200 }
+        minimumRentalDays: { type: integer, minimum: 1, maximum: 365, default: 1 }
         # Catálogo: por nombre o por URN de modelo existente.
         brandName: { type: string }
         modelName: { type: string }
@@ -2563,8 +2664,8 @@ components:
       description: Transiciones de estado y ediciones parciales del auto.
       properties:
         status: { $ref: "#/components/schemas/CarStatus" }
-        description: { type: string }
-        minimumRentalDays: { type: integer }
+        description: { type: string, maxLength: 200, description: Vacía la borra. }
+        minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 
     AvailabilityDto:
       type: object
@@ -2595,9 +2696,9 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }
-        startPointStreet: { type: string }
-        startPointNumber: { type: string }
-        neighborhoodUri: { type: string, format: uri, description: Canonical neighborhood URN (GET /neighborhoods/{id}). }
+        startPointStreet: { type: string, maxLength: 50 }
+        startPointNumber: { type: string, maxLength: 10 }
+        neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
 
@@ -2691,20 +2792,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/Links"
-          description: self, car, rider, owner, counterparty, messages, reviews, payment-receipt, refund-receipt.
-
-    CounterpartyContactDto:
-      type: object
-      properties:
-        forename: { type: string }
-        surname: { type: string }
-        email: { type: string, format: email, nullable: true, description: Null si la contraparte fue borrada. }
-        phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la contraparte fue borrada. }
-        deleted: { type: boolean, description: True si la contraparte fue borrada (sin datos de contacto). }
-        links:
-          allOf:
-            - $ref: "#/components/schemas/Links"
-          description: self (perfil público) y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
+          description: self, car, rider, owner, messages, reviews, payment-receipt, refund-receipt.
 
     ReservationCreateDto:
       type: object
@@ -2758,6 +2846,14 @@ components:
           allOf:
             - $ref: "#/components/schemas/Links"
           description: self, reservation, sender, attachment (si hay).
+
+    MessagePatchDto:
+      type: object
+      description: Solo `seen` en true; cualquier otro campo es un 400.
+      required: [seen]
+      additionalProperties: false
+      properties:
+        seen: { type: boolean, enum: [true] }
 
     # ----- REVIEW -----
     ReviewDto:

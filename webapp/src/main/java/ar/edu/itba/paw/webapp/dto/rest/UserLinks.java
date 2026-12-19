@@ -50,10 +50,10 @@ final class UserLinks {
     }
 
     /**
-     * Minimal links for counterparty contact (no private user affordances). A deleted counterparty
+     * Minimal links for {@code user.contact} (no private user affordances). A deleted account
      * has no profile picture, so only {@code self} is announced.
      */
-    static LinksDto buildCounterparty(final User user, final UriInfo uriInfo) {
+    static LinksDto buildContact(final User user, final UriInfo uriInfo) {
         if (user.isDeleted()) {
             return LinksDto.ofSelf(RestUriUtils.userUri(uriInfo, user.getId()).toString());
         }

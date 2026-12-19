@@ -25,6 +25,6 @@ public class LocalApplicationEnvironmentConfig {
             @Value("${spring.datasource.url}") final String url,
             @Value("${spring.datasource.username}") final String username,
             @Value("${spring.datasource.password}") final String password) {
-        return RydenDataSourceFactory.createWithSchemaAndMigrations(url, username, password, true);
+        return RydenDataSourceFactory.createWithSchemaAndMigrations(url, username, password);
     }
 }

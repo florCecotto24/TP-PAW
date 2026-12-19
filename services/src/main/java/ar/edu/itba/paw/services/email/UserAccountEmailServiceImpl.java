@@ -19,10 +19,10 @@ import ar.edu.itba.paw.exception.email.EmailMessagingException;
 import ar.edu.itba.paw.models.email.admin.AdminInvitationEmailPayload;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
+import ar.edu.itba.paw.policy.VerificationCodePolicy;
 
 /**
  * Identity / auth lifecycle emails. Extracted from {@code EmailServiceImpl}.
@@ -36,7 +36,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
     private static final Logger LOGGER = LoggerFactory.getLogger(UserAccountEmailServiceImpl.class);
 
     private static final String EMAIL_VERIFICATION_TEMPLATE = "html/email-verification-code";
-    private static final String MIGRATED_PASSWORD_TEMPLATE = "html/migrated-password";
     private static final String PASSWORD_RESET_TEMPLATE = "html/password-reset-code";
     private static final String ADMIN_INVITATION_TEMPLATE = "html/admin-invitation";
     private static final String ADMIN_PROMOTED_TEMPLATE = "html/admin-promoted";
@@ -45,17 +44,20 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
     private final MailPublicUrls mailPublicUrls;
     private final MessageSource emailMessageSource;
     private final TemplateEngine htmlTemplateEngine;
+    private final VerificationCodePolicy verificationCodePolicy;
 
     @Autowired
     public UserAccountEmailServiceImpl(
             final MailDispatchSupport mailDispatch,
             final MailPublicUrls mailPublicUrls,
             @Qualifier("emailMessageSource") final MessageSource emailMessageSource,
-            @Qualifier("emailTemplateEngine") final TemplateEngine htmlTemplateEngine) {
+            @Qualifier("emailTemplateEngine") final TemplateEngine htmlTemplateEngine,
+            final VerificationCodePolicy verificationCodePolicy) {
         this.mailDispatch = mailDispatch;
         this.mailPublicUrls = mailPublicUrls;
         this.emailMessageSource = emailMessageSource;
         this.htmlTemplateEngine = htmlTemplateEngine;
+        this.verificationCodePolicy = verificationCodePolicy;
     }
 
     @Override
@@ -71,6 +73,7 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         final Context ctx = new Context(mailLocale);
         mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
         ctx.setVariable("code", code);
+        ctx.setVariable("codeTtlMinutes", verificationCodePolicy.getCodeTtl().toMinutes());
         ctx.setVariable("verifyUrl", mailPublicUrls.absolutePath("/verify-email"));
 
         try {
@@ -80,36 +83,8 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.emailVerification.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Email verification code sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send email verification code to {}");
-        }
-    }
-
-    @Override
-    @Async("mailTaskExecutor")
-    public void sendMigratedUserPassword(final MigratedUserPasswordEmailPayload payload) {
-        final String to = payload.getRecipientEmail();
-        final String plainPassword = payload.getPlainPassword();
-        if (to == null || to.isBlank() || plainPassword == null || plainPassword.isBlank()) {
-            LOGGER.atError().log("sendMigratedUserPassword: missing to or password");
-            return;
-        }
-        final Locale mailLocale = payload.getMessageLocale();
-        final Context ctx = new Context(mailLocale);
-        mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
-        ctx.setVariable("plainPassword", plainPassword);
-        ctx.setVariable("loginUrl", mailPublicUrls.absolutePath("/login"));
-        try {
-            mailDispatch.runMail(() -> {
-                final String htmlContent = htmlTemplateEngine.process(MIGRATED_PASSWORD_TEMPLATE, ctx);
-                final String subject = emailMessageSource.getMessage(
-                        "mail.migratedPassword.subject", null, mailLocale);
-                mailDispatch.sendEmail(to, subject, htmlContent);
-            });
-            LOGGER.atInfo().addArgument(to).log("Migrated user password email sent to {}");
-        } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send migrated password email to {}");
+            LOGGER.atError().setCause(e).log("Failed to send email verification code");
         }
     }
 
@@ -134,9 +109,8 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.adminInvitation.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Admin invitation email sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send admin invitation email to {}");
+            LOGGER.atError().setCause(e).log("Failed to send admin invitation email");
         }
     }
 
@@ -165,12 +139,11 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.adminPromoted.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo()
-                    .addArgument(to)
-                    .addArgument(payload.getTargetUserId())
-                    .log("Admin promoted email sent to {} (target user id={})");
+            LOGGER.atInfo().addArgument(payload.getTargetUserId())
+                    .log("Admin promoted email sent (target user id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send admin promoted email to {}");
+            LOGGER.atError().setCause(e).addArgument(payload.getTargetUserId())
+                    .log("Failed to send admin promoted email (target user id={})");
         }
     }
 
@@ -187,6 +160,7 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         final Context ctx = new Context(mailLocale);
         mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
         ctx.setVariable("code", code);
+        ctx.setVariable("codeTtlMinutes", verificationCodePolicy.getCodeTtl().toMinutes());
         // SPA route is "/forgot-password"; the email query param lets
         // ForgotResetPage skip straight to the code+password step instead of "/forgot-password/reset",
         // which is not a route the client-side router (or the security allow-list) recognizes.
@@ -200,9 +174,8 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
                         "mail.passwordReset.subject", null, mailLocale);
                 mailDispatch.sendEmail(to, subject, htmlContent);
             });
-            LOGGER.atInfo().addArgument(to).log("Password reset code sent to {}");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(to).log("Failed to send password reset code to {}");
+            LOGGER.atError().setCause(e).log("Failed to send password reset code");
         }
     }
 }

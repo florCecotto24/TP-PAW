@@ -394,10 +394,9 @@ describe('openapi.yaml contract (frontend)', () => {
     // 1.Arrange / 2.Act — T-06: paths used at runtime that needed contract coverage
     // 3.Assert
     expect(yaml).toContain('/cars/{id}/bookable-segments:');
-    expect(yaml).toContain('/reservations/{id}/counterparty:');
     expect(yaml).toContain('/models/{modelId}/price-insight:');
     expect(yaml).toContain(MediaTypes.bookableSegment);
-    expect(yaml).toContain(MediaTypes.counterpartyContact);
+    expect(yaml).toContain(MediaTypes.userContact);
     expect(yaml).toContain(MediaTypes.priceMarketInsight);
   });
 
@@ -431,6 +430,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'registrationPasswordMaxLength',
       'registrationEmailMaxLength',
       'profilePhoneMaxLength',
+      'otpCodeTtlMinutes',
     ];
     const chatKeys = ['maxAttachmentMegabytes', 'messageMaxLength', 'historyPageSize'];
     const reviewKeys = ['commentMaxLength'];
@@ -522,9 +522,9 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(hasDeleted).toBe(true);
   });
 
-  it('testCounterpartyContactDtoShapeMatchesOpenApi', () => {
+  it('testUserContactDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
-    const spec = schemaProperties(yaml, 'CounterpartyContactDto');
+    const spec = schemaProperties(yaml, 'UserContactDto');
     const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'deleted', 'links'];
 
     // 2.Act
@@ -535,9 +535,9 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(frontendShape).toEqual(spec);
   });
 
-  it('testCounterpartyContactEmailIsNullable', () => {
+  it('testUserContactEmailIsNullable', () => {
     // 1.Arrange
-    const schema = yaml.match(/^    CounterpartyContactDto:\r?\n([\s\S]*?)\r?\n\r?\n/m)?.[1] ?? '';
+    const schema = yaml.match(/^    UserContactDto:\r?\n([\s\S]*?)\r?\n\r?\n/m)?.[1] ?? '';
 
     // 2.Act
     const emailLine = schema.split(/\r?\n/).find((line) => line.startsWith('        email:')) ?? '';
@@ -556,6 +556,14 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 3.Assert
     expect(statuses).toEqual(expect.arrayContaining(['204', '409']));
+  });
+
+  it('testTooManyRequestsCarriesRetryAfter', () => {
+    // 1.Arrange
+    const response = yaml.match(/^    TooManyRequests:\r?\n([\s\S]*?)(?=^    \S)/m)?.[1] ?? '';
+
+    // 2.Act / 3.Assert
+    expect(response).toContain('Retry-After: { $ref: "#/components/headers/Retry-After" }');
   });
 
   it('testApiDiscoveryCollectionPathRequiresIndexHref', () => {

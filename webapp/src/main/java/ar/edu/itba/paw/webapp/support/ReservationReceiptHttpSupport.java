@@ -26,16 +26,19 @@ public final class ReservationReceiptHttpSupport {
     private final ReservationService reservationService;
     private final CurrentUserResolver currentUserResolver;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
     private final ReservationResourceAccess reservationResourceAccess;
 
     public ReservationReceiptHttpSupport(
             final ReservationService reservationService,
             final CurrentUserResolver currentUserResolver,
             final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits,
             final ReservationResourceAccess reservationResourceAccess) {
         this.reservationService = reservationService;
         this.currentUserResolver = currentUserResolver;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
         this.reservationResourceAccess = reservationResourceAccess;
     }
 
@@ -55,13 +58,16 @@ public final class ReservationReceiptHttpSupport {
 
     public Response uploadPayment(final long reservationId, final InputStream body, final HttpHeaders httpHeaders)
             throws IOException {
-        return upload(reservationId, body, httpHeaders, "payment-receipt", reservationService::attachPaymentReceipt);
+        return upload(
+                reservationId, body, httpHeaders, uploadLimits.paymentReceipt(), "payment-receipt",
+                reservationService::attachPaymentReceipt);
     }
 
     public Response uploadRefund(final long reservationId, final InputStream body, final HttpHeaders httpHeaders)
             throws IOException {
         return upload(
-                reservationId, body, httpHeaders, "refund-receipt", reservationService::attachRefundReceiptByOwner);
+                reservationId, body, httpHeaders, uploadLimits.refundReceipt(), "refund-receipt",
+                reservationService::attachRefundReceiptByOwner);
     }
 
     private Response download(
@@ -88,10 +94,11 @@ public final class ReservationReceiptHttpSupport {
             final long reservationId,
             final InputStream body,
             final HttpHeaders httpHeaders,
+            final UploadLimit limit,
             final String defaultFilename,
             final ReceiptAttach attach) throws IOException {
         final RydenUserDetails viewer = currentUserResolver.requirePrincipal();
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body);
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, limit);
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;

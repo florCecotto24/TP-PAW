@@ -2,10 +2,12 @@ package ar.edu.itba.paw.persistence.user;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -119,6 +121,21 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testUpdateLicenseDocumentRejectsAFileThatIsAlreadyTheLicenseOfAnotherUser() {
+        // 1.Arrange
+        final long holderId = insertUser("holder@test.com", null);
+        final long otherId = insertUser("other@test.com", null);
+        final long fileId = insertStoredFile(holderId, "license.pdf");
+        jdbcTemplate.update("UPDATE users SET license_file_id = ? WHERE id = ?", fileId, holderId);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(PersistenceException.class, () -> {
+            dao.updateLicenseDocument(otherId, fileId, false);
+            em.flush();
+        });
+    }
+
+    @Test
     void testTheDatabaseRejectsAnEmailWithUpperCaseLetters() {
         // 1. Arrange — a write that skips EmailNormalizer (raw SQL, as a script or migration would do).
         final String sql = "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)";
@@ -153,6 +170,56 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert — the in-memory copy still says false; the database says true
         Assertions.assertTrue(blocked);
+    }
+
+    @Test
+    void testFindRolesForUserReadsADemotionMadeAfterTheUserWasLoaded() {
+        // 1. Arrange — the admin is in the persistence context; another request demotes them
+        final User admin = dao.createUser("demoted@test.com", "Later", "Demoted", "hash", UserRole.ADMIN, true, null);
+        jdbcTemplate.update("UPDATE users SET user_role = 'USER' WHERE id = ?", admin.getId());
+
+        // 2. Act
+        final List<UserRole> roles = dao.findRolesForUser(admin.getId());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(UserRole.USER), roles);
+    }
+
+    @Test
+    void testFindPasswordVersionReadsAResetMadeAfterTheUserWasLoaded() {
+        // 1. Arrange
+        final User created = dao.createUser("reset-later@test.com", "Later", "Reset", "hash");
+        jdbcTemplate.update("UPDATE users SET password_version = 7 WHERE id = ?", created.getId());
+
+        // 2. Act
+        final Optional<Integer> version = dao.findPasswordVersion(created.getId());
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(7), version);
+    }
+
+    @Test
+    void testFindPasswordVersionIsEmptyForAMissingUser() {
+        // 1. Arrange
+        final long missingId = 987_654L;
+
+        // 2. Act
+        final Optional<Integer> version = dao.findPasswordVersion(missingId);
+
+        // 3. Assert
+        Assertions.assertTrue(version.isEmpty());
+    }
+
+    @Test
+    void testFindRolesForUserIsEmptyForAMissingUser() {
+        // 1. Arrange
+        final long missingId = 987_654L;
+
+        // 2. Act
+        final List<UserRole> roles = dao.findRolesForUser(missingId);
+
+        // 3. Assert
+        Assertions.assertTrue(roles.isEmpty());
     }
 
     @Test
@@ -372,5 +439,13 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
     private String blockReasonOf(final long userId) {
         return jdbcTemplate.queryForObject("SELECT block_reason FROM users WHERE id = ?", String.class, userId);
+    }
+
+    private long insertStoredFile(final long uploaderId, final String fileName) {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                uploaderId, fileName, "application/pdf", new byte[] {1}, 1);
+        return jdbcTemplate.queryForObject("SELECT id FROM stored_files WHERE file_name = ?", Long.class, fileName);
     }
 }

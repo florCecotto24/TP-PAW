@@ -10,10 +10,14 @@ spring.datasource.password=change-me-deployed
 # Public base URL for email CTAs (Pampero / production origin, no trailing slash)
 mail.app.base.url=http://pawserver.it.itba.edu.ar/paw-2026a-08
 
-# JWT signing secret (REQUIRED outside local/test: the app fails to start if blank in a deployed profile).
-# Use a long, fixed random value (>= 32 bytes recommended) so tokens survive restarts/redeploys. It is
-# hashed with SHA-256 to derive the HMAC key, so any length is accepted — but a stable value is essential.
+# JWT signing secret (REQUIRED outside local/test).
+# Use a long, fixed random value so tokens survive restarts/redeploys. The app fails to start in a deployed
+# profile if the secret is shorter than 32 bytes (UTF-8) or still contains "change-me" (any case).
 app.security.jwt.secret=change-me-to-a-long-random-secret
+
+# Pepper of the emailed OTP codes (REQUIRED outside local/test), with the same rule as the JWT secret.
+# Use another long, fixed random value, never the JWT one. Changing it voids the codes already sent.
+app.security.otp.pepper=change-me-to-another-long-random-secret
 
 # Gmail / SMTP app password
 mail.server.password=change-me-smtp
@@ -22,5 +26,4 @@ mail.server.password=change-me-smtp
 # versioned migrations; do not override this to none/validate in the deployed profile.
 # hibernate.hbm2ddl.auto=update
 
-# CORS is disabled when the "local" profile is inactive (default on Pampero): SPA and API share the same
-# origin from this WAR. Do not re-enable wildcard CORS in production.
+# CORS: off. The SPA and the API share the same origin from this WAR.

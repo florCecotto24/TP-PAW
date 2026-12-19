@@ -158,6 +158,72 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testExistsBetweenUsersFindsTheOwnerForTheRider() {
+        // 1. Arrange
+        insertReservation("accepted", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersFindsTheRiderForTheOwner() {
+        // 1. Arrange
+        insertReservation("accepted", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(ownerId, riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersCountsACancelledReservation() {
+        // 1. Arrange
+        insertReservation("cancelled_by_owner", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersReturnsFalseWithoutReservations() {
+        // 1. Arrange — the users and the car of seedCatalog, with no reservation
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersReturnsFalseForTwoRidersOfTheSameOwner() {
+        // 1. Arrange — each rider has a reservation, but with the owner and not with each other
+        final long firstRiderId = riderId;
+        insertReservation("accepted", false, null, null);
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "other-r@test.com", "Other", "Test");
+        riderId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "other-r@test.com");
+        insertReservation("finished", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(firstRiderId, riderId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
     void testFindAcceptedReservationIdsWithStartOnOrBeforeReturnsOnlyDueAccepted() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
@@ -921,5 +987,250 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 ownerId, name, "application/pdf", new byte[] { 1, 2, 3 }, 3L, OffsetDateTime.now(ZoneOffset.UTC));
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM stored_files WHERE file_name = ?", Long.class, name);
+    }
+
+    // --- Sweep claims: the condition that selected the row is read again on the locked row ---------
+
+    private long loadedReservation(final String statusLower) {
+        final long reservationId = insertReservation(statusLower, false, null, null);
+        dao.getReservationById(reservationId).orElseThrow();
+        return reservationId;
+    }
+
+    private long loadedRefundDebt() {
+        final long reservationId = insertReservation(
+                "cancelled_by_owner", true, null, OffsetDateTime.parse("2026-04-10T12:00:00Z"));
+        dao.getReservationById(reservationId).orElseThrow();
+        return reservationId;
+    }
+
+    @Test
+    void testClaimPickupReminderEmailSentSkipsAReservationCancelledAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("accepted");
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimPickupReminderEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimReturnReminderEmailSentSkipsAReservationCancelledAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("started");
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimReturnReminderEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimReturnCheckoutEmailSentSkipsACarReturnedAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("started");
+        jdbcTemplate.update("UPDATE reservations SET car_returned = TRUE WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimReturnCheckoutEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimReturnCheckoutEmailSentSkipsAReservationCancelledAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("started");
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimReturnCheckoutEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimRiderReviewInviteEmailSentSkipsAReservationCancelledAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("started");
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimRiderReviewInviteEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimPendingPaymentProofEmailSentSkipsAReservationCancelledAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimPendingPaymentProofEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimPendingRefundEmailSentSkipsARefundNoLongerRequired() {
+        // 1. Arrange
+        final long reservationId = loadedRefundDebt();
+        jdbcTemplate.update("UPDATE reservations SET payment_refund_required = FALSE WHERE id = ?", reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimPendingRefundEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimRiderReviewInviteEmailSentSkipsAReservationReviewedAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("finished");
+        insertReview(reservationId, true);
+
+        // 2. Act
+        final int claimed = dao.claimRiderReviewInviteEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimPendingPaymentProofEmailSentSkipsAReceiptAttachedAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+        jdbcTemplate.update("UPDATE reservations SET payment_receipt_file_id = ? WHERE id = ?",
+                insertStoredFile("paid.pdf"), reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimPendingPaymentProofEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimPendingRefundEmailSentSkipsAReceiptAttachedAfterLoading() {
+        // 1. Arrange
+        final long reservationId = loadedRefundDebt();
+        jdbcTemplate.update("UPDATE reservations SET payment_refund_receipt_file_id = ? WHERE id = ?",
+                insertStoredFile("refunded.pdf"), reservationId);
+
+        // 2. Act
+        final int claimed = dao.claimPendingRefundEmailSent(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(0, claimed);
+    }
+
+    @Test
+    void testClaimPickupReminderEmailSentSetsTheFlagOfAnEligibleReservation() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("accepted");
+
+        // 2. Act
+        dao.claimPickupReminderEmailSent(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT pickup_reminder_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testClaimReturnReminderEmailSentSetsTheFlagOfAnEligibleReservation() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("started");
+
+        // 2. Act
+        dao.claimReturnReminderEmailSent(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT return_reminder_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testClaimReturnCheckoutEmailSentSetsTheFlagOfAnEligibleReservation() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("started");
+
+        // 2. Act
+        dao.claimReturnCheckoutEmailSent(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT return_checkout_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testClaimRiderReviewInviteEmailSentSetsTheFlagOfAnEligibleReservation() {
+        // 1. Arrange
+        final long reservationId = loadedReservation("finished");
+
+        // 2. Act
+        dao.claimRiderReviewInviteEmailSent(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT rider_review_invite_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testClaimPendingPaymentProofEmailSentSetsTheFlagOfAnEligibleReservation() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+
+        // 2. Act
+        dao.claimPendingPaymentProofEmailSent(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT pending_paymentproof_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testClaimPendingRefundEmailSentSetsTheFlagOfAnEligibleReservation() {
+        // 1. Arrange
+        final long reservationId = loadedRefundDebt();
+
+        // 2. Act
+        dao.claimPendingRefundEmailSent(reservationId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT pending_refund_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testLockReservationRereadsAStatusChangedAfterLoading() {
+        // 1. Arrange
+        final long reservationId = insertReservation("started", false, null, null);
+        final Reservation loaded = dao.getReservationById(reservationId).orElseThrow();
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
+
+        // 2. Act
+        dao.lockReservation(reservationId);
+
+        // 3. Assert
+        Assertions.assertEquals(Reservation.Status.CANCELLED_BY_OWNER, loaded.getStatus());
     }
 }

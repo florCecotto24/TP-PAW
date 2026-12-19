@@ -5,7 +5,6 @@ import java.io.InputStream;
 
 import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotFoundException;
-import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -18,6 +17,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.webapp.exception.PayloadTooLargeException;
 import ar.edu.itba.paw.webapp.support.facade.CarInsuranceUploadFacade;
 
 /**
@@ -30,16 +30,19 @@ public final class CarInsuranceHttpSupport {
     private final StoredFileService storedFileService;
     private final CarInsuranceUploadFacade carInsuranceUploadFacade;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
 
     public CarInsuranceHttpSupport(
             final CarService carService,
             final StoredFileService storedFileService,
             final CarInsuranceUploadFacade carInsuranceUploadFacade,
-            final BinaryPayloadSupport binaryPayloadSupport) {
+            final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits) {
         this.carService = carService;
         this.storedFileService = storedFileService;
         this.carInsuranceUploadFacade = carInsuranceUploadFacade;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
     }
 
     public Response download(final long carId) {
@@ -53,7 +56,8 @@ public final class CarInsuranceHttpSupport {
     public Response upload(final long carId, final InputStream body, final HttpHeaders httpHeaders)
             throws IOException {
         final Car car = requireCarExists(carId);
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body);
+        final UploadLimit limit = uploadLimits.carInsurance();
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, limit);
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
@@ -62,7 +66,7 @@ public final class CarInsuranceHttpSupport {
                 car.getOwnerId(), carId, filename, contentType, bytes);
         return switch (outcome.getStatus()) {
             case OK -> Response.noContent().build();
-            case TOO_LARGE -> throw new WebApplicationException(Response.Status.REQUEST_ENTITY_TOO_LARGE);
+            case TOO_LARGE -> throw new PayloadTooLargeException(limit.tooLargeMessageCode(), limit.maxMegabytes());
             case MISSING_FILE -> throw new BadRequestException(MessageKeys.CAR_INSURANCE_INVALID);
             case BUSINESS_ERROR, READ_ERROR -> throw new BadRequestException(
                     outcome.getLocalizedMessage().orElse(MessageKeys.CAR_INSURANCE_INVALID));

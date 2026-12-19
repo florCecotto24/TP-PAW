@@ -7,11 +7,22 @@ import javax.ws.rs.core.Response;
 import org.junit.jupiter.api.Test;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
+import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
+import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
+import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.car.FavoriteValidationException;
+import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
+import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
+import ar.edu.itba.paw.exception.user.EmailNotVerifiedException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
@@ -53,6 +64,15 @@ class RydenExceptionHttpStatusTest {
         assertEquals(Response.Status.CONFLICT, emailStatus);
         assertEquals(Response.Status.CONFLICT, plateStatus);
         assertEquals(Response.Status.CONFLICT, overlapStatus);
+    }
+
+    @Test
+    void testAnUnverifiedEmailMapsTo409() {
+        // 1.Arrange / 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(new EmailNotVerifiedException());
+
+        // 3.Assert
+        assertEquals(Response.Status.CONFLICT, status);
     }
 
     @Test
@@ -120,5 +140,82 @@ class RydenExceptionHttpStatusTest {
 
         // 2.Act / 3.Assert
         assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));
+    }
+
+    @Test
+    void testCarValidationCodesMapByMeaning() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CAR_NOT_FOUND));
+        assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CATALOG_BRAND_NOT_FOUND));
+        assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CAR_AVAILABILITY_NOT_FOUND));
+        assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_AVAILABILITY_NOT_OWNED));
+        assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED));
+        assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_MUTATION_OWNER_BLOCKED));
+        assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_INVALID_STATUS_TRANSITION));
+        assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_CREATE_MODEL_PENDING));
+        assertEquals(Response.Status.BAD_REQUEST, statusOfCar(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER));
+    }
+
+    @Test
+    void testFavoriteCodesMapByMeaning() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(
+                new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND)));
+        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(
+                new FavoriteValidationException(MessageKeys.FAV_CAR_CANNOT_FAV_OWN)));
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(
+                new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED)));
+    }
+
+    @Test
+    void testRiderReservationPermissionAndStateCodes() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_RIDER_BLOCKED));
+        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_OWNER_BLOCKED));
+        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING));
+        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_RIDER_DOCUMENTATION_REQUIRED));
+        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.REVIEW_NOT_ALLOWED));
+        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.RESERVATION_CAR_NOT_ACTIVE));
+        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
+        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
+        assertEquals(Response.Status.BAD_REQUEST, statusOfRider(MessageKeys.REVIEW_RATING_INVALID));
+    }
+
+    @Test
+    void testChatAvailabilityMapsTo409() {
+        // 1.Arrange
+        final ReservationMessageException closed =
+                new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+        final ReservationMessageException empty =
+                new ReservationMessageException(MessageKeys.RESERVATION_CHAT_BODY_EMPTY);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(closed));
+        assertEquals(Response.Status.BAD_REQUEST, RydenExceptionHttpStatus.statusFor(empty));
+    }
+
+    @Test
+    void testAdminExceptionsMapByMeaning() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(new AdminPromoterNotAdminException()));
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new UserAlreadyAdminException()));
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotBlockSelfException()));
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotBlockGrantorException()));
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotPauseAdminCarException(1L)));
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new CarNotAdminPausedException(1L)));
+    }
+
+    @Test
+    void testCbuNotFoundMapsToNotFound() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(new CBUNotFoundException(1L)));
+    }
+
+    private static Response.Status statusOfCar(final String code) {
+        return RydenExceptionHttpStatus.statusFor(new CarValidationException(code));
+    }
+
+    private static Response.Status statusOfRider(final String code) {
+        return RydenExceptionHttpStatus.statusFor(new RiderReservationException(code));
     }
 }

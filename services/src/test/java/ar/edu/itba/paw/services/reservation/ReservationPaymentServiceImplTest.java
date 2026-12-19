@@ -2,8 +2,11 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -22,6 +25,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
+import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicyImpl;
 import ar.edu.itba.paw.util.ReservationMailComposer;
@@ -36,6 +40,7 @@ class ReservationPaymentServiceImplTest {
     private static final long RIDER_ID = 10L;
     private static final long OWNER_ID = 20L;
     private static final long RESERVATION_ID = 30L;
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-04-10T12:00:00Z");
     private static final byte[] PDF_BYTES = {0x25, 0x50, 0x44, 0x46, 0x2d}; // "%PDF-"
 
     @Mock
@@ -81,7 +86,8 @@ class ReservationPaymentServiceImplTest {
                 queryService,
                 mailComposer,
                 expiredPaymentProofRowCanceller,
-                sweepRowProcessor);
+                sweepRowProcessor,
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
     }
 
     @Test
@@ -115,7 +121,7 @@ class ReservationPaymentServiceImplTest {
     @Test
     void testAttachPaymentReceiptThrowsConflictWhenAttachFails() {
         // 1. Arrange — create succeeds, atomic attach loses (race / ineligible)
-        final Reservation pending = pendingReservation(OffsetDateTime.now().plusDays(1));
+        final Reservation pending = pendingReservation(NOW.plusDays(1));
         final StoredFile file = StoredFile.identified(
                 99L, User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
                 "proof.pdf", "application/pdf", PDF_BYTES, null);
@@ -193,6 +199,22 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
+    void testAttachRefundReceiptStoresNothingWhenTheOwnerCannotBeLocked() {
+        // 1. Arrange
+        final IllegalStateException lockFailure = new IllegalStateException("lock timeout");
+        Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenThrow(lockFailure);
+
+        // 2. Act
+        final IllegalStateException thrown = Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.attachRefundReceiptByOwner(
+                        OWNER_ID, RESERVATION_ID, "refund.pdf", "application/pdf", PDF_BYTES));
+
+        // 3. Assert
+        Assertions.assertSame(lockFailure, thrown);
+    }
+
+    @Test
     void testAttachRefundReceiptPropagatesAutoUnblockFailure() {
         // 1. Arrange — receipt attached, no refund proof left overdue, and the unblock write fails:
         // the failure must surface (and roll the upload back) instead of being swallowed.
@@ -210,7 +232,7 @@ class ReservationPaymentServiceImplTest {
         Mockito.when(reservationService.attachRefundReceipt(RESERVATION_ID, OWNER_ID, 78L))
                 .thenReturn(1);
         Mockito.when(reservationService.countOverdueRefundProofsForOwner(
-                        Mockito.eq(OWNER_ID), Mockito.any(OffsetDateTime.class)))
+                        OWNER_ID, NOW))
                 .thenReturn(0L);
         Mockito.when(userService.unblockUserIfBlockedFor(OWNER_ID, UserBlockReason.REFUND_OVERDUE))
                 .thenThrow(unblockFailure);
@@ -226,6 +248,36 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
+    void testDispatchDuePaymentProofReminderEmailsQueuesTheNextRowWhenAPayloadFails() {
+        // 1. Arrange
+        final Reservation failing = baseReservation(Reservation.Status.PENDING).build();
+        final Reservation succeeding = baseReservation(Reservation.Status.PENDING).id(RESERVATION_ID + 1).build();
+        final ReservationMailPayload payload = ReservationMailPayload.builder()
+                .recipientEmail("r@test.com")
+                .riderFullName("R Rider")
+                .reservationId(RESERVATION_ID + 1)
+                .carId(1L)
+                .vehicleLabel("Toyota Corolla")
+                .startDate(OffsetDateTime.parse("2026-04-01T10:00:00Z"))
+                .endDate(OffsetDateTime.parse("2026-04-05T18:00:00Z"))
+                .riderMailLocale(Locale.ENGLISH)
+                .ownerMailLocale(Locale.ENGLISH)
+                .build();
+        Mockito.when(reservationService.findReservationsWithDuePendingPaymentProof(NOW))
+                .thenReturn(List.of(failing, succeeding));
+        Mockito.when(mailComposer.buildDuePaymentProofReminder(failing))
+                .thenThrow(new IllegalStateException("broken row"));
+        Mockito.when(mailComposer.buildDuePaymentProofReminder(succeeding)).thenReturn(Optional.of(payload));
+        Mockito.when(sweepRowProcessor.claimDuePaymentProofReminder(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = paymentService.dispatchDuePaymentProofReminderEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
     void testSweepRefundOverdueBlocksEligibleOwner() {
         // 1. Arrange
         final User owner = User.builder()
@@ -237,7 +289,7 @@ class ReservationPaymentServiceImplTest {
         final Reservation overdue = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
                 .paymentRefundRequired(true)
                 .build();
-        Mockito.when(reservationService.findReservationsWithOverdueRefundProof(Mockito.any(OffsetDateTime.class)))
+        Mockito.when(reservationService.findReservationsWithOverdueRefundProof(NOW))
                 .thenReturn(List.of(overdue));
         Mockito.when(support.resolveOwnerFromReservation(overdue)).thenReturn(Optional.of(owner));
         Mockito.when(sweepRowProcessor.blockOwnerForRefundOverdueIfEligible(OWNER_ID))
@@ -262,7 +314,7 @@ class ReservationPaymentServiceImplTest {
         final Reservation overdue = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
                 .paymentRefundRequired(true)
                 .build();
-        Mockito.when(reservationService.findReservationsWithOverdueRefundProof(Mockito.any(OffsetDateTime.class)))
+        Mockito.when(reservationService.findReservationsWithOverdueRefundProof(NOW))
                 .thenReturn(List.of(overdue));
         Mockito.when(support.resolveOwnerFromReservation(overdue)).thenReturn(Optional.of(owner));
         Mockito.when(sweepRowProcessor.blockOwnerForRefundOverdueIfEligible(OWNER_ID))

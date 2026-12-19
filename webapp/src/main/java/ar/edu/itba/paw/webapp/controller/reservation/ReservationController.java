@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
@@ -120,19 +121,10 @@ public class ReservationController {
                 id, currentUserResolver.currentPrincipalOrNull(), httpHeaders, uriInfo);
     }
 
-    @GET
-    @Path("/{id}/counterparty")
-    @Produces(VndMediaType.COUNTERPARTY_CONTACT_V1_JSON)
-    @PreAuthorize("@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response getCounterparty(@P("id") @PathParam("id") final long id) {
-        return reservationItemSupport.getCounterparty(
-                id, currentUserResolver.currentPrincipalOrNull(), uriInfo);
-    }
-
     @POST
     @Consumes(VndMediaType.RESERVATION_V1_JSON)
     @Produces(VndMediaType.RESERVATION_V1_JSON)
-    public Response createReservation(@Valid final ReservationCreateForm form) {
+    public Response createReservation(@NotNull @Valid final ReservationCreateForm form) {
         return reservationItemSupport.create(currentUserResolver.requireUserId(), form, uriInfo);
     }
 
@@ -146,7 +138,7 @@ public class ReservationController {
     @PreAuthorize("@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response patchReservation(
             @P("id") @PathParam("id") final long id,
-            @Valid final ReservationPatchForm form) {
+            @NotNull @Valid final ReservationPatchForm form) {
         return reservationItemSupport.patch(id, form, currentUserResolver.requirePrincipal(), uriInfo);
     }
 }

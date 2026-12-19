@@ -176,9 +176,11 @@ class ReservationPricingServiceImplTest {
         Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(1);
         Mockito.when(reservationTimingPolicy.getMaxBillableDaysPerReservation()).thenReturn(30);
         Mockito.when(carAvailabilityService.findOverlappingRangeByCar(
-                        Mockito.eq(carId), Mockito.any(LocalDate.class), Mockito.any(LocalDate.class)))
+                        carId, LocalDate.of(2099, 6, 8), LocalDate.of(2099, 6, 12)))
                 .thenReturn(List.of(offered));
-        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(Mockito.eq(carId), Mockito.any(LocalDate.class)))
+        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(carId, LocalDate.of(2099, 6, 8)))
+                .thenReturn(Optional.of(offered));
+        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(carId, LocalDate.of(2099, 6, 12)))
                 .thenReturn(Optional.of(offered));
         Mockito.when(reservationService.hasActiveOverlapByCar(carId, start, end)).thenReturn(true);
 

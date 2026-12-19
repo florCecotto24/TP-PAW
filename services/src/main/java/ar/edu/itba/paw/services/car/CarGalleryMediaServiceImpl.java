@@ -78,7 +78,7 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
     @Transactional
     public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
         // Same transaction as the insert, under the car lock: a concurrent upload waits and reads our order.
-        carService.lockForGalleryWrite(carId);
+        carService.lockForGalleryWrite(ownerId, carId);
         final int displayOrder = carPictureService.findMaxDisplayOrderByCarId(carId) + 1;
         return attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
     }

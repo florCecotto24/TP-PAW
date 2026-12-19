@@ -2,6 +2,8 @@ package ar.edu.itba.paw.webapp.controller.reservation;
 
 import java.io.IOException;
 
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
@@ -24,8 +26,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
+import ar.edu.itba.paw.webapp.form.reservation.ReservationMessagePatchForm;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
+import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.ReservationMessageHttpSupport;
 
@@ -93,13 +96,14 @@ public class ReservationMessageController {
     public Response markMessageSeen(
             @P("id") @PathParam("id") final long reservationId,
             @PathParam("messageId") final long messageId,
-            final MessageDto patch) {
+            @NotNull @Valid final ReservationMessagePatchForm patch) {
         return reservationMessageHttpSupport.markSeen(
-                reservationId, messageId, patch, currentUserResolver.requirePrincipal(), uriInfo);
+                reservationId, messageId, currentUserResolver.requirePrincipal(), uriInfo);
     }
 
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @MultipartUpload(MultipartUpload.Kind.CHAT_MESSAGE)
     @Produces(VndMediaType.MESSAGE_V1_JSON)
     @PreAuthorize(
             "@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")

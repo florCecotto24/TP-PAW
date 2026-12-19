@@ -43,7 +43,7 @@ import ar.edu.itba.paw.persistence.car.CarDao;
  * clean package} are completely unaffected by this class — it only runs when explicitly requested,
  * so a missing local Docker daemon can never break the standard build. Run it explicitly (Docker
  * must be running) with:
- * <pre>mvn test -pl webapp -am -Dtest=CarFlexibleSearchPostgresIT</pre>
+ * <pre>mvn test -pl webapp -am -Dtest=CarFlexibleSearchPostgresIT -Dsurefire.failIfNoSpecifiedTests=false</pre>
  */
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PostgresCarSearchTestConfig.class)

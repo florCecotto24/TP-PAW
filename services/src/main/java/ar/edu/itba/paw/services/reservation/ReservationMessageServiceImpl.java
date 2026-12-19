@@ -293,16 +293,29 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     /**
      * Deliberately NOT {@code @Transactional}: each recipient claim commits in {@code REQUIRES_NEW}
      * before mail is queued, so a failed send cannot roll back the claim (or leave TX rollback-only).
+     * Pages by id, so a message whose claim failed is left for the next run instead of being read again.
      */
     @Override
     public int dispatchChatDigestEmails() {
         final int digestBatchSize = 200;
-        final List<ReservationMessage> pending =
-                reservationMessageDao.findPendingEmailNotification(digestBatchSize);
-        if (pending.isEmpty()) {
-            return 0;
+        Long afterId = null;
+        int queued = 0;
+        while (true) {
+            final List<ReservationMessage> pending =
+                    reservationMessageDao.findPendingEmailNotificationAfter(afterId, digestBatchSize);
+            if (pending.isEmpty()) {
+                return queued;
+            }
+            afterId = pending.get(pending.size() - 1).getId();
+            queued += dispatchDigestBatch(pending);
+            if (pending.size() < digestBatchSize) {
+                return queued;
+            }
         }
-        // findPendingEmailNotification JOIN FETCHes reservation.car.owner + catalog, so
+    }
+
+    private int dispatchDigestBatch(final List<ReservationMessage> pending) {
+        // findPendingEmailNotificationAfter JOIN FETCHes reservation.car.owner + catalog, so
         // counterparty and vehicle labels are read from the already-hydrated graph.
         final Map<Long, List<ReservationMessage>> byRecipient = new LinkedHashMap<>();
         for (final ReservationMessage message : pending) {

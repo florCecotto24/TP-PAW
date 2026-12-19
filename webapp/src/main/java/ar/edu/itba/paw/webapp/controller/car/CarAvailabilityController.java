@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
@@ -66,7 +68,7 @@ public class CarAvailabilityController {
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response createAvailability(
             @P("id") @PathParam("id") final long carId,
-            final AvailabilityCreateForm form) {
+            @NotNull @Valid final AvailabilityCreateForm form) {
         return carAvailabilityHttpSupport.create(
                 carId, form, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
@@ -89,7 +91,7 @@ public class CarAvailabilityController {
     public Response patchAvailability(
             @P("id") @PathParam("id") final long carId,
             @PathParam("availabilityId") final long availabilityId,
-            final AvailabilityCreateForm form) {
+            @NotNull @Valid final AvailabilityCreateForm form) {
         return carAvailabilityHttpSupport.patch(
                 carId, availabilityId, form, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }

@@ -4,7 +4,7 @@ import { Button, Form, Modal } from 'react-bootstrap';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Avatar, BreadcrumbTrail, LoadingBlock, FieldView, ReceiptUploadPicker, FlatpickrDateInput } from '../../components/ryden';
 import { profilePictureAssetUrl } from '../../api/uri';
-import { getClientConfig } from '../../api/clientConfig';
+import { useClientConfig } from '../../api/clientConfig';
 import type { UserDto as SessionUserDto } from '../../api/types';
 import { useSessionStore } from '../../session/sessionStore';
 import { useMyUserUri } from './hooks';
@@ -21,7 +21,6 @@ import type { DocumentType, ProfileFormValues, UserDto, UserPatchDto } from './t
 import { apiErrorMessage } from '../auth/errorMessage';
 import { ApiError } from '../../api/client';
 import {
-  registrationPasswordLimits,
   validatePassword,
   validatePasswordConfirm,
 } from '../auth/passwordValidation';
@@ -31,7 +30,7 @@ import { formatDate, formatMonthYear, wallTodayYmd } from '../../i18n/dateFormat
 // MyProfilePage — perfil propio editable. Markup espejo del profile.jsp original
 // (Bootstrap + clases del tema: profile-card, profile-fields-grid, etc.).
 //   GET /users/{myId} → datos. PATCH para editar / cambiar password.
-//   PUT/DELETE profile-picture y documents (multipart) vía sub-recursos.
+//   PUT/DELETE profile-picture y documents (el binario directo) vía sub-recursos.
 // =============================================================================
 
 const DOC_TYPES: DocumentType[] = ['license', 'identity'];
@@ -277,7 +276,7 @@ function ProfileDataCard({
   const [form, setForm] = useState<ProfileFormValues>(() => toForm(user));
   const [done, setDone] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'phoneNumber' | 'birthDate' | 'cbu', string>>>({});
-  const userLimits = getClientConfig().user;
+  const { user: userLimits, cbuRequiredDigits: cbuDigits } = useClientConfig();
 
   // Resincroniza si el usuario base cambia (tras invalidate).
   useEffect(() => setForm(toForm(user)), [user]);
@@ -327,7 +326,6 @@ function ProfileDataCard({
   }
 
   function cbuError(raw: string): string | null {
-    const cbuDigits = getClientConfig().cbuRequiredDigits;
     const cbu = raw.trim();
     if (cbu && !new RegExp(`^\\d{${cbuDigits}}$`).test(cbu)) {
       return t('profile.me.cbuInvalid', { digits: cbuDigits });
@@ -497,7 +495,7 @@ function ProfileDataCard({
             <Form.Control
               value={form.cbu}
               inputMode="numeric"
-              maxLength={getClientConfig().cbuRequiredDigits}
+              maxLength={cbuDigits}
               isInvalid={!!fieldErrors.cbu}
               onChange={(e) => update('cbu', e.target.value)}
             />
@@ -767,7 +765,7 @@ function PasswordCard({ userUri }: { userUri: string }) {
     Partial<Record<'password' | 'passwordConfirm' | 'currentPassword', string>>
   >({});
   const [done, setDone] = useState(false);
-  const limits = registrationPasswordLimits();
+  const limits = useClientConfig().user;
 
   const mutation = useMutation({
     mutationFn: (patch: UserPatchDto) => patchUser(userUri, patch),

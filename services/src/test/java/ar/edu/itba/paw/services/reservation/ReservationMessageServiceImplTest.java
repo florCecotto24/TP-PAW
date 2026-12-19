@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.reservation;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -375,7 +376,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testDispatchChatDigestEmailsReturnsZeroWhenNoPendingMessages() {
         // 1.Arrange
-        Mockito.when(reservationMessageDao.findPendingEmailNotification(200)).thenReturn(List.of());
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of());
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -391,7 +392,7 @@ class ReservationMessageServiceImplTest {
         final ReservationMessage message = Mockito.mock(ReservationMessage.class);
         Mockito.when(message.isSeen()).thenReturn(true);
 
-        Mockito.when(reservationMessageDao.findPendingEmailNotification(200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of(message));
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -421,7 +422,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.now(ZoneOffset.UTC));
         Mockito.when(message.isSeen()).thenReturn(false);
 
-        Mockito.when(reservationMessageDao.findPendingEmailNotification(200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of(message));
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(55L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
@@ -433,5 +434,66 @@ class ReservationMessageServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testDispatchChatDigestEmailsProcessesTheBatchAfterAFullOne() {
+        // 1.Arrange: a full first page (already seen) and one pending message on the second
+        final ReservationMessage seen = Mockito.mock(ReservationMessage.class);
+        Mockito.when(seen.isSeen()).thenReturn(true);
+        Mockito.when(seen.getId()).thenReturn(200L);
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200))
+                .thenReturn(Collections.nCopies(200, seen));
+        Mockito.when(userService.getUsersByIds(Set.of())).thenReturn(List.of());
+        stubLastPageWithOneDigest(200L);
+
+        // 2.Act
+        final int queued = service.dispatchChatDigestEmails();
+
+        // 3.Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testDispatchChatDigestEmailsMovesPastABatchWhoseClaimFails() {
+        // 1.Arrange: the rider's messages cannot be claimed, so they stay pending
+        final Reservation reservation = reservation(Reservation.Status.ACCEPTED);
+        final ReservationMessage failing = Mockito.mock(ReservationMessage.class);
+        Mockito.when(failing.getId()).thenReturn(200L);
+        Mockito.when(failing.getReservation()).thenReturn(reservation);
+        Mockito.when(failing.getSenderUserId()).thenReturn(OWNER_ID);
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200))
+                .thenReturn(Collections.nCopies(200, failing));
+        Mockito.when(lifecycleRowProcessor.markChatDigestNotified(Collections.nCopies(200, 200L)))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(userService.getUsersByIds(Set.of(RIDER_ID))).thenReturn(List.of(riderUser()));
+        stubLastPageWithOneDigest(200L);
+
+        // 2.Act
+        final int queued = service.dispatchChatDigestEmails();
+
+        // 3.Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    /** The page after {@code afterId} holds one message of the rider to the owner, ready to be sent. */
+    private void stubLastPageWithOneDigest(final long afterId) {
+        final Reservation reservation = reservation(Reservation.Status.ACCEPTED);
+        final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
+        Mockito.when(reservation.getCar().getOwner()).thenReturn(owner);
+        final ReservationMessage message = Mockito.mock(ReservationMessage.class);
+        Mockito.when(message.getId()).thenReturn(201L);
+        Mockito.when(message.getReservation()).thenReturn(reservation);
+        Mockito.when(message.getReservationId()).thenReturn(RESERVATION_ID);
+        Mockito.when(message.getSenderUserId()).thenReturn(RIDER_ID);
+        Mockito.when(message.getSender()).thenReturn(riderUser());
+        Mockito.when(message.getBody()).thenReturn("When can I pick up?");
+        Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.parse("2026-04-01T10:00:00Z"));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(afterId, 200)).thenReturn(List.of(message));
+        Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(201L))).thenReturn(true);
+        Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
+        Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
+        Mockito.when(mailPublicUrls.absolutePath("/my-reservations/30/chat?role=owner"))
+                .thenReturn("https://example.com/my-reservations/30/chat?role=owner");
     }
 }

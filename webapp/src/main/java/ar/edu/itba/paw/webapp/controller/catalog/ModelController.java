@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.catalog;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
@@ -68,7 +69,7 @@ public class ModelController {
     @Consumes(VndMediaType.MODEL_V1_JSON)
     @Produces(VndMediaType.MODEL_V1_JSON)
     @PreAuthorize("isAuthenticated()")
-    public Response createModel(@Valid final ModelCreateForm form) {
+    public Response createModel(@NotNull @Valid final ModelCreateForm form) {
         return modelCatalogSupport.createModel(form, uriInfo);
     }
 
@@ -98,7 +99,7 @@ public class ModelController {
     @Produces(VndMediaType.MODEL_V1_JSON)
     public Response approveModel(
             @PathParam("modelId") final long modelId,
-            @Valid final CatalogApprovalDto patch) {
+            @NotNull @Valid final CatalogApprovalDto patch) {
         return modelCatalogSupport.approveModelIfRequested(
                 modelId, Boolean.TRUE.equals(patch.getValidated()), uriInfo);
     }

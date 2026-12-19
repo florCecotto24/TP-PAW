@@ -25,7 +25,6 @@ import ar.edu.itba.paw.models.email.reservation.RiderRefundProofReceivedEmailPay
 import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
-import ar.edu.itba.paw.models.email.user.MigratedUserPasswordEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 
 /**
@@ -78,11 +77,6 @@ public class TransactionalEmailServiceDecorator implements EmailService {
     @Override
     public void sendEmailVerificationCode(final EmailVerificationCodeEmailPayload payload) {
         dispatch(() -> delegate.sendEmailVerificationCode(payload));
-    }
-
-    @Override
-    public void sendMigratedUserPassword(final MigratedUserPasswordEmailPayload payload) {
-        dispatch(() -> delegate.sendMigratedUserPassword(payload));
     }
 
     @Override

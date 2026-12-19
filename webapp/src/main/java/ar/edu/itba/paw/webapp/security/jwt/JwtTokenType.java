@@ -22,9 +22,11 @@ public enum JwtTokenType {
     }
 
     public static JwtTokenType fromClaim(final String value) {
-        if (REFRESH.claimValue.equals(value)) {
-            return REFRESH;
+        for (final JwtTokenType type : values()) {
+            if (type.claimValue.equals(value)) {
+                return type;
+            }
         }
-        return ACCESS;
+        throw new IllegalArgumentException("Unknown JWT token type.");
     }
 }

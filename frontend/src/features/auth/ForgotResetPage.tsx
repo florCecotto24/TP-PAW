@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
-import { apiErrorMessage } from './errorMessage';
+import { ApiError } from '../../api/client';
+import { useClientConfig } from '../../api/clientConfig';
+import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { findUserUriByEmail, requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
-  registrationPasswordLimits,
   validatePassword,
   validatePasswordConfirm,
 } from './passwordValidation';
@@ -21,10 +22,12 @@ export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const emailFromLogin = (location.state as { email?: string } | null)?.email;
 
   const [step, setStep] = useState<ForgotStep>(params.get('email') ? 'reset' : 'request');
 
-  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [email, setEmail] = useState(params.get('email') ?? emailFromLogin ?? '');
   // URN found in step 1, keyed by the email it belongs to so editing the email looks it up again.
   const [account, setAccount] = useState<{ email: string; uri: string } | null>(null);
   const [resetCode, setResetCode] = useState('');
@@ -33,10 +36,12 @@ export default function ForgotResetPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [codeRejected, setCodeRejected] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const limits = registrationPasswordLimits();
+  const limits = useClientConfig().user;
 
   useEffect(() => {
     document.body.classList.add('auth-page');
@@ -86,6 +91,7 @@ export default function ForgotResetPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    setNeedsVerification(false);
 
     setSubmitting(true);
     try {
@@ -95,9 +101,14 @@ export default function ForgotResetPage() {
         return;
       }
       await requestPasswordResetCode(userUri);
-      setInfo(t('auth.forgot.sent'));
+      setInfo(t('auth.forgot.sent', { minutes: limits.otpCodeTtlMinutes }));
     } catch (err) {
-      setError(apiErrorMessage(t, err));
+      if (err instanceof ApiError && err.code === 'user.email.notVerified') {
+        setNeedsVerification(true);
+        setError(t('auth.forgot.verifyFirst'));
+      } else {
+        setError(apiErrorMessage(t, err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -107,6 +118,7 @@ export default function ForgotResetPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    setCodeRejected(false);
 
     const passwordOk = applyPasswordValidation(password);
     const confirmOk = applyPasswordConfirmValidation(password, passwordConfirm);
@@ -133,10 +145,23 @@ export default function ForgotResetPage() {
       await resetPasswordAndSignIn(userUri, trimmedEmail, resetCode.trim(), body);
       navigate(paths.home, { replace: true });
     } catch (err) {
-      setError(apiErrorMessage(t, err));
+      // For an account without a password, the API answers a wrong code with password_reset_required.
+      if (isRejectedCode(err) || (err instanceof ApiError && err.code === 'password_reset_required')) {
+        setCodeRejected(true);
+        setError(t('error.byCode.user.passwordReset.codeInvalid'));
+      } else {
+        setError(apiErrorMessage(t, err));
+      }
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function askForAnotherCode() {
+    setStep('request');
+    setError(null);
+    setCodeRejected(false);
+    setResetCode('');
   }
 
   const isReset = step === 'reset';
@@ -148,12 +173,32 @@ export default function ForgotResetPage() {
           <div className="bg-white rounded-4 shadow-sm p-4 p-md-5">
             <h1 className="h4 mb-3">{t('auth.forgot.title')}</h1>
             <p className="text-muted small mb-4">
-              {isReset ? t('auth.forgot.reset.intro') : t('auth.forgot.intro')}
+              {isReset ? t('auth.forgot.resetIntro') : t('auth.forgot.intro')}
             </p>
 
             {error && (
               <Alert variant="danger" role="alert">
                 {error}
+                {needsVerification && (
+                  <>
+                    {' '}
+                    <Link to={paths.verifyEmail} state={{ email: email.trim() }} className="alert-link">
+                      {t('auth.forgot.verifyFirstLink')}
+                    </Link>
+                  </>
+                )}
+                {codeRejected && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="btn btn-link alert-link p-0 align-baseline"
+                      onClick={askForAnotherCode}
+                    >
+                      {t('auth.forgot.askAnother')}
+                    </button>
+                  </>
+                )}
               </Alert>
             )}
             {info && (

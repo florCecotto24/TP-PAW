@@ -27,7 +27,10 @@ public class EmailVerificationCode {
     @Column(name = "user_id", nullable = false)
     private long userId;
 
-    @Column(nullable = false, length = 6)
+    @Column(nullable = false, length = 32)
+    private String salt;
+
+    @Column(nullable = false, length = 64)
     private String code;
 
     @Column(name = "expires_at", nullable = false)
@@ -39,8 +42,14 @@ public class EmailVerificationCode {
     /* package */ EmailVerificationCode() {
     }
 
-    public EmailVerificationCode(final long userId, final String code, final Instant expiresAt, final Instant createdAt) {
+    public EmailVerificationCode(
+            final long userId,
+            final String salt,
+            final String code,
+            final Instant expiresAt,
+            final Instant createdAt) {
         this.userId = userId;
+        this.salt = salt;
         this.code = code;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
@@ -52,6 +61,10 @@ public class EmailVerificationCode {
 
     public long getUserId() {
         return userId;
+    }
+
+    public String getSalt() {
+        return salt;
     }
 
     public String getCode() {

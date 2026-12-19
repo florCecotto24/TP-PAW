@@ -7,8 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.Date;
 import java.util.Set;
 
+import io.jsonwebtoken.JwtBuilder;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -19,6 +27,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.ConfiguredSecret;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -54,6 +63,35 @@ class JwtTokenServiceTest {
         final MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("test");
         return new JwtTokenService(props, environment);
+    }
+
+    private static JwtTokenService service(final String secret, final String profile) {
+        final AppSecurityJwtProperties props = new AppSecurityJwtProperties(secret, "ryden", 15, 30);
+        final MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles(profile);
+        return new JwtTokenService(props, environment);
+    }
+
+    private static String tokenWithType(final Object tokenType) {
+        final JwtBuilder builder = Jwts.builder()
+                .issuer("ryden")
+                .subject("ana@example.com")
+                .expiration(Date.from(Instant.now().plusSeconds(600)))
+                .claim("userId", 42L)
+                .claim("authorities", "ROLE_USER");
+        if (tokenType != null) {
+            builder.claim("tokenType", tokenType);
+        }
+        final byte[] key = sha256(SECRET);
+        return builder.signWith(Keys.hmacShaKeyFor(key), Jwts.SIG.HS256).compact();
+    }
+
+    private static byte[] sha256(final String value) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (final NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static MockHttpServletResponse issue(final JwtTokenService service, final RydenUserDetails principal) {
@@ -194,5 +232,48 @@ class JwtTokenServiceTest {
     private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {
         return principal.getAuthorities().stream()
                 .anyMatch(a -> RydenAuthorities.PASSWORD_RESET_OTP.equals(a.getAuthority()));
+    }
+
+    @Test
+    void testDeployedProfileRejectsShortSecret() {
+        // 2.Act / 3.Assert
+        assertThrows(IllegalStateException.class, () -> service("x".repeat(ConfiguredSecret.MIN_BYTES - 1), "deployed"));
+    }
+
+    @Test
+    void testDeployedProfileRejectsLongPlaceholderSecret() {
+        // 2.Act / 3.Assert
+        assertThrows(IllegalStateException.class,
+                () -> service("Please-CHANGE-ME-to-a-long-random-secret-value", "deployed"));
+    }
+
+    @Test
+    void testDeployedProfileAcceptsSecretOfExactlyMinimumLength() {
+        // 2.Act / 3.Assert
+        assertNotNull(service("x".repeat(ConfiguredSecret.MIN_BYTES), "deployed"));
+    }
+
+    @Test
+    void testLocalProfileAcceptsWeakSecret() {
+        // 2.Act / 3.Assert
+        assertNotNull(service("change-me", "local"));
+    }
+
+    @Test
+    void testRejectsTokenWithUnknownTokenType() {
+        // 1.Arrange
+        final JwtTokenService jwt = service(SECRET, 15, 30);
+
+        // 2.Act / 3.Assert
+        assertThrows(BadCredentialsException.class, () -> jwt.parseToken(tokenWithType("bogus")));
+    }
+
+    @Test
+    void testRejectsTokenWithoutTokenType() {
+        // 1.Arrange
+        final JwtTokenService jwt = service(SECRET, 15, 30);
+
+        // 2.Act / 3.Assert
+        assertThrows(BadCredentialsException.class, () -> jwt.parseToken(tokenWithType(null)));
     }
 }

@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.webapp.config;
 
+import java.time.Clock;
 import java.util.Properties;
 import java.util.concurrent.Executor;
 
+import javax.mail.internet.MimeMessage;
 import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 
@@ -13,12 +15,16 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.core.env.Environment;
 import org.springframework.core.task.SyncTaskExecutor;
+import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -30,6 +36,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.validation.beanvalidation.SpringConstraintValidatorFactory;
 
+import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.policy.CarValidationPolicy;
 import ar.edu.itba.paw.policy.ListingFormValidationPolicy;
 import ar.edu.itba.paw.policy.MoneyFormatPolicy;
@@ -42,6 +49,7 @@ import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppReservationChatProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
+import ar.edu.itba.paw.webapp.config.properties.AppSecurityOtpProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 import ar.edu.itba.paw.webapp.filter.RydenLocaleFilter;
 import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
@@ -80,6 +88,7 @@ public class WebContextSmokeConfig {
     @Bean
     public DataSource dataSource() {
         return new EmbeddedDatabaseBuilder()
+                .generateUniqueName(true)
                 .setType(EmbeddedDatabaseType.HSQL)
                 .addScript("classpath:schema-hsqldb.sql")
                 .addScript("classpath:seed-neighborhoods.sql")
@@ -95,8 +104,15 @@ public class WebContextSmokeConfig {
         final Properties properties = new Properties();
         properties.setProperty("hibernate.hbm2ddl.auto", "none");
         properties.setProperty("hibernate.dialect", "org.hibernate.dialect.HSQLDialect");
+        properties.setProperty(
+                "hibernate.connection.handling_mode", "DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION");
         factoryBean.setJpaProperties(properties);
         return factoryBean;
+    }
+
+    @Bean
+    public static PersistenceExceptionTranslationPostProcessor persistenceExceptionTranslationPostProcessor() {
+        return new PersistenceExceptionTranslationPostProcessor();
     }
 
     @Bean
@@ -107,6 +123,22 @@ public class WebContextSmokeConfig {
     @Bean(name = "mailTaskExecutor")
     public Executor mailTaskExecutor() {
         return new SyncTaskExecutor();
+    }
+
+    /** Builds every message and delivers none: a test never reaches an SMTP server. */
+    @Bean
+    @Primary
+    public JavaMailSender discardingMailSender() {
+        return new JavaMailSenderImpl() {
+            @Override
+            protected void doSend(final MimeMessage[] mimeMessages, final Object[] originalMessages) {
+            }
+        };
+    }
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 
     @Bean
@@ -131,6 +163,17 @@ public class WebContextSmokeConfig {
     @Bean
     public AppSecurityJwtProperties appSecurityJwtProperties(final Environment environment) {
         return AppSecurityJwtProperties.fromEnvironment(environment);
+    }
+
+    @Bean
+    public AppSecurityOtpProperties appSecurityOtpProperties(final Environment environment) {
+        return AppSecurityOtpProperties.fromEnvironment(environment);
+    }
+
+    @Bean
+    public OtpCodeDigest otpCodeDigest(
+            final AppSecurityOtpProperties appSecurityOtpProperties, final Environment environment) {
+        return appSecurityOtpProperties.toOtpCodeDigest(environment);
     }
 
     @Bean

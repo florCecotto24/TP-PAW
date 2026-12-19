@@ -8,7 +8,7 @@ export interface DisplayedUser {
   avatarUrl: string | null;
 }
 
-/** The fields the helper reads, present in `UserDto`, `UserPrivateDto` and `CounterpartyContactDto`. */
+/** The fields the helper reads, present in `UserDto`, `UserPrivateDto` and `UserContactDto`. */
 export interface DisplayableUser {
   forename?: string | null;
   surname?: string | null;

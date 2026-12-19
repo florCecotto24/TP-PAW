@@ -38,6 +38,7 @@ export interface ClientConfigUserLimits {
   registrationPasswordMaxLength: number;
   registrationEmailMaxLength: number;
   profilePhoneMaxLength: number;
+  otpCodeTtlMinutes: number;
 }
 
 export interface ClientConfigChatLimits {
@@ -106,6 +107,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
     registrationPasswordMaxLength: 72,
     registrationEmailMaxLength: 50,
     profilePhoneMaxLength: 20,
+    otpCodeTtlMinutes: 5,
   },
   chat: {
     maxAttachmentMegabytes: 25,
@@ -117,7 +119,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
   },
   listing: {
     pricePerDayMin: 0.01,
-    addressStreetMaxLength: 250,
+    addressStreetMaxLength: 50,
     addressNumberMaxLength: 10,
     pricePerDayIntegerDigits: 8,
     pricePerDayFractionDigits: 2,
@@ -157,6 +159,11 @@ export const useClientConfigStore = create<ClientConfigState>((set, get) => ({
 
 export function getClientConfig(): ClientConfigDto {
   return useClientConfigStore.getState().config ?? CLIENT_CONFIG_FALLBACK;
+}
+
+/** The limits for a render: the screen follows {@code GET /config} when it answers after the first paint. */
+export function useClientConfig(): ClientConfigDto {
+  return useClientConfigStore((s) => s.config) ?? CLIENT_CONFIG_FALLBACK;
 }
 
 export function megabytesToBytes(megabytes: number): number {

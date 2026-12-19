@@ -23,7 +23,9 @@ public final class ReservationStartTransitionScheduler {
         this.reservationService = reservationService;
     }
 
-    @Scheduled(cron = "${app.scheduler.reservation-start.cron:0 0/10 * * * ?}")
+    @Scheduled(
+            cron = "${app.scheduler.reservation-start.cron:0 0/10 * * * ?}",
+            zone = "${app.scheduler.reservation-start.zone:${app.scheduler.default-zone}}")
     public void transitionDueAcceptedReservationsToStarted() {
         try {
             reservationService.transitionAcceptedReservationsToStarted();

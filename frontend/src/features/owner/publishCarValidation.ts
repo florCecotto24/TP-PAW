@@ -1,4 +1,4 @@
-import { getClientConfig, megabytesToBytes } from '../../api/clientConfig';
+import { getClientConfig, megabytesToBytes, type ClientConfigDto } from '../../api/clientConfig';
 
 export function currentCarYearMax(): number {
   return new Date().getFullYear();
@@ -233,9 +233,7 @@ export function publishValidationI18nParams() {
 }
 
 /** UI maxlength / size hints for the publish form (from client config). */
-export function carValidationLimits() {
-  const limits = carLimits();
-  const upload = uploadLimits();
+export function carValidationLimits({ car: limits, upload }: ClientConfigDto) {
   return {
     brandMaxLength: limits.brandMaxLength,
     modelMaxLength: limits.modelMaxLength,

@@ -1,10 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
+import { useClientConfig } from '../../api/clientConfig';
 import { hrefToRelativeApiPath } from '../../api/uri';
 import { useSessionStore } from '../../session/sessionStore';
-import { apiErrorMessage } from './errorMessage';
+import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { findUserUriByEmail, requestVerificationCode } from './accountCodes';
 
@@ -36,9 +37,11 @@ function isTrustedUserUri(userUri: string): boolean {
 // PATCH {"emailVerified": false} on the user: links.self of the registration 201, or GET /users?email=.
 export default function VerifyEmailPage() {
   const { t } = useTranslation();
+  const { otpCodeTtlMinutes } = useClientConfig().user;
   const navigate = useNavigate();
   const login = useSessionStore((s) => s.login);
   const [params] = useSearchParams();
+  const location = useLocation();
 
   const rawUserUri = params.get('userUri');
   const registeredUserPath = useMemo(() => {
@@ -49,7 +52,8 @@ export default function VerifyEmailPage() {
       return null;
     }
   }, [rawUserUri]);
-  const emailFromLink = params.get('email') ?? '';
+  const emailFromReset = (location.state as { email?: string } | null)?.email;
+  const emailFromLink = params.get('email') ?? emailFromReset ?? '';
   const [email, setEmail] = useState(emailFromLink);
 
   const [code, setCode] = useState('');
@@ -73,7 +77,7 @@ export default function VerifyEmailPage() {
       await login(email.trim(), code.trim());
       navigate('/');
     } catch (err) {
-      setError(apiErrorMessage(t, err));
+      setError(isRejectedCode(err) ? t('error.byCode.user.verification.codeInvalid') : apiErrorMessage(t, err));
     } finally {
       setSubmitting(false);
     }
@@ -101,7 +105,7 @@ export default function VerifyEmailPage() {
         return;
       }
       await requestVerificationCode(userUri);
-      setInfo(t('auth.verify.resent'));
+      setInfo(t('auth.verify.resent', { minutes: otpCodeTtlMinutes }));
     } catch (err) {
       setError(apiErrorMessage(t, err));
     } finally {
@@ -117,7 +121,9 @@ export default function VerifyEmailPage() {
             <h1 className="h4 mb-3">{t('auth.verify.title')}</h1>
             <p className="text-muted small mb-4">{t('auth.verify.intro')}</p>
 
-            {emailFromLink && <p>{t('auth.verify.sentTo', { email: emailFromLink })}</p>}
+            {emailFromLink && (
+              <p>{t(emailFromReset ? 'auth.verify.askForCode' : 'auth.verify.sentTo', { email: emailFromLink, minutes: otpCodeTtlMinutes })}</p>
+            )}
 
             {error && (
               <Alert variant="danger" role="alert">

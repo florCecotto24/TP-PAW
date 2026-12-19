@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.springframework.stereotype.Repository;
@@ -19,34 +21,43 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
     private EntityManager em;
 
     @Override
-    @Transactional(readOnly = true)
-    public Optional<OtpAttemptWindow> findByEmailKey(final String emailKey) {
-        return Optional.ofNullable(em.find(OtpAttemptWindow.class, emailKey));
-    }
-
-    @Override
-    public OtpAttemptWindow save(final OtpAttemptWindow window) {
-        return em.merge(window);
-    }
-
-    @Override
     public void deleteByEmailKey(final String emailKey) {
-        final OtpAttemptWindow existing = em.find(OtpAttemptWindow.class, emailKey);
-        if (existing != null) {
-            em.remove(existing);
-        }
+        lockByEmailKey(emailKey).ifPresent(em::remove);
     }
 
     @Override
-    public OtpAttemptWindow upsert(final String emailKey, final int failures, final Instant windowStart) {
-        OtpAttemptWindow window = em.find(OtpAttemptWindow.class, emailKey);
-        if (window == null) {
-            window = new OtpAttemptWindow(emailKey, failures, windowStart);
-            em.persist(window);
-            return window;
+    public OtpAttemptWindow registerFailure(
+            final String emailKey, final Instant now, final Duration lockoutWindow) {
+        final Optional<OtpAttemptWindow> locked = lockByEmailKey(emailKey);
+        if (locked.isEmpty()) {
+            // A copy loaded before the row was deleted is still managed and makes persist throw.
+            Optional.ofNullable(em.find(OtpAttemptWindow.class, emailKey)).ifPresent(em::detach);
+            final OtpAttemptWindow opened = OtpAttemptWindow.openedAt(emailKey, now);
+            em.persist(opened);
+            // Flush now so a concurrent first failure surfaces here as a DataIntegrityViolationException.
+            em.flush();
+            return opened;
         }
-        window.setFailures(failures);
-        window.setWindowStart(windowStart);
-        return window;
+        final OtpAttemptWindow existing = locked.get();
+        em.refresh(existing);
+        existing.registerFailure(now, lockoutWindow);
+        return existing;
+    }
+
+    @Override
+    public int deleteStartedBefore(final Instant cutoff) {
+        return em.createQuery("DELETE FROM OtpAttemptWindow w WHERE w.windowStart < :cutoff")
+                .setParameter("cutoff", cutoff)
+                .executeUpdate();
+    }
+
+    private Optional<OtpAttemptWindow> lockByEmailKey(final String emailKey) {
+        // Not find + refresh: refreshing a row that a concurrent transaction deleted marks this one rollback-only.
+        return em.createQuery("SELECT w FROM OtpAttemptWindow w WHERE w.emailKey = :emailKey", OtpAttemptWindow.class)
+                .setParameter("emailKey", emailKey)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList()
+                .stream()
+                .findFirst();
     }
 }

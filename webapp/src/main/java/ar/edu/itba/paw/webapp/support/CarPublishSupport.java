@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -18,7 +19,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.dto.PublishCarOutcome;
 import ar.edu.itba.paw.dto.PublishCarRequest;
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarPublishingService;
 import ar.edu.itba.paw.services.car.CarService;
@@ -39,8 +43,10 @@ public final class CarPublishSupport {
     private final CarCreateRequestSupport carCreateRequestSupport;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
     private final ObjectMapper objectMapper;
     private final CarPictureService carPictureService;
+    private final CarGalleryUploadPolicy carGalleryUploadPolicy;
 
     public CarPublishSupport(
             final CarService carService,
@@ -48,15 +54,19 @@ public final class CarPublishSupport {
             final CarCreateRequestSupport carCreateRequestSupport,
             final FormValidationSupport formValidationSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits,
             final ObjectMapper objectMapper,
-            final CarPictureService carPictureService) {
+            final CarPictureService carPictureService,
+            final CarGalleryUploadPolicy carGalleryUploadPolicy) {
         this.carService = carService;
         this.carPublishingService = carPublishingService;
         this.carCreateRequestSupport = carCreateRequestSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
         this.objectMapper = objectMapper;
         this.carPictureService = carPictureService;
+        this.carGalleryUploadPolicy = carGalleryUploadPolicy;
     }
 
     public Response publishJson(final long ownerId, final CarCreateForm form, final UriInfo uriInfo)
@@ -108,14 +118,22 @@ public final class CarPublishSupport {
     }
 
     private CarCreateForm readCarCreateForm(final InputStream carPart) throws IOException {
-        final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart);
-        return objectMapper.readValue(carJson, CarCreateForm.class);
+        final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart, uploadLimits.carForm());
+        final CarCreateForm form = objectMapper.readValue(carJson, CarCreateForm.class);
+        if (form == null) {
+            throw new BadRequestException("The car part is null.");
+        }
+        return form;
     }
 
     private List<GalleryMediaUpload> readGalleryUploads(final List<FormDataBodyPart> pictureParts)
             throws IOException {
         if (pictureParts == null || pictureParts.isEmpty()) {
             return List.of();
+        }
+        final int maxItems = carGalleryUploadPolicy.getMaxItems();
+        if (pictureParts.size() > maxItems) {
+            throw new CarValidationException(MessageKeys.CAR_GALLERY_TOO_MANY_ITEMS, maxItems);
         }
         final List<GalleryMediaUpload> uploads = new ArrayList<>();
         for (final FormDataBodyPart part : pictureParts) {
@@ -126,7 +144,7 @@ public final class CarPublishSupport {
             if (stream == null) {
                 continue;
             }
-            final byte[] bytes = binaryPayloadSupport.readBounded(stream);
+            final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimits.galleryMedia(part));
             if (bytes.length == 0) {
                 continue;
             }
@@ -149,7 +167,7 @@ public final class CarPublishSupport {
         if (insuranceStream == null) {
             return OptionalInsurance.empty();
         }
-        final byte[] insuranceBytes = binaryPayloadSupport.readValidatedBody(insuranceStream);
+        final byte[] insuranceBytes = binaryPayloadSupport.readValidatedBody(insuranceStream, uploadLimits.carInsurance());
         final String insuranceName = insurancePart.getContentDisposition() != null
                 ? insurancePart.getContentDisposition().getFileName()
                 : "insurance";

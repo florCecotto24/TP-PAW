@@ -5,13 +5,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import javax.servlet.http.HttpServletResponse;
 
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.web.cors.CorsConfigurationSource;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import org.glassfish.jersey.server.ResourceConfig;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -35,10 +35,14 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.security.UnservedApiRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.PendingCatalogRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthenticationProvider;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetailsService;
@@ -50,7 +54,9 @@ import ar.edu.itba.paw.webapp.util.LocaleMessages;
 /**
  * Stateless Spring Security for the REST API (LINEAMIENTOS-SPA-REST.md §1.8): no sessions, no form login,
  * no remember-me, no CSRF. Authentication is resolved per-request from the {@code Authorization} header by
- * {@link JwtAuthenticationFilter}. Coarse path rules live here (public reads vs. authenticated writes).
+ * {@link JwtAuthenticationFilter}. Every request needs a session except outside {@code /api} (the SPA build), an exact
+ * list of public routes, and what no controller serves ({@link UnservedApiRequestMatcher}), which Jersey answers 404
+ * or 405.
  *
  * Fine-grained owner/admin/participant scoping is delegated to Spring Security's method-security AOP
  * interceptor via {@code @PreAuthorize} on the JAX-RS resource methods (backed by the predicate beans in
@@ -67,6 +73,9 @@ import ar.edu.itba.paw.webapp.util.LocaleMessages;
 @EnableWebSecurity
 @EnableMethodSecurity(proxyTargetClass = true)
 public class WebAuthConfig {
+
+    /** The package {@code web.xml} gives Jersey to scan for resources. */
+    private static final String CONTROLLERS_PACKAGE = "ar.edu.itba.paw.webapp.controller";
 
     /** Thread-safe; reused to serialize the error body so message text is always JSON-escaped. */
     private static final ObjectMapper ERROR_MAPPER = new ObjectMapper();
@@ -121,8 +130,8 @@ public class WebAuthConfig {
             final HttpSecurity http,
             final AuthenticationManager authenticationManager,
             final JwtAuthenticationFilter jwtFilter,
-            final ObjectProvider<CorsConfigurationSource> corsConfigurationSource,
-            final SecurityContextRepository securityContextRepository) throws Exception {
+            final SecurityContextRepository securityContextRepository,
+            final LocaleMessages localeMessages) throws Exception {
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -160,44 +169,26 @@ public class WebAuthConfig {
                                         + "font-src 'self' https://fonts.gstatic.com; "
                                         + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")))
                 .authorizeHttpRequests(auth -> auth
-                        // SPA entrypoint + static fallbacks (served by the default servlet on Jersey 404).
-                        .requestMatchers(ant("/"), ant("/index.html"), ant("/favicon.ico")).permitAll()
-                        // SPA deep-links (same-origin shell; API auth via Bearer).
-                        .requestMatchers(
-                                ant("/search"), ant("/home"), ant("/cars/**"), ant("/login"), ant("/register"),
-                                ant("/verify-email"), ant("/forgot-password"), ant("/publish-car"),
-                                ant("/my-cars/**"), ant("/my-reservations/**"), ant("/profile"),
-                                ant("/my-favorites"), ant("/users/**"), ant("/admin/**"))
-                        .permitAll()
+                        .requestMatchers(new NegatedRequestMatcher(ant("/api/**"))).permitAll()
                         // CORS preflight (harmless when same-origin).
-                        .requestMatchers(ant(HttpMethod.OPTIONS, "/**")).permitAll()
-                        // Sensitive car sub-resources: authenticated at the filter (defense in depth);
-                        // ownership remains enforced by @PreAuthorize on the resource.
-                        .requestMatchers(ant(HttpMethod.GET, "/api/cars/*/insurance")).authenticated()
+                        .requestMatchers(ant(HttpMethod.OPTIONS, "/api/**")).permitAll()
+                        .requestMatchers(ant(HttpMethod.HEAD, "/api"), ant(HttpMethod.HEAD, "/api/")).permitAll()
                         // Pending brands and models (?validated=false) are the admin moderation queue.
                         .requestMatchers(new PendingCatalogRequestMatcher()).hasRole(UserRole.ADMIN.name())
                         // Public reads: catalog + public car/profile data (Jersey under /api/*).
-                        .requestMatchers(
-                                ant(HttpMethod.GET, "/api"),
-                                ant(HttpMethod.GET, "/api/"),
-                                ant(HttpMethod.HEAD, "/api"),
-                                ant(HttpMethod.HEAD, "/api/"),
-                                ant(HttpMethod.GET, "/api/config"),
-                                ant(HttpMethod.GET, "/api/cars"),
-                                ant(HttpMethod.GET, "/api/cars/**"),
-                                ant(HttpMethod.GET, "/api/brands"),
-                                ant(HttpMethod.GET, "/api/brands/**"),
-                                ant(HttpMethod.GET, "/api/models"),
-                                ant(HttpMethod.GET, "/api/models/**"),
-                                ant(HttpMethod.GET, "/api/neighborhoods"),
-                                ant(HttpMethod.GET, "/api/neighborhoods/**"),
-                                ant(HttpMethod.GET, "/api/users/*"),
-                                ant(HttpMethod.GET, "/api/users/*/profile-picture"),
-                                ant(HttpMethod.GET, "/api/reviews"),
-                                ant(HttpMethod.GET, "/api/reviews/*"),
-                                ant(HttpMethod.GET, "/api/reviews/*/image"))
-                        .permitAll()
-                        // Account bootstrap: registration.
+                        .requestMatchers(publicReads(
+                                "/api", "/api/config",
+                                "/api/brands", "/api/brands/*",
+                                "/api/cars", "/api/cars/*",
+                                "/api/cars/*/availabilities", "/api/cars/*/availabilities/*",
+                                "/api/cars/*/bookable-segments",
+                                "/api/cars/*/pictures", "/api/cars/*/pictures/*",
+                                "/api/models", "/api/models/*", "/api/models/*/price-insight",
+                                "/api/neighborhoods", "/api/neighborhoods/*",
+                                "/api/reviews", "/api/reviews/*", "/api/reviews/*/image",
+                                "/api/users/*", "/api/users/*/profile-picture")).permitAll()
+                        // POST /users: registration. Only an admin may send the admin role: @PreAuthorize on
+                        // UserController.createUser.
                         .requestMatchers(ant(HttpMethod.POST, "/api/users")).permitAll()
                         // GET /users: anonymous callers only get the ?email= lookup. Who may read the
                         // admin roster depends on the negotiated representation: UserCollectionSupport.
@@ -206,21 +197,16 @@ public class WebAuthConfig {
                         // ({"password": null}, {"emailVerified": false}); UserPatchSupport answers
                         // 401 to any other anonymous body.
                         .requestMatchers(ant(HttpMethod.PATCH, "/api/users/*")).permitAll()
+                        .requestMatchers(new UnservedApiRequestMatcher(
+                                new ResourceConfig().packages(CONTROLLERS_PACKAGE).getClasses())).permitAll()
                         // Everything else needs authentication; owner/admin/participant scoping is per-resource.
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(restAuthenticationEntryPoint())
-                        .accessDeniedHandler(restAccessDeniedHandler()))
+                        .authenticationEntryPoint(restAuthenticationEntryPoint(localeMessages))
+                        .accessDeniedHandler(restAccessDeniedHandler(localeMessages)))
                 // Runs before anonymous + authorization so a valid token populates the context first.
                 .addFilterBefore(jwtFilter, AnonymousAuthenticationFilter.class)
-                .cors(cors -> {
-                    final CorsConfigurationSource source = corsConfigurationSource.getIfAvailable();
-                    if (source != null) {
-                        cors.configurationSource(source);
-                    } else {
-                        cors.disable();
-                    }
-                });
+                .cors(cors -> cors.disable());
 
         return http.build();
     }
@@ -233,8 +219,16 @@ public class WebAuthConfig {
         return new AntPathRequestMatcher(pattern, method.name());
     }
 
+    /** Jersey also serves a path with a trailing slash, which an ant pattern tells apart. */
+    private static RequestMatcher[] publicReads(final String... paths) {
+        return Stream.of(paths)
+                .flatMap(path -> Stream.of(path, path + "/"))
+                .map(path -> ant(HttpMethod.GET, path))
+                .toArray(RequestMatcher[]::new);
+    }
+
     /** 401 (no authentication) as a vnd.paw.error body — never a redirect to a login page. */
-    private static AuthenticationEntryPoint restAuthenticationEntryPoint() {
+    private static AuthenticationEntryPoint restAuthenticationEntryPoint(final LocaleMessages localeMessages) {
         return (request, response, authException) -> {
             // RFC 7235 §4.1 requires WWW-Authenticate on every 401. This belongs on the 401 only —
             // never on the 403 (the caller IS authenticated there) — Q&A G11 Vitae "Header
@@ -246,16 +240,16 @@ public class WebAuthConfig {
             // never wants (another group's graded correction: "login form nativo del browser producto
             // de un 401 mal manejado").
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "unauthorized",
-                    "Authentication required.");
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.ERROR_UNAUTHORIZED,
+                    localeMessages.msg(MessageKeys.ERROR_UNAUTHORIZED));
         };
     }
 
     /** 403 (authenticated but not allowed). */
-    private static AccessDeniedHandler restAccessDeniedHandler() {
+    private static AccessDeniedHandler restAccessDeniedHandler(final LocaleMessages localeMessages) {
         return (request, response, accessDeniedException) ->
-                writeError(response, HttpServletResponse.SC_FORBIDDEN, "forbidden",
-                        "You do not have permission to perform this action.");
+                writeError(response, HttpServletResponse.SC_FORBIDDEN, MessageKeys.ERROR_FORBIDDEN,
+                        localeMessages.msg(MessageKeys.ERROR_FORBIDDEN));
     }
 
     private static void writeError(final HttpServletResponse response, final int status,

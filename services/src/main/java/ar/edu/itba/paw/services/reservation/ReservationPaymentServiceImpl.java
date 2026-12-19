@@ -1,8 +1,8 @@
 package ar.edu.itba.paw.services.reservation;
 
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +55,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     private final ReservationMailComposer mailComposer;
     private final ExpiredPaymentProofRowCanceller expiredPaymentProofRowCanceller;
     private final ReservationSweepRowProcessor sweepRowProcessor;
+    private final Clock clock;
 
     @Autowired
     public ReservationPaymentServiceImpl(
@@ -66,7 +67,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             final ReservationQueryService queryService,
             final ReservationMailComposer mailComposer,
             final ExpiredPaymentProofRowCanceller expiredPaymentProofRowCanceller,
-            final ReservationSweepRowProcessor sweepRowProcessor) {
+            final ReservationSweepRowProcessor sweepRowProcessor,
+            final Clock clock) {
         this.reservationService = reservationService;
         this.userService = userService;
         this.storedFileService = storedFileService;
@@ -76,6 +78,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         this.mailComposer = mailComposer;
         this.expiredPaymentProofRowCanceller = expiredPaymentProofRowCanceller;
         this.sweepRowProcessor = sweepRowProcessor;
+        this.clock = clock;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -93,7 +96,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
      */
     @Override
     public void cancelExpiredPendingPaymentReservations() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         int cancelled = 0;
         for (final Reservation r : reservationService.findPendingPaymentPastDeadline(now)) {
             final Optional<Reservation> refreshedOpt;
@@ -135,7 +138,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
                 MessageKeys.RESERVATION_PAYMENT_RECEIPT_TOO_LARGE);
         final Reservation r = queryService.getRiderReservationById(riderId, reservationId)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         if (r.getPaymentProofDeadlineAt().isPresent() && now.isAfter(r.getPaymentProofDeadlineAt().get())) {
             throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
@@ -200,6 +203,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             final byte[] data) {
         validateReceiptUpload(originalFilename, contentType, data, MessageKeys.RESERVATION_REFUND_RECEIPT_INVALID,
                 MessageKeys.RESERVATION_REFUND_RECEIPT_TOO_LARGE);
+        // Before the file insert, which share-locks the owner: two uploads upgrading that lock would deadlock.
+        userService.getUserByIdForUpdate(ownerUserId);
         final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (r.getStatus() != Reservation.Status.CANCELLED_BY_OWNER
@@ -298,10 +303,11 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
      * Unblocks {@code ownerUserId} when they are blocked for {@link UserBlockReason#REFUND_OVERDUE} and no
      * refund-proof deadline remains overdue; an {@link UserBlockReason#ADMIN} block is left alone. Runs in
      * the caller's transaction on purpose, without swallowing errors: the count sees the receipt just
-     * attached, and the receipt and the unblock commit (or roll back) together.
+     * attached, and the receipt and the unblock commit (or roll back) together. The caller already
+     * holds the owner row lock, as the refund-overdue sweep does before blocking.
      */
     private void unblockOwnerIfNoMoreRefundOverdue(final long ownerUserId) {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         if (reservationService.countOverdueRefundProofsForOwner(ownerUserId, now) > 0L) {
             return;
         }
@@ -320,19 +326,20 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     // reminder marked-sent-but-not-delivered nor re-send a duplicate on the next run.
     @Override
     public int dispatchDuePaymentProofReminderEmails() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Reservation> candidates = reservationService.findReservationsWithDuePendingPaymentProof(now);
         LOGGER.atInfo().addArgument(candidates.size()).log("Due payment proof reminder run: {} candidate reservation(s)");
         int queued = 0;
         for (final Reservation reservation : candidates) {
-            final Optional<ReservationMailPayload> payload = mailComposer.buildDuePaymentProofReminder(reservation);
-            if (payload.isEmpty()) {
-                LOGGER.atWarn().addArgument(reservation.getId())
-                        .log("Skipping due payment proof reminder: missing data (reservation id={})");
-                continue;
-            }
+            final Optional<ReservationMailPayload> payload;
             final boolean claimed;
             try {
+                payload = mailComposer.buildDuePaymentProofReminder(reservation);
+                if (payload.isEmpty()) {
+                    LOGGER.atWarn().addArgument(reservation.getId())
+                            .log("Skipping due payment proof reminder: missing data (reservation id={})");
+                    continue;
+                }
                 claimed = sweepRowProcessor.claimDuePaymentProofReminder(reservation.getId());
             } catch (final RuntimeException e) {
                 LOGGER.atError().setCause(e).addArgument(reservation.getId())
@@ -358,7 +365,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     // due-payment-proof reminder above.
     @Override
     public int dispatchDueRefundProofReminderEmails() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Reservation> candidates = reservationService.findReservationsWithDuePendingRefundProof(now);
         LOGGER.atInfo().addArgument(candidates.size()).log("Due refund proof reminder run: {} candidate reservation(s)");
         int queued = 0;
@@ -404,7 +411,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     // actually blocked (which would re-block + re-email next run).
     @Override
     public int sweepRefundOverdueAndBlockOwners() {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Reservation> overdue = reservationService.findReservationsWithOverdueRefundProof(now);
         LOGGER.atInfo().addArgument(overdue.size()).log("Refund-overdue sweep: {} reservation(s) with lapsed deadline");
         if (overdue.isEmpty()) {

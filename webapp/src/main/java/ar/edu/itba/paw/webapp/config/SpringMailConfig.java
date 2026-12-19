@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.config;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Properties;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.thymeleaf.TemplateEngine;
@@ -54,8 +56,10 @@ public class SpringMailConfig implements ApplicationContextAware, EnvironmentAwa
         mailSender.setPassword(requiredProperty("mail.server.password"));
 
         final Properties javaMailProperties = new Properties();
-        javaMailProperties.load(
-                this.applicationContext.getResource(requiredProperty("mail.javamail.config.location")).getInputStream());
+        try (InputStream in = this.applicationContext
+                .getResource(requiredProperty("mail.javamail.config.location")).getInputStream()) {
+            javaMailProperties.load(in);
+        }
         mailSender.setJavaMailProperties(javaMailProperties);
 
         return mailSender;
@@ -89,7 +93,7 @@ public class SpringMailConfig implements ApplicationContextAware, EnvironmentAwa
         templateResolver.setSuffix(requiredProperty("mail.templates.suffix.text"));
         templateResolver.setTemplateMode(TemplateMode.TEXT);
         templateResolver.setCharacterEncoding(templateEncoding());
-        templateResolver.setCacheable(false);
+        templateResolver.setCacheable(templatesCacheable());
         return templateResolver;
     }
 
@@ -102,7 +106,7 @@ public class SpringMailConfig implements ApplicationContextAware, EnvironmentAwa
         templateResolver.setSuffix(requiredProperty("mail.templates.suffix.html"));
         templateResolver.setTemplateMode(TemplateMode.HTML);
         templateResolver.setCharacterEncoding(templateEncoding());
-        templateResolver.setCacheable(false);
+        templateResolver.setCacheable(templatesCacheable());
         return templateResolver;
     }
 
@@ -111,8 +115,12 @@ public class SpringMailConfig implements ApplicationContextAware, EnvironmentAwa
         templateResolver.setOrder(3);
         templateResolver.setTemplateMode(
                 TemplateMode.parse(requiredProperty("mail.templates.string.mode")));
-        templateResolver.setCacheable(false);
+        templateResolver.setCacheable(templatesCacheable());
         return templateResolver;
+    }
+
+    private boolean templatesCacheable() {
+        return !this.environment.acceptsProfiles(Profiles.of("local"));
     }
 
     private String templateEncoding() {

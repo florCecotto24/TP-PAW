@@ -18,7 +18,10 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
+import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
@@ -27,6 +30,8 @@ import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.services.support.RecordingJavaMailSender;
+import ar.edu.itba.paw.services.support.RecordingLogProvider;
+import ar.edu.itba.paw.services.support.RejectingJavaMailSender;
 
 @ExtendWith(MockitoExtension.class)
 public class EmailServiceImplTest {
@@ -155,5 +160,61 @@ public class EmailServiceImplTest {
         Assertions.assertIterableEquals(
                 List.of(new SentMail(riderEmail, subjectRider), new SentMail(ownerEmail, subjectOwner)),
                 sent);
+    }
+
+    @Test
+    public void testSendReservationReminderEmailLogsTheReservationAndNotTheAddress() {
+        // 1.Arrange
+        final EmailServiceImpl service = serviceSendingWith(new RecordingJavaMailSender());
+        RecordingLogProvider.clear();
+
+        // 2.Act
+        service.sendReservationReminderEmail(reminderPayload());
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of("INFO Reservation reminder email sent (reservation id=41)"), RecordingLogProvider.entries());
+    }
+
+    @Test
+    public void testSendReservationReminderEmailRejectedBySmtpLogsTheReservationAndNotTheAddress() {
+        // 1.Arrange
+        final EmailServiceImpl service = serviceSendingWith(new RejectingJavaMailSender());
+        RecordingLogProvider.clear();
+
+        // 2.Act
+        service.sendReservationReminderEmail(reminderPayload());
+
+        // 3.Assert
+        final String log = String.join("\n", RecordingLogProvider.entries());
+        Assertions.assertTrue(
+                log.startsWith("ERROR Failed to send reservation reminder email (reservation id=41)"), log);
+        Assertions.assertFalse(log.contains("rider@test.com"), log);
+    }
+
+    private static EmailServiceImpl serviceSendingWith(final JavaMailSender sender) {
+        final StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        final MailPublicUrls urls = new MailPublicUrls(new StandardEnvironment());
+        return new EmailServiceImpl(
+                new MailDispatchSupport(new StandardEnvironment(), sender, messages, urls),
+                urls, messages, new TemplateEngine(), null, null, null);
+    }
+
+    private static ReservationMailPayload reminderPayload() {
+        return ReservationMailPayload.builder()
+                .recipientEmail("rider@test.com")
+                .riderFullName("Rider Name")
+                .reservationId(41L)
+                .carId(10L)
+                .vehicleLabel("brandTest modelTest")
+                .startDate(OffsetDateTime.parse("2026-05-01T10:00:00Z"))
+                .endDate(OffsetDateTime.parse("2026-05-03T18:00:00Z"))
+                .ownerFullName("Owner Name")
+                .ownerEmail("owner@test.com")
+                .reservationTotal("100.00")
+                .riderMailLocale(Locale.ENGLISH)
+                .ownerMailLocale(Locale.ENGLISH)
+                .build();
     }
 }

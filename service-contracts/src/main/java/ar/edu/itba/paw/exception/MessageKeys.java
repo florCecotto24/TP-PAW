@@ -63,16 +63,15 @@ public final class MessageKeys {
 
     // user
     public static final String USER_EMAIL_ALREADY_EXISTS = "user.email.alreadyExists";
+    public static final String USER_EMAIL_NOT_VERIFIED = "user.email.notVerified";
     public static final String USER_ACCOUNT_NOT_FOUND = "user.account.notFound";
     public static final String USER_ACCOUNT_DELETED = "user.account.deleted";
     public static final String USER_DELETE_ACTIVE_RESERVATIONS = "user.delete.activeReservations";
     public static final String USER_PROFILE_PHONE_INVALID = "user.profile.phoneInvalid";
     public static final String USER_PROFILE_BIRTH_DATE_FUTURE = "user.profile.birthDateFuture";
     public static final String USER_VERIFICATION_CODE_INVALID = "user.verification.codeInvalid";
-    public static final String USER_VERIFICATION_CODE_ALREADY_ACTIVE = "user.verification.codeAlreadyActive";
     public static final String USER_OTP_ATTEMPTS_EXCEEDED = "user.otp.attemptsExceeded";
     public static final String USER_PASSWORD_RESET_CODE_INVALID = "user.passwordReset.codeInvalid";
-    public static final String USER_PASSWORD_RESET_CODE_ALREADY_ACTIVE = "user.passwordReset.codeAlreadyActive";
     public static final String USER_PASSWORD_CURRENT_INCORRECT = "user.password.currentIncorrect";
     public static final String USER_REGISTRATION_PASSWORD_MISMATCH = "user.registration.passwordMismatch";
     public static final String USER_REGISTRATION_PASSWORD_TOO_SHORT = "user.registration.passwordTooShort";
@@ -134,6 +133,7 @@ public final class MessageKeys {
     public static final String CAR_GALLERY_MEDIA_INVALID_TYPE = "car.gallery.media.invalidType";
     public static final String CAR_GALLERY_PICTURES_REQUIRED = "car.gallery.pictures.required";
     public static final String CAR_GALLERY_VIDEO_TOO_LARGE = "car.gallery.video.tooLarge";
+    public static final String CAR_GALLERY_TOO_MANY_ITEMS = "car.gallery.tooManyItems";
     public static final String IMAGE_CONTENT_TYPE_NOT_IMAGE = "image.contentType.notImage";
 
     // publish form
@@ -178,8 +178,8 @@ public final class MessageKeys {
     /** Wrong email or password, or a Basic header that cannot be decoded (401 {@code invalid_credentials}). */
     public static final String AUTH_CREDENTIALS_INVALID = "auth.credentials.invalid";
 
-    /** Legacy account whose new password was just emailed (401 {@code legacy_password_mailed}). */
-    public static final String AUTH_LEGACY_PASSWORD_MAILED = "auth.legacyPasswordMailed";
+    /** Account without a stored password: it has to set one with a reset code (401 {@code password_reset_required}). */
+    public static final String AUTH_PASSWORD_RESET_REQUIRED = "auth.passwordResetRequired";
 
     /** Generic forbidden (no raw Spring/Jersey message to clients). */
     public static final String ERROR_FORBIDDEN = "error.forbidden";
@@ -192,4 +192,10 @@ public final class MessageKeys {
 
     /** The request conflicts with the current state (for example, a unique constraint hit by a race). */
     public static final String ERROR_CONFLICT = "error.conflict";
+
+    /** The request body is not valid JSON or its values do not fit the expected types. */
+    public static final String ERROR_MALFORMED_JSON = "error.malformedJson";
+
+    /** The request body, or a part of it, is over the limit of its endpoint. */
+    public static final String ERROR_PAYLOAD_TOO_LARGE = "error.payloadTooLarge";
 }

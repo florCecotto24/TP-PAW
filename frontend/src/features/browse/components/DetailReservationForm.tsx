@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getClientConfig } from '../../../api/clientConfig';
+import { useClientConfig } from '../../../api/clientConfig';
 import { formatCurrency } from '../../../api/format';
 import { DetailReservationPanel, LoadingBlock } from '../../../components/ryden';
 import { newReservation } from '../../../routes/paths';
@@ -63,7 +63,7 @@ export default function DetailReservationForm({
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const maxBillableDays = getClientConfig().maxBillableDays;
+  const maxBillableDays = useClientConfig().maxBillableDays;
   const segmentsQuery = useCarBookableSegments(bookableSegmentsLink);
 
   const fromParam = searchParams.get('from') ?? undefined;

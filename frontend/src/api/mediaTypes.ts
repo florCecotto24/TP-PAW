@@ -13,10 +13,9 @@ export const MediaTypes = {
   // Vista privada del usuario (email, cbu, teléfono, rol, blocked, KYC). El server la devuelve solo a
   // self/admin y tira 403 si se pide sin permiso. Se usa para "mi perfil", el publisher y el admin.
   userPrivate: 'application/vnd.paw.user.private.v1+json',
+  // Name, email and phone of a user, for whoever shares a reservation with them. Same URN as `user`.
+  userContact: 'application/vnd.paw.user.contact.v1+json',
   favorite: 'application/vnd.paw.favorite.v1+json',
-  // Content-Type dedicado para POST /users cuando lo crea un admin (cuenta admin
-  // pre-verificada + contraseña temporal). Discrimina del alta pública (`user`).
-  adminCreateUser: 'application/vnd.paw.admincreateuser.v1+json',
   carSummary: 'application/vnd.paw.car.summary.v1+json',
   car: 'application/vnd.paw.car.v1+json',
   // Owner/admin detail (includes plate). Same URN as `car`; 403 if Accept private without ACL.
@@ -25,7 +24,6 @@ export const MediaTypes = {
   picture: 'application/vnd.paw.picture.v1+json',
   reservationSummary: 'application/vnd.paw.reservation.summary.v1+json',
   reservation: 'application/vnd.paw.reservation.v1+json',
-  counterpartyContact: 'application/vnd.paw.counterpartycontact.v1+json',
   message: 'application/vnd.paw.message.v1+json',
   review: 'application/vnd.paw.review.v1+json',
   brand: 'application/vnd.paw.brand.v1+json',

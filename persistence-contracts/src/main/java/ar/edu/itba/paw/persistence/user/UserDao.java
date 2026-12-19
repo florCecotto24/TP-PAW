@@ -51,6 +51,9 @@ public interface UserDao {
      */
     boolean isBlocked(long id);
 
+    /** The user's current credentials epoch, read like {@link #isBlocked}; empty when the user does not exist. */
+    Optional<Integer> findPasswordVersion(long id);
+
     /** Batch lookup for mail/scheduler jobs: one {@code WHERE id IN} query for every requested id. */
     List<User> getUsersByIds(Collection<Long> ids);
 
@@ -83,15 +86,16 @@ public interface UserDao {
 
     void updateLatestLocale(long userId, String localeTag);
 
-    /** Persists the user's average rating as rider; {@code null} clears the value. */
+    /** Persists the user's average rating as rider; {@code null} clears the value. The caller locked the user. */
     void updateRatingAsRider(long userId, java.math.BigDecimal average);
 
-    /** Persists the user's average rating as owner; {@code null} clears the value. */
+    /** Persists the user's average rating as owner; {@code null} clears the value. The caller locked the user. */
     void updateRatingAsOwner(long userId, java.math.BigDecimal average);
 
     /**
      * Roles assigned to {@code userId}, decoded as the typed enum so callers don't have to
-     * re-parse strings at the auth tier.
+     * re-parse strings at the auth tier. Read like {@link #isBlocked}: a role changed after the user was
+     * loaded is seen.
      */
     List<UserRole> findRolesForUser(long userId);
 

@@ -3,8 +3,8 @@ package ar.edu.itba.paw.models.dto.profile;
 import java.time.LocalDate;
 
 /**
- * Partial user update fields for {@code PATCH /users/{id}} (profile and admin facets).
- * Only non-null properties are applied; password changes use a separate service entry point.
+ * Partial user update fields for {@code PATCH /users/{id}}: the user's own password change, and the profile
+ * and admin facets. Only non-null properties are applied.
  */
 public final class UserPatchCommand {
 
@@ -20,6 +20,9 @@ public final class UserPatchCommand {
     private final Boolean blocked;
     private final Boolean identityValidated;
     private final Boolean licenseValidated;
+    private final String currentPassword;
+    private final String newPassword;
+    private final String newPasswordConfirm;
 
     private UserPatchCommand(final Builder builder) {
         this.forename = builder.forename;
@@ -34,6 +37,9 @@ public final class UserPatchCommand {
         this.blocked = builder.blocked;
         this.identityValidated = builder.identityValidated;
         this.licenseValidated = builder.licenseValidated;
+        this.currentPassword = builder.currentPassword;
+        this.newPassword = builder.newPassword;
+        this.newPasswordConfirm = builder.newPasswordConfirm;
     }
 
     public String getForename() {
@@ -84,6 +90,22 @@ public final class UserPatchCommand {
         return licenseValidated;
     }
 
+    public String getCurrentPassword() {
+        return currentPassword;
+    }
+
+    public String getNewPassword() {
+        return newPassword;
+    }
+
+    public String getNewPasswordConfirm() {
+        return newPasswordConfirm;
+    }
+
+    public boolean hasPasswordChange() {
+        return newPassword != null;
+    }
+
     public boolean hasProfileFields() {
         return forename != null
                 || surname != null
@@ -118,6 +140,9 @@ public final class UserPatchCommand {
         private Boolean blocked;
         private Boolean identityValidated;
         private Boolean licenseValidated;
+        private String currentPassword;
+        private String newPassword;
+        private String newPasswordConfirm;
 
         public Builder forename(final String value) {
             this.forename = value;
@@ -172,6 +197,13 @@ public final class UserPatchCommand {
 
         public Builder licenseValidated(final Boolean value) {
             this.licenseValidated = value;
+            return this;
+        }
+
+        public Builder passwordChange(final String current, final String password, final String passwordConfirm) {
+            this.currentPassword = current;
+            this.newPassword = password;
+            this.newPasswordConfirm = passwordConfirm;
             return this;
         }
 

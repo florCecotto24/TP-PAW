@@ -26,7 +26,6 @@ import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
-import ar.edu.itba.paw.webapp.dto.rest.CounterpartyContactDto;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
 import ar.edu.itba.paw.models.util.media.ChatAttachmentKind;
@@ -34,11 +33,14 @@ import ar.edu.itba.paw.webapp.dto.rest.MessageAttachmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
+import ar.edu.itba.paw.webapp.dto.rest.UserContactDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
+import ar.edu.itba.paw.webapp.form.reservation.ReservationMessagePatchForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
+import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
 
@@ -207,6 +209,18 @@ class OpenApiContractTest {
     }
 
     @Test
+    void testReservationMessagePatchFormFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "MessagePatchDto");
+
+        // 2.Act
+        final Set<String> formProps = beanPropertyNames(ReservationMessagePatchForm.class);
+
+        // 3.Assert
+        assertEquals(specProps, formProps);
+    }
+
+    @Test
     void testPublicUserDtoFieldsMatchOpenApi() throws Exception {
         // 1.Arrange
         final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "UserDto");
@@ -231,10 +245,10 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testDeletedCounterpartyContactJsonFieldsMatchOpenApi() throws Exception {
+    void testDeletedUserContactJsonFieldsMatchOpenApi() throws Exception {
         // 1.Arrange
-        final CounterpartyContactDto dto = sampleDeletedCounterpartyContactDto();
-        final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "CounterpartyContactDto");
+        final UserContactDto dto = sampleDeletedUserContactDto();
+        final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "UserContactDto");
 
         // 2.Act
         final Set<String> wire = OpenApiContractSupport.jsonFieldNames(
@@ -245,15 +259,39 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testCounterpartyContactEmailIsNullable() {
+    void testUserContactEmailIsNullable() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
         final String email = OpenApiContractSupport.schemaPropertyLine(
-                openapiYaml, "CounterpartyContactDto", "email");
+                openapiYaml, "UserContactDto", "email");
 
         // 3.Assert
         assertTrue(email.contains("nullable: true"), email);
+    }
+
+    @Test
+    void testUserGetDocumentsTheContactDenials() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "get");
+
+        // 3.Assert
+        assertEquals(Set.of("200", "401", "403", "404"), statuses);
+    }
+
+    @Test
+    void testUserPatchDocumentsTheQuota() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "patch");
+
+        // 3.Assert
+        assertTrue(statuses.contains("429"), statuses::toString);
     }
 
     @Test
@@ -301,6 +339,30 @@ class OpenApiContractTest {
 
         // 3.Assert
         assertTrue(statuses.contains("204"));
+    }
+
+    @Test
+    void testUserCreateFormFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "UserCreateDto");
+
+        // 2.Act
+        final Set<String> formProps = beanPropertyNames(UserCreateForm.class);
+
+        // 3.Assert
+        assertEquals(specProps, formProps);
+    }
+
+    @Test
+    void testUserCreationDocumentsOnlyTheUserMime() {
+        // 1.Arrange
+        final String block = usersPostBlock();
+
+        // 2.Act
+        final Set<String> types = OpenApiContractSupport.vendorJsonMediaTypes(block);
+
+        // 3.Assert — one body and one representation; the 409 carries the error type.
+        assertEquals(Set.of(VndMediaType.USER_V1_JSON, VndMediaType.ERROR_V1_JSON), types);
     }
 
     @Test
@@ -369,6 +431,14 @@ class OpenApiContractTest {
         assertTrue(lookup, "GET /users must document ?email= with a list of at most one UserDto");
     }
 
+    private static String usersPostBlock() {
+        final java.util.regex.Matcher post = java.util.regex.Pattern.compile(
+                "^  /users:\\R[\\s\\S]*?^    post:\\R([\\s\\S]*?)^    delete:", java.util.regex.Pattern.MULTILINE)
+                .matcher(openapiYaml);
+        assertTrue(post.find(), "POST /users must be documented in openapi.yaml");
+        return post.group(1);
+    }
+
     private static String usersGetBlock() {
         final java.util.regex.Matcher get = java.util.regex.Pattern.compile(
                 "^  /users:\\R    get:\\R([\\s\\S]*?)^    post:", java.util.regex.Pattern.MULTILINE)
@@ -386,7 +456,7 @@ class OpenApiContractTest {
                 VndMediaType.USER_V1_JSON,
                 VndMediaType.FAVORITE_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,
-                VndMediaType.ADMIN_CREATE_USER_V1_JSON,
+                VndMediaType.USER_CONTACT_V1_JSON,
                 VndMediaType.CAR_SUMMARY_V1_JSON,
                 VndMediaType.CAR_V1_JSON,
                 VndMediaType.CAR_PRIVATE_V1_JSON,
@@ -397,7 +467,6 @@ class OpenApiContractTest {
                 VndMediaType.NEIGHBORHOOD_V1_JSON,
                 VndMediaType.RESERVATION_SUMMARY_V1_JSON,
                 VndMediaType.RESERVATION_V1_JSON,
-                VndMediaType.COUNTERPARTY_CONTACT_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,
                 VndMediaType.REVIEW_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
@@ -577,25 +646,21 @@ class OpenApiContractTest {
 
     @Test
     void testRuntimeOptionalPathsDocumented() {
-        // 1.Arrange — T-06: bookable-segments, counterparty, price-insight (runtime paths)
+        // 1.Arrange — T-06: bookable-segments, price-insight (runtime paths)
         // openapiYaml from @BeforeAll
 
         // 2.Act
         final Set<String> bookable = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/cars/{id}/bookable-segments", "get");
-        final Set<String> counterparty = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/reservations/{id}/counterparty", "get");
         final Set<String> priceInsight = OpenApiContractSupport.operationResponseStatusCodes(
                 openapiYaml, "/models/{modelId}/price-insight", "get");
 
         // 3.Assert
         assertTrue(bookable.contains("200"));
         assertTrue(bookable.contains("204"));
-        assertTrue(counterparty.contains("200"));
         assertTrue(priceInsight.contains("200"));
         assertTrue(priceInsight.contains("204"));
         assertTrue(openapiYaml.contains(VndMediaType.BOOKABLE_SEGMENT_V1_JSON));
-        assertTrue(openapiYaml.contains(VndMediaType.COUNTERPARTY_CONTACT_V1_JSON));
         assertTrue(openapiYaml.contains(VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON));
     }
 
@@ -659,6 +724,7 @@ class OpenApiContractTest {
         user.setRegistrationPasswordMaxLength(72);
         user.setRegistrationEmailMaxLength(50);
         user.setProfilePhoneMaxLength(20);
+        user.setOtpCodeTtlMinutes(5);
 
         final ClientConfigDto.ChatLimits chat = new ClientConfigDto.ChatLimits();
         chat.setMaxAttachmentMegabytes(25);
@@ -745,7 +811,6 @@ class OpenApiContractTest {
                 .withRelated("car", "/cars/10")
                 .withRelated("rider", "/users/2")
                 .withRelated("owner", "/users/3")
-                .withRelated("counterparty", "/reservations/1/counterparty")
                 .withRelated("messages", "/reservations/1/messages")
                 .withRelated("reviews", "/reviews?reservationId=1")
                 .withRelated("payment-receipt", "/reservations/1/payment-receipt")
@@ -775,9 +840,9 @@ class OpenApiContractTest {
         return dto;
     }
 
-    /** A deleted counterparty as {@code CounterpartyContactDto.from} leaves it: no email, no phone. */
-    private static CounterpartyContactDto sampleDeletedCounterpartyContactDto() {
-        final CounterpartyContactDto dto = new CounterpartyContactDto();
+    /** A deleted user as {@code UserContactDto.from} leaves it: no email, no phone. */
+    private static UserContactDto sampleDeletedUserContactDto() {
+        final UserContactDto dto = new UserContactDto();
         dto.setForename("Deleted");
         dto.setSurname("user");
         dto.setEmail(null);

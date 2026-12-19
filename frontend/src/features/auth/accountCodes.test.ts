@@ -169,6 +169,18 @@ describe('account code requests', () => {
     ]);
   });
 
+  it('testResetPasswordAndSignInEncodesTheCredentialsAsUtf8', async () => {
+    // 1.Arrange — handled in beforeEach
+
+    // 2.Act
+    await resetPasswordAndSignIn('/users/21', 'ñandú@example.com', '482913', NEW_PASSWORD_PATCH);
+
+    // 3.Assert
+    expect(patchCalls[0].opts.authorization).toBe(
+      `Basic ${Buffer.from('ñandú@example.com:482913', 'utf8').toString('base64')}`,
+    );
+  });
+
   it('testResetPasswordAndSignInSignsInWithTheNewPassword', async () => {
     // 1.Arrange — handled in beforeEach
 

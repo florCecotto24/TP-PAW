@@ -8,6 +8,7 @@ import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
@@ -21,9 +22,10 @@ import org.testcontainers.utility.DockerImageName;
 import ar.edu.itba.paw.webapp.config.RydenDataSourceFactory;
 
 /**
- * Persistence config for {@link CarFlexibleSearchPostgresIT}. Schema from the same baseline + Flyway
- * path production uses ({@link RydenDataSourceFactory}). Container starts lazily only when Docker is
- * available so the explicit IT run can {@code Assumptions.assumeTrue} instead of failing class init.
+ * Persistence config shared by the PostgreSQL integration tests ({@code *PostgresIT}).
+ * Schema from the same baseline + Flyway path production uses ({@link RydenDataSourceFactory}). Container
+ * starts lazily only when Docker is available so the explicit IT run can {@code Assumptions.assumeTrue}
+ * instead of failing class init.
  */
 @Configuration
 @ComponentScan(basePackages = "ar.edu.itba.paw.persistence")
@@ -58,7 +60,7 @@ public class PostgresCarSearchTestConfig {
         factoryBean.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
         final Properties properties = new Properties();
         properties.setProperty("hibernate.hbm2ddl.auto", "none");
-        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
+        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL10Dialect");
         factoryBean.setJpaProperties(properties);
         return factoryBean;
     }
@@ -66,6 +68,11 @@ public class PostgresCarSearchTestConfig {
     @Bean
     public PlatformTransactionManager transactionManager(final EntityManagerFactory emf) {
         return new JpaTransactionManager(emf);
+    }
+
+    @Bean
+    public static PersistenceExceptionTranslationPostProcessor persistenceExceptionTranslationPostProcessor() {
+        return new PersistenceExceptionTranslationPostProcessor();
     }
 
     @Bean

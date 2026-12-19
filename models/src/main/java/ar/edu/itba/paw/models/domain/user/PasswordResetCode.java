@@ -26,7 +26,10 @@ public class PasswordResetCode {
     @Column(name = "user_id", nullable = false)
     private long userId;
 
-    /** SHA-256 hex digest of the mailed OTP (not the plaintext code). */
+    @Column(nullable = false, length = 32)
+    private String salt;
+
+    /** Salted HMAC-SHA256 hex digest of the mailed OTP (not the plaintext code). */
     @Column(nullable = false, length = 64)
     private String code;
 
@@ -39,8 +42,14 @@ public class PasswordResetCode {
     /* package */ PasswordResetCode() {
     }
 
-    public PasswordResetCode(final long userId, final String code, final Instant expiresAt, final Instant createdAt) {
+    public PasswordResetCode(
+            final long userId,
+            final String salt,
+            final String code,
+            final Instant expiresAt,
+            final Instant createdAt) {
         this.userId = userId;
+        this.salt = salt;
         this.code = code;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
@@ -52,6 +61,10 @@ public class PasswordResetCode {
 
     public long getUserId() {
         return userId;
+    }
+
+    public String getSalt() {
+        return salt;
     }
 
     public String getCode() {

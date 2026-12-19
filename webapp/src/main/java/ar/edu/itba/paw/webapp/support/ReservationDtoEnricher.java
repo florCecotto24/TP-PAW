@@ -7,7 +7,6 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -78,21 +77,5 @@ public final class ReservationDtoEnricher {
                 .checkInTime(checkInTime)
                 .checkOutTime(checkOutTime)
                 .build();
-    }
-
-    public Optional<User> resolveCounterparty(final Reservation reservation, final long viewerUserId) {
-        final Car car = reservation.getCar();
-        if (car == null) {
-            return Optional.empty();
-        }
-        final long ownerId = car.getOwnerId();
-        final long riderId = reservation.getRiderId();
-        if (viewerUserId == riderId) {
-            return userService.getUserById(ownerId);
-        }
-        if (viewerUserId == ownerId) {
-            return userService.getUserById(riderId);
-        }
-        return Optional.empty();
     }
 }

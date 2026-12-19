@@ -15,8 +15,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
+import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
+import ar.edu.itba.paw.exception.user.UserNotFoundException;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -60,8 +67,17 @@ public class AdminServiceImplTest {
     @Mock
     private EmailService emailService;
 
-    @Mock
-    private PasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder = new PasswordEncoder() {
+        @Override
+        public String encode(final CharSequence rawPassword) {
+            return "HASH";
+        }
+
+        @Override
+        public boolean matches(final CharSequence rawPassword, final String encodedPassword) {
+            return false;
+        }
+    };
 
     @Mock
     private PasswordResetService passwordResetService;
@@ -101,7 +117,6 @@ public class AdminServiceImplTest {
                 .emailValidated(true)
                 .build();
         Mockito.when(userService.findRolesForUser(10L)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(passwordEncoder.encode(Mockito.anyString())).thenReturn("HASH");
         Mockito.when(userService.createAdminUserWithEncodedPassword(
                         Mockito.eq("newadmin@test.com"),
                         Mockito.eq("New"),
@@ -124,7 +139,6 @@ public class AdminServiceImplTest {
     public void testCreateAdminUserPropagatesValidationException() {
         // 1. Arrange
         Mockito.when(userService.findRolesForUser(10L)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(passwordEncoder.encode(Mockito.anyString())).thenReturn("HASH");
         Mockito.when(userService.createAdminUserWithEncodedPassword(
                         Mockito.eq("x@test.com"),
                         Mockito.eq("X"),
@@ -137,6 +151,17 @@ public class AdminServiceImplTest {
         Assertions.assertThrows(AdminPromoterNotAdminException.class,
                 () -> adminService.createAdminUser(
                         "x@test.com", "X", "Y", 10L, Locale.ENGLISH));
+    }
+
+    @Test
+    public void testCreateAdminUserRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.createAdminUser(
+                        "x@test.com", "X", "Y", 99L, Locale.ENGLISH));
     }
 
     @Test
@@ -299,5 +324,190 @@ public class AdminServiceImplTest {
         // 3. Assert — brand stays validated; model validated by the SUT.
         Assertions.assertTrue(brand.isValidated());
         Assertions.assertTrue(model.isValidated());
+    }
+
+    @Test
+    public void testPromoteUserToAdminRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.promoteUserToAdmin(50L, 99L));
+    }
+
+    @Test
+    public void testDemoteUserFromAdminRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.demoteUserFromAdmin(50L, 99L));
+    }
+
+    @Test
+    public void testBlockUserRejectsBlockingYourself() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotBlockSelfException.class,
+                () -> adminService.blockUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testDeleteUserRejectsDeletingYourself() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotBlockSelfException.class,
+                () -> adminService.deleteUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testDeleteUserRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.deleteUser(50L, 99L));
+    }
+
+    @Test
+    public void testDeleteUserRejectsAnUnknownTarget() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(userService.getUserById(DELETED_USER_ID)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(UserNotFoundException.class,
+                () -> adminService.deleteUser(DELETED_USER_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testAdminPauseCarRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.adminPauseCar(5L, 99L));
+    }
+
+    @Test
+    public void testAdminPauseCarRejectsAnUnknownCar() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> adminService.adminPauseCar(5L, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testAdminPauseCarRejectsACarOfAnAdmin() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        final Car car = Car.builder()
+                .id(5L)
+                .owner(admin(GRANTOR_ID, null))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotPauseAdminCarException.class,
+                () -> adminService.adminPauseCar(5L, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testAdminResumeCarRejectsNonAdminCaller() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminPromoterNotAdminException.class,
+                () -> adminService.adminResumeCar(5L, 99L));
+    }
+
+    @Test
+    public void testValidateCarBrandRejectsAnUnknownBrand() {
+        // 1. Arrange
+        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarBrandNotFoundException.class, () -> adminService.validateCarBrand(3L));
+    }
+
+    @Test
+    public void testValidateCatalogEntryRejectsAnUnknownModel() {
+        // 1. Arrange
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> adminService.validateCatalogEntry(8L));
+    }
+
+    @Test
+    public void testRejectCatalogEntryRejectsAnUnknownModel() {
+        // 1. Arrange
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> adminService.rejectCatalogEntry(8L));
+    }
+
+    @Test
+    public void testListUsersFiltersByTheAdminRoleWhateverItsCase() {
+        // 1. Arrange
+        final Page<User> admins = new Page<>(List.of(admin(GRANTOR_ID, null)), 0, 10, 1);
+        Mockito.when(userService.findUsersPaginated(0, 10, null, UserRole.ADMIN, "ann")).thenReturn(admins);
+
+        // 2. Act
+        final Page<User> result = adminService.listUsers(0, 10, null, " ADMIN ", "ann");
+
+        // 3. Assert
+        Assertions.assertSame(admins, result);
+    }
+
+    @Test
+    public void testListUsersFiltersByTheUserRole() {
+        // 1. Arrange
+        final Page<User> users = new Page<>(List.of(), 0, 10, 0);
+        Mockito.when(userService.findUsersPaginated(0, 10, true, UserRole.USER, null)).thenReturn(users);
+
+        // 2. Act
+        final Page<User> result = adminService.listUsers(0, 10, true, "user", null);
+
+        // 3. Assert
+        Assertions.assertSame(users, result);
+    }
+
+    @Test
+    public void testListUsersWithABlankRoleAsksForEveryRole() {
+        // 1. Arrange
+        final Page<User> everyone = new Page<>(List.of(), 0, 10, 0);
+        Mockito.when(userService.findUsersPaginated(0, 10, null, null, null)).thenReturn(everyone);
+
+        // 2. Act
+        final Page<User> result = adminService.listUsers(0, 10, null, "  ", null);
+
+        // 3. Assert
+        Assertions.assertSame(everyone, result);
+    }
+
+    @Test
+    public void testListUsersRejectsAnUnknownRole() {
+        // 1. Arrange — no stub: the role is refused before the lookup
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> adminService.listUsers(0, 10, null, "superuser", null));
     }
 }

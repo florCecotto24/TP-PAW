@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
@@ -41,6 +40,7 @@ public final class ReservationMessageHttpSupport {
     private final PaginationSupport paginationSupport;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
+    private final UploadLimits uploadLimits;
 
     public ReservationMessageHttpSupport(
             final ReservationMessageService reservationMessageService,
@@ -49,7 +49,8 @@ public final class ReservationMessageHttpSupport {
             final CurrentUserResolver currentUserResolver,
             final PaginationSupport paginationSupport,
             final FormValidationSupport formValidationSupport,
-            final BinaryPayloadSupport binaryPayloadSupport) {
+            final BinaryPayloadSupport binaryPayloadSupport,
+            final UploadLimits uploadLimits) {
         this.reservationMessageService = reservationMessageService;
         this.adminService = adminService;
         this.reservationResourceAccess = reservationResourceAccess;
@@ -57,6 +58,7 @@ public final class ReservationMessageHttpSupport {
         this.paginationSupport = paginationSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
+        this.uploadLimits = uploadLimits;
     }
 
     public Response list(
@@ -133,12 +135,8 @@ public final class ReservationMessageHttpSupport {
     public Response markSeen(
             final long reservationId,
             final long messageId,
-            final MessageDto patch,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        if (patch == null || !patch.isSeen()) {
-            throw new BadRequestException("Only {\"seen\": true} is supported.");
-        }
         return reservationMessageService.markSeenUpTo(viewer.getUserId(), reservationId, messageId)
                 .map(dto -> Response.ok(MessageDto.fromDto(dto, uriInfo)).build())
                 .orElseThrow(NotFoundException::new);
@@ -215,7 +213,7 @@ public final class ReservationMessageHttpSupport {
         if (stream == null) {
             return null;
         }
-        final byte[] bytes = binaryPayloadSupport.readBounded(stream);
+        final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimits.chatAttachment());
         return bytes.length == 0 ? null : bytes;
     }
 }

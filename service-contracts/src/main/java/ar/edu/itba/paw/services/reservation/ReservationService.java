@@ -44,6 +44,12 @@ public interface ReservationService {
      */
     boolean existsRiderReservationForCar(long riderId, long carId);
 
+    /**
+     * Whether any reservation (any status) has one of these users as rider and the other as the car's
+     * owner. It is what lets each of them read the other's contact details.
+     */
+    boolean existsReservationBetween(long userId, long otherUserId);
+
     /** Paginated rider “my reservations” cards from sanitized criteria. */
     Page<ReservationCard> getRiderReservationCards(ReservationSearchCriteria criteria);
 
@@ -458,28 +464,31 @@ public interface ReservationService {
     /** Reservations whose owner review window has lapsed without a review. Used by the auto-skip scheduler. */
     List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime now, OffsetDateTime carReturnedAtCutoff);
 
-    /** Sets {@code return_reminder_email_sent} idempotently. Returns rows updated (0 or 1). */
+    /** Locks the reservation row until the transaction ends and re-reads it. */
+    void lockReservation(long reservationId);
+
+    /** Sets {@code return_reminder_email_sent} iff unset and the reservation is still active. Returns rows updated (0 or 1). */
     int claimReturnReminderEmailSent(long reservationId);
 
-    /** Sets {@code pickup_reminder_email_sent} idempotently. Returns rows updated (0 or 1). */
+    /** Sets {@code pickup_reminder_email_sent} iff unset and the reservation is still accepted. Returns rows updated (0 or 1). */
     int claimPickupReminderEmailSent(long reservationId);
 
-    /** Sets {@code return_checkout_email_sent} idempotently. Returns rows updated (0 or 1). */
+    /** Sets {@code return_checkout_email_sent} iff unset and the reservation is still active and the car was not returned. Returns rows updated (0 or 1). */
     int claimReturnCheckoutEmailSent(long reservationId);
 
-    /** Sets {@code rider_review_invite_email_sent} idempotently. Returns rows updated (0 or 1). */
+    /** Sets {@code rider_review_invite_email_sent} iff unset and the reservation can still be reviewed by the rider. Returns rows updated (0 or 1). */
     int claimRiderReviewInviteEmailSent(long reservationId);
 
     /** Reservations whose payment-proof deadline falls inside the reminder lead window. */
     List<Reservation> findReservationsWithDuePendingPaymentProof(OffsetDateTime now);
 
-    /** Sets {@code pending_paymentproof_email_sent} idempotently. Returns rows updated (0 or 1). */
+    /** Sets {@code pending_paymentproof_email_sent} iff unset and the reservation is still pending without a receipt. Returns rows updated (0 or 1). */
     int claimPendingPaymentProofEmailSent(long reservationId);
 
     /** Reservations whose refund-proof deadline falls inside the reminder lead window. */
     List<Reservation> findReservationsWithDuePendingRefundProof(OffsetDateTime now);
 
-    /** Sets {@code pending_refundproof_email_sent} idempotently. Returns rows updated (0 or 1). */
+    /** Sets {@code pending_refund_email_sent} iff unset and the reservation still owes the refund receipt. Returns rows updated (0 or 1). */
     int claimPendingRefundEmailSent(long reservationId);
 
     /** Reservations whose refund-proof deadline has already lapsed without an uploaded receipt. */

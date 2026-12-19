@@ -86,12 +86,13 @@ export interface CreateAdminUserPayload {
   email: string;
 }
 
-/** POST /users con Content-Type admincreateuser: crea un admin pre-verificado; set-password vía OTP. */
+/** The new admin is born verified and sets their own password with the mailed code. */
 export async function createAdminUser(
   payload: CreateAdminUserPayload,
 ): Promise<ApiResponse<UserDto>> {
-  return sessionClient.post<UserDto>(getCollectionPath('users'), payload, {
-    accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.adminCreateUser,
-  });
+  return sessionClient.post<UserDto>(
+    getCollectionPath('users'),
+    { ...payload, role: 'admin' },
+    { accept: MediaTypes.user, contentType: MediaTypes.user },
+  );
 }

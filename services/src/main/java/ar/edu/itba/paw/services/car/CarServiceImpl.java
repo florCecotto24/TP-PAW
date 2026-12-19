@@ -38,6 +38,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
+import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.Page;
@@ -127,7 +128,7 @@ public class CarServiceImpl implements CarService {
         try {
             return carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
         } catch (final DataIntegrityViolationException ex) {
-            throw new DuplicatePlateException(plate);
+            throw new DuplicatePlateException(plate, ex);
         }
     }
 
@@ -161,7 +162,7 @@ public class CarServiceImpl implements CarService {
             car = carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent publish with the same owner+plate (PG UNIQUE / HSQL unique index).
-            throw new DuplicatePlateException(plate);
+            throw new DuplicatePlateException(plate, ex);
         }
         if (description != null && !description.isBlank()) {
             car.setDescription(description.strip());
@@ -205,7 +206,8 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void lockForGalleryWrite(final long carId) {
+    public void lockForGalleryWrite(final long ownerId, final long carId) {
+        userService.getUserByIdForUpdate(ownerId);
         carDao.getCarByIdForUpdate(carId);
     }
 
@@ -287,11 +289,23 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void applyStatusTransition(
+    public void patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
+        carDao.lockForReservationWrite(carId);
+        if (patch.getStatus() != null) {
+            applyStatusTransition(carId, patch.getStatus(), actingUserId);
+        }
+        if (patch.getDescription() != null) {
+            updateDescription(carId, patch.getDescription());
+        }
+        if (patch.getMinimumRentalDays() != null) {
+            updateMinimumRentalDays(carId, patch.getMinimumRentalDays());
+        }
+    }
+
+    private void applyStatusTransition(
             final long carId,
             final Car.Status target,
             final long actingUserId) {
-        carDao.lockForReservationWrite(carId);
         final Car car = carDao.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         assertStatusPatchAuthorized(car, target, actingUserId);
@@ -322,7 +336,7 @@ public class CarServiceImpl implements CarService {
             final Car car,
             final Car.Status target,
             final long actingUserId) {
-        final boolean actingUserIsAdmin = userService.findRolesForUser(actingUserId).contains(UserRole.ADMIN);
+        final boolean actingUserIsAdmin = isAdmin(actingUserId);
         switch (target) {
             case ACTIVE -> {
                 if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
@@ -472,8 +486,13 @@ public class CarServiceImpl implements CarService {
                     carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(activeCarIds);
             for (final Long carId : activeCarIds) {
                 final List<AvailabilityPeriod> bookable = bookableByCarId.getOrDefault(carId, List.of());
-                if (bookable.isEmpty() && carExhaustionRowProcessor.pauseIfStillActive(carId)) {
-                    paused++;
+                try {
+                    if (bookable.isEmpty() && carExhaustionRowProcessor.pauseIfStillExhausted(carId)) {
+                        paused++;
+                    }
+                } catch (final RuntimeException e) {
+                    LOGGER.atError().setCause(e).addArgument(carId)
+                            .log("Failed to pause exhausted car (car id={})");
                 }
             }
             if (activeCarIds.size() < batchSize) {
@@ -588,6 +607,8 @@ public class CarServiceImpl implements CarService {
             final String originalFilename,
             final String contentType,
             final byte[] data) {
+        // Before the car: the file insert below share-locks the owner, and identity changes lock owner, then cars.
+        final Optional<User> owner = userService.getUserByIdForUpdate(ownerId);
         // Defense-in-depth: insurance upload can promote a LACK_DOC car back to ACTIVE, so a blocked
         // owner could re-introduce a bookable car this way. Reject before touching storage.
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
@@ -609,11 +630,9 @@ public class CarServiceImpl implements CarService {
             storedFileService.deleteById(previousInsuranceId);
         }
         final Car locked = carDao.getCarById(carId).orElse(car);
-        if (locked.getStatus() == Car.Status.LACK_DOC) {
-            final User owner = userService.getUserById(ownerId).orElse(null);
-            if (owner != null && userReadinessService.meetsPublishingPrerequisites(owner)) {
-                carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
-            }
+        if (locked.getStatus() == Car.Status.LACK_DOC
+                && owner.filter(userReadinessService::meetsPublishingPrerequisites).isPresent()) {
+            carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
         }
     }
 
@@ -650,17 +669,19 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void updateMinimumRentalDays(final long carId, final int days) {
+        if (days < 1) {
+            throw new CarValidationException(MessageKeys.CAR_MIN_RENTAL_DAYS_INVALID);
+        }
         carDao.updateMinimumRentalDays(carId, days);
     }
 
-    @Override
-    @Transactional
-    public void updateDescription(final long ownerId, final long carId, final String description) {
-        final Optional<Car> carOpt = carDao.getCarById(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
-            throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
-        }
-        final Car car = carOpt.get();
+    private boolean isAdmin(final long userId) {
+        return userService.findRolesForUser(userId).contains(UserRole.ADMIN);
+    }
+
+    private void updateDescription(final long carId, final String description) {
+        final Car car = carDao.getCarById(carId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
         if (description != null && !description.isBlank()) {
             car.setDescription(description.strip());
         } else {

@@ -6,12 +6,12 @@ import { sessionClient } from '../../session/sessionStore';
 import { MediaTypes } from '../../api/mediaTypes';
 import { paths } from '../../routes/paths';
 import { ApiError } from '../../api/client';
+import { useClientConfig } from '../../api/clientConfig';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import type { UserDto } from '../../api/types';
 import type { RegisterForm } from './types';
 import { apiErrorMessage } from './errorMessage';
 import {
-  registrationPasswordLimits,
   validatePassword,
   validatePasswordConfirm,
 } from './passwordValidation';
@@ -40,7 +40,7 @@ export default function RegisterPage() {
     return () => document.body.classList.remove('auth-page');
   }, []);
 
-  const userLimits = registrationPasswordLimits();
+  const userLimits = useClientConfig().user;
 
   function passwordErrorMessage(code: ReturnType<typeof validatePassword>): string | null {
     if (code === 'tooShort') {

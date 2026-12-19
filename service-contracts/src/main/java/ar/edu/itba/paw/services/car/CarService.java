@@ -12,6 +12,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
+import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
@@ -74,9 +75,10 @@ public interface CarService {
 
     /**
      * Locks the car row until the transaction ends, so gallery uploads for that car run one at a time
-     * (each reads the last {@code displayOrder} and inserts the next one).
+     * (each reads the last {@code displayOrder} and inserts the next one). Locks the owner's row first:
+     * storing a video share-locks it, and whoever locks both takes the user before the car.
      */
-    void lockForGalleryWrite(long carId);
+    void lockForGalleryWrite(long ownerId, long carId);
 
     /** All cars for the owner (with or without an active/paused listing), paginated and filtered. */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
@@ -271,23 +273,28 @@ public interface CarService {
      */
     boolean isModelPendingValidation(long carId);
 
-    /** Updates the minimum rental days for a car via dirty-checking. */
+    /**
+     * Updates the minimum rental days for a car via dirty-checking.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code days} is below one
+     */
     void updateMinimumRentalDays(long carId, int days);
 
-    /** Persists the car's average rating via dirty-checking; {@code null} clears the value. */
+    /** Persists the car's average rating with its row locked; {@code null} clears the value. */
     void updateRatingAvg(long carId, BigDecimal average);
 
-    /** Updates optional free-text description for a car owned by {@code ownerId}. */
-    void updateDescription(long ownerId, long carId, String description);
-
     /**
-     * Applies a car status transition after verifying the acting user may request {@code target}.
+     * Applies a {@code PATCH /cars/{id}} body in one transaction: the status transition, then the description,
+     * then the minimum rental days, so a failing field leaves none of the others behind. Each
+     * status target is checked here against whoever may request it.
      *
-     * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed, or the
+     *         minimum rental days are below one
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when admin-only targets
      *         are requested by a non-admin caller
      */
-    void applyStatusTransition(long carId, Car.Status target, long actingUserId);
+    void patchCar(long carId, CarPatchCommand patch, long actingUserId);
 
     // -----------------------------------------------------------------------------------------------------------
     // Admin-orchestrated operations on car rows.

@@ -1,11 +1,16 @@
 package ar.edu.itba.paw.webapp.config;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 
@@ -29,7 +34,8 @@ import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
         "mail.server.password=smoke-test-not-used",
-        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long"
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
 })
 class WebApplicationContextSmokeTest {
 
@@ -52,6 +58,7 @@ class WebApplicationContextSmokeTest {
                 context.getBean(ReservationWorkflowService.class);
         final String[] messageControllerBeans =
                 context.getBeanNamesForType(ReservationMessageController.class);
+        final String[] corsSourceBeans = context.getBeanNamesForType(CorsConfigurationSource.class);
 
         // 3.Assert
         assertNotNull(context);
@@ -67,5 +74,20 @@ class WebApplicationContextSmokeTest {
         assertNotNull(userService);
         assertNotNull(reservationWorkflowService);
         assertTrue(messageControllerBeans.length >= 1, "sub-resources must wire too");
+        assertEquals(0, corsSourceBeans.length, "no CORS source: the Vite proxy covers development");
+    }
+
+    @Test
+    void testMailSenderCarriesSmtpTimeouts(final ApplicationContext context) {
+        // 1.Arrange — the sender SpringMailConfig builds from javamail.properties
+        final JavaMailSenderImpl mailSender = context.getBean("mailSender", JavaMailSenderImpl.class);
+
+        // 2.Act
+        final Properties properties = mailSender.getJavaMailProperties();
+
+        // 3.Assert
+        assertEquals("5000", properties.getProperty("mail.smtp.connectiontimeout"));
+        assertEquals("10000", properties.getProperty("mail.smtp.timeout"));
+        assertEquals("10000", properties.getProperty("mail.smtp.writetimeout"));
     }
 }

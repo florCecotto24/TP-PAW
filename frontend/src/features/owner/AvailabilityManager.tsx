@@ -9,7 +9,7 @@ import { NeighborhoodPicker } from '../../components/ryden';
 import PriceMarketInsightCard from '../../components/ryden/car/PriceMarketInsightCard';
 import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
 import { idFromUri } from '../../api/uri';
-import { getClientConfig } from '../../api/clientConfig';
+import { useClientConfig } from '../../api/clientConfig';
 import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
 import {
   availabilityIdentity,
@@ -53,8 +53,7 @@ const EMPTY_FORM: AvailabilityCreateDto = {
 export default function AvailabilityManager({ car }: { car: CarDto }) {
   const { t, i18n } = useTranslation();
   const errorMessage = useApiErrorMessage();
-  const listingLimits = getClientConfig().listing;
-  const pickupLeadHours = getClientConfig().pickupLeadHours;
+  const { listing: listingLimits, pickupLeadHours } = useClientConfig();
 
   const [month, setMonth] = useState(currentMonth());
   const [periods, setPeriods] = useState<AvailabilityDto[]>([]);

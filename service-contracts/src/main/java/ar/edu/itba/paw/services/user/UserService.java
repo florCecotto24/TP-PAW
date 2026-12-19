@@ -102,19 +102,23 @@ public interface UserService {
     void updateProfile(long userId, ProfileUpdateRequest request);
 
     /**
-     * Applies non-password fields from a {@code PATCH /users/{id}} body in one transaction.
-     * Profile and admin facets are applied only when the corresponding properties are non-null.
-     * Authorization (self vs admin) is enforced here so callers only supply the acting user id.
+     * Applies a signed-in {@code PATCH /users/{id}} body in one transaction: the user's own password change,
+     * then the profile and admin facets, each only when its properties are non-null. Every facet is
+     * authorized before anything is written: the password only by the user, the profile by the user or an
+     * admin, the admin facet only by an admin. The body may arrive long after the caller signed in, so the
+     * caller's role and {@code actingPasswordVersion} (the one they signed in with) are checked against the
+     * database.
      *
+     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when the user does not exist
+     * @throws ar.edu.itba.paw.exception.user.SessionRevokedException when the acting user's password version
+     *         is no longer {@code actingPasswordVersion}
+     * @throws ar.edu.itba.paw.exception.user.UserForbiddenException when the acting user may not change the
+     *         password or the profile
+     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when a non-admin sends admin fields
      * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
+     * @throws ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException if the current password does not match
      */
-    void patchUser(long userId, UserPatchCommand patch, long actingUserId);
-
-    /**
-     * Authorizes a {@code PATCH /users/{id}} command without mutating. Callers that apply password
-     * before profile/admin fields must invoke this first so a mixed body cannot partially commit.
-     */
-    void assertCanPatchUser(long userId, UserPatchCommand patch, long actingUserId);
+    void patchUser(long userId, UserPatchCommand patch, long actingUserId, int actingPasswordVersion);
 
     /**
      * Stores a new profile picture and removes the previous image row when present.
@@ -134,12 +138,6 @@ public interface UserService {
     void clearProfileDocument(long userId, UserDocumentType documentType);
 
     /**
-     * Changes the password of the authenticated user validating the current one.
-     * @throws ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException if the current password does not match
-     */
-    void changePassword(long userId, String currentPassword, String newPassword, String newPasswordConfirm);
-
-    /**
      * Replaces {@code password_hash} with {@code bcryptEncodedHash} (caller supplies an already-encoded secret, e.g.
      * from {@code PasswordEncoder}). Used after password-reset code validation.
      *
@@ -147,19 +145,13 @@ public interface UserService {
      */
     void replacePasswordHash(long userId, String bcryptEncodedHash);
 
-    /**
-     * Legacy user without {@code password_hash}: generate a random password, persist the hash, and email the plain text once.
-     * If the user already has a password, no-op (idempotent).
-     */
-    void assignRandomPasswordAndEmailForLegacyUser(long userId, String email, Locale locale);
-
     /** Persists the user's preferred UI/mail locale tag (BCP 47, truncated to 32 chars). */
     void updateLatestLocale(long userId, String localeTag);
 
-    /** Persists the user's average rating as rider; {@code null} clears the value. */
+    /** Persists the user's average rating as rider; {@code null} clears the value. The caller locked the user. */
     void updateRatingAsRider(long userId, BigDecimal average);
 
-    /** Persists the user's average rating as owner; {@code null} clears the value. */
+    /** Persists the user's average rating as owner; {@code null} clears the value. The caller locked the user. */
     void updateRatingAsOwner(long userId, BigDecimal average);
 
     /**
@@ -287,7 +279,8 @@ public interface UserService {
      * {@code assignedByUserId} is recorded as the granting admin. Intended for admin-initiated account creation.
      *
      * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when {@code assignedByUserId} does not exist
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code assignedByUserId} is not an administrator
+     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code assignedByUserId} is not an
+     *         administrator, or is a deleted account
      */
     User createAdminUserWithEncodedPassword(String email, String forename, String surname,
                                             String bcryptEncodedHash, long assignedByUserId);

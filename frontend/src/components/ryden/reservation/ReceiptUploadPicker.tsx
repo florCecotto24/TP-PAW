@@ -5,6 +5,7 @@ import {
   CLIENT_CONFIG_FALLBACK,
   getMaxReceiptBytes,
   megabytesToBytes,
+  useClientConfig,
 } from '../../../api/clientConfig';
 
 /** Documented fallback when client config is not loaded yet. */
@@ -71,7 +72,8 @@ export default function ReceiptUploadPicker({
   maxBytes: maxBytesProp,
 }: ReceiptUploadPickerProps) {
   const { t } = useTranslation();
-  const maxBytes = maxBytesProp ?? getMaxReceiptBytes();
+  const maxReceiptBytes = megabytesToBytes(useClientConfig().upload.maxPaymentReceiptMegabytes);
+  const maxBytes = maxBytesProp ?? maxReceiptBytes;
   const autoId = useId();
   const inputId = id ?? `receipt-upload-${autoId}`;
   const inputRef = useRef<HTMLInputElement>(null);
