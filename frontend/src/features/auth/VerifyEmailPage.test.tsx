@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { CLIENT_CONFIG_FALLBACK, useClientConfigStore } from '../../api/clientConfig';
 import i18n from '../../i18n';
 import VerifyEmailPage from './VerifyEmailPage';
 
@@ -12,6 +13,30 @@ describe('VerifyEmailPage', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    useClientConfigStore.setState({ config: null, ready: false });
+  });
+
+  it.each([
+    ['es', 'vence a los 7 min.'],
+    ['en', 'expires after 7 min.'],
+  ])('testTheSuggestionToAskForACodeSaysTheConfiguredMinutesIn_%s', async (language, expected) => {
+    // 1.Arrange
+    useClientConfigStore.setState({
+      config: { ...CLIENT_CONFIG_FALLBACK, user: { ...CLIENT_CONFIG_FALLBACK.user, otpCodeTtlMinutes: 7 } },
+      ready: true,
+    });
+    await i18n.changeLanguage(language);
+
+    // 2.Act
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: { email: 'ada@example.com' } }]}>
+        <VerifyEmailPage />
+      </MemoryRouter>,
+    );
+
+    // 3.Assert
+    expect(screen.getByText(new RegExp(expected.replace('.', '\.')))).toBeTruthy();
+    await i18n.changeLanguage('es');
   });
 
   it('testACodePastTheLimitReadsTheMinutesToWait', async () => {

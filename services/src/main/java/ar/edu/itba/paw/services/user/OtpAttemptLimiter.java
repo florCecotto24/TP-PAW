@@ -161,6 +161,25 @@ public class OtpAttemptLimiter {
         }
     }
 
+    /**
+     * Deletes the windows that expired before {@code now} in every key space. The cutoff is the longest window
+     * there is, so a {@code reset:} window outlives the others; an expired row left a while longer is harmless
+     * because {@link OtpAttemptWindow#registerFailure} overwrites it.
+     */
+    public int purgeExpiredWindows(final Instant now) {
+        if (inMemoryWindows != null) {
+            final Instant cutoff = OtpAttemptWindow.latestExpiredStart(now, longestWindow());
+            final int before = inMemoryWindows.size();
+            inMemoryWindows.values().removeIf(window -> window.getWindowStart().isBefore(cutoff));
+            return before - inMemoryWindows.size();
+        }
+        return otpAttemptWindowDao.deleteStartedBefore(OtpAttemptWindow.latestExpiredStart(now, longestWindow()));
+    }
+
+    private Duration longestWindow() {
+        return lockoutWindow.compareTo(resetRequestWindow) >= 0 ? lockoutWindow : resetRequestWindow;
+    }
+
     /** Joins the caller's transaction: if using the code rolls back, the attempt stays counted. */
     @Transactional
     public void clear(final String emailKey) {

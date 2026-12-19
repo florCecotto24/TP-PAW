@@ -38,6 +38,7 @@ export interface ClientConfigUserLimits {
   registrationPasswordMaxLength: number;
   registrationEmailMaxLength: number;
   profilePhoneMaxLength: number;
+  otpCodeTtlMinutes: number;
 }
 
 export interface ClientConfigChatLimits {
@@ -106,6 +107,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
     registrationPasswordMaxLength: 72,
     registrationEmailMaxLength: 50,
     profilePhoneMaxLength: 20,
+    otpCodeTtlMinutes: 5,
   },
   chat: {
     maxAttachmentMegabytes: 25,

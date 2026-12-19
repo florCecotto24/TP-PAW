@@ -22,6 +22,7 @@ import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
+import ar.edu.itba.paw.policy.VerificationCodePolicy;
 
 /**
  * Identity / auth lifecycle emails. Extracted from {@code EmailServiceImpl}.
@@ -43,17 +44,20 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
     private final MailPublicUrls mailPublicUrls;
     private final MessageSource emailMessageSource;
     private final TemplateEngine htmlTemplateEngine;
+    private final VerificationCodePolicy verificationCodePolicy;
 
     @Autowired
     public UserAccountEmailServiceImpl(
             final MailDispatchSupport mailDispatch,
             final MailPublicUrls mailPublicUrls,
             @Qualifier("emailMessageSource") final MessageSource emailMessageSource,
-            @Qualifier("emailTemplateEngine") final TemplateEngine htmlTemplateEngine) {
+            @Qualifier("emailTemplateEngine") final TemplateEngine htmlTemplateEngine,
+            final VerificationCodePolicy verificationCodePolicy) {
         this.mailDispatch = mailDispatch;
         this.mailPublicUrls = mailPublicUrls;
         this.emailMessageSource = emailMessageSource;
         this.htmlTemplateEngine = htmlTemplateEngine;
+        this.verificationCodePolicy = verificationCodePolicy;
     }
 
     @Override
@@ -69,6 +73,7 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         final Context ctx = new Context(mailLocale);
         mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
         ctx.setVariable("code", code);
+        ctx.setVariable("codeTtlMinutes", verificationCodePolicy.getCodeTtl().toMinutes());
         ctx.setVariable("verifyUrl", mailPublicUrls.absolutePath("/verify-email"));
 
         try {
@@ -158,6 +163,7 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         final Context ctx = new Context(mailLocale);
         mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
         ctx.setVariable("code", code);
+        ctx.setVariable("codeTtlMinutes", verificationCodePolicy.getCodeTtl().toMinutes());
         // SPA route is "/forgot-password"; the email query param lets
         // ForgotResetPage skip straight to the code+password step instead of "/forgot-password/reset",
         // which is not a route the client-side router (or the security allow-list) recognizes.

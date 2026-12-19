@@ -100,7 +100,7 @@ export default function ForgotResetPage() {
         return;
       }
       await requestPasswordResetCode(userUri);
-      setInfo(t('auth.forgot.sent'));
+      setInfo(t('auth.forgot.sent', { minutes: limits.otpCodeTtlMinutes }));
     } catch (err) {
       if (err instanceof ApiError && err.code === 'user.email.notVerified') {
         setNeedsVerification(true);

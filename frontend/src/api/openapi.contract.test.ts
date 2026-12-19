@@ -430,6 +430,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'registrationPasswordMaxLength',
       'registrationEmailMaxLength',
       'profilePhoneMaxLength',
+      'otpCodeTtlMinutes',
     ];
     const chatKeys = ['maxAttachmentMegabytes', 'messageMaxLength', 'historyPageSize'];
     const reviewKeys = ['commentMaxLength'];

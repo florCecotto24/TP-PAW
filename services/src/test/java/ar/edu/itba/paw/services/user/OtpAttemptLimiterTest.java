@@ -216,5 +216,10 @@ class OtpAttemptLimiterTest {
             }
             return window;
         }
+
+        @Override
+        public int deleteStartedBefore(final Instant cutoff) {
+            return 0;
+        }
     }
 }

@@ -57,6 +57,13 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
     }
 
     @Override
+    public int deleteExpired(final Instant now) {
+        return em.createQuery("DELETE FROM PasswordResetCode p WHERE p.expiresAt < :now")
+                .setParameter("now", now)
+                .executeUpdate();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<PasswordResetCode> findActiveCode(final long userId, final Instant now) {
         return em.createQuery(

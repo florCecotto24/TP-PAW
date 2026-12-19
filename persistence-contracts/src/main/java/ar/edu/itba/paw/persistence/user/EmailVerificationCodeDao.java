@@ -25,4 +25,7 @@ public interface EmailVerificationCodeDao {
 
     /** There is an active code for the user. */
     boolean hasActiveCode(long userId, Instant now);
+
+    /** Deletes every row that expired before {@code now}, in one statement. */
+    int deleteExpired(Instant now);
 }

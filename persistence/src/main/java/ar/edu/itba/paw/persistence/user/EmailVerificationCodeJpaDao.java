@@ -57,6 +57,13 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
     }
 
     @Override
+    public int deleteExpired(final Instant now) {
+        return em.createQuery("DELETE FROM EmailVerificationCode e WHERE e.expiresAt < :now")
+                .setParameter("now", now)
+                .executeUpdate();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<EmailVerificationCode> findActiveCodes(final long userId, final Instant now) {
         return em.createQuery(

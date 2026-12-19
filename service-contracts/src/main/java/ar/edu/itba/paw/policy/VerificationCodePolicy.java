@@ -11,6 +11,9 @@ import java.util.regex.Pattern;
  */
 public final class VerificationCodePolicy {
 
+    /** The generator draws an {@code int} below 10^length, which overflows past 9 digits. */
+    private static final int MAX_CODE_LENGTH = 9;
+
     private final int codeLength;
     private final Pattern codePattern;
     private final Duration codeTtl;
@@ -19,6 +22,10 @@ public final class VerificationCodePolicy {
         if (codeLength < 1) {
             throw new IllegalArgumentException(
                     "app.validation.verification-code-length must be >= 1, got " + codeLength);
+        }
+        if (codeLength > MAX_CODE_LENGTH) {
+            throw new IllegalArgumentException(
+                    "app.validation.verification-code-length must be <= " + MAX_CODE_LENGTH + ", got " + codeLength);
         }
         if (ttlMinutes < 1) {
             throw new IllegalArgumentException(

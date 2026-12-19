@@ -24,4 +24,7 @@ public interface PasswordResetCodeDao {
     Optional<PasswordResetCode> findActiveCode(long userId, Instant now);
 
     boolean hasActiveCode(long userId, Instant now);
+
+    /** Deletes every row that expired before {@code now}, in one statement. */
+    int deleteExpired(Instant now);
 }

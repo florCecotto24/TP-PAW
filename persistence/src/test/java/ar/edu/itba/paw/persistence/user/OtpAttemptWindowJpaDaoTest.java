@@ -152,6 +152,26 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
         });
     }
 
+    @Test
+    void testDeleteStartedBeforeRemovesTheWindowsOpenedBeforeTheCutoffOnly() {
+        // 1.Arrange
+        insertWindow(KEY, 3, NOW.minus(61, ChronoUnit.MINUTES));
+        insertWindow(OTHER_KEY, 4, NOW.minus(10, ChronoUnit.MINUTES));
+        insertWindow("reset:" + KEY, 5, NOW.minus(30, ChronoUnit.MINUTES));
+
+        // 2.Act
+        final int deleted = dao.deleteStartedBefore(OtpAttemptWindow.latestExpiredStart(NOW, Duration.ofHours(1)));
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(1, deleted);
+        Assertions.assertEquals(
+                List.of("other@test.com", "reset:otp@test.com"),
+                jdbcTemplate.queryForList(
+                        "SELECT email_key FROM otp_attempt_windows ORDER BY email_key", String.class));
+    }
+
+
     private void insertWindow(final String key, final int failures, final Instant windowStart) {
         jdbcTemplate.update(
                 "INSERT INTO otp_attempt_windows (email_key, failures, window_start) VALUES (?, ?, ?)",

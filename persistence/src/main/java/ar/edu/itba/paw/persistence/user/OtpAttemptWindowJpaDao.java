@@ -45,4 +45,11 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
         existing.registerFailure(now, lockoutWindow);
         return existing;
     }
+
+    @Override
+    public int deleteStartedBefore(final Instant cutoff) {
+        return em.createQuery("DELETE FROM OtpAttemptWindow w WHERE w.windowStart < :cutoff")
+                .setParameter("cutoff", cutoff)
+                .executeUpdate();
+    }
 }

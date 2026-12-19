@@ -71,4 +71,11 @@ public class InMemoryPasswordResetCodeDao implements PasswordResetCodeDao {
         final PasswordResetCode row = rowsByUserId.get(userId);
         return row != null && row.getExpiresAt().isAfter(now);
     }
+
+    @Override
+    public int deleteExpired(final Instant now) {
+        final int before = rowsByUserId.size();
+        rowsByUserId.values().removeIf(row -> row.getExpiresAt().isBefore(now));
+        return before - rowsByUserId.size();
+    }
 }

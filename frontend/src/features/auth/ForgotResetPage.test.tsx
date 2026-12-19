@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { CLIENT_CONFIG_FALLBACK, useClientConfigStore } from '../../api/clientConfig';
 import i18n from '../../i18n';
 import ForgotResetPage from './ForgotResetPage';
 
@@ -17,6 +18,31 @@ describe('ForgotResetPage', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    useClientConfigStore.setState({ config: null, ready: false });
+  });
+
+  it('testTheConfirmationOfTheSentCodeSaysTheConfiguredMinutes', async () => {
+    // 1.Arrange
+    useClientConfigStore.setState({
+      config: { ...CLIENT_CONFIG_FALLBACK, user: { ...CLIENT_CONFIG_FALLBACK.user, otpCodeTtlMinutes: 7 } },
+      ready: true,
+    });
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      init.method === 'PATCH'
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+
+    // 3.Assert
+    expect(await screen.findByText(/Vale 7 min\./)).toBeTruthy();
   });
 
   it('testTheEmailFromTheLoginIsAlreadyFilledInToAskForTheCode', () => {

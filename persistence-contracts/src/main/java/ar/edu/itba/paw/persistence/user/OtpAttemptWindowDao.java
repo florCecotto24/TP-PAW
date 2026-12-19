@@ -13,4 +13,10 @@ public interface OtpAttemptWindowDao {
 
     /** The first one has no row to lock: a concurrent one throws, and the caller retries in a new transaction. */
     OtpAttemptWindow registerFailure(String emailKey, Instant now, Duration lockoutWindow);
+
+    /**
+     * Deletes, in one statement, every window opened before {@code cutoff}
+     * (see {@link OtpAttemptWindow#latestExpiredStart}).
+     */
+    int deleteStartedBefore(Instant cutoff);
 }

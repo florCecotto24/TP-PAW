@@ -122,6 +122,33 @@ class EmailVerificationCodeJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(0L, count);
     }
 
+    @Test
+    void testDeleteExpiredRemovesTheExpiredRowsAndKeepsTheActiveOnes() {
+        // 1.Arrange
+        final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "other-evc@test.com", "Other", "User");
+        final long otherUserId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "other-evc@test.com");
+        insertCode(DIGEST, now.minus(1, ChronoUnit.SECONDS), now.minus(5, ChronoUnit.MINUTES));
+        jdbcTemplate.update(
+                "INSERT INTO email_verification_codes (user_id, salt, code, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
+                otherUserId, SALT, DIGEST, java.sql.Timestamp.from(now.plus(1, ChronoUnit.MINUTES)),
+                java.sql.Timestamp.from(now));
+
+        // 2.Act
+        final int deleted = dao.deleteExpired(now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(1, deleted);
+        Assertions.assertEquals(0L, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM email_verification_codes WHERE user_id = ?", Long.class, userId));
+        Assertions.assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM email_verification_codes WHERE user_id = ?", Long.class, otherUserId));
+    }
+
     private void insertCode(final String code, final Instant expiresAt, final Instant createdAt) {
         jdbcTemplate.update(
                 "INSERT INTO email_verification_codes (user_id, salt, code, expires_at, created_at) "

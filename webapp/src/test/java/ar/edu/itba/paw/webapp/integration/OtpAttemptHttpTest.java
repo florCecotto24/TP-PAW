@@ -38,6 +38,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
 import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
 import ar.edu.itba.paw.services.user.OtpAttemptLimiter;
+import ar.edu.itba.paw.services.user.OtpPurgeService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
@@ -89,6 +90,8 @@ class OtpAttemptHttpTest {
     private OtpCodeDigest otpCodeDigest;
     @Autowired
     private OtpAttemptLimiter otpAttemptLimiter;
+    @Autowired
+    private OtpPurgeService otpPurgeService;
     @Autowired
     private EntityManagerFactory entityManagerFactory;
     @Autowired
@@ -467,6 +470,29 @@ class OtpAttemptHttpTest {
 
         // 3.Assert
         assertEquals(1, attempts(EMAIL));
+    }
+
+    @Test
+    void testThePurgeDeletesWhatExpiredWithNoTransactionOpen() {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        insertCode("email_verification_codes");
+        insertWindow(EMAIL, 3);
+        insertWindow(RESET_REQUEST_KEY, 5);
+        final Timestamp anHourAgo = Timestamp.from(Instant.now().minus(Duration.ofMinutes(61)));
+        jdbcTemplate.update("UPDATE password_reset_codes SET created_at = ?, expires_at = ?", anHourAgo, anHourAgo);
+        jdbcTemplate.update("UPDATE email_verification_codes SET created_at = ?, expires_at = ?", anHourAgo, anHourAgo);
+        jdbcTemplate.update("UPDATE otp_attempt_windows SET window_start = ? WHERE email_key = ?", anHourAgo, EMAIL);
+
+        // 2.Act
+        otpPurgeService.purgeExpired();
+
+        // 3.Assert
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "email_verification_codes"));
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+        assertEquals(5, attempts(RESET_REQUEST_KEY));
     }
 
     private MockHttpServletResponse signIn(final String secret) throws Exception {

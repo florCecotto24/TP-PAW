@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,6 +20,7 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.support.ResourcePropertySource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 class SpringMailConfigTest {
 
@@ -85,5 +87,32 @@ class SpringMailConfigTest {
 
         // 3.Assert
         assertNotNull(sender);
+    }
+
+    private static String render(final String template, final String key, final Locale locale) throws IOException {
+        final SpringMailConfig config = configFor();
+        final Context ctx = new Context(locale);
+        ctx.setVariable("code", "482913");
+        ctx.setVariable("codeTtlMinutes", 7L);
+        ctx.setVariable("verifyUrl", "https://ryden.test/verify-email");
+        ctx.setVariable("resetUrl", "https://ryden.test/forgot-password");
+        final String html = config.emailTemplateEngine().process(template, ctx);
+        assertTrue(html.contains(config.emailMessageSource().getMessage(key, new Object[] {7L}, locale)));
+        return html;
+    }
+
+    @Test
+    void testCodeEmailsSayTheConfiguredLifetimeInBothLanguages() throws IOException {
+        // 1.Arrange / 2.Act
+        final String verificationEn = render("html/email-verification-code", "mail.emailVerification.intro", Locale.ENGLISH);
+        final String verificationEs = render("html/email-verification-code", "mail.emailVerification.intro", new Locale("es"));
+        final String resetEn = render("html/password-reset-code", "mail.passwordReset.intro", Locale.ENGLISH);
+        final String resetEs = render("html/password-reset-code", "mail.passwordReset.intro", new Locale("es"));
+
+        // 3.Assert
+        assertTrue(verificationEn.contains("valid for 7 minutes"));
+        assertTrue(verificationEs.contains("válido por 7 minutos"));
+        assertTrue(resetEn.contains("valid for 7 minutes"));
+        assertTrue(resetEs.contains("válido por 7 minutos"));
     }
 }

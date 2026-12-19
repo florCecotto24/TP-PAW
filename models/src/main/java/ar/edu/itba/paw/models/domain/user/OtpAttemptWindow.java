@@ -45,6 +45,11 @@ public class OtpAttemptWindow {
         return expiresAt(lockoutWindow).isBefore(now);
     }
 
+    /** A window opened before this instant has expired at {@code now}: the bulk form of {@link #isExpired}. */
+    public static Instant latestExpiredStart(final Instant now, final Duration lockoutWindow) {
+        return now.minus(lockoutWindow);
+    }
+
     public Instant expiresAt(final Duration lockoutWindow) {
         return windowStart.plus(lockoutWindow);
     }

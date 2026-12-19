@@ -2308,6 +2308,7 @@ components:
             registrationPasswordMaxLength: { type: integer }
             registrationEmailMaxLength: { type: integer }
             profilePhoneMaxLength: { type: integer }
+            otpCodeTtlMinutes: { type: integer, description: "Minutes a verification or password-reset code stays valid (app.validation.otp-code-ttl-minutes)." }
           required:
             - displayNamePartMaxLength
             - profileAboutMaxLength
@@ -2315,6 +2316,7 @@ components:
             - registrationPasswordMaxLength
             - registrationEmailMaxLength
             - profilePhoneMaxLength
+            - otpCodeTtlMinutes
         chat:
           type: object
           description: Reservation chat limits (mirrors app.reservation.chat.* and upload policy).

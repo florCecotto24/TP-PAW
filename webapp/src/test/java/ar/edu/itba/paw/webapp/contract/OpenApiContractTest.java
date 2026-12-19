@@ -711,6 +711,7 @@ class OpenApiContractTest {
         user.setRegistrationPasswordMaxLength(72);
         user.setRegistrationEmailMaxLength(50);
         user.setProfilePhoneMaxLength(20);
+        user.setOtpCodeTtlMinutes(5);
 
         final ClientConfigDto.ChatLimits chat = new ClientConfigDto.ChatLimits();
         chat.setMaxAttachmentMegabytes(25);

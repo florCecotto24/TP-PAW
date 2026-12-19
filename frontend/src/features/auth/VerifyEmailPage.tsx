@@ -6,6 +6,7 @@ import { hrefToRelativeApiPath } from '../../api/uri';
 import { useSessionStore } from '../../session/sessionStore';
 import { apiErrorMessage } from './errorMessage';
 import { paths } from '../../routes/paths';
+import { registrationPasswordLimits } from './passwordValidation';
 import { findUserUriByEmail, requestVerificationCode } from './accountCodes';
 
 /** Accepts only a same-origin user URN (`/users/{id}`) from the query string before PATCHing it. */
@@ -120,7 +121,7 @@ export default function VerifyEmailPage() {
             <p className="text-muted small mb-4">{t('auth.verify.intro')}</p>
 
             {emailFromLink && (
-              <p>{t(emailFromReset ? 'auth.verify.askForCode' : 'auth.verify.sentTo', { email: emailFromLink })}</p>
+              <p>{t(emailFromReset ? 'auth.verify.askForCode' : 'auth.verify.sentTo', { email: emailFromLink, minutes: registrationPasswordLimits().otpCodeTtlMinutes })}</p>
             )}
 
             {error && (

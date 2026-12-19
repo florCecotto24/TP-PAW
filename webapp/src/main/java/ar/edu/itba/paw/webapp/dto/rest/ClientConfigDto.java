@@ -347,6 +347,7 @@ public final class ClientConfigDto {
         private int registrationPasswordMaxLength;
         private int registrationEmailMaxLength;
         private int profilePhoneMaxLength;
+        private int otpCodeTtlMinutes;
 
         public UserLimits() {
         }
@@ -359,6 +360,7 @@ public final class ClientConfigDto {
             limits.registrationPasswordMaxLength = validation.registrationPasswordMaxLength();
             limits.registrationEmailMaxLength = validation.registrationEmailMaxLength();
             limits.profilePhoneMaxLength = validation.profilePhoneMaxLength();
+            limits.otpCodeTtlMinutes = validation.otpCodeTtlMinutes();
             return limits;
         }
 
@@ -408,6 +410,14 @@ public final class ClientConfigDto {
 
         public void setProfilePhoneMaxLength(final int profilePhoneMaxLength) {
             this.profilePhoneMaxLength = profilePhoneMaxLength;
+        }
+
+        public int getOtpCodeTtlMinutes() {
+            return otpCodeTtlMinutes;
+        }
+
+        public void setOtpCodeTtlMinutes(final int otpCodeTtlMinutes) {
+            this.otpCodeTtlMinutes = otpCodeTtlMinutes;
         }
     }
 
