@@ -99,6 +99,9 @@
     "conflict": "Hay un conflicto con el estado actual.",
     "validation": "Revisá los datos ingresados.",
     "internal": "Error interno del servidor.",
+    "tooManyAttempts": "Demasiados intentos. Probá de nuevo en unos minutos.",
+    "tooManyAttemptsRetryIn_one": "Demasiados intentos. Probá de nuevo en {{count}} minuto.",
+    "tooManyAttemptsRetryIn_other": "Demasiados intentos. Probá de nuevo en {{count}} minutos.",
     "byCode": {
       "bad_request": "No se pudo enviar el formulario. Revisá las fotos (tamaño/formato) e intentá de nuevo.",
       "user.email.alreadyExists": "Ese email ya está registrado.",

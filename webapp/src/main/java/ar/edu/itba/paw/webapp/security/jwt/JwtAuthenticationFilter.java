@@ -144,6 +144,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                     MessageKeys.AUTH_LEGACY_PASSWORD_MAILED);
             return false;
         } catch (final OtpRateLimitedAuthenticationException ex) {
+            response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()));
             writeError(response, 429, "otp_rate_limited",
                     MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED);
             return false;

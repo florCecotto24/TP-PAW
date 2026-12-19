@@ -557,6 +557,14 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(statuses).toEqual(expect.arrayContaining(['204', '409']));
   });
 
+  it('testTooManyRequestsCarriesRetryAfter', () => {
+    // 1.Arrange
+    const response = yaml.match(/^    TooManyRequests:\r?\n([\s\S]*?)(?=^    \S)/m)?.[1] ?? '';
+
+    // 2.Act / 3.Assert
+    expect(response).toContain('Retry-After: { $ref: "#/components/headers/Retry-After" }');
+  });
+
   it('testApiDiscoveryCollectionPathRequiresIndexHref', () => {
     // 1.Arrange
     useApiDiscoveryStore.setState({

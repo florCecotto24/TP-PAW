@@ -80,6 +80,7 @@ public class UserAccountDeletionServiceImpl implements UserAccountDeletionServic
         // The attempt windows are keyed by the email, a personal datum.
         otpAttemptLimiter.clear(originalEmail);
         otpAttemptLimiter.clear(OtpAttemptLimiter.issuanceKey(originalEmail));
+        otpAttemptLimiter.clear(OtpAttemptLimiter.resetRequestKey(originalEmail));
         LOGGER.atInfo().addArgument(userId).log("Deleted and anonymized the account of user id={}");
     }
 }

@@ -113,6 +113,7 @@ class UserAccountDeletionServiceImplTest {
         for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
             otpAttemptLimiter.registerAttempt(EMAIL);
             otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL));
+            otpAttemptLimiter.registerResetRequest(EMAIL);
         }
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> otpAttemptLimiter.registerAttempt(EMAIL));
 
@@ -122,6 +123,7 @@ class UserAccountDeletionServiceImplTest {
         // 3.Assert — the windows were keyed by a personal datum: none is left.
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(EMAIL));
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL)));
+        Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerResetRequest(EMAIL));
     }
 
     private static User liveUser() {

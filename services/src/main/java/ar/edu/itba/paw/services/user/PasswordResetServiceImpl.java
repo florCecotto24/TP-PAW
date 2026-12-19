@@ -79,7 +79,12 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             LOGGER.atDebug().log("Password reset requested for unknown address (no-op).");
             return false;
         }
-        return issueResetCode(userOpt.get(), locale);
+        final Instant now = Instant.now();
+        if (hasActiveCode(userOpt.get(), now)) {
+            return false;
+        }
+        issueResetCode(userOpt.get(), locale, now);
+        return true;
     }
 
     @Override
@@ -90,16 +95,24 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         if (user.isDeleted()) {
             throw new UserDeletedException();
         }
-        issueResetCode(user, locale);
+        final Instant now = Instant.now();
+        if (hasActiveCode(user, now)) {
+            return;
+        }
+        otpAttemptLimiter.registerResetRequest(user.getEmail());
+        issueResetCode(user, locale, now);
     }
 
-    private boolean issueResetCode(final User user, final Locale locale) {
-        final Instant now = Instant.now();
-        if (passwordResetCodeDao.hasActiveCode(user.getId(), now)) {
+    private boolean hasActiveCode(final User user, final Instant now) {
+        final boolean active = passwordResetCodeDao.hasActiveCode(user.getId(), now);
+        if (active) {
             LOGGER.atDebug().addArgument(user.getId())
                     .log("Active password reset code already present for user id={}; skipping re-issue (no-op).");
-            return false;
         }
+        return active;
+    }
+
+    private void issueResetCode(final User user, final Locale locale, final Instant now) {
         passwordResetCodeDao.deleteForUser(user.getId());
         final String code = generateNumericCode();
         final String salt = otpCodeDigest.newSalt();
@@ -118,7 +131,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                 .code(code)
                 .build());
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset code issued for user id={}");
-        return true;
     }
 
     private String generateNumericCode() {

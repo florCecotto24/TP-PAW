@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 // Lookup por `code` (con `message` como respaldo) y cae al genérico si no hay entrada.
 export function apiErrorMessage(t: TFunction, err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.status === 429) return tooManyAttemptsMessage(t, err.retryAfterSeconds);
     const key = err.code ?? err.body?.message;
     if (key) {
       const translated = t(`error.byCode.${key}`, { defaultValue: '' });
@@ -13,4 +14,9 @@ export function apiErrorMessage(t: TFunction, err: unknown): string {
     }
   }
   return t('error.generic') as string;
+}
+
+function tooManyAttemptsMessage(t: TFunction, retryAfterSeconds: number | undefined): string {
+  if (!retryAfterSeconds) return t('error.tooManyAttempts');
+  return t('error.tooManyAttemptsRetryIn', { count: Math.ceil(retryAfterSeconds / 60) });
 }

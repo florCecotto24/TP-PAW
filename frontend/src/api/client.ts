@@ -105,14 +105,22 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
   readonly body?: ErrorDto;
+  /** Seconds to wait before trying again, from the `Retry-After` of a 429. */
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, body?: ErrorDto) {
+  constructor(status: number, body?: ErrorDto, headers?: Headers) {
     super(body?.message ?? `API error ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = body?.code;
     this.body = body;
+    this.retryAfterSeconds = parseRetryAfter(headers?.get('Retry-After'));
   }
+}
+
+/** Our API sends whole seconds; the HTTP-date form is ignored. */
+function parseRetryAfter(value: string | null | undefined): number | undefined {
+  return value && /^\d+$/.test(value.trim()) ? Number(value) : undefined;
 }
 
 /**
@@ -410,7 +418,7 @@ export class HypermediaClient {
     }
 
     if (!res.ok) {
-      throw new ApiError(res.status, (data as ErrorDto) ?? undefined);
+      throw new ApiError(res.status, (data as ErrorDto) ?? undefined, res.headers);
     }
 
     return {
@@ -549,7 +557,7 @@ export class HypermediaClient {
       res = (await this.retryUnauthorized(access, send)) ?? res;
     }
     if (res.status < 200 || res.status >= 300) {
-      throw new ApiError(res.status, (res.data as ErrorDto) ?? undefined);
+      throw new ApiError(res.status, (res.data as ErrorDto) ?? undefined, res.headers);
     }
     this.conditionalGetCache.clear();
     return {

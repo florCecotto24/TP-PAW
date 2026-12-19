@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import i18n from '../../i18n';
 import { ApiError } from '../../api/client';
 import { apiErrorMessage } from './errorMessage';
 
@@ -45,4 +46,36 @@ describe('apiErrorMessage', () => {
     // 2.Act / 3.Assert
     expect(apiErrorMessage(t, err)).toBe('Ocurrió un error. Intentá de nuevo.');
   });
+
+  it.each([
+    ['es', '840', 'Demasiados intentos. Probá de nuevo en 14 minutos.'],
+    ['es', '841', 'Demasiados intentos. Probá de nuevo en 15 minutos.'],
+    ['es', '1', 'Demasiados intentos. Probá de nuevo en 1 minuto.'],
+    ['en', '61', 'Too many attempts. Try again in 2 minutes.'],
+    ['en', '60', 'Too many attempts. Try again in 1 minute.'],
+  ])('testA429SaysTheMinutesOfRetryAfter (%s, %s)', (locale, retryAfter, expected) => {
+    // 1.Arrange
+    const err = new ApiError(
+      429,
+      { status: 429, code: 'otp_rate_limited', message: 'Too many attempts.' },
+      new Headers({ 'Retry-After': retryAfter }),
+    );
+
+    // 2.Act / 3.Assert
+    expect(apiErrorMessage(i18n.getFixedT(locale), err)).toBe(expected);
+  });
+
+  it.each([undefined, 'Fri, 18 Dec 2026 12:00:00 GMT', '0'])(
+    'testA429WithoutUsableSecondsSaysAFewMinutes (%s)',
+    (retryAfter) => {
+      // 1.Arrange
+      const headers = new Headers(retryAfter ? { 'Retry-After': retryAfter } : {});
+      const err = new ApiError(429, { status: 429, code: 'user.otp.attemptsExceeded' }, headers);
+
+      // 2.Act / 3.Assert
+      expect(apiErrorMessage(i18n.getFixedT('es'), err)).toBe(
+        'Demasiados intentos. Probá de nuevo en unos minutos.',
+      );
+    },
+  );
 });

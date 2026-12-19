@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
+import { ApiError } from '../../api/client';
 import { useSessionStore } from '../../session/sessionStore';
+import { apiErrorMessage } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { PasswordField } from '../../components/ryden';
 
@@ -40,9 +42,10 @@ export default function LoginPage() {
     try {
       await login(email, password);
       navigate(redirectTo, { replace: true });
-    } catch {
+    } catch (err) {
       // El store deja status==='error'; mostramos un mensaje genérico de auth.
-      setError(t('auth.login.failed'));
+      const rateLimited = err instanceof ApiError && err.status === 429;
+      setError(rateLimited ? apiErrorMessage(t, err) : t('auth.login.failed'));
     }
   }
 

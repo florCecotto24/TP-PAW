@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.dao.DataAccessException;
@@ -99,6 +100,60 @@ class OtpAttemptLimiterTest {
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(DataIntegrityViolationException.class, () -> limiter.registerAttempt(EMAIL));
+    }
+
+    @Test
+    void testRegisterAttemptSaysHowLongTheWindowStillLasts() {
+        // 1.Arrange — the window opened 10 of its 15 minutes ago
+        final StoredWindowDao dao = new StoredWindowDao(List.of());
+        final OtpAttemptLimiter limiter = persistentLimiter(dao);
+        dao.window = OtpAttemptWindow.openedAt(EMAIL, Instant.now().minus(Duration.ofMinutes(10)));
+        for (int i = 1; i < 8; i++) {
+            limiter.registerAttempt(EMAIL);
+        }
+
+        // 2.Act
+        final OtpAttemptsExceededException ex = Assertions.assertThrows(
+                OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
+
+        // 3.Assert
+        Assertions.assertTrue(ex.getRetryAfterSeconds() > 240 && ex.getRetryAfterSeconds() <= 300,
+                () -> "retry after " + ex.getRetryAfterSeconds());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PT0S, 1", "PT-3S, 1", "PT0.001S, 1", "PT2S, 2", "PT2.000000001S, 3"})
+    void testTheWaitIsWholeSecondsRoundedUpAndNeverZero(final Duration untilWindowEnds, final long expected) {
+        // 1.Arrange / 2.Act
+        final OtpAttemptsExceededException ex = new OtpAttemptsExceededException(untilWindowEnds);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, ex.getRetryAfterSeconds());
+    }
+
+    @Test
+    void testRegisterResetRequestRejectsTheSixthOfTheHour() {
+        // 1.Arrange
+        final StoredWindowDao dao = new StoredWindowDao(List.of());
+        final OtpAttemptLimiter limiter = persistentLimiter(dao);
+        dao.window = OtpAttemptWindow.openedAt("reset:" + EMAIL, Instant.now().minus(Duration.ofMinutes(50)));
+        for (int i = 1; i < 5; i++) {
+            limiter.registerResetRequest(EMAIL);
+        }
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerResetRequest(EMAIL));
+    }
+
+    @Test
+    void testRegisterResetRequestCountsApartFromTheAttempts() {
+        // 1.Arrange
+        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(1, Duration.ofMinutes(15));
+        limiter.registerAttempt(EMAIL);
+        limiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL));
+
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> limiter.registerResetRequest(EMAIL));
     }
 
     private static List<List<DataAccessException>> concurrentChanges() {

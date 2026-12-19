@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 
+import org.springframework.http.HttpHeaders;
+
 import ar.edu.itba.paw.exception.RydenException;
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
@@ -27,6 +29,9 @@ public final class RydenExceptionResponseSupport {
                 .entity(body);
         if (status == Response.Status.UNAUTHORIZED) {
             builder.header(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
+        }
+        if (exception instanceof OtpAttemptsExceededException exceeded) {
+            builder.header(HttpHeaders.RETRY_AFTER, exceeded.getRetryAfterSeconds());
         }
         return builder.build();
     }

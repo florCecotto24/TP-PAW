@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
 import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
 
 /** Separate bean so each try of {@link OtpAttemptLimiter} gets its own transaction from the Spring proxy. */
@@ -20,9 +21,9 @@ public class OtpFailureRecorder {
         this.otpAttemptWindowDao = otpAttemptWindowDao;
     }
 
-    /** @return the attempts the window holds, this one included */
+    /** @return the window, with this attempt counted */
     @Transactional
-    public int record(final String emailKey, final Instant now, final Duration lockoutWindow) {
-        return otpAttemptWindowDao.registerFailure(emailKey, now, lockoutWindow).getFailures();
+    public OtpAttemptWindow record(final String emailKey, final Instant now, final Duration lockoutWindow) {
+        return otpAttemptWindowDao.registerFailure(emailKey, now, lockoutWindow);
     }
 }

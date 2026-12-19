@@ -270,6 +270,18 @@ class OpenApiContractTest {
     }
 
     @Test
+    void testUserPatchDocumentsTheQuota() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users/{id}", "patch");
+
+        // 3.Assert
+        assertTrue(statuses.contains("429"), statuses::toString);
+    }
+
+    @Test
     void testUserDeleteDocumentsDeletionConflict() {
         // 1.Arrange — openapiYaml from @BeforeAll
 

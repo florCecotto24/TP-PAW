@@ -1,0 +1,55 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import i18n from '../../i18n';
+import ForgotResetPage from './ForgotResetPage';
+
+vi.mock('../../api/apiDiscovery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/apiDiscovery')>()),
+  getCollectionPath: (name: string) => `/${name}`,
+}));
+
+describe('ForgotResetPage', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function askForACode(retryAfter: Record<string, string>) {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      init.method === 'PATCH'
+        ? new Response(JSON.stringify({ status: 429, code: 'user.otp.attemptsExceeded' }), {
+            status: 429,
+            headers: retryAfter,
+          })
+        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+    return (await screen.findByRole('alert')).textContent;
+  }
+
+  it('testARequestPastTheQuotaReadsTheMinutesToWait', async () => {
+    // 1.Arrange / 2.Act
+    const message = await askForACode({ 'Retry-After': '2400' });
+
+    // 3.Assert
+    expect(message).toBe('Demasiados intentos. Probá de nuevo en 40 minutos.');
+  });
+
+  it('testARequestPastTheQuotaWithoutTheHeaderReadsAFewMinutes', async () => {
+    // 1.Arrange / 2.Act
+    const message = await askForACode({});
+
+    // 3.Assert
+    expect(message).toBe('Demasiados intentos. Probá de nuevo en unos minutos.');
+  });
+});

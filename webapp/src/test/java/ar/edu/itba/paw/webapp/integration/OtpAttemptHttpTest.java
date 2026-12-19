@@ -54,6 +54,7 @@ class OtpAttemptHttpTest {
 
     private static final String EMAIL = "user@example.com";
     private static final String ISSUANCE_KEY = "issue:" + EMAIL;
+    private static final String RESET_REQUEST_KEY = "reset:" + EMAIL;
     private static final String PASSWORD = "secret-pass-12";
     private static final String NEW_PASSWORD = "brand-new-pass-34";
     private static final String CODE = "123456";
@@ -167,6 +168,64 @@ class OtpAttemptHttpTest {
     }
 
     @Test
+    void testALockedOutSignInSaysWhenToRetry() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(EMAIL, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(WRONG_CODE);
+
+        // 3.Assert
+        assertEquals(429, response.getStatus());
+        assertRetryAfterWithin(response, Duration.ofMinutes(15));
+    }
+
+    @Test
+    void testARequestedResetCodeIsCountedAgainstItsOwnQuota() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+        assertEquals(1, attempts(RESET_REQUEST_KEY));
+    }
+
+    @Test
+    void testAResetRequestOverTheQuotaIssuesNothingAndSaysWhenToRetry() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(RESET_REQUEST_KEY, 5);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+
+        // 3.Assert
+        assertEquals(429, response.getStatus());
+        assertRetryAfterWithin(response, Duration.ofMinutes(60));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+    }
+
+    @Test
+    void testAResetRequestWithAnActiveCodeIsANoOpThoughTheQuotaRanOut() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        insertWindow(RESET_REQUEST_KEY, 5);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(5, attempts(RESET_REQUEST_KEY));
+    }
+
+    @Test
     void testTheRightResetCodeChangesThePasswordAndClearsTheWindow() throws Exception {
         // 1.Arrange
         insertAccount(true);
@@ -219,6 +278,7 @@ class OtpAttemptHttpTest {
         insertAccount(true);
         insertWindow(EMAIL, 3);
         insertWindow(ISSUANCE_KEY, 3);
+        insertWindow(RESET_REQUEST_KEY, 3);
 
         // 2.Act
         final MockHttpServletResponse response =
@@ -260,6 +320,11 @@ class OtpAttemptHttpTest {
     private MockHttpServletResponse patchUser(final String body, final String authorization) throws Exception {
         return api.patch("/users/" + userId(), VndMediaType.USER_V1_JSON, body,
                 VndMediaType.USER_PRIVATE_V1_JSON + ", " + VndMediaType.USER_V1_JSON, authorization);
+    }
+
+    private static void assertRetryAfterWithin(final MockHttpServletResponse response, final Duration window) {
+        final long seconds = Long.parseLong(response.getHeader("Retry-After"));
+        assertTrue(seconds > window.toSeconds() - 60 && seconds <= window.toSeconds(), () -> "Retry-After: " + seconds);
     }
 
     private long userId() {

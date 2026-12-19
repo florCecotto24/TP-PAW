@@ -161,6 +161,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 - **Login**: `Authorization: Basic` on a probe request → response headers `X-Access-Token` / `X-Refresh-Token`; `Link` rel `authenticated-user` carries the user URN (no `/me`).
 - **API calls**: `Authorization: Bearer <access>`; refresh with the refresh token when access expires (SPA retries once on 401, one shared refresh for concurrent 401s, never ahead of the request). An invalid or expired Bearer is a 401 even on public endpoints; if the refresh is rejected too, the SPA drops the session and repeats the request without `Authorization`.
+- **Rate limits**: per account, never per IP nor in memory: windows in `otp_attempt_windows` (`OtpAttemptLimiter`, limits in `application.properties`) count the codes tried with Basic, the verification codes issued and the password-reset codes issued (`PATCH /users/{id}` with `{"password": null}`). Codes tried and reset requests past the limit answer 429 with `Retry-After` in seconds; a verification-code request past it is a silent 204.
 - **SPA storage**: Zustand session store + localStorage (`frontend/src/session/`).
 
 **Do not** add or replace auth configuration outside `WebAuthConfig`. Do not reintroduce cookie session login for the API.

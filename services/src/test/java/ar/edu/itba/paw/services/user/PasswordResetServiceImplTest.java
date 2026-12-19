@@ -333,6 +333,66 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
+    void testRequestPasswordResetPastTheQuotaSaysWhenToRetry() {
+        // 1.Arrange
+        useUpTheResetRequests();
+
+        // 2.Act
+        final OtpAttemptsExceededException ex = Assertions.assertThrows(
+                OtpAttemptsExceededException.class, () -> service.requestPasswordReset(USER_ID, Locale.ENGLISH));
+
+        // 3.Assert
+        Assertions.assertTrue(ex.getRetryAfterSeconds() > 840 && ex.getRetryAfterSeconds() <= 900,
+                () -> "retry after " + ex.getRetryAfterSeconds());
+    }
+
+    @Test
+    void testRequestPasswordResetPastTheQuotaMailsNothing() {
+        // 1.Arrange
+        useUpTheResetRequests();
+
+        // 2.Act
+        Assertions.assertThrows(
+                OtpAttemptsExceededException.class, () -> service.requestPasswordReset(USER_ID, Locale.ENGLISH));
+
+        // 3.Assert
+        Assertions.assertEquals(MAX_ATTEMPTS, emailService.mailedResetCodes().size());
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isEmpty());
+    }
+
+    @Test
+    void testRequestPasswordResetWithAnActiveCodeDoesNotCountAgainstTheQuota() {
+        // 1.Arrange
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
+        for (int i = 0; i <= MAX_ATTEMPTS; i++) {
+            service.requestPasswordReset(USER_ID, Locale.ENGLISH);
+        }
+        service.discardCodesOf(USER_ID);
+
+        // 2.Act
+        service.requestPasswordReset(USER_ID, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertEquals(2, emailService.mailedResetCodes().size());
+    }
+
+    @Test
+    void testInitiatePasswordResetIssuesACodeThoughTheQuotaRanOut() {
+        // 1.Arrange
+        useUpTheResetRequests();
+        Mockito.when(userService.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.identities(USER_ID, EMAIL, "Ada", "Lovelace")));
+
+        // 2.Act
+        final boolean issued = service.initiatePasswordReset(EMAIL, Locale.ENGLISH);
+
+        // 3.Assert
+        Assertions.assertTrue(issued);
+    }
+
+    @Test
     void testRequestPasswordResetThrowsWhenUserMissing() {
         // 1.Arrange
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
@@ -506,6 +566,16 @@ class PasswordResetServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MAX_ATTEMPTS, checked.get());
+    }
+
+    private void useUpTheResetRequests() {
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            service.requestPasswordReset(USER_ID, Locale.ENGLISH);
+            service.discardCodesOf(USER_ID);
+        }
     }
 
     private void sendWrongCode(final AtomicInteger sent) {

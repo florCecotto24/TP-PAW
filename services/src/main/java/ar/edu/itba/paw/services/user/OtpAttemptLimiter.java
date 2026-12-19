@@ -20,7 +20,7 @@ import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
 
 /**
  * Attempt window for numeric OTPs (email verify / password reset): every attempt counts until a right code
- * clears the window.
+ * clears the window. Password-reset requests have a quota of their own.
  * Persisted in {@code otp_attempt_windows} so restart / multi-node share the same quota.
  * Unit tests may use {@link #forTests} (in-memory only).
  */
@@ -31,10 +31,14 @@ public class OtpAttemptLimiter {
 
     private static final int DEFAULT_MAX_FAILED_ATTEMPTS = 8;
     private static final int DEFAULT_LOCKOUT_MINUTES = 15;
+    private static final int DEFAULT_MAX_RESET_REQUESTS = 5;
+    private static final int DEFAULT_RESET_REQUEST_WINDOW_MINUTES = 60;
     private static final int MAX_RECORD_TRIES = 3;
 
     private final int maxFailedAttempts;
     private final Duration lockoutWindow;
+    private final int maxResetRequests;
+    private final Duration resetRequestWindow;
     private final OtpAttemptWindowDao otpAttemptWindowDao;
     private final OtpFailureRecorder otpFailureRecorder;
     /** Non-null only for {@link #forTests} — keeps unit tests free of a persistence layer. */
@@ -52,22 +56,34 @@ public class OtpAttemptLimiter {
                         1,
                         environment.getProperty(
                                 "app.validation.otp-lockout-minutes", Integer.class, DEFAULT_LOCKOUT_MINUTES))),
+                environment.getProperty(
+                        "app.validation.reset-request-max", Integer.class, DEFAULT_MAX_RESET_REQUESTS),
+                Duration.ofMinutes(Math.max(
+                        1,
+                        environment.getProperty(
+                                "app.validation.reset-request-window-minutes",
+                                Integer.class,
+                                DEFAULT_RESET_REQUEST_WINDOW_MINUTES))),
                 otpAttemptWindowDao,
                 otpFailureRecorder,
                 null);
     }
 
     /**
-     * Test-only factory (same package). Keeps a single public constructor for Spring DI
-     * (Effective Java: prefer static factories over constructor overloading).
+     * Test-only factory (same package); the limit and the window apply to attempts and reset requests alike.
+     * Keeps a single public constructor for Spring DI (Effective Java: prefer static factories over constructor overloading).
      */
     static OtpAttemptLimiter forTests(final int maxFailedAttempts, final Duration lockoutWindow) {
-        return new OtpAttemptLimiter(maxFailedAttempts, lockoutWindow, null, null, new ConcurrentHashMap<>());
+        return new OtpAttemptLimiter(
+                maxFailedAttempts, lockoutWindow, maxFailedAttempts, lockoutWindow, null, null,
+                new ConcurrentHashMap<>());
     }
 
     private OtpAttemptLimiter(
             final int maxFailedAttempts,
             final Duration lockoutWindow,
+            final int maxResetRequests,
+            final Duration resetRequestWindow,
             final OtpAttemptWindowDao otpAttemptWindowDao,
             final OtpFailureRecorder otpFailureRecorder,
             final ConcurrentMap<String, OtpAttemptWindow> inMemoryWindows) {
@@ -75,6 +91,8 @@ public class OtpAttemptLimiter {
         this.lockoutWindow = lockoutWindow == null || lockoutWindow.isNegative() || lockoutWindow.isZero()
                 ? Duration.ofMinutes(DEFAULT_LOCKOUT_MINUTES)
                 : lockoutWindow;
+        this.maxResetRequests = Math.max(1, maxResetRequests);
+        this.resetRequestWindow = resetRequestWindow;
         this.otpAttemptWindowDao = otpAttemptWindowDao;
         this.otpFailureRecorder = otpFailureRecorder;
         this.inMemoryWindows = inMemoryWindows;
@@ -89,24 +107,40 @@ public class OtpAttemptLimiter {
      * @throws OtpAttemptsExceededException when the window already had the maximum number of attempts
      */
     public void registerAttempt(final String emailKey) {
-        if (countAttempt(normalize(emailKey), Instant.now()) > maxFailedAttempts) {
-            throw new OtpAttemptsExceededException();
+        register(normalize(emailKey), maxFailedAttempts, lockoutWindow);
+    }
+
+    /**
+     * Counts one password-reset request of the account, in its own window, and rejects it past the quota.
+     * Call it with the user row locked, as {@link #registerAttempt} inside a transaction.
+     *
+     * @throws OtpAttemptsExceededException when the window already had the maximum number of requests
+     */
+    public void registerResetRequest(final String email) {
+        register(resetRequestKey(email), maxResetRequests, resetRequestWindow);
+    }
+
+    private void register(final String key, final int maximum, final Duration window) {
+        final Instant now = Instant.now();
+        final OtpAttemptWindow counted = countAttempt(key, now, window);
+        if (counted.getFailures() > maximum) {
+            throw new OtpAttemptsExceededException(Duration.between(now, counted.expiresAt(window)));
         }
     }
 
-    private int countAttempt(final String key, final Instant now) {
+    private OtpAttemptWindow countAttempt(final String key, final Instant now, final Duration window) {
         if (inMemoryWindows != null) {
             return inMemoryWindows.compute(key, (ignored, existing) -> {
                 if (existing == null) {
                     return OtpAttemptWindow.openedAt(key, now);
                 }
-                existing.registerFailure(now, lockoutWindow);
+                existing.registerFailure(now, window);
                 return existing;
-            }).getFailures();
+            });
         }
         for (int tries = 1; ; tries++) {
             try {
-                return otpFailureRecorder.record(key, now, lockoutWindow);
+                return otpFailureRecorder.record(key, now, window);
             } catch (final DataIntegrityViolationException | DataRetrievalFailureException e) {
                 if (tries == MAX_RECORD_TRIES) {
                     throw e;
@@ -135,5 +169,10 @@ public class OtpAttemptLimiter {
     /** Key space for email-verification OTP <em>issuance</em> (separate from failed-verify lockout). */
     public static String issuanceKey(final String email) {
         return "issue:" + normalize(email);
+    }
+
+    /** Key space for password-reset requests. */
+    public static String resetRequestKey(final String email) {
+        return "reset:" + normalize(email);
     }
 }

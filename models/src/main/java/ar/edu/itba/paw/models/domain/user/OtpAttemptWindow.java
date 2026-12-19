@@ -40,7 +40,11 @@ public class OtpAttemptWindow {
     }
 
     public boolean isExpired(final Instant now, final Duration lockoutWindow) {
-        return windowStart.plus(lockoutWindow).isBefore(now);
+        return expiresAt(lockoutWindow).isBefore(now);
+    }
+
+    public Instant expiresAt(final Duration lockoutWindow) {
+        return windowStart.plus(lockoutWindow);
     }
 
     public void registerFailure(final Instant now, final Duration lockoutWindow) {
