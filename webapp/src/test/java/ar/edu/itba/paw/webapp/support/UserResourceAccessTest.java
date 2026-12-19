@@ -75,7 +75,6 @@ class UserResourceAccessTest {
         // 1.Arrange / 2.Act / 3.Assert
         assertFalse(access.isSelf(10L, null));
         assertFalse(access.isSelfOrAdmin(10L, null));
-        assertThrows(AccessDeniedException.class, () -> access.requireSelf(10L, null));
     }
 
     @Test

@@ -2,6 +2,8 @@ package ar.edu.itba.paw.webapp.controller.reservation;
 
 import java.io.IOException;
 
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
@@ -94,7 +96,7 @@ public class ReservationMessageController {
     public Response markMessageSeen(
             @P("id") @PathParam("id") final long reservationId,
             @PathParam("messageId") final long messageId,
-            final MessageDto patch) {
+            @NotNull @Valid final MessageDto patch) {
         return reservationMessageHttpSupport.markSeen(
                 reservationId, messageId, patch, currentUserResolver.requirePrincipal(), uriInfo);
     }

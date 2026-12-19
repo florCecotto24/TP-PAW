@@ -31,7 +31,7 @@ import { formatDate, formatMonthYear, wallTodayYmd } from '../../i18n/dateFormat
 // MyProfilePage — perfil propio editable. Markup espejo del profile.jsp original
 // (Bootstrap + clases del tema: profile-card, profile-fields-grid, etc.).
 //   GET /users/{myId} → datos. PATCH para editar / cambiar password.
-//   PUT/DELETE profile-picture y documents (multipart) vía sub-recursos.
+//   PUT/DELETE profile-picture y documents (el binario directo) vía sub-recursos.
 // =============================================================================
 
 const DOC_TYPES: DocumentType[] = ['license', 'identity'];

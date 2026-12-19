@@ -36,6 +36,10 @@ public final class ValidationGroups {
     public interface OnCreateListing {
     }
 
+    /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}, before the absent fields are filled in. */
+    public interface OnPatchAvailability {
+    }
+
     /** Email verification submit ({@code /verify-email} POST). */
     public interface OnVerifyEmail {
     }

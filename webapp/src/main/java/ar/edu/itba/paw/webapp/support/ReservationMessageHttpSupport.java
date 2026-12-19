@@ -139,7 +139,7 @@ public final class ReservationMessageHttpSupport {
             final MessageDto patch,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        if (patch == null || !patch.isSeen()) {
+        if (!patch.isSeen()) {
             throw new BadRequestException("Only {\"seen\": true} is supported.");
         }
         return reservationMessageService.markSeenUpTo(viewer.getUserId(), reservationId, messageId)

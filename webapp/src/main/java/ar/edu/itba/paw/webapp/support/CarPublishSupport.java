@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -118,7 +119,11 @@ public final class CarPublishSupport {
 
     private CarCreateForm readCarCreateForm(final InputStream carPart) throws IOException {
         final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart, uploadLimits.carForm());
-        return objectMapper.readValue(carJson, CarCreateForm.class);
+        final CarCreateForm form = objectMapper.readValue(carJson, CarCreateForm.class);
+        if (form == null) {
+            throw new BadRequestException("The car part is null.");
+        }
+        return form;
     }
 
     private List<GalleryMediaUpload> readGalleryUploads(final List<FormDataBodyPart> pictureParts)

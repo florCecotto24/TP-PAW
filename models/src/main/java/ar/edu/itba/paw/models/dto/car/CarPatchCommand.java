@@ -30,11 +30,6 @@ public final class CarPatchCommand {
         return minimumRentalDays;
     }
 
-    /** Whether the body edits the listing itself, which the owner and an admin may do. */
-    public boolean hasListingFields() {
-        return description != null || minimumRentalDays != null;
-    }
-
     public static Builder builder() {
         return new Builder();
     }

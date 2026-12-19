@@ -289,13 +289,7 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
-        if (patch.hasListingFields()) {
-            final Car car = carDao.getCarById(carId)
-                    .orElseThrow(() -> new CarNotFoundException(carId));
-            if (car.getOwnerId() != actingUserId && !isAdmin(actingUserId)) {
-                throw new CarNotFoundException(carId);
-            }
-        }
+        carDao.lockForReservationWrite(carId);
         if (patch.getStatus() != null) {
             applyStatusTransition(carId, patch.getStatus(), actingUserId);
         }
@@ -311,7 +305,6 @@ public class CarServiceImpl implements CarService {
             final long carId,
             final Car.Status target,
             final long actingUserId) {
-        carDao.lockForReservationWrite(carId);
         final Car car = carDao.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         assertStatusPatchAuthorized(car, target, actingUserId);

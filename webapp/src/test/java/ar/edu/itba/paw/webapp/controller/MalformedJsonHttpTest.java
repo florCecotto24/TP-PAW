@@ -12,7 +12,6 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,14 +106,15 @@ class MalformedJsonHttpTest {
         assertFalse(answer.contains("Unexpected"), answer);
     }
 
-    @Test
-    void testABrokenCarPartOfTheMultipartPublishIsAnErrorTypeToo() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"brand\": ", "null"})
+    void testABrokenCarPartOfTheMultipartPublishIsAnErrorTypeToo(final String carPart) throws Exception {
         // 1.Arrange — the part is read by the controller, not by Jersey's body reader
         final String boundary = "ryden-boundary";
         final String body = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"car\"\r\n"
                 + "Content-Type: application/json\r\n\r\n"
-                + "{\"brand\": \r\n"
+                + carPart + "\r\n"
                 + "--" + boundary + "--\r\n";
 
         // 2.Act

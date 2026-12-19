@@ -77,7 +77,7 @@ public final class UserFavoritesHttpSupport {
     /** {@code POST}: creates the favorite of the car named by URN in the body; {@code 201} + {@code Location}. */
     public Response create(final long userId, final FavoriteDto body, final UriInfo uriInfo) {
         requireUser(userId);
-        if (body == null || body.getCar() == null || body.getCar().isBlank()) {
+        if (body.getCar() == null || body.getCar().isBlank()) {
             throw new BadRequestException("The favorite needs the car URN.");
         }
         final long carId = RestUriPaths.parseCarId(body.getCar());

@@ -119,7 +119,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
   },
   listing: {
     pricePerDayMin: 0.01,
-    addressStreetMaxLength: 250,
+    addressStreetMaxLength: 50,
     addressNumberMaxLength: 10,
     pricePerDayIntegerDigits: 8,
     pricePerDayFractionDigits: 2,

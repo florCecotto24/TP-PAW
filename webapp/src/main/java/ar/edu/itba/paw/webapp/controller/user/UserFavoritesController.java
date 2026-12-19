@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.user;
 
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
@@ -65,7 +67,8 @@ public class UserFavoritesController {
     @Consumes(VndMediaType.FAVORITE_V1_JSON)
     @Produces(VndMediaType.FAVORITE_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response addFavorite(@P("id") @PathParam("id") final long id, final FavoriteDto favorite) {
+    public Response addFavorite(
+            @P("id") @PathParam("id") final long id, @NotNull @Valid final FavoriteDto favorite) {
         return userFavoritesHttpSupport.create(id, favorite, uriInfo);
     }
 

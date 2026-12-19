@@ -19,7 +19,8 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
  * Translates {@code PATCH /cars/{id}} into one {@link CarService#patchCar} call and answers the updated car.
- * Authorization of each field and the order they are applied in live in the service.
+ * Who may patch the car is the {@code @PreAuthorize} of {@code CarController}; the status rules and the order
+ * live in the service.
  */
 @Component
 public final class CarPatchSupport {

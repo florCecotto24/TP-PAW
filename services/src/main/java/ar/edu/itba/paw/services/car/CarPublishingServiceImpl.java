@@ -89,7 +89,7 @@ public class CarPublishingServiceImpl implements CarPublishingService {
                 request.getInsuranceBytes());
 
         final Integer minimumRentalDays = request.getMinimumRentalDays();
-        if (minimumRentalDays != null && minimumRentalDays > 0) {
+        if (minimumRentalDays != null) {
             carService.updateMinimumRentalDays(car.getId(), minimumRentalDays);
         }
 

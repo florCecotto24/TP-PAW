@@ -284,12 +284,10 @@ public interface CarService {
 
     /**
      * Applies a {@code PATCH /cars/{id}} body in one transaction: the status transition, then the description,
-     * then the minimum rental days, so a failing field leaves none of the others behind. Authorization is
-     * checked here: the description and the minimum belong to the owner or an admin, and each status target
-     * to whoever may request it.
+     * then the minimum rental days, so a failing field leaves none of the others behind. Each
+     * status target is checked here against whoever may request it.
      *
-     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist, or the listing
-     *         fields come from someone who is neither the owner nor an admin
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed, or the
      *         minimum rental days are below one
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when admin-only targets

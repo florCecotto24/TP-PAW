@@ -81,7 +81,8 @@ public final class ValidationContextResolver implements ContextResolver<Validati
             if (parameter.isAnnotationPresent(MatrixParam.class)) {
                 return parameter.getAnnotation(MatrixParam.class).value();
             }
-            return parameter.getName();
+            // JAX-RS: the parameter without an annotation is the request body.
+            return "body";
         }
     }
 

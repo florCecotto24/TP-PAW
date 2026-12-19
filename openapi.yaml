@@ -454,13 +454,17 @@ paths:
       requestBody:
         required: true
         content:
-          application/octet-stream:
+          image/*:
+            schema: { type: string, format: binary }
+          application/pdf:
             schema: { type: string, format: binary }
       responses:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415":
+          description: El body es el archivo mismo (imagen o PDF); un `multipart/form-data` no se acepta.
     delete:
       tags: [users, files]
       summary: Borrar un documento (self)
@@ -526,10 +530,12 @@ paths:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
         "400":
-          description: URN de auto inválida o inexistente, o auto propio.
+          description: Body vacío, URN de auto inválida o inexistente, o auto propio.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -1132,7 +1138,7 @@ paths:
       summary: Editar un período (owner)
       description: >
         Edición parcial: los campos que no vienen en el body conservan su valor
-        actual. Si no cambian las fechas (precio, punto de encuentro, barrio u
+        actual, y tiene que venir al menos uno. Si no cambian las fechas (precio, punto de encuentro, barrio u
         horarios), el período se actualiza en el lugar y conserva su URN. Si
         cambian las fechas, el período resultante es uno nuevo (fila OFFERED
         nueva + filas WITHDRAWN para los días retirados, porque el calendario
@@ -1679,7 +1685,13 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
-        "400": { description: "El body no es `{\"seen\": true}`." }
+        "400":
+          description: 'El body no es `{"seen": true}`.'
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2162,7 +2174,9 @@ components:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     ValidationError:
-      description: 400 — Request mal formado o validación fallida.
+      description: >
+        400 — Request mal formado o validación fallida. Un body JSON vacío o con el literal `null`
+        es un error de validación sobre el campo `body`.
       content:
         application/vnd.paw.validation-error.v1+json:
           schema: { $ref: "#/components/schemas/ValidationErrorDto" }
@@ -2478,13 +2492,13 @@ components:
         la credencial presentada. `{ "password": null }` y `{ "emailVerified": false }`,
         cada uno solo, son pedidos de código y no necesitan sesión.
       properties:
-        forename: { type: string }
-        surname: { type: string }
-        phoneNumber: { type: string }
+        forename: { type: string, minLength: 1, maxLength: 50 }
+        surname: { type: string, minLength: 1, maxLength: 50 }
+        phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
         birthDate: { type: string, format: date }
-        about: { type: string }
-        cbu: { type: string }
-        latestLocale: { type: string }
+        about: { type: string, maxLength: 500, description: Vacío lo borra. }
+        cbu: { type: string, description: 22 dígitos; vacío lo borra. }
+        latestLocale: { type: string, example: es, description: Etiqueta de idioma; sólo `es` o `en` (con región o sin ella). }
         password:
           type: string
           format: password
@@ -2612,8 +2626,8 @@ components:
         year: { type: integer }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
-        description: { type: string }
-        minimumRentalDays: { type: integer, default: 1 }
+        description: { type: string, maxLength: 200 }
+        minimumRentalDays: { type: integer, minimum: 1, maximum: 365, default: 1 }
         # Catálogo: por nombre o por URN de modelo existente.
         brandName: { type: string }
         modelName: { type: string }
@@ -2630,7 +2644,7 @@ components:
       description: Transiciones de estado y ediciones parciales del auto.
       properties:
         status: { $ref: "#/components/schemas/CarStatus" }
-        description: { type: string }
+        description: { type: string, maxLength: 200, description: Vacía la borra. }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 
     AvailabilityDto:
@@ -2662,8 +2676,8 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }
-        startPointStreet: { type: string }
-        startPointNumber: { type: string }
+        startPointStreet: { type: string, maxLength: 50 }
+        startPointNumber: { type: string, maxLength: 10 }
         neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }

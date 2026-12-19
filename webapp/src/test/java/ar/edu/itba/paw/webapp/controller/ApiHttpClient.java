@@ -109,6 +109,15 @@ public final class ApiHttpClient {
         return sendBody("PATCH", path, contentType, body, accept, authorization, request -> { });
     }
 
+    public MockHttpServletResponse put(
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization) throws Exception {
+        return sendBody("PUT", path, contentType, body, accept, authorization, request -> { });
+    }
+
     public MockHttpServletResponse delete(final String path, final String accept, final String authorization)
             throws Exception {
         return send(request("DELETE", path, accept, authorization));

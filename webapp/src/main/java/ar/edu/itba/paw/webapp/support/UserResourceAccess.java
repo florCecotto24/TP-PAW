@@ -55,12 +55,6 @@ public final class UserResourceAccess {
                 || (viewer != null && reservationService.existsReservationBetween(viewer.getUserId(), userId));
     }
 
-    public void requireSelf(final long userId, final RydenUserDetails viewer) {
-        if (!isSelf(userId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
     public void requireSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
         if (!isSelfOrAdmin(userId, viewer)) {
             throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);

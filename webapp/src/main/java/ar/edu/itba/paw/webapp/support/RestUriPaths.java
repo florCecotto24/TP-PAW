@@ -54,11 +54,24 @@ public final class RestUriPaths {
         }
         String path = uri.trim();
         if (path.contains("://")) {
-            path = URI.create(path).getPath();
+            path = absoluteUriPath(path);
         }
         final int query = path.indexOf('?');
         if (query >= 0) {
             path = path.substring(0, query);
+        }
+        return path;
+    }
+
+    private static String absoluteUriPath(final String uri) {
+        final String path;
+        try {
+            path = URI.create(uri).getPath();
+        } catch (final IllegalArgumentException ex) {
+            throw new javax.ws.rs.BadRequestException("Malformed URI.", ex);
+        }
+        if (path == null) {
+            throw new javax.ws.rs.BadRequestException("Malformed URI.");
         }
         return path;
     }

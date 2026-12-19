@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.user;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.DELETE;
@@ -106,7 +107,7 @@ public class UserController {
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces(VndMediaType.USER_V1_JSON)
     @PreAuthorize("@userResourceAccess.canCreateUser(#form)")
-    public Response createUser(@P("form") final UserCreateForm form) {
+    public Response createUser(@P("form") @NotNull @Valid final UserCreateForm form) {
         return userCollectionSupport.create(
                 form,
                 currentUserResolver.currentPrincipalOrNull(),
@@ -145,7 +146,7 @@ public class UserController {
     @Path("/{id}")
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
-    public Response patchUser(@PathParam("id") final long id, @Valid final UserPatchForm patch) {
+    public Response patchUser(@PathParam("id") final long id, @NotNull @Valid final UserPatchForm patch) {
         return userPatchSupport.apply(
                 id,
                 patch,

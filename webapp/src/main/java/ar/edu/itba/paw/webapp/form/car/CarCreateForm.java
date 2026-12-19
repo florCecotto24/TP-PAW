@@ -5,6 +5,7 @@ import javax.validation.constraints.Size;
 
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ListingMinimumRentalDays;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrain;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmission;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarType;
@@ -37,6 +38,7 @@ public final class CarCreateForm {
             groups = ValidationGroups.OnPublishCar.class)
     private String description;
 
+    @ListingMinimumRentalDays(groups = ValidationGroups.OnPublishCar.class)
     private Integer minimumRentalDays = 1;
 
     private String brandName;

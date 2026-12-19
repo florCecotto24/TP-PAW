@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.form.reservation;
 
+import ar.edu.itba.paw.webapp.validation.constraint.common.NullOrNotBlank;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ReservationPatchDatesTogether;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ReservationPatchHasField;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservationPatchStatus;
@@ -11,10 +12,13 @@ import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservation
 @ReservationPatchDatesTogether
 public final class ReservationPatchForm {
 
+    @NullOrNotBlank
     @ValidReservationPatchStatus
     private String status;
     private Boolean carReturned;
+    @NullOrNotBlank
     private String startDate;
+    @NullOrNotBlank
     private String endDate;
 
     public String getStatus() {

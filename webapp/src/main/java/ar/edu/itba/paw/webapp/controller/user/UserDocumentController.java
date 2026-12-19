@@ -51,7 +51,7 @@ public class UserDocumentController {
     }
 
     @PUT
-    @Consumes({MediaType.APPLICATION_OCTET_STREAM, MediaType.WILDCARD, MediaType.MULTIPART_FORM_DATA})
+    @Consumes({"image/*", "application/pdf", MediaType.APPLICATION_OCTET_STREAM})
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response uploadDocument(
             @P("id") @PathParam("id") final long id,

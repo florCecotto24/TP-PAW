@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -480,8 +481,6 @@ public class CarServiceImplTest {
     @Test
     public void testPatchCarRejectsAMinimumBelowOne() {
         // 1.Arrange
-        final Car car = activeCarOwnedBy(2L);
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
         final CarPatchCommand patch = CarPatchCommand.builder().minimumRentalDays(0).build();
 
         // 2.Act
@@ -493,26 +492,10 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testPatchCarHidesTheCarFromAStrangerEditingTheListing() {
-        // 1.Arrange
-        final Car car = activeCarOwnedBy(2L);
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(userService.findRolesForUser(3L)).thenReturn(List.of(UserRole.USER));
-        final CarPatchCommand patch = CarPatchCommand.builder().description("Mine now").build();
-
-        // 2.Act
-        Assertions.assertThrows(CarNotFoundException.class, () -> carService.patchCar(1L, patch, 3L));
-
-        // 3.Assert
-        Assertions.assertEquals(Optional.of("Original"), car.getDescription());
-    }
-
-    @Test
     public void testPatchCarLetsAnAdminEditAnotherOwnersDescription() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
         final CarPatchCommand patch = CarPatchCommand.builder().description("  Moderated  ").build();
 
         // 2.Act
@@ -520,6 +503,28 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(Optional.of("Moderated"), car.getDescription());
+    }
+
+    @Test
+    public void testPatchCarReadsTheCarAfterTakingItsLock() {
+        // 1.Arrange: the lock refreshes the row, so a car read before it would be the stale one
+        final Car stale = activeCarOwnedBy(2L);
+        final Car refreshed = activeCarOwnedBy(2L);
+        final AtomicBoolean locked = new AtomicBoolean();
+        Mockito.doAnswer(invocation -> {
+            locked.set(true);
+            return null;
+        }).when(carDao).lockForReservationWrite(1L);
+        Mockito.when(carDao.getCarById(1L)).thenAnswer(
+                invocation -> Optional.of(locked.get() ? refreshed : stale));
+        final CarPatchCommand patch = CarPatchCommand.builder().description("Updated").build();
+
+        // 2.Act
+        carService.patchCar(1L, patch, 2L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of("Updated"), refreshed.getDescription());
+        Assertions.assertEquals(Optional.of("Original"), stale.getDescription());
     }
 
     @Test

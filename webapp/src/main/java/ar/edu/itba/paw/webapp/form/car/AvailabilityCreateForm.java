@@ -12,12 +12,14 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
+import ar.edu.itba.paw.webapp.validation.constraint.car.AvailabilityPatchHasField;
 import ar.edu.itba.paw.webapp.validation.constraint.car.EndDateOnOrAfterStartDate;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ListingFormValidationSize;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ListingPricePerDay;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.CheckOutAfterCheckIn;
 
 /** REST body for availability create/edit ({@code AvailabilityCreateDto}). */
+@AvailabilityPatchHasField(groups = ValidationGroups.OnPatchAvailability.class)
 @CheckOutAfterCheckIn(groups = ValidationGroups.OnCreateListing.class)
 @EndDateOnOrAfterStartDate(groups = ValidationGroups.OnCreateListing.class)
 public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
