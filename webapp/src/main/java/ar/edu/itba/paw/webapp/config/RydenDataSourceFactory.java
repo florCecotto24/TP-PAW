@@ -2,9 +2,10 @@ package ar.edu.itba.paw.webapp.config;
 
 import javax.sql.DataSource;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 /**
@@ -14,41 +15,48 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
  */
 public final class RydenDataSourceFactory {
 
+    static final int MAX_POOL_SIZE = 8;
+    static final int MIN_IDLE = 2;
+    static final long CONNECTION_TIMEOUT_MS = 10_000L;
+    static final long IDLE_TIMEOUT_MS = 300_000L;
+    static final long MAX_LIFETIME_MS = 1_500_000L;
+
     private RydenDataSourceFactory() {}
+
+    static HikariConfig poolConfig(final String url, final String username, final String password) {
+        final HikariConfig config = new HikariConfig();
+        config.setDriverClassName(org.postgresql.Driver.class.getName());
+        config.setJdbcUrl(url);
+        config.setUsername(username);
+        config.setPassword(password);
+        config.setPoolName("ryden-pool");
+        config.setMaximumPoolSize(MAX_POOL_SIZE);
+        config.setMinimumIdle(MIN_IDLE);
+        config.setConnectionTimeout(CONNECTION_TIMEOUT_MS);
+        config.setIdleTimeout(IDLE_TIMEOUT_MS);
+        config.setMaxLifetime(MAX_LIFETIME_MS);
+        return config;
+    }
 
     public static DataSource createWithSchemaAndMigrations(
             final String url, final String username, final String password) {
-        return createWithSchemaAndMigrations(url, username, password, false);
-    }
+        final HikariDataSource dataSource = new HikariDataSource(poolConfig(url, username, password));
 
-    /**
-     * @param repairFlywayOnStartup when {@code true}, runs {@link Flyway#repair()} before {@link Flyway#migrate()}
-     *                              (local dev only: realigns checksums after a migration file was edited post-apply).
-     */
-    public static DataSource createWithSchemaAndMigrations(
-            final String url,
-            final String username,
-            final String password,
-            final boolean repairFlywayOnStartup) {
-        final SimpleDriverDataSource dataSource = new SimpleDriverDataSource();
-        dataSource.setDriverClass(org.postgresql.Driver.class);
-        dataSource.setUrl(url);
-        dataSource.setUsername(username);
-        dataSource.setPassword(password);
+        try {
+            applyBaselineScript(dataSource);
 
-        applyBaselineScript(dataSource);
-
-        final Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .baselineOnMigrate(true)
-                .baselineVersion("1")
-                .failOnMissingLocations(true)
-                .load();
-        if (repairFlywayOnStartup) {
-            flyway.repair();
+            final Flyway flyway = Flyway.configure()
+                    .dataSource(dataSource)
+                    .locations("classpath:db/migration")
+                    .baselineOnMigrate(true)
+                    .baselineVersion("1")
+                    .failOnMissingLocations(true)
+                    .load();
+            flyway.migrate();
+        } catch (final RuntimeException e) {
+            dataSource.close();
+            throw e;
         }
-        flyway.migrate();
         return dataSource;
     }
 

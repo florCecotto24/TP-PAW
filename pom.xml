@@ -17,6 +17,7 @@
   <properties>
     <flyway.version>11.20.2</flyway.version>
     <hibernate.validator.version>6.2.5.Final</hibernate.validator.version>
+    <hikaricp.version>7.1.0</hikaricp.version>
     <hsqldb.version>2.7.4</hsqldb.version>
     <jackson.version>2.18.13</jackson.version>
     <jaxb-runtime.version>2.3.9</jaxb-runtime.version>
@@ -115,6 +116,11 @@
         <groupId>org.postgresql</groupId>
         <artifactId>postgresql</artifactId>
         <version>${org.postgresql.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.zaxxer</groupId>
+        <artifactId>HikariCP</artifactId>
+        <version>${hikaricp.version}</version>
       </dependency>
       <dependency>
         <groupId>org.junit</groupId>
