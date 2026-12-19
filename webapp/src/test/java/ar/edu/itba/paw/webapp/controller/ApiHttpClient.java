@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.controller;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javax.servlet.Filter;
 import javax.servlet.FilterRegistration;
@@ -19,8 +20,9 @@ import org.springframework.orm.jpa.support.OpenEntityManagerInViewFilter;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Sends requests to the API through the real filters of {@code web.xml}: {@link OpenEntityManagerInViewFilter},
- * the Spring Security chain, then Jersey with the Spring-proxied controllers.
+ * Sends requests to the API through the filters of {@code web.xml}, in its order: the locale filter,
+ * {@link OpenEntityManagerInViewFilter}, the Spring Security chain, the locale filter again, then Jersey with the
+ * Spring-proxied controllers. {@code WebXmlFilterOrderTest} pins that order in {@code web.xml}.
  */
 public final class ApiHttpClient {
 
@@ -28,12 +30,14 @@ public final class ApiHttpClient {
 
     private final Filter openEntityManagerInViewFilter;
     private final Filter springSecurityFilterChain;
+    private final Filter rydenLocaleFilter;
     private final MockServletContext servletContext;
     private final ServletContainer jersey;
 
-    public ApiHttpClient(final WebApplicationContext applicationContext, final Filter springSecurityFilterChain)
-            throws ServletException {
+    public ApiHttpClient(final WebApplicationContext applicationContext, final Filter springSecurityFilterChain,
+            final Filter rydenLocaleFilter) throws ServletException {
         this.springSecurityFilterChain = springSecurityFilterChain;
+        this.rydenLocaleFilter = rydenLocaleFilter;
         servletContext = new JerseyServletContext();
         servletContext.setAttribute(
                 WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, applicationContext);
@@ -45,8 +49,7 @@ public final class ApiHttpClient {
                         + "ar.edu.itba.paw.webapp.config");
         config.addInitParameter("jersey.config.server.provider.classnames",
                 "org.glassfish.jersey.media.multipart.MultiPartFeature,"
-                        + "org.glassfish.jersey.server.validation.ValidationFeature,"
-                        + "ar.edu.itba.paw.webapp.config.SpringValidatorBinder");
+                        + "org.glassfish.jersey.server.validation.ValidationFeature");
         config.addInitParameter("jersey.config.servlet.filter.contextPath", "/api");
         jersey = new ServletContainer();
         jersey.init(config);
@@ -64,7 +67,18 @@ public final class ApiHttpClient {
     /** {@code accept} and {@code authorization} may be null: the header is then not sent. */
     public MockHttpServletResponse get(final String path, final String accept, final String authorization)
             throws Exception {
-        return send(request("GET", path, accept, authorization));
+        return get(path, accept, authorization, request -> { });
+    }
+
+    /** {@code customize} adds what the other overloads do not: a cookie, an {@code Accept-Language}. */
+    public MockHttpServletResponse get(
+            final String path,
+            final String accept,
+            final String authorization,
+            final Consumer<MockHttpServletRequest> customize) throws Exception {
+        final MockHttpServletRequest request = request("GET", path, accept, authorization);
+        customize.accept(request);
+        return send(request);
     }
 
     public MockHttpServletResponse post(
@@ -73,7 +87,17 @@ public final class ApiHttpClient {
             final String body,
             final String accept,
             final String authorization) throws Exception {
-        return sendBody("POST", path, contentType, body, accept, authorization);
+        return post(path, contentType, body, accept, authorization, request -> { });
+    }
+
+    public MockHttpServletResponse post(
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization,
+            final Consumer<MockHttpServletRequest> customize) throws Exception {
+        return sendBody("POST", path, contentType, body, accept, authorization, customize);
     }
 
     public MockHttpServletResponse patch(
@@ -82,7 +106,7 @@ public final class ApiHttpClient {
             final String body,
             final String accept,
             final String authorization) throws Exception {
-        return sendBody("PATCH", path, contentType, body, accept, authorization);
+        return sendBody("PATCH", path, contentType, body, accept, authorization, request -> { });
     }
 
     public MockHttpServletResponse delete(final String path, final String accept, final String authorization)
@@ -96,8 +120,10 @@ public final class ApiHttpClient {
             final String contentType,
             final String body,
             final String accept,
-            final String authorization) throws Exception {
+            final String authorization,
+            final Consumer<MockHttpServletRequest> customize) throws Exception {
         final MockHttpServletRequest request = request(method, path, accept, authorization);
+        customize.accept(request);
         request.setContentType(contentType);
         request.setContent(body.getBytes(StandardCharsets.UTF_8));
         return send(request);
@@ -122,10 +148,12 @@ public final class ApiHttpClient {
     private MockHttpServletResponse send(final MockHttpServletRequest request) throws Exception {
         final MockHttpServletResponse response = new MockHttpServletResponse();
         final MockFilterChain jerseyChain = new MockFilterChain();
-        openEntityManagerInViewFilter.doFilter(request, response,
-                (viewRequest, viewResponse) -> springSecurityFilterChain.doFilter(viewRequest, viewResponse,
-                        (securedRequest, securedResponse) ->
-                                jersey.doFilter(securedRequest, securedResponse, jerseyChain)));
+        rydenLocaleFilter.doFilter(request, response, (earlyRequest, earlyResponse) ->
+                openEntityManagerInViewFilter.doFilter(earlyRequest, earlyResponse,
+                        (viewRequest, viewResponse) -> springSecurityFilterChain.doFilter(viewRequest, viewResponse,
+                                (securedRequest, securedResponse) -> rydenLocaleFilter.doFilter(
+                                        securedRequest, securedResponse, (localizedRequest, localizedResponse) ->
+                                                jersey.doFilter(localizedRequest, localizedResponse, jerseyChain)))));
         return response;
     }
 

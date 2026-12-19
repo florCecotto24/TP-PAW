@@ -54,7 +54,8 @@ import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
  * Root Spring configuration for the SPA + REST stack: JPA, validation, async mail, security, and services.
  *
  * REST endpoints live in {@code controller/} as JAX-RS resources ({@code @Path} + {@code @Component}).
- * Bean Validation is enabled via {@link SpringValidatorBinder} and {@code @Valid} / {@link FormValidationSupport}.
+ * Bean Validation runs on {@code @Valid} parameters through Jersey's {@code ValidationFeature}, set up by
+ * {@link ValidationContextResolver}, and elsewhere through {@link FormValidationSupport}.
  */
 @EnableAsync
 @EnableScheduling
@@ -65,7 +66,6 @@ import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
     LocalApplicationEnvironmentConfig.class,
     DeployedApplicationEnvironmentConfig.class,
     SpringMailConfig.class,
-    SpringValidatorBinder.class,
     WebAuthConfig.class
 })
 @PropertySource("classpath:application/application.properties")

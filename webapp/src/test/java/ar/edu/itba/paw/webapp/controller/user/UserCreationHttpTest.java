@@ -65,6 +65,9 @@ class UserCreationHttpTest {
     @Autowired
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
 
     private JdbcTemplate jdbcTemplate;
     private ApiHttpClient api;
@@ -75,7 +78,7 @@ class UserCreationHttpTest {
         insertAccount(ADMIN_EMAIL, "ADMIN");
         insertAccount(USER_EMAIL, "USER");
 
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach

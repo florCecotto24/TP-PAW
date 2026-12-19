@@ -56,6 +56,10 @@ class UserPatchHttpTest {
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
 
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
     private JdbcTemplate jdbcTemplate;
     private ApiHttpClient api;
 
@@ -65,7 +69,7 @@ class UserPatchHttpTest {
         insertAccount(USER, "USER");
         insertAccount(STRANGER, "USER");
         insertAccount(ADMIN, "ADMIN");
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach
@@ -140,6 +144,19 @@ class UserPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals("Moderated", userColumn(USER, "about"));
+    }
+
+    @Test
+    void testAConstraintValidatorWithSpringDependenciesRejectsAnInvalidPhone() throws Exception {
+        // 1.Arrange — the user of setUp
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(USER, "{\"phoneNumber\": \"not-a-phone\"}", USER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"phoneNumber\""));
+        assertNull(userColumn(USER, "phone_number"));
     }
 
     @Test

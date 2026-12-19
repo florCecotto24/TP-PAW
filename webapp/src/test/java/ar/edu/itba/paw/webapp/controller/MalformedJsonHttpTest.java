@@ -52,6 +52,10 @@ class MalformedJsonHttpTest {
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
 
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
     private ApiHttpClient api;
 
     @BeforeEach
@@ -61,7 +65,7 @@ class MalformedJsonHttpTest {
                 "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
                         + " VALUES (?, 'Test', 'Owner', ?, TRUE, DATE '2024-01-01', 'USER')",
                 OWNER_EMAIL, passwordEncoder.encode(PASSWORD));
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach

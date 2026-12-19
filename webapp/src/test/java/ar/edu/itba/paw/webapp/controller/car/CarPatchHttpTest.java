@@ -62,6 +62,10 @@ class CarPatchHttpTest {
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
 
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
     private JdbcTemplate jdbcTemplate;
     private ApiHttpClient api;
 
@@ -75,7 +79,7 @@ class CarPatchHttpTest {
                 "INSERT INTO cars (owner_id, plate, transmission, powertrain, description)"
                         + " VALUES (?, ?, 'MANUAL', 'GASOLINE', 'Original')",
                 idOf(OWNER), PLATE);
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach

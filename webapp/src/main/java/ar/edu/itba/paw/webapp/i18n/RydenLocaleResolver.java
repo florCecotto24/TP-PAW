@@ -9,6 +9,7 @@ import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -20,8 +21,9 @@ import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
- * UI locale resolver. Priority (Accept-Language is intentionally ignored — the user picks the language explicitly):
+ * UI locale resolver. Priority:
  * <ol>
+ *   <li>The request's {@code Accept-Language}, when it names a supported language.</li>
  *   <li>The signed-in user's {@code latest_locale} when present and supported.</li>
  *   <li>The {@code RYDEN_LOCALE} cookie set by the language toggle (anonymous visitors).</li>
  *   <li>Spanish as the application default.</li>
@@ -33,7 +35,6 @@ public final class RydenLocaleResolver {
 
     public static final String COOKIE_NAME = "RYDEN_LOCALE";
     private static final int COOKIE_MAX_AGE_SECONDS = (int) Duration.ofDays(365).toSeconds();
-    private static final String REQUEST_CACHE_ATTR = RydenLocaleResolver.class.getName() + ".RESOLVED";
 
     private final UserLocaleService userLocaleService;
 
@@ -43,16 +44,10 @@ public final class RydenLocaleResolver {
 
     @NonNull
     public Locale resolveLocale(@NonNull final HttpServletRequest request) {
-        final Object cached = request.getAttribute(REQUEST_CACHE_ATTR);
-        if (cached instanceof Locale locale) {
-            return locale;
+        final Optional<Locale> fromHeader = readAcceptLanguage(request);
+        if (fromHeader.isPresent()) {
+            return fromHeader.get();
         }
-        final Locale resolved = doResolveLocale(request);
-        request.setAttribute(REQUEST_CACHE_ATTR, resolved);
-        return resolved;
-    }
-
-    private Locale doResolveLocale(final HttpServletRequest request) {
         final Optional<Locale> fromUser = currentAuthenticatedUserId()
                 .flatMap(userLocaleService::findUserPreferredLocale);
         if (fromUser.isPresent()) {
@@ -66,7 +61,6 @@ public final class RydenLocaleResolver {
             @NonNull final HttpServletRequest request,
             final HttpServletResponse response,
             final Locale locale) {
-        request.removeAttribute(REQUEST_CACHE_ATTR);
         if (response == null) {
             return;
         }
@@ -74,6 +68,24 @@ public final class RydenLocaleResolver {
         cookie.setPath("/");
         cookie.setMaxAge(locale != null ? COOKIE_MAX_AGE_SECONDS : 0);
         response.addCookie(cookie);
+    }
+
+    private static Optional<Locale> readAcceptLanguage(final HttpServletRequest request) {
+        final String header = request.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
+        if (header == null || header.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            for (final Locale.LanguageRange range : Locale.LanguageRange.parse(header)) {
+                final Optional<Locale> supported = SupportedLocales.parse(range.getRange());
+                if (supported.isPresent()) {
+                    return supported;
+                }
+            }
+        } catch (final IllegalArgumentException malformedHeader) {
+            return Optional.empty();
+        }
+        return Optional.empty();
     }
 
     private static Locale readCookieLocale(final HttpServletRequest request) {

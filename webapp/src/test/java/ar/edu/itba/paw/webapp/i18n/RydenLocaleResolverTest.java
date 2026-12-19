@@ -62,7 +62,7 @@ class RydenLocaleResolverTest {
     }
 
     @Test
-    void testResolveLocaleIgnoresAcceptLanguageHeaderForAnonymousUser() {
+    void testResolveLocaleHonoursSupportedAcceptLanguageForAnonymousUser() {
         // 1.Arrange
         SecurityContextHolder.clearContext();
         final MockHttpServletRequest request = new MockHttpServletRequest();
@@ -72,8 +72,53 @@ class RydenLocaleResolverTest {
         final Locale resolved = resolver.resolveLocale(request);
 
         // 3.Assert
-        assertEquals(SupportedLocales.SPANISH, resolved,
-                "Accept-Language must be ignored; default Spanish should win for anonymous visitors");
+        assertEquals(SupportedLocales.ENGLISH, resolved);
+    }
+
+    @Test
+    void testResolveLocalePicksTheFirstSupportedLanguageByWeight() {
+        // 1.Arrange
+        SecurityContextHolder.clearContext();
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Accept-Language", "fr, en;q=0.4, es;q=0.8");
+
+        // 2.Act
+        final Locale resolved = resolver.resolveLocale(request);
+
+        // 3.Assert
+        assertEquals(SupportedLocales.SPANISH, resolved);
+    }
+
+    @Test
+    void testResolveLocaleHonoursAcceptLanguageOverAuthenticatedUserPreference() {
+        // 1.Arrange
+        authenticateAs(USER_ID);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Accept-Language", "en");
+
+        // 2.Act
+        final Locale resolved = resolver.resolveLocale(request);
+
+        // 3.Assert
+        assertEquals(SupportedLocales.ENGLISH, resolved);
+    }
+
+    @Test
+    void testResolveLocaleIgnoresUnsupportedAndMalformedAcceptLanguage() {
+        // 1.Arrange
+        SecurityContextHolder.clearContext();
+        final MockHttpServletRequest unsupported = new MockHttpServletRequest();
+        unsupported.addHeader("Accept-Language", "fr-FR,fr;q=0.9");
+        final MockHttpServletRequest malformed = new MockHttpServletRequest();
+        malformed.addHeader("Accept-Language", "en;q=abc");
+
+        // 2.Act
+        final Locale fromUnsupported = resolver.resolveLocale(unsupported);
+        final Locale fromMalformed = resolver.resolveLocale(malformed);
+
+        // 3.Assert
+        assertEquals(SupportedLocales.SPANISH, fromUnsupported);
+        assertEquals(SupportedLocales.SPANISH, fromMalformed);
     }
 
     @Test

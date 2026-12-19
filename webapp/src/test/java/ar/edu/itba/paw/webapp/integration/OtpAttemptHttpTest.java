@@ -102,13 +102,17 @@ class OtpAttemptHttpTest {
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
 
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
     private JdbcTemplate jdbcTemplate;
     private ApiHttpClient api;
 
     @BeforeEach
     void setUp() throws Exception {
         jdbcTemplate = new JdbcTemplate(dataSource);
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach

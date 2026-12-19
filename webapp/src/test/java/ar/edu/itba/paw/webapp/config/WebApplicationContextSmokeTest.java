@@ -58,7 +58,6 @@ class WebApplicationContextSmokeTest {
                 context.getBean(ReservationWorkflowService.class);
         final String[] messageControllerBeans =
                 context.getBeanNamesForType(ReservationMessageController.class);
-        final String[] validatorBinderBeans = context.getBeanNamesForType(SpringValidatorBinder.class);
         final String[] corsSourceBeans = context.getBeanNamesForType(CorsConfigurationSource.class);
 
         // 3.Assert
@@ -75,7 +74,6 @@ class WebApplicationContextSmokeTest {
         assertNotNull(userService);
         assertNotNull(reservationWorkflowService);
         assertTrue(messageControllerBeans.length >= 1, "sub-resources must wire too");
-        assertEquals(1, validatorBinderBeans.length, "Jersey validator binder must be a bean");
         assertEquals(0, corsSourceBeans.length, "no CORS source: the Vite proxy covers development");
     }
 

@@ -181,7 +181,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 - **DI**: Constructor `@Autowired` as in existing code.
 - **Service ↔ persistence**: Each `*ServiceImpl` injects its own DAOs. Cross-aggregate access goes through peer services (`UserService`, `ReservationService`, …). Use `@Lazy` on one constructor param when two services need each other to break cycles.
 - **Scheduling** (`services/.../scheduling` or `ar.edu.itba.paw.scheduling`): `@Scheduled` beans call services only, not DAOs.
-- **Validation**: `LocalValidatorFactoryBean` in `WebConfig`, bound into Jersey via `SpringValidatorBinder` / `ValidationContextResolver`. Use `@Valid` and form validation support on resources — not Spring MVC validators.
+- **Validation**: Jersey's `ValidationFeature` checks `@Valid` parameters with `ValidationContextResolver` (messages and field names), and its Spring bridge injects the constraint validators; `LocalValidatorFactoryBean` in `WebConfig` serves `FormValidationSupport` and the method validation of Spring beans. Use `@Valid` and form validation support on resources — not Spring MVC validators.
 - **Javadoc**: Public contracts in `*-contracts` in **English**. Avoid HTML `<p>` in Javadoc; use extra `*` lines or `{@code}` / `{@link}`. Resources: short **English** class summary where it helps.
 
 ### Quality and security (recurring audit)

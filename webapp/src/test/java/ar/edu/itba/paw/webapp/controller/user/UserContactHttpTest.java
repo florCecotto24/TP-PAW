@@ -66,6 +66,9 @@ class UserContactHttpTest {
     @Autowired
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
 
     private JdbcTemplate jdbcTemplate;
     private ApiHttpClient api;
@@ -88,7 +91,7 @@ class UserContactHttpTest {
                 LocalDate.of(2026, 4, 3).atStartOfDay(),
                 LocalDate.of(2026, 3, 1).atStartOfDay(),
                 LocalDate.of(2026, 3, 1).atStartOfDay());
-        api = new ApiHttpClient(applicationContext, springSecurityFilterChain);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach
