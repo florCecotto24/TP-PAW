@@ -9,7 +9,11 @@ class PendingCatalogRequestMatcherTest {
     private final PendingCatalogRequestMatcher matcher = new PendingCatalogRequestMatcher();
 
     private static MockHttpServletRequest get(final String path, final String validated) {
-        final MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        return request("GET", path, validated);
+    }
+
+    private static MockHttpServletRequest request(final String method, final String path, final String validated) {
+        final MockHttpServletRequest request = new MockHttpServletRequest(method, path);
         request.setServletPath(path);
         if (validated != null) {
             request.setParameter("validated", validated);
@@ -51,6 +55,42 @@ class PendingCatalogRequestMatcherTest {
 
         // 3. Assert
         Assertions.assertTrue(matches);
+    }
+
+    @Test
+    void testMatchesTheQueueWithATrailingSlash() {
+        // 1. Arrange — Jersey serves /brands/ as the same collection, which the public /api/brands/** rule allows
+        final MockHttpServletRequest request = get("/api/brands/", "false");
+
+        // 2. Act
+        final boolean matches = matcher.matches(request);
+
+        // 3. Assert
+        Assertions.assertTrue(matches);
+    }
+
+    @Test
+    void testMatchesTheQueueOnHead() {
+        // 1. Arrange — Jersey answers HEAD with the GET headers, X-Total-Count included
+        final MockHttpServletRequest request = request("HEAD", "/api/models", "false");
+
+        // 2. Act
+        final boolean matches = matcher.matches(request);
+
+        // 3. Assert
+        Assertions.assertTrue(matches);
+    }
+
+    @Test
+    void testDoesNotMatchAPendingItemPath() {
+        // 1. Arrange — single items are gated by @PreAuthorize on the resource, not by this matcher
+        final MockHttpServletRequest request = get("/api/models/7", "false");
+
+        // 2. Act
+        final boolean matches = matcher.matches(request);
+
+        // 3. Assert
+        Assertions.assertFalse(matches);
     }
 
     @Test
