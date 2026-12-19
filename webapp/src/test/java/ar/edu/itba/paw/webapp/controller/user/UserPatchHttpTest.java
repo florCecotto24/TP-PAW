@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
@@ -11,6 +13,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -157,6 +161,32 @@ class UserPatchHttpTest {
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertTrue(response.getContentAsString().contains("\"phoneNumber\""));
         assertNull(userColumn(USER, "phone_number"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "currentPassword|es|Este campo sólo se usa junto con una contraseña nueva.",
+        "currentPassword|en|This field is only used together with a new password.",
+        "passwordConfirm|es|Este campo sólo se usa junto con una contraseña nueva.",
+        "passwordConfirm|en|This field is only used together with a new password."
+    })
+    void testAPasswordCompanionWithoutThePasswordIsRejectedOnItsField(
+            final String field, final String language, final String message) throws Exception {
+        // 1.Arrange
+        final String body = "{\"about\": \"Hello\", \"" + field + "\": \"" + PASSWORD + "\"}";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/users/" + userColumn(USER, "id"), VndMediaType.USER_V1_JSON, body,
+                VndMediaType.USER_PRIVATE_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
+                request -> request.addHeader("Accept-Language", language));
+
+        // 3.Assert
+        final String answer = response.getContentAsString(StandardCharsets.UTF_8);
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(answer.contains("\"field\":\"" + field + "\""), answer);
+        assertTrue(answer.contains(message), answer);
+        assertNull(userColumn(USER, "about"));
     }
 
     @Test

@@ -119,11 +119,15 @@ describe('ForgotResetPage', () => {
     );
   });
 
-  async function resetWithARejectedCode(language: string, labels: Record<string, string>) {
+  async function resetWithARejectedCode(
+    language: string,
+    labels: Record<string, string>,
+    code = 'invalid_credentials',
+  ) {
     await i18n.changeLanguage(language);
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
       init.method === 'PATCH'
-        ? new Response(JSON.stringify({ status: 401, code: 'invalid_credentials' }), { status: 401 })
+        ? new Response(JSON.stringify({ status: 401, code }), { status: 401 })
         : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
     render(
       <MemoryRouter initialEntries={['/forgot-password?email=ada@example.com']}>
@@ -156,6 +160,17 @@ describe('ForgotResetPage', () => {
   ])('testARejectedCodeIsNamedAndAnotherCanBeAskedForIn_%s', async (language, labels, expected) => {
     // 1.Arrange / 2.Act
     const alert = await resetWithARejectedCode(language, labels);
+
+    // 3.Assert
+    expect(alert.textContent).toBe(expected);
+  });
+
+  it.each([
+    ['es', ES, 'El código de recuperación es inválido o expiró. Pedir otro código'],
+    ['en', EN, 'The reset code is invalid or expired. Ask for another code'],
+  ])('testARejectedCodeOfAnAccountWithoutAPasswordReadsTheSameIn_%s', async (language, labels, expected) => {
+    // 1.Arrange / 2.Act
+    const alert = await resetWithARejectedCode(language, labels, 'password_reset_required');
 
     // 3.Assert
     expect(alert.textContent).toBe(expected);

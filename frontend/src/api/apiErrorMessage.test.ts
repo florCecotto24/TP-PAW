@@ -20,6 +20,7 @@ describe('errors of an upload the server rejects', () => {
     [413, 'image.file.tooLarge', 'La imagen supera el tamaño máximo permitido.'],
     [413, 'car.gallery.video.tooLarge', 'El video supera el tamaño máximo permitido.'],
     [413, 'car.insurance.tooLarge', 'El archivo del seguro supera el tamaño máximo permitido.'],
+    [413, 'error.payloadTooLarge', 'Los datos enviados son demasiado grandes.'],
     [400, 'car.gallery.tooManyItems', 'La galería del auto tiene más fotos y videos de los permitidos.'],
   ])('testPublishingExplainsA%dWithCode %s', (status, code, expected) => {
     // 1.Arrange
@@ -30,6 +31,17 @@ describe('errors of an upload the server rejects', () => {
 
     // 3.Assert
     expect(message).toBe(expected);
+  });
+
+  it('testAnUploadOverTheWholeRequestLimitIsNamedInEnglishToo', () => {
+    // 1.Arrange
+    const err = new ApiError(413, { status: 413, code: 'error.payloadTooLarge', message: 'server text' });
+
+    // 2.Act
+    const message = resolveApiErrorMessage(i18n.getFixedT('en'), err, 'owner.publish.errors.failed');
+
+    // 3.Assert
+    expect(message).toBe('The submitted data is too large.');
   });
 
   it('testAReceiptOverTheLimitSaysSoInsteadOfTheGenericActionError', () => {

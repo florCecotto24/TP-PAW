@@ -6,6 +6,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.PhoneNumber;
 import ar.edu.itba.paw.webapp.validation.constraint.user.SupportedLocaleTag;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchRequestsAlone;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchHasField;
+import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchPasswordCompanions;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength;
 import ar.edu.itba.paw.webapp.validation.constraint.user.ValidIsoLocalDate;
 import ar.edu.itba.paw.webapp.validation.constraint.user.ValidUserRole;
@@ -22,6 +23,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength
  */
 @UserPatchHasField
 @UserPatchRequestsAlone
+@UserPatchPasswordCompanions
 public final class UserPatchForm {
 
     @NullOrNotBlank(message = "{profile.forename.required}")

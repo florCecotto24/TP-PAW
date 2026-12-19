@@ -38,6 +38,7 @@ import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
+import ar.edu.itba.paw.webapp.form.reservation.ReservationMessagePatchForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
 import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
@@ -202,6 +203,18 @@ class OpenApiContractTest {
 
         // 2.Act
         final Set<String> formProps = beanPropertyNames(ReservationPatchForm.class);
+
+        // 3.Assert
+        assertEquals(specProps, formProps);
+    }
+
+    @Test
+    void testReservationMessagePatchFormFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "MessagePatchDto");
+
+        // 2.Act
+        final Set<String> formProps = beanPropertyNames(ReservationMessagePatchForm.class);
 
         // 3.Assert
         assertEquals(specProps, formProps);

@@ -120,6 +120,7 @@
       "car.gallery.media.invalidType": "Only images or videos (mp4, webm, mov) are allowed.",
       "car.gallery.pictures.required": "Upload at least one photo for the car gallery (videos alone are not enough).",
       "car.gallery.tooManyItems": "The car gallery has more photos and videos than allowed.",
+      "error.payloadTooLarge": "The submitted data is too large.",
       "car.gallery.video.tooLarge": "The video is over the maximum size allowed.",
       "image.file.tooLarge": "The image is over the maximum size allowed.",
       "car.insurance.tooLarge": "The insurance file is over the maximum size allowed.",

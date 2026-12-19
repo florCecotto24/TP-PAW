@@ -458,6 +458,8 @@ paths:
             schema: { type: string, format: binary }
           application/pdf:
             schema: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
       responses:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
@@ -530,7 +532,7 @@ paths:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
         "400":
-          description: Body vacío, URN de auto inválida o inexistente, o auto propio.
+          description: Body vacío o URN de auto inválida.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -660,7 +662,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: Ya existe reseña de ese lado, o la reserva no está FINISHED.
+          description: Ya existe reseña de ese lado, o la reserva no se puede reseñar (todavía no, o ya venció el plazo).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /reviews/{reviewId}:
@@ -1247,6 +1249,7 @@ paths:
           content:
             application/vnd.paw.picture.v1+json:
               schema: { $ref: "#/components/schemas/PictureDto" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
@@ -1670,15 +1673,15 @@ paths:
       tags: [reservations]
       summary: Marcar un mensaje como leído (destinatario)
       description: >
-        El body es el JSON del mensaje con `{"seen": true}`; es lo único que se
-        puede cambiar y no se puede volver a `false`. Marca también como leídos
+        El body es `{"seen": true}`: es lo único que se puede cambiar, no se
+        puede volver a `false`, y cualquier otro campo es un 400. Marca también como leídos
         los mensajes anteriores que el llamante recibió en esa reserva ("leído
         hasta acá"). Solo lo puede hacer quien recibió el mensaje.
       requestBody:
         required: true
         content:
           application/vnd.paw.message.v1+json:
-            schema: { $ref: "#/components/schemas/MessageDto" }
+            schema: { $ref: "#/components/schemas/MessagePatchDto" }
       responses:
         "200":
           description: El mensaje, ya leído.
@@ -2509,8 +2512,8 @@ components:
           type: boolean
           enum: [false]
           description: Solo false, y nada más en el body; pide un código de verificación nuevo.
-        passwordConfirm: { type: string, format: password, writeOnly: true, description: Requerido junto con password en reset olvidado. }
-        currentPassword: { type: string, format: password, writeOnly: true, description: Requerido al cambiar password estando logueado. }
+        passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password en reset olvidado; sin password, 400 sobre este campo." }
+        currentPassword: { type: string, format: password, writeOnly: true, description: "Requerido al cambiar password estando logueado; sin password, 400 sobre este campo." }
         role: { type: string, enum: [user, admin], description: Solo admin. }
         blocked: { type: boolean, description: Solo admin. }
         identityValidated: { type: boolean, description: Solo admin. }
@@ -2826,6 +2829,14 @@ components:
           allOf:
             - $ref: "#/components/schemas/Links"
           description: self, reservation, sender, attachment (si hay).
+
+    MessagePatchDto:
+      type: object
+      description: Solo `seen` en true; cualquier otro campo es un 400.
+      required: [seen]
+      additionalProperties: false
+      properties:
+        seen: { type: boolean, enum: [true] }
 
     # ----- REVIEW -----
     ReviewDto:

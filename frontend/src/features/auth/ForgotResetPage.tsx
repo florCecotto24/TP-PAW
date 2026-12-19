@@ -145,7 +145,8 @@ export default function ForgotResetPage() {
       await resetPasswordAndSignIn(userUri, trimmedEmail, resetCode.trim(), body);
       navigate(paths.home, { replace: true });
     } catch (err) {
-      if (isRejectedCode(err)) {
+      // For an account without a password, the API answers a wrong code with password_reset_required.
+      if (isRejectedCode(err) || (err instanceof ApiError && err.code === 'password_reset_required')) {
         setCodeRejected(true);
         setError(t('error.byCode.user.passwordReset.codeInvalid'));
       } else {

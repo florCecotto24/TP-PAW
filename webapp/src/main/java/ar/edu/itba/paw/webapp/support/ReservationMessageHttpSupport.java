@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
@@ -136,12 +135,8 @@ public final class ReservationMessageHttpSupport {
     public Response markSeen(
             final long reservationId,
             final long messageId,
-            final MessageDto patch,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        if (!patch.isSeen()) {
-            throw new BadRequestException("Only {\"seen\": true} is supported.");
-        }
         return reservationMessageService.markSeenUpTo(viewer.getUserId(), reservationId, messageId)
                 .map(dto -> Response.ok(MessageDto.fromDto(dto, uriInfo)).build())
                 .orElseThrow(NotFoundException::new);

@@ -106,7 +106,17 @@ public final class ApiHttpClient {
             final String body,
             final String accept,
             final String authorization) throws Exception {
-        return sendBody("PATCH", path, contentType, body, accept, authorization, request -> { });
+        return patch(path, contentType, body, accept, authorization, request -> { });
+    }
+
+    public MockHttpServletResponse patch(
+            final String path,
+            final String contentType,
+            final String body,
+            final String accept,
+            final String authorization,
+            final Consumer<MockHttpServletRequest> customize) throws Exception {
+        return sendBody("PATCH", path, contentType, body, accept, authorization, customize);
     }
 
     public MockHttpServletResponse put(

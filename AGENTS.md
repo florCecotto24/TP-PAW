@@ -144,7 +144,7 @@ New migrations: `V<number>__<description>.sql` (e.g. `V45__car_catalog_name_uniq
 ## Internationalization (i18n)
 
 - **Server messages / errors**: `ReloadableResourceBundleMessageSource` with `classpath:messages/messages` and `classpath:messages/exception/exception-messages`. Used by Jersey exception mappers, Bean Validation, and related server copy. Spanish and English property files.
-- **Server locale**: `RydenLocaleResolver` — **does not** use `Accept-Language`. Priority: signed-in user's `latest_locale`, else `RYDEN_LOCALE` cookie, else **Spanish** (`SupportedLocales.DEFAULT`). `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
+- **Server locale**: `RydenLocaleResolver` — priority: the request's supported `Accept-Language`, else the signed-in user's `latest_locale`, else the `RYDEN_LOCALE` cookie, else **Spanish** (`SupportedLocales.DEFAULT`). `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
 - **SPA UI**: **i18next** + react-i18next in `frontend/src/i18n/` — default **`es`**, fallback **`en`**. Feature modules export `*I18n` `{ es, en }` (e.g. `features/profile/i18n.ts`) merged with shared `locales/*.json`. Logged-in preference can sync via user `latestLocale` (PATCH `/users/{id}`).
 - **Mail**: `mail/messages/MailMessages.properties`, `MailMessages_es.properties`, `MailMessages_en.properties` under **services**. `@Async` mail must not rely on `LocaleContextHolder` — capture locale on the request thread (e.g. reservation mail payload getters).
 - **Exception keys**: `exception-messages.properties`, aligned with `ar.edu.itba.paw.exception.MessageKeys`.
@@ -283,12 +283,13 @@ LOGGER.atDebug().setCause(ex).log("Reservation max-billable-days check skipped: 
 
 // INFO / WARN / ERROR — same pattern with atInfo / atWarn / atError
 LOGGER.atInfo().addArgument(user.getId()).log("Email verified for user id={}");
-LOGGER.atWarn().setCause(e).addArgument(to).log("Failed to send email to {}");
+LOGGER.atError().setCause(e).addArgument(reservationId).log("Failed to send reservation confirmation email (reservation id={})");
 ```
 
 Rules:
 
 - Placeholders `{}` in `.setMessage(…)` / `.log(…)`; bind values with `.addArgument(…)` — never concatenate into the message string.
+- A log carries an id (`userId`, `reservationId`, `carId`), never personal data: no email address, name, phone, CBU or code. With no id at hand, it only says what failed. An SMTP exception quotes the recipient, so `MailDispatchSupport` rethrows it with the address redacted; never log or chain the original.
 - When a `catch` block continues after logging, attach the throwable with `.setCause(ex)` so the stack trace is preserved.
 - `.log()` at the end actually emits the event; nothing is written before that call.
 
