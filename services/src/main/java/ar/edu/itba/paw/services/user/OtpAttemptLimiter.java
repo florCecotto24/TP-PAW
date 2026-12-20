@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -107,6 +108,26 @@ public class OtpAttemptLimiter {
      */
     public void registerAttempt(final String emailKey) {
         register(normalize(emailKey), maxFailedAttempts, lockoutWindow);
+    }
+
+    /**
+     * Rejects a sign-in with a password while its window of wrong passwords is full, before the password is
+     * compared: if the right one still got in, it would answer differently from the wrong ones during the lockout
+     * and the limit would not slow down a guess at all. Counts nothing. The mailed reset code is not affected.
+     *
+     * @throws OtpAttemptsExceededException while the window has the maximum number of wrong passwords
+     */
+    @Transactional(readOnly = true)
+    public void requireLoginAllowed(final String email) {
+        final String key = loginKey(email);
+        final Instant now = Instant.now();
+        final Optional<OtpAttemptWindow> window = inMemoryWindows != null
+                ? Optional.ofNullable(inMemoryWindows.get(key))
+                : otpAttemptWindowDao.findByEmailKey(key);
+        window.filter(w -> !w.isExpired(now, lockoutWindow) && w.getFailures() >= maxFailedAttempts)
+                .ifPresent(w -> {
+                    throw new OtpAttemptsExceededException(Duration.between(now, w.expiresAt(lockoutWindow)));
+                });
     }
 
     /**

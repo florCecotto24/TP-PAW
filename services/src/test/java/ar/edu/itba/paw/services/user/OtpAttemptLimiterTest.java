@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -194,6 +195,11 @@ class OtpAttemptLimiterTest {
 
         private StoredWindowDao(final List<DataAccessException> conflicts) {
             this.conflicts = new ArrayDeque<>(conflicts);
+        }
+
+        @Override
+        public Optional<OtpAttemptWindow> findByEmailKey(final String emailKey) {
+            return Optional.ofNullable(window);
         }
 
         @Override
