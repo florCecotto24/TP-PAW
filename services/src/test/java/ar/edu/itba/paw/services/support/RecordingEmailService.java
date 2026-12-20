@@ -2,26 +2,41 @@ package ar.edu.itba.paw.services.support;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import org.mockito.Mockito;
-
+import ar.edu.itba.paw.models.email.admin.AdminInvitationEmailPayload;
+import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
+import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.OwnerPaymentProofReceivedEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.OwnerRefundProofObligationEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.OwnerBlockedEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.RiderRefundProofReceivedEmailPayload;
+import ar.edu.itba.paw.models.email.listing.CarPausedByAdminOwnerEmailPayload;
+import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload;
+import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPayload;
+import ar.edu.itba.paw.models.email.listing.CarRejectedByAdminOwnerEmailPayload;
+import ar.edu.itba.paw.models.email.listing.CarValidatedByAdminOwnerEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailPayload;
+
 import ar.edu.itba.paw.services.email.EmailService;
 
 /**
  * State-based fake for {@link EmailService}: keeps the codes it mailed, so a
  * test can tell what the user received from what the DAO stored. Every other mail is discarded.
  */
-public abstract class RecordingEmailService implements EmailService {
+public final class RecordingEmailService implements EmailService {
 
     private final List<String> mailedVerificationCodes = new ArrayList<>();
     private final List<String> mailedResetCodes = new ArrayList<>();
 
+    private RecordingEmailService() {
+    }
+
     public static RecordingEmailService create() {
-        return Mockito.mock(RecordingEmailService.class, Mockito.withSettings()
-                .useConstructor()
-                .defaultAnswer(Mockito.CALLS_REAL_METHODS));
+        return new RecordingEmailService();
     }
 
     public List<String> mailedVerificationCodes() {
@@ -33,12 +48,96 @@ public abstract class RecordingEmailService implements EmailService {
     }
 
     @Override
+    public void sendReservationConfirmationEmail(final ReservationMailPayload payload) {
+    }
+
+    @Override
+    public void sendRiderReservationConfirmedAfterPaymentProof(final ReservationMailPayload payload) {
+    }
+
+    @Override
+    public void sendReservationCancellationEmail(final ReservationCancellationEmailPayload payload) {
+    }
+
+    @Override
     public void sendEmailVerificationCode(final EmailVerificationCodeEmailPayload payload) {
         mailedVerificationCodes.add(payload.getCode());
     }
 
     @Override
+    public void sendAdminInvitation(final AdminInvitationEmailPayload payload) {
+    }
+
+    @Override
+    public void sendAdminPromoted(final AdminPromotedEmailPayload payload) {
+    }
+
+    @Override
     public void sendPasswordResetCode(final PasswordResetCodeEmailPayload payload) {
         mailedResetCodes.add(payload.getCode());
+    }
+
+    @Override
+    public void sendReservationReminderEmail(final ReservationMailPayload payload) {
+    }
+
+    @Override
+    public void sendListingDeletionEmail(final List<ReservationMailPayload> reservationsToCancel) {
+    }
+
+    @Override
+    public void sendRiderReturnReminderEmail(final RiderCarReturnEmailPayload payload) {
+    }
+
+    @Override
+    public void sendRiderReturnCheckoutEmail(final RiderCarReturnEmailPayload payload) {
+    }
+
+    @Override
+    public void sendRiderReviewInviteEmail(final RiderReviewInviteEmailPayload payload) {
+    }
+
+    @Override
+    public void sendOwnerPaymentProofReceivedEmail(final OwnerPaymentProofReceivedEmailPayload payload) {
+    }
+
+    @Override
+    public void sendRiderDuePaymentProofEmail(final ReservationMailPayload payload) {
+    }
+
+    @Override
+    public void sendOwnerRefundProofObligationEmail(final OwnerRefundProofObligationEmailPayload payload) {
+    }
+
+    @Override
+    public void sendOwnerBlockedEmail(final OwnerBlockedEmailPayload payload) {
+    }
+
+    @Override
+    public void sendRiderRefundProofReceivedEmail(final RiderRefundProofReceivedEmailPayload payload) {
+    }
+
+    @Override
+    public void sendListingPausedDueToMissingCbu(final CarPausedMissingCbuOwnerEmailPayload payload) {
+    }
+
+    @Override
+    public void sendListingPausedDueToMissingIdentity(final CarPausedMissingIdentityOwnerEmailPayload payload) {
+    }
+
+    @Override
+    public void sendCarPausedByAdmin(final CarPausedByAdminOwnerEmailPayload payload) {
+    }
+
+    @Override
+    public void sendCarRejectedByAdmin(final CarRejectedByAdminOwnerEmailPayload payload) {
+    }
+
+    @Override
+    public void sendCarValidatedByAdmin(final CarValidatedByAdminOwnerEmailPayload payload) {
+    }
+
+    @Override
+    public void sendReservationChatDigestEmail(final ReservationChatDigestEmailPayload payload) {
     }
 }

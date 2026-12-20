@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
@@ -626,17 +625,12 @@ public class UserServiceImplTest {
     }
 
     @Test
-    public void testPatchUserReadsTheUserAfterTakingItsLock() {
-        // 1. Arrange: the lock refreshes the row, so a user read before it would be the stale one
+    public void testPatchUserKeepsTheSurnameOfTheLockedRow() {
+        // 1. Arrange: the locked read sees the surname another request just changed; a plain read is stale
         final User stale = User.identities(1L, "a@test.com", "Ada", "Old");
         final User refreshed = User.identities(1L, "a@test.com", "Ada", "Changed");
-        final AtomicBoolean locked = new AtomicBoolean();
-        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenAnswer(invocation -> {
-            locked.set(true);
-            return Optional.of(refreshed);
-        });
-        Mockito.when(userDao.getUserById(1L)).thenAnswer(
-                invocation -> Optional.of(locked.get() ? refreshed : stale));
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(refreshed));
+        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(stale));
         Mockito.doAnswer(invocation -> {
             refreshed.setForename(invocation.getArgument(1));
             refreshed.setSurname(invocation.getArgument(2));
