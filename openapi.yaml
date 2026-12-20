@@ -2190,8 +2190,9 @@ components:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     TooManyRequests:
       description: >
-        429 — Con `Basic`, la contraseña es equivocada y la cuenta agotó sus intentos (`code`
-        `login_rate_limited`), o agotó los de código (`code` `otp_rate_limited`); o agotó sus
+        429 — Con `Basic`, la cuenta agotó sus intentos de contraseña (`code` `login_rate_limited`):
+        mientras dure la ventana no se compara ninguna, ni la correcta, y el código de reset sigue
+        entrando; o agotó los de código (`code` `otp_rate_limited`); o agotó sus
         pedidos de código de reset (`code` `user.otp.attemptsExceeded`), hasta que venza la ventana.
       headers:
         Retry-After: { $ref: "#/components/headers/Retry-After" }

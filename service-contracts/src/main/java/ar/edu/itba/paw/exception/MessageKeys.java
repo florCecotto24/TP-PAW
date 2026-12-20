@@ -181,6 +181,7 @@ public final class MessageKeys {
 
     /** Wrong email or password, or a Basic header that cannot be decoded (401 {@code invalid_credentials}). */
     public static final String AUTH_CREDENTIALS_INVALID = "auth.credentials.invalid";
+    public static final String AUTH_LOGIN_RATE_LIMITED = "auth.login.rateLimited";
 
     /** Account without a stored password: it has to set one with a reset code (401 {@code password_reset_required}). */
     public static final String AUTH_PASSWORD_RESET_REQUIRED = "auth.passwordResetRequired";

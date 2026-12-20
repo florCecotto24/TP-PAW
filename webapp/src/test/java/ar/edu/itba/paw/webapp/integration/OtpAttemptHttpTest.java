@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -239,6 +240,21 @@ class OtpAttemptHttpTest {
         // 3.Assert
         assertEquals(429, response.getStatus());
         assertEquals("login_rate_limited", errorCode(response));
+    }
+
+    @Test
+    void testPastTheLoginLimitTheMessagePointsToThePasswordReset() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(LOGIN_KEY, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(PASSWORD);
+
+        // 3.Assert
+        assertEquals(
+                "Demasiadas contraseñas incorrectas. Esperá unos minutos o restablecé tu contraseña para entrar ahora.",
+                new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("message").asText());
     }
 
     @Test

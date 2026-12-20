@@ -145,10 +145,12 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                     MessageKeys.AUTH_PASSWORD_RESET_REQUIRED);
             return false;
         } catch (final LoginRateLimitedAuthenticationException ex) {
-            writeTooManyAttempts(response, "login_rate_limited", ex.getRetryAfterSeconds());
+            writeTooManyAttempts(
+                    response, "login_rate_limited", MessageKeys.AUTH_LOGIN_RATE_LIMITED, ex.getRetryAfterSeconds());
             return false;
         } catch (final OtpRateLimitedAuthenticationException ex) {
-            writeTooManyAttempts(response, "otp_rate_limited", ex.getRetryAfterSeconds());
+            writeTooManyAttempts(
+                    response, "otp_rate_limited", MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED, ex.getRetryAfterSeconds());
             return false;
         } catch (final InvalidVerificationCodeAuthenticationException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.USER_VERIFICATION_CODE_INVALID,
@@ -293,10 +295,10 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.setContext(context);
     }
 
-    private void writeTooManyAttempts(final HttpServletResponse response,
-                                      final String code, final long retryAfterSeconds) throws IOException {
+    private void writeTooManyAttempts(final HttpServletResponse response, final String code,
+                                      final String messageKey, final long retryAfterSeconds) throws IOException {
         response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
-        writeError(response, 429, code, MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED);
+        writeError(response, 429, code, messageKey);
     }
 
     private void writeInvalidToken(final HttpServletResponse response,
