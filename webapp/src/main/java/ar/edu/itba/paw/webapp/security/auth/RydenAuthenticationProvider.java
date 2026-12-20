@@ -14,7 +14,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
@@ -32,8 +31,8 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  *
  * <ul>
  *   <li>Verified account: {@code Basic email:password} (BCrypt).</li>
- *   <li>Email confirmation (OTP): {@code Basic email:otp} — consumes the verification code and marks the email verified.</li>
- *   <li>Password reset (OTP): {@code Basic email:otp} — a {@link PasswordResetOtpAuthenticationToken} that grants {@link RydenAuthorities#PASSWORD_RESET_OTP}; the code is consumed on {@code PATCH /users/{id}} with the new password.</li>
+ *   <li>Email confirmation (OTP): {@code Basic email:otp} of a pending account — an {@link AccountCodeAuthenticationToken} that grants {@link RydenAuthorities#EMAIL_VERIFICATION_OTP}; the code is consumed on {@code PATCH /users/{id}} with {@code emailVerified: true}.</li>
+ *   <li>Password reset (OTP): {@code Basic email:otp} — an {@link AccountCodeAuthenticationToken} that grants {@link RydenAuthorities#PASSWORD_RESET_OTP}; the code is consumed on {@code PATCH /users/{id}} with the new password.</li>
  *   <li>Verified account without a password: only the password reset gets in.</li>
  * </ul>
  *
@@ -90,7 +89,7 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
         if (!emailVerified) {
             // The code check is cheap: pay the BCrypt cost a password comparison would.
             passwordEncoder.matches(rawSecret, DUMMY_BCRYPT_HASH);
-            return authenticateWithEmailVerificationOtp(email, rawSecret);
+            return authenticateWithEmailVerificationOtp(user, email, rawSecret);
         }
 
         final boolean hasPassword = user.getPasswordHash().filter(h -> !h.isBlank()).isPresent();
@@ -111,7 +110,7 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
             if (passwordResetService.matchesResetCode(email, rawSecret)) {
                 // OTP grant must not include ROLE_USER/ADMIN — otherwise the probe issues a
                 // usable business session. Only PATCH password is allowed (see Jwt filter).
-                return new PasswordResetOtpAuthenticationToken(
+                return new AccountCodeAuthenticationToken(
                         buildPrincipal(user, Set.of(new SimpleGrantedAuthority(RydenAuthorities.PASSWORD_RESET_OTP))),
                         rawSecret);
             }
@@ -128,19 +127,24 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
         throw new BadCredentialsException("Invalid credentials");
     }
 
-    private Authentication authenticateWithEmailVerificationOtp(final String email, final String otp) {
+    /**
+     * Like the reset code, the verification code grants no business session: it only lets
+     * {@code PATCH /users/{id}} with {@code emailVerified: true} use it up, and that PATCH answers the tokens.
+     */
+    private Authentication authenticateWithEmailVerificationOtp(final User user, final String email, final String otp) {
+        final boolean matches;
         try {
-            emailVerificationService.verifyEmailAndConsumeCode(email, otp);
+            matches = emailVerificationService.matchesVerificationCode(email, otp);
         } catch (final OtpAttemptsExceededException ex) {
             throw new OtpRateLimitedAuthenticationException(ex);
-        } catch (final RydenException ex) {
+        }
+        if (!matches) {
             // A wrong or used code reads as any other wrong credential.
             throw new BadCredentialsException("Invalid credentials");
         }
-        final User verified = userService.findByEmailForAuthentication(email)
-                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
-        return buildAuthentication(verified, otp, UserRoleAuthorities.fromUserRoles(
-                userService.findRolesForUser(verified.getId())));
+        return new AccountCodeAuthenticationToken(
+                buildPrincipal(user, Set.of(new SimpleGrantedAuthority(RydenAuthorities.EMAIL_VERIFICATION_OTP))),
+                otp);
     }
 
     private Authentication buildAuthentication(

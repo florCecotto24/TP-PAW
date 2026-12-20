@@ -110,6 +110,61 @@ describe('sessionStore', () => {
     expect(String(persisted.currentUserUri)).toContain('/users/42');
   });
 
+  function stubVerification(): void {
+    const authUserUrl = 'http://localhost:8080/webapp/api/users/42';
+    fetchMock
+      .mockResolvedValueOnce(
+        makeResponse(200, { resources: {} }, { Link: `<${authUserUrl}>; rel="authenticated-user"` }),
+      )
+      .mockResolvedValueOnce(
+        makeResponse(200, USER_DTO, { 'X-Access-Token': 'access-1', 'X-Refresh-Token': 'refresh-1' }),
+      );
+  }
+
+  it('testVerifyingTheEmailPatchesTheAccountWithTheCode', async () => {
+    // 1.Arrange
+    stubVerification();
+
+    // 2.Act
+    await useSessionStore.getState().verifyEmailAndSignIn('a@b.com', '123456');
+
+    // 3.Assert
+    const patchInit = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(patchInit.method).toBe('PATCH');
+    expect(JSON.parse(String(patchInit.body))).toEqual({ emailVerified: true });
+    expect((patchInit.headers as Headers).get('Authorization')).toBe(`Basic ${btoa('a@b.com:123456')}`);
+  });
+
+  it('testVerifyingTheEmailKeepsTheSessionThePatchAnswers', async () => {
+    // 1.Arrange
+    stubVerification();
+
+    // 2.Act
+    await useSessionStore.getState().verifyEmailAndSignIn('a@b.com', '123456');
+
+    // 3.Assert
+    const state = useSessionStore.getState();
+    expect(state.accessToken).toBe('access-1');
+    expect(state.currentUser?.forename).toBe('Ana');
+    expect(state.status).toBe('authenticated');
+  });
+
+  it('testAVerificationPatchWithoutTokensLeavesNoSession', async () => {
+    // 1.Arrange
+    const authUserUrl = 'http://localhost:8080/webapp/api/users/42';
+    fetchMock
+      .mockResolvedValueOnce(
+        makeResponse(200, { resources: {} }, { Link: `<${authUserUrl}>; rel="authenticated-user"` }),
+      )
+      .mockResolvedValueOnce(makeResponse(200, USER_DTO));
+
+    // 2.Act
+    await expect(useSessionStore.getState().verifyEmailAndSignIn('a@b.com', '123456')).rejects.toThrow();
+
+    // 3.Assert
+    expect(useSessionStore.getState().currentUserUri).toBeNull();
+  });
+
   it('testRequestWithExpiredAccessRetriesWithRefreshAndPersistsNewPair', async () => {
     // 1.Arrange
     useSessionStore.setState({

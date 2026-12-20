@@ -143,6 +143,29 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         return String.format("%0" + length + "d", RANDOM.nextInt(upperBound));
     }
 
+    /** Deliberately NOT {@code @Transactional}: the attempt commits before the code is checked. */
+    @Override
+    public boolean matchesVerificationCode(final String email, final String code) {
+        if (email == null || email.isBlank() || code == null || code.isBlank()) {
+            return false;
+        }
+        final String normalized = EmailNormalizer.normalize(email);
+        final Optional<User> pending = userService.findByEmail(normalized)
+                .filter(user -> !user.isDeleted())
+                .filter(user -> !Boolean.TRUE.equals(user.getEmailValidated().orElse(false)));
+        if (pending.isEmpty() || !emailVerificationCodeDao.hasActiveCode(pending.get().getId(), Instant.now(clock))) {
+            return false;
+        }
+        otpAttemptLimiter.registerAttempt(normalized);
+        final boolean matches = emailVerificationCodeDao.findActiveCodes(pending.get().getId(), Instant.now(clock))
+                .stream()
+                .anyMatch(row -> otpCodeDigest.matches(code, row.getSalt(), row.getCode()));
+        if (matches) {
+            otpAttemptLimiter.clear(normalized);
+        }
+        return matches;
+    }
+
     /**
      * Deliberately NOT {@code @Transactional}: the attempt commits before the code is checked, so it stays
      * counted when the check rolls back.

@@ -41,7 +41,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  * password changes (credentials epoch), and unverified emails take effect on the next rotation
  * (JWT claims alone are not authoritative for refresh). Normal access tokens also reload roles from
  * the database on each request (same credentials-epoch / email-validation gates) so admin demotions
- * apply immediately; password-reset OTP access keeps JWT authorities because that grant is not a DB role.
+ * apply immediately. A mailed code (password reset or email verification) never gets a token.
  * A Bearer token that fails any of these checks answers 401 ({@code token_expired} or {@code invalid_token})
  * with {@link BearerChallenge#INVALID_TOKEN}, on public endpoints too.
  */
@@ -119,16 +119,16 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                     new UsernamePasswordAuthenticationToken(email, password));
             applyAuthentication(auth, request);
             if (auth.getPrincipal() instanceof RydenUserDetails principal) {
-                // Password-reset OTP: discover user URN via Link only — no JWT grant.
-                // The SPA completes the reset with the same Basic on PATCH /users/{id}.
-                if (hasPasswordResetOtp(principal)) {
+                // A mailed code (reset or verification): the user URN via Link only, no JWT grant.
+                // The SPA uses the code with the same Basic on PATCH /users/{id}.
+                if (hasAccountCode(principal)) {
                     tokenService.attachAuthenticatedUserLink(response, principal, request);
                 } else {
                     tokenService.attachTokenHeaders(response, principal, request);
                 }
-                // OTP Basic probe may hit GET / (permitAll) to discover authenticated-user.
-                // Do not leave a password-reset principal authenticated for business routes.
-                if (hasPasswordResetOtp(principal) && !isUserPasswordPatch(request)) {
+                // The code's probe may hit GET / (permitAll) to discover authenticated-user.
+                // Do not leave a code principal authenticated for business routes.
+                if (hasAccountCode(principal) && !isUserPatch(request)) {
                     SecurityContextHolder.clearContext();
                 }
             }
@@ -192,17 +192,18 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     /** The principal a well-signed token stands for today, or empty when the token no longer holds. */
     private Optional<RydenUserDetails> currentPrincipal(final TokenService.ParsedJwt parsed) {
         // Refresh and access both reload roles from the DB, so demotions apply without waiting for the TTL.
-        // A password-reset code never gets a token, so the roles a token names are never needed here.
+        // A mailed code never gets a token, so the roles a token names are never needed here.
         return reloadPrincipalFromDatabase(parsed.userId(), parsed.passwordVersion());
     }
 
-    private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {
+    private static boolean hasAccountCode(final RydenUserDetails principal) {
         return principal.getAuthorities().stream()
-                .anyMatch(a -> RydenAuthorities.PASSWORD_RESET_OTP.equals(a.getAuthority()));
+                .anyMatch(a -> RydenAuthorities.PASSWORD_RESET_OTP.equals(a.getAuthority())
+                        || RydenAuthorities.EMAIL_VERIFICATION_OTP.equals(a.getAuthority()));
     }
 
-    /** {@code PATCH …/api/users/{id}} — the only business operation allowed under OTP grant. */
-    private static boolean isUserPasswordPatch(final HttpServletRequest request) {
+    /** {@code PATCH …/api/users/{id}} — the only business operation allowed under a mailed code. */
+    private static boolean isUserPatch(final HttpServletRequest request) {
         if (!"PATCH".equalsIgnoreCase(request.getMethod())) {
             return false;
         }

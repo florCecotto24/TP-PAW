@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ApiError, HypermediaClient, type TokenAccessors } from '../api/client';
+import { ApiError, encodeBase64, HypermediaClient, type TokenAccessors } from '../api/client';
 import { canonicalApiUserPath } from '../api/uri';
 import { MediaTypes } from '../api/mediaTypes';
 import type { UserDto } from '../api/types';
@@ -39,6 +39,8 @@ export interface SessionState extends PersistedSession {
   error: string | null;
 
   login: (email: string, password: string) => Promise<void>;
+  /** Verifies a pending account with its mailed code and signs in: the code, used once, gives the session. */
+  verifyEmailAndSignIn: (email: string, code: string) => Promise<void>;
   logout: () => void;
   /** Persists a freshly issued token pair (from Basic or refresh). */
   applyTokens: (access: string, refresh: string) => void;
@@ -204,6 +206,40 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const res = await sessionClient.follow<UserDto>(userUri, {
         accept: MediaTypes.userPrivate,
       });
+      set({ currentUser: res.data, status: 'authenticated' });
+      hydrateLocaleFromUser(res.data);
+    } catch (err) {
+      get().logout();
+      set({ status: 'error', error: err instanceof Error ? err.message : 'login.failed' });
+      throw err;
+    }
+  },
+
+  verifyEmailAndSignIn: async (email, code) => {
+    userFetchSeq++;
+    if (!get().currentUserUri) {
+      queryClient.clear();
+    }
+    set({ status: 'authenticating', error: null });
+    try {
+      // 1) Basic email:code only names the account (Link rel="authenticated-user"): no tokens, nothing changes.
+      await sessionClient.loginBasic(email, code);
+      const userUri = get().currentUserUri;
+      if (!userUri) {
+        throw new Error('login.missingCredentials');
+      }
+
+      // 2) The same Basic on PATCH {"emailVerified": true} uses the code up, verifies the account and
+      //    answers the token pair (absorbed by onTokens) with the user's PRIVATE representation.
+      const res = await sessionClient.patch<UserDto>(userUri, { emailVerified: true }, {
+        accept: MediaTypes.userPrivate,
+        contentType: MediaTypes.user,
+        anonymous: true,
+        authorization: `Basic ${encodeBase64(`${email}:${code}`)}`,
+      });
+      if (!get().accessToken) {
+        throw new Error('login.missingCredentials');
+      }
       set({ currentUser: res.data, status: 'authenticated' });
       hydrateLocaleFromUser(res.data);
     } catch (err) {
