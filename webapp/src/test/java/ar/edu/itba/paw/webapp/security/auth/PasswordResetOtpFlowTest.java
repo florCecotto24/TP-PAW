@@ -226,7 +226,7 @@ class PasswordResetOtpFlowTest {
                     }
                 })
                 .buildValidatorFactory().getValidator();
-        return new FormValidationSupport(validator, List.of());
+        return new FormValidationSupport(validator, List.of(), new StaticMessageSource());
     }
 
     private final class UserPatchChain implements FilterChain {

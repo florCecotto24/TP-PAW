@@ -12,6 +12,7 @@ import java.util.List;
 import javax.validation.Validation;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticMessageSource;
 
 import ar.edu.itba.paw.webapp.exception.PayloadTooLargeException;
 
@@ -20,7 +21,8 @@ class BinaryPayloadSupportTest {
     private static final UploadLimit LIMIT = new UploadLimit(4, "image.file.tooLarge", 20);
 
     private final BinaryPayloadSupport binaryPayloadSupport = new BinaryPayloadSupport(
-            new FormValidationSupport(Validation.buildDefaultValidatorFactory().getValidator(), List.of()));
+            new FormValidationSupport(
+                    Validation.buildDefaultValidatorFactory().getValidator(), List.of(), new StaticMessageSource()));
 
     @Test
     void testReadsABodyOfExactlyTheLimit() throws IOException {
