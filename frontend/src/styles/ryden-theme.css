@@ -1,7 +1,7 @@
 /* ================================================================
    ryden-theme.css — Ryden
    Estética "modern outdoor luxury marketplace" — Light mode
-   Fondo: #FAF9F7 (crema cálido, igual que Claude)
+   Fondo: #FAF9F7 (crema cálido)
    Primario: #6E8DB8 (azul grisáceo)
    Inspiración: Outdoorsy · Airbnb · Linear · Stripe
    ================================================================ */
@@ -17,7 +17,7 @@
     --color-primary-glow:     rgba(110, 141, 184, 0.18);
 
     /* Backgrounds */
-    --color-bg:               #FAF9F7;   /* crema cálido (= Claude) */
+    --color-bg:               #FAF9F7;   /* crema cálido */
     --color-surface:          #FFFFFF;
     --color-surface-elevated: #F5F4F0;
 
