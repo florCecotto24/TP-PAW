@@ -42,16 +42,26 @@ class PasswordLoginServiceImplTest {
     }
 
     @Test
-    void testMatchesPasswordAcceptsTheRightPasswordPastTheLimitAndClearsTheAttempts() {
+    void testMatchesPasswordRejectsTheRightPasswordPastTheLimit() {
         // 1.Arrange
         useUpTheAttempts();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> service.matchesPassword(user, PASSWORD));
+    }
+
+    @Test
+    void testMatchesPasswordAcceptsTheRightPasswordBeforeTheLimit() {
+        // 1.Arrange
+        for (int i = 1; i < MAX_ATTEMPTS; i++) {
+            Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
+        }
 
         // 2.Act
         final boolean matches = service.matchesPassword(user, PASSWORD);
 
         // 3.Assert
         Assertions.assertTrue(matches);
-        Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
     }
 
     @Test

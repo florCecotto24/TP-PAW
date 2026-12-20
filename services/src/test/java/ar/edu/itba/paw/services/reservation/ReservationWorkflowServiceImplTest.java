@@ -579,7 +579,7 @@ class ReservationWorkflowServiceImplTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Blocked and deleted users re-checked under the booking lock (F-05): blocking or deleting a user
+    // Blocked and deleted users re-checked under the booking lock: blocking or deleting a user
     // does not touch the car row, so the flags read before the lock may be stale.
     // ---------------------------------------------------------------------------------------
 
@@ -655,7 +655,7 @@ class ReservationWorkflowServiceImplTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Editing a pending reservation (F-35): no reviving an expired hold, no blocked users.
+    // Editing a pending reservation: no reviving an expired hold, no blocked users.
     // ---------------------------------------------------------------------------------------
 
     private Reservation pendingReservation(final long reservationId, final OffsetDateTime paymentProofDeadlineAt) {

@@ -26,7 +26,7 @@ import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
 /**
  * Behavioural coverage for {@link ReservationServiceImpl}, the facade that is the sole owner of
  * {@code ReservationDao}. Most of its surface is thin delegation to the DAO or to the focused
- * sub-services and is deliberately NOT tested here (TEST-4: pass-throughs carry no logic of
+ * sub-services and is deliberately NOT tested here (pass-throughs carry no logic of
  * their own); this class covers only the methods that add behaviour on top of the DAO row:
  * participant scoping, grouping, and projection-to-id mapping.
  */

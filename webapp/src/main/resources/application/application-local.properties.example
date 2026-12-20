@@ -20,7 +20,7 @@ app.security.otp.pepper=local-dev-otp-pepper-change-me
 # Gmail / SMTP (JavaMail) — app password, not the account password
 mail.server.password=local-mail-not-configured
 
-# Hibernate: local may use update for entity tinkering; default application.properties is none (Flyway owns schema).
+# Hibernate: update, as in application.properties; Flyway still runs the versioned migrations.
 hibernate.hbm2ddl.auto=update
 hibernate.show_sql=true
 hibernate.format_sql=true

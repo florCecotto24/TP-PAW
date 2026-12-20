@@ -20,7 +20,7 @@ import ar.edu.itba.paw.webapp.util.LocaleMessages;
  * Database constraint violations that no service turned into a domain error (for example, a race that
  * only shows up at commit). They are client errors, so 4xx and never 500: a unique violation conflicts
  * with the current state ({@code 409}); anything else (a referenced id that does not exist, not null,
- * check, value too long) means invalid data ({@code 400}, as the course corrections ask for foreign keys).
+ * check, value too long) means invalid data ({@code 400}).
  * Never exposes the database message.
  */
 @Provider

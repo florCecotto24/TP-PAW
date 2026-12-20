@@ -13,6 +13,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -37,6 +38,9 @@ public class CarAvailabilityController {
 
     @Context
     private UriInfo uriInfo;
+
+    @Context
+    private HttpHeaders httpHeaders;
 
     @Autowired
     public CarAvailabilityController(
@@ -64,7 +68,7 @@ public class CarAvailabilityController {
 
     @POST
     @Consumes(VndMediaType.AVAILABILITY_V1_JSON)
-    @Produces(VndMediaType.AVAILABILITY_V1_JSON)
+    @Produces(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response createAvailability(
             @P("id") @PathParam("id") final long carId,
@@ -75,18 +79,18 @@ public class CarAvailabilityController {
 
     @GET
     @Path("/{availabilityId}")
-    @Produces(VndMediaType.AVAILABILITY_V1_JSON)
+    @Produces({VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON})
     public Response getAvailability(
             @PathParam("id") final long carId,
             @PathParam("availabilityId") final long availabilityId) {
         return carAvailabilityHttpSupport.get(
-                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), httpHeaders, uriInfo);
     }
 
     @PATCH
     @Path("/{availabilityId}")
     @Consumes(VndMediaType.AVAILABILITY_V1_JSON)
-    @Produces(VndMediaType.AVAILABILITY_V1_JSON)
+    @Produces(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response patchAvailability(
             @P("id") @PathParam("id") final long carId,

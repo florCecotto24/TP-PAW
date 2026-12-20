@@ -37,7 +37,7 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
 /**
  * Who gets which representation of {@code GET /users/{id}}, through the real filters down to an in-memory
- * database where the rider has one cancelled reservation on the owner's car.
+ * database where the rider has one finished reservation on the owner's car.
  */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
@@ -85,7 +85,7 @@ class UserContactHttpTest {
                 idOf(OWNER));
         jdbcTemplate.update(
                 "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at)"
-                        + " SELECT ?, id, ?, ?, 'cancelled_by_rider', ?, ? FROM cars WHERE plate = 'CON001'",
+                        + " SELECT ?, id, ?, ?, 'finished', ?, ? FROM cars WHERE plate = 'CON001'",
                 idOf(RIDER),
                 LocalDate.of(2026, 4, 1).atStartOfDay(),
                 LocalDate.of(2026, 4, 3).atStartOfDay(),
@@ -201,6 +201,19 @@ class UserContactHttpTest {
         // 2.Act
         final MockHttpServletResponse response =
                 api.get(userPath(user), VndMediaType.USER_CONTACT_V1_JSON, basic(STRANGER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testContactIsForbiddenOnceTheirOnlyReservationWasCancelled() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider'");
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(userPath(OWNER), VndMediaType.USER_CONTACT_V1_JSON, basic(RIDER));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());

@@ -48,7 +48,7 @@ class PasswordResetServiceImplTest {
     private final OtpCodeDigest otpCodeDigest =
             new OtpCodeDigest("unit-test-otp-pepper-at-least-32-bytes".getBytes(StandardCharsets.UTF_8));
 
-    // In-memory fake per AGENTS.md TEST-8: the persisted digest row is the observable — tests
+    // In-memory fake: the persisted digest row is the observable — tests
     // read it back through the fake's stored state instead of capturing mock interactions.
     private InMemoryPasswordResetCodeDao dao;
     private RecordingEmailService emailService;

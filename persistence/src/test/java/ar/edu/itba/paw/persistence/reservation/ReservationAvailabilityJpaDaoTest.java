@@ -202,7 +202,7 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
 
-    // --- Writes (F-39): asserted with JdbcTemplate after em.flush(), never through the same DAO.
+    // --- Writes: asserted with JdbcTemplate after em.flush(), never through the same DAO.
 
     private int coverageRows(final long reservationId) {
         return jdbcTemplate.queryForObject(

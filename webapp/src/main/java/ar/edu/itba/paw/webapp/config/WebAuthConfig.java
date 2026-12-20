@@ -23,7 +23,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -42,17 +41,17 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.security.ContentSecurityPolicy;
 import ar.edu.itba.paw.webapp.security.UnservedApiRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.PendingCatalogRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthenticationProvider;
-import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetailsService;
 import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.security.jwt.JwtAuthenticationFilter;
 import ar.edu.itba.paw.webapp.security.jwt.TokenService;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
- * Stateless Spring Security for the REST API (LINEAMIENTOS-SPA-REST.md §1.8): no sessions, no form login,
+ * Stateless Spring Security for the REST API: no sessions, no form login,
  * no remember-me, no CSRF. Authentication is resolved per-request from the {@code Authorization} header by
  * {@link JwtAuthenticationFilter}. Every request needs a session except outside {@code /api} (the SPA build), an exact
  * list of public routes, and what no controller serves ({@link UnservedApiRequestMatcher}), which Jersey answers 404
@@ -86,11 +85,6 @@ public class WebAuthConfig {
     }
 
     @Bean
-    public UserDetailsService userDetailsService(final UserService userService) {
-        return new RydenUserDetailsService(userService);
-    }
-
-    @Bean
     public AuthenticationManager authenticationManager(
             final RydenAuthenticationProvider rydenAuthenticationProvider) {
         return new ProviderManager(List.of(rydenAuthenticationProvider));
@@ -109,7 +103,7 @@ public class WebAuthConfig {
 
     /**
      * Static SPA assets bypass the security filter chain entirely (no SecurityContext work, no headers
-     * processing). Revved {@code /public} and non-revved {@code /assets} (LINEAMIENTOS §4.3).
+     * processing). Revved {@code /public} and non-revved {@code /assets}.
      */
     @Bean
     public WebSecurityCustomizer staticResourcesSecurityCustomizer() {
@@ -155,19 +149,7 @@ public class WebAuthConfig {
                         .referrerPolicy(referrer -> referrer.policy(
                                 org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter
                                         .ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
-                        // Conservative CSP. Scripts stay 'self' (the Vite bundle is same-origin).
-                        // Google Fonts remain allowlisted until the SPA self-hosts Plus Jakarta /
-                        // Inter under /public (then drop fonts.googleapis.com / fonts.gstatic.com from CSP).
-                        // 'unsafe-inline' on style-src covers React/Bootstrap inline styles.
-                        // Images/media also allow {@code data:} and {@code blob:} (local upload
-                        // previews via {@code URL.createObjectURL}). Everything else is locked to self,
-                        // no plugins (object-src 'none'), no framing ancestors, fixed base-uri.
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'self'; img-src 'self' data: blob:; "
-                                        + "media-src 'self' blob:; "
-                                        + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                                        + "font-src 'self' https://fonts.gstatic.com; "
-                                        + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(ContentSecurityPolicy.DIRECTIVES)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(new NegatedRequestMatcher(ant("/api/**"))).permitAll()
                         // CORS preflight (harmless when same-origin).
@@ -231,14 +213,12 @@ public class WebAuthConfig {
     private static AuthenticationEntryPoint restAuthenticationEntryPoint(final LocaleMessages localeMessages) {
         return (request, response, authException) -> {
             // RFC 7235 §4.1 requires WWW-Authenticate on every 401. This belongs on the 401 only —
-            // never on the 403 (the caller IS authenticated there) — Q&A G11 Vitae "Header
-            // www-authenticate". Only advertise Bearer: Basic is accepted on login-style requests
+            // never on the 403 (the caller IS authenticated there). Only advertise Bearer: Basic is accepted on login-style requests
             // (`Authorization: Basic` built by the SPA's own JS, never a browser-native prompt) but is
             // never the scheme actually protecting a resource here — advertising "Basic" in the
             // challenge makes any browser that reaches a 401 directly (typed URL, broken subresource
             // link, no-JS request) pop up its native credential dialog, which this stateless JWT API
-            // never wants (another group's graded correction: "login form nativo del browser producto
-            // de un 401 mal manejado").
+            // never wants.
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.ERROR_UNAUTHORIZED,
                     localeMessages.msg(MessageKeys.ERROR_UNAUTHORIZED));

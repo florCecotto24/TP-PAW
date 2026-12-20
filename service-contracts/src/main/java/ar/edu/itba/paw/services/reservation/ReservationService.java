@@ -45,8 +45,9 @@ public interface ReservationService {
     boolean existsRiderReservationForCar(long riderId, long carId);
 
     /**
-     * Whether any reservation (any status) has one of these users as rider and the other as the car's
-     * owner. It is what lets each of them read the other's contact details.
+     * Whether a reservation that was not cancelled has one of these users as rider and the other as the car's
+     * owner. It is what lets each of them read the other's contact details: cancelling a request right after
+     * making it does not keep them.
      */
     boolean existsReservationBetween(long userId, long otherUserId);
 

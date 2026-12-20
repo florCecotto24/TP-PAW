@@ -29,13 +29,24 @@ public final class AvailabilityDto {
     public AvailabilityDto() {
     }
 
-    public static AvailabilityDto from(final CarAvailability availability, final UriInfo uriInfo) {
+    /** {@code availability.v1}: the pickup point without its street number, which is often the owner's home. */
+    public static AvailabilityDto fromPublic(final CarAvailability availability, final UriInfo uriInfo) {
+        return from(availability, false, uriInfo);
+    }
+
+    /** {@code availability.private.v1}, for the owner and admins: with the street number of the pickup point. */
+    public static AvailabilityDto fromPrivate(final CarAvailability availability, final UriInfo uriInfo) {
+        return from(availability, true, uriInfo);
+    }
+
+    private static AvailabilityDto from(
+            final CarAvailability availability, final boolean withStreetNumber, final UriInfo uriInfo) {
         final AvailabilityDto dto = new AvailabilityDto();
         dto.startDate = ISO_DATE.format(availability.getStartInclusive());
         dto.endDate = ISO_DATE.format(availability.getEndInclusive());
         dto.dayPrice = availability.getDayPriceValue();
         dto.startPointStreet = availability.getStartPointStreet();
-        dto.startPointNumber = availability.getStartPointNumber().orElse(null);
+        dto.startPointNumber = withStreetNumber ? availability.getStartPointNumber().orElse(null) : null;
         dto.checkInTime = availability.getCheckInTime().toString();
         dto.checkOutTime = availability.getCheckOutTime().toString();
         dto.kind = CarRestEnums.toRestName(availability.getKind());

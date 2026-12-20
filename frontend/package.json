@@ -8,7 +8,6 @@
     "dev": "vite --base=/",
     "dev:war": "vite --base=/paw-2026a-08/",
     "build": "tsc && vite build",
-    "build:pampero": "tsc && vite build",
     "build:root": "tsc && vite build --base=/",
     "preview": "vite preview",
     "test": "vitest run",

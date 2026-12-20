@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +34,7 @@ import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarPictureDao;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
 @Repository
@@ -49,9 +51,7 @@ public class ReservationJpaDao implements ReservationDao {
      * down to three queries per page (id-pagination native SQL, JPQL {@code JOIN FETCH} for the
      * reservation + car catalog, and a batched cover-image lookup). Composing this at the service
      * layer would either reintroduce N+1 reads against {@code car_pictures} or force every
-     * {@code ReservationCard} caller through a view-service shim. {@code AGENTS.md} cites
-     * {@code loadReservationCardsByIdNativeQuery} as the reference example for the N+1 rule and
-     * the same pattern lives in {@link ar.edu.itba.paw.persistence.car.CarJpaDao} and
+     * {@code ReservationCard} caller through a view-service shim. The same pattern lives in {@link ar.edu.itba.paw.persistence.car.CarJpaDao} and
      * {@link ar.edu.itba.paw.persistence.car.FavCarJpaDao}.
      */
     private final CarPictureDao carPictureDao;
@@ -302,10 +302,14 @@ public class ReservationJpaDao implements ReservationDao {
     public boolean existsBetweenUsers(final long userId, final long otherUserId) {
         final Number count = (Number) em.createQuery(
                         "SELECT COUNT(r) FROM Reservation r "
-                                + "WHERE (r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
-                                + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)")
+                                + "WHERE ((r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
+                                + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)) "
+                                + "AND r.status IN :statuses")
                 .setParameter("userId", userId)
                 .setParameter("otherUserId", otherUserId)
+                .setParameter("statuses", EnumSet.of(
+                        Reservation.Status.PENDING, Reservation.Status.ACCEPTED,
+                        Reservation.Status.STARTED, Reservation.Status.FINISHED))
                 .getSingleResult();
         return count != null && count.longValue() > 0;
     }
@@ -824,10 +828,6 @@ public class ReservationJpaDao implements ReservationDao {
         } else {
             return "r.created_at " + dir + ", r.id DESC";
         }
-    }
-
-    private static String escapeLike(final String raw) {
-        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**

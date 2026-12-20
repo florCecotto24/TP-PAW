@@ -221,7 +221,8 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void validateCarBrand(final long brandId) {
+    public void validateCarBrand(final long brandId, final long actingAdminId) {
+        assertAdminCaller(actingAdminId);
         if (carBrandService.findById(brandId).isEmpty()) {
             throw new CarBrandNotFoundException(brandId);
         }
@@ -230,7 +231,8 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void rejectCarBrand(final long brandId) {
+    public void rejectCarBrand(final long brandId, final long actingAdminId) {
+        assertAdminCaller(actingAdminId);
         carBrandService.findById(brandId).ifPresent(brand -> {
             LOGGER.atWarn()
                     .addArgument(brandId)
@@ -251,7 +253,8 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void validateCatalogEntry(final long modelId) {
+    public void validateCatalogEntry(final long modelId, final long actingAdminId) {
+        assertAdminCaller(actingAdminId);
         final CarModel model = carModelService.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
         final CarBrand brand = model.getBrand();
@@ -286,7 +289,8 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void rejectCatalogEntry(final long modelId) {
+    public void rejectCatalogEntry(final long modelId, final long actingAdminId) {
+        assertAdminCaller(actingAdminId);
         final CarModel model = carModelService.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
         final CarBrand brand = model.getBrand();

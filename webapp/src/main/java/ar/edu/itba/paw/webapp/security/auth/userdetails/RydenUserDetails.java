@@ -19,7 +19,7 @@ public final class RydenUserDetails implements UserDetails {
     private final Long roleAssignedBy;
     private final int passwordVersion;
 
-    public RydenUserDetails(
+    private RydenUserDetails(
             final long userId,
             final String email,
             final String forename,
@@ -38,10 +38,7 @@ public final class RydenUserDetails implements UserDetails {
         this.passwordVersion = passwordVersion;
     }
 
-    /**
-     * Builder for {@link RydenUserDetails}. Added to align with project-wide use of the Builder pattern
-     * for multi-argument value objects (does not replace the existing constructor; both are supported).
-     */
+    /** The only way to create one: email and authorities are required, the rest may stay unset. */
     public static Builder builder() {
         return new Builder();
     }

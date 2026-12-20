@@ -21,6 +21,12 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
     private EntityManager em;
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<OtpAttemptWindow> findByEmailKey(final String emailKey) {
+        return Optional.ofNullable(em.find(OtpAttemptWindow.class, emailKey));
+    }
+
+    @Override
     public void deleteByEmailKey(final String emailKey) {
         lockByEmailKey(emailKey).ifPresent(em::remove);
     }

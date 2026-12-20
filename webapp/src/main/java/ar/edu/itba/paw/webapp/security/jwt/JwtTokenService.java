@@ -23,7 +23,6 @@ import org.springframework.stereotype.Service;
 
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
 import ar.edu.itba.paw.webapp.config.properties.ConfiguredSecret;
-import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -41,9 +40,6 @@ public final class JwtTokenService implements TokenService {
     private static final String CLAIM_USER_ID = "userId";
     private static final String CLAIM_PASSWORD_VERSION = "passwordVersion";
 
-    /** Password-reset OTP grant: short access window; never renewed via refresh. */
-    private static final int PWD_RESET_ACCESS_MAX_MINUTES = 5;
-
     static final String ACCESS_TOKEN_HEADER = "X-Access-Token";
     static final String REFRESH_TOKEN_HEADER = "X-Refresh-Token";
     static final String AUTHENTICATED_USER_REL = "authenticated-user";
@@ -60,19 +56,11 @@ public final class JwtTokenService implements TokenService {
     public void attachTokenHeaders(final HttpServletResponse response,
                                    final RydenUserDetails principal,
                                    final HttpServletRequest request) {
-        final boolean passwordResetGrant = hasPasswordResetOtp(principal);
-        final int accessMinutes = passwordResetGrant
-                ? Math.min(properties.accessTokenMinutes(), PWD_RESET_ACCESS_MAX_MINUTES)
-                : properties.accessTokenMinutes();
-        response.setHeader(ACCESS_TOKEN_HEADER,
-                generateToken(principal, JwtTokenType.ACCESS, accessMinutes, principal.getAuthorities()));
-        // Password-reset OTP: never emit refresh. Refresh reloads roles from the DB and would
-        // turn a one-time code into a full multi-day session.
-        if (!passwordResetGrant) {
-            response.setHeader(REFRESH_TOKEN_HEADER,
-                    generateToken(principal, JwtTokenType.REFRESH, properties.refreshTokenDays() * 24 * 60,
-                            principal.getAuthorities()));
-        }
+        // A password-reset code never reaches here: the filter answers it with the user link alone.
+        response.setHeader(ACCESS_TOKEN_HEADER, generateToken(
+                principal, JwtTokenType.ACCESS, properties.accessTokenMinutes(), principal.getAuthorities()));
+        response.setHeader(REFRESH_TOKEN_HEADER, generateToken(
+                principal, JwtTokenType.REFRESH, properties.refreshTokenDays() * 24 * 60, principal.getAuthorities()));
         request.setAttribute(TOKENS_ISSUED_ATTRIBUTE, Boolean.TRUE);
         final String userUri = buildUserUri(request, principal.getUserId());
         response.addHeader("Link", String.format("<%s>; rel=\"%s\"", userUri, AUTHENTICATED_USER_REL));
@@ -131,25 +119,17 @@ public final class JwtTokenService implements TokenService {
 
     private RydenUserDetails toPrincipal(final Claims claims) {
         final Collection<? extends GrantedAuthority> authorities =
-                JwtAuthorityCodec.decode(claims.getSubject(), claims.get("authorities", String.class));
+                JwtAuthorityCodec.decode(claims.get("authorities", String.class));
         // Display names and roleAssignedBy stay out of the JWT (PII / stale metadata); load via API.
         // Missing passwordVersion (pre-migration tokens) → 0, matching the DB default.
         final Integer passwordVersionClaim = claims.get(CLAIM_PASSWORD_VERSION, Integer.class);
         final int passwordVersion = passwordVersionClaim != null ? passwordVersionClaim : 0;
-        return new RydenUserDetails(
-                claims.get(CLAIM_USER_ID, Long.class),
-                claims.getSubject(),
-                null,
-                null,
-                null,
-                authorities,
-                null,
-                passwordVersion);
-    }
-
-    private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {
-        return principal.getAuthorities().stream()
-                .anyMatch(a -> RydenAuthorities.PASSWORD_RESET_OTP.equals(a.getAuthority()));
+        return RydenUserDetails.builder()
+                .userId(claims.get(CLAIM_USER_ID, Long.class))
+                .email(claims.getSubject())
+                .authorities(authorities)
+                .passwordVersion(passwordVersion)
+                .build();
     }
 
     private static String encodeAuthorities(final Collection<? extends GrantedAuthority> authorities) {

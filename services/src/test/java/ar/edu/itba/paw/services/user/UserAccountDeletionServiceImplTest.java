@@ -13,6 +13,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
+import ar.edu.itba.paw.exception.user.LastAdminDeletionException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -84,6 +85,16 @@ class UserAccountDeletionServiceImplTest {
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(UserDeletionConflictException.class, () -> service.deleteAccount(USER_ID));
+    }
+
+    @Test
+    void testDeleteAccountRejectsTheLastAdmin() {
+        // 1.Arrange
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(liveUser()));
+        Mockito.when(userService.isLastAdmin(USER_ID)).thenReturn(true);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(LastAdminDeletionException.class, () -> service.deleteAccount(USER_ID));
     }
 
     @Test

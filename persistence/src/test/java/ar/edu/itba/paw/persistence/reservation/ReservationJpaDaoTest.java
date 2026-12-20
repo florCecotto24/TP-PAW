@@ -188,9 +188,21 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testExistsBetweenUsersCountsACancelledReservation() {
+    void testExistsBetweenUsersIgnoresACancelledReservation() {
         // 1. Arrange
         insertReservation("cancelled_by_owner", false, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
+    void testExistsBetweenUsersCountsAPendingReservation() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
 
         // 2. Act
         final boolean exists = dao.existsBetweenUsers(riderId, ownerId);
@@ -601,7 +613,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT MAX(id) FROM reservations WHERE car_id = ?", Long.class, carId);
     }
 
-    // --- Lock-and-refresh (F-05): the locked write must decide on the current row, not on the copy the
+    // --- Lock-and-refresh: the locked write must decide on the current row, not on the copy the
     // persistence context already holds. Each test loads the reservation first, then changes the row with
     // JDBC (as another committed transaction would) and calls the locked DAO method.
 
@@ -675,7 +687,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(0, cancelled);
     }
 
-    // --- Editing a pending reservation must not extend its unpaid hold (F-35).
+    // --- Editing a pending reservation must not extend its unpaid hold.
 
     @Test
     void testUpdateRiderPendingReservationPeriodKeepsThePaymentProofDeadline() {
@@ -731,7 +743,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT version FROM reservations WHERE id = ?", Long.class, reservationId));
     }
 
-    // --- Cancellation refunds decided on the locked row (F-05: the audit's lost-refund race).
+    // --- Cancellation refunds decided on the locked row, so a concurrent change cannot lose a refund.
 
     @Test
     void testParticipantCancellationRequiresARefundWhenThePaymentArrivedAfterLoading() {

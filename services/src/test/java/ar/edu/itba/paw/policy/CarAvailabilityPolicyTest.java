@@ -142,7 +142,7 @@ class CarAvailabilityPolicyTest {
 
     @Test
     void testValidateAvailabilityWithinPublishHorizonThrowsWhenEndIsBeforeReferenceDay() {
-        // 1.Arrange — A10: period end must not be before today (reference wall day)
+        // 1.Arrange — period end must not be before today (reference wall day)
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
         final LocalDate today = LocalDate.of(2026, 5, 3);
         final List<AvailabilityPeriod> periods = List.of(

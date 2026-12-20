@@ -1,9 +1,10 @@
 package ar.edu.itba.paw.webapp.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -228,25 +229,45 @@ class OtpAttemptHttpTest {
     }
 
     @Test
-    void testWithEveryAttemptUsedUpOnlyTheRightPasswordSignsIn() throws Exception {
+    void testPastTheLoginLimitTheRightPasswordIsRejectedToo() throws Exception {
         // 1.Arrange
         insertAccount(true);
-        insertCode("password_reset_codes");
         insertWindow(LOGIN_KEY, 8);
-        insertWindow(EMAIL, 8);
 
         // 2.Act
-        final MockHttpServletResponse wrong = signIn(WRONG_PASSWORD);
-        final MockHttpServletResponse right = signIn(PASSWORD);
+        final MockHttpServletResponse response = signIn(PASSWORD);
 
         // 3.Assert
-        assertEquals(429, wrong.getStatus());
-        assertRetryAfterWithin(wrong, Duration.ofMinutes(15));
-        assertEquals(HttpServletResponse.SC_OK, right.getStatus());
-        assertNotNull(right.getHeader("X-Access-Token"));
-        assertNotNull(right.getHeader("X-Refresh-Token"));
-        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(
-                jdbcTemplate, "otp_attempt_windows", "email_key = '" + LOGIN_KEY + "'"));
+        assertEquals(429, response.getStatus());
+        assertEquals("login_rate_limited", errorCode(response));
+    }
+
+    @Test
+    void testPastTheLoginLimitTheMessagePointsToThePasswordReset() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(LOGIN_KEY, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(PASSWORD);
+
+        // 3.Assert
+        assertEquals(
+                "Demasiadas contraseñas incorrectas. Esperá unos minutos o restablecé tu contraseña para entrar ahora.",
+                new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("message").asText());
+    }
+
+    @Test
+    void testPastTheLoginLimitTheRightPasswordIssuesNoTokens() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertWindow(LOGIN_KEY, 8);
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(PASSWORD);
+
+        // 3.Assert
+        assertNull(response.getHeader("X-Access-Token"));
     }
 
     @Test

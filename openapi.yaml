@@ -3,9 +3,7 @@ openapi: 3.0.3
 ##############################################################################
 # Ryden REST API — PAW 2026a-08
 #
-# Diseñado siguiendo LINEAMIENTOS-SPA-REST.md (cátedra purista REST).
-#
-# NOTA DE DISEÑO IMPORTANTE (ver PROPUESTA-TP3.md §4, decisión D1):
+# NOTA DE DISEÑO:
 #   En el código REAL no existe una entidad `Listing` ni `ListingUnpauseRequest`.
 #   Una "publicación" = un `Car` + sus filas `CarAvailability`. El estado de
 #   publicación (active/paused/admin_paused/...) vive en `Car.status`.
@@ -19,13 +17,13 @@ openapi: 3.0.3
 #     NUNCA application/json genérico.
 #   - Autenticación stateless por header Authorization (Basic para "loguear",
 #     Bearer para el resto). NO hay /login, /register, /refresh. Ver
-#     securitySchemes y PROPUESTA-TP3.md §2.
+#     securitySchemes.
 #   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
 #     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
 #   - Tras autenticar con Basic o renovar con un Refresh token, el server
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
-#     usuario logueado (sustituto canónico de /me, ver decisión D2).
+#     usuario logueado (sustituto canónico de /me).
 #   - Caché (ApiCacheHeadersFilter, en TODAS las respuestas): `Vary: Authorization`
 #     siempre; `Cache-Control: private` si el request trae Authorization;
 #     `private, no-store` si la respuesta emite tokens. Los GET JSON sin política
@@ -36,10 +34,8 @@ openapi: 3.0.3
 #     entidades, nunca {content,page,totalPages}.
 #   - Toda representación trae un bloque `links` con `self` + relacionados.
 #     Los links se generan on-the-fly con UriInfo; nunca se persisten.
-#   - Colecciones: dos patrones documentados (ver info.description y AGENTS.md
-#     § Hypermedia collections):
-#       (A) link-only — eliminado: la cátedra penaliza las colecciones que
-#           obligan a un GET por ítem.
+#   - Colecciones (ver info.description):
+#       (A) link-only — no se usa: obligaría al cliente a un GET por ítem.
 #       (B) embedded — colección principal, sub-recurso o valor sin URN
 #           propia (GET /cars browse y similares, GET /reservations,
 #           GET /reviews, pictures, availabilities, messages,
@@ -58,14 +54,13 @@ info:
 
     ## Colecciones: link-only vs embedded (decisión de diseño REST)
 
-    Alineado con lineamientos de la cátedra (ver AGENTS.md):
-    (no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos).
+    Criterio: no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos.
 
     **Link-only (patrón A)** — una colección que solo lista `Links` y obliga al
-    cliente a un GET por ítem. **No se usa**: la cátedra lo penaliza como error
-    REST. Toda colección devuelve sus ítems con contenido y `links.self`.
+    cliente a un GET por ítem. **No se usa**: toda colección devuelve sus ítems
+    con contenido y `links.self`.
     En `GET /reviews`, el nombre visible del autor se obtiene siguiendo
-    `links.author` (H-F1): no se embebe forename/surname en la reseña.
+    `links.author`: no se embebe forename/surname en la reseña.
 
     **Embedded (patrón B)** — permitido cuando (1) la colección *es* la vista
     principal de ese recurso o sub-recurso, (2) los ítems no son copias de
@@ -75,8 +70,6 @@ info:
     `/reservations/{id}/messages`, `/cars/{id}/bookable-segments` (valores
     calculados sin URN), catálogo (`/brands`, `/neighborhoods`, …).
 
-    Detalle operativo: `AGENTS.md` § Hypermedia collections.
-
     ## Modificaciones concurrentes
 
     Usuarios, autos y reservas tienen control optimista de versión: si otra
@@ -85,18 +78,14 @@ info:
     cliente recarga el recurso y vuelve a intentar.
 
 servers:
-  - url: /webapp/api
-    description: >
-      API bajo el context path local (Jetty / `webapp.war` → `/webapp`).
-      La SPA vive en /webapp/; los recursos REST en /webapp/api/.
   - url: /paw-2026a-08/api
     description: >
-      API en Pampero (`http://pawserver.it.itba.edu.ar/paw-2026a-08/api`).
-      Empaquetar la SPA con `npm run build:pampero` (Vite base `/paw-2026a-08/`).
+      La API bajo el context path de Jetty en local y de Pampero
+      (`http://pawserver.it.itba.edu.ar/paw-2026a-08/api`). `mvn clean package` arma la SPA con el
+      `base` de Vite `/paw-2026a-08/`.
   - url: /api
     description: >
-      API sin context path (contenedor montado en `/`).
-      Ajustar el prefijo al probar según el entorno.
+      La API a través del servidor de desarrollo de Vite (`npm run dev`), que la reenvía a Jetty.
 
 tags:
   - name: index
@@ -132,7 +121,7 @@ paths:
   /:
     get:
       tags: [index]
-      summary: Descriptor de la API (opcional, §1.10)
+      summary: Descriptor de la API
       description: >
         Devuelve los recursos top-level y los query params que aceptan, para
         clientes genéricos / crawlers. También es un buen endpoint "neutro"
@@ -293,7 +282,7 @@ paths:
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
           autorizado).
         - `application/vnd.paw.user.contact.v1+json` — nombre, email y teléfono, para quien tiene una
-          reserva con ese usuario (uno es el rider y el otro el dueño del auto, en cualquier estado), el
+          reserva no cancelada con ese usuario (uno es el rider y el otro el dueño del auto), el
           propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
@@ -338,7 +327,7 @@ paths:
           y no cuenta para la cuota (primero se verifica el email, con su propio código).
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP).
-          El OTP se consume al completar el reset (decisión D4).
+          El OTP se consume al completar el reset.
         - Pedir un código de verificación nuevo → exactamente `{ "emailVerified": false }`, sin
           sesión → 204 y código nuevo por mail mientras la cuenta no esté verificada (en una
           cuenta ya verificada no hace nada). Si ya hay un código vigente, no se emite otro.
@@ -354,7 +343,7 @@ paths:
 
         La verificación de email en sí NO usa PATCH: el OTP se presenta como
         Basic email:otp en cualquier request autenticado (p. ej. login);
-        el backend consume el código y marca emailVerified (decisión D3).
+        el backend consume el código y marca emailVerified.
 
         Reglas de negocio (no auto-bloqueo, no bloquear al grantor, etc.) se
         mapean a 403 vía ExceptionMapper.
@@ -384,8 +373,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            El usuario está borrado (UserDeletedException), o se pidió el código de reset de una
-            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`).
+            El usuario está borrado (UserDeletedException), se pidió el código de reset de una
+            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`), o un
+            admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
+            se lo dio (`admin.role.cannotDemoteGrantor`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -405,7 +396,8 @@ paths:
         "409":
           description: >
             El usuario participa, como rider o como dueño, en una reserva pendiente, aceptada o en curso,
-            o en una cancelada con reembolso pendiente (UserDeletionConflictException).
+            o en una cancelada con reembolso pendiente (UserDeletionConflictException), o es el único
+            admin que queda (`user.delete.lastAdmin`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -608,7 +600,7 @@ paths:
         **Patrón B (embebido):** la colección devuelve las reseñas con su
         contenido (`ReviewDto`) y cada una trae `links.self` a su URN canónica
         `GET /reviews/{reviewId}`. El display name del autor se obtiene
-        siguiendo `links.author` (H-F1); `ReviewDto` no embebe campos del autor.
+        siguiendo `links.author`; `ReviewDto` no embebe campos del autor.
       parameters:
         - name: car
           in: query
@@ -729,7 +721,7 @@ paths:
         distintas pantallas del MVC (home cheapest/recent, búsqueda pública,
         "mis autos", listado admin) colapsan acá variando query params +
         autorización. Paginación por header `Link`. Semántica según query
-        (decisión documentada, ver auditoría A14): (1) `status` sin `owner` y
+        (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
         (`status=all` → TODO el catálogo); (2) `owner` →
         "autos de este usuario": si el llamante es ese
@@ -743,8 +735,8 @@ paths:
         ofrece devuelve `406`.
 
         **Representación embebida (patrón B):** esta URI es la colección
-        *principal* de autos (browse, home, mis autos, admin). LINEAMIENTOS
-        §1.6: el body es la lista de autos (teasers `CarSummaryDto` o `CarDto`),
+        *principal* de autos (browse, home, mis autos, admin): el body es la
+        lista de autos (teasers `CarSummaryDto` o `CarDto`),
         no links sueltos. Cada ítem trae `links.self` → `GET /cars/{id}`; no
         duplica el recurso en otra URN. Los autos similares son el filtro
         `similarTo` (URN en `car.links.similar`), no otra colección.
@@ -1035,7 +1027,7 @@ paths:
             desactivar vía PATCH (usar DELETE).
     delete:
       tags: [cars]
-      summary: Desactivar (soft-delete) el auto (owner) — ver decisión D5
+      summary: Desactivar (soft-delete) el auto (owner)
       responses:
         "204": { description: Desactivado. }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1098,11 +1090,11 @@ paths:
             schema: { $ref: "#/components/schemas/AvailabilityCreateDto" }
       responses:
         "201":
-          description: Período creado.
+          description: Período creado, con el número de calle (lo creó el dueño).
           headers:
             Location: { $ref: "#/components/headers/Location" }
           content:
-            application/vnd.paw.availability.v1+json:
+            application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1146,6 +1138,13 @@ paths:
     get:
       tags: [cars]
       summary: Detalle de un período
+      description: >
+        Dos representaciones de la misma URN, elegidas con `Accept`:
+        `availability.v1+json` (pública, sin número de calle, que muchas veces
+        es el domicilio del dueño) y `availability.private.v1+json` (con el
+        número, solo para el dueño del auto y los admins: cualquier otro recibe
+        403, o 401 sin sesión). Un comodín resuelve a la pública. Quien reserva
+        recibe la dirección completa en la reserva.
       security: []
       responses:
         "200":
@@ -1153,6 +1152,10 @@ paths:
           content:
             application/vnd.paw.availability.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
+            application/vnd.paw.availability.private.v1+json:
+              schema: { $ref: "#/components/schemas/AvailabilityDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [cars]
@@ -1174,9 +1177,9 @@ paths:
             schema: { $ref: "#/components/schemas/AvailabilityCreateDto" }
       responses:
         "200":
-          description: Período editado.
+          description: Período editado, con el número de calle.
           content:
-            application/vnd.paw.availability.v1+json:
+            application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
         "400":
           description: >-
@@ -1365,7 +1368,7 @@ paths:
       summary: Listar reservas (reemplaza /my-reservations, /my-cars/reservations, /admin/reservations)
       description: >
         Una sola colección. El rol del llamante + query params determinan qué
-        ve (decisión documentada, ver auditoría A14): (1) `rider` → reservas
+        ve: (1) `rider` → reservas
         donde el usuario es rider, requiere ser ese usuario o admin (403 si
         no); (2) sin `rider`, `owner` → reservas sobre autos del usuario,
         mismo chequeo self-o-admin; (3) sin `rider` ni `owner` → TODAS las
@@ -1832,7 +1835,7 @@ paths:
     patch:
       tags: [catalog]
       summary: Aprobar marca (admin) — reemplaza /admin/catalog/.../validate
-      description: '{ "validated": true } aprueba la marca (solo admin). Rechazar = DELETE (decisión D6).'
+      description: '{ "validated": true } aprueba la marca (solo admin). Rechazar = DELETE.'
       requestBody:
         required: true
         content:
@@ -2194,8 +2197,9 @@ components:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     TooManyRequests:
       description: >
-        429 — Con `Basic`, la contraseña es equivocada y la cuenta agotó sus intentos (`code`
-        `login_rate_limited`), o agotó los de código (`code` `otp_rate_limited`); o agotó sus
+        429 — Con `Basic`, la cuenta agotó sus intentos de contraseña (`code` `login_rate_limited`):
+        mientras dure la ventana no se compara ninguna, ni la correcta, y el código de reset sigue
+        entrando; o agotó los de código (`code` `otp_rate_limited`); o agotó sus
         pedidos de código de reset (`code` `user.otp.attemptsExceeded`), hasta que venza la ventana.
       headers:
         Retry-After: { $ref: "#/components/headers/Retry-After" }
@@ -2580,7 +2584,7 @@ components:
       type: object
       description: >
         Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
-        reserva con el usuario, el propio usuario o un admin.
+        reserva no cancelada con el usuario, el propio usuario o un admin.
       properties:
         forename: { type: string }
         surname: { type: string }
@@ -2828,7 +2832,12 @@ components:
         endDate: { type: string, format: date }
         dayPrice: { type: number }
         startPointStreet: { type: string }
-        startPointNumber: { type: string, nullable: true }
+        startPointNumber:
+          type: string
+          nullable: true
+          description: >-
+            Solo en `availability.private.v1+json` (dueño del auto y admins); en
+            `availability.v1+json` es null. Quien reserva lo recibe en la reserva.
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
         kind: { type: string, enum: [offered, withdrawn] }
@@ -3014,7 +3023,7 @@ components:
         queda como UNIQUE para la regla de "una reseña por lado", ya no como PK.
         Esto le da a cada reseña una URN única (`links.self` → `/reviews/{id}`).
         El nombre visible del autor no se embebe aquí: follow intencional de
-        `links.author` (H-F1) tras cargar el `ReviewDto`.
+        `links.author` tras cargar el `ReviewDto`.
       properties:
         rating: { type: integer, minimum: 1, maximum: 5, nullable: true }
         comment: { type: string, nullable: true }
@@ -3025,7 +3034,7 @@ components:
             - $ref: "#/components/schemas/ReviewLinks"
           description: >
             self (`/reviews/{id}`), reservation, car, author, image (si hay).
-            `author` es el hop intencional (H-F1) para el display name; no se
+            `author` es el hop intencional para el display name; no se
             duplican forename/surname en el body de la reseña.
 
     # ----- CATALOG -----

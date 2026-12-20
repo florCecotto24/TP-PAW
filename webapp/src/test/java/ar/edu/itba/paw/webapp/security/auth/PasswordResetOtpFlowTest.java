@@ -58,8 +58,7 @@ import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * The password reset end to end through the real authentication stack: {@link JwtAuthenticationFilter},
- * the {@code ProviderManager} of {@link WebAuthConfig} (which erases credentials after authenticating, the
- * cause of F-01) and {@link RydenAuthenticationProvider}, then {@code PATCH /users/{id}} as
+ * the {@code ProviderManager} of {@link WebAuthConfig} (which erases credentials after authenticating) and {@link RydenAuthenticationProvider}, then {@code PATCH /users/{id}} as
  * {@code UserController} routes it. Only persistence is replaced, by an in-memory reset service and user.
  */
 class PasswordResetOtpFlowTest {

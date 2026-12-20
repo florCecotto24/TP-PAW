@@ -35,7 +35,7 @@ class ReviewServiceImplTest {
     private static final long RIDER_ID = 200L;
     private static final long RESERVATION_ID = 300L;
 
-    // In-memory fake per AGENTS.md TEST-8: writes are observed only through the DAO read
+    // In-memory fake: writes are observed only through the DAO read
     // contract (the Review the SUT returns after re-reading), never through recorded calls.
     private RecordingReviewDao reviewDao;
 
@@ -153,8 +153,6 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitOwnerReviewOfRiderRejectsRatingBelowRange() {
-        // Split out of the original "rating out of range" test so each @Test has a single Act
-        // call (TEST-2: one behavior per test).
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 0, null));
         Assertions.assertEquals(MessageKeys.REVIEW_RATING_INVALID, ex.getMessageCode());

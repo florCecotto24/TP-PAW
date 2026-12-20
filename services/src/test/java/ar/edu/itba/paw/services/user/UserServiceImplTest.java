@@ -24,6 +24,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
@@ -227,8 +229,8 @@ public class UserServiceImplTest {
 
     // NOTE: no happy-path test for updateDisplayName/updatePhoneNumber/updateBirthDate/updateAbout/
     // promoteToAdmin: those methods are void and delegate the write to UserDao without mutating the
-    // loaded entity or returning anything, so the success path has no observable under the course
-    // rules (TEST-4 / no verify allowed). Only the guard (exception) paths are testable here.
+    // loaded entity or returning anything, so the success path has nothing to assert without
+    // checking interactions. Only the guard (exception) paths are testable here.
 
     @Test
     public void testUpdateDisplayNameUserMissingThrows() {
@@ -343,6 +345,66 @@ public class UserServiceImplTest {
                 AdminPromoterNotAdminException.class,
                 () -> userService.promoteToAdmin(20L, 10L));
         Assertions.assertEquals(MessageKeys.ADMIN_PROMOTE_NOT_ADMIN, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testDemoteFromAdminRejectsTheAdminDemotingThemself() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(admin(10L, null)));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(AdminCannotDemoteSelfException.class, () -> userService.demoteFromAdmin(10L, 10L));
+    }
+
+    @Test
+    public void testDemoteFromAdminRejectsDemotingTheAdminWhoGrantedTheRole() {
+        // 1. Arrange — admin 20 was made admin by admin 10
+        Mockito.when(userDao.getUserById(20L)).thenReturn(Optional.of(admin(20L, 10L)));
+        Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(admin(10L, null)));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(
+                AdminCannotDemoteGrantorException.class, () -> userService.demoteFromAdmin(10L, 20L));
+    }
+
+    @Test
+    public void testIsLastAdminWhenNoOtherAdminIsLeft() {
+        // 1. Arrange
+        Mockito.when(userDao.findRolesForUser(10L)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(userDao.countAdmins()).thenReturn(1L);
+
+        // 2. Act / 3. Assert
+        Assertions.assertTrue(userService.isLastAdmin(10L));
+    }
+
+    @Test
+    public void testIsNotLastAdminWhileAnotherAdminIsLeft() {
+        // 1. Arrange
+        Mockito.when(userDao.findRolesForUser(10L)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(userDao.countAdmins()).thenReturn(2L);
+
+        // 2. Act / 3. Assert
+        Assertions.assertFalse(userService.isLastAdmin(10L));
+    }
+
+    @Test
+    public void testARegularUserIsNotTheLastAdmin() {
+        // 1. Arrange
+        Mockito.when(userDao.findRolesForUser(10L)).thenReturn(List.of(UserRole.USER));
+
+        // 2. Act / 3. Assert
+        Assertions.assertFalse(userService.isLastAdmin(10L));
+    }
+
+    private static User admin(final long id, final Long grantedBy) {
+        return User.builder()
+                .id(id)
+                .email("admin" + id + "@test.com")
+                .forename("Ad")
+                .surname("Min")
+                .userRole(UserRole.ADMIN)
+                .roleAssignedBy(grantedBy)
+                .build();
     }
 
     @Test

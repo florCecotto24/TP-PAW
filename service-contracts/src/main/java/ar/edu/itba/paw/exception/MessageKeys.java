@@ -67,6 +67,7 @@ public final class MessageKeys {
     public static final String USER_ACCOUNT_NOT_FOUND = "user.account.notFound";
     public static final String USER_ACCOUNT_DELETED = "user.account.deleted";
     public static final String USER_DELETE_ACTIVE_RESERVATIONS = "user.delete.activeReservations";
+    public static final String USER_DELETE_LAST_ADMIN = "user.delete.lastAdmin";
     public static final String USER_PROFILE_PHONE_INVALID = "user.profile.phoneInvalid";
     public static final String USER_PROFILE_BIRTH_DATE_FUTURE = "user.profile.birthDateFuture";
     public static final String USER_VERIFICATION_CODE_INVALID = "user.verification.codeInvalid";
@@ -145,6 +146,8 @@ public final class MessageKeys {
     // admin
     public static final String ADMIN_BLOCK_CANNOT_BLOCK_GRANTOR = "admin.block.cannotBlockGrantor";
     public static final String ADMIN_BLOCK_CANNOT_BLOCK_SELF = "admin.block.cannotBlockSelf";
+    public static final String ADMIN_ROLE_CANNOT_DEMOTE_SELF = "admin.role.cannotDemoteSelf";
+    public static final String ADMIN_ROLE_CANNOT_DEMOTE_GRANTOR = "admin.role.cannotDemoteGrantor";
     public static final String ADMIN_PROMOTE_NOT_ADMIN = "admin.promote.notAdmin";
     public static final String ADMIN_PROMOTE_ALREADY_ADMIN = "admin.promote.alreadyAdmin";
     public static final String ADMIN_PAUSE_CANNOT_PAUSE_ADMIN_CAR = "admin.pause.cannotPauseAdminCar";
@@ -178,6 +181,7 @@ public final class MessageKeys {
 
     /** Wrong email or password, or a Basic header that cannot be decoded (401 {@code invalid_credentials}). */
     public static final String AUTH_CREDENTIALS_INVALID = "auth.credentials.invalid";
+    public static final String AUTH_LOGIN_RATE_LIMITED = "auth.login.rateLimited";
 
     /** Account without a stored password: it has to set one with a reset code (401 {@code password_reset_required}). */
     public static final String AUTH_PASSWORD_RESET_REQUIRED = "auth.passwordResetRequired";

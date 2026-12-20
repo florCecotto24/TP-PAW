@@ -72,7 +72,7 @@ public class CarPublishingServiceImpl implements CarPublishingService {
 
         // Admins skip the pending-validation flow: they're trusted to add catalog entries directly.
         if (newCatalogEntry && owner.isAdmin()) {
-            adminService.validateCatalogEntry(resolvedModel.getId());
+            adminService.validateCatalogEntry(resolvedModel.getId(), ownerId);
         }
 
         final Car car = carService.publishCar(

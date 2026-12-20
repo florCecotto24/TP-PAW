@@ -217,6 +217,24 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testCountAdminsLeavesOutRegularUsersAndDeletedAdmins() {
+        // 1. Arrange
+        final long before = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE user_role = 'ADMIN' AND deleted_at IS NULL", Long.class);
+        dao.createUser("live-admin@test.com", "Live", "Admin", "hash", UserRole.ADMIN, true, null);
+        final User deleted = dao.createUser("gone-admin@test.com", "Gone", "Admin", "hash", UserRole.ADMIN, true, null);
+        dao.createUser("plain@test.com", "Plain", "User", "hash");
+        em.flush();
+        jdbcTemplate.update("UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", deleted.getId());
+
+        // 2. Act
+        final long admins = dao.countAdmins();
+
+        // 3. Assert
+        Assertions.assertEquals(before + 1, admins);
+    }
+
+    @Test
     void testFindPasswordVersionReadsAResetMadeAfterTheUserWasLoaded() {
         // 1. Arrange
         final User created = dao.createUser("reset-later@test.com", "Later", "Reset", "hash");
@@ -419,6 +437,31 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         // 3.Assert
         Assertions.assertEquals(1L, page.getTotalItems());
         Assertions.assertEquals(List.of(liveId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @Test
+    void testFindUsersPaginatedMatchesAnUnderscoreLiterally() {
+        // 1.Arrange — unescaped, `_` would match any character and find both
+        final long underscoreId = insertUser("ana_b@test.com", null);
+        insertUser("anaxb@test.com", null);
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, null, "ana_b");
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(underscoreId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @Test
+    void testFindUsersPaginatedMatchesAPercentSignLiterally() {
+        // 1.Arrange
+        insertUser("plain@test.com", null);
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, null, "%");
+
+        // 3.Assert
+        Assertions.assertEquals(0L, page.getTotalItems());
     }
 
     @Test

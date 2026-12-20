@@ -56,10 +56,17 @@
     <dispatcher>FORWARD</dispatcher>
   </filter-mapping>
 
-  <!-- Request UTF-8 only: do not force response charset (breaks image/* + nosniff in <img>). -->
+  <!--
+    UTF-8 for requests that name no charset. The response is left alone: forcing it would append
+    ;charset=UTF-8 to image/* and, with nosniff, browsers would not paint those bytes.
+  -->
   <filter>
     <filter-name>characterEncodingFilter</filter-name>
-    <filter-class>ar.edu.itba.paw.webapp.filter.Utf8RequestEncodingFilter</filter-class>
+    <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
+    <init-param>
+      <param-name>encoding</param-name>
+      <param-value>UTF-8</param-value>
+    </init-param>
   </filter>
   <filter-mapping>
     <filter-name>characterEncodingFilter</filter-name>

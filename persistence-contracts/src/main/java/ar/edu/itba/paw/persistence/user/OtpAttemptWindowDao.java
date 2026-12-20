@@ -2,11 +2,15 @@ package ar.edu.itba.paw.persistence.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
 
 /** OTP attempt windows keyed by normalized email. */
 public interface OtpAttemptWindowDao {
+
+    /** The window of {@code emailKey}, expired or not, if it has one. */
+    Optional<OtpAttemptWindow> findByEmailKey(String emailKey);
 
     /** Deleting a window that is already gone, also by a concurrent transaction, does nothing. */
     void deleteByEmailKey(String emailKey);

@@ -71,6 +71,9 @@ public interface UserService {
      */
     List<UserRole> findRolesForUser(long userId);
 
+    /** Whether {@code userId} is an admin and no other account that was not deleted is one. */
+    boolean isLastAdmin(long userId);
+
     /**
      * Updates first name and last name (max 50 characters each, no whitespace).
      */
@@ -301,6 +304,9 @@ public interface UserService {
      * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when either user does not exist
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when
      *         {@code assignedByUserId} is not an administrator
+     * @throws ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException when both ids are the same
+     * @throws ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException when the target granted the
+     *         admin role to {@code assignedByUserId}
      */
     void demoteFromAdmin(long targetUserId, long assignedByUserId);
 

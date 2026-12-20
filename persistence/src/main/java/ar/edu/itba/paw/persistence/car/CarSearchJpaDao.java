@@ -36,6 +36,7 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
 @Repository
@@ -408,7 +409,7 @@ public class CarSearchJpaDao implements CarSearchDao {
             final StringBuilder sql, final Map<String, Object> params,
             final CarSearchCriteria criteria) {
         if (criteria.getQuery() != null) {
-            final String q = "%" + CarQueries.escapeLike(criteria.getQuery()) + "%";
+            final String q = "%" + escapeLike(criteria.getQuery()) + "%";
             sql.append("AND (LOWER(cb.name) LIKE LOWER(:search) ESCAPE '\\' "
                     + "OR LOWER(cm.name) LIKE LOWER(:search) ESCAPE '\\' "
                     + "OR LOWER(COALESCE(c.description, '')) LIKE LOWER(:search) ESCAPE '\\' "

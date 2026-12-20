@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -29,6 +30,24 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
 
     @PersistenceContext
     private EntityManager em;
+
+    @Test
+    void testFindByEmailKeyReadsTheStoredFailures() {
+        // 1.Arrange
+        insertWindow(KEY, 6, NOW.minus(5, ChronoUnit.MINUTES));
+
+        // 2.Act
+        final Optional<OtpAttemptWindow> window = dao.findByEmailKey(KEY);
+
+        // 3.Assert
+        Assertions.assertEquals(6, window.orElseThrow().getFailures());
+    }
+
+    @Test
+    void testFindByEmailKeyIsEmptyWithoutAWindow() {
+        // 2.Act / 3.Assert
+        Assertions.assertTrue(dao.findByEmailKey(KEY).isEmpty());
+    }
 
     @Test
     void testRegisterFailureOpensTheWindowOnTheFirstFailure() {

@@ -8,11 +8,8 @@ import org.springframework.security.core.GrantedAuthority;
 import ar.edu.itba.paw.models.security.UserRole;
 
 /**
- * Stateless helpers to inspect Spring Security {@link Authentication} objects.
- *
- * Centralises the {@link UserRole#ADMIN} authority check that several components (HTTP {@code access()}
- * managers, the STOMP channel interceptor, controllers that need to vary the page model for admins)
- * used to inline as an authorities loop.
+ * Stateless helpers to inspect Spring Security {@link Authentication} objects: whether one is an
+ * {@link UserRole#ADMIN} or holds a password-reset code.
  */
 public final class AuthenticationAuthorities {
 

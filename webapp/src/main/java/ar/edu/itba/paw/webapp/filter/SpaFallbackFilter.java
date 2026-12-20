@@ -13,6 +13,8 @@ import javax.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import ar.edu.itba.paw.webapp.security.ContentSecurityPolicy;
+
 /**
  * Serves {@code index.html} for SPA deep-links before Jersey rejects unknown HTML paths,
  * and routes static assets straight to the container's {@code default} servlet before Jersey.
@@ -49,13 +51,7 @@ public final class SpaFallbackFilter extends OncePerRequestFilter {
             response.setHeader("X-Content-Type-Options", "nosniff");
             response.setHeader("X-Frame-Options", "DENY");
             response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-            response.setHeader(
-                    "Content-Security-Policy",
-                    "default-src 'self'; img-src 'self' data: blob:; "
-                            + "media-src 'self' blob:; "
-                            + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                            + "font-src 'self' https://fonts.gstatic.com; "
-                            + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+            response.setHeader("Content-Security-Policy", ContentSecurityPolicy.DIRECTIVES);
             request.getRequestDispatcher(INDEX_HTML).forward(request, response);
             return;
         }

@@ -42,13 +42,6 @@ function defaultDownloadName(contentType: string, fileName?: string): string {
   return fileName ?? 'document';
 }
 
-function canOpenInline(contentType: string, fileName?: string): boolean {
-  const name = (fileName ?? '').toLowerCase();
-  if (name.endsWith('.pdf')) return true;
-  if (/\.(jpe?g|png|gif|webp|bmp|svg)$/.test(name)) return true;
-  return contentType.startsWith('image/') || contentType.includes('pdf');
-}
-
 function sniffViewableMime(bytes: Uint8Array): string | null {
   for (const { mime, match } of VIEWABLE_SIGNATURES) {
     if (match(bytes)) return mime;
@@ -56,30 +49,30 @@ function sniffViewableMime(bytes: Uint8Array): string | null {
   return null;
 }
 
-async function resolveViewableMime(blob: Blob, fileName?: string): Promise<string | null> {
-  const declared = blob.type || 'application/octet-stream';
-  if (canOpenInline(declared, fileName)) return declared;
+/**
+ * Only a PDF or a raster image, recognised by its bytes, opens in a tab. The declared type and the file name are
+ * ignored: a page of this origin built from an uploaded file could read the session.
+ */
+async function resolveViewableMime(blob: Blob): Promise<string | null> {
   const header = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
   return sniffViewableMime(header);
 }
 
 /**
- * Descarga un recurso binario autenticado (documento KYC, comprobante de pago/reembolso, adjunto
- * de chat) vía el cliente central ({@link sessionClient.getBlobDownload}) y lo abre en una pestaña
- * nueva o lo descarga con un nombre razonable.
+ * Downloads an authenticated binary (KYC document, payment or refund receipt, chat attachment) through
+ * {@link sessionClient.getBlobDownload} and opens it in a new tab or saves it with a sensible name.
  *
- * Usa un `<a>` programático en lugar de `window.open` para evitar falsos negativos cuando el
- * navegador bloquea pop-ups tras un `await` (el blob sí llegó, pero la UI mostraba error).
+ * Uses a programmatic `<a>` instead of `window.open`: browsers block pop-ups opened after an `await`, which
+ * made the UI report an error although the file had arrived.
  */
 export async function openAuthenticatedBinary(path: string): Promise<boolean> {
   const download = await sessionClient.getBlobDownload(path);
   if (!download) return false;
 
   const { blob, fileName } = download;
-  const viewableMime = await resolveViewableMime(blob, fileName);
-  const typedBlob =
-    viewableMime && viewableMime !== blob.type ? new Blob([blob], { type: viewableMime }) : blob;
-  const contentType = typedBlob.type || 'application/octet-stream';
+  const viewableMime = await resolveViewableMime(blob);
+  const typedBlob = new Blob([blob], { type: viewableMime ?? 'application/octet-stream' });
+  const contentType = viewableMime ?? (blob.type || 'application/octet-stream');
   const objectUrl = URL.createObjectURL(typedBlob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
@@ -98,7 +91,6 @@ export async function openAuthenticatedBinary(path: string): Promise<boolean> {
 
 // Exported for unit tests.
 export const __testing = {
-  canOpenInline,
   sniffViewableMime,
   resolveViewableMime,
 };

@@ -24,6 +24,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
 import ar.edu.itba.paw.webapp.support.BrandCatalogSupport;
+import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 
 /**
@@ -36,6 +37,7 @@ public class BrandController {
 
     private final BrandCatalogSupport brandCatalogSupport;
     private final PaginationSupport paginationSupport;
+    private final CurrentUserResolver currentUserResolver;
 
     @Context
     private UriInfo uriInfo;
@@ -43,9 +45,11 @@ public class BrandController {
     @Autowired
     public BrandController(
             final BrandCatalogSupport brandCatalogSupport,
-            final PaginationSupport paginationSupport) {
+            final PaginationSupport paginationSupport,
+            final CurrentUserResolver currentUserResolver) {
         this.brandCatalogSupport = brandCatalogSupport;
         this.paginationSupport = paginationSupport;
+        this.currentUserResolver = currentUserResolver;
     }
 
     // validated=false (pending brands) is admin-only: PendingCatalogRequestMatcher in WebAuthConfig.
@@ -81,13 +85,13 @@ public class BrandController {
     @Consumes(VndMediaType.BRAND_V1_JSON)
     @Produces(VndMediaType.BRAND_V1_JSON)
     public Response approveBrand(@PathParam("id") final long id, @NotNull @Valid final CatalogApprovalDto patch) {
-        return brandCatalogSupport.approveBrand(id, patch, uriInfo);
+        return brandCatalogSupport.approveBrand(id, patch, currentUserResolver.requireUserId(), uriInfo);
     }
 
     @DELETE
     @Path("/{id}")
     @PreAuthorize("@userResourceAccess.isAdmin()")
     public Response rejectBrand(@PathParam("id") final long id) {
-        return brandCatalogSupport.rejectBrand(id);
+        return brandCatalogSupport.rejectBrand(id, currentUserResolver.requireUserId());
     }
 }

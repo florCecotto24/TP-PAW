@@ -496,11 +496,18 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
                     MessageKeys.RESERVATION_CHAT_ATTACHMENT_TOO_LARGE,
                     chatAttachmentUploadPolicy.getMaxMegabytesRoundedUp());
         }
-        // Raster images + PDF: require magic-bytes match (same policy as KYC / receipts).
-        // Office/zip/video remain MIME+extension only (no sniffer in BinaryMagicBytes).
+        // Raster images and PDF must match their magic bytes (same policy as KYC / receipts), and a video must be one.
+        // Office and zip files keep MIME + extension only: they are always downloaded, never opened inline.
         if (requiresMagicBytes(contentType) && !BinaryMagicBytes.matchesDeclared(contentType, data)) {
             throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_ATTACHMENT_INVALID);
         }
+        if (isDeclaredVideo(contentType) && BinaryMagicBytes.sniffVideoMime(data) == null) {
+            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_ATTACHMENT_INVALID);
+        }
+    }
+
+    private static boolean isDeclaredVideo(final String contentType) {
+        return contentType != null && contentType.trim().toLowerCase(java.util.Locale.ROOT).startsWith("video/");
     }
 
     private static boolean requiresMagicBytes(final String contentType) {

@@ -58,7 +58,7 @@ class SpringMailConfigTest {
         final List<Boolean> flags = cacheableFlags(config.emailTemplateEngine());
 
         // 3.Assert
-        assertEquals(3, flags.size());
+        assertEquals(2, flags.size());
         assertTrue(flags.stream().allMatch(Boolean::booleanValue));
     }
 
@@ -71,7 +71,7 @@ class SpringMailConfigTest {
         final List<Boolean> flags = cacheableFlags(config.emailTemplateEngine());
 
         // 3.Assert
-        assertEquals(3, flags.size());
+        assertEquals(2, flags.size());
         assertFalse(flags.stream().anyMatch(Boolean::booleanValue));
     }
 

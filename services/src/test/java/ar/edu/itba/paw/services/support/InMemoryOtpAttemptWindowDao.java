@@ -24,6 +24,11 @@ public class InMemoryOtpAttemptWindowDao implements OtpAttemptWindowDao {
     }
 
     @Override
+    public Optional<OtpAttemptWindow> findByEmailKey(final String emailKey) {
+        return Optional.ofNullable(windowsByKey.get(emailKey));
+    }
+
+    @Override
     public void deleteByEmailKey(final String emailKey) {
         windowsByKey.remove(emailKey);
     }
