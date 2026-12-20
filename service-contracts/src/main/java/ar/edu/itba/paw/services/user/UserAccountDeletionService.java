@@ -16,6 +16,8 @@ public interface UserAccountDeletionService {
      * @throws ar.edu.itba.paw.exception.user.UserDeletionConflictException when the account takes part,
      *         as rider or as owner, in a running reservation or in a cancelled one with a refund receipt
      *         still missing; nothing changes
+     * @throws ar.edu.itba.paw.exception.user.LastAdminDeletionException when the account is the only admin
+     *         left; nothing changes
      */
     void deleteAccount(long userId);
 }
