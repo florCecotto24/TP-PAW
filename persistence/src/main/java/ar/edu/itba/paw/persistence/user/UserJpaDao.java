@@ -285,6 +285,14 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
+    public long countAdmins() {
+        return em.createQuery(
+                        "SELECT COUNT(u) FROM User u WHERE u.userRole = :role AND u.deletedAt IS NULL", Long.class)
+                .setParameter("role", UserRole.ADMIN)
+                .getSingleResult();
+    }
+
+    @Override
     public List<UserRole> findRolesForUser(final long userId) {
         return em.createQuery("SELECT u.userRole FROM User u WHERE u.id = :id", UserRole.class)
                 .setParameter("id", userId)

@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.user.CBUNotFoundException;
@@ -185,6 +187,12 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public List<UserRole> findRolesForUser(final long userId) {
         return userDao.findRolesForUser(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isLastAdmin(final long userId) {
+        return userDao.findRolesForUser(userId).contains(UserRole.ADMIN) && userDao.countAdmins() == 1;
     }
 
     @Override
@@ -699,10 +707,16 @@ public class UserServiceImpl implements UserService {
         if (!granting.isAdmin()) {
             throw new AdminPromoterNotAdminException();
         }
+        if (targetUserId == assignedByUserId) {
+            throw new AdminCannotDemoteSelfException();
+        }
         final User target = userDao.getUserById(targetUserId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (!target.isAdmin()) {
             return;
+        }
+        if (granting.getRoleAssignedBy().filter(grantorId -> grantorId == targetUserId).isPresent()) {
+            throw new AdminCannotDemoteGrantorException();
         }
         userDao.updateUserRoleAndGrantor(targetUserId, UserRole.USER, null);
     }

@@ -217,6 +217,24 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testCountAdminsLeavesOutRegularUsersAndDeletedAdmins() {
+        // 1. Arrange
+        final long before = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE user_role = 'ADMIN' AND deleted_at IS NULL", Long.class);
+        dao.createUser("live-admin@test.com", "Live", "Admin", "hash", UserRole.ADMIN, true, null);
+        final User deleted = dao.createUser("gone-admin@test.com", "Gone", "Admin", "hash", UserRole.ADMIN, true, null);
+        dao.createUser("plain@test.com", "Plain", "User", "hash");
+        em.flush();
+        jdbcTemplate.update("UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", deleted.getId());
+
+        // 2. Act
+        final long admins = dao.countAdmins();
+
+        // 3. Assert
+        Assertions.assertEquals(before + 1, admins);
+    }
+
+    @Test
     void testFindPasswordVersionReadsAResetMadeAfterTheUserWasLoaded() {
         // 1. Arrange
         final User created = dao.createUser("reset-later@test.com", "Later", "Reset", "hash");

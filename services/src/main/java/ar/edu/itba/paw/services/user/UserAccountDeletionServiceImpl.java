@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.user.LastAdminDeletionException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -61,6 +62,9 @@ public class UserAccountDeletionServiceImpl implements UserAccountDeletionServic
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (user.isDeleted()) {
             return;
+        }
+        if (userService.isLastAdmin(userId)) {
+            throw new LastAdminDeletionException();
         }
         final String originalEmail = user.getEmail();
         // Cars go first: each one is locked, so a reservation being created on it commits before the check

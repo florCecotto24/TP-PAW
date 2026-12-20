@@ -99,6 +99,9 @@ public interface UserDao {
      */
     List<UserRole> findRolesForUser(long userId);
 
+    /** How many accounts that were not deleted have the admin role. */
+    long countAdmins();
+
     /**
      * Sets {@code userId}'s role and records {@code assignedByUserId} as the granting admin. The
      * service tier decides which role to assign; the DAO just persists.

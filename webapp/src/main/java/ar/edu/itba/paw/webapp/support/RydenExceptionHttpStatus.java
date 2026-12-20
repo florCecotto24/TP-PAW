@@ -8,6 +8,8 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
+import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
@@ -37,6 +39,7 @@ import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
+import ar.edu.itba.paw.exception.user.LastAdminDeletionException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 
@@ -107,6 +110,9 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof UserAlreadyAdminException
                 || exception instanceof AdminCannotBlockSelfException
                 || exception instanceof AdminCannotBlockGrantorException
+                || exception instanceof AdminCannotDemoteSelfException
+                || exception instanceof AdminCannotDemoteGrantorException
+                || exception instanceof LastAdminDeletionException
                 || exception instanceof AdminCannotPauseAdminCarException) {
             return Response.Status.CONFLICT;
         }

@@ -377,8 +377,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            El usuario está borrado (UserDeletedException), o se pidió el código de reset de una
-            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`).
+            El usuario está borrado (UserDeletedException), se pidió el código de reset de una
+            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`), o un
+            admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
+            se lo dio (`admin.role.cannotDemoteGrantor`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -398,7 +400,8 @@ paths:
         "409":
           description: >
             El usuario participa, como rider o como dueño, en una reserva pendiente, aceptada o en curso,
-            o en una cancelada con reembolso pendiente (UserDeletionConflictException).
+            o en una cancelada con reembolso pendiente (UserDeletionConflictException), o es el único
+            admin que queda (`user.delete.lastAdmin`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
