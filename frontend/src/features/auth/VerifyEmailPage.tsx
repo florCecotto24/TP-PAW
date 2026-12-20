@@ -8,15 +8,15 @@ import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { requestVerificationCode } from './accountCodes';
 
-// /verify-email: POST /users mails a code. Verifying is Basic email:code (the code acts as the
-// password; the backend consumes it and marks the email verified). Resending is POST /users {email} with
+// /verify-email: POST /users mails a code. Verifying is PATCH {"emailVerified": true} of the account with
+// Basic email:code, which uses the code up and answers the session. Resending is POST /users {email} with
 // the verification-code type, which answers the same whether or not the email has an account. The email
 // comes in the navigation state (registration, forgot-password), never in the URL.
 export default function VerifyEmailPage() {
   const { t } = useTranslation();
   const { otpCodeTtlMinutes } = useClientConfig().user;
   const navigate = useNavigate();
-  const login = useSessionStore((s) => s.login);
+  const verifyEmailAndSignIn = useSessionStore((s) => s.verifyEmailAndSignIn);
   const location = useLocation();
 
   const navigationState = location.state as { email?: string; registered?: boolean } | null;
@@ -42,7 +42,7 @@ export default function VerifyEmailPage() {
 
     setSubmitting(true);
     try {
-      await login(email.trim(), code.trim());
+      await verifyEmailAndSignIn(email.trim(), code.trim());
       navigate('/');
     } catch (err) {
       setError(isRejectedCode(err) ? t('error.byCode.user.verification.codeInvalid') : apiErrorMessage(t, err));
