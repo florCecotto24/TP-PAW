@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Set;
@@ -63,14 +64,14 @@ class JwtTokenServiceTest {
                 new AppSecurityJwtProperties(secret, "ryden", accessMin, refreshDays);
         final MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("test");
-        return new JwtTokenService(props, environment);
+        return new JwtTokenService(props, environment, Clock.systemUTC());
     }
 
     private static JwtTokenService service(final String secret, final String profile) {
         final AppSecurityJwtProperties props = new AppSecurityJwtProperties(secret, "ryden", 15, 30);
         final MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles(profile);
-        return new JwtTokenService(props, environment);
+        return new JwtTokenService(props, environment, Clock.systemUTC());
     }
 
     private static String tokenWithType(final Object tokenType) {

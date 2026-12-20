@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -61,7 +62,7 @@ class JwtAuthenticationFilterTest {
     @BeforeEach
     void setUp() {
         final AppSecurityJwtProperties props = new AppSecurityJwtProperties(SECRET, "ryden", 15, 30);
-        tokenService = new JwtTokenService(props, testEnvironment());
+        tokenService = new JwtTokenService(props, testEnvironment(), Clock.systemUTC());
         final StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage(MessageKeys.AUTH_TOKEN_INVALID, SPANISH, "Tu sesión ya no es válida.");
         filter = new JwtAuthenticationFilter(authenticationManager, tokenService, userService,
@@ -98,7 +99,7 @@ class JwtAuthenticationFilterTest {
     void testExpiredAccessIsATokenExpired401() throws Exception {
         // 1.Arrange — same key, negative lifetime: the token is expired as soon as it is issued
         final JwtTokenService expiringService = new JwtTokenService(
-                new AppSecurityJwtProperties(SECRET, "ryden", -1, -1), testEnvironment());
+                new AppSecurityJwtProperties(SECRET, "ryden", -1, -1), testEnvironment(), Clock.systemUTC());
         final String access = issue(expiringService, 0).getHeader(JwtTokenService.ACCESS_TOKEN_HEADER);
 
         final MockHttpServletResponse response = new MockHttpServletResponse();

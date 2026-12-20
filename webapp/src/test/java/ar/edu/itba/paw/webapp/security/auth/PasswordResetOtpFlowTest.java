@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
@@ -105,7 +106,7 @@ class PasswordResetOtpFlowTest {
         final MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("test");
         final JwtTokenService tokenService =
-                new JwtTokenService(new AppSecurityJwtProperties(SECRET, "ryden", 15, 30), environment);
+                new JwtTokenService(new AppSecurityJwtProperties(SECRET, "ryden", 15, 30), environment, Clock.systemUTC());
         filter = new JwtAuthenticationFilter(
                 new WebAuthConfig().authenticationManager(provider), tokenService, userService,
                 new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(new StaticMessageSource())));
