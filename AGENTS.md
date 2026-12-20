@@ -89,7 +89,7 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
   - `domain/` — JPA entities (`@Entity`): `Car`, `User`, `CarAvailability`, `Reservation`, `Image`, `CarPicture`, `StoredFile`, `AvailabilityPeriod`, etc.
   - `dto/` — transport / page-model objects grouped by business domain: `dto/car/` (cards, projections, market insight, gallery items), `dto/profile/`, `dto/reservation/` (cards, page models, message DTOs), `dto/file/` (`BinaryContent`). `dto/Page<T>` is the only generic that stays in the root. REST wire DTOs for the API live under **`webapp/.../dto/rest/`**, not here.
   - `email/` — typed mail payloads consumed by `services/mail/`.
-  - `pagination/` — `Page` slice (`SingleLayerPageWindow`) and `UiPaging`. UI page sizes live in `AppPaginationProperties` (webapp); DAOs paginate in SQL with `LIMIT`/`OFFSET` from those sizes. Services do not read pagination policy.
+  - `pagination/` — `UiPaging`. UI page sizes live in `AppPaginationProperties` (webapp); DAOs paginate in SQL with `LIMIT`/`OFFSET` from those sizes. Services do not read pagination policy.
   - `security/` — `UserRole`.
   - `util/` — split by concern: `util/time/` (`AppTimezone`, wall-clock parsing/format, bookable calendar), `util/search/` (search criteria + sort sanitisers), `util/format/` (money, email normalisation), `util/rules/` (CBU, supported locales), `util/media/` (gallery + chat attachment content types). Business timezone single source of truth is `util/time/AppTimezone.WALL_ZONE`.
 - **persistence-contracts** — DAO interfaces (`CarDao`, `ReservationDao`, …).
