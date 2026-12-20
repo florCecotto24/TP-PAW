@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -300,10 +301,14 @@ public class ReservationJpaDao implements ReservationDao {
     public boolean existsBetweenUsers(final long userId, final long otherUserId) {
         final Number count = (Number) em.createQuery(
                         "SELECT COUNT(r) FROM Reservation r "
-                                + "WHERE (r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
-                                + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)")
+                                + "WHERE ((r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
+                                + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)) "
+                                + "AND r.status IN :statuses")
                 .setParameter("userId", userId)
                 .setParameter("otherUserId", otherUserId)
+                .setParameter("statuses", EnumSet.of(
+                        Reservation.Status.PENDING, Reservation.Status.ACCEPTED,
+                        Reservation.Status.STARTED, Reservation.Status.FINISHED))
                 .getSingleResult();
         return count != null && count.longValue() > 0;
     }
