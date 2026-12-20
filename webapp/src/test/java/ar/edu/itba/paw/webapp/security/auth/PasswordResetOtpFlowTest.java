@@ -17,6 +17,7 @@ import javax.validation.ConstraintViolationException;
 import javax.validation.Validation;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
@@ -109,7 +110,7 @@ class PasswordResetOtpFlowTest {
                 new WebAuthConfig().authenticationManager(provider), tokenService, userService,
                 new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(new StaticMessageSource())));
         userPatchSupport = new UserPatchSupport(
-                userService, passwordResetService, formValidationSupport(),
+                userService, passwordResetService, null, tokenService, formValidationSupport(),
                 new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));
 
         // POST /users with the password-reset type, no session.
@@ -242,7 +243,7 @@ class PasswordResetOtpFlowTest {
         public void doFilter(final ServletRequest request, final ServletResponse response) {
             if (patch != null) {
                 userPatchSupport.apply(USER_ID, patch, new CurrentUserResolver().currentPrincipalOrNull(),
-                        uriInfo(), null);
+                        uriInfo(), null, (HttpServletRequest) request, (HttpServletResponse) response);
             }
         }
     }

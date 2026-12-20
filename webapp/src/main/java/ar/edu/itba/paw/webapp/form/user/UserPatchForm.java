@@ -48,6 +48,8 @@ public final class UserPatchForm {
     private Boolean blocked;
     private Boolean identityValidated;
     private Boolean licenseValidated;
+    /** Only {@code true}, alone, with the mailed verification code in {@code Basic email:code}. */
+    private Boolean emailVerified;
 
     public String getForename() {
         return forename;
@@ -159,5 +161,13 @@ public final class UserPatchForm {
 
     public void setLicenseValidated(final Boolean licenseValidated) {
         this.licenseValidated = licenseValidated;
+    }
+
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(final Boolean emailVerified) {
+        this.emailVerified = emailVerified;
     }
 }

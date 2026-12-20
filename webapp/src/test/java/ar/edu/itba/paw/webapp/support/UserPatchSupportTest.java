@@ -17,7 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
-import ar.edu.itba.paw.webapp.security.auth.PasswordResetOtpAuthenticationToken;
+import ar.edu.itba.paw.webapp.security.auth.AccountCodeAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -29,7 +29,7 @@ class UserPatchSupportTest {
 
     @BeforeEach
     void setUp() {
-        support = new UserPatchSupport(null, null, null, null);
+        support = new UserPatchSupport(null, null, null, null, null, null);
         SecurityContextHolder.clearContext();
     }
 
@@ -104,16 +104,87 @@ class UserPatchSupportTest {
         assertDoesNotThrow(() -> support.assertPasswordResetOtpPatchAllowed(form, command));
     }
 
+    @Test
+    void testPasswordResetOtpRejectsEmailVerification() {
+        // 1.Arrange
+        setPasswordResetOtpAuthentication();
+        final UserPatchForm form = new UserPatchForm();
+        form.setPassword("newPass12");
+        form.setPasswordConfirm("newPass12");
+        form.setEmailVerified(Boolean.TRUE);
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 2.Act / 3.Assert
+        assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
+    }
+
+    @Test
+    void testEmailVerificationOtpAllowsEmailVerifiedTrueAlone() {
+        // 1.Arrange
+        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
+        final UserPatchForm form = verifiedForm(Boolean.TRUE);
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 2.Act / 3.Assert
+        assertDoesNotThrow(() -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+    }
+
+    @Test
+    void testEmailVerificationOtpRejectsEmailVerifiedFalse() {
+        // 1.Arrange
+        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
+        final UserPatchForm form = verifiedForm(Boolean.FALSE);
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 2.Act / 3.Assert
+        assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+    }
+
+    @Test
+    void testEmailVerificationOtpRejectsAPasswordChange() {
+        // 1.Arrange
+        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
+        final UserPatchForm form = verifiedForm(Boolean.TRUE);
+        form.setPassword("newPass12");
+        form.setPasswordConfirm("newPass12");
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 2.Act / 3.Assert
+        assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+    }
+
+    @Test
+    void testEmailVerificationOtpRejectsProfileFields() {
+        // 1.Arrange
+        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
+        final UserPatchForm form = verifiedForm(Boolean.TRUE);
+        form.setForename("Ada");
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 2.Act / 3.Assert
+        assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+    }
+
+    private static UserPatchForm verifiedForm(final Boolean emailVerified) {
+        final UserPatchForm form = new UserPatchForm();
+        form.setEmailVerified(emailVerified);
+        return form;
+    }
+
     private static void setPasswordResetOtpAuthentication() {
+        setCodeAuthentication(RydenAuthorities.PASSWORD_RESET_OTP);
+    }
+
+    private static void setCodeAuthentication(final String authority) {
         final RydenUserDetails principal = RydenUserDetails.builder()
                 .userId(7L)
                 .email("user@example.com")
                 .forename("Ada")
                 .surname("Lovelace")
                 .encodedPassword("hash")
-                .authorities(List.of(new SimpleGrantedAuthority(RydenAuthorities.PASSWORD_RESET_OTP)))
+                .authorities(List.of(new SimpleGrantedAuthority(authority)))
                 .build();
         SecurityContextHolder.getContext().setAuthentication(
-                new PasswordResetOtpAuthenticationToken(principal, "123456"));
+                new AccountCodeAuthenticationToken(principal, "123456"));
     }
 }

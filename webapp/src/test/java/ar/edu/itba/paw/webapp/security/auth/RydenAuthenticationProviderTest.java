@@ -26,9 +26,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
-import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
@@ -85,7 +83,7 @@ class RydenAuthenticationProviderTest {
         final Authentication authentication = signIn();
 
         // 3.Assert
-        assertInstanceOf(PasswordResetOtpAuthenticationToken.class, authentication);
+        assertInstanceOf(AccountCodeAuthenticationToken.class, authentication);
         assertEquals(Set.of(RydenAuthorities.PASSWORD_RESET_OTP), authorities(authentication));
     }
 
@@ -113,7 +111,7 @@ class RydenAuthenticationProviderTest {
         final Authentication authentication = signIn();
 
         // 3.Assert
-        assertInstanceOf(PasswordResetOtpAuthenticationToken.class, authentication);
+        assertInstanceOf(AccountCodeAuthenticationToken.class, authentication);
         assertEquals(Set.of(RydenAuthorities.PASSWORD_RESET_OTP), authorities(authentication));
     }
 
@@ -151,7 +149,7 @@ class RydenAuthenticationProviderTest {
         final Authentication authentication = signIn();
 
         // 3.Assert
-        assertInstanceOf(PasswordResetOtpAuthenticationToken.class, authentication);
+        assertInstanceOf(AccountCodeAuthenticationToken.class, authentication);
     }
 
     @Test
@@ -165,28 +163,49 @@ class RydenAuthenticationProviderTest {
     }
 
     @Test
-    void testAnUnverifiedAccountSignsInWithItsVerificationCode() {
+    void testAValidVerificationCodeGrantsOnlyTheEmailVerification() {
         // 1.Arrange
         storedAccount(null, false);
-        Mockito.when(emailVerificationService.verifyEmailAndConsumeCode(EMAIL, SECRET)).thenReturn(USER_ID);
-        Mockito.when(userService.findRolesForUser(USER_ID)).thenReturn(List.of(UserRole.USER));
+        Mockito.when(emailVerificationService.matchesVerificationCode(EMAIL, SECRET)).thenReturn(true);
 
         // 2.Act
         final Authentication authentication = signIn();
 
         // 3.Assert
-        assertEquals(Set.of("ROLE_USER"), authorities(authentication));
+        assertEquals(Set.of(RydenAuthorities.EMAIL_VERIFICATION_OTP), authorities(authentication));
+    }
+
+    @Test
+    void testAValidVerificationCodeKeepsTheCodeForThePatch() {
+        // 1.Arrange
+        storedAccount(null, false);
+        Mockito.when(emailVerificationService.matchesVerificationCode(EMAIL, SECRET)).thenReturn(true);
+
+        // 2.Act
+        final Authentication authentication = signIn();
+
+        // 3.Assert
+        assertEquals(SECRET, assertInstanceOf(AccountCodeAuthenticationToken.class, authentication).getCode());
     }
 
     @Test
     void testAnUnverifiedAccountWithAWrongCodeIsBadCredentials() {
         // 1.Arrange
         storedAccount(HASH, false);
-        Mockito.when(emailVerificationService.verifyEmailAndConsumeCode(EMAIL, SECRET))
-                .thenThrow(new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID));
+        Mockito.when(emailVerificationService.matchesVerificationCode(EMAIL, SECRET)).thenReturn(false);
 
         // 2.Act / 3.Assert
         assertThrows(BadCredentialsException.class, this::signIn);
+    }
+
+    @Test
+    void testPastTheCodeLimitAVerificationCodeIsAnOtpLockout() {
+        // 1.Arrange
+        storedAccount(HASH, false);
+        Mockito.when(emailVerificationService.matchesVerificationCode(EMAIL, SECRET)).thenThrow(exceeded());
+
+        // 2.Act / 3.Assert
+        assertThrows(OtpRateLimitedAuthenticationException.class, this::signIn);
     }
 
     @Test

@@ -235,8 +235,8 @@ paths:
 
         Al crear, el `role` dice qué cuenta es:
         - `user` (por defecto): registrarse; no hace falta sesión. Lleva `password` y `passwordConfirm`. Queda con
-          emailVerified=false y dispara un OTP por email. Verificar: Basic auth email:otp (ver
-          securitySchemes.basicAuth).
+          emailVerified=false y dispara un OTP por email. Verificar: PATCH /users/{id} con
+          { "emailVerified": true } y Basic email:otp (ver securitySchemes.basicAuth).
         - `admin`, sólo con la sesión de un admin: 401 sin sesión, 403 con la de un usuario común, y
           en los dos casos no se crea nada. No lleva contraseña (400 sobre ese campo si viene): la
           cuenta nace verificada y recibe por email una invitación y un OTP para definirla (mismo
@@ -334,6 +334,11 @@ paths:
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP), pedido antes con
           POST /users. El OTP se consume al completar el reset.
 
+        - Verificar el email → { "emailVerified": true }, solo, autenticado con Basic email:verificationOtp
+          (authority ROLE_EMAIL_VERIFICATION_OTP). Consume el código, marca la cuenta verificada y responde
+          con X-Access-Token y X-Refresh-Token: el código, usado una vez, da la sesión normal. Cualquier otro
+          campo en el mismo body, o emailVerified con otra credencial, es 403.
+
         Sin sesión da 401: los códigos se piden con POST /users.
         - Promover/degradar admin → { "role": "admin" | "user" } (solo admin).
         - Bloquear/desbloquear → { "blocked": true | false } (solo admin).
@@ -341,10 +346,6 @@ paths:
 
         Con sesión, la password propia y los campos de perfil y de admin de un mismo body se
         aplican juntos o ninguno: si uno falla, no queda ningún cambio.
-
-        La verificación de email en sí NO usa PATCH: el OTP se presenta como
-        Basic email:otp en cualquier request autenticado (p. ej. login);
-        el backend consume el código y marca emailVerified.
 
         Reglas de negocio (no auto-bloqueo, no bloquear al grantor, etc.) se
         mapean a 403 vía ExceptionMapper.
@@ -2058,13 +2059,14 @@ components:
         - Cuenta verificada: password (BCrypt). Si la cuenta no tiene una guardada, 401 con `code`
           `password_reset_required`: se define con el reset de password.
         - Verificación de email (cuenta sin verificar): OTP de 6 dígitos enviado
-          por mail tras POST /users. Se consume al autenticar; devuelve JWT.
+          por mail tras POST /users. Otorga authority ROLE_EMAIL_VERIFICATION_OTP; se consume al
+          completar PATCH /users/{id} con { "emailVerified": true }, que responde los JWT.
         - Reset de password olvidado: OTP enviado tras POST /users con
           `application/vnd.paw.user.password-reset.v1+json`. Otorga
           authority ROLE_PASSWORD_RESET_OTP; se consume al completar PATCH
           /users/{id} con password + passwordConfirm.
-        Tras auth válida el server responde con X-Access-Token, X-Refresh-Token
-        y Link rel="authenticated-user". No hay /login ni /verify.
+        Tras auth válida con la contraseña el server responde con X-Access-Token, X-Refresh-Token
+        y Link rel="authenticated-user"; con un código, solo el Link (sin tokens). No hay /login ni /verify.
         Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint. Las
         contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo. La
         contraseña correcta de una cuenta verificada entra siempre, también pasado el límite.
@@ -2691,6 +2693,7 @@ components:
         blocked: { type: boolean, description: Solo admin. }
         identityValidated: { type: boolean, description: Solo admin. }
         licenseValidated: { type: boolean, description: Solo admin. }
+        emailVerified: { type: boolean, enum: [true], description: "Solo true, solo, con el código de verificación en Basic." }
 
     # ----- CAR -----
     CarType:

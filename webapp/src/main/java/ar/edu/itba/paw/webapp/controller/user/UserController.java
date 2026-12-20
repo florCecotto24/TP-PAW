@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.user;
 
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
@@ -63,6 +65,12 @@ public class UserController {
 
     @Context
     private HttpHeaders httpHeaders;
+
+    @Context
+    private HttpServletRequest servletRequest;
+
+    @Context
+    private HttpServletResponse servletResponse;
 
     @Autowired
     public UserController(
@@ -152,7 +160,7 @@ public class UserController {
         return userCollectionSupport.delete(id, currentUserResolver.currentPrincipalOrNull());
     }
 
-    // Self covers the holder of a mailed reset code too (Basic email:code, only for its own account).
+    // Self covers the holder of a mailed reset or verification code too (Basic email:code, only for its own account).
     // Which fields each caller may change is enforced in UserService#patchUser.
     @PATCH
     @Path("/{id}")
@@ -166,6 +174,8 @@ public class UserController {
                 patch,
                 currentUserResolver.currentPrincipalOrNull(),
                 uriInfo,
-                httpHeaders);
+                httpHeaders,
+                servletRequest,
+                servletResponse);
     }
 }

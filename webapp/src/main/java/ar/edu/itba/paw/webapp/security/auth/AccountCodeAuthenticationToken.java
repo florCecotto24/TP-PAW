@@ -7,29 +7,30 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
- * Result of {@code Basic email:code} with a valid password-reset code: grants only
- * {@link RydenAuthorities#PASSWORD_RESET_OTP} and keeps the code for {@code PATCH /users/{id}}.
+ * Result of {@code Basic email:code} with a valid mailed code: grants only the authority of that code
+ * ({@link RydenAuthorities#PASSWORD_RESET_OTP} or {@link RydenAuthorities#EMAIL_VERIFICATION_OTP}) and keeps the
+ * code for {@code PATCH /users/{id}}, which uses it up.
  *
  * <p>The code is not the credentials: {@code ProviderManager} erases credentials after authenticating, and
- * the PATCH still needs the code to consume it with the new password. The token only lives in
- * the request's security context, which {@code JwtAuthenticationFilter} clears when the request ends.
+ * the PATCH still needs the code to consume it. The token only lives in the request's security context,
+ * which {@code JwtAuthenticationFilter} clears when the request ends.
  */
-public final class PasswordResetOtpAuthenticationToken extends AbstractAuthenticationToken {
+public final class AccountCodeAuthenticationToken extends AbstractAuthenticationToken {
 
     private static final long serialVersionUID = 1L;
 
     private final RydenUserDetails principal;
-    private final String resetCode;
+    private final String code;
 
-    public PasswordResetOtpAuthenticationToken(final RydenUserDetails principal, final String resetCode) {
+    public AccountCodeAuthenticationToken(final RydenUserDetails principal, final String code) {
         super(principal.getAuthorities());
         this.principal = principal;
-        this.resetCode = resetCode;
+        this.code = code;
         super.setAuthenticated(true);
     }
 
-    public String getResetCode() {
-        return resetCode;
+    public String getCode() {
+        return code;
     }
 
     @Override
@@ -44,13 +45,13 @@ public final class PasswordResetOtpAuthenticationToken extends AbstractAuthentic
 
     @Override
     public boolean equals(final Object other) {
-        return other instanceof PasswordResetOtpAuthenticationToken token
+        return other instanceof AccountCodeAuthenticationToken token
                 && super.equals(token)
-                && Objects.equals(resetCode, token.resetCode);
+                && Objects.equals(code, token.code);
     }
 
     @Override
     public int hashCode() {
-        return 31 * super.hashCode() + Objects.hashCode(resetCode);
+        return 31 * super.hashCode() + Objects.hashCode(code);
     }
 }

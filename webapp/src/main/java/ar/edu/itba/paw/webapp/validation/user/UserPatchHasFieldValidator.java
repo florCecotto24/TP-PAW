@@ -24,6 +24,7 @@ public final class UserPatchHasFieldValidator implements ConstraintValidator<Use
                 || form.getRole() != null
                 || form.getBlocked() != null
                 || form.getIdentityValidated() != null
-                || form.getLicenseValidated() != null;
+                || form.getLicenseValidated() != null
+                || form.getEmailVerified() != null;
     }
 }

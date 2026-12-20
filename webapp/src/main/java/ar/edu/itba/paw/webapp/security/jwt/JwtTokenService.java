@@ -52,7 +52,7 @@ public final class JwtTokenService implements TokenService {
     public void attachTokenHeaders(final HttpServletResponse response,
                                    final RydenUserDetails principal,
                                    final HttpServletRequest request) {
-        // A password-reset code never reaches here: the filter answers it with the user link alone.
+        // A mailed code never reaches here: the filter answers it with the user link alone.
         response.setHeader(ACCESS_TOKEN_HEADER, generateToken(
                 principal, JwtTokenType.ACCESS, properties.accessTokenMinutes()));
         response.setHeader(REFRESH_TOKEN_HEADER, generateToken(

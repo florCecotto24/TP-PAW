@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,6 +67,7 @@ class OtpAttemptHttpTest {
     private static final String NEW_PASSWORD = "brand-new-pass-34";
     private static final String NEW_PASSWORD_PATCH =
             "{\"password\": \"" + NEW_PASSWORD + "\", \"passwordConfirm\": \"" + NEW_PASSWORD + "\"}";
+    private static final String VERIFY_PATCH = "{\"emailVerified\": true}";
     private static final String CODE = "123456";
     private static final String WRONG_CODE = "000000";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
@@ -176,6 +178,32 @@ class OtpAttemptHttpTest {
     }
 
     @Test
+    void testTheRightVerificationCodeAloneVerifiesNothing() throws Exception {
+        // 1.Arrange — a GET is safe: signing in with the code only names the account
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        signIn(CODE);
+
+        // 3.Assert
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "users", "email_validated = TRUE"));
+    }
+
+    @Test
+    void testTheRightVerificationCodeAloneIssuesNoTokens() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(CODE);
+
+        // 3.Assert
+        assertNull(response.getHeader("X-Access-Token"));
+    }
+
+    @Test
     void testTheEighthAttemptWithTheRightCodeVerifiesTheEmailAndClearsTheWindow() throws Exception {
         // 1.Arrange
         insertAccount(false);
@@ -183,12 +211,67 @@ class OtpAttemptHttpTest {
         insertWindow(EMAIL, 7);
 
         // 2.Act
-        final MockHttpServletResponse response = signIn(CODE);
+        final MockHttpServletResponse response = patchUser(VERIFY_PATCH, ApiHttpClient.basic(EMAIL, CODE));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "users", "email_validated = TRUE"));
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testVerifyingTheEmailUsesTheCodeUp() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        patchUser(VERIFY_PATCH, ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "email_verification_codes"));
+    }
+
+    @Test
+    void testVerifyingTheEmailAnswersASession() throws Exception {
+        // 1.Arrange — the code, used once, gives the access and refresh tokens a password would
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser(VERIFY_PATCH, ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertNotNull(response.getHeader("X-Access-Token"));
+        assertNotNull(response.getHeader("X-Refresh-Token"));
+    }
+
+    @Test
+    void testAVerificationCodeChangesNothingButTheVerification() throws Exception {
+        // 1.Arrange
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser(
+                "{\"emailVerified\": true, \"forename\": \"Other\"}", ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "users", "email_validated = TRUE"));
+    }
+
+    @Test
+    void testAResetCodeCannotVerifyAnEmail() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser(VERIFY_PATCH, ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
     @Test
