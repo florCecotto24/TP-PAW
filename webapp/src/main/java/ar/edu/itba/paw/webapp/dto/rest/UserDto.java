@@ -20,7 +20,7 @@ public final class UserDto {
     private boolean deleted;
     private BigDecimal ratingAsRider;
     private BigDecimal ratingAsOwner;
-    private LinksDto links;
+    private UserLinksDto links;
 
     public UserDto() {
     }
@@ -98,11 +98,11 @@ public final class UserDto {
         this.ratingAsOwner = ratingAsOwner;
     }
 
-    public LinksDto getLinks() {
+    public UserLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final UserLinksDto links) {
         this.links = links;
     }
 }

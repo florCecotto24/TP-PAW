@@ -19,7 +19,7 @@ public final class FavoriteDto {
 
     private String car;
     private String createdAt;
-    private LinksDto links;
+    private FavoriteLinksDto links;
 
     public FavoriteDto() {
     }
@@ -31,9 +31,9 @@ public final class FavoriteDto {
         final FavoriteDto dto = new FavoriteDto();
         dto.car = carUri;
         dto.createdAt = favorite.getFavoritedAt() == null ? null : ISO_OFFSET.format(favorite.getFavoritedAt());
-        dto.links = LinksDto.ofSelf(RestUriUtils.userFavoriteUri(uriInfo, userId, carId).toString())
-                .withRelated("car", carUri)
-                .withRelated("user", RestUriUtils.userUri(uriInfo, userId).toString());
+        dto.links = FavoriteLinksDto.ofSelf(RestUriUtils.userFavoriteUri(uriInfo, userId, carId).toString())
+                .withCar(carUri)
+                .withUser(RestUriUtils.userUri(uriInfo, userId).toString());
         return dto;
     }
 
@@ -53,11 +53,11 @@ public final class FavoriteDto {
         this.createdAt = createdAt;
     }
 
-    public LinksDto getLinks() {
+    public FavoriteLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final FavoriteLinksDto links) {
         this.links = links;
     }
 }

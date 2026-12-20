@@ -71,7 +71,7 @@ class ReservationListSupportTest {
         Assertions.assertEquals("Fiat", summary.getBrandName());
         Assertions.assertEquals(
                 "http://localhost/paw-2026a-08/api/reservations/" + RESERVATION_ID,
-                summary.getLinks().get("self"));
+                summary.getLinks().getSelf());
     }
 
     @Test

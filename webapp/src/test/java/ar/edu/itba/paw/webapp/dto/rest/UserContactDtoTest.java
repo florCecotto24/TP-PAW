@@ -42,7 +42,7 @@ class UserContactDtoTest {
         final UserContactDto dto = UserContactDto.from(user, uriInfo());
 
         // 3.Assert
-        assertEquals(Set.of("self"), dto.getLinks().keySet());
+        assertEquals(Set.of("self"), LinkRelations.of(dto.getLinks()));
     }
 
     @Test

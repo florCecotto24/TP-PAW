@@ -32,10 +32,10 @@ class CarLinksTest {
         final CarCard card = CarCard.builder().carId(42L).brand("Fiat").model("Cronos").coverPictureId(9L).build();
 
         // 2.Act
-        final LinksDto links = CarLinks.forCarCard(card, uriInfo);
+        final CarLinksDto links = CarLinks.forCarCard(card, uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(BASE + "cars/42/pictures/9", links.get("cover"));
+        Assertions.assertEquals(BASE + "cars/42/pictures/9", links.getCover());
     }
 
     @Test
@@ -44,10 +44,10 @@ class CarLinksTest {
         final CarCard card = CarCard.builder().carId(42L).brand("Fiat").model("Cronos").build();
 
         // 2.Act
-        final LinksDto links = CarLinks.forCarCard(card, uriInfo);
+        final CarLinksDto links = CarLinks.forCarCard(card, uriInfo);
 
         // 3.Assert
-        Assertions.assertFalse(links.containsKey("cover"));
+        Assertions.assertFalse(LinkRelations.of(links).contains("cover"));
     }
 
     private static Car carWithModel(final boolean validated) {
@@ -68,11 +68,11 @@ class CarLinksTest {
         final Car car = carWithModel(true);
 
         // 2.Act
-        final LinksDto links = CarLinks.forCar(car, null, uriInfo);
+        final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(BASE + "models/7", links.get("model"));
-        Assertions.assertEquals(BASE + "brands/3", links.get("brand"));
+        Assertions.assertEquals(BASE + "models/7", links.getModel());
+        Assertions.assertEquals(BASE + "brands/3", links.getBrand());
     }
 
     @Test
@@ -81,12 +81,25 @@ class CarLinksTest {
         final Car car = carWithModel(true);
 
         // 2.Act
-        final LinksDto links = CarLinks.forCar(car, null, uriInfo);
+        final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
 
         // 3.Assert — the client follows the link; it never adds the car itself
         Assertions.assertEquals(
                 BASE + "models/7/price-insight?excludeCar=http%3A%2F%2Flocalhost%2Fpaw-2026a-08%2Fapi%2Fcars%2F42",
-                links.get("price-insight"));
+                links.getPriceInsight());
+    }
+
+    @Test
+    void testTheJsonNamesEveryRelationAsTheContractDoes() {
+        // 1.Arrange — a car with a validated model and a cover picture
+        final Car car = carWithModel(true);
+
+        // 2.Act
+        final java.util.Set<String> relations = LinkRelations.of(CarLinks.forCar(car, 9L, uriInfo));
+
+        // 3.Assert — hyphenated names as in openapi.yaml, never the Java field names
+        Assertions.assertEquals(java.util.Set.of("self", "owner", "model", "brand", "price-insight", "pictures",
+                "availabilities", "bookable-segments", "insurance", "reviews", "similar", "cover"), relations);
     }
 
     @Test
@@ -95,11 +108,11 @@ class CarLinksTest {
         final Car car = carWithModel(false);
 
         // 2.Act
-        final LinksDto links = CarLinks.forCar(car, null, uriInfo);
+        final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertNull(links.get("model"));
-        Assertions.assertNull(links.get("brand"));
-        Assertions.assertNull(links.get("price-insight"));
+        Assertions.assertNull(links.getModel());
+        Assertions.assertNull(links.getBrand());
+        Assertions.assertNull(links.getPriceInsight());
     }
 }

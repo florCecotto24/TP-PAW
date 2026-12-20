@@ -20,7 +20,7 @@ public final class CarLinks {
      * Links of a car entity. {@code links.cover} is the canonical URN of its cover picture
      * ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
      */
-    public static LinksDto forCar(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
+    public static CarLinksDto forCar(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
         // A pending model (and its brand) is admin-only, so its links would answer 404: they are left out.
         final Long modelId = car.getCarModel().filter(m -> m.isValidated()).map(m -> m.getId()).orElse(null);
         final Long brandId = car.getCarModel().filter(m -> m.isValidated()).map(m -> m.getBrandId()).orElse(null);
@@ -34,7 +34,7 @@ public final class CarLinks {
     }
 
     /** Browse/favorites card projection: {@code links.cover} → the cover picture's canonical URN. */
-    public static LinksDto forCarCard(final CarCard card, final UriInfo uriInfo) {
+    public static CarLinksDto forCarCard(final CarCard card, final UriInfo uriInfo) {
         final Long ownerId = card.getOwnerId();
         final CarBuilder builder = car(
                 card.getCarId(),
@@ -77,33 +77,27 @@ public final class CarLinks {
             return this;
         }
 
-        public LinksDto build() {
-            LinksDto links = LinksDto.ofSelf(RestUriUtils.carUri(uriInfo, carId).toString());
+        public CarLinksDto build() {
+            CarLinksDto links = CarLinksDto.ofSelf(RestUriUtils.carUri(uriInfo, carId).toString());
             if (ownerId != null && ownerId > 0) {
-                links = links.withRelated("owner", RestUriUtils.userUri(uriInfo, ownerId).toString());
+                links = links.withOwner(RestUriUtils.userUri(uriInfo, ownerId).toString());
             }
             links = links
-                    .withRelated(
-                            "model",
-                            modelId != null
+                    .withModel(modelId != null
                                     ? RestUriUtils.modelUri(uriInfo, modelId).toString()
                                     : null)
-                    .withRelated("brand", brandId != null ? RestUriUtils.brandUri(uriInfo, brandId).toString() : null)
-                    .withRelated(
-                            "price-insight",
-                            modelId != null
+                    .withBrand(brandId != null ? RestUriUtils.brandUri(uriInfo, brandId).toString() : null)
+                    .withPriceInsight(modelId != null
                                     ? RestUriUtils.carPriceInsightUri(uriInfo, modelId, carId).toString()
                                     : null)
-                    .withRelated("pictures", RestUriUtils.carPicturesUri(uriInfo, carId).toString())
-                    .withRelated("availabilities", RestUriUtils.carAvailabilitiesUri(uriInfo, carId).toString())
-                    .withRelated("bookable-segments", RestUriUtils.carBookableSegmentsUri(uriInfo, carId).toString())
-                    .withRelated("insurance", RestUriUtils.carInsuranceUri(uriInfo, carId).toString())
-                    .withRelated("reviews", RestUriUtils.carReviewsUri(uriInfo, carId).toString())
-                    .withRelated("similar", RestUriUtils.carSimilarUri(uriInfo, carId).toString());
+                    .withPictures(RestUriUtils.carPicturesUri(uriInfo, carId).toString())
+                    .withAvailabilities(RestUriUtils.carAvailabilitiesUri(uriInfo, carId).toString())
+                    .withBookableSegments(RestUriUtils.carBookableSegmentsUri(uriInfo, carId).toString())
+                    .withInsurance(RestUriUtils.carInsuranceUri(uriInfo, carId).toString())
+                    .withReviews(RestUriUtils.carReviewsUri(uriInfo, carId).toString())
+                    .withSimilar(RestUriUtils.carSimilarUri(uriInfo, carId).toString());
             if (coverPictureId != null && coverPictureId > 0) {
-                links = links.withRelated(
-                        "cover",
-                        RestUriUtils.carPictureUri(uriInfo, carId, coverPictureId).toString());
+                links = links.withCover(RestUriUtils.carPictureUri(uriInfo, carId, coverPictureId).toString());
             }
             return links;
         }

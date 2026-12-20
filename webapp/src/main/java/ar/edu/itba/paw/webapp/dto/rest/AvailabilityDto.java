@@ -24,7 +24,7 @@ public final class AvailabilityDto {
     private String checkInTime;
     private String checkOutTime;
     private String kind;
-    private LinksDto links;
+    private AvailabilityLinksDto links;
 
     public AvailabilityDto() {
     }
@@ -40,12 +40,12 @@ public final class AvailabilityDto {
         dto.checkOutTime = availability.getCheckOutTime().toString();
         dto.kind = CarRestEnums.toRestName(availability.getKind());
         final long carId = availability.getCarId();
-        dto.links = LinksDto.ofSelf(
+        dto.links = AvailabilityLinksDto.ofSelf(
                         RestUriUtils.carAvailabilityUri(uriInfo, carId, availability.getId()).toString())
-                .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString());
+                .withCar(RestUriUtils.carUri(uriInfo, carId).toString());
         availability.getNeighborhoodId()
                 .map(id -> RestUriUtils.neighborhoodUri(uriInfo, id).toString())
-                .ifPresent(uri -> dto.links.withRelated("neighborhood", uri));
+                .ifPresent(uri -> dto.links.withNeighborhood(uri));
         return dto;
     }
 
@@ -64,18 +64,15 @@ public final class AvailabilityDto {
         dto.kind = CarRestEnums.toRestName(CarAvailability.Kind.OFFERED);
         // A month row is a computed stretch, not a resource: no self. Its dates and street are the
         // stretch's (public location, no street number), so it links the period it comes from instead.
-        dto.links = new LinksDto()
-                .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString());
+        dto.links = new AvailabilityLinksDto()
+                .withCar(RestUriUtils.carUri(uriInfo, carId).toString());
         final Long availabilityId = segment.getAvailabilityId();
         if (availabilityId != null) {
-            dto.links.withRelated(
-                    "availability",
-                    RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
+            dto.links.withAvailability(RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
         }
         final Long neighborhoodId = segment.getNeighborhoodId();
         if (neighborhoodId != null) {
-            dto.links.withRelated("neighborhood",
-                    RestUriUtils.neighborhoodUri(uriInfo, neighborhoodId).toString());
+            dto.links.withNeighborhood(RestUriUtils.neighborhoodUri(uriInfo, neighborhoodId).toString());
         }
         return dto;
     }
@@ -144,11 +141,11 @@ public final class AvailabilityDto {
         this.kind = kind;
     }
 
-    public LinksDto getLinks() {
+    public AvailabilityLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final AvailabilityLinksDto links) {
         this.links = links;
     }
 }

@@ -22,7 +22,7 @@ public final class MessageDto {
     private boolean seen;
     private boolean hasAttachment;
     private MessageAttachmentDto attachment;
-    private LinksDto links;
+    private MessageLinksDto links;
 
     public MessageDto() {
     }
@@ -37,15 +37,12 @@ public final class MessageDto {
         out.seen = dto.isSeen();
         out.hasAttachment = dto.getAttachment() != null;
         out.attachment = MessageAttachmentDto.fromInternal(dto.getAttachment());
-        out.links = LinksDto.ofSelf(
+        out.links = MessageLinksDto.ofSelf(
                         RestUriUtils.reservationMessageUri(uriInfo, dto.getReservationId(), dto.getId()).toString())
-                .withRelated("reservation",
-                        RestUriUtils.reservationUri(uriInfo, dto.getReservationId()).toString())
-                .withRelated("sender", RestUriUtils.userUri(uriInfo, dto.getSenderUserId()).toString());
+                .withReservation(RestUriUtils.reservationUri(uriInfo, dto.getReservationId()).toString())
+                .withSender(RestUriUtils.userUri(uriInfo, dto.getSenderUserId()).toString());
         if (out.hasAttachment) {
-            out.links = out.links.withRelated(
-                    "attachment",
-                    RestUriUtils.reservationMessageAttachmentUri(
+            out.links = out.links.withAttachment(RestUriUtils.reservationMessageAttachmentUri(
                             uriInfo, dto.getReservationId(), dto.getId()).toString());
         }
         return out;
@@ -116,11 +113,11 @@ public final class MessageDto {
         this.attachment = attachment;
     }
 
-    public LinksDto getLinks() {
+    public MessageLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final MessageLinksDto links) {
         this.links = links;
     }
 }

@@ -30,7 +30,7 @@ public final class CarSummaryDto {
     private String priceMarketPositionModifier;
     private BigDecimal marketAveragePrice;
     private Long marketSampleCount;
-    private LinksDto links;
+    private CarLinksDto links;
 
     public CarSummaryDto() {
     }
@@ -178,11 +178,11 @@ public final class CarSummaryDto {
         this.marketSampleCount = marketSampleCount;
     }
 
-    public LinksDto getLinks() {
+    public CarLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final CarLinksDto links) {
         this.links = links;
     }
 }

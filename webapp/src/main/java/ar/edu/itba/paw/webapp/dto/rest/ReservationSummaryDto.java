@@ -22,7 +22,7 @@ public final class ReservationSummaryDto {
     private BigDecimal totalPrice;
     private String brandName;
     private String modelName;
-    private LinksDto links;
+    private ReservationLinksDto links;
 
     public ReservationSummaryDto() {
     }
@@ -87,11 +87,11 @@ public final class ReservationSummaryDto {
         this.modelName = modelName;
     }
 
-    public LinksDto getLinks() {
+    public ReservationLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final ReservationLinksDto links) {
         this.links = links;
     }
 }

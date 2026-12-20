@@ -14,7 +14,7 @@ public final class PriceMarketInsightDto {
     private BigDecimal maxPrice;
     private BigDecimal averagePrice;
     private long sampleCount;
-    private LinksDto links;
+    private SelfLinksDto links;
 
     public PriceMarketInsightDto() {
     }
@@ -28,7 +28,7 @@ public final class PriceMarketInsightDto {
         dto.maxPrice = insight.getMaxPrice();
         dto.averagePrice = insight.getAveragePrice();
         dto.sampleCount = insight.getSampleCount();
-        dto.links = LinksDto.ofSelf(
+        dto.links = SelfLinksDto.ofSelf(
                 RestUriUtils.modelPriceInsightUri(uriInfo, modelId).toString());
         return dto;
     }
@@ -65,11 +65,11 @@ public final class PriceMarketInsightDto {
         this.sampleCount = sampleCount;
     }
 
-    public LinksDto getLinks() {
+    public SelfLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final SelfLinksDto links) {
         this.links = links;
     }
 }

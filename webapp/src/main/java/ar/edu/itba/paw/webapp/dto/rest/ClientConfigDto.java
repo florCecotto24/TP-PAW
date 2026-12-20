@@ -15,7 +15,7 @@ import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
  */
 public final class ClientConfigDto {
 
-    private LinksDto links;
+    private SelfLinksDto links;
     private int cbuRequiredDigits;
     private int maxBillableDays;
     private int pickupLeadHours;
@@ -40,7 +40,7 @@ public final class ClientConfigDto {
             final Environment environment,
             final String selfUri) {
         final ClientConfigDto dto = new ClientConfigDto();
-        dto.links = LinksDto.ofSelf(selfUri);
+        dto.links = SelfLinksDto.ofSelf(selfUri);
         dto.cbuRequiredDigits = CbuRules.REQUIRED_DIGIT_LENGTH;
         dto.maxBillableDays = reservationTiming.getMaxBillableDaysPerReservation();
         dto.pickupLeadHours = reservationTiming.getPickupLeadHours();
@@ -55,11 +55,11 @@ public final class ClientConfigDto {
         return dto;
     }
 
-    public LinksDto getLinks() {
+    public SelfLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final SelfLinksDto links) {
         this.links = links;
     }
 

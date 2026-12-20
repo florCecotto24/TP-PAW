@@ -34,35 +34,29 @@ public final class ReservationLinks {
             this.uriInfo = uriInfo;
         }
 
-        public LinksDto build() {
+        public ReservationLinksDto build() {
             final long reservationId = reservation.getId();
-            LinksDto links = LinksDto.ofSelf(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
-                    .withRelated("car", RestUriUtils.carUri(uriInfo, reservation.getCarId()).toString())
-                    .withRelated("rider", RestUriUtils.userUri(uriInfo, reservation.getRiderId()).toString())
-                    .withRelated("owner", RestUriUtils.userUri(uriInfo, ownerId).toString())
-                    .withRelated("messages", RestUriUtils.reservationMessagesUri(uriInfo, reservationId).toString())
-                    .withRelated("reviews", RestUriUtils.reservationReviewsUri(uriInfo, reservationId).toString());
-            links = links.withRelated(
-                    "payment-receipt",
-                    RestUriUtils.reservationPaymentReceiptUri(uriInfo, reservationId).toString());
-            links = links.withRelated(
-                    "refund-receipt",
-                    RestUriUtils.reservationRefundReceiptUri(uriInfo, reservationId).toString());
+            ReservationLinksDto links = ReservationLinksDto.ofSelf(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
+                    .withCar(RestUriUtils.carUri(uriInfo, reservation.getCarId()).toString())
+                    .withRider(RestUriUtils.userUri(uriInfo, reservation.getRiderId()).toString())
+                    .withOwner(RestUriUtils.userUri(uriInfo, ownerId).toString())
+                    .withMessages(RestUriUtils.reservationMessagesUri(uriInfo, reservationId).toString())
+                    .withReviews(RestUriUtils.reservationReviewsUri(uriInfo, reservationId).toString());
+            links = links.withPaymentReceipt(RestUriUtils.reservationPaymentReceiptUri(uriInfo, reservationId).toString());
+            links = links.withRefundReceipt(RestUriUtils.reservationRefundReceiptUri(uriInfo, reservationId).toString());
             return links;
         }
     }
 
-    public static LinksDto forCard(final ReservationCard card, final UriInfo uriInfo) {
+    public static ReservationLinksDto forCard(final ReservationCard card, final UriInfo uriInfo) {
         final long reservationId = card.getReservationId();
-        LinksDto links = LinksDto.ofSelf(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
-                .withRelated("car", RestUriUtils.carUri(uriInfo, card.getCarId()).toString())
-                .withRelated("messages", RestUriUtils.reservationMessagesUri(uriInfo, reservationId).toString())
-                .withRelated("reviews", RestUriUtils.reservationReviewsUri(uriInfo, reservationId).toString());
+        ReservationLinksDto links = ReservationLinksDto.ofSelf(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
+                .withCar(RestUriUtils.carUri(uriInfo, card.getCarId()).toString())
+                .withMessages(RestUriUtils.reservationMessagesUri(uriInfo, reservationId).toString())
+                .withReviews(RestUriUtils.reservationReviewsUri(uriInfo, reservationId).toString());
         // Same canonical cover URI as CarLinks: the cover picture's own URN.
         if (card.getCoverPictureId() > 0) {
-            links = links.withRelated(
-                    "cover",
-                    RestUriUtils.carPictureUri(uriInfo, card.getCarId(), card.getCoverPictureId()).toString());
+            links = links.withCover(RestUriUtils.carPictureUri(uriInfo, card.getCarId(), card.getCoverPictureId()).toString());
         }
         return links;
     }

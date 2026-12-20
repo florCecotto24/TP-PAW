@@ -17,7 +17,7 @@ public final class ReviewDto {
     private String comment;
     private boolean madeByRider;
     private String createdAt;
-    private LinksDto links;
+    private ReviewLinksDto links;
 
     public ReviewDto() {
     }
@@ -33,12 +33,12 @@ public final class ReviewDto {
         final User author = dto.madeByRider
                 ? review.getReservation().getRider()
                 : review.getReservation().getCar().getOwner();
-        dto.links = LinksDto.ofSelf(RestUriUtils.reviewUri(uriInfo, review.getId()).toString())
-                .withRelated("reservation", RestUriUtils.reservationUri(uriInfo, reservationId).toString())
-                .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString())
-                .withRelated("author", RestUriUtils.userUri(uriInfo, author.getId()).toString());
+        dto.links = ReviewLinksDto.ofSelf(RestUriUtils.reviewUri(uriInfo, review.getId()).toString())
+                .withReservation(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
+                .withCar(RestUriUtils.carUri(uriInfo, carId).toString())
+                .withAuthor(RestUriUtils.userUri(uriInfo, author.getId()).toString());
         if (review.getImage().isPresent()) {
-            dto.links.withRelated("image", RestUriUtils.reviewImageUri(uriInfo, review.getId()).toString());
+            dto.links.withImage(RestUriUtils.reviewImageUri(uriInfo, review.getId()).toString());
         }
         return dto;
     }
@@ -75,11 +75,11 @@ public final class ReviewDto {
         this.createdAt = createdAt;
     }
 
-    public LinksDto getLinks() {
+    public ReviewLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final ReviewLinksDto links) {
         this.links = links;
     }
 }
