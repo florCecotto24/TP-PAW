@@ -1,8 +1,6 @@
 package ar.edu.itba.paw.services.email;
 
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import org.slf4j.Logger;
@@ -161,11 +159,9 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         mailDispatch.setHtmlLangFromLocale(ctx, mailLocale);
         ctx.setVariable("code", code);
         ctx.setVariable("codeTtlMinutes", verificationCodePolicy.getCodeTtl().toMinutes());
-        // SPA route is "/forgot-password"; the email query param lets
-        // ForgotResetPage skip straight to the code+password step instead of "/forgot-password/reset",
-        // which is not a route the client-side router (or the security allow-list) recognizes.
-        final String resetUrl = mailPublicUrls.absolutePath("/forgot-password")
-                + "?email=" + URLEncoder.encode(to, StandardCharsets.UTF_8);
+        // SPA route is "/forgot-password"; ?step=reset opens the code+password step. The address is not in
+        // the link: an email in a URL ends up in browser history and server logs.
+        final String resetUrl = mailPublicUrls.absolutePath("/forgot-password") + "?step=reset";
         ctx.setVariable("resetUrl", resetUrl);
         try {
             mailDispatch.runMail(() -> {

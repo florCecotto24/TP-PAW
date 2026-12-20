@@ -54,13 +54,10 @@ describe('VerifyEmailPage', () => {
       config: { ...CLIENT_CONFIG_FALLBACK, user: { ...CLIENT_CONFIG_FALLBACK.user, otpCodeTtlMinutes: 7 } },
       ready: true,
     });
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-      init.method === 'PATCH'
-        ? new Response(null, { status: 204 })
-        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
     await i18n.changeLanguage(language);
     render(
-      <MemoryRouter initialEntries={['/verify-email?email=ada@example.com']}>
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: { email: 'ada@example.com', registered: true } }]}>
         <VerifyEmailPage />
       </MemoryRouter>,
     );
@@ -80,7 +77,7 @@ describe('VerifyEmailPage', () => {
         headers: { 'Retry-After': '899' },
       }));
     render(
-      <MemoryRouter initialEntries={['/verify-email?email=ada@example.com']}>
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: { email: 'ada@example.com', registered: true } }]}>
         <VerifyEmailPage />
       </MemoryRouter>,
     );
@@ -115,7 +112,7 @@ describe('VerifyEmailPage', () => {
     vi.stubGlobal('fetch', async () =>
       new Response(JSON.stringify({ status: 401, code: 'invalid_credentials' }), { status: 401 }));
     render(
-      <MemoryRouter initialEntries={['/verify-email?email=ada@example.com']}>
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: { email: 'ada@example.com', registered: true } }]}>
         <VerifyEmailPage />
       </MemoryRouter>,
     );

@@ -7,17 +7,18 @@ import type { ForgotStep, PasswordResetPatch } from './types';
 import { ApiError } from '../../api/client';
 import { useClientConfig } from '../../api/clientConfig';
 import { apiErrorMessage, isRejectedCode } from './errorMessage';
-import { findUserUriByEmail, requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
+import { requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
   validatePassword,
   validatePasswordConfirm,
 } from './passwordValidation';
 import { PasswordField } from '../../components/ryden';
 
-// /forgot-password, two steps on one page. Both find the account's URN with GET /users?email=:
-//   1) PATCH {"password": null} asks for the mailed code (the current password keeps working).
-//   2) PATCH {password, passwordConfirm} with Basic email:code consumes it and sets the new one; then the
-//      user is signed in with the new password.
+// /forgot-password, two steps on one page:
+//   1) POST /users {email} with the password-reset type asks for the mailed code (the current password keeps
+//      working). The answer is the same whether or not the email has an account.
+//   2) Basic email:code finds the account's URN, and PATCH {password, passwordConfirm} on it with the same
+//      Basic consumes the code and sets the new one; then the user is signed in with the new password.
 export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -25,18 +26,16 @@ export default function ForgotResetPage() {
   const location = useLocation();
   const emailFromLogin = (location.state as { email?: string } | null)?.email;
 
-  const [step, setStep] = useState<ForgotStep>(params.get('email') ? 'reset' : 'request');
+  // The reset mail links to ?step=reset; the email is never in the URL.
+  const [step, setStep] = useState<ForgotStep>(params.get('step') === 'reset' ? 'reset' : 'request');
 
-  const [email, setEmail] = useState(params.get('email') ?? emailFromLogin ?? '');
-  // URN found in step 1, keyed by the email it belongs to so editing the email looks it up again.
-  const [account, setAccount] = useState<{ email: string; uri: string } | null>(null);
+  const [email, setEmail] = useState(emailFromLogin ?? '');
   const [resetCode, setResetCode] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [needsVerification, setNeedsVerification] = useState(false);
   const [codeRejected, setCodeRejected] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -80,35 +79,17 @@ export default function ForgotResetPage() {
     return msg == null;
   }
 
-  async function accountUri(trimmedEmail: string): Promise<string | null> {
-    if (account?.email === trimmedEmail) return account.uri;
-    const uri = await findUserUriByEmail(trimmedEmail);
-    setAccount(uri ? { email: trimmedEmail, uri } : null);
-    return uri;
-  }
-
   async function onRequest(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setInfo(null);
-    setNeedsVerification(false);
 
     setSubmitting(true);
     try {
-      const userUri = await accountUri(email.trim());
-      if (!userUri) {
-        setError(t('auth.forgot.unknownEmail'));
-        return;
-      }
-      await requestPasswordResetCode(userUri);
+      await requestPasswordResetCode(email.trim());
       setInfo(t('auth.forgot.sent', { minutes: limits.otpCodeTtlMinutes }));
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'user.email.notVerified') {
-        setNeedsVerification(true);
-        setError(t('auth.forgot.verifyFirst'));
-      } else {
-        setError(apiErrorMessage(t, err));
-      }
+      setError(apiErrorMessage(t, err));
     } finally {
       setSubmitting(false);
     }
@@ -135,14 +116,8 @@ export default function ForgotResetPage() {
 
     setSubmitting(true);
     try {
-      const userUri = await accountUri(trimmedEmail);
-      if (!userUri) {
-        setError(t('auth.forgot.unknownEmail'));
-        return;
-      }
-
       const body: PasswordResetPatch = { password, passwordConfirm };
-      await resetPasswordAndSignIn(userUri, trimmedEmail, resetCode.trim(), body);
+      await resetPasswordAndSignIn(trimmedEmail, resetCode.trim(), body);
       navigate(paths.home, { replace: true });
     } catch (err) {
       // For an account without a password, the API answers a wrong code with password_reset_required.
@@ -179,14 +154,6 @@ export default function ForgotResetPage() {
             {error && (
               <Alert variant="danger" role="alert">
                 {error}
-                {needsVerification && (
-                  <>
-                    {' '}
-                    <Link to={paths.verifyEmail} state={{ email: email.trim() }} className="alert-link">
-                      {t('auth.forgot.verifyFirstLink')}
-                    </Link>
-                  </>
-                )}
                 {codeRejected && (
                   <>
                     {' '}
@@ -203,7 +170,11 @@ export default function ForgotResetPage() {
             )}
             {info && (
               <Alert variant="info" role="status">
-                {info}
+                {info}{' '}
+                {t('auth.forgot.verifyFirst')}{' '}
+                <Link to={paths.verifyEmail} state={{ email: email.trim() }} className="alert-link">
+                  {t('auth.forgot.verifyFirstLink')}
+                </Link>
               </Alert>
             )}
 
@@ -242,18 +213,16 @@ export default function ForgotResetPage() {
 
             {step === 'reset' && (
               <Form onSubmit={onReset} className="needs-validation" noValidate>
-                {!params.get('email') && (
-                  <Form.Group className="mb-3" controlId="emailReset">
-                    <Form.Label>{t('auth.forgot.email')}</Form.Label>
-                    <Form.Control
-                      type="email"
-                      value={email}
-                      autoComplete="email"
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </Form.Group>
-                )}
+                <Form.Group className="mb-3" controlId="emailReset">
+                  <Form.Label>{t('auth.forgot.email')}</Form.Label>
+                  <Form.Control
+                    type="email"
+                    value={email}
+                    autoComplete="email"
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </Form.Group>
                 <Form.Group className="mb-3" controlId="code">
                   <Form.Label>{t('auth.forgot.code')}</Form.Label>
                   <Form.Control

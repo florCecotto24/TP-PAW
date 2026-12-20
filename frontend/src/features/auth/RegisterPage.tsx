@@ -108,16 +108,14 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const res = await sessionClient.post<UserDto>(getCollectionPath('users'), form, {
+      await sessionClient.post<UserDto>(getCollectionPath('users'), form, {
         accept: MediaTypes.user,
         contentType: MediaTypes.user,
         anonymous: true,
       });
 
-      const userUri = res.data?.links?.self;
-      const params = new URLSearchParams({ email: form.email });
-      if (userUri) params.set('userUri', userUri);
-      navigate(`${paths.verifyEmail}?${params.toString()}`);
+      // The email goes in the navigation state, never in the URL (history, logs, Referer).
+      navigate(paths.verifyEmail, { state: { email: form.email, registered: true } });
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {
         const byField: Record<string, string> = {};

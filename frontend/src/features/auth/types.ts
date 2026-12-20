@@ -15,14 +15,9 @@ export interface RegisterForm {
   passwordConfirm: string;
 }
 
-/** `PATCH /users/{id}` body that asks for a password-reset code; it does not erase the password. */
-export interface PasswordResetCodeRequest {
-  password: null;
-}
-
-/** `PATCH /users/{id}` body that asks for a new email-verification code. */
-export interface VerificationCodeRequest {
-  emailVerified: false;
+/** `POST /users` body of the two code requests (password reset, new verification code). */
+export interface AccountCodeRequest {
+  email: string;
 }
 
 /**
