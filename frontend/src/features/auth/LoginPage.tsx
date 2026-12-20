@@ -8,8 +8,8 @@ import { apiErrorMessage } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { PasswordField } from '../../components/ryden';
 
-// /ingresar — autentica con email+password vía useSessionStore.login (que hace
-// Basic → tokens, sin /login). Al autenticar navega a la ruta de origen (o "/").
+// /login: signs in with email + password through useSessionStore.login (Basic → tokens,
+// no /login endpoint). Once signed in it navigates back to the original route (or "/").
 export default function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -25,8 +25,8 @@ export default function LoginPage() {
   const submitting = status === 'authenticating';
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/';
 
-  // `body.auth-page`: encaja el formulario en el viewport
-  // (scroll solo adentro de `.auth-page__main` en pantallas muy chicas).
+  // `body.auth-page`: fits the form in the viewport
+  // (it scrolls only inside `.auth-page__main` on very small screens).
   useEffect(() => {
     document.body.classList.add('auth-page');
     return () => document.body.classList.remove('auth-page');
@@ -45,7 +45,7 @@ export default function LoginPage() {
       await login(email, password);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      // El store deja status==='error'; salvo estos dos casos, mostramos un mensaje genérico de auth.
+      // The store leaves status==='error'; except for these two cases, show a generic auth message.
       const resetRequired = err instanceof ApiError && err.code === 'password_reset_required';
       const rateLimited = err instanceof ApiError && err.status === 429;
       if (resetRequired) setResetEmail(email.trim());

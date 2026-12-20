@@ -1,9 +1,9 @@
 import type { TFunction } from 'i18next';
 import { ApiError } from '../../api/client';
 
-// Mapea un error de API a un mensaje i18n. El backend pone en `code` la clave de dominio
-// (p.ej. "user.verification.codeInvalid"); `message` es texto/localización de soporte.
-// Lookup por `code` (con `message` como respaldo) y cae al genérico si no hay entrada.
+// Maps an API error to an i18n message. The backend puts the domain key in `code`
+// (e.g. "user.verification.codeInvalid"); `message` is supporting, localized text.
+// Looks up by `code` (falling back to `message`) and uses the generic message when there is no entry.
 export function apiErrorMessage(t: TFunction, err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 429) return tooManyAttemptsMessage(t, err.retryAfterSeconds);

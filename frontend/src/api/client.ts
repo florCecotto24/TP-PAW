@@ -3,38 +3,38 @@ import type { ErrorDto, PageLinks } from './types';
 import { resolveApiUrl } from './uri';
 
 // =============================================================================
-// Cliente hypermedia de Ryden
+// Ryden hypermedia client
 // -----------------------------------------------------------------------------
-// Capa fina sobre `fetch` que implementa el contrato de la API (LINEAMIENTOS):
-//   - §1.7  setea Accept/Content-Type con los vendor MIME `vnd.paw.*`.
-//   - §1.8  auth stateless por header Authorization:
-//             * "login" = Basic base64(email:password) a un endpoint neutro;
-//               la respuesta trae X-Access-Token / X-Refresh-Token y un header
-//               Link rel="authenticated-user" con la URN del usuario logueado.
-//             * requests normales = Bearer <accessToken>.
-//             * ante 401, reintenta UNA vez con Bearer <refreshToken> al MISMO
-//               endpoint; la respuesta trae un par nuevo de tokens en headers.
+// Thin layer over `fetch` that implements the API contract (LINEAMIENTOS):
+//   - §1.7  sets Accept/Content-Type to the `vnd.paw.*` vendor MIME types.
+//   - §1.8  stateless auth through the Authorization header:
+//             * "login" = Basic base64(email:password) to a neutral endpoint;
+//               the response carries X-Access-Token / X-Refresh-Token and a
+//               Link rel="authenticated-user" header with the signed-in user's URN.
+//             * regular requests = Bearer <accessToken>.
+//             * on a 401, retries ONCE with Bearer <refreshToken> to the SAME
+//               endpoint; the response carries a new token pair in headers.
 //             * one refresh at a time: the 401s that arrive while it is in flight wait for
 //               it and repeat their request with the new access token.
 //             * if the refresh is rejected too, the session is gone: the store drops it
 //               (onSessionExpired) and the request is repeated without Authorization.
-//   - §1.6  paginación SOLO por header `Link` (RFC 5988) + X-Total-Count.
-//   - hipervínculos: se navega por los `links` de los DTOs (follow), no se
-//     construyen URLs a mano.
-//   - GET condicional: si una respuesta previa trajo `ETag`, los refetch envían
-//     `If-None-Match` y un `304` reutiliza el cuerpo cacheado en memoria.
+//   - §1.6  pagination ONLY through the `Link` header (RFC 5988) + X-Total-Count.
+//   - hyperlinks: navigation follows the DTOs' `links` (follow); URLs are never
+//     built by hand.
+//   - conditional GET: when an earlier response carried an `ETag`, refetches send
+//     `If-None-Match` and a `304` reuses the body cached in memory.
 //
-// El estado de tokens NO vive acá: se inyecta por callbacks (getAccessToken /
-// getRefreshToken / onTokens / onAuthenticatedUser) para que el sessionStore
-// (zustand) sea la única fuente de verdad y este cliente quede testeable.
+// Token state does NOT live here: it is injected through callbacks (getAccessToken /
+// getRefreshToken / onTokens / onAuthenticatedUser) so the sessionStore (zustand)
+// is the single source of truth and this client stays testable.
 // =============================================================================
 
 export interface TokenAccessors {
   getAccessToken: () => string | null;
   getRefreshToken: () => string | null;
-  /** Persiste un par de tokens recién emitido (post-Basic o post-refresh). */
+  /** Persists a freshly issued token pair (after Basic or refresh). */
   onTokens: (access: string, refresh: string) => void;
-  /** Reporta la URN del usuario logueado (Link rel="authenticated-user"). */
+  /** Reports the signed-in user's URN (Link rel="authenticated-user"). */
   onAuthenticatedUser?: (userUri: string) => void;
   /** The server rejected this refresh token (expired, password changed, account gone): drop the session. */
   onSessionExpired?: (rejectedRefresh: string) => void;
@@ -42,51 +42,51 @@ export interface TokenAccessors {
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// Provider del idioma activo para el header `Accept-Language` (LINEAMIENTOS §3.3). Se inyecta desde
-// la capa i18n (setAcceptLanguageProvider) para no acoplar este cliente a i18next; por defecto no
-// agrega el header (tests / contexto sin i18n).
+// Provider of the active language for the `Accept-Language` header (LINEAMIENTOS §3.3). Injected by
+// the i18n layer (setAcceptLanguageProvider) so this client is not coupled to i18next; by default it
+// adds no header (tests / contexts without i18n).
 let acceptLanguageProvider: () => string | null = () => null;
 
-/** Registra el proveedor del idioma activo usado en `Accept-Language`. */
+/** Registers the provider of the active language sent in `Accept-Language`. */
 export function setAcceptLanguageProvider(provider: () => string | null): void {
   acceptLanguageProvider = provider;
 }
 
 export interface RequestOptions {
   method?: HttpMethod;
-  /** MIME that se manda en `Accept` (lectura). Default: ninguno. */
+  /** MIME type sent in `Accept` (reads). Default: none. */
   accept?: string;
-  /** MIME que se manda en `Content-Type` (escritura JSON). */
+  /** MIME type sent in `Content-Type` (JSON writes). */
   contentType?: string;
-  /** Cuerpo: objeto (se serializa a JSON) o un BodyInit ya armado (multipart). */
+  /** Body: an object (serialized to JSON) or a ready-made BodyInit (multipart). */
   body?: unknown;
   /** Query params; arrays append repeated keys. */
   query?: Record<string, string | number | boolean | string[] | undefined | null>;
-  /** Si true, no agrega Authorization (endpoints anónimos: registro, etc.). */
+  /** When true, adds no Authorization (anonymous endpoints: sign-up, etc.). */
   anonymous?: boolean;
-  /** Authorization explícito (p.ej. Basic en login). Tiene prioridad. */
+  /** Explicit Authorization (e.g. Basic at login). Takes precedence. */
   authorization?: string;
-  /** Headers adicionales (p.ej. nombre de archivo en uploads binarios). */
+  /** Extra headers (e.g. the file name on binary uploads). */
   extraHeaders?: Record<string, string>;
-  /** Habilita/inhabilita el reintento 401→refresh (default: true). */
+  /** Enables/disables the 401→refresh retry (default: true). */
   retryOnUnauthorized?: boolean;
   /**
-   * En GET, revalidar con `If-None-Match` cuando hay un `ETag` cacheado para la
-   * misma URL + `Accept` (default: true). Ignorado en otros verbos.
+   * On GET, revalidate with `If-None-Match` when an `ETag` is cached for the
+   * same URL + `Accept` (default: true). Ignored for other methods.
    */
   conditionalGet?: boolean;
 }
 
-/** Respuesta tipada: cuerpo parseado + metadata de paginación + status. */
+/** Typed response: parsed body + pagination metadata + status. */
 export interface ApiResponse<T> {
   data: T;
   status: number;
   page: PageLinks;
-  /** Header Location (creaciones 201). */
+  /** Location header (201 creations). */
   location: string | null;
-  /** Acceso crudo a headers por si una feature lo necesita. */
+  /** Raw header access in case a feature needs it. */
   headers: Headers;
-  /** True cuando el server respondió 304 y el cuerpo vino del cache local. */
+  /** True when the server answered 304 and the body came from the local cache. */
   notModified?: boolean;
 }
 
@@ -100,7 +100,7 @@ export interface UploadOptions {
   onProgress?: (percent: number | null) => void;
 }
 
-/** Error de API que conserva status + ErrorDto para mapear a i18n. */
+/** API error that keeps the status + ErrorDto for mapping to i18n. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -124,8 +124,8 @@ function parseRetryAfter(value: string | null | undefined): number | undefined {
 }
 
 /**
- * Detecta FormData aunque `instanceof` falle (p.ej. otro realm / iframe).
- * Sin esto, un Content-Type forzado sin boundary hace que Jersey responda 400 genérico.
+ * Detects FormData even when `instanceof` fails (e.g. another realm / iframe).
+ * Without this, a forced Content-Type without a boundary makes Jersey answer a generic 400.
  */
 export function isFormDataBody(body: unknown): boolean {
   if (body == null || typeof body !== 'object') return false;
@@ -133,17 +133,17 @@ export function isFormDataBody(body: unknown): boolean {
   return Object.prototype.toString.call(body) === '[object FormData]';
 }
 
-// Endpoint "neutro" para autenticar con Basic / renovar con refresh.
-// La API NO tiene /me ni /login; el descriptor de la API en `/` (§1.10) es el
-// endpoint liviano y público recomendado por openapi.yaml para esto: devuelve
-// los tokens en headers y el Link rel="authenticated-user". Decisión D2.
+// "Neutral" endpoint to authenticate with Basic / renew with the refresh token.
+// The API has NO /me or /login; the API descriptor at `/` (§1.10) is the light,
+// public endpoint openapi.yaml recommends for this: it returns the tokens in
+// headers and the Link rel="authenticated-user".
 export const AUTH_PROBE_PATH = '/api';
 
 const REL_AUTHENTICATED_USER = 'authenticated-user';
 
 /**
- * Parsea un header `Link` (RFC 5988): `<url>; rel="next", <url>; rel="last"`.
- * Devuelve un mapa rel -> url. Tolerante a espacios y comillas opcionales.
+ * Parses a `Link` header (RFC 5988): `<url>; rel="next", <url>; rel="last"`.
+ * Returns a rel -> url map. Tolerates whitespace and optional quotes.
  */
 export function parseLinkHeader(headerValue: string | null): Record<string, string> {
   const out: Record<string, string> = {};
@@ -157,7 +157,7 @@ export function parseLinkHeader(headerValue: string | null): Record<string, stri
     const url = match[1];
     const relMatch = match[2].match(/rel\s*=\s*"?([^";]+)"?/i);
     if (!relMatch) continue;
-    // Un mismo Link puede declarar varios rels separados por espacio.
+    // A single Link may declare several space-separated rels.
     for (const rel of relMatch[1].trim().split(/\s+/)) {
       out[rel.toLowerCase()] = url;
     }
@@ -165,12 +165,12 @@ export function parseLinkHeader(headerValue: string | null): Record<string, stri
   return out;
 }
 
-/** Extrae los links de paginación + total del header Link / X-Total-Count. */
+/** Extracts the pagination links + total from the Link / X-Total-Count headers. */
 export function extractPageLinks(headers: Headers): PageLinks {
   const rels = parseLinkHeader(headers.get('Link'));
   const totalRaw = headers.get('X-Total-Count');
-  // Un header vacío ("") daría Number('') === 0 (no NaN) y reportaría 0 resultados
-  // en una página no vacía: lo tratamos como ausente.
+  // An empty header ("") would give Number('') === 0 (not NaN) and report 0 results
+  // on a non-empty page: treat it as absent.
   const total = totalRaw != null && totalRaw.trim() !== '' ? Number(totalRaw) : undefined;
   return {
     first: rels.first,
@@ -182,8 +182,8 @@ export function extractPageLinks(headers: Headers): PageLinks {
 }
 
 /**
- * Recorre {@code res.page.next} hasta reunir todas las páginas de una colección paginada.
- * Útil cuando la UI necesita el conjunto completo (p.ej. galería acotada del auto).
+ * Follows {@code res.page.next} until it has gathered every page of a paginated collection.
+ * Useful when the UI needs the whole set (e.g. a car's bounded gallery).
  */
 export async function followAllPages<T>(
   client: Pick<HypermediaClient, 'follow'>,
@@ -239,7 +239,7 @@ export class HypermediaClient {
 
   constructor(private readonly tokens: TokenAccessors) {}
 
-  /** Limpia entradas `If-None-Match` (p.ej. al cerrar sesión). */
+  /** Clears the `If-None-Match` entries (e.g. on logout). */
   clearConditionalGetCache(): void {
     this.conditionalGetCache.clear();
   }
@@ -309,7 +309,7 @@ export class HypermediaClient {
     this.tokens.onSessionExpired?.(rejectedRefresh);
   }
 
-  // --- Lectura de headers de auth tras CUALQUIER respuesta -------------------
+  // --- Read the auth headers after ANY response ------------------------------
   private absorbAuthHeaders(headers: Headers): void {
     const access = headers.get('X-Access-Token');
     const refresh = headers.get('X-Refresh-Token');
@@ -365,7 +365,7 @@ export class HypermediaClient {
   private buildInit(opts: RequestOptions, authorization: string | null): RequestInit {
     const headers = new Headers();
     if (opts.accept) headers.set('Accept', opts.accept);
-    // i18n client-side: el backend negocia idioma por Accept-Language (LINEAMIENTOS §3.3).
+    // Client-side i18n: the backend negotiates the language through Accept-Language (LINEAMIENTOS §3.3).
     const acceptLanguage = acceptLanguageProvider();
     if (acceptLanguage) headers.set('Accept-Language', acceptLanguage);
 
@@ -382,17 +382,17 @@ export class HypermediaClient {
         || ArrayBuffer.isView(opts.body)
       ) {
         body = opts.body as BodyInit;
-        // FormData: el browser debe setear multipart + boundary. Si forzamos
-        // Content-Type (aunque sea multipart/form-data) Jersey responde 400
-        // genérico ("HTTP 400 Bad Request", ~68 bytes) por falta de boundary.
-        // Bodies ya serializados (Blob/bytes/string) sí pueden llevar contentType
-        // (p.ej. multipart armado a mano con boundary explícito).
+        // FormData: the browser must set multipart + boundary. If we force
+        // Content-Type (even multipart/form-data), Jersey answers a generic 400
+        // ("HTTP 400 Bad Request", ~68 bytes) because the boundary is missing.
+        // Already-serialized bodies (Blob/bytes/string) may carry contentType
+        // (e.g. a hand-built multipart with an explicit boundary).
         if (!isFormData && opts.contentType) {
           headers.set('Content-Type', opts.contentType);
         }
       } else {
         body = JSON.stringify(opts.body);
-        // Escrituras JSON: vendor MIME, nunca application/json.
+        // JSON writes: vendor MIME type, never application/json.
         headers.set('Content-Type', opts.contentType ?? opts.accept ?? MediaTypes.user);
       }
     }
@@ -403,7 +403,7 @@ export class HypermediaClient {
         headers.set(name, value);
       }
     }
-    // Defensa final: nunca dejar Content-Type en FormData (ni vía extraHeaders).
+    // Last line of defense: never leave a Content-Type on FormData (not even through extraHeaders).
     if (isFormData) {
       headers.delete('Content-Type');
     }
@@ -431,8 +431,8 @@ export class HypermediaClient {
   }
 
   /**
-   * Arma el request, agrega Authorization, absorbe tokens de la respuesta y, ante 401, lo repite con
-   * la sesión renovada ({@link retryUnauthorized}).
+   * Builds the request, adds Authorization, absorbs the response's tokens and, on a 401, repeats it
+   * with the renewed session ({@link retryUnauthorized}).
    */
   private async fetchWithRetry(path: string, opts: RequestOptions, method: HttpMethod): Promise<Response> {
     const url = this.buildUrl(path, opts.query);
@@ -458,7 +458,7 @@ export class HypermediaClient {
     return res;
   }
 
-  /** Núcleo del cliente para respuestas JSON/texto (ver {@link fetchWithRetry}). */
+  /** Client core for JSON/text responses (see {@link fetchWithRetry}). */
   async request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
     const method = opts.method ?? 'GET';
     const useConditionalGet = method === 'GET' && opts.conditionalGet !== false;
@@ -509,13 +509,12 @@ export class HypermediaClient {
   }
 
   /**
-   * GET de un recurso binario autenticado (documento KYC, comprobante, adjunto de chat) con el
-   * mismo manejo de `Authorization` + reintento 401→refresh que {@link request}, pero devolviendo
-   * un `Blob` en vez de intentar parsear el body como JSON/texto (`toApiResponse` asume texto y
-   * rompería con bytes binarios). Reemplaza los `fetch()` manuales con Bearer a mano que había
-   * repetidos en cada feature (perfil, reservas, admin) para "abrir en pestaña nueva" — quedan sin
-   * el reintento de refresh que sí tiene cualquier otro request del cliente central.
-   * Devuelve `null` si la respuesta no es 2xx (404, 401 sin refresh disponible, etc.).
+   * GET of an authenticated binary resource (KYC document, receipt, chat attachment) with the same
+   * `Authorization` handling + 401→refresh retry as {@link request}, but returning a `Blob` instead of
+   * parsing the body as JSON/text (`toApiResponse` assumes text and would break on binary bytes).
+   * Features use it to "open in a new tab" instead of a hand-written `fetch()` with Bearer, which
+   * would miss the refresh retry every other request of the central client has.
+   * Returns `null` when the response is not 2xx (404, 401 with no refresh available, etc.).
    */
   async getBlob(path: string, opts: RequestOptions = {}): Promise<Blob | null> {
     const download = await this.getBlobDownload(path, opts);
@@ -523,8 +522,8 @@ export class HypermediaClient {
   }
 
   /**
-   * Igual que {@link getBlob}, pero conserva el nombre sugerido del header
-   * {@code Content-Disposition} cuando el server lo envía.
+   * Same as {@link getBlob}, but keeps the file name suggested by the
+   * {@code Content-Disposition} header when the server sends one.
    */
   async getBlobDownload(
     path: string,
@@ -613,7 +612,7 @@ export class HypermediaClient {
     });
   }
 
-  // --- Helpers por verbo -----------------------------------------------------
+  // --- Per-method helpers ----------------------------------------------------
   get<T = unknown>(path: string, opts: RequestOptions = {}) {
     return this.request<T>(path, { ...opts, method: 'GET' });
   }
@@ -630,16 +629,16 @@ export class HypermediaClient {
     return this.request<T>(path, { ...opts, method: 'DELETE' });
   }
 
-  /** Navega un hipervínculo (de un bloque `links`) sin armar URLs a mano. */
+  /** Follows a hyperlink (from a `links` block) without building URLs by hand. */
   follow<T = unknown>(link: string, opts: RequestOptions = {}) {
     return this.request<T>(link, opts);
   }
 
   /**
-   * "Login": manda Authorization: Basic base64(email:password) al endpoint
-   * neutro `/`. La respuesta trae X-Access-Token / X-Refresh-Token (absorbidos
-   * por absorbAuthHeaders -> onTokens) y el Link rel="authenticated-user"
-   * (-> onAuthenticatedUser). No existe /login ni /me (§1.8, decisión D2).
+   * "Login": sends Authorization: Basic base64(email:password) to the neutral
+   * endpoint `/`. The response carries X-Access-Token / X-Refresh-Token (absorbed
+   * by absorbAuthHeaders -> onTokens) and the Link rel="authenticated-user"
+   * (-> onAuthenticatedUser). There is no /login or /me (§1.8).
    */
   async loginBasic(email: string, password: string): Promise<void> {
     const basic = `Basic ${encodeBase64(`${email}:${password}`)}`;
@@ -652,7 +651,7 @@ export class HypermediaClient {
   }
 }
 
-/** base64 de un string UTF-8 (browser/jsdom: btoa opera sobre Latin1, codificamos UTF-8 primero). */
+/** Base64 of a UTF-8 string (browser/jsdom: btoa works on Latin-1, so encode to UTF-8 first). */
 export function encodeBase64(value: string): string {
   const utf8 = new TextEncoder().encode(value);
   let binary = '';

@@ -31,7 +31,7 @@ export default function RegisterPage() {
     passwordConfirm: '',
   });
   const [error, setError] = useState<string | null>(null);
-  // Errores por campo (cliente + server), igual que `form:errors path="..."`.
+  // Per-field errors, from both client and server validation.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -122,7 +122,7 @@ export default function RegisterPage() {
         for (const fe of err.body.errors) byField[fe.field] = fe.message;
         setFieldErrors(byField);
       } else if (err instanceof ApiError && err.status === 409 && !err.code) {
-        // 409 EmailAlreadyExists → code user.email.alreadyExists ("ya registrado").
+        // 409 EmailAlreadyExists → code user.email.alreadyExists (email already registered).
         setError(t('auth.register.emailTaken'));
       } else {
         setError(apiErrorMessage(t, err));
