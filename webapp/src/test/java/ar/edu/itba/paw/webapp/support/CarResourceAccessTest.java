@@ -47,6 +47,22 @@ class CarResourceAccessTest {
     }
 
     @Test
+    void testTheOwnerIsOwnerOrAdminOfAnExistingCar() {
+        // 1.Arrange
+        when(car.getOwnerId()).thenReturn(10L);
+        when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2.Act / 3.Assert
+        assertTrue(access.isOwnerOrAdminOfExistingCar(5L, ownerViewer));
+    }
+
+    @Test
+    void testAnAnonymousViewerIsNotOwnerOrAdminOfAnExistingCar() {
+        // 2.Act / 3.Assert
+        assertFalse(access.isOwnerOrAdminOfExistingCar(5L, null));
+    }
+
+    @Test
     void testActiveCarIsPubliclyReadable() {
         // 1.Arrange
         when(car.getStatus()).thenReturn(Car.Status.ACTIVE);

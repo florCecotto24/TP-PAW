@@ -2821,7 +2821,10 @@ components:
         endDate: { type: string, format: date }
         dayPrice: { type: number }
         startPointStreet: { type: string }
-        startPointNumber: { type: string, nullable: true }
+        startPointNumber:
+          type: string
+          nullable: true
+          description: Solo para el dueño del auto y los admins; quien reserva lo recibe en la reserva.
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
         kind: { type: string, enum: [offered, withdrawn] }

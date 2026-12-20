@@ -122,6 +122,30 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
+    void testAnAnonymousVisitorDoesNotSeeTheStreetNumberOfAPeriod() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+
+        // 2.Act
+        final JsonNode period = getJsonAnonymously("/cars/" + carId() + "/availabilities/" + periodId);
+
+        // 3.Assert
+        assertTrue(period.path("startPointNumber").isNull() || period.path("startPointNumber").isMissingNode());
+    }
+
+    @Test
+    void testAnAnonymousVisitorDoesNotSeeTheStreetNumberInTheList() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, month.lengthOfMonth(), 0);
+
+        // 2.Act
+        final JsonNode period = getJsonAnonymously("/cars/" + carId() + "/availabilities").get(0);
+
+        // 3.Assert
+        assertTrue(period.path("startPointNumber").isNull() || period.path("startPointNumber").isMissingNode());
+    }
+
+    @Test
     void testEditingOnlyThePriceKeepsThePeriodUrn() throws Exception {
         // 1.Arrange — no reservation was priced with the period
         final long periodId = insertPeriod(1, month.lengthOfMonth(), 0, neighborhoodId());
@@ -194,6 +218,12 @@ class CarAvailabilityHttpTest {
             throws Exception {
         final MockHttpServletResponse response = api.get(
                 path, VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD), customize);
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        return JSON.readTree(response.getContentAsString());
+    }
+
+    private JsonNode getJsonAnonymously(final String path) throws Exception {
+        final MockHttpServletResponse response = api.get(path, VndMediaType.AVAILABILITY_V1_JSON, null);
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         return JSON.readTree(response.getContentAsString());
     }

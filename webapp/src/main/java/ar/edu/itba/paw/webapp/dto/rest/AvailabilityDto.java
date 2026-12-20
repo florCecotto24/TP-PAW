@@ -29,13 +29,18 @@ public final class AvailabilityDto {
     public AvailabilityDto() {
     }
 
-    public static AvailabilityDto from(final CarAvailability availability, final UriInfo uriInfo) {
+    /**
+     * @param withStreetNumber whether the caller may see the street number of the pickup point: it is often the
+     *     owner's home, so only the owner and admins get it here; a rider gets it with the reservation
+     */
+    public static AvailabilityDto from(
+            final CarAvailability availability, final boolean withStreetNumber, final UriInfo uriInfo) {
         final AvailabilityDto dto = new AvailabilityDto();
         dto.startDate = ISO_DATE.format(availability.getStartInclusive());
         dto.endDate = ISO_DATE.format(availability.getEndInclusive());
         dto.dayPrice = availability.getDayPriceValue();
         dto.startPointStreet = availability.getStartPointStreet();
-        dto.startPointNumber = availability.getStartPointNumber().orElse(null);
+        dto.startPointNumber = withStreetNumber ? availability.getStartPointNumber().orElse(null) : null;
         dto.checkInTime = availability.getCheckInTime().toString();
         dto.checkOutTime = availability.getCheckOutTime().toString();
         dto.kind = CarRestEnums.toRestName(availability.getKind());

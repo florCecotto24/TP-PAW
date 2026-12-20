@@ -85,6 +85,11 @@ public final class CarResourceAccess {
         return isAdmin();
     }
 
+    /** Whether the viewer owns the car or is an admin; {@code false} for anonymous viewers and missing cars. */
+    public boolean isOwnerOrAdminOfExistingCar(final long carId, final RydenUserDetails viewer) {
+        return viewer != null && carService.getCarById(carId).map(car -> isOwnerOrAdmin(car, viewer)).orElse(false);
+    }
+
     /** Only {@link Car.Status#ACTIVE} cars are readable without owner/admin/rider context (public browse). */
     public boolean isPubliclyReadable(final Car car) {
         return car.getStatus() == Car.Status.ACTIVE;

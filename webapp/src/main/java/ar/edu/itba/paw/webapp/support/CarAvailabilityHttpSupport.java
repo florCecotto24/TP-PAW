@@ -82,9 +82,10 @@ public final class CarAvailabilityHttpSupport {
 
         final Page<CarAvailability> availabilityPage = carAvailabilityService.findEffectiveOfferedByCarPaginated(
                 carId, paging.getZeroBasedPage(), paging.getPageSize());
+        final boolean withStreetNumber = carResourceAccess.isOwnerOrAdminOfExistingCar(carId, viewer);
         return pagedAvailabilityDtos(
                 availabilityPage.getContent().stream()
-                        .map(row -> AvailabilityDto.from(row, uriInfo))
+                        .map(row -> AvailabilityDto.from(row, withStreetNumber, uriInfo))
                         .collect(Collectors.toList()),
                 paging,
                 (int) availabilityPage.getTotalItems(),
@@ -106,7 +107,7 @@ public final class CarAvailabilityHttpSupport {
                 .path("cars").path(String.valueOf(carId))
                 .path("availabilities").path(String.valueOf(availability.getId()))
                 .build();
-        return Response.created(location).entity(AvailabilityDto.from(availability, uriInfo)).build();
+        return Response.created(location).entity(AvailabilityDto.from(availability, true, uriInfo)).build();
     }
 
     public Response get(
@@ -117,7 +118,8 @@ public final class CarAvailabilityHttpSupport {
         carResourceAccess.requireViewableCar(carId, viewer);
         final CarAvailability availability = carAvailabilityService.findByIdForCar(carId, availabilityId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        return Response.ok(AvailabilityDto.from(availability, uriInfo)).build();
+        return Response.ok(AvailabilityDto.from(
+                availability, carResourceAccess.isOwnerOrAdminOfExistingCar(carId, viewer), uriInfo)).build();
     }
 
     public Response patch(
@@ -136,7 +138,7 @@ public final class CarAvailabilityHttpSupport {
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
                 viewer.getUserId(), carId, availabilityId, toInput(form), Instant.now());
-        return Response.ok(AvailabilityDto.from(updated, uriInfo)).build();
+        return Response.ok(AvailabilityDto.from(updated, true, uriInfo)).build();
     }
 
     public Response deleteRange(final long carId, final String from, final String until) {
