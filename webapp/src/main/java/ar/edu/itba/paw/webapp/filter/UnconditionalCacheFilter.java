@@ -7,6 +7,7 @@ import javax.servlet.RequestDispatcher;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletResponseWrapper;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -30,11 +31,48 @@ public final class UnconditionalCacheFilter extends OncePerRequestFilter {
             if (path.startsWith("/public/")) {
                 response.setHeader(HttpHeaders.CACHE_CONTROL,
                         String.format("public, max-age=%d, immutable", REVVED_MAX_AGE));
-            } else if ("/index.html".equals(path) || "/".equals(path) || path.isEmpty()) {
+                // The header has to go before the chain, which commits the response; a missing asset must
+                // not be kept for a year, so an error status takes it back.
+                filterChain.doFilter(request, new UncachedErrorResponse(response));
+                return;
+            }
+            if ("/index.html".equals(path) || "/".equals(path) || path.isEmpty()) {
                 response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    /** Replaces the asset's {@code Cache-Control} with {@code no-store} when the status is an error. */
+    private static final class UncachedErrorResponse extends HttpServletResponseWrapper {
+
+        UncachedErrorResponse(final HttpServletResponse response) {
+            super(response);
+        }
+
+        @Override
+        public void setStatus(final int status) {
+            dropCacheOnError(status);
+            super.setStatus(status);
+        }
+
+        @Override
+        public void sendError(final int status) throws IOException {
+            dropCacheOnError(status);
+            super.sendError(status);
+        }
+
+        @Override
+        public void sendError(final int status, final String message) throws IOException {
+            dropCacheOnError(status);
+            super.sendError(status, message);
+        }
+
+        private void dropCacheOnError(final int status) {
+            if (status >= HttpServletResponse.SC_BAD_REQUEST) {
+                setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            }
+        }
     }
 
     private static String effectivePath(final HttpServletRequest request) {
