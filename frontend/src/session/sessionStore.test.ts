@@ -208,7 +208,7 @@ describe('sessionStore', () => {
       currentUserUri: '/users/42',
       status: 'authenticated',
     });
-    const wrongCode = { status: 401, code: 'user.verification.codeInvalid' };
+    const wrongCode = { status: 401, code: 'invalid_credentials' };
     fetchMock
       .mockResolvedValueOnce(makeResponse(401, wrongCode))
       // Issued within the same second, the rotated pair is identical to the stored one.

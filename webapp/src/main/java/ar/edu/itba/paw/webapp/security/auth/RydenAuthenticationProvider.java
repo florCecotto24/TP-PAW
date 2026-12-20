@@ -16,13 +16,11 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
-import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordLoginService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
-import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.LoginRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.PasswordResetRequiredAuthenticationException;
@@ -38,12 +36,16 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  *   <li>Password reset (OTP): {@code Basic email:otp} — a {@link PasswordResetOtpAuthenticationToken} that grants {@link RydenAuthorities#PASSWORD_RESET_OTP}; the code is consumed on {@code PATCH /users/{id}} with the new password.</li>
  *   <li>Verified account without a password: only the password reset gets in.</li>
  * </ul>
+ *
+ * An unknown email, an unverified account with a wrong code and a wrong password all fail the same way, a
+ * {@link BadCredentialsException} after one BCrypt comparison, so neither the answer nor its timing tells
+ * whether an address has an account.
  */
 @Component
 public final class RydenAuthenticationProvider implements AuthenticationProvider {
 
     /**
-     * Precomputed BCrypt hash used only to equalize timing when the email is unknown.
+     * Precomputed BCrypt hash used only to equalize timing when no stored password is compared.
      * Must match the encoder strength used for real password hashes (Spring BCrypt defaults).
      */
     private static final String DUMMY_BCRYPT_HASH =
@@ -86,6 +88,8 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
         final boolean emailVerified = Boolean.TRUE.equals(user.getEmailValidated().orElse(false));
 
         if (!emailVerified) {
+            // The code check is cheap: pay the BCrypt cost a password comparison would.
+            passwordEncoder.matches(rawSecret, DUMMY_BCRYPT_HASH);
             return authenticateWithEmailVerificationOtp(email, rawSecret);
         }
 
@@ -129,9 +133,8 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
             emailVerificationService.verifyEmailAndConsumeCode(email, otp);
         } catch (final OtpAttemptsExceededException ex) {
             throw new OtpRateLimitedAuthenticationException(ex);
-        } catch (final VerificationCodeInvalidException ex) {
-            throw new InvalidVerificationCodeAuthenticationException(ex);
         } catch (final RydenException ex) {
+            // A wrong or used code reads as any other wrong credential.
             throw new BadCredentialsException("Invalid credentials");
         }
         final User verified = userService.findByEmailForAuthentication(email)

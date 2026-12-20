@@ -32,7 +32,6 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
-import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.LoginRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.PasswordResetRequiredAuthenticationException;
@@ -151,10 +150,6 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (final OtpRateLimitedAuthenticationException ex) {
             writeTooManyAttempts(
                     response, "otp_rate_limited", MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED, ex.getRetryAfterSeconds());
-            return false;
-        } catch (final InvalidVerificationCodeAuthenticationException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.USER_VERIFICATION_CODE_INVALID,
-                    MessageKeys.USER_VERIFICATION_CODE_INVALID);
             return false;
         } catch (final AuthenticationException ex) {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",

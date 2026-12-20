@@ -138,6 +138,30 @@ class OtpAttemptHttpTest {
     }
 
     @Test
+    void testAWrongVerificationCodeReadsAsAnyWrongCredential() throws Exception {
+        // 1.Arrange — the same answer as an unknown email, so it does not tell that the account exists.
+        insertAccount(false);
+        insertCode("email_verification_codes");
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(WRONG_CODE);
+
+        // 3.Assert
+        assertEquals("invalid_credentials", errorCode(response));
+    }
+
+    @Test
+    void testAnUnknownEmailReadsAsAnyWrongCredential() throws Exception {
+        // 1.Arrange — no account at all
+
+        // 2.Act
+        final MockHttpServletResponse response = signIn(WRONG_CODE);
+
+        // 3.Assert
+        assertEquals("invalid_credentials", errorCode(response));
+    }
+
+    @Test
     void testAWrongResetCodeIsCounted() throws Exception {
         // 1.Arrange
         insertAccount(true);
