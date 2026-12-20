@@ -40,6 +40,7 @@ import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.persistence.car.CarSearchDao;
 
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.file.StoredFileService;
@@ -60,6 +61,9 @@ public class CarServiceImplTest {
 
     @Mock
     private CarDao carDao;
+
+    @Mock
+    private CarSearchDao carSearchDao;
 
     @Mock
     private UserService userService;
@@ -722,7 +726,7 @@ public class CarServiceImplTest {
         // 1. Arrange
         final Page<CarCard> cheapest = new Page<>(List.of(), 0, 12, 0);
         Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
-        Mockito.when(carDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
+        Mockito.when(carSearchDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
 
         // 2. Act
         final Page<CarCard> result = carService.browseCarCards(
@@ -742,7 +746,7 @@ public class CarServiceImplTest {
         final CarSearchCriteria criteria = CarSearchCriteria.builder().build();
         final Page<CarCard> searched = new Page<>(List.of(), 0, 12, 0);
         Mockito.when(carSearchService.buildSearchCriteria(request)).thenReturn(criteria);
-        Mockito.when(carDao.searchCarCards(criteria)).thenReturn(searched);
+        Mockito.when(carSearchDao.searchCarCards(criteria)).thenReturn(searched);
 
         // 2. Act
         final Page<CarCard> result = carService.browseCarCards(request);
@@ -756,7 +760,7 @@ public class CarServiceImplTest {
         // 1. Arrange
         final Page<CarCard> recent = new Page<>(List.of(), 0, 12, 0);
         Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
-        Mockito.when(carDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
+        Mockito.when(carSearchDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
 
         // 2. Act
         final Page<CarCard> result = carService.browseCarCards(CarSearchRequest.builder()
