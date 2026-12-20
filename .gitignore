@@ -1,17 +1,5 @@
-# Compiled class file
+# === Build output ===
 *.class
-
-# Log file
-*.log
-logs/
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
 *.jar
 *.war
 *.nar
@@ -19,13 +7,10 @@ logs/
 *.zip
 *.tar.gz
 *.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*
-
-# === MAVEN ===
 target/
+node_modules/
+
+# === Maven ===
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup
@@ -36,71 +21,50 @@ buildNumber.properties
 .mvn/timing.properties
 .mvn/wrapper/maven-wrapper.jar
 
-# === INTELLIJ IDEA ===
+# === Logs and JVM crash files ===
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+
+# === Credentials (see the .example files) ===
+application-local.properties
+application-deployed.properties
+
+# === Local servers ===
+apache-tomcat-*/
+.smarttomcat/
+
+# === IDEs and editors ===
 .idea/
 *.iml
 *.iws
 out/
-
-# === ECLIPSE ===
 .settings/
 .project
 .classpath
 .factorypath
-
-# === VS CODE ===
 .vscode/
-
-# === CURSOR ===
-.cursor/
-context/
-
-# === CLAUDE ===
-.claude/
-
-# === AGENTS ===
-.agents/
-skills-lock.json
-
-# === MACOS ===
-.DS_Store
-.AppleDouble
-.LSOverride
-
-# === OTHERS ===
+*.ctxt
+.mtj.tmp/
 *.swp
 *~
 
+# === Local tool settings ===
+.cursor/
+.claude/
+.agents/
+skills-lock.json
 
-# Local Tomcat install (see start-tomcat.sh)
-apache-tomcat-*/
-
-# === SMARTTOMCAT / generated webapp conf ===
-.smarttomcat/
-.smarttomcat/**
-
-# Explicit SmartTomcat conf files (for clarity)
-.smarttomcat/webapp/conf/*.xml
-.smarttomcat/webapp/conf/*.properties
-.smarttomcat/webapp/conf/*.xsd
-
-# Common extras used in this multi-module project
-**/target/
-
-# Temporary files and folders
+# === Local notes, never committed ===
+context/
+claude/
+localdocs/
+jpa_hibernate.md
 tmp/
 temp/
 
-# Node modules
-node_modules/
-
-# Credentials
-application-local.properties
-application-deployed.properties
-
-# context files
-jpa_hibernate.md
-claude/
-context/
-# === LOCAL COURSE MATERIAL (Claude tooling) ===
-localdocs/
+# === macOS ===
+.DS_Store
+.AppleDouble
+.LSOverride
