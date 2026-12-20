@@ -36,7 +36,7 @@ export interface UserDto {
   cbu?: string | null;
   memberSince?: string;
   latestLocale?: string | null;
-  emailVerified: boolean;
+  emailVerified?: boolean;
   /** The account was deleted: names are placeholders (show a translated label), no photo. */
   deleted: boolean;
   /** Present only on {@code user.private.v1}. */

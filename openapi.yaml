@@ -2561,13 +2561,12 @@ components:
       type: object
       description: >
         Representación pública fija (`Accept: application/vnd.paw.user.v1+json`).
-        NO incluye email, CBU, teléfono, role, blocked ni estado KYC/documental;
+        NO incluye email, CBU, teléfono, role, blocked, verificación del email ni estado KYC/documental;
         usar UserPrivateDto para esos datos.
       properties:
         forename: { type: string }
         surname: { type: string }
         memberSince: { type: string, format: date }
-        emailVerified: { type: boolean }
         deleted:
           type: boolean
           description: >
