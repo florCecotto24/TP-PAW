@@ -80,7 +80,7 @@ export default function MyCarsPage() {
     next.rating?.forEach((r) => params.append('rating', r));
     if (next.sort) params.set('sort', next.sort);
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const onSortChange = (jspSort: string) => {

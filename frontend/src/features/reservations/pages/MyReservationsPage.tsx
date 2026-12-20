@@ -101,7 +101,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const applyFilters = (next: RiderReservationFilters) => {
     const params = filtersToRiderSearchParams(next);
     params.set('riderPage', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const onSortChange = (jspSort: string) => {
@@ -110,7 +110,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
       sort: jspSort,
     });
     params.set('riderPage', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const heading = t('myReservations.heading');
@@ -248,7 +248,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const applyFilters = (next: OwnerReservationFilters) => {
     const params = filtersToOwnerSearchParams(next);
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const onSortChange = (jspSort: string) => {
@@ -257,7 +257,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
       ownerSort: jspSort,
     });
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const clearHref = scopedToCar && carIdParam ? paths.ownerReservations : baseUrl.split('?')[0];

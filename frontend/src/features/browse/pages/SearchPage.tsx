@@ -37,13 +37,13 @@ export default function SearchPage() {
   const applyFilters = (next: typeof filters) => {
     const params = filtersToSearchParams(next);
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const onSortChange = (jspSort: string) => {
     const params = filtersToSearchParams({ ...filters, sort: jspSortToApiSort(jspSort) });
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const baseUrl = searchBasePath(searchParams);
