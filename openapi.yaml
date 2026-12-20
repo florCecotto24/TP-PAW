@@ -882,9 +882,11 @@ paths:
             (default). Un token desconocido → `400`.
       security: []
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: >
-            `status` sin `owner` sin ser admin, o status explícito en `owner` de otro usuario sin ser admin.
+            `status` sin `owner` sin ser admin, `status` con el `owner` de otro usuario sin ser admin,
+            o `favoriteOf` de otro usuario sin ser admin. Sin sesión, esos mismos casos responden `401`.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }

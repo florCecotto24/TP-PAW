@@ -20,7 +20,6 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 import javax.ws.rs.core.Variant;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -129,7 +128,7 @@ public final class CarListSupport {
         }
 
         if (ownerId == null && favoriteOf != null) {
-            return listFavoriteCars(RestUriPaths.parseUserId(favoriteOf), paging, viewer, uriInfo);
+            return listFavoriteCars(RestUriPaths.parseUserId(favoriteOf), paging, uriInfo);
         }
 
         if (ownerId != null) {
@@ -181,7 +180,6 @@ public final class CarListSupport {
             final List<Car.Status> statuses,
             final Request request,
             final UriInfo uriInfo) {
-        carResourceAccess.requireAdmin();
         final MediaType representation = selectRepresentation(request, CAR_SUMMARY, CAR_PRIVATE);
         final Page<Car> adminPage =
                 adminService.listCars(statuses, paging.getZeroBasedPage(), paging.getPageSize());
@@ -229,11 +227,8 @@ public final class CarListSupport {
             final String sort,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        final boolean selfOrAdmin = viewer != null
-                && (viewer.getUserId() == ownerId || carResourceAccess.isAdmin());
-        if (status != null && !status.isEmpty() && !selfOrAdmin) {
-            throw new javax.ws.rs.ForbiddenException();
-        }
+        // A status filter is for the owner or an admin only (@PreAuthorize); others see active cars.
+        final boolean selfOrAdmin = carResourceAccess.isSelfOrAdmin(ownerId, viewer);
         final List<Car.Type> categories = toCarTypes(category);
         final List<Car.Transmission> transmissions = toTransmissions(transmission);
         final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
@@ -420,15 +415,11 @@ public final class CarListSupport {
                 && !flexible;
     }
 
-    /** A user's favorite cars: private to that user (and admins), so anyone else gets 401/403. */
+    /** A user's favorite cars: private to that user and admins (@PreAuthorize). */
     private Response listFavoriteCars(
             final long userId,
             final PaginationParams paging,
-            final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        if (viewer == null || (viewer.getUserId() != userId && !carResourceAccess.isAdmin())) {
-            throw new AccessDeniedException("Favorites are private to their user.");
-        }
         final Page<CarCard> favorites =
                 favCarService.findMyFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
         return pagedCarSummariesFromCards(favorites, paging, true, uriInfo);

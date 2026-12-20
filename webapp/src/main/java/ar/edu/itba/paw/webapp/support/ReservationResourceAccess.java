@@ -59,20 +59,24 @@ public final class ReservationResourceAccess {
         return viewer != null && (viewer.getUserId() == userId || isAdmin());
     }
 
+    /**
+     * {@code GET /reservations} ({@code @PreAuthorize}): with {@code rider} (or else {@code owner}) the list is
+     * that user's, for them or an admin; with neither, it is every reservation, for admins only.
+     */
+    public boolean canListReservations(final String rider, final String owner, final RydenUserDetails viewer) {
+        final Long riderId = RestUriPaths.optionalId(rider, "users");
+        if (riderId != null) {
+            return isSelfOrAdmin(riderId, viewer);
+        }
+        final Long ownerId = RestUriPaths.optionalId(owner, "users");
+        if (ownerId != null) {
+            return isSelfOrAdmin(ownerId, viewer);
+        }
+        return isAdmin();
+    }
+
     public void requireViewReservation(final long reservationId, final RydenUserDetails viewer) {
         if (!canViewReservation(reservationId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
-    public void requireSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
-        if (!isSelfOrAdmin(userId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
-    public void requireAdmin() {
-        if (!isAdmin()) {
             throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
         }
     }

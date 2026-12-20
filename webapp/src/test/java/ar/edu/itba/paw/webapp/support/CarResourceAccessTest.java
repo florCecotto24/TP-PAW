@@ -165,6 +165,35 @@ class CarResourceAccessTest {
         assertThrows(CarNotFoundException.class, () -> access.requireViewableCar(5L, otherViewer));
     }
 
+    @Test
+    void testAStatusFilterWithoutOwnerIsTheAdminCatalog() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertFalse(access.canListCars(null, null, null, List.of("paused"), viewer(20L)));
+    }
+
+    @Test
+    void testAStatusFilterOnSomeoneElsesCarsIsDenied() {
+        // 1.Arrange / 2.Act / 3.Assert — the owner may, anyone else may not
+        assertTrue(access.canListCars("/users/20", null, null, List.of("paused"), viewer(20L)));
+        assertFalse(access.canListCars("/users/20", null, null, List.of("paused"), viewer(30L)));
+        assertTrue(access.canListCars("/users/20", null, null, List.of(), null));
+    }
+
+    @Test
+    void testFavoritesArePrivateToTheirUser() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertTrue(access.canListCars(null, null, "/users/20", List.of(), viewer(20L)));
+        assertFalse(access.canListCars(null, null, "/users/20", List.of(), viewer(30L)));
+        assertFalse(access.canListCars(null, null, "/users/20", List.of(), null));
+    }
+
+    @Test
+    void testPublicBrowseAndSimilarCarsAreOpen() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertTrue(access.canListCars(null, null, null, List.of(), null));
+        assertTrue(access.canListCars(null, "/cars/5", null, List.of(), null));
+    }
+
     private static RydenUserDetails viewer(final long userId) {
         return new RydenUserDetails(userId, "u@example.com", "A", "B", "hash", List.of(), null, 0);
     }

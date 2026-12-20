@@ -25,7 +25,6 @@ import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
-import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
  * Query parsing / Accept negotiation for reservation collections and item teasers.
@@ -38,15 +37,10 @@ public final class ReservationListSupport {
 
     private final ReservationService reservationService;
     private final AdminService adminService;
-    private final ReservationResourceAccess reservationResourceAccess;
 
-    public ReservationListSupport(
-            final ReservationService reservationService,
-            final AdminService adminService,
-            final ReservationResourceAccess reservationResourceAccess) {
+    public ReservationListSupport(final ReservationService reservationService, final AdminService adminService) {
         this.reservationService = reservationService;
         this.adminService = adminService;
-        this.reservationResourceAccess = reservationResourceAccess;
     }
 
     public Response listForViewer(
@@ -64,21 +58,18 @@ public final class ReservationListSupport {
             final List<String> rating,
             final String q,
             final String sort,
-            final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         final Page<ReservationCard> resultPage;
+        // Who may ask for each branch is checked by @PreAuthorize (ReservationResourceAccess#canListReservations).
         if (riderId != null) {
-            reservationResourceAccess.requireSelfOrAdmin(riderId, viewer);
             resultPage = reservationService.getRiderReservationCards(buildListCriteria(
                     null, riderId, carId, status, riderStatus, category, transmission, powertrain,
                     priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
         } else if (ownerId != null) {
-            reservationResourceAccess.requireSelfOrAdmin(ownerId, viewer);
             resultPage = reservationService.getOwnerReservationCards(buildListCriteria(
                     ownerId, null, carId, status, riderStatus, category, transmission, powertrain,
                     priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
         } else {
-            reservationResourceAccess.requireAdmin();
             resultPage = adminService.listAllReservations(buildListCriteria(
                     null, null, carId, status, riderStatus, category, transmission, powertrain,
                     priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));

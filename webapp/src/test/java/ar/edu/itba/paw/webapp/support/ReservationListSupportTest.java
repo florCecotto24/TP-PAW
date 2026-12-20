@@ -43,8 +43,7 @@ class ReservationListSupportTest {
 
     @BeforeEach
     void setUp() {
-        support = new ReservationListSupport(
-                reservationService, adminService, new ReservationResourceAccess(reservationService));
+        support = new ReservationListSupport(reservationService, adminService);
     }
 
     @Test
