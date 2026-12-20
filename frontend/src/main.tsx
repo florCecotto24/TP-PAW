@@ -4,11 +4,16 @@ import { createRoot } from 'react-dom/client';
 // Mismo stack/orden que el sitio JSP original (header.jsp).
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-// Flatpickr base styles ANTES de components.css, que trae los overrides del tema
+// Flatpickr base styles ANTES de styles/components/*.css, que trae los overrides del tema
 // Ryden para los calendarios inline (galería de precios por día, días reservados…).
 import 'flatpickr/dist/flatpickr.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-import './styles/components.css';
+import './styles/components/forms-and-modals.css';
+import './styles/components/car-card.css';
+import './styles/components/search-car-detail-reservations.css';
+import './styles/components/reservation-chat.css';
+import './styles/components/profile.css';
+import './styles/components/calendars-and-panels.css';
 import './styles/ryden-theme.css';
 import './styles/counterparty-profile.css';
 import './styles/publish-car-gallery.css';

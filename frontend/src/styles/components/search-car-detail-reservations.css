@@ -1,0 +1,616 @@
+/* Navbar search, the car detail page, neighborhood pickers, the hero, and reservation cards. Imported in order from main.tsx: the cascade depends on it. */
+
+/* Navigation Bar — colours owned by ryden-theme.css */
+
+/* Search Menu */
+
+.search-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ryden-search-submit {
+    flex-shrink: 0;
+}
+
+.search-menu {
+    top: var(--ryden-navbar-h);
+    z-index: 1000;
+    padding-top: 1.5rem;
+    /* The bottom breathing space below the search card lives in margin (not padding) so the
+       background colour does not paint an ugly rectangle below the inner card when the menu
+       sticks on scroll over content with a different background. */
+    padding-bottom: 0;
+    margin-bottom: 1rem;
+    background-color: var(--color-bg, #FAF9F7);
+}
+
+/* .btn-light colours owned by ryden-theme.css */
+
+/* --- Car detail page --- */
+.car-detail-page {
+    padding-top: 1.5rem;
+}
+
+.detail-verified-badge {
+    background-color: rgba(34, 160, 107, 0.12);
+    color: #15803d;
+    font-weight: 600;
+    font-size: 0.8rem;
+    padding: 0.35rem 0.65rem;
+}
+
+.detail-toolbar-btn {
+    min-height: 2.5rem;
+}
+
+.car-detail-gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 0.75rem;
+    min-height: 280px;
+}
+
+.car-detail-gallery__cell {
+    position: relative;
+    overflow: hidden;
+    min-height: 0;
+    min-width: 0;
+}
+
+.car-detail-gallery__open-btn {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+}
+
+.car-detail-gallery__main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.car-detail-gallery__side {
+    min-height: 0;
+}
+
+.car-detail-gallery--single {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+.car-detail-gallery--single .car-detail-gallery__main {
+    grid-row: 1;
+}
+
+.car-detail-gallery--pair {
+    grid-template-rows: 1fr;
+}
+
+.car-detail-gallery--pair .car-detail-gallery__main {
+    grid-row: 1;
+}
+
+.car-detail-gallery__more-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: 0.75rem;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: 700;
+    pointer-events: none;
+    letter-spacing: 0.02em;
+}
+
+.car-detail-gallery__img,
+.car-detail-gallery__video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0.75rem;
+    display: block;
+}
+
+.car-detail-gallery__video {
+    background: #111827;
+    pointer-events: none;
+}
+
+.car-detail-gallery__play-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ffffff;
+    font-size: 2.5rem;
+    pointer-events: none;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.car-detail-carousel-img {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.car-detail-carousel-video {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.car-detail-carousel-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(28px) brightness(0.62) saturate(1.08);
+    transform: scale(1.12);
+    pointer-events: none;
+}
+
+.car-detail-gallery-modal .carousel-inner {
+    overflow: hidden;
+    height: min(70vh, 520px);
+}
+
+.car-detail-gallery-modal .carousel-item {
+    height: min(70vh, 520px);
+    transition: opacity 0.35s ease-out;
+}
+
+.car-detail-carousel-frame {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    width: 100%;
+    height: min(70vh, 520px);
+    background: #0a0a0a;
+}
+
+.car-detail-carousel-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+}
+
+.car-detail-gallery-modal .carousel-control-prev,
+.car-detail-gallery-modal .carousel-control-next {
+    width: 3rem;
+    height: 3rem;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.85;
+    transition: opacity var(--transition-base, 0.3s ease-out);
+}
+
+.car-detail-gallery-modal .carousel-control-prev:hover,
+.car-detail-gallery-modal .carousel-control-next:hover,
+.car-detail-gallery-modal .carousel-control-prev:focus-visible,
+.car-detail-gallery-modal .carousel-control-next:focus-visible {
+    opacity: 1;
+}
+
+.car-detail-gallery-modal .carousel-control-prev-icon,
+.car-detail-gallery-modal .carousel-control-next-icon {
+    pointer-events: auto;
+    transition: transform var(--transition-base, 0.3s ease-out);
+}
+
+.car-detail-gallery-modal .carousel-control-prev:hover .carousel-control-prev-icon,
+.car-detail-gallery-modal .carousel-control-prev:focus-visible .carousel-control-prev-icon {
+    transform: scale(1.08);
+}
+
+.car-detail-gallery-modal .carousel-control-next:hover .carousel-control-next-icon,
+.car-detail-gallery-modal .carousel-control-next:focus-visible .carousel-control-next-icon {
+    transform: scale(1.08);
+}
+
+.car-detail-gallery-modal--reduced-motion .carousel-item {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .car-detail-gallery-modal .carousel-item {
+        transition: none;
+    }
+
+    .car-detail-gallery-modal .carousel-control-prev-icon,
+    .car-detail-gallery-modal .carousel-control-next-icon {
+        transition: none;
+    }
+
+    .car-detail-carousel-backdrop {
+        filter: brightness(0.45);
+        transform: none;
+    }
+}
+
+.host-profile-bar {
+    background: var(--color-surface-elevated, #F5F4F0);
+    border: 1px solid var(--color-border, rgba(0, 0, 0, 0.07));
+}
+
+.detail-contact-btn {
+    border-radius: 0.75rem !important;
+}
+
+.spec-card {
+    background: #ffffff;
+    min-height: 110px;
+}
+
+.letter-spacing-tight {
+    letter-spacing: 0.04em;
+}
+
+.detail-price-amount {
+    color: var(--color-primary, #6E8DB8);
+    font-size: 2rem;
+    line-height: 1.1;
+}
+
+.detail-total-amount {
+    color: var(--color-primary, #6E8DB8);
+}
+
+.detail-reservation-disclaimer {
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+}
+
+.detail-reservation-sticky {
+    position: sticky;
+    top: calc(var(--ryden-navbar-h) + 1rem);
+}
+
+@media (max-width: 991.98px) {
+    .detail-reservation-sticky {
+        position: static;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .car-detail-gallery {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        min-height: 0;
+    }
+
+    .car-detail-gallery__main {
+        grid-column: 1;
+        grid-row: auto;
+        min-height: 220px;
+    }
+
+    .car-detail-gallery__side {
+        min-height: 160px;
+    }
+}
+
+.listingDescriptionSection__intro {
+    line-height: 1.65;
+    max-width: 65ch;
+}
+
+.detailRatingsHeading {
+    color: var(--color-text, #253041);
+    letter-spacing: 0.08em;
+}
+
+.reviewStarsRow i {
+    font-size: 0.95rem;
+}
+
+.reviewCard__quote {
+    line-height: 1.55;
+}
+
+.reviewCard__avatar {
+    object-fit: cover;
+}
+
+.similarVehiclesSeeAll {
+    color: var(--color-primary, #6E8DB8);
+}
+
+.similarVehiclesSeeAll:hover {
+    color: var(--color-primary-dark, #4E6F99);
+}
+
+.similarVehiclesSection .carcard {
+    max-width: 100%;
+}
+
+.explore-filter-dropdown .dropdown-toggle::after {
+    margin-left: 0.35rem;
+}
+
+.explore-filter-dropdown__panel {
+    min-width: 16rem;
+}
+
+/* Toggle text of the neighborhood toggle + selects of the car details (type / powertrain / transmission) */
+.explore-filter-dropdown__label,
+select.form-select.ryden-car-spec-select {
+    font-weight: 400;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+select.form-select.ryden-car-spec-select option {
+    font-weight: 400;
+    font-size: 0.875rem;
+}
+
+/* Align with .form-select / .form-control (Bootstrap --bs-border-radius), not rounded-4 of the search bar */
+.neighborhood-picker .neighborhood-picker__toggle {
+    border-radius: var(--bs-border-radius);
+}
+
+/* Neighborhood picker styled as form-select: hide the Bootstrap dropdown caret (form-select provides its own arrow) */
+.neighborhood-picker .neighborhood-picker__toggle--form-select.dropdown-toggle::after {
+    display: none;
+}
+
+.neighborhood-picker__toggle--form-select {
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+/* Ocultar el círculo del radio sin display:none: si el input no participa en el layout, el clic en la
+   etiqueta no activa el control en varios navegadores (el select nativo del resto del formulario sí funciona). */
+.neighborhood-picker:not(.neighborhood-picker--search-bar) input[type="radio"].js-neighborhood-pick {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.neighborhood-picker:not(.neighborhood-picker--search-bar) .neighborhood-picker__row label {
+    position: relative;
+    cursor: pointer;
+}
+
+/* Blue hover on neighborhood rows (matches native select highlight) */
+.neighborhood-picker__menu .dropdown-item:hover,
+.neighborhood-picker__menu .dropdown-item:focus {
+    background-color: var(--bs-primary);
+    color: #fff;
+}
+
+/* Neighborhoods in the search bar: same visual criteria as From/To (form-control-sm, without chip btn-light) */
+.neighborhood-picker--search-bar .neighborhood-picker__toggle--search-bar.dropdown-toggle::after {
+    margin-left: auto;
+}
+
+.neighborhood-picker--search-bar .neighborhood-picker__toggle--search-bar {
+    cursor: pointer;
+}
+
+/* Search bar VR separators: stretch full row height; margin-right adds space between
+   the divider and the content to its right so it doesn't look cramped */
+.search-menu .vr {
+    align-self: stretch;
+    margin-right: 0.5rem;
+}
+
+/* Month flex dropdown: push caret to the right end, matching the neighborhood picker */
+.js-flex-month-wrapper .dropdown-toggle::after {
+    margin-left: auto;
+}
+
+/* Date mode stack: exact-dates and flex-controls overlap in the same grid cell so the
+   column height is always max(H_exact, H_flex) — toggling between them never causes reflow */
+.ryden-date-stack {
+    display: grid;
+    grid-template-columns: 1fr;
+}
+.ryden-date-stack > * {
+    grid-area: 1 / 1;
+}
+.js-date-mode-hidden {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.carouselSection .carcard {
+    max-width: 100%;
+}
+
+/* Hero photo: imported in HomePage.tsx, so Vite serves it hashed under /public/. */
+.hero-section {
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    width: 100%;
+}
+
+.alert-project {
+    background-color: var(--color-primary-soft);
+    border: 2px solid var(--color-primary);
+    border-radius: 8px;
+    color: var(--color-text);
+    padding: 14px 18px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#picturesChooseLabel.is-invalid {
+    border-color: var(--bs-danger, #dc3545);
+    color: var(--bs-danger, #dc3545);
+}
+
+.input-group .ryden-password-toggle {
+    flex-shrink: 0;
+}
+
+.reservation-management-header {
+    max-width: 70ch;
+}
+
+.reservation-card {
+    display: block;
+    border-radius: 1rem;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.reservation-card:hover,
+.reservation-card:focus-visible {
+    transform: translateY(-1px);
+}
+
+.reservation-card:focus-visible {
+    outline: 2px solid var(--color-primary, #6E8DB8);
+    outline-offset: 3px;
+}
+
+.reservation-card__surface {
+    border: 1px solid var(--color-border, rgba(0, 0, 0, 0.07));
+}
+
+.reservation-card__media-wrap {
+    max-height: 190px;
+}
+
+.reservation-card__media {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.reservation-card__media--placeholder {
+    background: #f3f4f6;
+}
+
+.reservation-card__meta-label {
+    color: #6b7280;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.reservation-price-compact {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.reservation-status-badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.35rem 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.reservation-detail-car-media {
+    width: min(100%, 220px);
+    aspect-ratio: 4 / 3;
+    flex-shrink: 0;
+    background: #f3f4f6;
+}
+
+.reservation-detail-sticky {
+    position: sticky;
+    top: calc(var(--ryden-navbar-h) + 1rem);
+}
+
+@media (max-width: 991.98px) {
+    .reservation-detail-sticky {
+        position: static;
+    }
+}
+
+body.reservation-chat-body {
+    overflow: hidden;
+    height: 100dvh;
+}
+
+.reservation-chat-main {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    height: calc(100dvh - var(--ryden-navbar-h));
+    max-height: calc(100dvh - var(--ryden-navbar-h));
+    overflow: hidden;
+    width: 100%;
+    max-width: 1140px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0.75rem var(--bs-gutter-x, 0.75rem) 0.5rem;
+}
+
+.reservation-chat-main__header {
+    min-width: 0;
+}
+
+.reservation-chat-main__header .breadcrumb {
+    margin-bottom: 0;
+}
+
+.reservation-chat-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-card, 0 2px 12px rgba(0, 0, 0, 0.055));
+}
+
+.reservation-chat-card__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+}

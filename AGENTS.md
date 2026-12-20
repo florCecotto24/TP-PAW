@@ -239,7 +239,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
   - `components/` — shell (`Layout`, `NavBar`, `RequireAuth`) + shared `ryden/*` UI kit
   - `router/`, `routes/` — `AppRouter`, `paths.ts`, nav helpers
   - `session/` — Zustand store + session client
-  - `i18n/`, `styles/` — locales + `ryden-theme.css` / component CSS
+  - `i18n/`, `styles/` — locales + `ryden-theme.css` / component CSS (`styles/components/*.css`, imported in a fixed order from `main.tsx` because the cascade depends on it)
 - **Hypermedia**: navigate via DTO `links` and `HypermediaClient` (`follow()`, `followLinkCollection`, `getLinkCollectionPage` in **`frontend/src/api/client.ts`**). Never invent API URLs from bare IDs.
 - **API discovery**: on boot, **`frontend/src/api/apiDiscovery.ts`** loads `GET /api/` (`ApiIndex`) and caches top-level `links` (including `config` for **`clientConfig.ts`**). Feature code should follow those links rather than hardcoding `/paw-2026a-08/api/...` paths.
 - **MIME types**: always versioned vendor types from `mediaTypes.ts` (`application/vnd.paw.*.v1+json`). Never use bare `application/json` for API resources.
