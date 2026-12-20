@@ -42,7 +42,7 @@ mvn compile -pl webapp -am
 mvn jetty:run -pl webapp
 ```
 
-`mvn compile` / `mvn package` build the frontend (`npm install` + `npm run build` in the `frontend` module) and package `frontend/dist/` into the WAR. The SPA **Vite `base` is always `/paw-2026a-08/`** (same WAR for Pampero and local Tomcat/Jetty). **Jetty** serves a merged tree at `webapp/target/webapp-composite/`; run `compile -pl webapp -am` before `jetty:run` so hashed bundles match `index.html`. Hashed Vite assets are **not** stored under `webapp/src/main/webapp/public/` in git.
+`mvn compile` / `mvn package` build the frontend (`npm ci` + `npm run build` in the `frontend` module) and package `frontend/dist/` into the WAR. The SPA **Vite `base` is always `/paw-2026a-08/`** (same WAR for Pampero and local Tomcat/Jetty). **Jetty** serves a merged tree at `webapp/target/webapp-composite/`; run `compile -pl webapp -am` before `jetty:run` so hashed bundles match `index.html`. Hashed Vite assets are **not** stored under `webapp/src/main/webapp/public/` in git.
 
 **JVM options** (Spring profile + test Logback), same as configuring **VM options** in your IDE when you run Jetty/Tomcat:
 
@@ -60,11 +60,11 @@ mvn compile -pl webapp -am
 mvn jetty:run -pl webapp
 ```
 
-Alternatively, deploy the **`webapp`** WAR to **Tomcat** (copy as `paw-2026a-08.war`). Public URL on Pampero: `http://pawserver.it.itba.edu.ar/paw-2026a-08/`. Plain `mvn clean package` already embeds that SPA base
+Alternatively, deploy the **`webapp`** WAR to **Tomcat**. On Pampero, upload it by sftp as `web/app.war`; it is served at `http://pawserver.it.itba.edu.ar/paw-2026a-08/`. Plain `mvn clean package` already embeds that SPA base.
 
 ```bash
 mvn clean package -pl webapp -am
-# artefacto: webapp/target/webapp.war → copiar como paw-2026a-08.war
+# artifact: webapp/target/webapp.war
 ```
 
 Local Jetty/Tomcat use the **same** context path **`/paw-2026a-08`**. Open `http://localhost:8080/paw-2026a-08/`. The SPA and API share that origin (`/paw-2026a-08/api/…`). For SPA-only iteration, `cd frontend && npm run dev` (Vite `base: '/'`, proxies API to Jetty).
@@ -81,14 +81,7 @@ Vite proxies REST resources to the backend (see `frontend/vite.config.ts`).
 
 ## Demo accounts
 
-One account per access level, valid on the deployed application:
-
-| Role | Email | Password |
-|------|-------|----------|
-| `USER` | `user.ryden.paw@gmail.com` | `ryden.password` |
-| `ADMIN` | `fcecotto@itba.edu.ar` | `89kG9tPZhH5jNXq` |
-
-These are Ryden passwords only: they do not open the associated mail inboxes.
+There is one account per access level (`USER` and `ADMIN`) on the deployed application. Their credentials are not kept in the repository: they go to the teaching staff with the delivery.
 
 ## Tests
 
@@ -103,7 +96,7 @@ mvn test
 
 ## Deployed log files (HTTP)
 
-On **Pampero**, set **`-DLOG_DIR=...`** to the filesystem directory that HTTP serves as **`/logs/`** (e.g. on `pawserver.it.itba.edu.ar`). Logs roll **daily** by level (same basename for app and platform). Override with **`-DDEPLOY_LOG_BASENAME=...`** if needed (default `paw-2026a-08-webapp`).
+Logs go to **`LOG_DIR`**, by default `logs/` under the server's working directory; on **Pampero** that is the directory HTTP serves as **`/logs/`**. They roll **daily** by level (same basename for app and platform). Override the basename with **`-DDEPLOY_LOG_BASENAME=...`** if needed (default `paw-2026a-08-webapp`).
 
 | Log | URL pattern (replace `yyyy-MM-dd` with the date) |
 |-----|--------------------------------------------------|
@@ -113,6 +106,6 @@ On **Pampero**, set **`-DLOG_DIR=...`** to the filesystem directory that HTTP se
 | **WARN only** (frameworks / libraries, root) | `http://pawserver.it.itba.edu.ar/logs/paw-2026a-08-webapp-platform-warn.yyyy-MM-dd.log` |
 | **ERROR only** (frameworks / libraries, root) | `http://pawserver.it.itba.edu.ar/logs/paw-2026a-08-webapp-platform-error.yyyy-MM-dd.log` |
 
-Appenders are defined in `webapp/src/main/resources/logback/logback-includes.xml`. **`LOG_BASENAME`** remains for any future use; platform files now use **`DEPLOY_LOG_BASENAME`** like the app split files.
+Appenders are defined in `webapp/src/main/resources/logback/logback-includes.xml`.
 
 Base Java package: `ar.edu.itba.paw`.
