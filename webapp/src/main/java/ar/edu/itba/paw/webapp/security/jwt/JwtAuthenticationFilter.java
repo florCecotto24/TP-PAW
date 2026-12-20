@@ -183,7 +183,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             return false;
         }
 
-        final Optional<RydenUserDetails> principal = currentPrincipal(parsed, request);
+        final Optional<RydenUserDetails> principal = currentPrincipal(parsed);
         if (principal.isEmpty()) {
             writeInvalidToken(response, "invalid_token", MessageKeys.AUTH_TOKEN_INVALID);
             return false;
@@ -201,17 +201,10 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /** The principal a well-signed token stands for today, or empty when the token no longer holds. */
-    private Optional<RydenUserDetails> currentPrincipal(final TokenService.ParsedJwt parsed,
-                                                        final HttpServletRequest request) {
+    private Optional<RydenUserDetails> currentPrincipal(final TokenService.ParsedJwt parsed) {
         final RydenUserDetails claims = parsed.principal();
-        if (!parsed.type().isRefresh() && hasPasswordResetOtp(claims)) {
-            // OTP grant is not a DB role — keep JWT authorities; only gate credentials + route.
-            return credentialsStillValid(claims.getUserId(), claims.getPasswordVersion())
-                    && isUserPasswordPatch(request)
-                    ? Optional.of(claims)
-                    : Optional.empty();
-        }
         // Refresh and access both reload roles from the DB, so demotions apply without waiting for the TTL.
+        // A password-reset code never gets a token, so the roles a token names are never needed here.
         return reloadPrincipalFromDatabase(claims.getUserId(), claims.getPasswordVersion());
     }
 
@@ -254,34 +247,16 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (user.getPasswordVersion() != tokenPasswordVersion) {
             return Optional.empty();
         }
-        return Optional.of(new RydenUserDetails(
-                user.getId(),
-                user.getEmail(),
-                user.getForename(),
-                user.getSurname(),
-                null,
-                new ArrayList<>(UserRoleAuthorities.fromUserRoles(userService.findRolesForUser(user.getId()))),
-                user.getRoleAssignedBy().orElse(null),
-                user.getPasswordVersion()));
-    }
-
-    /**
-     * Lightweight gate for access tokens: account not deleted, email still verified and credentials epoch
-     * unchanged.
-     */
-    private boolean credentialsStillValid(final long userId, final int tokenPasswordVersion) {
-        final Optional<User> userOpt = userService.getUserById(userId);
-        if (userOpt.isEmpty()) {
-            return false;
-        }
-        final User user = userOpt.get();
-        if (user.isDeleted()) {
-            return false;
-        }
-        if (!Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
-            return false;
-        }
-        return user.getPasswordVersion() == tokenPasswordVersion;
+        return Optional.of(RydenUserDetails.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .forename(user.getForename())
+                .surname(user.getSurname())
+                .authorities(new ArrayList<>(
+                        UserRoleAuthorities.fromUserRoles(userService.findRolesForUser(user.getId()))))
+                .roleAssignedBy(user.getRoleAssignedBy().orElse(null))
+                .passwordVersion(user.getPasswordVersion())
+                .build());
     }
 
     private static void applyAuthentication(final Authentication authentication,

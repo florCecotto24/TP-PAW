@@ -149,15 +149,16 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
     }
 
     private static RydenUserDetails buildPrincipal(final User user, final Set<GrantedAuthority> authorities) {
-        return new RydenUserDetails(
-                user.getId(),
-                user.getEmail(),
-                user.getForename(),
-                user.getSurname(),
-                user.getPasswordHash().orElse(""),
-                new ArrayList<>(authorities),
-                user.getRoleAssignedBy().orElse(null),
-                user.getPasswordVersion());
+        return RydenUserDetails.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .forename(user.getForename())
+                .surname(user.getSurname())
+                .encodedPassword(user.getPasswordHash().orElse(""))
+                .authorities(new ArrayList<>(authorities))
+                .roleAssignedBy(user.getRoleAssignedBy().orElse(null))
+                .passwordVersion(user.getPasswordVersion())
+                .build();
     }
 
     @Override

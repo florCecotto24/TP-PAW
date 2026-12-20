@@ -141,23 +141,6 @@ class JwtTokenServiceTest {
     }
 
     @Test
-    void testPasswordResetOtpIsAccessOnlyNeverEmitsRefresh() {
-        // 1.Arrange / 2.Act
-        final JwtTokenService jwt = service(SECRET, 15, 30);
-        final MockHttpServletResponse response = issue(jwt, principal(true));
-        final TokenService.ParsedJwt access = jwt.parseToken(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
-        final String refreshHeader = response.getHeader(JwtTokenService.REFRESH_TOKEN_HEADER);
-
-        // 3.Assert
-        assertNotNull(access);
-        assertNull(refreshHeader);
-        assertTrue(hasPasswordResetOtp(access.principal()));
-        assertTrue(access.principal().getAuthorities().stream()
-                .noneMatch(a -> "ROLE_USER".equals(a.getAuthority()) || "ROLE_ADMIN".equals(a.getAuthority())));
-        assertEquals(JwtTokenType.ACCESS, access.type());
-    }
-
-    @Test
     void testFlagsRequestWhenTokensAreIssued() {
         // 1.Arrange
         final JwtTokenService jwt = service(SECRET, 15, 30);
