@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { sameResource } from '../../../api/uri';
 import { useTranslation } from 'react-i18next';
 import {
   BreadcrumbTrail,
@@ -139,11 +140,8 @@ export default function CarDetailPage() {
 
   // Preferir car.links.owner (siempre en el DTO) frente a esperar el GET del dueño;
   // el fetch privado del admin no debe condicionar si se puede favoritar.
-  const ownerId =
-    idFromUri(car?.links?.owner)
-    ?? (ownerQuery.data?.links?.self ? idFromUri(ownerQuery.data.links.self) : null);
-  const currentUserId = currentUser?.links?.self ? idFromUri(currentUser.links.self) : null;
-  const isOwnerRequesting = !!ownerId && ownerId === currentUserId;
+  const ownerUri = car?.links?.owner ?? ownerQuery.data?.links?.self;
+  const isOwnerRequesting = sameResource(ownerUri, currentUser?.links?.self);
   const carIsFavoritable = isLoggedIn && !isOwnerRequesting;
 
   const preservedParams = useMemo(() => {
@@ -206,9 +204,11 @@ export default function CarDetailPage() {
   const isFavorited = favoriteQuery.data ?? false;
   const favoriteAria = isFavorited ? t('carCard.favorite.remove') : t('carCard.favorite.add');
   const similarSearchHref = `${paths.search}?category=${car.type}`;
+  // The owner's id is only for the SPA route of their profile.
+  const ownerRouteId = idFromUri(ownerUri);
   const ownerProfileLink =
-    ownerId != null
-      ? publicProfileTo(ownerId, car.links.owner, { carId: String(resolvedId) })
+    ownerRouteId != null
+      ? publicProfileTo(ownerRouteId, car.links.owner, { carId: String(resolvedId) })
       : null;
   const owner = displayedUser(ownerQuery.data, t('browse.detail.deletedUser'));
   const ownerProfileImageUrl = owner.avatarUrl;

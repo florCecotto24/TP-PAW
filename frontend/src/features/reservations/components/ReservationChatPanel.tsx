@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sameResource } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
@@ -147,7 +148,7 @@ export default function ReservationChatPanel({
 }: ReservationChatPanelProps) {
   const { t, i18n } = useTranslation();
   const { messageMaxLength } = useClientConfig().chat;
-  const { id: myId } = useCurrentUser();
+  const { uri: myUri } = useCurrentUser();
   const messagesUri = reservation.links.messages;
   const chatAvailable = isChatAvailable(reservation);
 
@@ -175,13 +176,13 @@ export default function ReservationChatPanel({
 
   const acknowledgeReceipts = useCallback(
     (loaded: MessageDto[]) => {
-      const target = lastUnseenReceived(loaded, myId);
+      const target = lastUnseenReceived(loaded, myUri);
       if (!target?.links.self) return;
       void markMessageSeen(target.links.self).catch(() => {
         /* lectura en segundo plano: no bloquear el chat */
       });
     },
-    [myId],
+    [myUri],
   );
 
   const loadLatest = useCallback(async () => {
@@ -469,8 +470,7 @@ export default function ReservationChatPanel({
                     </div>
                     <div className="reservation-chat__day-group" data-day-key={group.dayKey}>
                       {group.messages.map((msg) => {
-                        const senderId = idFromUri(msg.links.sender);
-                        const mine = myId != null && senderId === myId;
+                        const mine = sameResource(msg.links.sender, myUri);
                         return (
                           <ChatMessageBubble key={msg.links.self} msg={msg} mine={mine} locale={i18n.language} />
                         );

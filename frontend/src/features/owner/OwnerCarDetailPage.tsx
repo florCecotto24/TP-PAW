@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sameResource } from '../../api/uri';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Modal } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
@@ -10,7 +11,6 @@ import {
   deleteInsurance,
   fetchCar,
   fetchPictures,
-  idFromUri,
   openInsurance,
   patchCar,
   uploadInsurance,
@@ -86,8 +86,7 @@ export default function OwnerCarDetailPage() {
     fetchCar(carSelfUri)
       .then((res) => {
         if (!active) return;
-        const carOwnerId = idFromUri(res.data.links.owner);
-        if (carOwnerId !== ownerId && currentUserRole !== 'admin') {
+        if (!sameResource(res.data.links.owner, currentUser?.links?.self) && currentUserRole !== 'admin') {
           navigate(paths.myCars, { replace: true });
           return;
         }
@@ -104,7 +103,7 @@ export default function OwnerCarDetailPage() {
         setError(errorMessage(err, 'owner.detail.errors.loadFailed'));
       });
     return () => { active = false; };
-  }, [carSelfUri, ownerId, currentUserRole, navigate, errorMessage]);
+  }, [carSelfUri, ownerId, currentUser?.links?.self, currentUserRole, navigate, errorMessage]);
 
   // Portada de cabecera: prefer image, else first gallery item (legacy video-only cars).
   useEffect(() => {

@@ -1,6 +1,7 @@
 // Capa de acceso a la API para el área RESERVATIONS.
 // Thin wrapper sobre sessionClient: una llamada por operación, sin lógica de UI.
 import { getCollectionPath } from '../../api/apiDiscovery';
+import { sameResource } from '../../api/uri';
 import { type ApiResponse } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import { sessionClient } from '../../session/sessionStore';
@@ -309,10 +310,10 @@ export async function markMessageSeen(messageSelf: string): Promise<void> {
 }
 
 /** The newest message in `messages` that the viewer received and has not seen yet, if any. */
-export function lastUnseenReceived(messages: MessageDto[], myId: string | null | undefined): MessageDto | null {
+export function lastUnseenReceived(messages: MessageDto[], myUri: string | null | undefined): MessageDto | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const msg = messages[i];
-    if (idFromUri(msg.links.sender) !== myId && !msg.seen) {
+    if (!sameResource(msg.links.sender, myUri) && !msg.seen) {
       return msg;
     }
   }

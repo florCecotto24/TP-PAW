@@ -144,7 +144,7 @@ describe('reservations api hypermedia', () => {
       ({ seen, links: { self, sender } }) as unknown as MessageDto;
     const messages = [msg('/m/1', '/users/7', false), msg('/m/2', '/users/7', false), msg('/m/3', '/users/5', false)];
     // 2.Act
-    const target = lastUnseenReceived(messages, '5');
+    const target = lastUnseenReceived(messages, '/users/5');
     // 3.Assert
     expect(target?.links.self).toBe('/m/2');
   });
@@ -154,7 +154,7 @@ describe('reservations api hypermedia', () => {
     const msg = (self: string, sender: string, seen: boolean) =>
       ({ seen, links: { self, sender } }) as unknown as MessageDto;
     // 2.Act
-    const target = lastUnseenReceived([msg('/m/1', '/users/7', true), msg('/m/2', '/users/5', false)], '5');
+    const target = lastUnseenReceived([msg('/m/1', '/users/7', true), msg('/m/2', '/users/5', false)], '/users/5');
     // 3.Assert
     expect(target).toBeNull();
   });
