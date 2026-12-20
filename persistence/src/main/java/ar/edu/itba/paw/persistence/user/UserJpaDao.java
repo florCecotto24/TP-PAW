@@ -27,6 +27,8 @@ import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
+
 @Transactional(readOnly = true)
 @Repository
 public class UserJpaDao implements UserDao {
@@ -362,10 +364,10 @@ public class UserJpaDao implements UserDao {
         }
         if (query != null && !query.isBlank()) {
             // Match email, given name, family name, or full "forename surname" (admin quick find).
-            where.append("AND (LOWER(u.email) LIKE :q "
-                    + "OR LOWER(u.forename) LIKE :q "
-                    + "OR LOWER(u.surname) LIKE :q "
-                    + "OR LOWER(u.forename || ' ' || u.surname) LIKE :q) ");
+            where.append("AND (LOWER(u.email) LIKE :q ESCAPE '\\' "
+                    + "OR LOWER(u.forename) LIKE :q ESCAPE '\\' "
+                    + "OR LOWER(u.surname) LIKE :q ESCAPE '\\' "
+                    + "OR LOWER(u.forename || ' ' || u.surname) LIKE :q ESCAPE '\\') ");
         }
         final String whereClause = where.toString();
 
@@ -408,7 +410,7 @@ public class UserJpaDao implements UserDao {
             query.setParameter("role", role.persistenceName());
         }
         if (queryText != null && !queryText.isBlank()) {
-            query.setParameter("q", "%" + queryText.trim().toLowerCase(Locale.ROOT) + "%");
+            query.setParameter("q", "%" + escapeLike(queryText.trim().toLowerCase(Locale.ROOT)) + "%");
         }
     }
 

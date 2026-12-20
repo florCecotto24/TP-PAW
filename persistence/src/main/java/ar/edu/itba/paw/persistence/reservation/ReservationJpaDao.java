@@ -34,6 +34,7 @@ import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarPictureDao;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
 @Repository
@@ -827,10 +828,6 @@ public class ReservationJpaDao implements ReservationDao {
         } else {
             return "r.created_at " + dir + ", r.id DESC";
         }
-    }
-
-    private static String escapeLike(final String raw) {
-        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**

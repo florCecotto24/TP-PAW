@@ -40,9 +40,6 @@ final class CarQueries {
                 .map(s -> "'" + s + "'")
                 .collect(Collectors.joining(", "));
     }
-    static String escapeLike(final String raw) {
-        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-    }
     static BigDecimal toBigDecimal(final Object value) {
         if (value instanceof BigDecimal) {
             return (BigDecimal) value;

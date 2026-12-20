@@ -31,6 +31,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
 @Repository
@@ -233,7 +234,7 @@ public class CarJpaDao implements CarDao {
         }
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {
-            final String q = "%" + CarQueries.escapeLike(textQuery) + "%";
+            final String q = "%" + escapeLike(textQuery) + "%";
             jpql.append("AND (LOWER(c.carModel.brand.name) LIKE LOWER(:ownerCarSearch) ESCAPE '\\' "
                     + "OR LOWER(c.carModel.name) LIKE LOWER(:ownerCarSearch) ESCAPE '\\') ");
             params.put("ownerCarSearch", q);
@@ -322,7 +323,7 @@ public class CarJpaDao implements CarDao {
         }
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {
-            final String q = "%" + CarQueries.escapeLike(textQuery) + "%";
+            final String q = "%" + escapeLike(textQuery) + "%";
             sql.append("AND (LOWER(COALESCE(cb.name, '')) LIKE LOWER(:ownerCarSearch) ESCAPE '\\' "
                     + "OR LOWER(COALESCE(cm.name, '')) LIKE LOWER(:ownerCarSearch) ESCAPE '\\') ");
             params.put("ownerCarSearch", q);

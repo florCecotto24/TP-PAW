@@ -440,6 +440,31 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindUsersPaginatedMatchesAnUnderscoreLiterally() {
+        // 1.Arrange — unescaped, `_` would match any character and find both
+        final long underscoreId = insertUser("ana_b@test.com", null);
+        insertUser("anaxb@test.com", null);
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, null, "ana_b");
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(underscoreId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @Test
+    void testFindUsersPaginatedMatchesAPercentSignLiterally() {
+        // 1.Arrange
+        insertUser("plain@test.com", null);
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, null, "%");
+
+        // 3.Assert
+        Assertions.assertEquals(0L, page.getTotalItems());
+    }
+
+    @Test
     void testTheDatabaseRejectsDeletingAUserWhoOwnsACar() {
         // 1.Arrange
         final long ownerId = insertUser("owner@test.com", null);

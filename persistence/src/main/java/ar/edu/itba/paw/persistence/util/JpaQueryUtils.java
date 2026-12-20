@@ -12,4 +12,12 @@ public final class JpaQueryUtils {
         params.forEach(q::setParameter);
         return q;
     }
+
+    /**
+     * Escapes {@code \}, {@code %} and {@code _} so the text matches literally in a {@code LIKE ... ESCAPE '\'}:
+     * a search for {@code 50%} or {@code a_b} must not act as a wildcard.
+     */
+    public static String escapeLike(final String raw) {
+        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
 }
