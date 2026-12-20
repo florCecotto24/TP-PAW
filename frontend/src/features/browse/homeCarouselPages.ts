@@ -1,4 +1,4 @@
-/** 0-based home carousel page indices from URL (JSP: cheapestPage, recentPage). */
+/** 0-based home carousel page indices from URL (cheapestPage, recentPage). */
 
 export type HomeCarouselPageKey = 'cheapestPage' | 'recentPage';
 

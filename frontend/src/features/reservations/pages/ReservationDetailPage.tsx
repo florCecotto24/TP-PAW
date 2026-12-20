@@ -67,7 +67,7 @@ export default function ReservationDetailPage() {
   const [searchParams] = useSearchParams();
   const fromCarId = searchParams.get('fromCar');
   const queryClient = useQueryClient();
-  const { id: myId, isAuthenticated } = useCurrentUser();
+  const { uri: myUri, isAuthenticated } = useCurrentUser();
 
   const reservationUri = resolveResourceUri({
     stateUri: reservationSelfFromNav,
@@ -83,7 +83,7 @@ export default function ReservationDetailPage() {
   });
 
   const reservation = reservationQuery.data;
-  const side: Side = reservation && myId ? sideOf(reservation, myId) : 'none';
+  const side: Side = reservation && myUri ? sideOf(reservation, myUri) : 'none';
   const actions = reservation ? availableActions(reservation, side) : null;
   const chatAvailable = reservation ? isChatAvailable(reservation) : false;
 

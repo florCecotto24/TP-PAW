@@ -15,7 +15,7 @@ public final class UserContactDto {
     private String email;
     private String phoneNumber;
     private boolean deleted;
-    private LinksDto links;
+    private UserLinksDto links;
 
     public UserContactDto() {
     }
@@ -72,11 +72,11 @@ public final class UserContactDto {
         this.deleted = deleted;
     }
 
-    public LinksDto getLinks() {
+    public UserLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final UserLinksDto links) {
         this.links = links;
     }
 }

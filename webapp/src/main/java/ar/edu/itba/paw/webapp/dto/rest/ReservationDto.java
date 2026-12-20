@@ -34,7 +34,7 @@ public final class ReservationDto {
     private String checkInTime;
     private String checkOutTime;
     private String createdAt;
-    private LinksDto links;
+    private ReservationLinksDto links;
 
     public ReservationDto() {
     }
@@ -229,11 +229,11 @@ public final class ReservationDto {
         this.createdAt = createdAt;
     }
 
-    public LinksDto getLinks() {
+    public ReservationLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final ReservationLinksDto links) {
         this.links = links;
     }
 

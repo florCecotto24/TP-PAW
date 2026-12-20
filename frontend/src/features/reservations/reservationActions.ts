@@ -1,17 +1,15 @@
 // Reglas de qué acciones puede ver/ejecutar cada lado según estado de la reserva.
 // El server es la autoridad final (valida 403/409); esto es solo gating de UI.
-import { idFromUri } from './api';
+import { sameResource } from '../../api/uri';
 import type { ReservationDto } from './types';
 
 export type Side = 'rider' | 'owner' | 'none';
 
-/** Deriva el lado del usuario actual en la reserva comparando con links.rider/owner. */
-export function sideOf(reservation: ReservationDto, currentUserId: string | null): Side {
-  if (!currentUserId) return 'none';
-  const riderId = idFromUri(reservation.links.rider);
-  const ownerId = idFromUri(reservation.links.owner);
-  if (riderId === currentUserId) return 'rider';
-  if (ownerId === currentUserId) return 'owner';
+/** Deriva el lado del usuario actual en la reserva comparando su URN con links.rider/owner. */
+export function sideOf(reservation: ReservationDto, currentUserUri: string | null): Side {
+  if (!currentUserUri) return 'none';
+  if (sameResource(reservation.links.rider, currentUserUri)) return 'rider';
+  if (sameResource(reservation.links.owner, currentUserUri)) return 'owner';
   return 'none';
 }
 
@@ -111,14 +109,14 @@ export function availableActions(
     canUploadPayment: side === 'rider' && isPending && !hasPaymentReceipt,
     // El reintegro solo aplica si: el server marcó la obligación, la reserva
     // fue cancelada (no por falta de pago) y todavía no se subió el comprobante.
-    // Espeja el guard del myReservationDetail.jsp original.
+    // Mismo guard que el detalle de reserva.
     canUploadRefund:
       side === 'owner' &&
       reservation.paymentRefundRequired &&
       REFUNDABLE_CANCELLED.has(status) &&
       !hasRefundReceipt,
     canEditDates: side === 'rider' && isPending,
-    // JSP: owner && periodEnded && !carReturned. Server también exige
+    // owner && periodEnded && !carReturned. Server también exige
     // ACCEPTED|STARTED|FINISHED (incluye finished sin return para destrabar reseña).
     canMarkReturned:
       side === 'owner' &&

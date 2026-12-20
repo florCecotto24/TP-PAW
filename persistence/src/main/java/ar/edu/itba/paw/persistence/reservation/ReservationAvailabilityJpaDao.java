@@ -64,6 +64,18 @@ public class ReservationAvailabilityJpaDao implements ReservationAvailabilityDao
     }
 
     @Override
+    public boolean isReferencedByReservation(final long availabilityId) {
+        return !em.createQuery(
+                        "SELECT ra.reservation.id FROM ReservationAvailabilityCoverage ra "
+                                + "WHERE ra.availability.id = :availabilityId",
+                        Long.class)
+                .setParameter("availabilityId", availabilityId)
+                .setMaxResults(1)
+                .getResultList()
+                .isEmpty();
+    }
+
+    @Override
     public Optional<BigDecimal> sumReservationTotal(final long reservationId) {
         final List<ReservationAvailabilityCoverage> coverages = loadCoveragesForReservation(reservationId);
         if (coverages.isEmpty()) {

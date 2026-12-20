@@ -61,6 +61,21 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testAnAvailabilityPricedIntoAReservationIsReferenced() {
+        // 1. Arrange — a reservation priced with the first period only
+        final long reservationId = insertReservation("2026-06-03T10:00", "2026-06-05T18:00");
+        insertCoverages(reservationId, availabilityId100);
+
+        // 2. Act
+        final boolean usedPeriod = dao.isReferencedByReservation(availabilityId100);
+        final boolean otherPeriod = dao.isReferencedByReservation(availabilityId200);
+
+        // 3. Assert
+        Assertions.assertTrue(usedPeriod);
+        Assertions.assertFalse(otherPeriod);
+    }
+
+    @Test
     void testSumReservationTotalReconstructsPerDayFromBridgedAvailabilities() {
         // 1. Arrange — reservation covers 6 wall-calendar days: Jun 8..10 (3 days @100) + Jun 11..13 (3 days @200) = 900.
         final long reservationId = insertReservation("2026-06-08T10:00", "2026-06-13T18:00");

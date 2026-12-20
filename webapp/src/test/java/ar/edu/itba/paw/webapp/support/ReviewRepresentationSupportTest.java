@@ -11,6 +11,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.context.support.StaticMessageSource;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,7 +54,7 @@ class ReviewRepresentationSupportTest {
                 new ReviewResourceAccess(new ReservationResourceAccess(reservationService)),
                 new PaginationSupport(paginationProperties),
                 new FormValidationSupport(
-                        Validation.buildDefaultValidatorFactory().getValidator(), List.of()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), List.of(), new StaticMessageSource()),
                 imageService);
     }
 

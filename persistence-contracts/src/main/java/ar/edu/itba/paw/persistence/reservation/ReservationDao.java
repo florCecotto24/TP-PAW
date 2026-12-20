@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -65,8 +64,6 @@ public interface ReservationDao {
             BigDecimal totalPrice,
             OffsetDateTime paymentProofDeadlineAt);
 
-    List<Reservation> findPendingPaymentPastDeadline(OffsetDateTime now);
-
     /**
      * Payment-proof deadline sweep: cancels only when the row is still {@link Reservation.Status#PENDING},
      * has no payment receipt, and the deadline has passed. Returns 0 when a concurrent receipt upload
@@ -96,8 +93,6 @@ public interface ReservationDao {
     boolean existsBetweenUsers(long userId, long otherUserId);
 
     Page<ReservationCard> getRiderReservationCards(ReservationSearchCriteria criteria);
-
-    List<Reservation> getReminderReservations(final OffsetDateTime from, final OffsetDateTime to);
 
     /**
      * Ids of {@link Reservation.Status#ACCEPTED} rows whose pickup {@code start_date} is on or before
@@ -134,53 +129,8 @@ public interface ReservationDao {
     /** Owner car dashboard: paginated reservation cards for one car. */
     Page<ReservationCard> getCarReservationCards(long ownerId, long carId, int page, int pageSize, String statusFilter);
 
-    /** Counts reservations per status bucket for the owner's car dashboard. */
-    Map<String, Long> countCarReservationsByStatus(long ownerId, long carId);
-
-    /** Sum of {@code total_price} for reservations in the given statuses, scoped to a car. */
-    BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<String> statuses);
-
-    /** Count of reservations for a car created within {@code [from, until)}. */
-    long countCarReservationsCreatedBetween(long ownerId, long carId, OffsetDateTime from, OffsetDateTime until);
-
-    /** Earliest start_date of an accepted/started reservation on the car strictly after {@code after}. */
-    Optional<OffsetDateTime> findCarNextActiveReservationDate(long ownerId, long carId, OffsetDateTime after);
-
-    /**
-     * Start/end bounds of finished reservations for analytics (no entity graph).
-     * Each element is {@code [startDate, endDate]}.
-     */
-    List<OffsetDateTime[]> findCarFinishedReservationBounds(long ownerId, long carId);
-
-    /**
-     * Sum of wall-zone billable days across finished reservations for the car
-     * (same calendar math as pricing {@code BillableDays}).
-     */
-    long sumCarFinishedBillableDays(long ownerId, long carId);
-
     /** Sets {@code car_returned} and stamps {@code car_returned_at = now()}; transitions {@code status} to {@code finished} when the car is marked returned. */
     int markCarReturned(long reservationId, long ownerUserId);
-
-    List<Reservation> findReservationsForReturnReminderEmail(OffsetDateTime now, int hoursBeforeCheckout);
-
-    List<Reservation> findReservationsForReturnCheckoutEmail(OffsetDateTime now);
-
-    List<Reservation> findReservationsForRiderReviewInviteEmail(OffsetDateTime now);
-
-    /**
-     * Reservations whose rental period ({@code end_date}) ended at or before {@code endDateCutoff}, with no
-     * rider-side review yet. Used by the review auto-skip scheduler to insert a "skipped" review row after
-     * a configurable grace window. Only statuses that allow a rider review ({@code accepted},
-     * {@code started}, {@code finished}) are considered.
-     */
-    List<Reservation> findReservationsForRiderReviewAutoSkip(OffsetDateTime now, OffsetDateTime endDateCutoff);
-
-    /**
-     * Reservations whose car was marked returned at or before {@code carReturnedAtCutoff}, with no
-     * owner-side review yet. Used by the review auto-skip scheduler. Only statuses where the owner form
-     * is visible ({@code accepted}, {@code started}, {@code finished}) are considered.
-     */
-    List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime now, OffsetDateTime carReturnedAtCutoff);
 
     /** Locks the reservation row until the transaction ends and re-reads it. */
     void lockReservation(long reservationId);
@@ -210,12 +160,6 @@ public interface ReservationDao {
     int claimRiderReviewInviteEmailSent(long reservationId);
 
     /**
-     * Finds reservations with a payment proof deadline within 2 hours from now,
-     * payment not yet approved, and email not yet sent.
-     */
-    List<Reservation> findReservationsWithDuePendingPaymentProof(OffsetDateTime now);
-
-    /**
      * Sets {@code pending_paymentproof_email_sent} if still false and the reservation is still pending without a
      * receipt; returns rows updated (0 or 1).
      */
@@ -241,8 +185,6 @@ public interface ReservationDao {
 
     int attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId);
 
-    List<Reservation> findReservationsWithDuePendingRefundProof(OffsetDateTime now);
-
     /**
      * Sets {@code pending_refund_email_sent} if still false and the cancelled reservation still owes its
      * refund receipt; returns rows updated (0 or 1).
@@ -250,47 +192,11 @@ public interface ReservationDao {
     int claimPendingRefundEmailSent(long reservationId);
 
     /**
-     * Reservations whose refund-proof deadline has already passed without an uploaded receipt.
-     * Fetches {@code car.owner} eagerly because callers group by owner and dispatch mails per owner.
-     */
-    List<Reservation> findReservationsWithOverdueRefundProof(OffsetDateTime now);
-
-    /**
-     * Count of pending refund proofs (deadline already passed, no receipt) belonging to the cars of
-     * {@code ownerUserId}. Used to decide whether the owner can be unblocked after uploading a proof.
-     */
-    long countOverdueRefundProofsForOwner(long ownerUserId, OffsetDateTime now);
-
-    /**
      * Whether {@code userId}, as rider or as car owner, takes part in a reservation that is still running
      * (PENDING, ACCEPTED or STARTED) or in a cancelled one whose refund receipt is still missing. Such an
      * account cannot be deleted. One {@code COUNT} query.
      */
     boolean hasActiveReservationsOrPendingRefunds(long userId);
-
-    /**
-     * Reservations with an overdue refund-proof for {@code ownerUserId}. Returns the entities (JPQL
-     * "entities not tables" rule) so callers can read whatever fields they need — the navbar banner
-     * advice maps these to ids to deep-link the CTA when exactly one is pending. Ordered by deadline
-     * ascending so the first row is the most overdue one. In practice a blocked owner has a very small
-     * number of pending refund proofs (typically 1), so loading entities here is cheap.
-     */
-    List<Reservation> findOverdueRefundProofReservationsForOwner(long ownerUserId, OffsetDateTime now);
-
-    /**
-     * Batch variant of {@link #findOverdueRefundProofReservationsForOwner}: maps each owner id to the
-     * ordered list of overdue refund-proof reservation ids (same ordering as the single-owner query).
-     */
-    Map<Long, List<Long>> findOverdueRefundProofReservationIdsByOwnerIds(
-            Collection<Long> ownerUserIds, OffsetDateTime now);
-
-    /**
-     * Reservations of {@code ownerUserId} that still require a refund-proof upload (no receipt yet),
-     * irrespective of whether the deadline has already lapsed. Used by the owner-side hub views
-     * (my-cars, owner reservations) to surface a "you must upload a refund receipt" badge for the
-     * affected cars/reservations, regardless of whether the owner is already blocked.
-     */
-    List<Reservation> findReservationsRequiringRefundProofForOwner(long ownerUserId);
 
     /** All reservations paginated for admin view; ordered by creation date descending. */
     /**

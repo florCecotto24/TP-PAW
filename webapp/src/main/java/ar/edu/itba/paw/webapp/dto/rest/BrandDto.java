@@ -12,7 +12,7 @@ public final class BrandDto {
 
     private String name;
     private boolean validated;
-    private LinksDto links;
+    private BrandLinksDto links;
 
     public BrandDto() {
     }
@@ -21,8 +21,8 @@ public final class BrandDto {
         final BrandDto dto = new BrandDto();
         dto.name = brand.getName();
         dto.validated = brand.isValidated();
-        dto.links = LinksDto.ofSelf(RestUriUtils.brandUri(uriInfo, brand.getId()).toString())
-                .withRelated("models", RestUriUtils.brandModelsUri(uriInfo, brand.getId()).toString());
+        dto.links = BrandLinksDto.ofSelf(RestUriUtils.brandUri(uriInfo, brand.getId()).toString())
+                .withModels(RestUriUtils.brandModelsUri(uriInfo, brand.getId()).toString());
         return dto;
     }
 
@@ -42,11 +42,11 @@ public final class BrandDto {
         this.validated = validated;
     }
 
-    public LinksDto getLinks() {
+    public BrandLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final BrandLinksDto links) {
         this.links = links;
     }
 }

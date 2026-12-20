@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { availableActions } from './reservationActions';
+import { apiBasePath } from '../../api/uri';
+import { availableActions, sideOf } from './reservationActions';
 import type { ReservationDto, ReservationStatus } from './types';
 
 const NOW = new Date('2026-04-05T12:00:00Z');
@@ -49,5 +50,24 @@ describe('availableActions', () => {
 
     // 3.Assert
     expect(actions.canReview).toBe(expected);
+  });
+});
+
+describe('sideOf', () => {
+  it('testTheSideComesFromComparingUrisWhateverTheirForm', () => {
+    // 1.Arrange — the session keeps a relative URN; the reservation links are absolute
+    const reservation = {
+      ...endedReservation('accepted'),
+      links: {
+        self: `http://localhost${apiBasePath()}/reservations/42`,
+        rider: `http://localhost${apiBasePath()}/users/5`,
+        owner: `http://localhost${apiBasePath()}/users/15`,
+      },
+    } as ReservationDto;
+
+    // 2.Act / 3.Assert — user 1 is neither, even if "15" ends in a 5
+    expect(sideOf(reservation, '/users/5')).toBe('rider');
+    expect(sideOf(reservation, '/users/15')).toBe('owner');
+    expect(sideOf(reservation, '/users/1')).toBe('none');
   });
 });

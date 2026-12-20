@@ -5,8 +5,8 @@ import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS } from './types';
 
 export const SEARCH_PAGE_SIZE = 12;
 
-/** Mapeo sort API REST ↔ sort del tag JSP {@code sortBar}. */
-export function apiSortToJspSort(sort?: CarSort): string {
+/** Mapeo sort API REST ↔ sort que la SPA guarda en su URL ({@code field,direction}). */
+export function apiSortToUrlSort(sort?: CarSort): string {
   switch (sort) {
     case 'price_asc':
       return 'price,asc';
@@ -22,8 +22,8 @@ export function apiSortToJspSort(sort?: CarSort): string {
   }
 }
 
-export function jspSortToApiSort(jsp: string): CarSort {
-  switch (jsp) {
+export function urlSortToApiSort(urlSort: string): CarSort {
+  switch (urlSort) {
     case 'price,asc':
       return 'price_asc';
     case 'price,desc':

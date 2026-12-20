@@ -25,7 +25,7 @@ export default function LoginPage() {
   const submitting = status === 'authenticating';
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/';
 
-  // Réplica de `body.auth-page` del JSP: encaja el formulario en el viewport
+  // `body.auth-page`: encaja el formulario en el viewport
   // (scroll solo adentro de `.auth-page__main` en pantallas muy chicas).
   useEffect(() => {
     document.body.classList.add('auth-page');

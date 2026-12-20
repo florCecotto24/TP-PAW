@@ -6,6 +6,7 @@ import {
   isEmptyFilters,
   parseFilters,
 } from './searchFilters';
+import { useApiDiscoveryStore } from '../../api/apiDiscovery';
 
 describe('searchFilters multi-select', () => {
   it('testParseFiltersReadsRepeatedPowertrainParams', () => {
@@ -57,5 +58,34 @@ describe('searchFilters multi-select', () => {
     // 2.Act / 3.Assert
     expect(isEmptyFilters({ powertrain: [] })).toBe(true);
     expect(isEmptyFilters({ powertrain: ['gasoline'] })).toBe(false);
+  });
+});
+
+describe('searchFilters neighborhoods', () => {
+  it('testTheApiGetsTheNeighborhoodUrnsNotTheirIds', () => {
+    // 1.Arrange — the SPA URL keeps ids; the API index publishes the item template
+    useApiDiscoveryStore.setState({
+      ready: true,
+      index: {
+        links: { self: 'http://localhost/webapp/api/' },
+        resources: {
+          neighborhoods: {
+            href: 'http://localhost/webapp/api/neighborhoods',
+            itemTemplate: 'http://localhost/webapp/api/neighborhoods/{id}',
+            queryParams: [],
+          },
+        },
+      },
+    });
+
+    // 2.Act
+    const params = filtersToApiParams(parseFilters(new URLSearchParams('neighborhoodId=3&neighborhoodId=8')));
+
+    // 3.Assert
+    expect(params.neighborhood).toEqual([
+      'http://localhost/webapp/api/neighborhoods/3',
+      'http://localhost/webapp/api/neighborhoods/8',
+    ]);
+    expect(params).not.toHaveProperty('neighborhoodId');
   });
 });

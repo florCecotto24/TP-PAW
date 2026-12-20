@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * One eligible active car's minimum offered {@code day_price} for a given catalog brand/model,
- * as returned by {@code CarDao#findActiveDayPricesForBrandModelPairs}. Used to batch-resolve
+ * as returned by {@code CarSearchDao#findActiveDayPricesForBrandModelPairs}. Used to batch-resolve
  * consumer market-price badges for a whole page of {@link CarCard}s in a single query: the caller
  * groups samples by brand/model and, per card, excludes the sample whose {@link #getCarId()}
  * matches the card itself before aggregating min/max/average.

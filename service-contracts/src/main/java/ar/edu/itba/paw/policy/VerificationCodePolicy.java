@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
  * Single source of truth for the length / shape / lifetime of numeric verification codes
  * (email verify, forgot password). Length comes from {@code app.validation.verification-code-length};
  * TTL from {@code app.validation.otp-code-ttl-minutes}. The digits-only regex is derived from length
- * so JSP {@code maxlength}, the {@link Pattern} and the form validator never drift apart.
+ * so the {@link Pattern} and the form validator never drift apart.
  */
 public final class VerificationCodePolicy {
 

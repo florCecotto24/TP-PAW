@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/** Mismos ejemplos que {@code components.js} (JSP animated search placeholder). */
+/** Ejemplos que rota el placeholder animado de la búsqueda. */
 export const SEARCH_PLACEHOLDER_EXAMPLES = [
   'BMW X5...',
   'Volkswagen Golf...',
@@ -13,7 +13,7 @@ export const SEARCH_PLACEHOLDER_EXAMPLES = [
 const ROTATE_MS = 2800;
 
 /**
- * Rota placeholders de ejemplo en el input de búsqueda (espejo del JSP).
+ * Rota placeholders de ejemplo en el input de búsqueda.
  * Se detiene con focus / texto; reanuda al blur si el campo queda vacío.
  */
 export function useAnimatedSearchPlaceholder(

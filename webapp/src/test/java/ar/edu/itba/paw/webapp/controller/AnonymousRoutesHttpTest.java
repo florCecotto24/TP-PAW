@@ -212,6 +212,53 @@ class AnonymousRoutesHttpTest {
     }
 
     @Test
+    void testTheOwnerFilterTakesTheUserUrn() throws Exception {
+        // 1.Arrange — the account of setUp owns one car
+        final String ownerUri = "http://localhost/api/users/" + userId();
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null, request -> {
+            request.setQueryString("owner=" + ownerUri);
+            request.setParameter("owner", ownerUri);
+        });
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("1", response.getHeader("X-Total-Count"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status=paused", "favoriteOf=/users/1"})
+    void testTheRestrictedCarFiltersAskForASession(final String query) throws Exception {
+        // 1.Arrange — the admin catalog and someone's favorites, checked by @PreAuthorize on the query
+        final String[] pair = query.split("=", 2);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null, request -> {
+            request.setQueryString(query);
+            request.setParameter(pair[0], pair[1]);
+        });
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @Test
+    void testAFilterUrnOfAnotherCollectionIsABadRequest() throws Exception {
+        // 1.Arrange — a car URN where the owner's user URN goes
+        final String carUri = "/cars/" + carId();
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null, request -> {
+            request.setQueryString("owner=" + carUri);
+            request.setParameter("owner", carUri);
+        });
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    @Test
     void testAPendingBrandIsNotFoundWithoutASession() throws Exception {
         // 1.Arrange — a brand proposed while publishing a car, not yet validated
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Pending', FALSE)");

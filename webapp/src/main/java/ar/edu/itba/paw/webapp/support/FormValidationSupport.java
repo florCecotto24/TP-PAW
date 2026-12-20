@@ -12,6 +12,9 @@ import javax.validation.Path;
 import javax.validation.Validator;
 import javax.validation.metadata.ConstraintDescriptor;
 
+import org.springframework.context.MessageSource;
+import org.springframework.context.NoSuchMessageException;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
@@ -26,12 +29,15 @@ public final class FormValidationSupport {
 
     private final Validator validator;
     private final List<org.springframework.validation.Validator> springValidators;
+    private final MessageSource messageSource;
 
     public FormValidationSupport(
             final Validator validator,
-            final List<org.springframework.validation.Validator> springValidators) {
+            final List<org.springframework.validation.Validator> springValidators,
+            final MessageSource messageSource) {
         this.validator = validator;
         this.springValidators = springValidators;
+        this.messageSource = messageSource;
     }
 
     public <T> void validate(final T form, final Class<?>... groups) {
@@ -56,15 +62,27 @@ public final class FormValidationSupport {
         }
     }
 
-    private static ConstraintViolationException toConstraintViolationException(final BindingResult errors) {
+    private ConstraintViolationException toConstraintViolationException(final BindingResult errors) {
         final Set<ConstraintViolation<?>> violations = new LinkedHashSet<>();
         for (final FieldError fieldError : errors.getFieldErrors()) {
             violations.add(new SpringFieldConstraintViolation(
                     fieldError.getField(),
-                    fieldError.getDefaultMessage(),
+                    message(fieldError),
                     errors.getTarget()));
         }
         return new ConstraintViolationException(violations);
+    }
+
+    /**
+     * A Spring validator rejects with a message code ({@code rejectValue(field, code)}), so it has no default
+     * text: resolve it in the request's language, falling back to the code itself.
+     */
+    private String message(final FieldError fieldError) {
+        try {
+            return messageSource.getMessage(fieldError, LocaleContextHolder.getLocale());
+        } catch (final NoSuchMessageException ex) {
+            return fieldError.getCode();
+        }
     }
 
     private static final class SpringFieldConstraintViolation implements ConstraintViolation<Object> {

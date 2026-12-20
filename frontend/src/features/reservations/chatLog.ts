@@ -11,18 +11,17 @@ export function messageId(msg: MessageDto): number {
   return Number.isNaN(n) ? -1 : n;
 }
 
-/** Mayor id presente en una lista (0 si vacía). Sirve como cursor `afterId`. */
-export function latestMessageId(messages: MessageDto[]): number {
-  let max = 0;
+/** URN (`links.self`) del mensaje más nuevo de la lista, o `undefined` si está vacía: es el cursor `after`. */
+export function latestMessageUri(messages: MessageDto[]): string | undefined {
+  let latest: MessageDto | undefined;
   for (const m of messages) {
-    const id = messageId(m);
-    if (id > max) max = id;
+    if (latest === undefined || messageId(m) > messageId(latest)) latest = m;
   }
-  return max;
+  return latest?.links?.self;
 }
 
 /**
- * Mezcla los mensajes existentes con los recién llegados (polling con afterId).
+ * Mezcla los mensajes existentes con los recién llegados (polling con `after`).
  * - Deduplica por id (el server podría reenviar el límite).
  * - Mantiene orden ascendente por id (cronológico).
  * El resultado es una lista nueva (inmutable) apta para setState.

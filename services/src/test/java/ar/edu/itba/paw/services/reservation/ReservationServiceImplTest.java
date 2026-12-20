@@ -21,6 +21,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.persistence.reservation.ReservationDao;
+import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
 
 /**
  * Behavioural coverage for {@link ReservationServiceImpl}, the facade that is the sole owner of
@@ -38,6 +39,9 @@ class ReservationServiceImplTest {
 
     @Mock
     private ReservationDao reservationDao;
+
+    @Mock
+    private ReservationRefundProofDao reservationRefundProofDao;
 
     @Mock
     private ReservationQueryService queryService;
@@ -173,7 +177,7 @@ class ReservationServiceImplTest {
         final Car sharedCar = car(1L);
         final Reservation first = reservation(301L, RIDER_ID, sharedCar);
         final Reservation second = reservation(302L, RIDER_ID, sharedCar);
-        Mockito.when(reservationDao.findOverdueRefundProofReservationsForOwner(
+        Mockito.when(reservationRefundProofDao.findOverdueRefundProofReservationsForOwner(
                         Mockito.eq(OWNER_ID), Mockito.any(OffsetDateTime.class)))
                 .thenReturn(List.of(first, second));
 
@@ -190,7 +194,7 @@ class ReservationServiceImplTest {
         // collapses them into the distinct set of car ids.
         final Car carOne = car(1L);
         final Car carTwo = car(2L);
-        Mockito.when(reservationDao.findReservationsRequiringRefundProofForOwner(OWNER_ID))
+        Mockito.when(reservationRefundProofDao.findReservationsRequiringRefundProofForOwner(OWNER_ID))
                 .thenReturn(List.of(
                         reservation(301L, RIDER_ID, carOne),
                         reservation(302L, RIDER_ID, carOne),

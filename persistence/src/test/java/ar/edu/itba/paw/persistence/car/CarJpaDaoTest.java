@@ -35,6 +35,9 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     @Autowired
     private CarDao dao;
 
+    @Autowired
+    private CarSearchDao searchDao;
+
     @PersistenceContext
     private EntityManager em;
 
@@ -176,7 +179,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         seedCorollaMarketInsightFixture();
 
         // 2. Act — market stats for Toyota Corolla (two cars, per-car min prices 50 and 120).
-        final Optional<CarPriceMarketInsight> market = dao.findActiveDayPriceMarketInsightByBrandAndModel(
+        final Optional<CarPriceMarketInsight> market = searchDao.findActiveDayPriceMarketInsightByBrandAndModel(
                 "Toyota", "Corolla", null);
 
         // 3. Assert — per-car MIN aggregation (not raw segment count), Ka excluded by model.
@@ -194,7 +197,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         final long corollaAId = seedCorollaMarketInsightFixture();
 
         // 2. Act — same pair but excluding Corolla A: only Corolla B (min price 120) remains.
-        final Optional<CarPriceMarketInsight> excludingCorollaA = dao.findActiveDayPriceMarketInsightByBrandAndModel(
+        final Optional<CarPriceMarketInsight> excludingCorollaA = searchDao.findActiveDayPriceMarketInsightByBrandAndModel(
                 "Toyota", "Corolla", corollaAId);
 
         // 3. Assert
@@ -246,7 +249,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act — one call for both pairs at once (this is what replaced the former per-card N+1 loop).
         final List<CarModelPriceSample> samples =
-                dao.findActiveDayPricesForBrandModelPairs(List.of("Toyota", "Ford"), List.of("Corolla", "Ka"));
+                searchDao.findActiveDayPricesForBrandModelPairs(List.of("Toyota", "Ford"), List.of("Corolla", "Ka"));
 
         // 3. Assert — one row per eligible car (its per-car MIN(day_price)), across both pairs.
         Assertions.assertEquals(3, samples.size());
@@ -264,7 +267,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final List<CarModelPriceSample> samples =
-                dao.findActiveDayPricesForBrandModelPairs(List.of(), List.of());
+                searchDao.findActiveDayPricesForBrandModelPairs(List.of(), List.of());
 
         // 3. Assert
         Assertions.assertTrue(samples.isEmpty());
@@ -339,7 +342,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 .build();
 
         // 2. Act
-        final Page<CarCard> result = dao.searchCarCards(criteria);
+        final Page<CarCard> result = searchDao.searchCarCards(criteria);
 
         // 3. Assert
         final List<Long> ids = result.getContent().stream()
@@ -398,7 +401,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 .build();
 
         // 2. Act
-        final Page<CarCard> result = dao.searchCarCards(criteria);
+        final Page<CarCard> result = searchDao.searchCarCards(criteria);
 
         // 3. Assert
         Assertions.assertEquals(1, result.getContent().size());
@@ -531,7 +534,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 .build();
 
         // 2. Act — Act the public browse pagination API.
-        final Page<CarCard> page = dao.searchCarCards(criteria);
+        final Page<CarCard> page = searchDao.searchCarCards(criteria);
 
         // 3. Assert — only the car owned by the non-blocked owner is visible to consumers.
         final List<Long> visibleIds = page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList());
@@ -545,7 +548,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         seedBlockedOwnerCatalogFixture();
 
         // 2. Act — the recent-cars endpoint owns its own COUNT and must apply the same blocked-owner filter.
-        final long browseCount = dao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1), null).getTotalItems();
+        final long browseCount = searchDao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1), null).getTotalItems();
 
         // 3. Assert — only the car owned by the non-blocked owner is counted.
         Assertions.assertEquals(1L, browseCount, "Recent-cars total must exclude blocked-owner listings");

@@ -80,7 +80,7 @@ class UserCollectionSupportTest {
         final List<UserDto> users = (List<UserDto>) response.getEntity();
         Assertions.assertEquals(
                 List.of("http://localhost/paw-2026a-08/api/users/" + USER_ID),
-                users.stream().map(user -> user.getLinks().get("self")).toList());
+                users.stream().map(user -> user.getLinks().getSelf()).toList());
     }
 
     @Test

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import javax.ws.rs.BadRequestException;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -35,5 +36,29 @@ class RestUriPathsTest {
 
         // 3.Assert
         assertEquals(5L, carId);
+    }
+
+    @Test
+    void testAnAbsentFilterHasNoId() {
+        // 1.Arrange / 2.Act / 3.Assert
+        Assertions.assertNull(RestUriPaths.optionalId(null, "users"));
+    }
+
+    @Test
+    void testAFilterUrnGivesTheIdOfItsCollection() {
+        // 1.Arrange
+        final String messageUri = "http://localhost/api/reservations/9/messages/33";
+
+        // 2.Act
+        final Long id = RestUriPaths.optionalId(messageUri, "messages");
+
+        // 3.Assert
+        assertEquals(33L, id);
+    }
+
+    @Test
+    void testAFilterUrnOfAnotherCollectionIsABadRequest() {
+        // 1.Arrange / 2.Act / 3.Assert — ?owner= with a car URN
+        assertThrows(BadRequestException.class, () -> RestUriPaths.optionalId("/cars/5", "users"));
     }
 }

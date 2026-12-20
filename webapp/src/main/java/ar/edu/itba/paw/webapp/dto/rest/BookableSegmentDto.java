@@ -17,7 +17,7 @@ public final class BookableSegmentDto {
     private String checkInTime;
     private String checkOutTime;
     private String location;
-    private LinksDto links;
+    private AvailabilityLinksDto links;
 
     public BookableSegmentDto() {
     }
@@ -32,20 +32,16 @@ public final class BookableSegmentDto {
         dto.checkInTime = formatTime(segment.getCheckInTime());
         dto.checkOutTime = formatTime(segment.getCheckOutTime());
         dto.location = segment.getPublicLocation();
-        dto.links = new LinksDto();
+        dto.links = new AvailabilityLinksDto();
         final Long neighborhoodId = segment.getNeighborhoodId();
         if (neighborhoodId != null) {
-            dto.links.withRelated(
-                    "neighborhood",
-                    RestUriUtils.neighborhoodUri(uriInfo, neighborhoodId).toString());
+            dto.links.withNeighborhood(RestUriUtils.neighborhoodUri(uriInfo, neighborhoodId).toString());
         }
         final Long carId = segment.getCarId();
         final Long availabilityId = segment.getAvailabilityId();
         if (carId != null && availabilityId != null) {
-            dto.links.withRelated(
-                    "availability",
-                    RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
-            dto.links.withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString());
+            dto.links.withAvailability(RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
+            dto.links.withCar(RestUriUtils.carUri(uriInfo, carId).toString());
         }
         return dto;
     }
@@ -105,11 +101,11 @@ public final class BookableSegmentDto {
         this.location = location;
     }
 
-    public LinksDto getLinks() {
+    public AvailabilityLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final AvailabilityLinksDto links) {
         this.links = links;
     }
 }

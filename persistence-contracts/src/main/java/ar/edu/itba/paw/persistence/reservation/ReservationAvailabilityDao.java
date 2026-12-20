@@ -31,6 +31,12 @@ public interface ReservationAvailabilityDao {
     void deleteCoveringAvailabilities(long reservationId);
 
     /**
+     * Whether some reservation priced its days with {@code availabilityId}. Such a row is the pickup snapshot
+     * of that reservation, so it must not change in place.
+     */
+    boolean isReferencedByReservation(long availabilityId);
+
+    /**
      * Reconstructs the reservation total by, for each wall-calendar day of the reservation, picking
      * among the bridged availabilities the one whose range covers the day with the most recent
      * {@code created_at}, and summing its {@code day_price}.

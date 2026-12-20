@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.file;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
@@ -20,12 +21,18 @@ public class StoredFileJpaDao implements StoredFileDao {
     @PersistenceContext
     private EntityManager em;
 
+    private final Clock clock;
+
+    public StoredFileJpaDao(final Clock clock) {
+        this.clock = clock;
+    }
+
     @Override
     @Transactional
     public StoredFile create(final long uploaderUserId, final String fileName,
                              final String contentType, final byte[] data) {
         final User uploaderRef = em.getReference(User.class, uploaderUserId);
-        final StoredFile file = StoredFile.forUpload(uploaderRef, fileName, contentType, data, OffsetDateTime.now());
+        final StoredFile file = StoredFile.forUpload(uploaderRef, fileName, contentType, data, OffsetDateTime.now(clock));
         em.persist(file);
         return file;
     }

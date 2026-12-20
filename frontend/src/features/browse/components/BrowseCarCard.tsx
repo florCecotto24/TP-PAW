@@ -7,7 +7,7 @@ import { useBrowseCarFavorite } from '../hooks';
 import type { To } from 'react-router-dom';
 import type { CarSummaryDto } from '../types';
 
-/** Tarjeta de auto para home/búsqueda — delega en {@link ConsumerCarCard} (tag JSP). */
+/** Tarjeta de auto para home/búsqueda — delega en {@link ConsumerCarCard}. */
 export default function BrowseCarCard({
   car,
   href,

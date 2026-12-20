@@ -65,12 +65,12 @@ public interface CarAvailabilityService {
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
 
     /**
-     * Soft-deletes an availability period from the owner's calendar by inserting a brand new
-     * {@link CarAvailability.Kind#WITHDRAWN} row covering the target's full window. The target row is
-     * not mutated or deleted; the "most recent createdAt wins" resolution rule makes the days unbookable.
-     * Aborts when blocking reservations intersect the target or when the target does not belong to {@code carId}.
+     * Withdraws an offered period from the owner's calendar by inserting {@link CarAvailability.Kind#WITHDRAWN}
+     * rows over the days it still decides. Days a newer period decides keep that period. The target row is
+     * not mutated or deleted: the "most recent createdAt wins" rule makes its days unbookable. Aborts when
+     * blocking reservations intersect those days, or when the target is not an offered row of {@code carId}.
      */
-    CarAvailability applyOwnerWithdrawByCar(long carId, long availabilityId);
+    void applyOwnerWithdrawByCar(long carId, long availabilityId);
 
     /**
      * Soft-deletes a contiguous wall-day range by inserting a {@link CarAvailability.Kind#WITHDRAWN}
@@ -139,12 +139,12 @@ public interface CarAvailabilityService {
     List<CarAvailability> createListing(long ownerUserId, long carId, AvailabilityCreateInput input, Instant now);
 
     /**
-     * Atomic owner-side edit of a single availability window used by
-     * {@code MyCarsController.editAvailability}. Loads the availability row, enforces the
-     * {@code availability.carId == carId} ownership cross-check, re-validates the rider
-     * pickup lead (skipped when the start is unchanged) and the publish horizon against the
-     * wall calendar, then inserts a new OFFERED row for the new window plus one WITHDRAWN
-     * row for each removed-day chunk.
+     * Atomic owner-side edit of one offered availability row ({@code PATCH} on the period). Enforces that
+     * the row belongs to {@code carId}, re-validates the rider pickup lead (skipped when the start is
+     * unchanged) and the publish horizon. The edit only touches the days this row decides: days a newer row
+     * decides keep it. With the same dates the row changes in place and keeps its URN, unless a reservation
+     * was priced with it (its pickup snapshot): then, as for new dates, OFFERED rows are inserted over the
+     * new days and WITHDRAWN rows over the removed ones.
      *
      * @throws ar.edu.itba.paw.exception.car.CarValidationException                   when the
      *         availability does not exist, does not belong to {@code carId}, or any other gate fails

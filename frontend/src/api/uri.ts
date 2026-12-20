@@ -112,6 +112,15 @@ export function resolveApiUrl(uri: string): string {
   return ensureApiPath(path, ctx);
 }
 
+/**
+ * Whether two URIs name the same API resource, whatever their form (absolute or relative). Identity
+ * checks ("is this my car?") compare URIs like this, never ids taken out of them.
+ */
+export function sameResource(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return hrefToRelativeApiPath(a) === hrefToRelativeApiPath(b);
+}
+
 /** Converts an absolute API index {@code href} to a JAX-RS-relative path (e.g. {@code /cars}). */
 export function hrefToRelativeApiPath(href: string): string {
   const resolved = resolveApiUrl(href);

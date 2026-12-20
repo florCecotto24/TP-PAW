@@ -62,6 +62,22 @@ public final class CarSearchRequest {
         return new Builder();
     }
 
+    /** No filter at all: the whole public catalog, only ordered (the browse shortcuts apply). */
+    public boolean hasNoFilters() {
+        return (query == null || query.isBlank())
+                && (categories == null || categories.isEmpty())
+                && (transmissions == null || transmissions.isEmpty())
+                && (powertrains == null || powertrains.isEmpty())
+                && priceMin == null
+                && priceMax == null
+                && (ratingBands == null || ratingBands.isEmpty())
+                && (neighborhoodIds == null || neighborhoodIds.isEmpty())
+                && (from == null || from.isBlank())
+                && (until == null || until.isBlank())
+                && !flexible
+                && PriceMarketPosition.asFilter(priceMarketPositions).isEmpty();
+    }
+
     public String getQuery() { return query; }
     public List<Car.Type> getCategories() { return categories; }
     public List<Car.Transmission> getTransmissions() { return transmissions; }

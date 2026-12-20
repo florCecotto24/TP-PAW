@@ -77,6 +77,13 @@ info:
 
     Detalle operativo: `AGENTS.md` § Hypermedia collections.
 
+    ## Modificaciones concurrentes
+
+    Usuarios, autos y reservas tienen control optimista de versión: si otra
+    request modificó el mismo recurso entre que esta lo leyó y lo escribió, la
+    escritura se descarta y responde `409` con código `error.conflict`. El
+    cliente recarga el recurso y vuelve a intentar.
+
 servers:
   - url: /webapp/api
     description: >
@@ -586,14 +593,14 @@ paths:
       tags: [reviews]
       summary: Listar reseñas (colección canónica)
       description: >
-        Admite a lo sumo un filtro de ámbito: `carId` (públicas del auto),
-        `recipientUserId` (recibidas por el usuario en su perfil) o
-        `reservationId` (reseñas de esa reserva; 0–2 ítems, sin paginación).
+        Admite a lo sumo un filtro de ámbito: `car` (URN del auto: sus reseñas públicas),
+        `recipient` (URN del usuario: las que recibió, para su perfil) o
+        `reservation` (URN de la reserva: sus reseñas; 0–2 ítems, sin paginación).
         Sin filtros devuelve todas las reseñas públicas (con calificación),
         de la más nueva a la más vieja. Más de un filtro a la vez → `400`.
         Esos filtros de colección se publican ya completos en `links.reviews`
         del auto, usuario o reserva padre; el cliente sigue el link y no extrae
-        ids de una URN para reconstruir la query.
+        ids de una URN para reconstruir la query. Cada filtro recibe la URN del recurso (`?car=/cars/5`); una URN de otra colección → `400`.
         Visibilidad por ítem: las reseñas que el llamante no puede ver se omiten
         de la colección (no se responde 403). Un GET a `/reviews/{id}` sí responde
         403 si el ítem no es visible.
@@ -603,15 +610,15 @@ paths:
         `GET /reviews/{reviewId}`. El display name del autor se obtiene
         siguiendo `links.author` (H-F1); `ReviewDto` no embebe campos del autor.
       parameters:
-        - name: carId
+        - name: car
           in: query
-          schema: { type: integer, format: int64 }
-        - name: recipientUserId
+          schema: { type: string, format: uri }
+        - name: recipient
           in: query
-          schema: { type: integer, format: int64 }
-        - name: reservationId
+          schema: { type: string, format: uri }
+        - name: reservation
           in: query
-          schema: { type: integer, format: int64 }
+          schema: { type: string, format: uri }
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeReviews"
       security: []
@@ -722,9 +729,9 @@ paths:
         distintas pantallas del MVC (home cheapest/recent, búsqueda pública,
         "mis autos", listado admin) colapsan acá variando query params +
         autorización. Paginación por header `Link`. Semántica según query
-        (decisión documentada, ver auditoría A14): (1) `status` sin `ownerId` y
+        (decisión documentada, ver auditoría A14): (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
-        (`status=all` → TODO el catálogo); (2) `ownerId` →
+        (`status=all` → TODO el catálogo); (2) `owner` →
         "autos de este usuario": si el llamante es ese
         usuario o admin, ve cualquier estado (o el filtro `status` explícito que
         mande); cualquier otro llamante ve solo `active` y no puede pasar
@@ -757,10 +764,10 @@ paths:
           in: query
           schema: { type: string }
           description: Texto libre (marca/modelo/descripción).
-        - name: ownerId
+        - name: owner
           in: query
-          schema: { type: integer, format: int64 }
-          description: Filtra por dueño (sustituye "/my-cars" pasando el propio id).
+          schema: { type: string, format: uri }
+          description: URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.
         - name: favoriteOf
           in: query
           schema: { type: string, format: uri }
@@ -824,14 +831,14 @@ paths:
           description: >
             Repetible; cada valor es un piso de calificación mínima (`rating=3` ⇒ rating_avg ≥ 3).
             Los valores se combinan con OR (p.ej. `rating=4&rating=5`).
-        - name: neighborhoodId
+        - name: neighborhood
           in: query
           style: form
           explode: true
           schema:
             type: array
-            items: { type: integer, format: int64 }
-          description: Repetible (`neighborhoodId=1&neighborhoodId=2`); combina barrios con OR.
+            items: { type: string, format: uri }
+          description: Repetible, con la URN de cada barrio (`neighborhood=/neighborhoods/1&neighborhood=/neighborhoods/2`); combina barrios con OR.
         - name: from
           in: query
           schema: { type: string, format: date }
@@ -863,8 +870,8 @@ paths:
                 - type: string
                   enum: [all]
           description: >
-            Repetible. Filtro por estado. Solo el dueño (vía ownerId propio) o un admin pueden
-            filtrar por estado. Sin `ownerId`, cualquier `status` selecciona el catálogo admin
+            Repetible. Filtro por estado. Solo el dueño (vía `owner` propio) o un admin pueden
+            filtrar por estado. Sin `owner`, cualquier `status` selecciona el catálogo admin
             filtrado por esos estados y requiere admin; el valor especial único `all` lo trae
             completo.
         - name: sort
@@ -875,9 +882,11 @@ paths:
             (default). Un token desconocido → `400`.
       security: []
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: >
-            `status` sin `ownerId` sin ser admin, o status explícito en ownerId de otro usuario sin ser admin.
+            `status` sin `owner` sin ser admin, `status` con el `owner` de otro usuario sin ser admin,
+            o `favoriteOf` de otro usuario sin ser admin. Sin sesión, esos mismos casos responden `401`.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1053,9 +1062,12 @@ paths:
         **Representación embebida (patrón B):** sub-colección de
         `/cars/{id}/availabilities`; la lista *es* la vista de calendario y
         necesita fechas/precios en un round-trip. Las filas normales tienen
-        `links.self` → `GET /cars/{id}/availabilities/{availabilityId}`; los
-        segmentos calculados de la vista mensual no tienen `self`, porque no son
-        recursos individuales dereferenciables.
+        `links.self` → `GET /cars/{id}/availabilities/{availabilityId}`. Con
+        `month`, cada ítem es un tramo calculado (los días seguidos que decide un
+        mismo período): no tiene `self`, porque no es un recurso; trae las fechas
+        del tramo, la ubicación pública en `startPointStreet` (calle y barrio, sin
+        número) y `links.availability` → el período del que sale, que es el que
+        se edita o retira.
       parameters:
         - name: month
           in: query
@@ -1103,8 +1115,10 @@ paths:
       summary: Retirar disponibilidad por rango de fechas (owner)
       description: >
         DELETE sobre la colección `/cars/{id}/availabilities` con query params
-        `from` y `until` (wall-local `YYYY-MM-DD`). Inserta filas WITHDRAWN
-        cubriendo el rango. Falla con 409 si hay reservas activas solapadas.
+        `from` y `until` (wall-local `YYYY-MM-DD`). Inserta una fila WITHDRAWN
+        que cubre el rango, sin importar de qué período sea cada día (retira un
+        tramo de la vista mensual). Si ningún día del rango está ofrecido, no
+        hace nada. Falla con 409 si hay reservas activas solapadas.
       parameters:
         - name: from
           in: query
@@ -1145,12 +1159,14 @@ paths:
       summary: Editar un período (owner)
       description: >
         Edición parcial: los campos que no vienen en el body conservan su valor
-        actual, y tiene que venir al menos uno. Si no cambian las fechas (precio, punto de encuentro, barrio u
-        horarios), el período se actualiza en el lugar y conserva su URN. Si
-        cambian las fechas, el período resultante es uno nuevo (fila OFFERED
-        nueva + filas WITHDRAWN para los días retirados, porque el calendario
-        efectivo se calcula por capas según createdAt); su URN viene en
-        `links.self` de la respuesta.
+        actual, y tiene que venir al menos uno. Solo cambia los días que decide
+        este período: los días que decide un período más nuevo (por createdAt)
+        siguen con ese período. Si no cambian las fechas y ninguna reserva se
+        cotizó con este período, se actualiza en el lugar y conserva su URN. Si
+        cambian las fechas, o si una reserva lo usa (es la foto de su punto de
+        encuentro y horarios, que no cambia), el resultado son filas nuevas:
+        OFFERED para los días nuevos y WITHDRAWN para los que se quitan; la URN
+        del período resultante viene en `links.self` de la respuesta.
       requestBody:
         required: true
         content:
@@ -1162,13 +1178,26 @@ paths:
           content:
             application/vnd.paw.availability.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: >-
+            Datos inválidos, un período retirado (`carAvailability.notOffered`), o fechas que ya cubre
+            entero un período más nuevo (`carAvailability.editHidden`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Hay reservas activas en los días que se quitan.
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
-      description: Inserta una fila WITHDRAWN cubriendo el período. Falla si hay reservas activas que se solapan.
+      description: >
+        Inserta filas WITHDRAWN sobre los días que este período todavía decide;
+        los días que decide un período más nuevo siguen con ese período. Falla
+        si hay reservas activas en esos días.
       responses:
         "204": { description: Retirado. }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1336,10 +1365,10 @@ paths:
       summary: Listar reservas (reemplaza /my-reservations, /my-cars/reservations, /admin/reservations)
       description: >
         Una sola colección. El rol del llamante + query params determinan qué
-        ve (decisión documentada, ver auditoría A14): (1) `riderId` → reservas
+        ve (decisión documentada, ver auditoría A14): (1) `rider` → reservas
         donde el usuario es rider, requiere ser ese usuario o admin (403 si
-        no); (2) sin `riderId`, `ownerId` → reservas sobre autos del usuario,
-        mismo chequeo self-o-admin; (3) sin `riderId` ni `ownerId` → TODAS las
+        no); (2) sin `rider`, `owner` → reservas sobre autos del usuario,
+        mismo chequeo self-o-admin; (3) sin `rider` ni `owner` → TODAS las
         reservas, solo admin (403 en caso contrario). Como en `GET /cars`, es
         un filtro de colección legítimo, no una operación distinta por rol.
         Paginación por header `Link`. La colección devuelve los resúmenes
@@ -1348,17 +1377,17 @@ paths:
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
-        - name: riderId
+        - name: rider
           in: query
-          schema: { type: integer, format: int64 }
+          schema: { type: string, format: uri }
           description: Reservas donde el usuario es rider.
-        - name: ownerId
+        - name: owner
           in: query
-          schema: { type: integer, format: int64 }
+          schema: { type: string, format: uri }
           description: Reservas sobre autos del usuario (vista owner).
-        - name: carId
+        - name: car
           in: query
-          schema: { type: integer, format: int64 }
+          schema: { type: string, format: uri }
         - name: status
           in: query
           style: form
@@ -1418,7 +1447,7 @@ paths:
         "204": { description: Sin reservas. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: riderId/ownerId de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.
+          description: `rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1585,7 +1614,7 @@ paths:
       summary: Mensajes del chat (participantes/admin) — paginado y polleable
       description: >
         Reemplaza GET /messages y el endpoint de polling: el "polling" se hace
-        con el mismo recurso + query param `afterId` (o paginación por `Link`).
+        con el mismo recurso + query param `after` (o paginación por `Link`).
 
         **Representación embebida (patrón B):** sub-recurso débil del chat bajo
         la reserva. El listado incluye cuerpo/adjuntos porque la UI de chat y
@@ -1596,31 +1625,32 @@ paths:
         registra la lectura con `PATCH` sobre el último mensaje recibido
         (`{"seen": true}`), que marca también los anteriores.
 
-        Con `afterId`, la respuesta es una ventana incremental (hasta el
+        Con `after`, la respuesta es una ventana incremental (hasta el
         `pageSize` de historial) **sin** headers `Link` ni `X-Total-Count`.
-        Sin `afterId`, la colección pagina con `Link` + `X-Total-Count`.
+        Sin `after`, la colección pagina con `Link` + `X-Total-Count`.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeMessages"
-        - name: afterId
+        - name: after
           in: query
-          schema: { type: integer, format: int64 }
+          schema: { type: string, format: uri }
           description: >
-            Devuelve solo mensajes con id mayor (poll). Ignora page/pageSize y
+            URN del último mensaje que ya tiene el cliente (`links.self`): devuelve solo los
+            posteriores (poll). Ignora page/pageSize y
             no emite headers de paginación.
       responses:
         "200":
           description: >
-            Mensajes. Sin `afterId`: headers `Link` + `X-Total-Count`.
-            Con `afterId`: array acotado **sin** esos headers (poll incremental).
+            Mensajes. Sin `after`: headers `Link` + `X-Total-Count`.
+            Con `after`: array acotado **sin** esos headers (poll incremental).
           headers:
             Link:
               description: >
-                RFC 8288 pagination links. Emitido solo cuando `afterId` está ausente.
+                RFC 8288 pagination links. Emitido solo cuando `after` está ausente.
               schema: { type: string }
             X-Total-Count:
               description: >
-                Total de mensajes del historial. Emitido solo cuando `afterId` está ausente.
+                Total de mensajes del historial. Emitido solo cuando `after` está ausente.
               schema: { type: integer, format: int64 }
           content:
             application/vnd.paw.message.v1+json:
@@ -1953,17 +1983,19 @@ paths:
       tags: [catalog]
       summary: Estadísticas de precio comparables para el modelo
       description: >
-        Sin `excludeCarId`, 204 (no hay auto de referencia a excluir). Con
-        `excludeCarId`, agrega min/max/promedio de `dayPrice` entre los autos
+        Sin `excludeCar`, 204 (no hay auto de referencia a excluir). Con
+        `excludeCar` (URN del auto), agrega min/max/promedio de `dayPrice` entre los autos
         elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
         disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
         Un modelo pendiente responde 404 a quien no es admin, como `GET /models/{modelId}`.
-        `excludeCarId` tiene que ser un auto que el caller puede leer (mismas reglas que
+        `excludeCar` tiene que ser un auto que el caller puede leer (mismas reglas que
         `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
       parameters:
-        - name: excludeCarId
+        - name: excludeCar
           in: query
-          schema: { type: integer, format: int64 }
+          schema: { type: string, format: uri }
+          description: >
+            Viene completo en `links.price-insight` del auto; el cliente sigue ese link.
       security: []
       responses:
         "200":
@@ -2108,7 +2140,7 @@ components:
       name: pageSize
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
-      description: Default 50 — chat de reserva (también límite de polling {@code afterId}).
+      description: Default 50 — chat de reserva (también límite de polling con `after`).
 
   headers:
     Location:
@@ -2242,16 +2274,66 @@ components:
         createdAt: { type: string, format: date-time, readOnly: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/FavoriteLinks"
           readOnly: true
           description: self (`/users/{id}/favorites/{carId}`), car, user.
       required: [car]
-    Links:
+    SelfLinks:
       type: object
-      description: Bloque de hipervínculos generado on-the-fly. Siempre incluye self. NUNCA se persiste.
-      additionalProperties: { type: string, format: uri }
+      description: Links of a resource whose only link is itself. Generated on the fly, never stored.
+      additionalProperties: false
       properties:
         self: { type: string, format: uri }
+      required: [self]
+
+    CarLinks:
+      type: object
+      description: Links of a car (car, car.summary, car.private). Each representation announces only the relations it has.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        owner: { type: string, format: uri }
+        model: { type: string, format: uri }
+        brand: { type: string, format: uri }
+        price-insight: { type: string, format: uri }
+        pictures: { type: string, format: uri }
+        availabilities: { type: string, format: uri }
+        bookable-segments: { type: string, format: uri }
+        insurance: { type: string, format: uri }
+        reviews: { type: string, format: uri }
+        similar: { type: string, format: uri }
+        cover: { type: string, format: uri }
+      required: [self]
+
+    ReservationLinks:
+      type: object
+      description: Links of a reservation (reservation, reservation.summary).
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
+        rider: { type: string, format: uri }
+        owner: { type: string, format: uri }
+        messages: { type: string, format: uri }
+        reviews: { type: string, format: uri }
+        payment-receipt: { type: string, format: uri }
+        refund-receipt: { type: string, format: uri }
+        cover: { type: string, format: uri }
+      required: [self]
+
+    UserLinks:
+      type: object
+      description: Links of a user (user, user.private, user.contact); each representation announces only its own relations.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        profilePicture: { type: string, format: uri }
+        cars: { type: string, format: uri }
+        reservations: { type: string, format: uri }
+        owned-reservations: { type: string, format: uri }
+        favorites: { type: string, format: uri }
+        favorite-cars: { type: string, format: uri }
+        reviews: { type: string, format: uri }
         identityDocument:
           type: string
           format: uri
@@ -2267,6 +2349,77 @@ components:
             Present on a user's private profile blocked for refund_overdue: the reservation whose refund
             proof is the most overdue (the blocked-owner banner names it and links to it).
             overdueRefundProofCount says how many there are.
+      required: [self]
+
+    AvailabilityLinks:
+      type: object
+      description: Links of an availability period, a month stretch or a bookable segment. Only a stored period has self.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        availability: { type: string, format: uri }
+        car: { type: string, format: uri }
+        neighborhood: { type: string, format: uri }
+
+    BrandLinks:
+      type: object
+      description: Links of a catalog brand.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        models: { type: string, format: uri }
+      required: [self]
+
+    ModelLinks:
+      type: object
+      description: Links of a catalog model.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        brand: { type: string, format: uri }
+        price-insight: { type: string, format: uri }
+      required: [self]
+
+    MessageLinks:
+      type: object
+      description: Links of a reservation message.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        reservation: { type: string, format: uri }
+        sender: { type: string, format: uri }
+        attachment: { type: string, format: uri }
+      required: [self]
+
+    FavoriteLinks:
+      type: object
+      description: Links of a favorite.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
+        user: { type: string, format: uri }
+      required: [self]
+
+    ReviewLinks:
+      type: object
+      description: Links of a review.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        author: { type: string, format: uri }
+        car: { type: string, format: uri }
+        image: { type: string, format: uri }
+        reservation: { type: string, format: uri }
+      required: [self]
+
+    PictureLinks:
+      type: object
+      description: Links of a car gallery picture.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
       required: [self]
 
     ApiIndex:
@@ -2305,7 +2458,7 @@ components:
       properties:
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/SelfLinks"
           description: self → GET /config.
         cbuRequiredDigits: { type: integer, minimum: 1 }
         maxBillableDays: { type: integer, minimum: 1 }
@@ -2420,7 +2573,7 @@ components:
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/UserLinks"
           description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews. Si deleted=true, sólo self, cars y reviews.
 
     UserContactDto:
@@ -2436,7 +2589,7 @@ components:
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/UserLinks"
           description: self y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
 
     UserPrivateDto:
@@ -2480,7 +2633,7 @@ components:
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/UserLinks"
           description: >
             self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
             favorite-cars (`GET /cars?favoriteOf=<URN>`), reviews, identityDocument,
@@ -2580,7 +2733,7 @@ components:
         marketSampleCount: { type: integer, format: int64, nullable: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/CarLinks"
           description: >
             self, owner, cover (browse), pictures, availabilities, bookable-segments,
             insurance, reviews, similar; model, brand y price-insight solo cuando el
@@ -2626,7 +2779,7 @@ components:
         createdAt: { type: string, format: date-time }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/CarLinks"
 
     CarPrivateDto:
       allOf:
@@ -2680,15 +2833,12 @@ components:
         checkOutTime: { type: string, example: "20:00" }
         kind: { type: string, enum: [offered, withdrawn] }
         links:
-          type: object
-          additionalProperties: { type: string, format: uri }
-          properties:
-            self: { type: string, format: uri }
-            car: { type: string, format: uri }
-            neighborhood: { type: string, format: uri }
+          allOf:
+            - $ref: "#/components/schemas/AvailabilityLinks"
           description: >
-            car and neighborhood links; self is omitted for computed month
-            projections because they are not individually dereferenceable.
+            car and neighborhood links. A stored period has self; a computed
+            month stretch has no self (it is not a resource) and links the
+            period it comes from as availability.
 
     AvailabilityCreateDto:
       type: object
@@ -2711,7 +2861,7 @@ components:
         contentType: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/PictureLinks"
           description: self (bytes), car.
 
     BookableSegmentDto:
@@ -2728,7 +2878,7 @@ components:
         location: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/AvailabilityLinks"
           description: neighborhood, availability (URN del período), car (opcional).
 
     # ----- RESERVATION -----
@@ -2757,7 +2907,7 @@ components:
         modelName: { type: string, description: Modelo del auto de la reserva (denormalizada para listados). }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ReservationLinks"
           description: self, car, messages, reviews, cover (cuando hay imagen).
 
     ReservationDto:
@@ -2792,7 +2942,7 @@ components:
         createdAt: { type: string, format: date-time }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ReservationLinks"
           description: self, car, rider, owner, messages, reviews, payment-receipt, refund-receipt.
 
     ReservationCreateDto:
@@ -2845,7 +2995,7 @@ components:
           nullable: true
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/MessageLinks"
           description: self, reservation, sender, attachment (si hay).
 
     MessagePatchDto:
@@ -2872,7 +3022,7 @@ components:
         createdAt: { type: string, format: date-time }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ReviewLinks"
           description: >
             self (`/reviews/{id}`), reservation, car, author, image (si hay).
             `author` es el hop intencional (H-F1) para el display name; no se
@@ -2886,7 +3036,7 @@ components:
         validated: { type: boolean }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/BrandLinks"
           description: self, models.
     BrandCreateDto:
       type: object
@@ -2907,7 +3057,7 @@ components:
         validated: { type: boolean }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ModelLinks"
           description: self, brand, price-insight.
 
     PriceMarketInsightDto:
@@ -2923,7 +3073,7 @@ components:
         sampleCount: { type: integer, format: int64 }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/SelfLinks"
           description: self (URI canónica del insight bajo el modelo).
 
     ModelCreateDto:
@@ -2944,7 +3094,7 @@ components:
         name: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/SelfLinks"
           description: self.
 
     # ----- ERRORS -----

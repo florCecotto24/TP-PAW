@@ -38,6 +38,12 @@ public class ReservationAvailabilityServiceImpl implements ReservationAvailabili
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isReferencedByReservation(final long availabilityId) {
+        return reservationAvailabilityDao.isReferencedByReservation(availabilityId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<BigDecimal> sumReservationTotal(final long reservationId) {
         return reservationAvailabilityDao.sumReservationTotal(reservationId);
     }

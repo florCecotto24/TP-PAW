@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -46,6 +47,15 @@ public class CarAvailability {
      * explicit check-out time (e.g. car detail UI for a car with no published availability yet).
      */
     public static final LocalTime DEFAULT_CHECK_OUT_TIME = LocalTime.of(20, 0);
+
+    /**
+     * Precedence among the overlapping rows of a car: for each day, the newest row decides it (latest
+     * {@code createdAt}, ties broken by id), the same order as the DAO queries ({@code created_at DESC, id DESC}).
+     * A null {@code createdAt} (rows built in unit tests) counts as the oldest.
+     */
+    public static final Comparator<CarAvailability> NEWEST_FIRST = Comparator
+            .comparing(CarAvailability::getCreatedAt, Comparator.nullsLast(Comparator.<OffsetDateTime>reverseOrder()))
+            .thenComparing(CarAvailability::getId, Comparator.reverseOrder());
 
     /**
      * Discriminator for layered availability rows:

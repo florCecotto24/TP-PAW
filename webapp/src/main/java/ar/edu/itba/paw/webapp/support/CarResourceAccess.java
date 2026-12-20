@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
+import java.util.List;
+
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -41,6 +43,36 @@ public final class CarResourceAccess {
 
     public boolean isAdmin() {
         return AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    /**
+     * {@code GET /cars} ({@code @PreAuthorize}), in the order the list resolves its filters: {@code status}
+     * without {@code owner} is the admin catalog; {@code similarTo} is public; {@code favoriteOf} is private to
+     * that user; {@code status} with {@code owner} is for that owner or an admin. Everything else is public.
+     */
+    public boolean canListCars(
+            final String owner,
+            final String similarTo,
+            final String favoriteOf,
+            final List<String> status,
+            final RydenUserDetails viewer) {
+        final Long ownerId = RestUriPaths.optionalId(owner, "users");
+        final boolean byStatus = status != null && !status.isEmpty();
+        if (ownerId == null) {
+            if (byStatus) {
+                return isAdmin();
+            }
+            if (similarTo != null) {
+                return true;
+            }
+            final Long favoritesOf = RestUriPaths.optionalId(favoriteOf, "users");
+            return favoritesOf == null || isSelfOrAdmin(favoritesOf, viewer);
+        }
+        return !byStatus || isSelfOrAdmin(ownerId, viewer);
+    }
+
+    public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
+        return viewer != null && (viewer.getUserId() == userId || isAdmin());
     }
 
     public boolean isOwnerOrAdmin(final Car car, final RydenUserDetails viewer) {

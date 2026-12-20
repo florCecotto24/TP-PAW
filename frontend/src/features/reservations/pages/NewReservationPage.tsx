@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sameResource } from '../../../api/uri';
 import { Link, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
@@ -52,7 +53,7 @@ export default function NewReservationPage() {
   const carSelfFromNav = (location.state as NewReservationLocationState | null)?.carSelf;
   const availabilityUriFromNav = (location.state as NewReservationLocationState | null)?.availabilityUri;
   const [searchParams] = useSearchParams();
-  const { id: myId, isAuthenticated } = useCurrentUser();
+  const { uri: myUri, isAuthenticated } = useCurrentUser();
   const userUri = useSessionStore((s) => s.currentUserUri);
 
   const carUri = resolveResourceUri({
@@ -134,11 +135,7 @@ export default function NewReservationPage() {
   const identityUploaded = userQuery.data?.identityUploaded === true;
   const docsOk = licenseUploaded && identityUploaded;
 
-  const isOwnCar = Boolean(
-    carQuery.data?.links.owner
-    && myId
-    && idFromUri(carQuery.data.links.owner) === myId,
-  );
+  const isOwnCar = sameResource(carQuery.data?.links.owner, myUri);
 
   const ownCarMessage = t('error.byCode.reservation.rider.cannotReserveOwnListing');
 

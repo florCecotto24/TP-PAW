@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.reservation;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -42,6 +43,12 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     @PersistenceContext
     private EntityManager em;
 
+    private final Clock clock;
+
+    public ReservationMessageJpaDao(final Clock clock) {
+        this.clock = clock;
+    }
+
     @Override
     @Transactional
     public ReservationMessage create(final long reservationId, final long senderUserId, final String body) {
@@ -60,7 +67,7 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
         final StoredFile attachmentRef =
                 attachmentFileId == null ? null : em.getReference(StoredFile.class, attachmentFileId);
         final ReservationMessage message = new ReservationMessage(
-                reservationRef, senderRef, body, attachmentRef, OffsetDateTime.now(ZoneOffset.UTC));
+                reservationRef, senderRef, body, attachmentRef, OffsetDateTime.now(clock));
         em.persist(message);
         return message;
     }

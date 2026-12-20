@@ -1,8 +1,8 @@
 import type { ReservationListQuery } from './api';
 
-const DEFAULT_JSP_SORT = 'date,desc';
+const DEFAULT_URL_SORT = 'date,desc';
 
-export function jspReservationSortToApi(sort?: string): ReservationListQuery['sort'] {
+export function urlReservationSortToApi(sort?: string): ReservationListQuery['sort'] {
   switch (sort) {
     case 'date,asc':
       return 'start_date';
@@ -16,7 +16,7 @@ export function jspReservationSortToApi(sort?: string): ReservationListQuery['so
   }
 }
 
-export function apiReservationSortToJsp(sort?: ReservationListQuery['sort']): string {
+export function apiReservationSortToUrl(sort?: ReservationListQuery['sort']): string {
   switch (sort) {
     case 'start_date':
       return 'date,asc';
@@ -26,10 +26,10 @@ export function apiReservationSortToJsp(sort?: ReservationListQuery['sort']): st
       return 'price,desc';
     case 'recent':
     default:
-      return DEFAULT_JSP_SORT;
+      return DEFAULT_URL_SORT;
   }
 }
 
-export function currentJspReservationSort(sort?: string): string {
-  return sort && sort.trim() !== '' ? sort : DEFAULT_JSP_SORT;
+export function currentUrlReservationSort(sort?: string): string {
+  return sort && sort.trim() !== '' ? sort : DEFAULT_URL_SORT;
 }

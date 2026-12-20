@@ -1,5 +1,6 @@
 // Bidirectional mapping between URL search params and SearchFilters for /search.
 
+import { expandItemTemplate } from '../../api/apiDiscovery';
 import {
   CAR_SORTS,
   CAR_TYPES,
@@ -10,7 +11,7 @@ import {
   type Powertrain,
   type Transmission,
 } from './types';
-import { apiSortToJspSort, jspSortToApiSort } from './exploreSearch';
+import { apiSortToUrlSort, urlSortToApiSort } from './exploreSearch';
 import { daysInFlexMonth } from './flexibleSearch';
 
 export type PriceMarketFilter = 'below_market' | 'at_market' | 'above_market';
@@ -112,7 +113,7 @@ export function parseFilters(params: URLSearchParams): SearchFilters {
     if ((CAR_SORTS as readonly string[]).includes(sortRaw)) {
       sort = sortRaw as CarSort;
     } else {
-      sort = jspSortToApiSort(sortRaw);
+      sort = urlSortToApiSort(sortRaw);
     }
   }
   const flexible = params.get('flexible') === 'true';
@@ -172,7 +173,8 @@ export function filtersToApiParams(
   if (filters.priceMarket?.length) out.priceMarket = [...filters.priceMarket];
   if (filters.rating?.length) out.rating = [...filters.rating];
   if (filters.neighborhoodIds?.length) {
-    out.neighborhoodId = filters.neighborhoodIds.map(String);
+    // The SPA URL keeps the ids (deep link); the API filters by each neighborhood's URN.
+    out.neighborhood = filters.neighborhoodIds.map((id) => expandItemTemplate('neighborhoods', String(id)));
   }
   if (filters.flexible) {
     out.flexible = true;
@@ -187,7 +189,7 @@ export function filtersToApiParams(
 }
 
 /**
- * Serializa filtros a URL (paridad JSP: `query`, sort `date,desc`, params repetidos).
+ * Serializa filtros a la URL de la SPA (`query`, sort `date,desc`, params repetidos).
  */
 export function filtersToSearchParams(filters: SearchFilters): URLSearchParams {
   const params = new URLSearchParams();
@@ -208,7 +210,7 @@ export function filtersToSearchParams(filters: SearchFilters): URLSearchParams {
     if (filters.from) params.set('from', filters.from);
     if (filters.until) params.set('until', filters.until);
   }
-  if (filters.sort) params.set('sort', apiSortToJspSort(filters.sort));
+  if (filters.sort) params.set('sort', apiSortToUrlSort(filters.sort));
   return params;
 }
 

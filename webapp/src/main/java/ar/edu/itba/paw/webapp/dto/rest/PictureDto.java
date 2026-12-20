@@ -12,7 +12,7 @@ public final class PictureDto {
     private int displayOrder;
     private String kind;
     private String contentType;
-    private LinksDto links;
+    private PictureLinksDto links;
 
     public PictureDto() {
     }
@@ -32,9 +32,9 @@ public final class PictureDto {
                     ? picture.getImage().getContentType()
                     : "image/jpeg";
         }
-        dto.links = LinksDto.ofSelf(
+        dto.links = PictureLinksDto.ofSelf(
                         RestUriUtils.carPictureUri(uriInfo, carId, picture.getId()).toString())
-                .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString());
+                .withCar(RestUriUtils.carUri(uriInfo, carId).toString());
         return dto;
     }
 
@@ -54,9 +54,9 @@ public final class PictureDto {
                     ? summary.getImageContentType()
                     : "image/jpeg";
         }
-        dto.links = LinksDto.ofSelf(
+        dto.links = PictureLinksDto.ofSelf(
                         RestUriUtils.carPictureUri(uriInfo, carId, summary.getId()).toString())
-                .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString());
+                .withCar(RestUriUtils.carUri(uriInfo, carId).toString());
         return dto;
     }
 
@@ -84,11 +84,11 @@ public final class PictureDto {
         this.contentType = contentType;
     }
 
-    public LinksDto getLinks() {
+    public PictureLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final PictureLinksDto links) {
         this.links = links;
     }
 }

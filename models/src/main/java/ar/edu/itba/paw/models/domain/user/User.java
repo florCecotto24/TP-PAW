@@ -22,6 +22,7 @@ import javax.persistence.JoinColumn;
 import javax.persistence.OneToOne;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
+import javax.persistence.Version;
 
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
@@ -47,6 +48,11 @@ public class User {
     @SequenceGenerator(name = "users_id_seq", sequenceName = "users_id_seq", allocationSize = 1)
     private long id;
 
+    /** Optimistic lock: an update based on a stale copy fails instead of overwriting a concurrent change. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @Column(nullable = false, unique = true, length = 50)
     private String email;
 
@@ -66,7 +72,7 @@ public class User {
     @Column(name = "password_version", nullable = false)
     private int passwordVersion;
 
-    @Column(name = "email_validated")
+    @Column(name = "email_validated", nullable = false)
     private Boolean emailValidated;
 
     @Column(name = "phone_number", length = 20)

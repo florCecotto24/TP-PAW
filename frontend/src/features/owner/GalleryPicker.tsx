@@ -8,7 +8,7 @@ import {
   validateGalleryFiles,
 } from './publishCarValidation';
 
-// Replica el selector de galería del viejo publishCarForm.jsp (+ js/components.js):
+// Selector de galería del formulario de publicación:
 // permite elegir VARIAS fotos/videos (acumulando entre selecciones, sin duplicar),
 // muestra una previsualización de cada archivo, deja quitarlos y elegir cuál es la
 // foto "principal" (portada). Al cambiar la selección o la portada emite la lista

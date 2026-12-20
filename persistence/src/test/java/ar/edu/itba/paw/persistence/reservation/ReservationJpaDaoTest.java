@@ -23,6 +23,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     @Autowired
     private ReservationDao dao;
 
+    @Autowired
+    private ReservationNotificationDao notificationDao;
+
+    @Autowired
+    private ReservationRefundProofDao refundProofDao;
+
     @PersistenceContext
     private EntityManager em;
 
@@ -75,7 +81,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 OffsetDateTime.parse("2026-06-10T00:00:00Z"));
 
         // 2. Act
-        final List<Reservation> overdue = dao.findReservationsWithOverdueRefundProof(now);
+        final List<Reservation> overdue = refundProofDao.findReservationsWithOverdueRefundProof(now);
 
         // 3. Assert — only the past-deadline, receipt-less, refund-required reservation comes back.
         final List<Long> ids = overdue.stream().map(Reservation::getId).toList();
@@ -93,7 +99,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 OffsetDateTime.parse("2026-05-29T00:00:00Z"));
 
         // 2. Act
-        final List<Reservation> overdue = dao.findReservationsWithOverdueRefundProof(now);
+        final List<Reservation> overdue = refundProofDao.findReservationsWithOverdueRefundProof(now);
 
         // 3. Assert
         Assertions.assertTrue(overdue.isEmpty());
@@ -113,7 +119,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 OffsetDateTime.parse("2026-06-10T00:00:00Z"));
 
         // 2. Act
-        final long count = dao.countOverdueRefundProofsForOwner(ownerId, now);
+        final long count = refundProofDao.countOverdueRefundProofsForOwner(ownerId, now);
 
         // 3. Assert — two past-deadline + receipt-less + refund-required rows.
         Assertions.assertEquals(2L, count);
@@ -127,7 +133,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 OffsetDateTime.parse("2026-05-30T00:00:00Z"));
 
         // 2. Act
-        final long count = dao.countOverdueRefundProofsForOwner(ownerId + 9999L, now);
+        final long count = refundProofDao.countOverdueRefundProofsForOwner(ownerId + 9999L, now);
 
         // 3. Assert
         Assertions.assertEquals(0L, count);
@@ -365,7 +371,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.clear();
 
         // 2. Act
-        final List<Reservation> due = dao.findReservationsWithDuePendingPaymentProof(now);
+        final List<Reservation> due = notificationDao.findReservationsWithDuePendingPaymentProof(now);
 
         // 3. Assert
         final List<Long> ids = due.stream().map(Reservation::getId).toList();
@@ -705,6 +711,26 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(0, updated);
     }
 
+    @Test
+    void testALockedWriteReReadsTheVersionAndDoesNotConflict() {
+        // 1. Arrange — loaded as PENDING; another request then changed the row (and its version)
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("paid-meanwhile.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ?, version = version + 1 "
+                        + "WHERE id = ?",
+                receiptId, reservationId);
+
+        // 2. Act — the locked method refreshes the row, so its write carries the current version
+        dao.updateParticipantCancellationWithRefundMeta(
+                reservationId, "cancelled_by_owner", OffsetDateTime.now(ZoneOffset.UTC).plusHours(24));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(2L, jdbcTemplate.queryForObject(
+                "SELECT version FROM reservations WHERE id = ?", Long.class, reservationId));
+    }
+
     // --- Cancellation refunds decided on the locked row (F-05: the audit's lost-refund race).
 
     @Test
@@ -795,12 +821,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final long pendingId = insertReservation("finished", false, null, null);
 
         // 2. Act
-        final List<Reservation> pending = dao.findReservationsForRiderReviewInviteEmail(now);
+        final List<Reservation> pending = notificationDao.findReservationsForRiderReviewInviteEmail(now);
 
         // 3. Assert — surfaces while no rider review exists, disappears once one does.
         Assertions.assertTrue(pending.stream().map(Reservation::getId).toList().contains(pendingId));
         insertReview(pendingId, true);
-        Assertions.assertFalse(dao.findReservationsForRiderReviewInviteEmail(now)
+        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewInviteEmail(now)
                 .stream().map(Reservation::getId).toList().contains(pendingId));
     }
 
@@ -812,10 +838,10 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final long candidateId = insertReservation("finished", false, null, null);
 
         // 2. Act + 3. Assert
-        Assertions.assertTrue(dao.findReservationsForRiderReviewAutoSkip(now, cutoff)
+        Assertions.assertTrue(notificationDao.findReservationsForRiderReviewAutoSkip(now, cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
         insertReview(candidateId, true);
-        Assertions.assertFalse(dao.findReservationsForRiderReviewAutoSkip(now, cutoff)
+        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewAutoSkip(now, cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 
@@ -828,10 +854,10 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "finished", OffsetDateTime.parse("2026-06-08T00:00:00Z"));
 
         // 2. Act + 3. Assert
-        Assertions.assertTrue(dao.findReservationsForOwnerReviewAutoSkip(now, cutoff)
+        Assertions.assertTrue(notificationDao.findReservationsForOwnerReviewAutoSkip(now, cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
         insertReview(candidateId, false);
-        Assertions.assertFalse(dao.findReservationsForOwnerReviewAutoSkip(now, cutoff)
+        Assertions.assertFalse(notificationDao.findReservationsForOwnerReviewAutoSkip(now, cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 

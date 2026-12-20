@@ -137,21 +137,7 @@ class CarListSupportTest {
         Assertions.assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
     }
 
-    @Test
-    void testStatusFilterWithoutOwnerRequiresAdmin() {
-        // 1.Arrange: no authenticated admin in the security context
 
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(AccessDeniedException.class, () -> listCars(null, List.of("paused")));
-    }
-
-    @Test
-    void testAdminCatalogRejectsNonAdmin() {
-        // 1.Arrange: no authenticated admin in the security context
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(AccessDeniedException.class, () -> listCars(null, List.of("all")));
-    }
 
     @Test
     void testPublicBrowseRejectsPrivateRepresentation() {
@@ -232,27 +218,7 @@ class CarListSupportTest {
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
     }
 
-    @Test
-    void testFavoriteOfRejectsAnotherUsersFavorites() {
-        // 1.Arrange
-        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
-                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
 
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(AccessDeniedException.class,
-                () -> listFavoriteOf("http://localhost/paw-2026a-08/api/users/5", viewer(6L)));
-    }
-
-    @Test
-    void testFavoriteOfRejectsAnonymousCallers() {
-        // 1.Arrange
-        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
-                .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(AccessDeniedException.class,
-                () -> listFavoriteOf("http://localhost/paw-2026a-08/api/users/5", null));
-    }
 
     @Test
     void testRejectsAnUnknownSortToken() {

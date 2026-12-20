@@ -20,7 +20,7 @@ export default function BrowseHomePage() {
 
   const setCarouselPage = useCallback(
     (key: HomeCarouselPageKey, pageIndex: number) => {
-      setSearchParams(withHomeCarouselPage(searchParams, key, pageIndex), { replace: true });
+      setSearchParams(withHomeCarouselPage(searchParams, key, pageIndex));
     },
     [searchParams, setSearchParams],
   );

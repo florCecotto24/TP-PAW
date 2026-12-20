@@ -107,6 +107,7 @@ public final class MessageKeys {
     public static final String CAR_AVAILABILITY_INCLUDES_PAST_DATES = "carAvailability.includesPastDates";
     public static final String CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON = "carAvailability.beyondPublishHorizon";
     public static final String CAR_AVAILABILITY_EDIT_CONFLICT = "carAvailability.editConflict";
+    public static final String CAR_AVAILABILITY_EDIT_HIDDEN = "carAvailability.editHidden";
     public static final String CAR_AVAILABILITY_WITHDRAW_CONFLICT = "carAvailability.withdrawConflict";
     public static final String CAR_AVAILABILITY_PUBLISH_CONFLICT = "carAvailability.publishConflict";
     public static final String CAR_AVAILABILITY_NOT_FOUND = "carAvailability.notFound";

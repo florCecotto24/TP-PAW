@@ -27,6 +27,18 @@ public final class RestUriPaths {
         return parseIdAfterSegment(normalizePath(userUri), "users");
     }
 
+    /**
+     * The id in an optional filter that names a resource by URN ({@code ?owner=/users/5},
+     * {@code ?after=/reservations/9/messages/33}): the id after the {@code collection} segment, or {@code null}
+     * when the filter is absent. A URN of another collection is a {@code 400}.
+     */
+    public static Long optionalId(final String uri, final String collection) {
+        if (uri == null || uri.isBlank()) {
+            return null;
+        }
+        return parseIdAfterSegment(normalizePath(uri), collection);
+    }
+
     public static CarAvailabilityIds parseAvailabilityUri(final String availabilityUri) {
         final List<String> segments = segments(normalizePath(availabilityUri));
         final int carsIdx = indexOf(segments, "cars");

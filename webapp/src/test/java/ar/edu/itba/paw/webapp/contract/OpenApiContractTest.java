@@ -27,7 +27,17 @@ import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
-import ar.edu.itba.paw.webapp.dto.rest.LinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.AvailabilityLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.BrandLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.FavoriteLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.ModelLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.PictureLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.ReviewLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.SelfLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.MessageLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.ReservationLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.UserLinksDto;
 import ar.edu.itba.paw.models.util.media.ChatAttachmentKind;
 import ar.edu.itba.paw.webapp.dto.rest.MessageAttachmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
@@ -583,7 +593,7 @@ class OpenApiContractTest {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> props = OpenApiContractSupport.schemaProperties(openapiYaml, "Links");
+        final Set<String> props = OpenApiContractSupport.schemaProperties(openapiYaml, "UserLinks");
 
         // 3.Assert
         assertTrue(props.contains("self"));
@@ -591,12 +601,40 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testLinksDtoSerializationOmitsNullRelatedHrefs() throws Exception {
+    void testEveryLinksClassAnnouncesTheRelationsOfItsSchema() {
+        // 1.Arrange — each typed links class and the openapi.yaml schema that documents it
+        final java.util.Map<Class<?>, String> schemaOf = java.util.Map.ofEntries(
+                java.util.Map.entry(SelfLinksDto.class, "SelfLinks"),
+                java.util.Map.entry(CarLinksDto.class, "CarLinks"),
+                java.util.Map.entry(ReservationLinksDto.class, "ReservationLinks"),
+                java.util.Map.entry(UserLinksDto.class, "UserLinks"),
+                java.util.Map.entry(AvailabilityLinksDto.class, "AvailabilityLinks"),
+                java.util.Map.entry(BrandLinksDto.class, "BrandLinks"),
+                java.util.Map.entry(ModelLinksDto.class, "ModelLinks"),
+                java.util.Map.entry(MessageLinksDto.class, "MessageLinks"),
+                java.util.Map.entry(FavoriteLinksDto.class, "FavoriteLinks"),
+                java.util.Map.entry(ReviewLinksDto.class, "ReviewLinks"),
+                java.util.Map.entry(PictureLinksDto.class, "PictureLinks"));
+
+        // 2.Act / 3.Assert — the JSON names Jackson writes are exactly the schema's properties
+        for (final java.util.Map.Entry<Class<?>, String> entry : schemaOf.entrySet()) {
+            final Set<String> wire = objectMapper.getSerializationConfig()
+                    .introspect(objectMapper.constructType(entry.getKey()))
+                    .findProperties().stream()
+                    .map(com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition::getName)
+                    .collect(Collectors.toSet());
+            assertEquals(Set.copyOf(OpenApiContractSupport.schemaProperties(openapiYaml, entry.getValue())), wire,
+                    entry.getValue());
+        }
+    }
+
+    @Test
+    void testLinksSerializationOmitsNullRelatedHrefs() throws Exception {
         // 1.Arrange
-        final LinksDto links = LinksDto.ofSelf("/cars/1")
-                .withRelated("model", null)
-                .withRelated("brand", null)
-                .withRelated("owner", "/users/2");
+        final CarLinksDto links = CarLinksDto.ofSelf("/cars/1")
+                .withModel(null)
+                .withBrand(null)
+                .withOwner("/users/2");
 
         // 2.Act
         final String json = objectMapper.writeValueAsString(java.util.Map.of("links", links));
@@ -767,9 +805,9 @@ class OpenApiContractTest {
         dto.setPriceMarketPositionModifier("at_market");
         dto.setMarketAveragePrice(new BigDecimal("11800.00"));
         dto.setMarketSampleCount(12L);
-        dto.setLinks(LinksDto.ofSelf("/cars/10")
-                .withRelated("owner", "/users/3")
-                .withRelated("cover", "/cars/10/pictures/4"));
+        dto.setLinks(CarLinksDto.ofSelf("/cars/10")
+                .withOwner("/users/3")
+                .withCover("/cars/10/pictures/4"));
         return dto;
     }
 
@@ -781,10 +819,10 @@ class OpenApiContractTest {
         dto.setTotalPrice(new BigDecimal("15000.00"));
         dto.setBrandName("Toyota");
         dto.setModelName("Corolla");
-        dto.setLinks(LinksDto.ofSelf("/reservations/1")
-                .withRelated("car", "/cars/10")
-                .withRelated("messages", "/reservations/1/messages")
-                .withRelated("reviews", "/reviews?reservationId=1"));
+        dto.setLinks(ReservationLinksDto.ofSelf("/reservations/1")
+                .withCar("/cars/10")
+                .withMessages("/reservations/1/messages")
+                .withReviews("/reviews?reservation=/reservations/1"));
         return dto;
     }
 
@@ -807,14 +845,14 @@ class OpenApiContractTest {
         dto.setCheckInTime("10:00");
         dto.setCheckOutTime("18:00");
         dto.setCreatedAt("2026-06-01T09:00:00+00:00");
-        dto.setLinks(LinksDto.ofSelf("/reservations/1")
-                .withRelated("car", "/cars/10")
-                .withRelated("rider", "/users/2")
-                .withRelated("owner", "/users/3")
-                .withRelated("messages", "/reservations/1/messages")
-                .withRelated("reviews", "/reviews?reservationId=1")
-                .withRelated("payment-receipt", "/reservations/1/payment-receipt")
-                .withRelated("refund-receipt", "/reservations/1/refund-receipt"));
+        dto.setLinks(ReservationLinksDto.ofSelf("/reservations/1")
+                .withCar("/cars/10")
+                .withRider("/users/2")
+                .withOwner("/users/3")
+                .withMessages("/reservations/1/messages")
+                .withReviews("/reviews?reservation=/reservations/1")
+                .withPaymentReceipt("/reservations/1/payment-receipt")
+                .withRefundReceipt("/reservations/1/refund-receipt"));
         return dto;
     }
 
@@ -833,10 +871,10 @@ class OpenApiContractTest {
         attachment.setSizeBytes(2048L);
         attachment.setKind(ChatAttachmentKind.PDF);
         dto.setAttachment(attachment);
-        dto.setLinks(LinksDto.ofSelf("/reservations/1/messages/9")
-                .withRelated("reservation", "/reservations/1")
-                .withRelated("sender", "/users/2")
-                .withRelated("attachment", "/reservations/1/messages/9/attachment"));
+        dto.setLinks(MessageLinksDto.ofSelf("/reservations/1/messages/9")
+                .withReservation("/reservations/1")
+                .withSender("/users/2")
+                .withAttachment("/reservations/1/messages/9/attachment"));
         return dto;
     }
 
@@ -848,7 +886,7 @@ class OpenApiContractTest {
         dto.setEmail(null);
         dto.setPhoneNumber(null);
         dto.setDeleted(true);
-        dto.setLinks(LinksDto.ofSelf("http://localhost/paw-2026a-08/api/users/42"));
+        dto.setLinks(UserLinksDto.ofSelf("http://localhost/paw-2026a-08/api/users/42"));
         return dto;
     }
 

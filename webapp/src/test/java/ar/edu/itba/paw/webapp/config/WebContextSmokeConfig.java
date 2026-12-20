@@ -103,7 +103,7 @@ public class WebContextSmokeConfig {
         factoryBean.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
         final Properties properties = new Properties();
         properties.setProperty("hibernate.hbm2ddl.auto", "none");
-        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.HSQLDialect");
+        properties.setProperty("hibernate.dialect", HsqlTimestampTzDialect.class.getName());
         properties.setProperty(
                 "hibernate.connection.handling_mode", "DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION");
         factoryBean.setJpaProperties(properties);

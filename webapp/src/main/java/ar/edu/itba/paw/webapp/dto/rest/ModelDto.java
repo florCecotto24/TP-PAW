@@ -14,7 +14,7 @@ public final class ModelDto {
     private String type;
     private String brandName;
     private boolean validated;
-    private LinksDto links;
+    private ModelLinksDto links;
 
     public ModelDto() {
     }
@@ -25,11 +25,10 @@ public final class ModelDto {
         dto.type = model.getType().name().toLowerCase(Locale.ROOT);
         dto.brandName = model.getBrand().getName();
         dto.validated = model.isValidated();
-        dto.links = LinksDto.ofSelf(
+        dto.links = ModelLinksDto.ofSelf(
                         RestUriUtils.modelUri(uriInfo, model.getId()).toString())
-                .withRelated("brand", RestUriUtils.brandUri(uriInfo, model.getBrandId()).toString())
-                .withRelated("price-insight",
-                        RestUriUtils.modelPriceInsightUri(uriInfo, model.getId()).toString());
+                .withBrand(RestUriUtils.brandUri(uriInfo, model.getBrandId()).toString())
+                .withPriceInsight(RestUriUtils.modelPriceInsightUri(uriInfo, model.getId()).toString());
         return dto;
     }
 
@@ -65,11 +64,11 @@ public final class ModelDto {
         this.validated = validated;
     }
 
-    public LinksDto getLinks() {
+    public ModelLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final ModelLinksDto links) {
         this.links = links;
     }
 

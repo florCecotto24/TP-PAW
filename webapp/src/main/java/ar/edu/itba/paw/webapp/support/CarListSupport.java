@@ -20,7 +20,6 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 import javax.ws.rs.core.Variant;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -129,7 +128,7 @@ public final class CarListSupport {
         }
 
         if (ownerId == null && favoriteOf != null) {
-            return listFavoriteCars(RestUriPaths.parseUserId(favoriteOf), paging, viewer, uriInfo);
+            return listFavoriteCars(RestUriPaths.parseUserId(favoriteOf), paging, uriInfo);
         }
 
         if (ownerId != null) {
@@ -181,7 +180,6 @@ public final class CarListSupport {
             final List<Car.Status> statuses,
             final Request request,
             final UriInfo uriInfo) {
-        carResourceAccess.requireAdmin();
         final MediaType representation = selectRepresentation(request, CAR_SUMMARY, CAR_PRIVATE);
         final Page<Car> adminPage =
                 adminService.listCars(statuses, paging.getZeroBasedPage(), paging.getPageSize());
@@ -229,11 +227,8 @@ public final class CarListSupport {
             final String sort,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        final boolean selfOrAdmin = viewer != null
-                && (viewer.getUserId() == ownerId || carResourceAccess.isAdmin());
-        if (status != null && !status.isEmpty() && !selfOrAdmin) {
-            throw new javax.ws.rs.ForbiddenException();
-        }
+        // A status filter is for the owner or an admin only (@PreAuthorize); others see active cars.
+        final boolean selfOrAdmin = carResourceAccess.isSelfOrAdmin(ownerId, viewer);
         final List<Car.Type> categories = toCarTypes(category);
         final List<Car.Transmission> transmissions = toTransmissions(transmission);
         final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
@@ -277,17 +272,6 @@ public final class CarListSupport {
             final List<String> status,
             final String sort,
             final UriInfo uriInfo) {
-        final List<PriceMarketPosition> priceMarketPositions = parsePriceMarketPositions(priceMarket);
-
-        if (RestCarSortMapper.isBrowseShortcut(sort) && isPublicBrowseShortcut(query, category, transmission,
-                powertrain, priceMin, priceMax, rating, neighborhoodId, from, until, status, flexible)
-                && priceMarketPositions.isEmpty()) {
-            final Page<CarCard> shortcutPage = "price_asc".equalsIgnoreCase(sort.trim())
-                    ? carService.getCheapestCarCards(paging.getZeroBasedPage(), paging.getPageSize())
-                    : carService.getMostRecentCarCards(paging.getZeroBasedPage(), paging.getPageSize());
-            return pagedCarSummariesFromCards(shortcutPage, paging, true, uriInfo);
-        }
-
         final List<Car.Type> categories = toCarTypes(category);
         final List<Car.Transmission> transmissions = toTransmissions(transmission);
         final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
@@ -304,14 +288,15 @@ public final class CarListSupport {
                 .until(until)
                 .page(paging.getZeroBasedPage())
                 .uiPageSize(paging.getPageSize())
-                .sort(RestCarSortMapper.toInternalSort(sort))
+                // Only an explicit sort: the service picks its browse shortcuts from it.
+                .sort(sort == null || sort.isBlank() ? null : RestCarSortMapper.toInternalSort(sort))
                 .neighborhoodIds(filterNonNullIds(neighborhoodId))
                 .flexible(flexible)
                 .flexMonth(flexMonth)
                 .flexDays(flexDays)
-                .priceMarketPositions(priceMarketPositions)
+                .priceMarketPositions(parsePriceMarketPositions(priceMarket))
                 .build();
-        final Page<CarCard> searchPage = carService.searchCarCards(carService.buildSearchCriteria(searchRequest));
+        final Page<CarCard> searchPage = carService.browseCarCards(searchRequest);
         return pagedCarSummariesFromCards(searchPage, paging, true, uriInfo);
     }
 
@@ -393,42 +378,12 @@ public final class CarListSupport {
         return builder.build();
     }
 
-    private static boolean isPublicBrowseShortcut(
-            final String query,
-            final List<String> category,
-            final List<String> transmission,
-            final List<String> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<String> rating,
-            final List<Long> neighborhoodId,
-            final String from,
-            final String until,
-            final List<String> status,
-            final boolean flexible) {
-        return (query == null || query.isBlank())
-                && (category == null || category.isEmpty())
-                && (transmission == null || transmission.isEmpty())
-                && (powertrain == null || powertrain.isEmpty())
-                && priceMin == null
-                && priceMax == null
-                && (rating == null || rating.isEmpty())
-                && (neighborhoodId == null || neighborhoodId.isEmpty())
-                && (from == null || from.isBlank())
-                && (until == null || until.isBlank())
-                && (status == null || status.isEmpty())
-                && !flexible;
-    }
 
-    /** A user's favorite cars: private to that user (and admins), so anyone else gets 401/403. */
+    /** A user's favorite cars: private to that user and admins (@PreAuthorize). */
     private Response listFavoriteCars(
             final long userId,
             final PaginationParams paging,
-            final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        if (viewer == null || (viewer.getUserId() != userId && !carResourceAccess.isAdmin())) {
-            throw new AccessDeniedException("Favorites are private to their user.");
-        }
         final Page<CarCard> favorites =
                 favCarService.findMyFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
         return pagedCarSummariesFromCards(favorites, paging, true, uriInfo);
@@ -459,25 +414,9 @@ public final class CarListSupport {
         };
     }
 
-    /**
-     * Parses the repeatable {@code priceMarket} query param into distinct market bands (OR filter).
-     * Selecting every band (or none) means "no filter", returning an empty list.
-     */
+    /** Parses the repeatable {@code priceMarket} query param; which bands filter is the service's rule. */
     static List<PriceMarketPosition> parsePriceMarketPositions(final List<String> priceMarket) {
-        if (priceMarket == null || priceMarket.isEmpty()) {
-            return List.of();
-        }
-        final LinkedHashSet<PriceMarketPosition> out = new LinkedHashSet<>();
-        for (final String token : priceMarket) {
-            final PriceMarketPosition parsed = parsePriceMarketPosition(token);
-            if (parsed != null) {
-                out.add(parsed);
-            }
-        }
-        if (out.isEmpty() || out.size() == PriceMarketPosition.values().length) {
-            return List.of();
-        }
-        return List.copyOf(out);
+        return toDistinctCarEnums(priceMarket, CarListSupport::parsePriceMarketPosition);
     }
 
     private static List<Long> filterNonNullIds(final List<Long> ids) {

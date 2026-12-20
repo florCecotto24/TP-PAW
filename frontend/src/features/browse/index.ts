@@ -13,7 +13,7 @@ const CarDetailPage = lazy(() => import('./pages/CarDetailPage'));
 
 export const browseRoutes: RouteObject[] = [
   { index: true, element: createElement(BrowseHomePage) },
-  /** Legacy bookmark from JSP (`/home`); canonical home is {@link paths.home} (`/`). */
+  /** Old bookmark (`/home`); canonical home is {@link paths.home} (`/`). */
   { path: 'home', element: createElement(RedirectWithSearch, { to: paths.home }) },
   { path: 'search', element: createElement(SearchPage) },
   { path: 'cars/:id', element: createElement(CarDetailPage) },

@@ -38,7 +38,7 @@ public final class UserPrivateDto {
     private String role;
     private BigDecimal ratingAsRider;
     private BigDecimal ratingAsOwner;
-    private LinksDto links;
+    private UserLinksDto links;
 
     public UserPrivateDto() {
     }
@@ -112,12 +112,10 @@ public final class UserPrivateDto {
                 return dto;
             }
             dto.links = dto.links
-                    .withRelated("identityDocument",
-                            RestUriUtils.userDocumentUri(uriInfo, user.getId(), "identity").toString())
-                    .withRelated("licenseDocument",
-                            RestUriUtils.userDocumentUri(uriInfo, user.getId(), "license").toString());
+                    .withIdentityDocument(RestUriUtils.userDocumentUri(uriInfo, user.getId(), "identity").toString())
+                    .withLicenseDocument(RestUriUtils.userDocumentUri(uriInfo, user.getId(), "license").toString());
             if (user.isBlocked() && blockedOverdueReservationUri != null) {
-                dto.links = dto.links.withRelated("blocked-overdue-reservation", blockedOverdueReservationUri);
+                dto.links = dto.links.withBlockedOverdueReservation(blockedOverdueReservationUri);
             }
             return dto;
         }
@@ -300,11 +298,11 @@ public final class UserPrivateDto {
         this.ratingAsOwner = ratingAsOwner;
     }
 
-    public LinksDto getLinks() {
+    public UserLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final LinksDto links) {
+    public void setLinks(final UserLinksDto links) {
         this.links = links;
     }
 }

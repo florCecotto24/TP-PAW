@@ -2,10 +2,10 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 export interface RydenButtonProps {
-  /** Texto del botón (equiv. attribute {@code text} del tag JSP). */
+  /** Texto del botón. */
   children?: ReactNode;
   text?: string;
-  /** Variante semántica; el tag JSP la guarda pero las clases base usan {@code size}. */
+  /** Variante semántica; las clases base usan {@code size}. */
   type?: string;
   size?: 'sm' | 'md' | 'lg';
   onClick?: ButtonHTMLAttributes<HTMLButtonElement>['onClick'];

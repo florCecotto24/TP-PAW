@@ -14,7 +14,7 @@ const sections = [
   },
 ] as const;
 
-// Réplica de panel.jsp: banda de cabecera + nav cards con hover-arrow + quick actions.
+// Panel de admin: banda de cabecera + nav cards con hover-arrow + quick actions.
 export default function AdminPanelPage() {
   const { t } = useTranslation();
   return (

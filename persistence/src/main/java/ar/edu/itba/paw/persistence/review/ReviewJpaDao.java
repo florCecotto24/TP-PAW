@@ -2,6 +2,7 @@ package ar.edu.itba.paw.persistence.review;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,6 +31,12 @@ public class ReviewJpaDao implements ReviewDao {
 
     @PersistenceContext
     private EntityManager em;
+
+    private final Clock clock;
+
+    public ReviewJpaDao(final Clock clock) {
+        this.clock = clock;
+    }
 
     @Override
     public boolean existsReview(final long reservationId, final boolean madeByRider) {
@@ -96,7 +103,7 @@ public class ReviewJpaDao implements ReviewDao {
         em.persist(Review.builder()
                 .reservation(reservation)
                 .madeByRider(madeByRider)
-                .createdAt(OffsetDateTime.now())
+                .createdAt(OffsetDateTime.now(clock))
                 .rating(rating)
                 .comment(comment)
                 .image(imageRef)

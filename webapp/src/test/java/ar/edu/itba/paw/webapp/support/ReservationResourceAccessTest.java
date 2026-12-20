@@ -107,6 +107,24 @@ class ReservationResourceAccessTest {
         assertTrue(access.canViewReservation(5L, stranger));
     }
 
+    @Test
+    void testAUserListsTheirOwnReservationsButNotSomeoneElses() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertTrue(access.canListReservations("/users/11", null, rider));
+        assertTrue(access.canListReservations(null, "/users/22", owner));
+        assertFalse(access.canListReservations("/users/11", null, stranger));
+        assertFalse(access.canListReservations(null, "/users/22", null));
+    }
+
+    @Test
+    void testEveryReservationIsForAdminsOnly() {
+        // 1.Arrange / 2.Act / 3.Assert — no rider nor owner filter
+        assertFalse(access.canListReservations(null, null, rider));
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
+                "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        assertTrue(access.canListReservations(null, null, stranger));
+    }
+
     private static RydenUserDetails viewer(final long userId) {
         return new RydenUserDetails(userId, "u@example.com", "A", "B", "hash", List.of(), null, 0);
     }

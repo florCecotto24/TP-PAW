@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationMessagePatchForm;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
@@ -62,11 +63,11 @@ public class ReservationMessageController {
             @P("id") @PathParam("id") final long reservationId,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
-            @QueryParam("afterId") final Long afterId) {
+            @QueryParam("after") final String after) {
         return reservationMessageHttpSupport.list(
                 reservationId,
                 paginationSupport.forMessages(page, pageSizeParam),
-                afterId,
+                RestUriPaths.optionalId(after, "messages"),
                 currentUserResolver.currentPrincipalOrNull(),
                 uriInfo);
     }

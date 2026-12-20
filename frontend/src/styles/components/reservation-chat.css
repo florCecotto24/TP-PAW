@@ -1,0 +1,770 @@
+/* Reservation chat (embedded panel and floating widget). Imported in order from main.tsx: the cascade depends on it. */
+
+/* Chat embebido en detalle de reserva (legacy; sustituido por widget flotante). */
+.reservation-chat-card--embedded {
+    height: auto;
+    overflow: visible;
+}
+
+.reservation-chat-card--embedded .reservation-chat-card__body,
+.reservation-chat-card--embedded .reservation-chat-shell,
+.reservation-chat-card--embedded .reservation-chat__drop-zone,
+.reservation-chat-card--embedded .reservation-chat__history-nav,
+.reservation-chat-card--embedded .reservation-chat__messages-stage {
+    height: auto;
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+}
+
+.reservation-chat-card--embedded .reservation-chat__messages-stage {
+    min-height: 20rem;
+}
+
+.reservation-chat-card--embedded .reservation-chat-page__messages {
+    flex: none;
+    height: 20rem;
+    min-height: 20rem;
+    max-height: 20rem;
+}
+
+/* Widget flotante estilo Messenger (desktop) */
+.reservation-chat-widget {
+    position: fixed;
+    bottom: 0;
+    right: 1.5rem;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+}
+
+.reservation-chat-widget > * {
+    pointer-events: auto;
+}
+
+.reservation-chat-widget__launcher {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 24rem;
+    max-width: calc(100vw - 3rem);
+    padding: 0.625rem 1rem;
+    border: none;
+    border-radius: 0.75rem 0.75rem 0 0;
+    background: #075e54;
+    color: #fff;
+    box-shadow: 0 -4px 24px rgba(15, 23, 42, 0.18);
+    cursor: pointer;
+    transition: filter 0.15s ease;
+}
+
+.reservation-chat-widget__launcher:hover {
+    filter: brightness(1.05);
+}
+
+.reservation-chat-widget__launcher-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-align: left;
+}
+
+.reservation-chat-widget__launcher-icon {
+    flex-shrink: 0;
+    opacity: 0.85;
+}
+
+.reservation-chat-widget__window {
+    display: flex;
+    flex-direction: column;
+    width: 26rem;
+    max-width: calc(100vw - 3rem);
+    height: 32rem;
+    max-height: calc(100dvh - var(--ryden-navbar-h) - 1rem);
+    border-radius: 0.75rem 0.75rem 0 0;
+    overflow: hidden;
+    box-shadow: 0 -8px 40px rgba(15, 23, 42, 0.22);
+}
+
+.reservation-chat-widget__header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    background: #075e54;
+    color: #fff;
+}
+
+.reservation-chat-widget__header-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+
+.reservation-chat-widget__minimize {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.reservation-chat-widget__minimize:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.reservation-chat-widget__avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    object-fit: cover;
+}
+
+.reservation-chat-widget__avatar.reservation-chat-header__avatar--placeholder {
+    background: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.reservation-chat-card--floating {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    border-radius: 0;
+    box-shadow: none;
+    border: none;
+    overflow: hidden;
+}
+
+.reservation-chat-card--floating .reservation-chat-card__body,
+.reservation-chat-card--floating .reservation-chat-shell,
+.reservation-chat-card--floating .reservation-chat__drop-zone,
+.reservation-chat-card--floating .reservation-chat__history-nav,
+.reservation-chat-card--floating .reservation-chat__messages-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.reservation-chat-card--floating .reservation-chat-page__messages {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+}
+
+.reservation-chat-card--floating .reservation-chat-shell {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.reservation-chat-card--floating .reservation-chat-page__composer {
+    margin-top: 0.75rem;
+}
+
+.reservation-chat-shell {
+    --chat-attachment-width: 20rem;
+    --chat-attachment-max-height: 22.5rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+@media (min-width: 576px) {
+    .reservation-chat-shell {
+        --chat-attachment-width: 22.5rem;
+        --chat-attachment-max-height: 26.25rem;
+    }
+}
+
+.reservation-chat-header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    min-height: 3.5rem;
+    padding: 0.625rem 1rem;
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.reservation-chat-header__link:hover .reservation-chat-header__name {
+    color: #0f172a;
+}
+
+.reservation-chat-header__avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: cover;
+}
+
+.reservation-chat-header__avatar--placeholder {
+    background: #e2e8f0;
+    color: #64748b;
+}
+
+.reservation-chat-header__avatar--placeholder .bi {
+    font-size: 1.25rem;
+}
+
+.reservation-chat-header__name {
+    font-weight: 600;
+    font-size: 1rem;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.reservation-chat-page__messages {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: calc(0.75rem + var(--chat-top-inset)) 1rem 0.75rem;
+    font-size: 1rem;
+    line-height: 1.4;
+    background: #efeae2;
+}
+
+.reservation-chat-page__messages--empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.reservation-chat__empty {
+    max-width: 18rem;
+    margin: 0;
+}
+
+.reservation-chat-day-bar {
+    position: sticky;
+    top: calc(0.5rem + var(--chat-top-inset));
+    z-index: 3;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    overflow: visible;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.reservation-chat-day-bar--scrolling {
+    opacity: 1;
+}
+
+.reservation-chat__day-pill {
+    display: inline-block;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: #475569;
+    background: rgba(255, 255, 255, 0.94);
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.reservation-chat__history-nav {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.reservation-chat__messages-stage {
+    --chat-top-inset: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.reservation-chat__messages-stage:has(#reservationChatLoadOlder:not(.d-none)) {
+    --chat-top-inset: 2.75rem;
+}
+
+.reservation-chat__load-page-host {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    padding: 0 1rem;
+    pointer-events: none;
+}
+
+.reservation-chat__load-page-host--older {
+    top: 0.625rem;
+}
+
+.reservation-chat__load-page-host--newer {
+    bottom: 2rem;
+}
+
+.reservation-chat__load-page-host .reservation-chat__load-page {
+    pointer-events: auto;
+}
+
+.reservation-chat__load-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: auto;
+    max-width: 100%;
+    padding: 0.4rem 0.9rem;
+    color: #475569;
+    background: rgba(255, 255, 255, 0.96);
+    border-color: var(--color-border) !important;
+    border-radius: 2rem;
+}
+
+.reservation-chat__load-page:hover:not(:disabled) {
+    color: #0f172a;
+    background: #fff;
+}
+
+.reservation-chat__load-page:disabled {
+    opacity: 0.55;
+}
+
+.reservation-chat-page__composer {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    flex-grow: 0;
+    flex-wrap: wrap;
+    padding: 0.625rem 1rem;
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+    background: #f0f2f5;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    position: relative;
+    z-index: 2;
+}
+
+.reservation-chat-page__input {
+    resize: none;
+    max-height: 6rem;
+    border-radius: 1.25rem;
+}
+
+.reservation-chat-page__error {
+    flex-shrink: 0;
+    padding: 0 1rem 0.5rem;
+    background: #f0f2f5;
+}
+
+.reservation-chat__day-separator {
+    display: flex;
+    justify-content: center;
+    margin: 0.75rem 0 0.5rem;
+}
+
+
+.reservation-chat__day-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.reservation-chat__message {
+    max-width: 85%;
+}
+
+.reservation-chat__message--mine {
+    margin-left: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.reservation-chat__message--mine .reservation-chat__bubble {
+    align-self: flex-end;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.reservation-chat__bubble {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.375rem 0.625rem 0.25rem;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    line-height: 1.4;
+    word-break: break-word;
+    text-align: left;
+}
+
+.reservation-chat__bubble--has-attachment {
+    align-items: stretch;
+    padding: 0.25rem;
+    box-sizing: border-box;
+}
+
+.reservation-chat__bubble--media-only {
+    padding: 0;
+    overflow: hidden;
+}
+
+.reservation-chat__bubble--media-only.reservation-chat__bubble--visual-only {
+    position: relative;
+    display: block;
+}
+
+.reservation-chat__attachment-media {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--chat-attachment-width, 20rem);
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 0;
+    background: rgba(15, 23, 42, 0.06);
+    border-radius: 0.375rem;
+}
+
+.reservation-chat__bubble--visual-only .reservation-chat__attachment-media {
+    border-radius: 0;
+}
+
+.reservation-chat__bubble-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.375rem;
+    width: var(--chat-attachment-width, 20rem);
+    max-width: 100%;
+    margin-top: 0.125rem;
+    padding: 0 0.125rem 0.0625rem;
+}
+
+.reservation-chat__bubble--has-attachment .reservation-chat__attachment-caption {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+/* Image/video bubbles are edge-to-edge (padding:0); caption + ticks need their own inset. */
+.reservation-chat__bubble--media-only .reservation-chat__attachment-caption {
+    padding: 0.375rem 0.5rem 0.125rem;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.reservation-chat__bubble-footer .reservation-chat__meta {
+    flex-shrink: 0;
+    margin: 0;
+    align-self: auto;
+}
+
+.reservation-chat__bubble-text {
+    display: block;
+    font-size: inherit;
+    line-height: inherit;
+    padding-right: 0.25rem;
+}
+
+.reservation-chat__meta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.2rem;
+    align-self: flex-end;
+    margin-top: 0.125rem;
+    white-space: nowrap;
+}
+
+.reservation-chat__time {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    color: rgba(15, 23, 42, 0.45);
+}
+
+.reservation-chat__receipt {
+    display: inline-block;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    line-height: 1;
+    letter-spacing: -0.08em;
+    /* Bootstrap Icons check2-all is wider than the glyph box; avoid clipping at the bubble edge. */
+    padding-inline-end: 0.15rem;
+    color: #8696a0;
+}
+
+.reservation-chat__receipt--seen {
+    color: #53bdeb;
+}
+
+.reservation-chat__message--mine .reservation-chat__bubble:not(.reservation-chat__bubble--has-attachment) {
+    align-items: flex-end;
+}
+
+.reservation-chat__bubble--theirs {
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
+}
+
+.reservation-chat__bubble--mine {
+    background: #d9fdd3;
+    border: 1px solid rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
+}
+
+@media (min-width: 576px) {
+    .reservation-chat-page__composer {
+        flex-wrap: nowrap;
+    }
+}
+
+.reservation-chat__drop-zone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.reservation-chat__drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgba(239, 234, 226, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.reservation-chat__drop-overlay:not(.d-none) {
+    opacity: 1;
+    visibility: visible;
+}
+
+.reservation-chat__drop-overlay-text {
+    padding: 0.875rem 1.5rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #334155;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.92);
+    border: 2px dashed #25d366;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.reservation-chat__pending {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    background: #f0f2f5;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.reservation-chat__pending-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reservation-chat__upload-progress {
+    flex-shrink: 0;
+    height: 0.25rem;
+    background: rgba(15, 23, 42, 0.08);
+}
+
+.reservation-chat__upload-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #25d366;
+    transition: width 0.15s ease;
+}
+
+.reservation-chat__attachment-image {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: var(--chat-attachment-max-height, 22.5rem);
+    margin: 0;
+    border-radius: 0;
+    object-fit: contain;
+    cursor: pointer;
+}
+
+.reservation-chat__attachment-video {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: var(--chat-attachment-max-height, 22.5rem);
+    margin: 0;
+    border-radius: 0;
+    background: #0f172a;
+    object-fit: contain;
+    vertical-align: top;
+}
+
+.reservation-chat__bubble--visual-only .reservation-chat__meta {
+    position: absolute;
+    right: 0.375rem;
+    bottom: 0.25rem;
+    z-index: 1;
+    margin: 0;
+}
+
+.reservation-chat__bubble--visual-only .reservation-chat__time {
+    color: rgba(255, 255, 255, 0.95);
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.reservation-chat__bubble--visual-only .reservation-chat__receipt {
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.reservation-chat__bubble--visual-only .reservation-chat__receipt--seen {
+    color: #8fd0ff;
+}
+
+/*
+ * When filename/meta caption sits under the media, don't overlay ticks on the caption
+ * (absolute bottom + overflow:hidden was clipping the double-check).
+ */
+.reservation-chat__bubble--media-only.reservation-chat__bubble--visual-only:has(.reservation-chat__attachment-caption) {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.reservation-chat__bubble--media-only.reservation-chat__bubble--visual-only:has(.reservation-chat__attachment-caption) .reservation-chat__meta {
+    position: static;
+    align-self: flex-end;
+    margin: 0;
+    padding: 0 0.5rem 0.3rem;
+}
+
+.reservation-chat__bubble--media-only.reservation-chat__bubble--visual-only:has(.reservation-chat__attachment-caption) .reservation-chat__time {
+    color: rgba(15, 23, 42, 0.45);
+    text-shadow: none;
+}
+
+.reservation-chat__bubble--media-only.reservation-chat__bubble--visual-only:has(.reservation-chat__attachment-caption) .reservation-chat__receipt {
+    text-shadow: none;
+}
+
+.reservation-chat__bubble--media-only.reservation-chat__bubble--visual-only:has(.reservation-chat__attachment-caption) .reservation-chat__receipt--seen {
+    color: #53bdeb;
+}
+
+.reservation-chat__bubble--media-only:not(.reservation-chat__bubble--visual-only) {
+    padding: 0.25rem 0.375rem 0.125rem;
+}
+
+.reservation-chat__bubble--media-only:not(.reservation-chat__bubble--visual-only) .reservation-chat__meta {
+    align-self: flex-end;
+    margin-top: 0.125rem;
+}
+
+.reservation-chat__file-card {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: var(--chat-attachment-width, 20rem);
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.625rem;
+    margin: 0;
+    box-sizing: border-box;
+    text-decoration: none;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 0.5rem;
+}
+
+.reservation-chat__bubble--mine .reservation-chat__file-card {
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.reservation-chat__file-card:hover {
+    background: rgba(255, 255, 255, 0.9);
+    color: inherit;
+}
+
+.reservation-chat__file-card-icon {
+    flex-shrink: 0;
+    font-size: 1.75rem;
+    line-height: 1;
+    color: #64748b;
+}
+
+.reservation-chat__file-card-icon--pdf {
+    color: #dc2626;
+}
+
+.reservation-chat__file-card-icon--document {
+    color: #2563eb;
+}
+
+.reservation-chat__file-card-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.reservation-chat__file-card-name {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reservation-chat__file-card-meta {
+    display: block;
+    font-size: 0.6875rem;
+    color: rgba(15, 23, 42, 0.55);
+}

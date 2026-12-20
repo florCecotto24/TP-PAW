@@ -29,6 +29,11 @@ public final class CarAvailabilityNeighborhoodFormValidator implements Validator
         if (!(target instanceof AvailabilityCreateForm availabilityCreateForm)) {
             return;
         }
+        // A missing neighborhood is @NotNull's call (creation, or a PATCH once its missing fields are filled):
+        // a partial PATCH that leaves it out keeps the current one.
+        if (availabilityCreateForm.getNeighborhoodUri() == null) {
+            return;
+        }
         final Optional<Long> neighborhoodId =
                 RestUriUtils.parseNeighborhoodId(availabilityCreateForm.getNeighborhoodUri());
         if (neighborhoodId.isEmpty()) {

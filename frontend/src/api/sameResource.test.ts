@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+
+import { apiBasePath, sameResource } from './uri';
+
+describe('sameResource', () => {
+  it('testAnAbsoluteAndARelativeUriOfTheSameResourceMatch', () => {
+    // 1.Arrange / 2.Act / 3.Assert
+    expect(sameResource(`http://localhost${apiBasePath()}/users/5`, '/users/5')).toBe(true);
+  });
+
+  it('testDifferentResourcesDoNotMatch', () => {
+    // 1.Arrange / 2.Act / 3.Assert — same trailing id, other collection
+    expect(sameResource('/users/5', '/cars/5')).toBe(false);
+  });
+
+  it('testAMissingUriNeverMatches', () => {
+    // 1.Arrange / 2.Act / 3.Assert
+    expect(sameResource(null, null)).toBe(false);
+    expect(sameResource('/users/5', undefined)).toBe(false);
+  });
+});

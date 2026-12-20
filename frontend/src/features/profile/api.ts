@@ -83,7 +83,7 @@ export async function deleteDocument(user: UserDto, type: DocumentType): Promise
  * El GET del documento exige `Authorization` (self/admin) y devuelve binario
  * (octet-stream / image / pdf). Un `<a href>` plano NO manda el Bearer token
  * (auth stateless por header, no cookies) → daría 401/403. Por eso replicamos
- * el viewer del JSP viejo: se baja el binario autenticado (vía el cliente
+ * el viewer: se baja el binario autenticado (vía el cliente
  * central, con el mismo reintento 401→refresh que cualquier otro request), se
  * crea un blob URL y se abre en una pestaña nueva. Devuelve false si falla
  * (p.ej. no subido, o el navegador bloqueó el popup).

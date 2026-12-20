@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.car;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,12 +30,18 @@ public class CarPictureJpaDao implements CarPictureDao {
     @PersistenceContext
     private EntityManager em;
 
+    private final Clock clock;
+
+    public CarPictureJpaDao(final Clock clock) {
+        this.clock = clock;
+    }
+
     @Override
     @Transactional
     public CarPicture createCarPicture(final long carId, final long imageId, final int displayOrder) {
         final Car carRef = em.getReference(Car.class, carId);
         final Image imageRef = em.getReference(Image.class, imageId);
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final CarPicture picture = CarPicture.forImage(carRef, imageRef, displayOrder, now, now);
         em.persist(picture);
         return picture;
@@ -46,7 +53,7 @@ public class CarPictureJpaDao implements CarPictureDao {
             final long carId, final long storedFileId, final int displayOrder) {
         final Car carRef = em.getReference(Car.class, carId);
         final StoredFile storedFileRef = em.getReference(StoredFile.class, storedFileId);
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final CarPicture picture = CarPicture.forVideo(carRef, storedFileRef, displayOrder, now, now);
         em.persist(picture);
         return picture;

@@ -1,4 +1,4 @@
-/** Maps a 0–5 rating to full + half star counts (same thresholds as legacy counterparty JSP). */
+/** Maps a 0–5 rating to full + half star counts. */
 export function starsFromRating(rating: number): { fullStars: number; halfStar: boolean } {
   const fullStars = Math.floor(rating);
   const frac = rating - fullStars;

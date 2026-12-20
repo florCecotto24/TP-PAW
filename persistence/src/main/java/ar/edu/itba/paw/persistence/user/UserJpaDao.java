@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -33,13 +34,19 @@ public class UserJpaDao implements UserDao {
     @PersistenceContext
     private EntityManager em;
 
+    private final Clock clock;
+
+    public UserJpaDao(final Clock clock) {
+        this.clock = clock;
+    }
+
     @Override
     @Transactional
     public User createUser(final String email, final String forename, final String surname,
                            final String passwordHash, final UserRole role,
                            final boolean emailValidated, final Long assignedByUserId) {
         final String normalizedEmail = EmailNormalizer.normalize(email);
-        final LocalDate memberSince = LocalDate.now(AppTimezone.WALL_ZONE);
+        final LocalDate memberSince = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE));
         final User user = User.builder()
                 .email(normalizedEmail)
                 .forename(forename)

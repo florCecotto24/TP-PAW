@@ -15,7 +15,7 @@ import {
   riderReservationsPageCount,
   useRiderReservationsPage,
 } from '../hooks/useRiderReservationsPage';
-import { currentJspReservationSort } from '../reservationListSort';
+import { currentUrlReservationSort } from '../reservationListSort';
 import {
   OWNER_RESERVATIONS_PAGE_SIZE,
   filtersToOwnerSearchParams,
@@ -78,7 +78,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const activeFilters = hasActiveRiderReservationFilters(searchParams);
   const showFilters = items.length > 0 || activeFilters;
   const baseUrl = riderReservationsBasePath(searchParams);
-  const currentSort = currentJspReservationSort(filters.sort);
+  const currentSort = currentUrlReservationSort(filters.sort);
   const firstItem = total != null && total > 0 ? pageIndex * RIDER_RESERVATIONS_PAGE_SIZE + 1 : 0;
   const lastItem = total != null ? Math.min((pageIndex + 1) * RIDER_RESERVATIONS_PAGE_SIZE, total) : 0;
 
@@ -101,16 +101,16 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const applyFilters = (next: RiderReservationFilters) => {
     const params = filtersToRiderSearchParams(next);
     params.set('riderPage', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
-  const onSortChange = (jspSort: string) => {
+  const onSortChange = (urlSort: string) => {
     const params = filtersToRiderSearchParams({
       ...filters,
-      sort: jspSort,
+      sort: urlSort,
     });
     params.set('riderPage', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const heading = t('myReservations.heading');
@@ -211,7 +211,9 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const carQuery = useCar(scopedToCar ? carIdParam : undefined);
   const selectedCar = scopedToCar ? carQuery.data : null;
 
-  const list = useOwnerReservationsPage(ownerId, filters, pageIndex, carIdParam);
+  // Scoped to a car: filter by its URN once it loaded (the route id is only for the deep link).
+  const list = useOwnerReservationsPage(
+    ownerId, filters, pageIndex, scopedToCar ? selectedCar?.links.self ?? null : undefined);
 
   const items = list.data?.items ?? [];
   const total = list.data?.total;
@@ -219,7 +221,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const activeFilters = hasActiveOwnerReservationFilters(searchParams, scopedToCar);
   const showFilters = items.length > 0 || activeFilters;
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
-  const currentSort = currentJspReservationSort(filters.ownerSort);
+  const currentSort = currentUrlReservationSort(filters.ownerSort);
   const firstItem =
     total != null && total > 0 ? pageIndex * OWNER_RESERVATIONS_PAGE_SIZE + 1 : 0;
   const lastItem =
@@ -248,16 +250,16 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const applyFilters = (next: OwnerReservationFilters) => {
     const params = filtersToOwnerSearchParams(next);
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
-  const onSortChange = (jspSort: string) => {
+  const onSortChange = (urlSort: string) => {
     const params = filtersToOwnerSearchParams({
       ...filters,
-      ownerSort: jspSort,
+      ownerSort: urlSort,
     });
     params.set('page', '0');
-    setSearchParams(params, { replace: true });
+    setSearchParams(params);
   };
 
   const clearHref = scopedToCar && carIdParam ? paths.ownerReservations : baseUrl.split('?')[0];

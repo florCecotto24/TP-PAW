@@ -5,20 +5,21 @@ import flatpickr from 'flatpickr';
 import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Options } from 'flatpickr/dist/types/options';
 import FlatpickrCalendar, { compactPrice, dayStartFromYmd, dayEndFromYmd, ymd } from '../../components/FlatpickrCalendar';
-import { NeighborhoodPicker } from '../../components/ryden';
+import { ConfirmModal, NeighborhoodPicker } from '../../components/ryden';
 import PriceMarketInsightCard from '../../components/ryden/car/PriceMarketInsightCard';
 import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
-import { idFromUri } from '../../api/uri';
 import { useClientConfig } from '../../api/clientConfig';
 import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
 import {
   availabilityIdentity,
   createAvailability,
-  deleteAvailability,
   fetchAvailabilities,
+  fetchAvailability,
   fetchNeighborhoods,
+  fetchOfferedStretchesInRange,
   fetchPriceMarketInsight,
   updateAvailability,
+  withdrawStretch,
 } from './api';
 import { useApiErrorMessage } from './hooks';
 import type {
@@ -31,8 +32,9 @@ import type {
 // Calendario de disponibilidad (reimplementa el viejo managePeriods/ownerCalendar):
 // dibuja un calendario inline read-only del mes (vía Flatpickr) con los días
 // reservables marcados y su precio por día; al clickear un día resalta la tarjeta
-// del período que lo cubre. Debajo lista los períodos OFFERED efectivos del mes y
-// permite crear / editar / retirar. La navegación de mes recarga ese mes.
+// del tramo que lo cubre. Debajo lista los tramos ofrecidos del mes (días seguidos
+// que decide un mismo período). Editar carga el período guardado del que sale el
+// tramo (`links.availability`); retirar quita solo los días del tramo.
 
 function currentMonth(): string {
   const ymd = wallTodayYmd();
@@ -59,7 +61,11 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   const [periods, setPeriods] = useState<AvailabilityDto[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
   const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);
+  // Período guardado que se edita, y el tramo desde el que se abrió la edición.
   const [editing, setEditing] = useState<AvailabilityDto | null>(null);
+  const [editingStretch, setEditingStretch] = useState<AvailabilityDto | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<AvailabilityDto | null>(null);
+  const [overlapping, setOverlapping] = useState<AvailabilityDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<
     'dates' | 'dayPrice' | 'street' | 'number' | 'neighborhood' | 'checkOut',
@@ -75,6 +81,8 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     averagePrice: number;
   } | null>(null);
   const rangePickerRef = useRef<HTMLDivElement>(null);
+  const alertsRef = useRef<HTMLDivElement>(null);
+  const formSectionRef = useRef<HTMLDivElement>(null);
   const rangeFpRef = useRef<Instance | null>(null);
 
   const neighborhoodOptions = useMemo(
@@ -101,12 +109,11 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   useEffect(() => {
     let active = true;
     const priceInsightLink = car.links['price-insight'];
-    const carId = idFromUri(car.links.self);
-    if (!priceInsightLink || !carId) {
+    if (!priceInsightLink) {
       setPriceInsight(null);
       return undefined;
     }
-    fetchPriceMarketInsight(priceInsightLink, carId)
+    fetchPriceMarketInsight(priceInsightLink)
       .then((res) => {
         if (!active) return;
         const data = res.data;
@@ -192,6 +199,11 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car, month, reloadTick]);
+
+  // El aviso de guardado o el error quedan arriba del calendario: se traen a la vista.
+  useEffect(() => {
+    if (notice || error) alertsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [notice, error]);
 
   function availabilityErrorText(code: AvailabilityValidationError | null): string | null {
     if (!code) return null;
@@ -323,29 +335,47 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     setHighlightedKey(best ? availabilityIdentity(best) : null);
   }, [periods]);
 
-  function startEdit(p: AvailabilityDto) {
-    setEditing(p);
-    setFieldErrors({});
-    // Repoblamos el barrio desde su link (antes quedaba undefined y al guardar la
-    // edición se perdía el barrio salvo que se re-eligiera).
-    const nbLink = p.links.neighborhood;
-    setForm({
-      startDate: p.startDate,
-      endDate: p.endDate,
-      dayPrice: p.dayPrice,
-      startPointStreet: p.startPointStreet,
-      startPointNumber: p.startPointNumber ?? '',
-      neighborhoodUri: nbLink ?? '',
-      checkInTime: p.checkInTime,
-      checkOutTime: p.checkOutTime,
-    });
+  // El tramo trae sus propias fechas y la ubicación pública (sin número): el
+  // formulario se llena con el período guardado, que es el recurso que se edita.
+  async function startEdit(stretch: AvailabilityDto) {
+    const link = stretch.links.availability ?? stretch.links.self;
+    if (!link) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const period = (await fetchAvailability(link)).data;
+      if (!period?.links.self) throw new Error('owner.availability.missingSelfLink');
+      setEditing(period);
+      setEditingStretch(stretch);
+      setFieldErrors({});
+      setForm({
+        startDate: period.startDate,
+        endDate: period.endDate,
+        dayPrice: period.dayPrice,
+        startPointStreet: period.startPointStreet,
+        startPointNumber: period.startPointNumber ?? '',
+        neighborhoodUri: period.links.neighborhood ?? '',
+        checkInTime: period.checkInTime,
+        checkOutTime: period.checkOutTime,
+      });
+      formSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      setError(errorMessage(err, 'owner.availability.errors.loadPeriodFailed'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   function resetForm() {
     setEditing(null);
+    setEditingStretch(null);
     setForm(EMPTY_FORM);
     setFieldErrors({});
   }
+
+  const editingCoversMore = editing != null && editingStretch != null
+    && (editing.startDate !== editingStretch.startDate || editing.endDate !== editingStretch.endDate);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -369,9 +399,30 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       }
       return;
     }
+    if (!editing) {
+      // Un período nuevo decide sus días por encima de los que ya están: se avisa antes.
+      setBusy(true);
+      try {
+        const covered = await fetchOfferedStretchesInRange(car, form.startDate, form.endDate);
+        if (covered.length > 0) {
+          setOverlapping(covered);
+          return;
+        }
+      } catch (err) {
+        setError(errorMessage(err, 'owner.availability.errors.saveFailed'));
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    await save();
+  }
+
+  async function save() {
+    setOverlapping(null);
     setBusy(true);
     try {
-      if (editing) await updateAvailability(editing, car, form);
+      if (editing) await updateAvailability(editing, form);
       else await createAvailability(car, form);
       resetForm();
       setNotice(editing ? t('owner.availability.updatedNotice') : t('owner.availability.createdNotice'));
@@ -383,12 +434,15 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     }
   }
 
-  async function onWithdraw(p: AvailabilityDto) {
+  async function onWithdraw(stretch: AvailabilityDto) {
+    setWithdrawTarget(null);
     setError(null);
+    setNotice(null);
     setBusy(true);
     try {
-      await deleteAvailability(car, p);
-      if (editing && availabilityIdentity(editing) === availabilityIdentity(p)) resetForm();
+      await withdrawStretch(car, stretch);
+      if (editingStretch && availabilityIdentity(editingStretch) === availabilityIdentity(stretch)) resetForm();
+      setNotice(t('owner.availability.withdrawnNotice'));
       setReloadTick((n) => n + 1);
     } catch (err) {
       setError(errorMessage(err, 'owner.availability.errors.withdrawFailed'));
@@ -430,8 +484,10 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
           </div>
         </div>
 
-        {error && <div className="alert alert-danger py-2 small" role="alert">{error}</div>}
-        {notice && <div className="alert alert-success py-2 small" role="status">{notice}</div>}
+        <div ref={alertsRef}>
+          {error && <div className="alert alert-danger py-2 small" role="alert">{error}</div>}
+          {notice && <div className="alert alert-success py-2 small" role="status">{notice}</div>}
+        </div>
 
         <div className="owner-cal-container owner-cal-readonly mb-3">
           <FlatpickrCalendar options={ownerCalendarOptions} onChange={onCalendarDayClick} />
@@ -470,7 +526,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                   <button
                     type="button"
                     className="btn btn-sm btn-outline-danger"
-                    onClick={() => onWithdraw(p)}
+                    onClick={() => setWithdrawTarget(p)}
                     disabled={busy}
                     aria-label={t('owner.availability.withdraw')}
                   >
@@ -483,10 +539,17 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
           </div>
         )}
 
-        <div className="border-top pt-4">
+        <div className="border-top pt-4" ref={formSectionRef}>
           <h3 className="h6 fw-semibold mb-3">
             {editing ? t('owner.availability.editTitle') : t('owner.availability.createTitle')}
           </h3>
+          {editing && editingCoversMore && (
+            <div className="alert alert-info py-2 small" role="note">
+              {t('owner.availability.editWholePeriod', {
+                range: formatDateRange(editing.startDate, editing.endDate, i18n.language),
+              })}
+            </div>
+          )}
           <form onSubmit={onSubmit} noValidate>
             <div className="mb-3">
               <label className="form-label required-label" htmlFor="availFormRangePicker">
@@ -668,6 +731,48 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
           </form>
         </div>
       </div>
+
+      <ConfirmModal
+        id="availabilityWithdrawModal"
+        title={t('owner.availability.withdrawTitle')}
+        message={withdrawTarget
+          ? t('owner.availability.withdrawConfirm', {
+            range: formatDateRange(withdrawTarget.startDate, withdrawTarget.endDate, i18n.language),
+          })
+          : ''}
+        action="#"
+        cancelLabel={t('owner.availability.cancelEdit')}
+        confirmLabel={t('owner.availability.withdraw')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        open={withdrawTarget != null}
+        onOpenChange={(open) => { if (!open) setWithdrawTarget(null); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (withdrawTarget) void onWithdraw(withdrawTarget);
+        }}
+      />
+
+      <ConfirmModal
+        id="availabilityOverlapModal"
+        title={t('owner.availability.overlapTitle')}
+        message={overlapping
+          ? t('owner.availability.overlapConfirm', {
+            ranges: overlapping
+              .map((s) => formatDateRange(s.startDate, s.endDate, i18n.language))
+              .join(', '),
+          })
+          : ''}
+        action="#"
+        cancelLabel={t('owner.availability.cancelEdit')}
+        confirmLabel={t('owner.availability.create')}
+        open={overlapping != null}
+        onOpenChange={(open) => { if (!open) setOverlapping(null); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      />
     </article>
   );
 }

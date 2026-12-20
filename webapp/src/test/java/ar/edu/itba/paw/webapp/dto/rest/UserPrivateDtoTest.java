@@ -32,10 +32,10 @@ class UserPrivateDtoTest {
         // 3.Assert
         assertEquals(
                 "http://localhost/webapp/api/users/42/documents/identity",
-                dto.getLinks().get("identityDocument"));
+                dto.getLinks().getIdentityDocument());
         assertEquals(
                 "http://localhost/webapp/api/users/42/documents/license",
-                dto.getLinks().get("licenseDocument"));
+                dto.getLinks().getLicenseDocument());
     }
 
     @Test
@@ -52,6 +52,6 @@ class UserPrivateDtoTest {
 
         // 3.Assert
         assertTrue(dto.isDeleted());
-        assertEquals(Set.of("self", "cars", "reviews"), dto.getLinks().keySet());
+        assertEquals(Set.of("self", "cars", "reviews"), LinkRelations.of(dto.getLinks()));
     }
 }

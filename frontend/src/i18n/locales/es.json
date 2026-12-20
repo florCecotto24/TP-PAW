@@ -140,6 +140,8 @@
       "favCar.cannotFavOwn": "No podés agregar tu propio auto a favoritos.",
       "favCar.notFound": "Este auto ya no está disponible.",
       "carAvailability.editConflict": "Hay reservas activas que se solapan con esos días.",
+      "carAvailability.editHidden": "Esas fechas ya las cubre un período más nuevo. Editá ese período o elegí otras fechas.",
+      "carAvailability.notOffered": "Solo se pueden editar o retirar períodos ofrecidos.",
       "carAvailability.withdrawConflict": "No se puede retirar: hay reservas activas.",
       "carAvailability.notFound": "No se encontró el período de disponibilidad.",
       "carAvailability.includesPastDates": "Cada período de disponibilidad debe terminar hoy o en una fecha futura.",

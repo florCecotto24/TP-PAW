@@ -43,8 +43,7 @@ class ReservationListSupportTest {
 
     @BeforeEach
     void setUp() {
-        support = new ReservationListSupport(
-                reservationService, adminService, new ReservationResourceAccess(reservationService));
+        support = new ReservationListSupport(reservationService, adminService);
     }
 
     @Test
@@ -72,7 +71,7 @@ class ReservationListSupportTest {
         Assertions.assertEquals("Fiat", summary.getBrandName());
         Assertions.assertEquals(
                 "http://localhost/paw-2026a-08/api/reservations/" + RESERVATION_ID,
-                summary.getLinks().get("self"));
+                summary.getLinks().getSelf());
     }
 
     @Test

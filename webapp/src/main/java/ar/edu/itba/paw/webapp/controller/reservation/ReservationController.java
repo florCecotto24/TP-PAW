@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationParams;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
@@ -68,20 +69,19 @@ public class ReservationController {
         this.reservationItemSupport = reservationItemSupport;
     }
 
-    // A14 (audit): documented decision — a single collection whose visibility is a query-param
-    // filter, not a different operation per role (see openapi.yaml for the full per-branch
-    // breakdown): riderId (self-or-admin) / ownerId (self-or-admin) / neither (admin-only, every
-    // reservation). Not a @PreAuthorize candidate: which check applies depends on *which* query
-    // params the caller sent — a single method-level precondition can't express that three-way
-    // routing, so it stays imperative, delegated to ReservationResourceAccess via list support.
+    // A14 (audit): a single collection whose visibility is a query-param filter, not a different
+    // operation per role (see openapi.yaml): rider (self or admin) / owner (self or admin) / neither
+    // (every reservation, admin only). @PreAuthorize checks it on the query params.
     @GET
     @Produces(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
+    @PreAuthorize("@reservationResourceAccess.canListReservations("
+            + "#rider, #owner, @currentUserResolver.currentPrincipalOrNull())")
     public Response listReservations(
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
-            @QueryParam("riderId") final Long riderId,
-            @QueryParam("ownerId") final Long ownerId,
-            @QueryParam("carId") final Long carId,
+            @P("rider") @QueryParam("rider") final String rider,
+            @P("owner") @QueryParam("owner") final String owner,
+            @QueryParam("car") final String car,
             @QueryParam("status") @ValidReservationStatusList final List<String> status,
             @QueryParam("riderStatus") @ValidReservationStatusList final List<String> riderStatus,
             @QueryParam("q") final String q,
@@ -95,9 +95,9 @@ public class ReservationController {
         final PaginationParams paging = paginationSupport.forDefaultCollection(page, pageSizeParam);
         return reservationListSupport.listForViewer(
                 paging,
-                riderId,
-                ownerId,
-                carId,
+                RestUriPaths.optionalId(rider, "users"),
+                RestUriPaths.optionalId(owner, "users"),
+                RestUriPaths.optionalId(car, "cars"),
                 status,
                 riderStatus,
                 category,
@@ -108,7 +108,6 @@ public class ReservationController {
                 rating,
                 q,
                 sort,
-                currentUserResolver.currentPrincipalOrNull(),
                 uriInfo);
     }
 

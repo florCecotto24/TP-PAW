@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.ReviewRepresentationSupport;
@@ -56,15 +57,15 @@ public final class ReviewsController {
     @GET
     @Produces(VndMediaType.REVIEW_V1_JSON)
     public Response listReviews(
-            @QueryParam("carId") final Long carId,
-            @QueryParam("recipientUserId") final Long recipientUserId,
-            @QueryParam("reservationId") final Long reservationId,
+            @QueryParam("car") final String car,
+            @QueryParam("recipient") final String recipient,
+            @QueryParam("reservation") final String reservation,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return reviewRepresentationSupport.listReviews(
-                carId,
-                recipientUserId,
-                reservationId,
+                RestUriPaths.optionalId(car, "cars"),
+                RestUriPaths.optionalId(recipient, "users"),
+                RestUriPaths.optionalId(reservation, "reservations"),
                 page,
                 pageSizeParam,
                 uriInfo,

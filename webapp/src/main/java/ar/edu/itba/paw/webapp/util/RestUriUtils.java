@@ -27,19 +27,18 @@ public final class RestUriUtils {
     public static URI userCarsUri(final UriInfo uriInfo, final long userId) {
         return uriInfo.getBaseUriBuilder()
                 .path("cars")
-                .queryParam("ownerId", userId)
+                .queryParam("owner", userUri(uriInfo, userId).toString())
                 .build();
     }
 
     /**
-     * Reservations made by {@code userId} as a rider — {@code GET /reservations} keys collection
-     * filters off {@code riderId}/{@code ownerId} (a plain {@code userId} is not a recognized
-     * param and would 403 non-admin viewers, since it falls through to the admin-only branch).
+     * Reservations made by {@code userId} as a rider: {@code GET /reservations} keys collection filters off
+     * the {@code rider}/{@code owner} user URNs (without either, the list is the admin-only branch).
      */
     public static URI userReservationsUri(final UriInfo uriInfo, final long userId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reservations")
-                .queryParam("riderId", userId)
+                .queryParam("rider", userUri(uriInfo, userId).toString())
                 .build();
     }
 
@@ -47,7 +46,7 @@ public final class RestUriUtils {
     public static URI userOwnedReservationsUri(final UriInfo uriInfo, final long userId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reservations")
-                .queryParam("ownerId", userId)
+                .queryParam("owner", userUri(uriInfo, userId).toString())
                 .build();
     }
 
@@ -88,7 +87,7 @@ public final class RestUriUtils {
     public static URI userReviewsUri(final UriInfo uriInfo, final long userId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reviews")
-                .queryParam("recipientUserId", userId)
+                .queryParam("recipient", userUri(uriInfo, userId).toString())
                 .build();
     }
 
@@ -132,6 +131,15 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder()
                 .path("models").path(String.valueOf(modelId))
                 .path("price-insight")
+                .build();
+    }
+
+    /** Market prices of the car's model, compared against the other cars ({@code excludeCar} is this car). */
+    public static URI carPriceInsightUri(final UriInfo uriInfo, final long modelId, final long carId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("models").path(String.valueOf(modelId))
+                .path("price-insight")
+                .queryParam("excludeCar", carUri(uriInfo, carId).toString())
                 .build();
     }
 
@@ -229,18 +237,15 @@ public final class RestUriUtils {
     public static URI carReviewsUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reviews")
-                .queryParam("carId", carId)
+                .queryParam("car", carUri(uriInfo, carId).toString())
                 .build();
     }
 
-    /**
-     * Canonical collection URI for reviews of a reservation ({@code /reviews?reservationId=…}).
-     * Same URI for {@code GET} (list) and {@code POST} (create).
-     */
+    /** Reviews of a reservation: the reviews collection filtered by the reservation URN. */
     public static URI reservationReviewsUri(final UriInfo uriInfo, final long reservationId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reviews")
-                .queryParam("reservationId", reservationId)
+                .queryParam("reservation", reservationUri(uriInfo, reservationId).toString())
                 .build();
     }
 

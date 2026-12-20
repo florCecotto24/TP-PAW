@@ -22,7 +22,7 @@ import java.time.ZoneId;
  *       {@code flyway:migrate} in every environment that already ran it. Any future zone change
  *       must ship as a new migration, not as an edit of V26.</li>
  *   <li><b>{@code reservation-chat.js}</b> — a client-side {@code WALL_TIMEZONE} constant.
- *       Exposing this value from the server (e.g. a {@code data-attribute} rendered by JSP) would
+ *       Exposing this value from the server (e.g. in {@code /config}) would
  *       add a silent failure mode (chat falls back to the browser zone) for a string that does
  *       not change in practice.</li>
  * </ul>

@@ -37,20 +37,21 @@ public final class ApiIndexDto {
         dto.resources.put("users", ResourceDescriptor.of(href(uriInfo, "users"), itemTemplate(uriInfo, "users"),
                 List.of("page", "pageSize", "blocked", "role", "q", "email")));
         dto.resources.put("cars", ResourceDescriptor.of(href(uriInfo, "cars"), itemTemplate(uriInfo, "cars"),
-                List.of("page", "pageSize", "q", "ownerId", "category", "transmission", "powertrain",
-                        "priceMin", "priceMax", "priceMarket", "rating", "neighborhoodId", "from", "until",
-                        "flexible", "flexMonth", "flexDays", "status", "sort")));
+                List.of("page", "pageSize", "q", "owner", "similarTo", "favoriteOf", "category", "transmission",
+                        "powertrain", "priceMin", "priceMax", "priceMarket", "rating", "neighborhood", "from",
+                        "until", "flexible", "flexMonth", "flexDays", "status", "sort")));
         dto.resources.put("reservations", ResourceDescriptor.of(
                 href(uriInfo, "reservations"), itemTemplate(uriInfo, "reservations"),
-                List.of("page", "pageSize", "riderId", "ownerId", "carId", "status", "riderStatus", "q",
+                List.of("page", "pageSize", "rider", "owner", "car", "status", "riderStatus", "q",
                         "category", "transmission", "powertrain", "priceMin", "priceMax", "rating", "sort")));
         dto.resources.put("reviews", ResourceDescriptor.of(href(uriInfo, "reviews"),
-                List.of("carId", "recipientUserId", "reservationId", "page", "pageSize")));
+                List.of("car", "recipient", "reservation", "page", "pageSize")));
         dto.resources.put("brands", ResourceDescriptor.of(href(uriInfo, "brands"),
                 List.of("validated", "page", "pageSize")));
         dto.resources.put("models", ResourceDescriptor.of(href(uriInfo, "models"),
                 List.of("validated", "page", "pageSize")));
-        dto.resources.put("neighborhoods", ResourceDescriptor.of(href(uriInfo, "neighborhoods"), List.of()));
+        dto.resources.put("neighborhoods", ResourceDescriptor.of(href(uriInfo, "neighborhoods"),
+                itemTemplate(uriInfo, "neighborhoods"), List.of()));
         dto.resources.put("image", ResourceDescriptor.of(
                 null, itemTemplate(uriInfo, "image"), List.of()));
 

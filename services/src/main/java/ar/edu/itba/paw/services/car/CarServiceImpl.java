@@ -50,6 +50,7 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.persistence.car.CarSearchDao;
 
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.file.StoredFileService;
@@ -67,6 +68,7 @@ public class CarServiceImpl implements CarService {
             Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(Car.Status.DEACTIVATED)));
 
     private final CarDao carDao;
+    private final CarSearchDao carSearchDao;
     private final UserService userService;
     private final UserReadinessService userReadinessService;
     private final UserLocaleService userLocaleService;
@@ -84,6 +86,7 @@ public class CarServiceImpl implements CarService {
     @Autowired
     public CarServiceImpl(
             final CarDao carDao,
+            final CarSearchDao carSearchDao,
             final UserService userService,
             final UserReadinessService userReadinessService,
             final UserLocaleService userLocaleService,
@@ -98,6 +101,7 @@ public class CarServiceImpl implements CarService {
             final CarExhaustionRowProcessor carExhaustionRowProcessor,
             @Lazy final ReservationService reservationService) {
         this.carDao = carDao;
+        this.carSearchDao = carSearchDao;
         this.userService = userService;
         this.userReadinessService = userReadinessService;
         this.userLocaleService = userLocaleService;
@@ -369,7 +373,7 @@ public class CarServiceImpl implements CarService {
         }
         final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
         return BookableBrowseSupport.retainBookableCards(
-                carDao.findSimilarCarCards(carId, limit, minBookableWallDate, null),
+                carSearchDao.findSimilarCarCards(carId, limit, minBookableWallDate, null),
                 carAvailabilityService);
     }
 
@@ -381,14 +385,14 @@ public class CarServiceImpl implements CarService {
         // Bookable eligibility is the DAO SQL predicate (offered end_date >= browseWallDate):
         // one COUNT + one ID page, memory O(pageSize) — no JVM catalogue materialisation.
         final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
-        return carDao.getCheapestCarCards(page, pageSize, minBookableWallDate, null);
+        return carSearchDao.getCheapestCarCards(page, pageSize, minBookableWallDate, null);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<CarCard> getMostRecentCarCards(final int page, final int pageSize) {
         final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
-        return carDao.getMostRecentCarCards(page, pageSize, minBookableWallDate, null);
+        return carSearchDao.getMostRecentCarCards(page, pageSize, minBookableWallDate, null);
     }
 
     @Override
@@ -396,7 +400,21 @@ public class CarServiceImpl implements CarService {
     public Page<CarCard> searchCarCards(final CarSearchCriteria criteria) {
         // When browseWallDate is set (no explicit rider range), CarJpaDao applies the same
         // EXISTS/JOIN bookable predicate on COUNT and the ID page — totals match the page.
-        return carDao.searchCarCards(criteria);
+        return carSearchDao.searchCarCards(criteria);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CarCard> browseCarCards(final CarSearchRequest request) {
+        if (request.hasNoFilters()) {
+            if ("price,asc".equals(request.getSort())) {
+                return getCheapestCarCards(request.getPage(), request.getUiPageSize());
+            }
+            if ("date,desc".equals(request.getSort())) {
+                return getMostRecentCarCards(request.getPage(), request.getUiPageSize());
+            }
+        }
+        return searchCarCards(buildSearchCriteria(request));
     }
 
     /**
@@ -782,13 +800,13 @@ public class CarServiceImpl implements CarService {
     @Transactional(readOnly = true)
     public Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
             final String brand, final String model, final Long excludeCarId) {
-        return carDao.findActiveDayPriceMarketInsightByBrandAndModel(brand, model, excludeCarId);
+        return carSearchDao.findActiveDayPriceMarketInsightByBrandAndModel(brand, model, excludeCarId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
             final List<String> brands, final List<String> models) {
-        return carDao.findActiveDayPricesForBrandModelPairs(brands, models);
+        return carSearchDao.findActiveDayPricesForBrandModelPairs(brands, models);
     }
 }

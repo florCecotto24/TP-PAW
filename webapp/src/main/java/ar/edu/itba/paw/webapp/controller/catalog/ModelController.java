@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.ModelCatalogSupport;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
@@ -87,9 +88,9 @@ public class ModelController {
     @PreAuthorize("@catalogResourceAccess.canViewModelById(#modelId)")
     public Response priceInsight(
             @PathParam("modelId") final long modelId,
-            @QueryParam("excludeCarId") final Long excludeCarId) {
-        return modelCatalogSupport.priceInsightResponse(
-                modelId, excludeCarId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+            @QueryParam("excludeCar") final String excludeCar) {
+        return modelCatalogSupport.priceInsightResponse(modelId, RestUriPaths.optionalId(excludeCar, "cars"),
+                currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
     @PATCH

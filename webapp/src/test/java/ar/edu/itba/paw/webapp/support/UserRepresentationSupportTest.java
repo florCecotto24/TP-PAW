@@ -26,6 +26,7 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.dto.rest.LinkRelations;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 
@@ -82,7 +83,7 @@ class UserRepresentationSupportTest {
 
         // 3.Assert
         Assertions.assertEquals(
-                Set.of("self", "cars", "reviews"), ((UserDto) response.getEntity()).getLinks().keySet());
+                Set.of("self", "cars", "reviews"), LinkRelations.of(((UserDto) response.getEntity()).getLinks()));
     }
 
     @Test
@@ -96,7 +97,7 @@ class UserRepresentationSupportTest {
         // 3.Assert
         Assertions.assertEquals(
                 "http://localhost/paw-2026a-08/api/reservations/23",
-                dto.getLinks().get("blocked-overdue-reservation"));
+                dto.getLinks().getBlockedOverdueReservation());
         Assertions.assertEquals(3, dto.getOverdueRefundProofCount());
     }
 
@@ -109,7 +110,7 @@ class UserRepresentationSupportTest {
         final UserPrivateDto dto = support.toPrivateDto(owner, uriInfo);
 
         // 3.Assert
-        Assertions.assertFalse(dto.getLinks().containsKey("blocked-overdue-reservation"));
+        Assertions.assertNull(dto.getLinks().getBlockedOverdueReservation());
         Assertions.assertEquals(0, dto.getOverdueRefundProofCount());
     }
 

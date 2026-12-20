@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.SortedSet;
+import java.util.TreeSet;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
@@ -28,27 +29,22 @@ public final class CarAvailabilityCalendarMath {
 
     private CarAvailabilityCalendarMath() { }
 
-    /**
-     * Subtracts {@code [newStart, newEnd]} from {@code [oldStart, oldEnd]} and returns the
-     * (up to two) remaining ranges, ordered by start date. Returns a single-element list with
-     * the original range when the two ranges don't overlap at all.
-     */
-    public static List<DateRange> subtractDayRange(
-            final LocalDate oldStart, final LocalDate oldEnd,
-            final LocalDate newStart, final LocalDate newEnd) {
-        final LocalDate overlapStart = oldStart.isAfter(newStart) ? oldStart : newStart;
-        final LocalDate overlapEnd = oldEnd.isBefore(newEnd) ? oldEnd : newEnd;
-        if (overlapStart.isAfter(overlapEnd)) {
-            return List.of(new DateRange(oldStart, oldEnd));
+    /** Every day of {@code [start, end]}, in a mutable set the caller may narrow down. */
+    public static SortedSet<LocalDate> daysBetween(final LocalDate start, final LocalDate end) {
+        final SortedSet<LocalDate> days = new TreeSet<>();
+        for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+            days.add(day);
         }
-        final List<DateRange> out = new ArrayList<>(2);
-        if (oldStart.isBefore(overlapStart)) {
-            out.add(new DateRange(oldStart, overlapStart.minusDays(1)));
+        return days;
+    }
+
+    /** The runs of consecutive days in {@code days}, as inclusive ranges ordered by start. */
+    public static List<DateRange> contiguousRanges(final SortedSet<LocalDate> days) {
+        final List<DateRange> ranges = new ArrayList<>();
+        for (final AvailabilityPeriod period : mergeAdjacentWallDaysToPeriods(days)) {
+            ranges.add(new DateRange(period.getStartInclusive(), period.getEndInclusive()));
         }
-        if (oldEnd.isAfter(overlapEnd)) {
-            out.add(new DateRange(overlapEnd.plusDays(1), oldEnd));
-        }
-        return out;
+        return ranges;
     }
 
     /**

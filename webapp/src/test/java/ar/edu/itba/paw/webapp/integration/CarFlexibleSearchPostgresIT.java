@@ -21,7 +21,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
-import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.persistence.car.CarSearchDao;
 
 /**
  * Only test in the repo that exercises {@code CarJpaDao}'s flexible-search branch
@@ -52,7 +52,7 @@ import ar.edu.itba.paw.persistence.car.CarDao;
 class CarFlexibleSearchPostgresIT {
 
     @Autowired
-    private CarDao dao;
+    private CarSearchDao dao;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

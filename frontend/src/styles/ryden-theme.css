@@ -33,7 +33,7 @@
     --shadow-button:          0 6px 20px rgba(110, 141, 184, 0.28);
     --shadow-card:            0 2px 12px rgba(0, 0, 0, 0.055);
 
-    /* Layout — altura de la navbar fija (SPA). Igual que JSP (--navbar-height: 65px). */
+    /* Layout — altura de la navbar fija (SPA). */
     --ryden-navbar-h: 65px;
 
     /* Radii */

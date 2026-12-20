@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
@@ -34,6 +35,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
 import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CarItemSupport;
 import ar.edu.itba.paw.webapp.support.CarListSupport;
 import ar.edu.itba.paw.webapp.support.CarPatchSupport;
@@ -87,18 +89,20 @@ public class CarController {
     // status, anyone else sees active-only and can't pass status) / similarTo=<car URN> (active
     // cars similar to that one) / favoriteOf=<user URN> (that user's favorites, self or admin only)
     // / neither (public browse, active-only). Accept only picks the representation among the ones each branch offers
-    // (car.summary everywhere, car.private only in the admin catalog). Not a @PreAuthorize
-    // candidate: each branch's rule depends on which query params the caller sent.
+    // (car.summary everywhere, car.private only in the admin catalog). Who may use each filter is
+    // checked on the query params by @PreAuthorize (CarResourceAccess#canListCars).
     @GET
     @Produces({VndMediaType.CAR_SUMMARY_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON})
+    @PreAuthorize("@carResourceAccess.canListCars("
+            + "#owner, #similarTo, #favoriteOf, #status, @currentUserResolver.currentPrincipalOrNull())")
     public Response listCars(
             @Context final Request request,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
             @QueryParam("q") final String query,
-            @QueryParam("ownerId") final Long ownerId,
-            @QueryParam("similarTo") final String similarTo,
-            @QueryParam("favoriteOf") final String favoriteOf,
+            @P("owner") @QueryParam("owner") final String owner,
+            @P("similarTo") @QueryParam("similarTo") final String similarTo,
+            @P("favoriteOf") @QueryParam("favoriteOf") final String favoriteOf,
             @QueryParam("category") @ValidCarTypeList final List<String> category,
             @QueryParam("transmission") @ValidCarTransmissionList final List<String> transmission,
             @QueryParam("powertrain") @ValidCarPowertrainList final List<String> powertrain,
@@ -106,19 +110,19 @@ public class CarController {
             @QueryParam("priceMax") final BigDecimal priceMax,
             @QueryParam("priceMarket") final List<String> priceMarket,
             @QueryParam("rating") final List<String> rating,
-            @QueryParam("neighborhoodId") final List<Long> neighborhoodId,
+            @QueryParam("neighborhood") final List<String> neighborhood,
             @QueryParam("from") final String from,
             @QueryParam("until") final String until,
             @QueryParam("flexible") @DefaultValue("false") final boolean flexible,
             @QueryParam("flexMonth") @ValidYearMonth final String flexMonth,
             @QueryParam("flexDays") final Integer flexDays,
-            @QueryParam("status") @ValidCarStatusList final List<String> status,
+            @P("status") @QueryParam("status") @ValidCarStatusList final List<String> status,
             @QueryParam("sort") final String sort) {
         return carListSupport.listCars(
                 page,
                 pageSizeParam,
                 query,
-                ownerId,
+                RestUriPaths.optionalId(owner, "users"),
                 similarTo,
                 favoriteOf,
                 category,
@@ -128,7 +132,7 @@ public class CarController {
                 priceMax,
                 priceMarket,
                 rating,
-                neighborhoodId,
+                neighborhood.stream().map(uri -> RestUriPaths.optionalId(uri, "neighborhoods")).filter(Objects::nonNull).toList(),
                 from,
                 until,
                 flexible,

@@ -1,6 +1,7 @@
 // Capa de acceso a la API para el área RESERVATIONS.
 // Thin wrapper sobre sessionClient: una llamada por operación, sin lógica de UI.
 import { getCollectionPath } from '../../api/apiDiscovery';
+import { sameResource } from '../../api/uri';
 import { type ApiResponse } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import { sessionClient } from '../../session/sessionStore';
@@ -27,9 +28,8 @@ import type { MultipartPart } from '../../api/multipart';
 export { idFromUri };
 
 export interface ReservationListQuery {
-  riderId?: string | number;
-  ownerId?: string | number;
-  carId?: string | number;
+  /** URN of the car (`links.self`); the rider or owner is already in the user's reservations link. */
+  car?: string;
   status?: string | string[];
   riderStatus?: string | string[];
   q?: string;
@@ -55,16 +55,16 @@ export async function listReservations(
   q: ReservationListQuery,
   reservationsLink: string,
 ): Promise<ApiResponse<ReservationSummaryDto[]>> {
-  // Always start from a user (or owned) reservations link — never invent the
-  // global `/reservations` collection path from bare riderId/ownerId.
+  // Always start from a user (or owned) reservations link: never build the
+  // global `/reservations` collection path with a rider or owner filter.
   if (!reservationsLink.trim()) {
     throw new Error('reservations.list.missingLink');
   }
   const res = await sessionClient.follow<ReservationSummaryDto[]>(reservationsLink, {
     accept: MediaTypes.reservationSummary,
     query: {
-      // riderId/ownerId are already encoded in the user link; only filters remain.
-      carId: q.carId,
+      // The rider or owner is already in the user's link; only the other filters remain.
+      car: q.car,
       status: toQueryArray(q.status),
       riderStatus: toQueryArray(q.riderStatus),
       q: q.q,
@@ -86,7 +86,7 @@ export function getReservation(uri: string): Promise<ApiResponse<ReservationDto>
   return sessionClient.follow<ReservationDto>(uri, { accept: MediaTypes.reservation });
 }
 
-// ---- Datos para el formulario de reserva (réplica de reservationForm.jsp) ----
+// ---- Datos para el formulario de reserva ----
 
 /** Vista mínima del rider para chequear documentos (licencia/identidad) y datos de cuenta. */
 export interface RiderUserView {
@@ -269,11 +269,12 @@ export async function listReviews(reviewsUri: string): Promise<ApiResponse<Revie
 
 export function listMessages(
   messagesUri: string,
-  opts: { afterId?: string | number; page?: number; pageSize?: number } = {},
+  opts: { after?: string; page?: number; pageSize?: number } = {},
 ): Promise<ApiResponse<MessageDto[]>> {
+  // `after` is the URN (`links.self`) of the newest message the client already has.
   return sessionClient.get<MessageDto[]>(messagesUri, {
     accept: MediaTypes.message,
-    query: { afterId: opts.afterId, page: opts.page, pageSize: opts.pageSize },
+    query: { after: opts.after, page: opts.page, pageSize: opts.pageSize },
   });
 }
 
@@ -309,10 +310,10 @@ export async function markMessageSeen(messageSelf: string): Promise<void> {
 }
 
 /** The newest message in `messages` that the viewer received and has not seen yet, if any. */
-export function lastUnseenReceived(messages: MessageDto[], myId: string | null | undefined): MessageDto | null {
+export function lastUnseenReceived(messages: MessageDto[], myUri: string | null | undefined): MessageDto | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const msg = messages[i];
-    if (idFromUri(msg.links.sender) !== myId && !msg.seen) {
+    if (!sameResource(msg.links.sender, myUri) && !msg.seen) {
       return msg;
     }
   }
