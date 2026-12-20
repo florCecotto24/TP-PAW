@@ -137,6 +137,13 @@ public interface CarService {
     Page<CarCard> searchCarCards(CarSearchCriteria criteria);
 
     /**
+     * Public browse ({@code GET /cars} with no owner, favorites or similar-car filter). Without any filter and
+     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the precomputed
+     * cheapest / most recent queries; otherwise the full search.
+     */
+    Page<CarCard> browseCarCards(CarSearchRequest request);
+
+    /**
      * Builds {@link CarSearchCriteria} from raw home/search form parameters
      * (text, filters, wall dates or flexible month/days, pagination, sort) bundled into a
      * {@link CarSearchRequest} so the contract does not grow positional arguments.

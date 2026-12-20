@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
@@ -97,7 +98,7 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .browseWallDate(browseWallDate)
                 .excludeOwnerUserId(null)
                 .neighborhoodIds(mergedNeighborhoodIds)
-                .priceMarketPositions(request.getPriceMarketPositions());
+                .priceMarketPositions(PriceMarketPosition.asFilter(request.getPriceMarketPositions()));
         if (flexible && flexMonth != null && !flexMonth.isBlank()) {
             java.time.YearMonth parsedMonth = null;
             try {

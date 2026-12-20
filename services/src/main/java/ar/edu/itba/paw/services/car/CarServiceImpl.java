@@ -399,6 +399,20 @@ public class CarServiceImpl implements CarService {
         return carDao.searchCarCards(criteria);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CarCard> browseCarCards(final CarSearchRequest request) {
+        if (request.hasNoFilters()) {
+            if ("price,asc".equals(request.getSort())) {
+                return getCheapestCarCards(request.getPage(), request.getUiPageSize());
+            }
+            if ("date,desc".equals(request.getSort())) {
+                return getMostRecentCarCards(request.getPage(), request.getUiPageSize());
+            }
+        }
+        return searchCarCards(buildSearchCriteria(request));
+    }
+
     /**
      * Deliberately NOT {@code @Transactional}: delegates to criteria builder (no persistence here).
      */

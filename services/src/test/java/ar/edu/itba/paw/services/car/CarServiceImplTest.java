@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +31,10 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
@@ -706,5 +711,60 @@ public class CarServiceImplTest {
                 .status(Car.Status.ACTIVE)
                 .description("Original")
                 .build();
+    }
+
+    // ---- Public browse: which query answers it is the service's decision ----
+
+    private static final LocalDate BROWSE_DATE = LocalDate.of(2030, 1, 1);
+
+    @Test
+    public void testAnUnfilteredBrowseByLowestPriceUsesTheCheapestQuery() {
+        // 1. Arrange
+        final Page<CarCard> cheapest = new Page<>(List.of(), 0, 12, 0);
+        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
+        Mockito.when(carDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
+
+        // 2. Act
+        final Page<CarCard> result = carService.browseCarCards(
+                CarSearchRequest.builder().sort("price,asc").page(0).uiPageSize(12).build());
+
+        // 3. Assert
+        Assertions.assertSame(cheapest, result);
+    }
+
+    @Test
+    public void testAFilteredBrowseUsesTheFullSearch() {
+        // 1. Arrange — choosing two of the three market bands is a filter
+        final CarSearchRequest request = CarSearchRequest.builder()
+                .sort("price,asc").page(0).uiPageSize(12)
+                .priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET, PriceMarketPosition.AT_MARKET))
+                .build();
+        final CarSearchCriteria criteria = CarSearchCriteria.builder().build();
+        final Page<CarCard> searched = new Page<>(List.of(), 0, 12, 0);
+        Mockito.when(carSearchService.buildSearchCriteria(request)).thenReturn(criteria);
+        Mockito.when(carDao.searchCarCards(criteria)).thenReturn(searched);
+
+        // 2. Act
+        final Page<CarCard> result = carService.browseCarCards(request);
+
+        // 3. Assert
+        Assertions.assertSame(searched, result);
+    }
+
+    @Test
+    public void testEveryMarketBandIsNoFilterSoTheShortcutStillApplies() {
+        // 1. Arrange
+        final Page<CarCard> recent = new Page<>(List.of(), 0, 12, 0);
+        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
+        Mockito.when(carDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
+
+        // 2. Act
+        final Page<CarCard> result = carService.browseCarCards(CarSearchRequest.builder()
+                .sort("date,desc").page(0).uiPageSize(12)
+                .priceMarketPositions(List.of(PriceMarketPosition.values()))
+                .build());
+
+        // 3. Assert
+        Assertions.assertSame(recent, result);
     }
 }

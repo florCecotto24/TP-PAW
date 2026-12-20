@@ -36,12 +36,4 @@ public final class RestCarSortMapper {
             default -> false;
         };
     }
-
-    public static boolean isBrowseShortcut(final String restSort) {
-        if (restSort == null || restSort.isBlank()) {
-            return false;
-        }
-        final String normalized = restSort.trim().toLowerCase(Locale.ROOT);
-        return "price_asc".equals(normalized) || "recent".equals(normalized);
-    }
 }
