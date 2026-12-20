@@ -3,8 +3,8 @@ package ar.edu.itba.paw.models.util.media;
 import java.util.Locale;
 
 /**
- * Allowed MIME types for reservation chat attachments. Rejects unknown types even when the browser sends a generic
- * {@code application/octet-stream}.
+ * Allowed MIME types for reservation chat attachments. The file name only counts when the browser does not know the
+ * type and sends none or a generic {@code application/octet-stream}; any other declared type must be on the list.
  */
 public final class ChatAttachmentContentTypes {
 
@@ -33,7 +33,8 @@ public final class ChatAttachmentContentTypes {
                     "text/plain",
                     "application/zip",
                     "application/x-zip-compressed" -> true;
-            default -> isAllowedByExtension(fileName);
+            case "application/octet-stream" -> isAllowedByExtension(fileName);
+            default -> false;
         };
     }
 
