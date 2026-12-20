@@ -74,6 +74,7 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
+    @Transactional
     public Optional<User> getUserByIdForUpdate(final long id) {
         final User user = em.find(User.class, id);
         if (user != null) {
