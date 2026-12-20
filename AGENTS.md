@@ -266,7 +266,7 @@ Domain / validation exception copy: **`exception-messages.properties`** (+ `_es`
 
 - **User**: `UserService` / `UserDao`.
 - **Car & availability**: `CarService` / `CarDao`, `CarAvailabilityService` / `CarAvailabilityDao`.
-- **Reservation**: `ReservationService` (and related workflow/pricing services) / `ReservationDao`.
+- **Reservation**: `ReservationService` (and related workflow/pricing services) / `ReservationDao` (rows, locked writes and lists), plus one DAO per read-only query family: `ReservationCarStatsDao` (a car's figures), `ReservationNotificationDao` (reservations due for a scheduled email or step; the locked `claim*` writes stay in `ReservationDao`) and `ReservationRefundProofDao` (owed refund receipts). Shared JPQL fragments live in the package-private `ReservationQueries`.
 - **Email & verification**: `EmailService`, `EmailVerificationService`, `PasswordResetService` and related DAOs.
 - **Images**: `ImageService` / `ImageDao` (also the reduced copies in `image_variants`, built by `ImageResizer` on upload and served with `?size=thumb|medium` on each image URN; images uploaded before them have none and are served whole), `CarPictureService` / `CarPictureDao`.
 - **Reviews / favorites / location**: matching `*Service` / `*Dao` pairs under the same feature packages.
