@@ -4,9 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.Collection;
 import java.util.Date;
-import java.util.stream.Collectors;
 
 import javax.crypto.SecretKey;
 import javax.servlet.http.HttpServletRequest;
@@ -18,7 +16,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
@@ -37,7 +34,6 @@ public final class JwtTokenService implements TokenService {
     private static final Logger LOGGER = LoggerFactory.getLogger(JwtTokenService.class);
 
     private static final String CLAIM_TOKEN_TYPE = "tokenType";
-    private static final String CLAIM_USER_ID = "userId";
     private static final String CLAIM_PASSWORD_VERSION = "passwordVersion";
 
     static final String ACCESS_TOKEN_HEADER = "X-Access-Token";
@@ -58,9 +54,9 @@ public final class JwtTokenService implements TokenService {
                                    final HttpServletRequest request) {
         // A password-reset code never reaches here: the filter answers it with the user link alone.
         response.setHeader(ACCESS_TOKEN_HEADER, generateToken(
-                principal, JwtTokenType.ACCESS, properties.accessTokenMinutes(), principal.getAuthorities()));
+                principal, JwtTokenType.ACCESS, properties.accessTokenMinutes()));
         response.setHeader(REFRESH_TOKEN_HEADER, generateToken(
-                principal, JwtTokenType.REFRESH, properties.refreshTokenDays() * 24 * 60, principal.getAuthorities()));
+                principal, JwtTokenType.REFRESH, properties.refreshTokenDays() * 24 * 60));
         request.setAttribute(TOKENS_ISSUED_ATTRIBUTE, Boolean.TRUE);
         final String userUri = buildUserUri(request, principal.getUserId());
         response.addHeader("Link", String.format("<%s>; rel=\"%s\"", userUri, AUTHENTICATED_USER_REL));
@@ -84,7 +80,11 @@ public final class JwtTokenService implements TokenService {
                     .parseSignedClaims(token);
             final Claims claims = parsed.getPayload();
             final JwtTokenType type = JwtTokenType.fromClaim(String.valueOf(claims.get(CLAIM_TOKEN_TYPE)));
-            return new ParsedJwt(type, toPrincipal(claims));
+            // Missing passwordVersion (pre-migration tokens) → 0, matching the DB default.
+            final Integer passwordVersion = claims.get(CLAIM_PASSWORD_VERSION, Integer.class);
+            // A subject that is not an id (a token of the old shape) is a NumberFormatException: invalid.
+            return new ParsedJwt(type, Long.parseLong(claims.getSubject()),
+                    passwordVersion != null ? passwordVersion : 0);
         } catch (ExpiredJwtException ex) {
             LOGGER.atDebug().setCause(ex).log("Expired JWT token");
             throw new CredentialsExpiredException("Expired token.", ex);
@@ -96,46 +96,23 @@ public final class JwtTokenService implements TokenService {
         }
     }
 
+    /** The subject is the user id: no email (personal data) and no roles (read from the database) in the token. */
     private String generateToken(final RydenUserDetails principal,
                                  final JwtTokenType type,
-                                 final int lifetimeMinutes,
-                                 final Collection<? extends GrantedAuthority> authorities) {
+                                 final int lifetimeMinutes) {
         final Instant now = Instant.now();
         final Instant expiry = now.plusSeconds((long) lifetimeMinutes * 60L);
 
         return Jwts.builder()
                 .issuer(properties.issuer())
-                .subject(principal.getUsername())
+                .subject(Long.toString(principal.getUserId()))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .claim(CLAIM_TOKEN_TYPE, type.getClaimValue())
-                .claim(CLAIM_USER_ID, principal.getUserId())
                 .claim(CLAIM_PASSWORD_VERSION, principal.getPasswordVersion())
-                .claim("authorities", encodeAuthorities(authorities))
                 // SHA-256-derived key is 256 bits → HS256 (HS512 would throw WeakKeyException).
                 .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
-    }
-
-    private RydenUserDetails toPrincipal(final Claims claims) {
-        final Collection<? extends GrantedAuthority> authorities =
-                JwtAuthorityCodec.decode(claims.get("authorities", String.class));
-        // Display names and roleAssignedBy stay out of the JWT (PII / stale metadata); load via API.
-        // Missing passwordVersion (pre-migration tokens) → 0, matching the DB default.
-        final Integer passwordVersionClaim = claims.get(CLAIM_PASSWORD_VERSION, Integer.class);
-        final int passwordVersion = passwordVersionClaim != null ? passwordVersionClaim : 0;
-        return RydenUserDetails.builder()
-                .userId(claims.get(CLAIM_USER_ID, Long.class))
-                .email(claims.getSubject())
-                .authorities(authorities)
-                .passwordVersion(passwordVersion)
-                .build();
-    }
-
-    private static String encodeAuthorities(final Collection<? extends GrantedAuthority> authorities) {
-        return authorities.stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.joining(","));
     }
 
     /**

@@ -364,15 +364,28 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testUserCreationDocumentsOnlyTheUserMime() {
+    void testUserCreationDocumentsTheUserAndTheTwoCodeRequestMimes() {
         // 1.Arrange
         final String block = usersPostBlock();
 
         // 2.Act
         final Set<String> types = OpenApiContractSupport.vendorJsonMediaTypes(block);
 
-        // 3.Assert — one body and one representation; the 409 carries the error type.
-        assertEquals(Set.of(VndMediaType.USER_V1_JSON, VndMediaType.ERROR_V1_JSON), types);
+        // 3.Assert — the account body, the two code requests and the error type of the 409.
+        assertEquals(Set.of(VndMediaType.USER_V1_JSON, VndMediaType.USER_PASSWORD_RESET_V1_JSON,
+                VndMediaType.USER_VERIFICATION_CODE_V1_JSON, VndMediaType.ERROR_V1_JSON), types);
+    }
+
+    @Test
+    void testUserCreationDocumentsTheNoContentOfACodeRequest() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/users", "post");
+
+        // 3.Assert
+        assertTrue(statuses.contains("204"), () -> "POST /users must document the 204 of a code request");
     }
 
     @Test
@@ -389,20 +402,8 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testUserPatchDocumentsTheCodeRequestNoContent() {
-        // 1.Arrange — openapiYaml from @BeforeAll
-
-        // 2.Act
-        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/users/{id}", "patch");
-
-        // 3.Assert
-        assertTrue(statuses.contains("204"), () -> "PATCH /users/{id} must document the 204 of a code request");
-    }
-
-    @Test
     void testCredentialEndpointsAreNotDocumented() {
-        // 1.Arrange — the OTP requests are PATCH /users/{id} bodies, not resources of their own.
+        // 1.Arrange — the OTP requests are POST /users bodies, not resources of their own.
         final java.util.regex.Pattern credentialPath = java.util.regex.Pattern.compile(
                 "^  /(users/\\{id\\}/)?credentials:", java.util.regex.Pattern.MULTILINE);
 
@@ -427,18 +428,15 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testUsersCollectionDocumentsThePublicEmailLookup() {
-        // 1.Arrange — the public representation only answers ?email=, with at most one user.
+    void testUsersCollectionHasNoPublicRepresentation() {
+        // 1.Arrange — the list is the admin roster: a public one would tell anyone which emails have accounts.
         final String block = usersGetBlock();
 
         // 2.Act
-        final boolean lookup = block.contains("- name: email")
-                && java.util.regex.Pattern.compile(
-                        "maxItems: 1\\R\\s+items: \\{ \\$ref: \"#/components/schemas/UserDto\" \\}")
-                        .matcher(block).find();
+        final boolean publicList = block.contains(VndMediaType.USER_V1_JSON + ":");
 
         // 3.Assert
-        assertTrue(lookup, "GET /users must document ?email= with a list of at most one UserDto");
+        assertFalse(publicList, "GET /users must not document " + VndMediaType.USER_V1_JSON);
     }
 
     private static String usersPostBlock() {

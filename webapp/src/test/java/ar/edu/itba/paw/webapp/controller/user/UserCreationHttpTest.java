@@ -102,6 +102,18 @@ class UserCreationHttpTest {
     }
 
     @Test
+    void testRegistrationStoresTheLanguageOfTheRequest() throws Exception {
+        // 1.Arrange — no session, an English client
+
+        // 2.Act
+        api.post("/users", VndMediaType.USER_V1_JSON, REGISTRATION, VndMediaType.USER_V1_JSON, null,
+                request -> request.addHeader("Accept-Language", "en"));
+
+        // 3.Assert
+        assertEquals(1, accounts("latest_locale = 'en'"));
+    }
+
+    @Test
     void testRegistrationIssuesAVerificationCode() throws Exception {
         // 1.Arrange — no session
 

@@ -56,7 +56,7 @@ class UserAccountDeletionServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        otpAttemptLimiter = OtpAttemptLimiter.forTests(MAX_FAILED_ATTEMPTS, Duration.ofMinutes(15));
+        otpAttemptLimiter = InMemoryOtpAttempts.limiter(MAX_FAILED_ATTEMPTS, Duration.ofMinutes(15));
         service = new UserAccountDeletionServiceImpl(
                 userService,
                 carService,

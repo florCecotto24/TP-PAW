@@ -14,15 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 
-/**
- * The code requests of {@code PATCH /users/{id}} tell an explicit {@code "password": null} from an
- * absent password, so those tests deserialize real JSON instead of calling the setters. The
- * constraints read their limits from the context.
- */
+/** Constraints of the {@code PATCH /users/{id}} body; they read their limits from the context. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -32,94 +26,8 @@ import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 })
 class UserPatchFormTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Autowired
     private Validator validator;
-
-    @Test
-    void testNullPasswordAloneRequestsPasswordReset() throws Exception {
-        // 1.Arrange
-        final String json = "{\"password\": null}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertTrue(form.requestsPasswordReset());
-    }
-
-    @Test
-    void testEmptyBodyDoesNotRequestPasswordReset() throws Exception {
-        // 1.Arrange
-        final String json = "{}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertFalse(form.requestsPasswordReset());
-    }
-
-    @Test
-    void testNullPasswordWithAnotherFieldDoesNotRequestPasswordReset() throws Exception {
-        // 1.Arrange
-        final String json = "{\"password\": null, \"forename\": \"Ada\"}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertFalse(form.requestsPasswordReset());
-    }
-
-    @Test
-    void testNewPasswordDoesNotRequestPasswordReset() throws Exception {
-        // 1.Arrange
-        final String json = "{\"password\": \"newPass12\", \"passwordConfirm\": \"newPass12\"}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertFalse(form.requestsPasswordReset());
-    }
-
-    @Test
-    void testEmailVerifiedFalseAloneRequestsVerificationCode() throws Exception {
-        // 1.Arrange
-        final String json = "{\"emailVerified\": false}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertTrue(form.requestsVerificationCode());
-    }
-
-    @Test
-    void testEmailVerifiedFalseWithNullPasswordRequestsNoVerificationCode() throws Exception {
-        // 1.Arrange
-        final String json = "{\"emailVerified\": false, \"password\": null}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertFalse(form.requestsVerificationCode());
-    }
-
-    @Test
-    void testEmailVerifiedTrueRequestsNoVerificationCode() throws Exception {
-        // 1.Arrange
-        final String json = "{\"emailVerified\": true}";
-
-        // 2.Act
-        final UserPatchForm form = MAPPER.readValue(json, UserPatchForm.class);
-
-        // 3.Assert
-        Assertions.assertFalse(form.requestsVerificationCode());
-    }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   ", "\u2003"})

@@ -29,10 +29,7 @@ describe('ForgotResetPage', () => {
       config: { ...CLIENT_CONFIG_FALLBACK, user: { ...CLIENT_CONFIG_FALLBACK.user, otpCodeTtlMinutes: 7 } },
       ready: true,
     });
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-      init.method === 'PATCH'
-        ? new Response(null, { status: 204 })
-        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
     render(
       <MemoryRouter initialEntries={['/forgot-password']}>
         <ForgotResetPage />
@@ -45,6 +42,26 @@ describe('ForgotResetPage', () => {
 
     // 3.Assert
     expect(await screen.findByText(/el código vale 7 min desde que salió\. Si ya habías pedido uno y sigue vigente, usá ése\./)).toBeTruthy();
+  });
+
+  it('testTheConfirmationOfTheSentCodeLinksToTheEmailVerification', async () => {
+    // 1.Arrange — the answer is the same for an unverified account, so the page says what to do then.
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+
+    // 3.Assert
+    expect(await screen.findByRole('link', { name: 'Verificar mi email' })).toHaveProperty(
+      'href',
+      expect.stringMatching(/\/verify-email$/),
+    );
   });
 
   it('testTheEmailFromTheLoginIsAlreadyFilledInToAskForTheCode', () => {
@@ -61,13 +78,11 @@ describe('ForgotResetPage', () => {
   });
 
   async function askForACode(retryAfter: Record<string, string>) {
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-      init.method === 'PATCH'
-        ? new Response(JSON.stringify({ status: 429, code: 'user.otp.attemptsExceeded' }), {
-            status: 429,
-            headers: retryAfter,
-          })
-        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ status: 429, code: 'user.otp.attemptsExceeded' }), {
+        status: 429,
+        headers: retryAfter,
+      }));
     render(
       <MemoryRouter initialEntries={['/forgot-password']}>
         <ForgotResetPage />
@@ -94,46 +109,20 @@ describe('ForgotResetPage', () => {
     expect(message).toBe('Demasiados intentos. Probá de nuevo en unos minutos.');
   });
 
-  it('testAnUnverifiedAccountIsToldToVerifyItsEmailWithALinkToDoIt', async () => {
-    // 1.Arrange
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-      init.method === 'PATCH'
-        ? new Response(JSON.stringify({ status: 409, code: 'user.email.notVerified' }), { status: 409 })
-        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
-    render(
-      <MemoryRouter initialEntries={['/forgot-password']}>
-        <ForgotResetPage />
-      </MemoryRouter>,
-    );
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
-
-    // 2.Act
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
-
-    // 3.Assert
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Verificá tu email primero');
-    expect(screen.getByRole('link', { name: 'Verificar mi email' })).toHaveProperty(
-      'href',
-      expect.stringMatching(/\/verify-email$/),
-    );
-  });
-
   async function resetWithARejectedCode(
     language: string,
     labels: Record<string, string>,
     code = 'invalid_credentials',
   ) {
     await i18n.changeLanguage(language);
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-      init.method === 'PATCH'
-        ? new Response(JSON.stringify({ status: 401, code }), { status: 401 })
-        : new Response(JSON.stringify([{ links: { self: '/users/21' } }]), { status: 200 }));
+    // The Basic email:code probe is the request that rejects the code.
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ status: 401, code }), { status: 401 }));
     render(
-      <MemoryRouter initialEntries={['/forgot-password?email=ada@example.com']}>
+      <MemoryRouter initialEntries={['/forgot-password?step=reset']}>
         <ForgotResetPage />
       </MemoryRouter>,
     );
+    fireEvent.change(screen.getByLabelText(labels.email), { target: { value: 'ada@example.com' } });
     fireEvent.change(screen.getByLabelText(labels.code), { target: { value: '000000' } });
     fireEvent.change(screen.getByLabelText(labels.password), { target: { value: 'una-clave-larga' } });
     fireEvent.change(screen.getByLabelText(labels.confirm), { target: { value: 'una-clave-larga' } });
@@ -142,12 +131,14 @@ describe('ForgotResetPage', () => {
   }
 
   const ES = {
+    email: 'Email',
     code: 'Código de recuperación',
     password: 'Nueva contraseña',
     confirm: 'Confirmar nueva contraseña',
     submit: 'Restablecer contraseña',
   };
   const EN = {
+    email: 'Email',
     code: 'Reset code',
     password: 'New password',
     confirm: 'Confirm new password',
@@ -192,7 +183,7 @@ describe('ForgotResetPage', () => {
   it('testThePasswordHintFollowsAConfigurationThatArrivesLate', () => {
     // 1.Arrange
     render(
-      <MemoryRouter initialEntries={['/forgot-password?email=ada@example.com']}>
+      <MemoryRouter initialEntries={['/forgot-password?step=reset']}>
         <ForgotResetPage />
       </MemoryRouter>,
     );

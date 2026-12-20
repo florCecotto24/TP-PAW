@@ -151,6 +151,8 @@ export interface UserContactView {
   /** Null when the account was deleted. */
   email?: string | null;
   phoneNumber?: string | null;
+  /** CBU for the payment or the refund; null when not set or the account was deleted. */
+  cbu?: string | null;
   /** The account was deleted: no contact details, placeholder names. */
   deleted: boolean;
   links: Record<string, string>;

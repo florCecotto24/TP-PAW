@@ -31,7 +31,7 @@ export default function RegisterPage() {
     passwordConfirm: '',
   });
   const [error, setError] = useState<string | null>(null);
-  // Errores por campo (cliente + server), igual que `form:errors path="..."`.
+  // Per-field errors, from both client and server validation.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -108,23 +108,21 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const res = await sessionClient.post<UserDto>(getCollectionPath('users'), form, {
+      await sessionClient.post<UserDto>(getCollectionPath('users'), form, {
         accept: MediaTypes.user,
         contentType: MediaTypes.user,
         anonymous: true,
       });
 
-      const userUri = res.data?.links?.self;
-      const params = new URLSearchParams({ email: form.email });
-      if (userUri) params.set('userUri', userUri);
-      navigate(`${paths.verifyEmail}?${params.toString()}`);
+      // The email goes in the navigation state, never in the URL (history, logs, Referer).
+      navigate(paths.verifyEmail, { state: { email: form.email, registered: true } });
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {
         const byField: Record<string, string> = {};
         for (const fe of err.body.errors) byField[fe.field] = fe.message;
         setFieldErrors(byField);
       } else if (err instanceof ApiError && err.status === 409 && !err.code) {
-        // 409 EmailAlreadyExists → code user.email.alreadyExists ("ya registrado").
+        // 409 EmailAlreadyExists → code user.email.alreadyExists (email already registered).
         setError(t('auth.register.emailTaken'));
       } else {
         setError(apiErrorMessage(t, err));

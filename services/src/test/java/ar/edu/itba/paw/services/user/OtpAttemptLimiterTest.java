@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -27,7 +28,7 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterAttemptRejectsTheOnePastTheMaximum() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(3, Duration.ofMinutes(15));
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15));
         limiter.registerAttempt(EMAIL);
         limiter.registerAttempt(EMAIL);
 
@@ -39,7 +40,7 @@ class OtpAttemptLimiterTest {
     @Test
     void testClearResetsWindow() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(2, Duration.ofMinutes(15));
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(2, Duration.ofMinutes(15));
         limiter.registerAttempt(EMAIL);
         limiter.registerAttempt(EMAIL);
 
@@ -148,7 +149,7 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterResetRequestCountsApartFromTheAttempts() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(1, Duration.ofMinutes(15));
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(1, Duration.ofMinutes(15));
         limiter.registerAttempt(EMAIL);
         limiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL));
 
@@ -159,7 +160,7 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterLoginAttemptRejectsTheOnePastTheMaximum() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(2, Duration.ofMinutes(15));
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(2, Duration.ofMinutes(15));
         limiter.registerLoginAttempt(EMAIL);
         limiter.registerLoginAttempt(EMAIL);
 
@@ -170,7 +171,7 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterLoginAttemptCountsApartFromTheCodes() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(1, Duration.ofMinutes(15));
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(1, Duration.ofMinutes(15));
         limiter.registerLoginAttempt(EMAIL);
 
         // 2.Act / 3.Assert
@@ -184,7 +185,7 @@ class OtpAttemptLimiterTest {
     }
 
     private static OtpAttemptLimiter persistentLimiter(final OtpAttemptWindowDao dao) {
-        return new OtpAttemptLimiter(new StandardEnvironment(), dao, new OtpFailureRecorder(dao));
+        return new OtpAttemptLimiter(new StandardEnvironment(), dao, new OtpFailureRecorder(dao), Clock.systemUTC());
     }
 
     /** Holds one window and throws the given conflicts, in order, before it stores anything. */

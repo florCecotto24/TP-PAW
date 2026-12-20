@@ -13,14 +13,11 @@ public interface EmailVerificationService {
     void issueFreshVerificationCode(long userId, String email, Locale locale);
 
     /**
-     * Re-issues the verification code of a pending account ({@code PATCH /users/{id}} with
-     * {@code {"emailVerified": false}}, no session needed). An already verified account, an active
-     * code or a spent issuance quota are silent no-ops.
-     *
-     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when there is no such user
-     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
+     * Re-issues the verification code of a pending account ({@code POST /users} with the verification-code type,
+     * no session needed). It never tells whether the address has an account: an unknown or deleted address, an
+     * already verified account, an active code and a spent issuance quota are all silent no-ops.
      */
-    void requestVerificationCode(long userId, Locale locale);
+    void requestVerificationCode(String email, Locale locale);
 
     /**
      * Validates the code for {@code email}, marks the account verified, and returns the user id. Counts an

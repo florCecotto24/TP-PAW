@@ -44,7 +44,6 @@ const es: Record<string, string> = {
   'auth.verify.resent': 'Revisá tu email: si el código anterior ya venció, te enviamos uno nuevo. Vale {{minutes}} min.',
   'auth.verify.email': 'Email',
   'auth.verify.missingUser': 'Ingresá el email con el que te registraste.',
-  'auth.verify.unknownEmail': 'No hay ninguna cuenta con ese email.',
 
   'auth.forgot.title': 'Recuperar contraseña',
   'auth.forgot.intro': 'Ingresá tu email y te enviaremos un código para restablecer tu contraseña.',
@@ -62,8 +61,7 @@ const es: Record<string, string> = {
   'auth.forgot.resetting': 'Restableciendo...',
   'auth.forgot.askAnother': 'Pedir otro código',
   'auth.forgot.missingUser': 'Completá tu email y el código que te enviamos para poder continuar.',
-  'auth.forgot.unknownEmail': 'No hay ninguna cuenta con ese email.',
-  'auth.forgot.verifyFirst': 'Verificá tu email primero: hasta entonces no podemos enviarte un código para restablecer la contraseña.',
+  'auth.forgot.verifyFirst': 'Si tu email todavía no está verificado no te llega ningún código: verificalo primero.',
   'auth.forgot.verifyFirstLink': 'Verificar mi email',
 };
 
@@ -109,7 +107,6 @@ const en: Record<string, string> = {
   'auth.verify.resent': 'Check your email: if the previous code has expired, we sent you a new one. It is valid for {{minutes}} min.',
   'auth.verify.email': 'Email',
   'auth.verify.missingUser': 'Enter the email you signed up with.',
-  'auth.verify.unknownEmail': 'There is no account with that email.',
 
   'auth.forgot.title': 'Reset password',
   'auth.forgot.intro': "Enter your email and we'll send you a code to reset your password.",
@@ -127,8 +124,7 @@ const en: Record<string, string> = {
   'auth.forgot.resetting': 'Resetting...',
   'auth.forgot.askAnother': 'Ask for another code',
   'auth.forgot.missingUser': 'Enter your email and the code we sent you to continue.',
-  'auth.forgot.unknownEmail': 'There is no account with that email.',
-  'auth.forgot.verifyFirst': 'Verify your email first: until then we cannot send you a code to reset your password.',
+  'auth.forgot.verifyFirst': 'If your email is not verified yet, no code reaches you: verify it first.',
   'auth.forgot.verifyFirstLink': 'Verify my email',
 };
 

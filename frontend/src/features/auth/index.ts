@@ -1,11 +1,11 @@
-// Barrel público del área AUTH. El host compone estas rutas e i18n; la feature
-// no registra nada por sí sola (no toca AppRouter ni el i18n global).
+// Public barrel of the AUTH feature. The host composes these routes and i18n; the feature
+// registers nothing by itself (it does not touch AppRouter or the global i18n).
 export { authRoutes } from './routes';
 export { authI18n } from './i18n';
 export type {
   LoginForm,
   RegisterForm,
-  PasswordResetCodeRequest,
+  AccountCodeRequest,
   PasswordResetPatch,
   ForgotStep,
 } from './types';

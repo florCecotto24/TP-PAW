@@ -54,6 +54,8 @@ import ar.edu.itba.paw.webapp.support.FormValidationSupport;
 import ar.edu.itba.paw.webapp.validation.user.RegistrationPasswordRulesValidator;
 import ar.edu.itba.paw.webapp.support.UserPatchSupport;
 import ar.edu.itba.paw.webapp.support.UserRepresentationSupport;
+import ar.edu.itba.paw.webapp.config.JacksonConfig;
+import ar.edu.itba.paw.webapp.security.SecurityErrorWriter;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
@@ -105,13 +107,13 @@ class PasswordResetOtpFlowTest {
                 new JwtTokenService(new AppSecurityJwtProperties(SECRET, "ryden", 15, 30), environment);
         filter = new JwtAuthenticationFilter(
                 new WebAuthConfig().authenticationManager(provider), tokenService, userService,
-                new LocaleMessages(new StaticMessageSource()));
+                new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(new StaticMessageSource())));
         userPatchSupport = new UserPatchSupport(
-                userService, passwordResetService, null, formValidationSupport(),
+                userService, passwordResetService, formValidationSupport(),
                 new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));
 
-        // The code request needs no session: PATCH {"password": null}.
-        userPatchSupport.apply(USER_ID, patch("{\"password\": null}"), null, Locale.ENGLISH, null, null);
+        // POST /users with the password-reset type, no session.
+        passwordResetService.requestPasswordReset(EMAIL, Locale.ENGLISH);
         SecurityContextHolder.clearContext();
     }
 
@@ -240,7 +242,7 @@ class PasswordResetOtpFlowTest {
         public void doFilter(final ServletRequest request, final ServletResponse response) {
             if (patch != null) {
                 userPatchSupport.apply(USER_ID, patch, new CurrentUserResolver().currentPrincipalOrNull(),
-                        Locale.ENGLISH, uriInfo(), null);
+                        uriInfo(), null);
             }
         }
     }
@@ -266,7 +268,7 @@ class PasswordResetOtpFlowTest {
         }
 
         @Override
-        public void requestPasswordReset(final long userId, final Locale locale) {
+        public void requestPasswordReset(final String email, final Locale locale) {
             activeCode = RESET_CODE;
         }
 

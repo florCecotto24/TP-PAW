@@ -41,6 +41,7 @@ import ar.edu.itba.paw.webapp.security.jwt.TokenService;
 public final class ApiCacheHeadersFilter implements ContainerResponseFilter {
 
     private static final String AUTHORIZATION_VARY = "Authorization";
+    private static final int FIRST_ERROR_STATUS = 400;
 
     @Override
     public void filter(
@@ -53,6 +54,10 @@ public final class ApiCacheHeadersFilter implements ContainerResponseFilter {
             headers.putSingle(HttpHeaders.CACHE_CONTROL, credentialed ? "private, no-cache" : "no-store");
         }
         appendVary(headers, AUTHORIZATION_VARY);
+        if (responseContext.getStatus() >= FIRST_ERROR_STATUS) {
+            // The error message is in the request's language.
+            appendVary(headers, HttpHeaders.ACCEPT_LANGUAGE);
+        }
 
         if (Boolean.TRUE.equals(requestContext.getProperty(TokenService.TOKENS_ISSUED_ATTRIBUTE))) {
             headers.putSingle(HttpHeaders.CACHE_CONTROL, "private, no-store");

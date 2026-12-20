@@ -1,20 +1,11 @@
 package ar.edu.itba.paw.webapp.config;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
-
-import javax.servlet.http.HttpServletResponse;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.glassfish.jersey.server.ResourceConfig;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -40,15 +31,14 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
-import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.security.ContentSecurityPolicy;
+import ar.edu.itba.paw.webapp.security.SecurityErrorWriter;
 import ar.edu.itba.paw.webapp.security.UnservedApiRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.PendingCatalogRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthenticationProvider;
 import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.security.jwt.JwtAuthenticationFilter;
 import ar.edu.itba.paw.webapp.security.jwt.TokenService;
-import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * Stateless Spring Security for the REST API: no sessions, no form login,
@@ -75,9 +65,6 @@ public class WebAuthConfig {
 
     /** The package {@code web.xml} gives Jersey to scan for resources. */
     private static final String CONTROLLERS_PACKAGE = "ar.edu.itba.paw.webapp.controller";
-
-    /** Thread-safe; reused to serialize the error body so message text is always JSON-escaped. */
-    private static final ObjectMapper ERROR_MAPPER = new ObjectMapper();
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -115,8 +102,8 @@ public class WebAuthConfig {
             final AuthenticationManager authenticationManager,
             final TokenService tokenService,
             final UserService userService,
-            final LocaleMessages localeMessages) {
-        return new JwtAuthenticationFilter(authenticationManager, tokenService, userService, localeMessages);
+            final SecurityErrorWriter securityErrorWriter) {
+        return new JwtAuthenticationFilter(authenticationManager, tokenService, userService, securityErrorWriter);
     }
 
     @Bean
@@ -125,7 +112,7 @@ public class WebAuthConfig {
             final AuthenticationManager authenticationManager,
             final JwtAuthenticationFilter jwtFilter,
             final SecurityContextRepository securityContextRepository,
-            final LocaleMessages localeMessages) throws Exception {
+            final SecurityErrorWriter securityErrorWriter) throws Exception {
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -169,23 +156,17 @@ public class WebAuthConfig {
                                 "/api/neighborhoods", "/api/neighborhoods/*",
                                 "/api/reviews", "/api/reviews/*", "/api/reviews/*/image",
                                 "/api/users/*", "/api/users/*/profile-picture")).permitAll()
-                        // POST /users: registration. Only an admin may send the admin role: @PreAuthorize on
+                        // POST /users: registration and the two code requests (password reset, new
+                        // verification code). Only an admin may send the admin role: @PreAuthorize on
                         // UserController.createUser.
                         .requestMatchers(ant(HttpMethod.POST, "/api/users")).permitAll()
-                        // GET /users: anonymous callers only get the ?email= lookup. Who may read the
-                        // admin roster depends on the negotiated representation: UserCollectionSupport.
-                        .requestMatchers(ant(HttpMethod.GET, "/api/users")).permitAll()
-                        // PATCH /users/{id}: without a session, only the two code requests
-                        // ({"password": null}, {"emailVerified": false}); UserPatchSupport answers
-                        // 401 to any other anonymous body.
-                        .requestMatchers(ant(HttpMethod.PATCH, "/api/users/*")).permitAll()
                         .requestMatchers(new UnservedApiRequestMatcher(
                                 new ResourceConfig().packages(CONTROLLERS_PACKAGE).getClasses())).permitAll()
                         // Everything else needs authentication; owner/admin/participant scoping is per-resource.
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(restAuthenticationEntryPoint(localeMessages))
-                        .accessDeniedHandler(restAccessDeniedHandler(localeMessages)))
+                        .authenticationEntryPoint(restAuthenticationEntryPoint(securityErrorWriter))
+                        .accessDeniedHandler(restAccessDeniedHandler(securityErrorWriter)))
                 // Runs before anonymous + authorization so a valid token populates the context first.
                 .addFilterBefore(jwtFilter, AnonymousAuthenticationFilter.class)
                 .cors(cors -> cors.disable());
@@ -201,48 +182,30 @@ public class WebAuthConfig {
         return new AntPathRequestMatcher(pattern, method.name());
     }
 
-    /** Jersey also serves a path with a trailing slash, which an ant pattern tells apart. */
+    /**
+     * GET and HEAD of each path: Jersey answers a HEAD with the headers of the GET, so both are public or
+     * neither is. Jersey also serves a path with a trailing slash, which an ant pattern tells apart.
+     */
     private static RequestMatcher[] publicReads(final String... paths) {
         return Stream.of(paths)
                 .flatMap(path -> Stream.of(path, path + "/"))
-                .map(path -> ant(HttpMethod.GET, path))
+                .flatMap(path -> Stream.of(ant(HttpMethod.GET, path), ant(HttpMethod.HEAD, path)))
                 .toArray(RequestMatcher[]::new);
     }
 
     /** 401 (no authentication) as a vnd.paw.error body — never a redirect to a login page. */
-    private static AuthenticationEntryPoint restAuthenticationEntryPoint(final LocaleMessages localeMessages) {
-        return (request, response, authException) -> {
-            // RFC 7235 §4.1 requires WWW-Authenticate on every 401. This belongs on the 401 only —
-            // never on the 403 (the caller IS authenticated there). Only advertise Bearer: Basic is accepted on login-style requests
-            // (`Authorization: Basic` built by the SPA's own JS, never a browser-native prompt) but is
-            // never the scheme actually protecting a resource here — advertising "Basic" in the
-            // challenge makes any browser that reaches a 401 directly (typed URL, broken subresource
-            // link, no-JS request) pop up its native credential dialog, which this stateless JWT API
-            // never wants.
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.ERROR_UNAUTHORIZED,
-                    localeMessages.msg(MessageKeys.ERROR_UNAUTHORIZED));
-        };
+    private static AuthenticationEntryPoint restAuthenticationEntryPoint(final SecurityErrorWriter errorWriter) {
+        // Only advertise Bearer: Basic is accepted on login-style requests (`Authorization: Basic` built by
+        // the SPA's own JS, never a browser-native prompt) but is never the scheme actually protecting a
+        // resource here — advertising "Basic" makes any browser that reaches a 401 directly (typed URL,
+        // broken subresource link, no-JS request) pop up its native credential dialog.
+        return (request, response, authException) -> errorWriter.unauthorized(
+                response, BearerChallenge.DEFAULT, MessageKeys.ERROR_UNAUTHORIZED, MessageKeys.ERROR_UNAUTHORIZED);
     }
 
     /** 403 (authenticated but not allowed). */
-    private static AccessDeniedHandler restAccessDeniedHandler(final LocaleMessages localeMessages) {
+    private static AccessDeniedHandler restAccessDeniedHandler(final SecurityErrorWriter errorWriter) {
         return (request, response, accessDeniedException) ->
-                writeError(response, HttpServletResponse.SC_FORBIDDEN, MessageKeys.ERROR_FORBIDDEN,
-                        localeMessages.msg(MessageKeys.ERROR_FORBIDDEN));
-    }
-
-    private static void writeError(final HttpServletResponse response, final int status,
-                                   final String code, final String message) throws IOException {
-        response.setStatus(status);
-        response.setContentType(VndMediaType.ERROR_V1_JSON);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        // Serialize via Jackson so a code/message containing a quote or newline is properly escaped
-        // instead of breaking the hand-built JSON. LinkedHashMap keeps the field order stable.
-        final Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", status);
-        body.put("code", code);
-        body.put("message", message);
-        response.getWriter().write(ERROR_MAPPER.writeValueAsString(body));
+                errorWriter.forbidden(response, MessageKeys.ERROR_FORBIDDEN, MessageKeys.ERROR_FORBIDDEN);
     }
 }

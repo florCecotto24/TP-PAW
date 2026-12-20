@@ -1,8 +1,9 @@
 package ar.edu.itba.paw.services.user;
 
 
-import java.security.SecureRandom;
 import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
@@ -83,6 +84,7 @@ public class UserServiceImpl implements UserService {
     private final UserLocaleService userLocaleService;
     private final UserOwnerCbuService userOwnerCbuService;
     private final PasswordResetService passwordResetService;
+    private final Clock clock;
 
     @Autowired
     public UserServiceImpl(
@@ -97,7 +99,8 @@ public class UserServiceImpl implements UserService {
             final UserReadinessService userReadinessService,
             @Lazy final UserLocaleService userLocaleService,
             @Lazy final UserOwnerCbuService userOwnerCbuService,
-            @Lazy final PasswordResetService passwordResetService) {
+            @Lazy final PasswordResetService passwordResetService,
+            final Clock clock) {
         this.userDao = userDao;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
@@ -110,6 +113,7 @@ public class UserServiceImpl implements UserService {
         this.userLocaleService = userLocaleService;
         this.userOwnerCbuService = userOwnerCbuService;
         this.passwordResetService = passwordResetService;
+        this.clock = clock;
     }
 
     @Override
@@ -611,6 +615,10 @@ public class UserServiceImpl implements UserService {
             final String passwordConfirm,
             final Locale locale) {
         final User created = registerUser(email, forename, surname, password, passwordConfirm);
+        if (locale != null) {
+            // The language of the sign-up is the one of the mails until the user picks another.
+            userDao.updateLatestLocale(created.getId(), locale.toLanguageTag());
+        }
         emailVerificationService.issueFreshVerificationCode(created.getId(), created.getEmail(), locale);
         return created;
     }
@@ -775,7 +783,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void markDeleted(final long userId) {
-        userDao.markDeleted(userId, OffsetDateTime.now(), passwordEncoder.encode(randomUnusableSecret()));
+        userDao.markDeleted(userId, OffsetDateTime.now(clock), passwordEncoder.encode(randomUnusableSecret()));
     }
 
     /** A secret nobody gets to see: its hash keeps the account from ever signing in again. */

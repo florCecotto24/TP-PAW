@@ -1,59 +1,27 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { useClientConfig } from '../../api/clientConfig';
-import { hrefToRelativeApiPath } from '../../api/uri';
 import { useSessionStore } from '../../session/sessionStore';
 import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { paths } from '../../routes/paths';
-import { findUserUriByEmail, requestVerificationCode } from './accountCodes';
-
-/** Accepts only a same-origin user URN (`/users/{id}`) from the query string before PATCHing it. */
-function isTrustedUserUri(userUri: string): boolean {
-  const trimmed = userUri.trim();
-  if (!trimmed) return false;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
-    return false;
-  }
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    if (typeof window === 'undefined') return false;
-    try {
-      if (new URL(trimmed).origin !== window.location.origin) return false;
-    } catch {
-      return false;
-    }
-  }
-  try {
-    const path = hrefToRelativeApiPath(trimmed);
-    return /^\/users\/\d+$/.test(path);
-  } catch {
-    return false;
-  }
-}
+import { requestVerificationCode } from './accountCodes';
 
 // /verify-email: POST /users mails a code. Verifying is Basic email:code (the code acts as the
-// password; the backend consumes it and marks the email verified). Resending is
-// PATCH {"emailVerified": false} on the user: links.self of the registration 201, or GET /users?email=.
+// password; the backend consumes it and marks the email verified). Resending is POST /users {email} with
+// the verification-code type, which answers the same whether or not the email has an account. The email
+// comes in the navigation state (registration, forgot-password), never in the URL.
 export default function VerifyEmailPage() {
   const { t } = useTranslation();
   const { otpCodeTtlMinutes } = useClientConfig().user;
   const navigate = useNavigate();
   const login = useSessionStore((s) => s.login);
-  const [params] = useSearchParams();
   const location = useLocation();
 
-  const rawUserUri = params.get('userUri');
-  const registeredUserPath = useMemo(() => {
-    if (!rawUserUri || !isTrustedUserUri(rawUserUri)) return null;
-    try {
-      return hrefToRelativeApiPath(rawUserUri);
-    } catch {
-      return null;
-    }
-  }, [rawUserUri]);
-  const emailFromReset = (location.state as { email?: string } | null)?.email;
-  const emailFromLink = params.get('email') ?? emailFromReset ?? '';
+  const navigationState = location.state as { email?: string; registered?: boolean } | null;
+  const emailFromReset = navigationState?.registered ? undefined : navigationState?.email;
+  const emailFromLink = navigationState?.email ?? '';
   const [email, setEmail] = useState(emailFromLink);
 
   const [code, setCode] = useState('');
@@ -95,16 +63,7 @@ export default function VerifyEmailPage() {
 
     setResending(true);
     try {
-      // The registration URN belongs to the email it came with; another email is looked up.
-      const userUri =
-        registeredUserPath && trimmedEmail === emailFromLink.trim()
-          ? registeredUserPath
-          : await findUserUriByEmail(trimmedEmail);
-      if (!userUri) {
-        setError(t('auth.verify.unknownEmail'));
-        return;
-      }
-      await requestVerificationCode(userUri);
+      await requestVerificationCode(trimmedEmail);
       setInfo(t('auth.verify.resent', { minutes: otpCodeTtlMinutes }));
     } catch (err) {
       setError(apiErrorMessage(t, err));

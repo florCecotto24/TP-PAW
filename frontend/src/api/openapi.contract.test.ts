@@ -141,9 +141,8 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(missing, `client MIME types missing in openapi: ${missing.join(', ')}`).toEqual([]);
   });
 
-  it('testUsersCollectionDeclaresAdminRosterAndEmailLookup', () => {
-    // 1.Arrange — GET /users: the admin list is the private view; the public one is only the
-    // email lookup (a list of at most one UserDto).
+  it('testUsersCollectionDeclaresOnlyTheAdminRoster', () => {
+    // 1.Arrange — GET /users is the admin list in the private view; there is no public lookup.
     const usersGetBlock =
       yaml.match(/^ {2}\/users:\r?\n {4}get:\r?\n([\s\S]*?)^ {4}post:/m)?.[1] ?? '';
 
@@ -151,14 +150,24 @@ describe('openapi.yaml contract (frontend)', () => {
     const declaresPrivateList =
       usersGetBlock.includes(MediaTypes.userPrivate) &&
       usersGetBlock.includes('items: { $ref: "#/components/schemas/UserPrivateDto" }');
-    const declaresEmailLookup =
-      usersGetBlock.includes('- name: email') &&
-      /maxItems: 1\r?\n\s+items: \{ \$ref: "#\/components\/schemas\/UserDto" \}/.test(usersGetBlock);
+    const declaresPublicList = usersGetBlock.includes(`${MediaTypes.user}:`);
 
     // 3.Assert
     expect(usersGetBlock, 'GET /users missing in openapi.yaml').not.toBe('');
     expect(declaresPrivateList).toBe(true);
-    expect(declaresEmailLookup).toBe(true);
+    expect(declaresPublicList).toBe(false);
+  });
+
+  it('testUsersCollectionAcceptsTheTwoCodeRequests', () => {
+    // 1.Arrange — POST /users {email} asks for a reset or a verification code, by Content-Type.
+    const usersPostBlock = yaml.match(/^ {2}\/users:\r?\n[\s\S]*?^ {4}post:\r?\n([\s\S]*?)^ {4}\w+:/m)?.[1] ?? '';
+
+    // 2.Act
+    const accepts = [MediaTypes.userPasswordReset, MediaTypes.userVerificationCode].every((type) =>
+      usersPostBlock.includes(`${type}:`));
+
+    // 3.Assert
+    expect(accepts).toBe(true);
   });
 
   it('testReservationStatusMatchesOpenApi', () => {
@@ -538,7 +547,7 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testUserContactDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'UserContactDto');
-    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'deleted', 'links'];
+    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'cbu', 'deleted', 'links'];
 
     // 2.Act
     frontendShape.sort();

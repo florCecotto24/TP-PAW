@@ -1,10 +1,9 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +21,6 @@ import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
  * Attempt window for numeric OTPs (email verify / password reset): every attempt counts until a right code
  * clears the window. Wrong passwords at sign-in and password-reset requests have windows of their own.
  * Persisted in {@code otp_attempt_windows} so restart / multi-node share the same quota.
- * Unit tests may use {@link #forTests} (in-memory only).
  */
 @Component
 public class OtpAttemptLimiter {
@@ -41,61 +39,29 @@ public class OtpAttemptLimiter {
     private final Duration resetRequestWindow;
     private final OtpAttemptWindowDao otpAttemptWindowDao;
     private final OtpFailureRecorder otpFailureRecorder;
-    /** Non-null only for {@link #forTests} — keeps unit tests free of a persistence layer. */
-    private final ConcurrentMap<String, OtpAttemptWindow> inMemoryWindows;
+    private final Clock clock;
 
     @Autowired
     public OtpAttemptLimiter(
             final Environment environment,
             final OtpAttemptWindowDao otpAttemptWindowDao,
-            final OtpFailureRecorder otpFailureRecorder) {
-        this(
-                environment.getProperty(
-                        "app.validation.otp-max-failed-attempts", Integer.class, DEFAULT_MAX_FAILED_ATTEMPTS),
-                Duration.ofMinutes(Math.max(
-                        1,
-                        environment.getProperty(
-                                "app.validation.otp-lockout-minutes", Integer.class, DEFAULT_LOCKOUT_MINUTES))),
-                environment.getProperty(
-                        "app.validation.reset-request-max", Integer.class, DEFAULT_MAX_RESET_REQUESTS),
-                Duration.ofMinutes(Math.max(
-                        1,
-                        environment.getProperty(
-                                "app.validation.reset-request-window-minutes",
-                                Integer.class,
-                                DEFAULT_RESET_REQUEST_WINDOW_MINUTES))),
-                otpAttemptWindowDao,
-                otpFailureRecorder,
-                null);
-    }
-
-    /**
-     * Test-only factory (same package); the limit and the window apply to every key space alike.
-     * Keeps a single public constructor for Spring DI (Effective Java: prefer static factories over constructor overloading).
-     */
-    static OtpAttemptLimiter forTests(final int maxFailedAttempts, final Duration lockoutWindow) {
-        return new OtpAttemptLimiter(
-                maxFailedAttempts, lockoutWindow, maxFailedAttempts, lockoutWindow, null, null,
-                new ConcurrentHashMap<>());
-    }
-
-    private OtpAttemptLimiter(
-            final int maxFailedAttempts,
-            final Duration lockoutWindow,
-            final int maxResetRequests,
-            final Duration resetRequestWindow,
-            final OtpAttemptWindowDao otpAttemptWindowDao,
             final OtpFailureRecorder otpFailureRecorder,
-            final ConcurrentMap<String, OtpAttemptWindow> inMemoryWindows) {
-        this.maxFailedAttempts = Math.max(1, maxFailedAttempts);
-        this.lockoutWindow = lockoutWindow == null || lockoutWindow.isNegative() || lockoutWindow.isZero()
-                ? Duration.ofMinutes(DEFAULT_LOCKOUT_MINUTES)
-                : lockoutWindow;
-        this.maxResetRequests = Math.max(1, maxResetRequests);
-        this.resetRequestWindow = resetRequestWindow;
+            final Clock clock) {
+        this.maxFailedAttempts = Math.max(1, environment.getProperty(
+                "app.validation.otp-max-failed-attempts", Integer.class, DEFAULT_MAX_FAILED_ATTEMPTS));
+        this.lockoutWindow = minutes(environment.getProperty(
+                "app.validation.otp-lockout-minutes", Integer.class, DEFAULT_LOCKOUT_MINUTES));
+        this.maxResetRequests = Math.max(1, environment.getProperty(
+                "app.validation.reset-request-max", Integer.class, DEFAULT_MAX_RESET_REQUESTS));
+        this.resetRequestWindow = minutes(environment.getProperty(
+                "app.validation.reset-request-window-minutes", Integer.class, DEFAULT_RESET_REQUEST_WINDOW_MINUTES));
         this.otpAttemptWindowDao = otpAttemptWindowDao;
         this.otpFailureRecorder = otpFailureRecorder;
-        this.inMemoryWindows = inMemoryWindows;
+        this.clock = clock;
+    }
+
+    private static Duration minutes(final int configured) {
+        return Duration.ofMinutes(Math.max(1, configured));
     }
 
     /**
@@ -120,10 +86,8 @@ public class OtpAttemptLimiter {
     @Transactional(readOnly = true)
     public void requireLoginAllowed(final String email) {
         final String key = loginKey(email);
-        final Instant now = Instant.now();
-        final Optional<OtpAttemptWindow> window = inMemoryWindows != null
-                ? Optional.ofNullable(inMemoryWindows.get(key))
-                : otpAttemptWindowDao.findByEmailKey(key);
+        final Instant now = Instant.now(clock);
+        final Optional<OtpAttemptWindow> window = otpAttemptWindowDao.findByEmailKey(key);
         window.filter(w -> !w.isExpired(now, lockoutWindow) && w.getFailures() >= maxFailedAttempts)
                 .ifPresent(w -> {
                     throw new OtpAttemptsExceededException(Duration.between(now, w.expiresAt(lockoutWindow)));
@@ -151,7 +115,7 @@ public class OtpAttemptLimiter {
     }
 
     private void register(final String key, final int maximum, final Duration window) {
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         final OtpAttemptWindow counted = countAttempt(key, now, window);
         if (counted.getFailures() > maximum) {
             throw new OtpAttemptsExceededException(Duration.between(now, counted.expiresAt(window)));
@@ -159,15 +123,6 @@ public class OtpAttemptLimiter {
     }
 
     private OtpAttemptWindow countAttempt(final String key, final Instant now, final Duration window) {
-        if (inMemoryWindows != null) {
-            return inMemoryWindows.compute(key, (ignored, existing) -> {
-                if (existing == null) {
-                    return OtpAttemptWindow.openedAt(key, now);
-                }
-                existing.registerFailure(now, window);
-                return existing;
-            });
-        }
         for (int tries = 1; ; tries++) {
             try {
                 return otpFailureRecorder.record(key, now, window);
@@ -187,12 +142,6 @@ public class OtpAttemptLimiter {
      * because {@link OtpAttemptWindow#registerFailure} overwrites it.
      */
     public int purgeExpiredWindows(final Instant now) {
-        if (inMemoryWindows != null) {
-            final Instant cutoff = OtpAttemptWindow.latestExpiredStart(now, longestWindow());
-            final int before = inMemoryWindows.size();
-            inMemoryWindows.values().removeIf(window -> window.getWindowStart().isBefore(cutoff));
-            return before - inMemoryWindows.size();
-        }
         return otpAttemptWindowDao.deleteStartedBefore(OtpAttemptWindow.latestExpiredStart(now, longestWindow()));
     }
 
@@ -203,12 +152,7 @@ public class OtpAttemptLimiter {
     /** Joins the caller's transaction: if using the code rolls back, the attempt stays counted. */
     @Transactional
     public void clear(final String emailKey) {
-        final String key = normalize(emailKey);
-        if (inMemoryWindows != null) {
-            inMemoryWindows.remove(key);
-            return;
-        }
-        otpAttemptWindowDao.deleteByEmailKey(key);
+        otpAttemptWindowDao.deleteByEmailKey(normalize(emailKey));
     }
 
     private static String normalize(final String emailKey) {

@@ -7,18 +7,18 @@ import i18n, { isSupported, type Locale } from '../i18n';
 import { queryClient } from '../queryClient';
 
 // =============================================================================
-// Session store (Zustand) — fuente de verdad de auth (LINEAMIENTOS §1.8)
+// Session store (Zustand) — source of truth for auth (LINEAMIENTOS §1.8)
 // -----------------------------------------------------------------------------
-// Guarda el par access/refresh, la URN del usuario logueado (descubierta por el
-// Link rel="authenticated-user", NO por /me — decisión D2) y el UserDto.
+// Holds the access/refresh pair, the signed-in user's URN (discovered through
+// Link rel="authenticated-user", NOT through /me) and the UserDto.
 //
-// PERSISTENCIA: tokens + URN en localStorage para sobrevivir refresh de página.
-//   Trade-off (§1.8): localStorage es legible por JS, así que es vulnerable a
-//   XSS (un script inyectado podría robar los tokens). La alternativa —cookies
-//   HttpOnly— no aplica acá porque la cátedra exige auth STATELESS por header
-//   Authorization (no cookies/sesión). Se asume CSP/escape de salida como
-//   mitigación de XSS. El refresh token es de vida larga: en un escenario real
-//   convendría acortarla o rotarla; acá se sigue el contrato dado.
+// PERSISTENCE: tokens + URN in localStorage so they survive a page reload.
+//   Trade-off (§1.8): localStorage is readable from JS, so it is exposed to
+//   XSS (an injected script could steal the tokens). The alternative, HttpOnly
+//   cookies, does not apply here because the course requires STATELESS auth
+//   through the Authorization header (no cookies/session). CSP and output
+//   escaping are assumed as the XSS mitigation. The refresh token is long-lived:
+//   a real deployment would shorten or rotate it; here we follow the given contract.
 // =============================================================================
 
 const STORAGE_KEY = 'ryden.session';
@@ -40,9 +40,9 @@ export interface SessionState extends PersistedSession {
 
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  /** Persiste un par de tokens recién emitido (Basic o refresh). */
+  /** Persists a freshly issued token pair (from Basic or refresh). */
   applyTokens: (access: string, refresh: string) => void;
-  /** Rehidrata tokens/URN desde localStorage al bootear la app. */
+  /** Rehydrates tokens/URN from localStorage when the app boots. */
   loadFromStorage: () => void;
 }
 
@@ -57,7 +57,7 @@ function writeStorage(s: PersistedSession): void {
       localStorage.removeItem(STORAGE_KEY);
     }
   } catch {
-    /* localStorage no disponible (SSR/test sin jsdom): no-op */
+    /* localStorage unavailable (SSR/tests without jsdom): no-op */
   }
 }
 
@@ -81,12 +81,12 @@ function readStorage(): PersistedSession | null {
 }
 
 /**
- * Aplica a la SPA la preferencia de idioma del usuario logueado (`latestLocale`, persistida
- * server-side) para que siga al usuario entre dispositivos. No-op si es null/ausente, no soportada,
- * o si ya coincide con el idioma actual (evita un changeLanguage redundante).
+ * Applies the signed-in user's language preference (`latestLocale`, stored server-side) to the SPA,
+ * so it follows the user across devices. No-op when it is null/absent, unsupported, or already the
+ * current language (avoids a redundant changeLanguage).
  *
- * Se invoca SOLO en el login explícito (no en la rehidratación de boot): así un refresh de página
- * no parpadea ni pisa la elección local guardada en localStorage; el server gana al loguear.
+ * Called ONLY on an explicit login (not on boot rehydration): a page reload then neither flickers
+ * nor overrides the local choice stored in localStorage; the server wins at sign-in.
  */
 function hydrateLocaleFromUser(user: UserDto | null): void {
   const locale = user?.latestLocale;
@@ -155,10 +155,10 @@ function bootstrapCurrentUserFromSession(): void {
 }
 
 export const useSessionStore = create<SessionState>((set, get) => {
-  // Hidratación SÍNCRONA al crear el store: si hay tokens persistidos arrancamos
-  // ya como 'authenticated' para que RequireAuth no rebote un deep-link protegido
-  // a /ingresar antes de que loadFromStorage (que rehidrata el UserDto) corra en
-  // el useEffect de App (race de hidratación).
+  // SYNCHRONOUS hydration when the store is created: with persisted tokens we start
+  // as 'authenticated' right away, so RequireAuth does not bounce a protected deep link
+  // to /login before loadFromStorage (which rehydrates the UserDto) runs in
+  // App's useEffect (hydration race).
   const persisted = readStorage();
   const hasSession = !!persisted?.accessToken && !!persisted?.refreshToken && !!persisted?.currentUserUri;
   const persistedUserUri = hasSession
@@ -190,8 +190,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
     }
     set({ status: 'authenticating', error: null });
     try {
-      // 1) Basic -> tokens en headers + Link rel="authenticated-user".
-      //    Los callbacks (onTokens/onAuthenticatedUser) actualizan el store.
+      // 1) Basic -> tokens in headers + Link rel="authenticated-user".
+      //    The callbacks (onTokens/onAuthenticatedUser) update the store.
       await sessionClient.loginBasic(email, password);
 
       const userUri = get().currentUserUri;
@@ -199,8 +199,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
         throw new Error('login.missingCredentials');
       }
 
-      // 2) Seguimos la URN del usuario para traer su UserDto PRIVADO (es el usuario propio: necesita
-      //    email/cbu/rol — el navbar/guards leen currentUser.role). El server lo autoriza por ser self.
+      // 2) Follow the user's URN to fetch their PRIVATE UserDto (it is the user's own account: it needs
+      //    email/cbu/role; the navbar and guards read currentUser.role). The server allows it as self.
       const res = await sessionClient.follow<UserDto>(userUri, {
         accept: MediaTypes.userPrivate,
       });
@@ -246,8 +246,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
   };
 });
 
-// El cliente lee/escribe tokens a través del store. Es la única instancia que
-// el resto de la app usa para hablar con la API.
+// The client reads and writes tokens through the store. It is the only instance
+// the rest of the app uses to talk to the API.
 const tokenAccessors: TokenAccessors = {
   getAccessToken: () => useSessionStore.getState().accessToken,
   getRefreshToken: () => useSessionStore.getState().refreshToken,
@@ -268,10 +268,10 @@ const tokenAccessors: TokenAccessors = {
 export const sessionClient = new HypermediaClient(tokenAccessors);
 
 /**
- * Persiste en el server el idioma elegido (atributo `latestLocale`) cuando hay sesión, para que la
- * preferencia siga al usuario entre dispositivos y `hydrateLocaleFromUser` no la pise con un valor
- * stale en el próximo login. Best-effort: el idioma ya quedó en localStorage (vía el listener de
- * i18n), así que un fallo del PATCH NO debe romper el cambio de idioma. No-op si es anónimo.
+ * Stores the chosen language on the server (`latestLocale` attribute) when there is a session, so the
+ * preference follows the user across devices and `hydrateLocaleFromUser` does not override it with a
+ * stale value on the next login. Best-effort: the language is already in localStorage (through the
+ * i18n listener), so a failed PATCH must NOT break the language change. No-op when anonymous.
  */
 export async function persistLocaleToServer(locale: Locale): Promise<void> {
   const { currentUserUri, accessToken, refreshToken } = useSessionStore.getState();
@@ -288,7 +288,7 @@ export async function persistLocaleToServer(locale: Locale): Promise<void> {
       useSessionStore.setState({ currentUser: res.data });
     }
   } catch {
-    /* best-effort: la elección ya está en localStorage; no rompemos la UI. */
+    /* best-effort: the choice is already in localStorage; do not break the UI. */
   }
 }
 

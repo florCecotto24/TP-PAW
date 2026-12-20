@@ -11,7 +11,10 @@ import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
-/** REST availability period ({@code application/vnd.paw.availability.v1+json}). */
+/**
+ * REST availability period ({@code application/vnd.paw.availability.v1+json}): the pickup point without its
+ * street number, which only {@link AvailabilityPrivateDto} carries.
+ */
 public final class AvailabilityDto {
 
     private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ISO_LOCAL_DATE;
@@ -20,7 +23,6 @@ public final class AvailabilityDto {
     private String endDate;
     private BigDecimal dayPrice;
     private String startPointStreet;
-    private String startPointNumber;
     private String checkInTime;
     private String checkOutTime;
     private String kind;
@@ -29,24 +31,12 @@ public final class AvailabilityDto {
     public AvailabilityDto() {
     }
 
-    /** {@code availability.v1}: the pickup point without its street number, which is often the owner's home. */
     public static AvailabilityDto fromPublic(final CarAvailability availability, final UriInfo uriInfo) {
-        return from(availability, false, uriInfo);
-    }
-
-    /** {@code availability.private.v1}, for the owner and admins: with the street number of the pickup point. */
-    public static AvailabilityDto fromPrivate(final CarAvailability availability, final UriInfo uriInfo) {
-        return from(availability, true, uriInfo);
-    }
-
-    private static AvailabilityDto from(
-            final CarAvailability availability, final boolean withStreetNumber, final UriInfo uriInfo) {
         final AvailabilityDto dto = new AvailabilityDto();
         dto.startDate = ISO_DATE.format(availability.getStartInclusive());
         dto.endDate = ISO_DATE.format(availability.getEndInclusive());
         dto.dayPrice = availability.getDayPriceValue();
         dto.startPointStreet = availability.getStartPointStreet();
-        dto.startPointNumber = withStreetNumber ? availability.getStartPointNumber().orElse(null) : null;
         dto.checkInTime = availability.getCheckInTime().toString();
         dto.checkOutTime = availability.getCheckOutTime().toString();
         dto.kind = CarRestEnums.toRestName(availability.getKind());
@@ -69,7 +59,6 @@ public final class AvailabilityDto {
         dto.endDate = ISO_DATE.format(segment.getTo());
         dto.dayPrice = segment.getDayPrice();
         dto.startPointStreet = segment.getPublicLocation();
-        dto.startPointNumber = null;
         dto.checkInTime = segment.getCheckInTime().toString();
         dto.checkOutTime = segment.getCheckOutTime().toString();
         dto.kind = CarRestEnums.toRestName(CarAvailability.Kind.OFFERED);
@@ -118,14 +107,6 @@ public final class AvailabilityDto {
 
     public void setStartPointStreet(final String startPointStreet) {
         this.startPointStreet = startPointStreet;
-    }
-
-    public String getStartPointNumber() {
-        return startPointNumber;
-    }
-
-    public void setStartPointNumber(final String startPointNumber) {
-        this.startPointNumber = startPointNumber;
     }
 
     public String getCheckInTime() {

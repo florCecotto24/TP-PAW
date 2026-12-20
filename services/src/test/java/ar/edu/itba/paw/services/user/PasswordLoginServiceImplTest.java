@@ -27,7 +27,7 @@ class PasswordLoginServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        limiter = OtpAttemptLimiter.forTests(MAX_ATTEMPTS, Duration.ofMinutes(15));
+        limiter = InMemoryOtpAttempts.limiter(MAX_ATTEMPTS, Duration.ofMinutes(15));
         service = new PasswordLoginServiceImpl(new PrefixEncoder(), limiter);
     }
 

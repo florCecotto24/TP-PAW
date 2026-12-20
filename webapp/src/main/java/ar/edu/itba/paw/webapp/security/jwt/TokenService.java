@@ -34,6 +34,10 @@ public interface TokenService {
      */
     ParsedJwt parseToken(String token);
 
-    record ParsedJwt(JwtTokenType type, RydenUserDetails principal) {
+    /**
+     * What a valid token says: its type and the account it stands for. Roles, names and the email are not in
+     * it: the filter reads them from the database on every request.
+     */
+    record ParsedJwt(JwtTokenType type, long userId, int passwordVersion) {
     }
 }

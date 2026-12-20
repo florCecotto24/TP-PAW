@@ -1,12 +1,12 @@
-// Tipos locales del área AUTH.
+// Local types of the AUTH feature.
 
-/** Estado del formulario de login. */
+/** Login form state. */
 export interface LoginForm {
   email: string;
   password: string;
 }
 
-/** Estado del formulario de registro (espeja UserCreateDto del contrato). */
+/** Sign-up form state (mirrors the contract's UserCreateDto). */
 export interface RegisterForm {
   email: string;
   forename: string;
@@ -15,24 +15,19 @@ export interface RegisterForm {
   passwordConfirm: string;
 }
 
-/** `PATCH /users/{id}` body that asks for a password-reset code; it does not erase the password. */
-export interface PasswordResetCodeRequest {
-  password: null;
-}
-
-/** `PATCH /users/{id}` body that asks for a new email-verification code. */
-export interface VerificationCodeRequest {
-  emailVerified: false;
+/** `POST /users` body of the two code requests (password reset, new verification code). */
+export interface AccountCodeRequest {
+  email: string;
 }
 
 /**
- * Cuerpo del PATCH /users/{id} para completar reset.
- * El OTP viaja en Authorization: Basic email:otp (no en el JSON).
+ * Body of PATCH /users/{id} that completes a password reset.
+ * The OTP travels in Authorization: Basic email:otp (not in the JSON).
  */
 export interface PasswordResetPatch {
   password: string;
   passwordConfirm: string;
 }
 
-/** Pasos del flujo de recuperación de clave (dos pasos, una sola página). */
+/** Steps of the password-recovery flow (two steps, one page). */
 export type ForgotStep = 'request' | 'reset';

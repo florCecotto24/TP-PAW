@@ -26,6 +26,7 @@ import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.AvailabilityDto;
+import ar.edu.itba.paw.webapp.dto.rest.AvailabilityPrivateDto;
 import ar.edu.itba.paw.webapp.form.car.AvailabilityCreateForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
@@ -114,7 +115,7 @@ public final class CarAvailabilityHttpSupport {
                 .build();
         return Response.created(location)
                 .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
-                .entity(AvailabilityDto.fromPrivate(availability, uriInfo))
+                .entity(AvailabilityPrivateDto.from(availability, uriInfo))
                 .build();
     }
 
@@ -134,7 +135,7 @@ public final class CarAvailabilityHttpSupport {
         final CarAvailability availability = carAvailabilityService.findByIdForCar(carId, availabilityId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         if (asPrivate) {
-            return Response.ok(AvailabilityDto.fromPrivate(availability, uriInfo))
+            return Response.ok(AvailabilityPrivateDto.from(availability, uriInfo))
                     .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                     .build();
         }
@@ -159,7 +160,7 @@ public final class CarAvailabilityHttpSupport {
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
                 viewer.getUserId(), carId, availabilityId, toInput(form), Instant.now());
-        return Response.ok(AvailabilityDto.fromPrivate(updated, uriInfo))
+        return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
                 .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                 .build();
     }

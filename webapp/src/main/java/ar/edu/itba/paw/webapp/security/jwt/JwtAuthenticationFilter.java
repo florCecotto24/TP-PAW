@@ -3,8 +3,6 @@ package ar.edu.itba.paw.webapp.security.jwt;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 
 import javax.servlet.FilterChain;
@@ -25,20 +23,16 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.UserService;
-import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.security.SecurityErrorWriter;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
-import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.LoginRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.PasswordResetRequiredAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
-import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
  * Resolves authentication from {@code Authorization: Basic} (login) or {@code Bearer} (access/refresh).
@@ -55,21 +49,20 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BASIC_SCHEME = "Basic";
     private static final String BEARER_SCHEME = "Bearer";
-    private static final ObjectMapper ERROR_MAPPER = new ObjectMapper();
 
     private final AuthenticationManager authenticationManager;
     private final TokenService tokenService;
     private final UserService userService;
-    private final LocaleMessages localeMessages;
+    private final SecurityErrorWriter errorWriter;
 
     public JwtAuthenticationFilter(final AuthenticationManager authenticationManager,
                                    final TokenService tokenService,
                                    final UserService userService,
-                                   final LocaleMessages localeMessages) {
+                                   final SecurityErrorWriter errorWriter) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.userService = userService;
-        this.localeMessages = localeMessages;
+        this.errorWriter = errorWriter;
     }
 
     @Override
@@ -109,13 +102,13 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             final byte[] decoded = Base64.decode(credentialsBase64.getBytes(StandardCharsets.UTF_8));
             credentials = new String(decoded, StandardCharsets.UTF_8);
         } catch (final IllegalArgumentException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",
+            writeUnauthorized(response, "invalid_credentials",
                     MessageKeys.AUTH_CREDENTIALS_INVALID);
             return false;
         }
         final int colon = credentials.indexOf(':');
         if (colon < 0) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",
+            writeUnauthorized(response, "invalid_credentials",
                     MessageKeys.AUTH_CREDENTIALS_INVALID);
             return false;
         }
@@ -141,7 +134,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
             return true;
         } catch (final PasswordResetRequiredAuthenticationException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "password_reset_required",
+            writeUnauthorized(response, "password_reset_required",
                     MessageKeys.AUTH_PASSWORD_RESET_REQUIRED);
             return false;
         } catch (final LoginRateLimitedAuthenticationException ex) {
@@ -152,12 +145,8 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             writeTooManyAttempts(
                     response, "otp_rate_limited", MessageKeys.USER_OTP_ATTEMPTS_EXCEEDED, ex.getRetryAfterSeconds());
             return false;
-        } catch (final InvalidVerificationCodeAuthenticationException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.USER_VERIFICATION_CODE_INVALID,
-                    MessageKeys.USER_VERIFICATION_CODE_INVALID);
-            return false;
         } catch (final AuthenticationException ex) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "invalid_credentials",
+            writeUnauthorized(response, "invalid_credentials",
                     MessageKeys.AUTH_CREDENTIALS_INVALID);
             return false;
         }
@@ -202,10 +191,9 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /** The principal a well-signed token stands for today, or empty when the token no longer holds. */
     private Optional<RydenUserDetails> currentPrincipal(final TokenService.ParsedJwt parsed) {
-        final RydenUserDetails claims = parsed.principal();
         // Refresh and access both reload roles from the DB, so demotions apply without waiting for the TTL.
         // A password-reset code never gets a token, so the roles a token names are never needed here.
-        return reloadPrincipalFromDatabase(claims.getUserId(), claims.getPasswordVersion());
+        return reloadPrincipalFromDatabase(parsed.userId(), parsed.passwordVersion());
     }
 
     private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {
@@ -272,33 +260,16 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void writeTooManyAttempts(final HttpServletResponse response, final String code,
                                       final String messageKey, final long retryAfterSeconds) throws IOException {
-        response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
-        writeError(response, 429, code, messageKey);
+        errorWriter.tooManyRequests(response, code, messageKey, retryAfterSeconds);
     }
 
     private void writeInvalidToken(final HttpServletResponse response,
                                    final String code, final String messageKey) throws IOException {
-        writeError(response, HttpServletResponse.SC_UNAUTHORIZED, BearerChallenge.INVALID_TOKEN, code, messageKey);
+        errorWriter.unauthorized(response, BearerChallenge.INVALID_TOKEN, code, messageKey);
     }
 
-    private void writeError(final HttpServletResponse response, final int status,
-                            final String code, final String messageKey) throws IOException {
-        writeError(response, status, BearerChallenge.DEFAULT, code, messageKey);
-    }
-
-    /** The message is resolved in the request's language ({@code RydenLocaleFilter} runs before this one). */
-    private void writeError(final HttpServletResponse response, final int status, final String challenge,
-                            final String code, final String messageKey) throws IOException {
-        response.setStatus(status);
-        if (status == HttpServletResponse.SC_UNAUTHORIZED) {
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
-        }
-        response.setContentType(VndMediaType.ERROR_V1_JSON);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        final Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", status);
-        body.put("code", code);
-        body.put("message", localeMessages.msg(messageKey));
-        response.getWriter().write(ERROR_MAPPER.writeValueAsString(body));
+    private void writeUnauthorized(final HttpServletResponse response,
+                                   final String code, final String messageKey) throws IOException {
+        errorWriter.unauthorized(response, BearerChallenge.DEFAULT, code, messageKey);
     }
 }

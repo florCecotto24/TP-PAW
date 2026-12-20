@@ -35,7 +35,6 @@ import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordLoginService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
-import ar.edu.itba.paw.webapp.security.auth.exception.InvalidVerificationCodeAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.LoginRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.OtpRateLimitedAuthenticationException;
 import ar.edu.itba.paw.webapp.security.auth.exception.PasswordResetRequiredAuthenticationException;
@@ -180,14 +179,14 @@ class RydenAuthenticationProviderTest {
     }
 
     @Test
-    void testAnUnverifiedAccountWithAWrongCodeIsToldSo() {
+    void testAnUnverifiedAccountWithAWrongCodeIsBadCredentials() {
         // 1.Arrange
         storedAccount(HASH, false);
         Mockito.when(emailVerificationService.verifyEmailAndConsumeCode(EMAIL, SECRET))
                 .thenThrow(new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID));
 
         // 2.Act / 3.Assert
-        assertThrows(InvalidVerificationCodeAuthenticationException.class, this::signIn);
+        assertThrows(BadCredentialsException.class, this::signIn);
     }
 
     @Test
