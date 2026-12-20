@@ -20,7 +20,17 @@ public interface EmailVerificationService {
     void requestVerificationCode(String email, Locale locale);
 
     /**
-     * Validates the code for {@code email}, marks the account verified, and returns the user id. Counts an
+     * Whether {@code code} is an active verification code of the pending account of {@code email}, without
+     * using it up ({@code Basic email:code}). Counts an attempt before checking while the account has an active
+     * code; a right code clears the count. An unknown, verified or deleted account is {@code false}.
+     *
+     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException when the attempts ran out
+     */
+    boolean matchesVerificationCode(String email, String code);
+
+    /**
+     * Validates the code for {@code email}, marks the account verified, and returns the user id
+     * ({@code PATCH /users/{id}} with {@code emailVerified: true}). Counts an
      * attempt before checking; a right code clears the count.
      *
      * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException when the attempts ran out

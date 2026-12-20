@@ -465,4 +465,73 @@ class EmailVerificationServiceImplTest {
         // 3.Assert
         Assertions.assertEquals(USER_ID, returnedId);
     }
+
+    @Test
+    void testMatchesVerificationCodeAcceptsTheMailedCode() {
+        // 1.Arrange
+        pendingAccountWithCode("123456");
+
+        // 2.Act
+        final boolean matches = service.matchesVerificationCode(EMAIL, "123456");
+
+        // 3.Assert
+        Assertions.assertTrue(matches);
+    }
+
+    @Test
+    void testMatchesVerificationCodeKeepsTheCode() {
+        // 1.Arrange — the PATCH that verifies uses it up, not the sign-in that names the account
+        pendingAccountWithCode("123456");
+
+        // 2.Act
+        service.matchesVerificationCode(EMAIL, "123456");
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedCodeFor(USER_ID).isPresent());
+    }
+
+    @Test
+    void testMatchesVerificationCodeRejectsAWrongCode() {
+        // 1.Arrange
+        pendingAccountWithCode("123456");
+
+        // 2.Act
+        final boolean matches = service.matchesVerificationCode(EMAIL, "000000");
+
+        // 3.Assert
+        Assertions.assertFalse(matches);
+    }
+
+    @Test
+    void testMatchesVerificationCodeRejectsTheCodeOfAVerifiedAccount() {
+        // 1.Arrange
+        final User verified = User.builder().id(USER_ID).email(EMAIL).forename("Ada").surname("Lovelace")
+                .emailValidated(true).build();
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(verified));
+
+        // 2.Act
+        final boolean matches = service.matchesVerificationCode(EMAIL, "123456");
+
+        // 3.Assert
+        Assertions.assertFalse(matches);
+    }
+
+    @Test
+    void testMatchesVerificationCodeRejectsTheRightCodeAfterTheLastAttempt() {
+        // 1.Arrange
+        pendingAccountWithCode("123456");
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            service.matchesVerificationCode(EMAIL, "000000");
+        }
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(OtpAttemptsExceededException.class,
+                () -> service.matchesVerificationCode(EMAIL, "123456"));
+    }
+
+    private void pendingAccountWithCode(final String code) {
+        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, code), Instant.now().plus(Duration.ofMinutes(5)));
+    }
 }
