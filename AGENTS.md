@@ -1,6 +1,6 @@
 # Repository guidance
 
-**`agents.md`** is the repository guidance for Cursor, Claude Code, and other coding agents. Edit this file only.
+`AGENTS.md` holds the conventions this repository follows: modules, layers, REST, persistence and tests. It is the only context file in the repo.
 
 ## Commands
 
@@ -18,14 +18,14 @@ cd frontend && npm run dev
 # Run all tests
 mvn test
 
-# Run a single test class (add -am when running one module alone)
-mvn test -pl persistence -Dtest=CarJpaDaoTest
+# Run a single test class (-am builds the modules it depends on)
+mvn test -pl persistence -am -Dtest=CarJpaDaoTest -Dsurefire.failIfNoSpecifiedTests=false
 
 # Frontend Vitest only
 cd frontend && npm test
 ```
 
-The app is served at `http://localhost:8080/` with context path **`/paw-2026a-08`** (same as Pampero; see `application/application.properties` and Jetty `contextPath`):
+The app is served at `http://localhost:8080/` with context path **`/paw-2026a-08`** (same as Pampero; set by the Jetty `contextPath` in `webapp/pom.xml` and by the WAR name on Tomcat):
 
 - **SPA UI**: `http://localhost:8080/paw-2026a-08/...` (client routes)
 - **REST API**: `http://localhost:8080/paw-2026a-08/api/...`
@@ -40,16 +40,16 @@ During SPA development, Vite typically serves the UI on its own port with `base:
 
 - Java 21
 - Maven
-- PostgreSQL reachable with credentials in **`webapp/src/main/resources/application/application.properties`** (`spring.datasource.url`, `spring.datasource.username`, `spring.datasource.password`). Optional overrides: `application-${spring.profiles.active}.properties` (see `@PropertySources` in `WebConfig`). Local development: use `application-local.properties` for a local PostgreSQL instance.
+- PostgreSQL reachable with the credentials (`spring.datasource.url`, `spring.datasource.username`, `spring.datasource.password`) of `webapp/src/main/resources/application/application-local.properties` (profile `local`, which `jetty:run` sets) or `application-deployed.properties` (any other profile). Both are gitignored and copied from their `.example` files; `application.properties` holds only the shared settings, no secrets.
 - **Node 20+** for local SPA work. Full Maven builds install Node via `frontend-maven-plugin`.
 
-**Jetty + SPA:** `jetty:run` serves `target/webapp-composite/` (static shell from `webapp/src/main/webapp/` merged with `frontend/dist/` from the last `npm run build`). Run `mvn compile -pl webapp -am` before Jetty so the frontend build is current; do not commit hashed bundles under `webapp/src/main/webapp/public/`.
+**Jetty + SPA:** `jetty:run` serves `target/webapp-composite/` (`WEB-INF` from `webapp/src/main/webapp/` merged with `frontend/dist/` from the last `npm run build`). Run `mvn compile -pl webapp -am` before Jetty so the frontend build is current, and `mvn install -DskipTests` after changing another module, since `jetty:run -pl webapp` takes the other modules from the local Maven repository; do not commit hashed bundles under `webapp/src/main/webapp/public/`.
 
 ### Data source and schema (JPA)
 
 PostgreSQL **`DataSource`** is built in **`RydenDataSourceFactory`**: idempotent baseline **`classpath:db/ryden_baseline.sql`**, then **Flyway** on **`classpath:db/migration/`** (`V2__`, `V3__`, …).
 
-At runtime, **`application.properties`** must keep `hibernate.hbm2ddl.auto=update` — **cátedra requirement** (do not change to `none` / `validate`). `WebConfig#entityManagerFactory` reads that property. Flyway still applies versioned migrations (`V<number>__<description>.sql`) via **`RydenDataSourceFactory`**; auto-DDL does not replace shipping migrations. The dialect is `PostgreSQL10Dialect`. `unique = true` on a column that already exists creates nothing under `update`, so every one-to-one FK gets its `UNIQUE` from a migration, named `<table>_<column>_unique`. Flyway flags: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
+At runtime, **`application.properties`** must keep `hibernate.hbm2ddl.auto=update` — **course requirement** (do not change to `none` / `validate`). `WebConfig#entityManagerFactory` reads that property. Flyway still applies versioned migrations (`V<number>__<description>.sql`) via **`RydenDataSourceFactory`**; auto-DDL does not replace shipping migrations. The dialect is `PostgreSQL10Dialect`. `unique = true` on a column that already exists creates nothing under `update`, so every one-to-one FK gets its `UNIQUE` from a migration, named `<table>_<column>_unique`. Flyway flags: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
 
 ## Architecture
 
@@ -58,9 +58,9 @@ This is a **car rental platform**: multi-module **Maven**, strict layer separati
 ### Module dependency chain
 
 ```
-frontend  →  (assets into WAR)  webapp → services → persistence → models
-                                         ↑            ↑
-                              service-contracts  persistence-contracts
+models ← persistence-contracts ← persistence
+models ← service-contracts ← services (which also uses persistence-contracts)
+webapp compiles against service-contracts only; services and persistence are runtime dependencies
 ```
 
 `frontend` builds with `frontend-maven-plugin` before `webapp`; `maven-war-plugin` embeds `frontend/dist` into the WAR.
@@ -69,7 +69,7 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
 
 - **models** — JPA entities (`domain/`), transport DTOs by domain (`dto/car/`, `dto/reservation/`, …; REST wire DTOs live in `webapp/.../dto/rest/`), mail payloads (`email/`), `security/UserRole` and `util/` by concern. `util/time/AppTimezone.WALL_ZONE` is the single source of the business timezone; UI page sizes live in `AppPaginationProperties` (webapp), never in services.
 - **persistence-contracts** — DAO interfaces (`CarDao`, `ReservationDao`, …).
-- **persistence** — JPA DAOs under feature packages (`persistence/car/`, `persistence/reservation/`, …) as `*JpaDao`. Tests run against HSQLDB.
+- **persistence** — JPA DAOs under feature packages (`persistence/car/`, `persistence/reservation/`, …) as `*JpaDao` (`LocationDao` is `CabaNeighborhoodCatalog`, loaded once at startup). Tests run against HSQLDB.
 - **service-contracts** — Service interfaces, shared exceptions, `MessageKeys` for i18n codes.
 - **services** — Business logic, email, async mail tasks, scheduling.
 - **frontend** — Vite + React 18 + TypeScript SPA (`ryden-spa`). Feature-sliced UI under `frontend/src/features/`; hypermedia client under `frontend/src/api/`.
@@ -78,15 +78,15 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
 ### Key conventions
 
 - **Dependency injection**: Constructor injection with `@Autowired`.
-- **Persistence**: JPA via Hibernate. DAOs use `@PersistenceContext EntityManager em` with `em.find`, `em.persist`, JQL (`em.createQuery("FROM …", …)`), and **`em.createNativeQuery`** for DTO projections (`Object[]`) and read-only reporting. For **writable** work, prefer mutating **managed entities** (dirty checking at flush) over bulk JPQL `UPDATE`/`DELETE` or native `executeUpdate()` on entity-mapped tables unless the PR documents a justified exception. Prefer **named parameters** (`:name`) in native SQL for clarity and safe binding. `*JpaDao` classes are `@Repository` and `@Transactional` where appropriate; `EntityManagerFactory` and `JpaTransactionManager` are wired in `WebConfig` (runtime) and `TestPersistenceConfig` (tests). Entities are scanned from `ar.edu.itba.paw.models`.
-- **Pessimistic locks**: take row locks through the DAO's `findForUpdate` helper (`em.find`, then `em.flush()` and `em.refresh(entity, LockModeType.PESSIMISTIC_WRITE)`; see `ReservationJpaDao`, `CarJpaDao`, `UserJpaDao#getUserByIdForUpdate`). Never `em.find(…, PESSIMISTIC_WRITE)` alone: with `OpenEntityManagerInViewFilter` the entity is usually already in the persistence context, and Hibernate then locks the row without re-reading it, so the checks after the lock run on stale values (audit F-05). Decide state-dependent values (refund required, deadlines) inside the locked DAO method, not from the copy the service loaded earlier. Lock order: a user row before car rows (account deletion, reservation creation, insurance and gallery uploads, whose file insert share-locks the owner), before its password reset and email verification codes (issuing, using or discarding them) and its OTP attempt windows, and before the reservation for refund receipts and rated reviews (their inserts share-lock the owner, or the reservation and the car), and several cars by ascending id, so two transactions cannot deadlock. `OtpPurgeService` deletes expired rows without the user lock, one table per transaction, so it never holds rows of one table while waiting for another. A method that must tolerate the row being gone takes the lock with a query (`setLockMode`) instead: refreshing a deleted row throws and marks the transaction rollback-only (`OtpAttemptWindowJpaDao`).
+- **Persistence**: JPA via Hibernate. DAOs use `@PersistenceContext EntityManager em` with `em.find`, `em.persist`, JPQL (`em.createQuery("FROM …", …)`), and **`em.createNativeQuery`** for DTO projections (`Object[]`) and read-only reporting. For **writable** work, prefer mutating **managed entities** (dirty checking at flush) over bulk JPQL `UPDATE`/`DELETE` or native `executeUpdate()` on entity-mapped tables unless the PR documents a justified exception. Prefer **named parameters** (`:name`) in native SQL for clarity and safe binding. `*JpaDao` classes are `@Repository` and `@Transactional` where appropriate; `EntityManagerFactory` and `JpaTransactionManager` are wired in `WebConfig` (runtime) and `TestPersistenceConfig` (tests). Entities are scanned from `ar.edu.itba.paw.models`.
+- **Pessimistic locks**: take row locks through the DAO's `findForUpdate` helper (`em.find`, then `em.flush()` and `em.refresh(entity, LockModeType.PESSIMISTIC_WRITE)`; see `ReservationJpaDao`, `CarJpaDao`, `UserJpaDao#getUserByIdForUpdate`). Never `em.find(…, PESSIMISTIC_WRITE)` alone: with `OpenEntityManagerInViewFilter` the entity is usually already in the persistence context, and Hibernate then locks the row without re-reading it, so the checks after the lock run on stale values. Decide state-dependent values (refund required, deadlines) inside the locked DAO method, not from the copy the service loaded earlier. Lock order: a user row before car rows (account deletion, reservation creation, insurance and gallery uploads, whose file insert share-locks the owner), before its password reset and email verification codes (issuing, using or discarding them) and its OTP attempt windows, and before the reservation for refund receipts and rated reviews (their inserts share-lock the owner, or the reservation and the car), and several cars by ascending id, so two transactions cannot deadlock. `OtpPurgeService` deletes expired rows without the user lock, one table per transaction, so it never holds rows of one table while waiting for another. A method that must tolerate the row being gone takes the lock with a query (`setLockMode`) instead: refreshing a deleted row throws and marks the transaction rollback-only (`OtpAttemptWindowJpaDao`).
 - **Optimistic locks**: `User`, `Car` and `Reservation` carry `@Version`. A write based on a stale copy fails with `OptimisticLockingFailureException`, mapped to `409 error.conflict` (`OptimisticLockingFailureExceptionMapper`). Methods that lock with `findForUpdate` refresh the row, so they write the current version. A bulk JPQL or native `UPDATE` on those tables must also do `version = version + 1`.
-- **Current time**: services and DAOs read it from the injected `Clock` bean (`OffsetDateTime.now(clock)`, `LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE))`), never from `now()` without it. When the service already passes `now` to a DAO method, the DAO uses that value. Tests fix the time with `TestClock#fixAt`.
-- **Entity mapping**: Prefer `@ManyToOne` / associations with `FetchType.LAZY` where the domain already models them (e.g. `Reservation` → `Car`, `Car` → `User` owner). Older scalar-FK + explicit JQL join patterns may still appear in places; do not introduce new ones without cause. Consider `OpenEntityManagerInViewFilter` for lazy navigation inside REST handlers (not view rendering).
+- **Current time**: services and DAOs read it from the injected `Clock` bean (`OffsetDateTime.now(clock)`, `LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE))`), never from `now()` without it. When the service already passes `now` to a DAO method, the DAO uses that value. DAO tests fix it with `TestClock#fixAt`; service tests pass a `Clock.fixed`.
+- **Entity mapping**: Prefer `@ManyToOne` / associations with `FetchType.LAZY` where the domain already models them (e.g. `Reservation` → `Car`, `Car` → `User` owner). Older scalar-FK + explicit JPQL join patterns may still appear in places; do not introduce new ones without cause. `OpenEntityManagerInViewFilter` is on for every request (`web.xml`), so REST code may navigate the LAZY associations of one entity; lists still pre-fetch them in the DAO (see **N+1 queries**).
 - **Enum persistence**: taxonomy enums (`Car.Type`, …) may use `@Enumerated(EnumType.STRING)`; lifecycle enums (`Car.Status`, `Reservation.Status`) use **`AttributeConverter`** implementations that persist **lowercase** names to match legacy SQL and `LOWER(status)` filters.
 - **IDs**: sequences use `@GeneratedValue(strategy = GenerationType.SEQUENCE, …)` with `@SequenceGenerator(…, allocationSize = 1)` aligned with PostgreSQL sequences.
 - **Pagination**: paginate in SQL (`LIMIT`/`OFFSET` + separate `COUNT`) — never overfetch and slice in memory. For entity queries with joins, avoid relying on `setFirstResult` / `setMaxResults` alone on large sets — prefer ID-page + `IN` fetch or DTO-native queries.
-- **Configuration**: Java `@Configuration` (`WebConfig`, `SpringMailConfig`, `WebAuthConfig`, …) plus `web.xml` for servlet/filter bootstrap (Jersey `ServletContainer` as a **filter** on `/api/*`). Properties from `application/application.properties`; profile overrides from `application/application-{profile}.properties` if present.
+- **Configuration**: Java `@Configuration` (`WebConfig`, `SpringMailConfig`, `WebAuthConfig`, …) plus `web.xml` for servlet/filter bootstrap (Jersey `ServletContainer` as a **filter** on `/api/*`). Properties from `application/application.properties`, plus `application-local.properties` (profile `local`) or `application-deployed.properties` (any other profile).
 - **Dependency versions**: Root `pom.xml` `<dependencyManagement>`; child POMs omit versions where managed. JPA stack: Hibernate 5.6.x, `javax.persistence-api` 2.2, `spring-orm` aligned with Spring 5.3. Jersey version: `jersey.version` in root POM.
 - **UI**: source in `frontend/src/`; production assets come from `frontend/dist/` (`index.html` + `/public/`) and are merged into the WAR and Jetty composite webapp at build time. Static images live under `frontend/src/assets/images/` and are **imported** from components, so Vite emits them hashed under `/public/` (immutable cache); do not add images under `webapp/src/main/webapp/`. Deep links are handled by `SpaFallbackFilter` (HTML GETs → `/index.html`).
 - **Component scan** (`WebConfig`): `ar.edu.itba.paw.webapp.controller`, `.exception.mapper`, `.util`, `.support`, `.security`, `.validation`, `.config.properties`, plus `ar.edu.itba.paw.services`, `.persistence`, `.mail`, `.policy`, `.scheduling`, `.util`. **Excludes** Spring `@Controller` (no MVC controllers). Servlet listeners are declared in `WEB-INF/web.xml`.
@@ -101,7 +101,7 @@ New migrations: `V<number>__<description>.sql` under `webapp/src/main/resources/
 
 ## Internationalization (i18n)
 
-- **Server messages / errors**: `ReloadableResourceBundleMessageSource` with `classpath:messages/messages` and `classpath:messages/exception/exception-messages`. Used by Jersey exception mappers, Bean Validation, and related server copy. Spanish and English property files.
+- **Server messages / errors**: `ReloadableResourceBundleMessageSource` with `classpath:messages/messages` and `classpath:messages/exception/exception-messages`. Used by the Jersey exception mappers and `LocalValidatorFactoryBean`; Jersey's `@Valid` reads the same `messages/messages` bundle through `ValidationContextResolver`. Spanish and English property files.
 - **Server locale**: `RydenLocaleResolver` — priority: the request's supported `Accept-Language`, else the signed-in user's `latest_locale` (stored at sign-up, then by `PATCH /users/{id}`), else **Spanish** (`SupportedLocales.DEFAULT`); no cookie takes part, and every error carries `Vary: Accept-Language`. `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
 - **SPA UI**: **i18next** + react-i18next in `frontend/src/i18n/` — default **`es`**, fallback **`en`**. Feature modules export `*I18n` `{ es, en }` (e.g. `features/profile/i18n.ts`) merged with shared `locales/*.json`. Logged-in preference can sync via user `latestLocale` (PATCH `/users/{id}`).
 - **Mail**: `mail/messages/MailMessages.properties`, `MailMessages_es.properties`, `MailMessages_en.properties` under **services**. `@Async` mail must not rely on `LocaleContextHolder` — capture locale on the request thread (e.g. reservation mail payload getters).
@@ -119,10 +119,10 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 - **Login**: `Authorization: Basic` on a probe request → response headers `X-Access-Token` / `X-Refresh-Token`; `Link` rel `authenticated-user` carries the user URN (no `/me`).
 - **API calls**: `Authorization: Bearer <access>`; refresh with the refresh token when access expires (SPA retries once on 401, one shared refresh for concurrent 401s, never ahead of the request). An invalid or expired Bearer is a 401 even on public endpoints; if the refresh is rejected too, the SPA drops the session and repeats the request without `Authorization`.
-- **Rate limits**: per account, never per IP nor in memory: windows in `otp_attempt_windows` (`OtpAttemptLimiter`, limits in `application.properties`) count, each on its own, the wrong passwords sent with Basic (`PasswordLoginService`), the codes tried with Basic (only while the account has an active one), the verification codes issued and the password-reset codes issued. Both codes are asked for with `POST /users` and an `{"email": …}` body, the password-reset or verification-code vendor type, no session; the answer is always a 204, whether the address has an account or not, is verified or not, already has an active code or has spent its quota, so it never tells whether an email is registered (an unverified account gets no reset code and counts nothing). Wrong passwords and codes tried past the limit answer 429 with `Retry-After` in seconds. Past the limit of wrong passwords no password is compared, the right one included (`OtpAttemptLimiter#requireLoginAllowed`), so the limit really slows down a guess; the right password before the limit clears the count. Past that limit the reset code still gets in, so a third party cannot lock an owner out, while its own attempts last, and completing the reset clears that count too. `OtpPurgeScheduler` (`app.scheduler.otp-purge.cron`) deletes the expired codes and the windows older than the longest window, one bulk `DELETE` per table, each in its own transaction. The SPA and the mails read how long a code lasts from `app.validation.otp-code-ttl-minutes` (`user.otpCodeTtlMinutes` of the client config), never from a typed number.
+- **Rate limits**: per account, never per IP nor in memory: windows in `otp_attempt_windows` (`OtpAttemptLimiter`, limits in `application.properties`) count, each on its own, the wrong passwords sent with Basic (`PasswordLoginService`), the codes tried with Basic (only while the account has an active one), the verification codes issued and the password-reset codes issued. Both codes are asked for with `POST /users` and an `{"email": …}` body, the password-reset or verification-code vendor type, no session; a well-formed request always gets a 204, whether the address has an account or not, is verified or not, already has an active code or has spent its quota, so it never tells whether an email is registered (an unverified account gets no reset code and counts nothing). Wrong passwords and codes tried past the limit answer 429 with `Retry-After` in seconds. Past the limit of wrong passwords no password is compared, the right one included (`OtpAttemptLimiter#requireLoginAllowed`), so the limit really slows down a guess; the right password before the limit clears the count. Past that limit the reset code still gets in, so a third party cannot lock an owner out, while its own attempts last, and completing the reset clears that count too. `OtpPurgeScheduler` (`app.scheduler.otp-purge.cron`) deletes the expired codes and the windows older than the longest window, one bulk `DELETE` per table, each in its own transaction. The SPA and the mails read how long a code lasts from `app.validation.otp-code-ttl-minutes` (`user.otpCodeTtlMinutes` of the client config), never from a typed number.
 - **Mailed codes**: `Basic email:code` with a password-reset or verification code answers only the `Link` rel `authenticated-user`, no tokens, and authorizes nothing but `PATCH` of that user (`AccountCodeAuthenticationToken`), which uses the code up: the new password for a reset, `{"emailVerified": true}` alone for a verification, which answers `X-Access-Token` / `X-Refresh-Token` as a sign-in would. A GET never verifies an account.
 - **Accounts without a password hash** (legacy): a verified one signs in with Basic only through the password reset; anything else is a 401 `password_reset_required`, and the SPA links to `/forgot-password`. No password is ever mailed.
-- **Access checks**: when who may call an endpoint is a precondition on its path or query params, it is a `@PreAuthorize` on the resource method backed by a `*ResourceAccess` predicate (for example `CarResourceAccess#canListCars`, `ReservationResourceAccess#canListReservations`). Only a decision that depends on the parsed body or the negotiated representation (`car.private`, `user.private`, `availability.private`, per-field `PATCH`) stays in the support, through the same `*ResourceAccess` bean.
+- **Access checks**: when who may call an endpoint is a precondition on its path or query params, it is a `@PreAuthorize` on the resource method backed by a `*ResourceAccess` predicate (for example `CarResourceAccess#canListCars`, `ReservationResourceAccess#canListReservations`). A check on the bound body may also be a `@PreAuthorize` (`createUser`: only an admin creates an admin). Only a decision that depends on the parsed body or the negotiated representation (`car.private`, `user.private`, `availability.private`, per-field `PATCH`) stays in the support, through the same `*ResourceAccess` bean.
 - **SPA storage**: Zustand session store + localStorage (`frontend/src/session/`).
 - **Closed by default**: outside `/api` everything is public (the WAR only holds the SPA build there, so data always goes through `/api`); under `/api` only an exact list of public routes in `WebAuthConfig` and the requests no controller serves (`UnservedApiRequestMatcher`: Jersey answers them 404 or 405) pass without a session, and the last rule stays `anyRequest().authenticated()`. A new public endpoint goes in the list of `WebAuthConfig` **and** in the one of `AnonymousRoutesHttpTest`, which calls every route without a session.
 
@@ -130,11 +130,11 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 ## Dates and business rules (high level)
 
-- Car availability and reservation datetimes use wall zone `AppTimezone.WALL_ZONE` (Argentina) when parsing server-side. `AppTimezone` (in `models/util/`) is the single source of truth — never hardcode `ZoneId.of("America/Argentina/Buenos_Aires")` again.
+- Car availability and reservation datetimes use wall zone `AppTimezone.WALL_ZONE` (Argentina) when parsing server-side. `AppTimezone` (in `models/util/time/`) is the single source of truth — never hardcode `ZoneId.of("America/Argentina/Buenos_Aires")` again.
 - **Publishing / availability**: valid date order; period end not before **today** in that zone (`CarAvailabilityServiceImpl` and related car services).
 - **Availability layers**: `car_availability` rows are layered, and each day belongs to the newest row that covers it (`CarAvailability.NEWEST_FIRST`; WITHDRAWN rows mask). Editing or withdrawing a row only changes the days it still decides, never those of a newer row. A row a reservation was priced with (`ReservationAvailabilityService#isReferencedByReservation`) is that reservation's pickup snapshot: it never changes in place, new terms go in a new row on top. The `?month=` list returns computed stretches with no `self`; `links.availability` is the stored row to edit.
 - **Reserving**: pickup day not before **today**; interval must fit published availability (`ReservationPricingServiceImpl` / reservation services).
-- **Flatpickr**: `minDate: 'today'` in SPA calendars (e.g. `useSearchDatePickers`, `DetailReservationInlineCalendar`) complements server validation.
+- **Flatpickr**: `minDate: wallTodayYmd()` (today in the business zone) in SPA calendars (e.g. `useSearchDatePickers`, `DetailReservationInlineCalendar`) complements server validation.
 
 ## Development conventions
 
@@ -146,13 +146,13 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 - **Validation**: Jersey's `ValidationFeature` checks `@Valid` parameters with `ValidationContextResolver` (messages and field names), and its Spring bridge injects the constraint validators; `LocalValidatorFactoryBean` in `WebConfig` serves `FormValidationSupport` and the method validation of Spring beans. A JSON body parameter is always `@NotNull @Valid` (an empty or `null` body is then a 400 on `body`, checked before `@PreAuthorize`), and an optional text field that cannot be blank takes `@NullOrNotBlank`. Use `@Valid` and form validation support on resources — not Spring MVC validators.
 - **Javadoc**: Public contracts in `*-contracts` in **English**. Avoid HTML `<p>` in Javadoc; use extra `*` lines or `{@code}` / `{@link}`. Resources: short **English** class summary where it helps.
 
-### Quality and security (recurring audit)
+### Quality and security
 
 - **Spring versions**: Root `pom.xml` (`spring.version`, `spring-security.version`, `jersey.version`).
 - **JAX-RS resources**: Call **services** only, not DAOs. No embedded business rules or direct mail sends; use service APIs. Prefer constructor injection and minimal visibility.
 - **Exceptions & UX**: Domain failures → `RydenException` + message keys; Jersey **`ExceptionMapper`s** under `webapp.exception.mapper` must not expose raw `Throwable#getMessage()` to clients (i18n keys / structured error DTOs).
-- **SQL / queries**: Use parameterized JQL or native SQL with **bound parameters** (named or positional); never concatenate user input into queries.
-- **N+1 queries (strictly prohibited)**: Never return a `List<entity>` from a DAO and let callers trigger per-row lazy loads on LAZY associations. DAO methods that return a list of entities must pre-hydrate every association the known caller chain will navigate — typically via `JOIN FETCH` in JPQL, or ID-page + `IN` fetch / DTO-native projections (see **Pagination**). FK-only convenience accessors like `Reservation#getCarId()` / `#getRiderId()` are safe and need no fetch; property navigation across a non-FK association (`car.getOwner()`, `carModel.getBrand()`, …) is not. The fix belongs in the DAO; services and resources must not work around it. Existing pattern examples: `findReservationsWithOverdueRefundProof`, `findReservationsRequiringRefundProofForOwner`, and `loadReservationCardsByIdNativeQuery` in `ReservationJpaDao`.
+- **SQL / queries**: Use parameterized JPQL or native SQL with **bound parameters** (named or positional); never concatenate user input into queries.
+- **N+1 queries (strictly prohibited)**: Never return a `List<entity>` from a DAO and let callers trigger per-row lazy loads on LAZY associations. DAO methods that return a list of entities must pre-hydrate every association the known caller chain will navigate — typically via `JOIN FETCH` in JPQL, or ID-page + `IN` fetch / DTO-native projections (see **Pagination**). FK-only convenience accessors like `Reservation#getCarId()` / `#getRiderId()` are safe and need no fetch; property navigation across a non-FK association (`car.getOwner()`, `carModel.getBrand()`, …) is not. The fix belongs in the DAO; services and resources must not work around it. Existing pattern examples: `findReservationsWithOverdueRefundProof` and `findReservationsRequiringRefundProofForOwner` in `ReservationRefundProofJpaDao`, and `loadReservationCardsByIdNativeQuery` in `ReservationJpaDao`.
 - **Logging**: see **Logging** below (`logback/logback-prod.xml` in production, `logback-local.xml` locally).
 - **Style**: `final` where appropriate, private constructors on utility classes, immutable DTOs/criteria where practical; avoid magic numbers — read limits from `application.properties` (documented JVM fallbacks only where needed, e.g. `AppPaginationProperties`).
 - **Constructors (Effective Java)**: At most **one public constructor** per class. Do not overload constructors — use **static factories** (`of`, `forUpload`, `denied`, `wrapping`, …) or a **builder** when several creation shapes exist. JPA entities may keep a **package-private** no-arg constructor for Hibernate plus a single public constructor (or static factory) for application code. Spring beans: one `@Autowired` constructor only.
@@ -180,7 +180,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 #### Frontend (`frontend/`, Vitest)
 
-- **Primary style — contract tests** in `*.contract.test.ts`: alignment with `openapi.yaml`, hypermedia (`Link`, `X-Total-Count`, URN resolution under `/paw-2026a-08/api` (or stubbed `/webapp/api` in older tests)), JWT, multipart, and i18n `es`/`en` parity. Prefer these over UI/routing/client-validation unit tests.
+- **What to test**: the SPA's business logic (client validation, filters, pricing previews, reservation actions) with unit tests, and its agreement with the API with contract tests in `*.contract.test.ts`: alignment with `openapi.yaml`, hypermedia (`Link`, `X-Total-Count`, URN resolution under `/paw-2026a-08/api`), JWT, multipart, and i18n `es`/`en` parity.
 - **Unit helpers**: no real network; mock `fetch` when needed (e.g. `dateFormat.test.ts`, `navActive.test.ts`).
 - **AAA**: each `it` with `// 1.Arrange`, `// 2.Act`, `// 3.Assert` (or `// 2.Act / 3.Assert` when applicable).
 - **Names**: prefix `test` + behaviour (`testParseLinkHeaderReadsNextAndLastRels`).
@@ -195,7 +195,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
   - `router/`, `routes/` — `AppRouter`, `paths.ts`, nav helpers
   - `session/` — Zustand store + session client
   - `i18n/`, `styles/` — locales + `ryden-theme.css` / component CSS (`styles/components/*.css`, imported in a fixed order from `main.tsx` because the cascade depends on it)
-- **Hypermedia**: navigate via DTO `links` and `HypermediaClient` (`follow()`, `followLinkCollection`, `getLinkCollectionPage` in **`frontend/src/api/client.ts`**). Never invent API URLs from bare IDs.
+- **Hypermedia**: navigate via DTO `links` with `HypermediaClient.follow()` (**`frontend/src/api/client.ts`**). Never invent API URLs from bare IDs.
 - **API discovery**: on boot, **`frontend/src/api/apiDiscovery.ts`** loads `GET /api/` (`ApiIndex`) and caches top-level `links` (including `config` for **`clientConfig.ts`**). Feature code should follow those links rather than hardcoding `/paw-2026a-08/api/...` paths.
 - **MIME types**: always versioned vendor types from `mediaTypes.ts` (`application/vnd.paw.*.v1+json`). Never use bare `application/json` for API resources.
 - **Feature modules**: pages, hooks, `api.ts`, `types.ts`, routes, and `i18n.ts` live with the feature; shared interaction UI under `components/ryden/`.
@@ -207,7 +207,7 @@ Domain / validation exception copy: **`exception-messages.properties`** (+ `_es`
 
 ### Application properties
 
-- **Main**: `webapp/src/main/resources/application/application.properties` — port, context path (`/paw-2026a-08` local + Pampero), uploads, validation, pagination, reservation timing, JWT, `app.scheduler.*` crons/zones.
+- **Main**: `webapp/src/main/resources/application/application.properties` — uploads, validation, pagination, reservation timing, JWT, OTP limits, `app.scheduler.*` crons/zones. The port and the context path come from Jetty (`webapp/pom.xml`) and the WAR name.
 - **Profiles**: `application/application-local.properties`, `application/application-deployed.properties` (examples in folder); secrets not committed.
 - **Mail**: `mail/config/emailconfig.properties`, `mail/config/javamail.properties` under `webapp/src/main/resources/mail/`.
 
@@ -232,8 +232,7 @@ private static final Logger LOGGER = LoggerFactory.getLogger(ClassName.class);
 
 ```java
 // DEBUG — routine trace, expected no-ops, swallowed parse/IO fallbacks
-LOGGER.atDebug().addArgument(userId).log("Public verification-code request for unknown user id={} (silent no-op)");
-LOGGER.atDebug().setCause(ex).log("Reservation max-billable-days check skipped: unparseable wall datetimes");
+LOGGER.atDebug().addArgument(userId).log("Verification-code request for user id={} with an active code (no-op)");
 
 // INFO / WARN / ERROR — same pattern with atInfo / atWarn / atError
 LOGGER.atInfo().addArgument(user.getId()).log("Email verified for user id={}");
@@ -249,7 +248,7 @@ Rules:
 
 ## Transactions
 
-All service methods need `@Transactional` (`org.springframework.transaction.annotation.Transactional`). Read-only methods: `@Transactional(readOnly = true)` (Hibernate then skips the automatic flush; PostgreSQL does not reject a write there, so never put one in such a method).
+Every public service method that touches the database has `@Transactional` (`org.springframework.transaction.annotation.Transactional`). The exceptions say why in their Javadoc: `@Async` mail senders, in-memory helpers, scheduled sweeps that commit each row in `REQUIRES_NEW`, and the methods that commit an attempt before checking a code (see **One connection per request**). Read-only methods: `@Transactional(readOnly = true)` (Hibernate then skips the automatic flush; PostgreSQL does not reject a write there, so never put one in such a method).
 
 With JPA, transactional boundaries also control **dirty checking** and **auto-flush**: a `@Transactional(readOnly = true)` method must not rely on persisted mutations from that method — use a writable transaction when the entity state should commit.
 
@@ -261,46 +260,46 @@ With JPA, transactional boundaries also control **dirty checking** and **auto-fl
 
 ### PR checks (transactionality)
 
-- Every **public** method in `services/.../*ServiceImpl.java` must have explicit `@Transactional`.
+- Every **public** method in `services/.../*ServiceImpl.java` that touches the database has explicit `@Transactional`.
 - Pure reads / normalization: `readOnly = true`.
 - Writes, side effects, mail orchestration: `@Transactional` without `readOnly = true`.
 - Writable transactions that touch JPA domain state: follow **dirty checking** (see **Dirty checking for writable transactions** above); DAO implementations must not silently reintroduce bulk DML for those rows without PR justification.
 - Private helpers are not transactional entry points.
-- Any public method **without** `@Transactional` needs an explicit PR justification.
+- Any public method **without** `@Transactional` says why in its Javadoc.
 
 ## API / resource cross-cutting concerns
 
 ### REST URL routing
 
-- **Resource identity on GET**: Identifiers that name the resource being accessed (`carId`, `userId`, `reservationId`, `documentType`, …) belong in the path as JAX-RS `@PathParam`s — e.g. `GET /cars/{carId}`, `GET /users/{userId}/profile`, `GET /users/{userId}/documents/{documentType}` — not as `@QueryParam`s. Prefer `/cars/123` over `/car-detail?carId=123`.
-- **Query params for everything else**: Pagination, sorting, filters, and UI state (`page`, `sort`, `status`, `role`, `src`, `fromCar`, `tab`, …) stay as query params.
-- **Filters name resources by URN**: a filter that points at another resource takes its URN, never a numeric id (`owner`, `rider`, `car`, `recipient`, `reservation`, `neighborhood`, `similarTo`, `favoriteOf`, `brand`, `excludeCar`, `after`); the controller turns it into an id with `RestUriPaths.optionalId`, and a URN of another collection is a `400`. Links the server builds carry these filters already, and the SPA follows them; it never extracts an id from a URN to build a query (`idFromUri` is only for SPA routes).
+- **Resource identity on GET**: Identifiers that name the resource being accessed belong in the path as JAX-RS `@PathParam`s (`GET /cars/{id}`, `GET /users/{id}/documents/{documentType}`), not as `@QueryParam`s. Prefer `/cars/123` over `/car-detail?carId=123`.
+- **Query params for everything else**: Pagination, sorting, filters, and UI state (`page`, `pageSize`, `sort`, `status`, `role`, `q`, `from`, `until`, `month`, …) stay as query params.
+- **Filters name resources by URN**: a filter that points at another resource takes its URN, never a numeric id (`owner`, `rider`, `car`, `recipient`, `reservation`, `neighborhood`, `similarTo`, `favoriteOf`, `brand`, `excludeCar`, `after`); the controller or its support turns it into an id with `RestUriPaths`, and a URN of another collection is a `400`. Links the server builds carry these filters already, and the SPA follows them; it never extracts an id from a URN to build a query (`idFromUri` is only for SPA routes).
 - **Consistency**: New resources, OpenAPI paths, SPA routes (`frontend/src/routes/paths.ts`), mail CTA URLs, and client `follow()` targets must agree. Canonical API base: `/paw-2026a-08/api` (local Jetty/Tomcat and Pampero). Canonical SPA examples: owner car detail and reservation detail paths in `paths.ts`.
-- **Contract source of truth**: [openapi.yaml](openapi.yaml) at the repo root — agents should consult it for MIME types, link relations, auth headers, and collection shapes before inventing endpoints.
+- **Contract source of truth**: [openapi.yaml](openapi.yaml) at the repo root — check it for MIME types, link relations, auth headers, and collection shapes before inventing endpoints.
 
 ### Links blocks
 
-Every DTO's `links` is a typed class (`CarLinksDto`, `ReservationLinksDto`, `UserLinksDto`, … extending `ResourceLinksDto`) with one property per relation and the JSON name of `openapi.yaml` (`@JsonProperty("price-insight")`), never a generic map (cátedra correction, `teoria/02-hateoas-y-paginacion.md`). Each class has its own `*Links` schema in `openapi.yaml` (`CarLinks`, `UserLinks`, …), and `OpenApiContractTest` checks that both name the same relations. A new relation is a new field plus a schema property; an absent one is left out of the JSON.
+Every DTO's `links` is a typed class (`CarLinksDto`, `ReservationLinksDto`, `UserLinksDto`, … extending `ResourceLinksDto`) with one property per relation and the JSON name of `openapi.yaml` (`@JsonProperty("price-insight")`), never a generic map. Each class has its own `*Links` schema in `openapi.yaml` (`CarLinks`, `UserLinks`, …), and `OpenApiContractTest` checks that both name the same relations. A new relation is a new field plus a schema property; an absent one is left out of the JSON.
 
 ### Hypermedia collections (embedded teasers vs link-only)
 
 Reference: `openapi.yaml` `info.description`.
 
-#### What cátedra corrections actually penalize
+#### REST rules for collections and links
 
-- Embedding **another aggregate’s resources** inside a parent (e.g. `user` JSON with a `cars[]` array) — breaks canonical URN and ACL (LINEAMIENTOS §1.5).
-- **Empty or unused** `links.*` on DTOs while the client hardcodes URL shapes (Correcciones PAW: *error grave*).
-- Passing **bare IDs** in bodies where the API should speak in **URNs** (`productId`, `documentId` in PATCH — Dic2025 corrections).
-- **Client-side URL construction** from IDs instead of following `links.self`.
+- Never embed **another aggregate’s resources** inside a parent (e.g. `user` JSON with a `cars[]` array): each has its own canonical URN and access rules.
+- Never leave `links.*` empty or unused while the client builds URLs itself.
+- A body names another resource by its **URN**, never a bare id (`carId`).
+- The client follows `links.self`; it never builds a URL from an id.
 
-Not the same as: a **paginated primary collection** (`GET /cars`) returning teasers with `links.self` on each row (LINEAMIENTOS §1.6).
+A **paginated primary collection** (`GET /cars`) returning teasers with `links.self` on each row is fine.
 
 #### Two kinds of “N+1”
 
 | Kind | Rule |
 |------|------|
 | **Persistence N+1** | **Prohibited** — fix in DAO (`JOIN FETCH`, ID-page + `IN`, native DTO). See **N+1 queries** above. |
-| **HTTP follow N+1** | **Avoid** — the cátedra penalizes link-only collections that force one `GET` per `links.self` (audit F-08). Return DTOs with content plus `links.self`. |
+| **HTTP follow N+1** | **Avoid**: a link-only collection forces one `GET` per `links.self`. Return DTOs with content plus `links.self`. |
 
 #### Decision checklist for new collections
 
@@ -315,15 +314,15 @@ Not the same as: a **paginated primary collection** (`GET /cars`) returning teas
 
 #### Pattern A — link-only (not used)
 
-A collection that returns only `Links` and makes the client `GET` each `self`. The cátedra penalizes this as a REST error (audit F-08), so no endpoint uses it. Do not add one.
+A collection that returns only `Links` and makes the client `GET` each `self`. No endpoint uses it; do not add one.
 
 #### Pattern B — embedded (documented tradeoff)
 
-Body returns DTOs; **each item must include `links.self`** pointing at the canonical item URI. Defensible in oral/defensa when the collection is primary, sub-resource, catalog, or computed values.
+Body returns DTOs; **each item must include `links.self`** pointing at the canonical item URI. It fits a primary collection, a sub-resource, a catalog or computed values.
 
 | Endpoint | MIME | Why embedded |
 |----------|------|--------------|
-| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
+| `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection; paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
 | `GET /reviews` | `review` | Reviews with content; filters optional (`car`, `recipient`, `reservation`, each a URN), none = every public review. |
 | `GET /users/{id}/favorites` | `favorite` | Each favorite is a resource (`/users/{id}/favorites/{carId}`, created by `POST` with the car URN); `?car=<URN>` returns 0–1 items. |
@@ -331,7 +330,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 | `GET /cars/{id}/availabilities` | `availability` | Owner/rider calendar view; dates/prices needed together. |
 | `GET /cars/{id}/bookable-segments` | `bookablesegment` | Computed segments; no per-item REST URI. |
 | `GET /reservations/{id}/messages` | `message` | Chat/polling; body needed in list. |
-| `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. Models have one collection (`/models`, item `/models/{id}`); a brand's models are the `brand=<brand URN>` filter (`brand.links.models`), never a nested collection (cátedra: one canonical URN per entity). |
+| `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. Models have one collection (`/models`, item `/models/{id}`); a brand's models are the `brand=<brand URN>` filter (`brand.links.models`), never a nested collection (one canonical URN per entity). |
 | `GET /users` (admin) | `user.private` | Admin roster of the collection itself. |
 
 When adding a collection of **existing canonical resources** referenced from another aggregate, use **pattern B**: DTOs with content and `links.self` to the canonical URN, documented in OpenAPI.
@@ -340,15 +339,14 @@ When adding a collection of **existing canonical resources** referenced from ano
 
 - **`@Async`**: fire-and-forget (e.g. mail). Pass locale/user as arguments; **do not** use `LocaleContextHolder` or `SecurityContextHolder` inside `@Async` (different thread).
 - **`@Scheduled`**: recurring jobs.
-- **`@Cacheable`**: cache expensive work.
 
-Same proxy rule as `@Transactional`: only applies to **public** methods invoked from outside the bean.
+`@Async` follows the same proxy rule as `@Transactional`: it only applies to **public** methods invoked from outside the bean.
 
 ## UI / Visual design conventions
 
 ### Background contrast rule
 
-The SPA page body uses Bootstrap's `bg-light` (`#f8f9fa`, "cream/off-white"). Any section or card rendered directly on this background **must** carry `bg-white` so it visually pops. Nested elements placed *inside* a `bg-white` section that need their own background should use `bg-light` (the cream tone) to keep the alternating contrast going.
+The SPA page body uses Bootstrap's `bg-light`, which `ryden-theme.css` sets to `--color-bg` (a warm off-white). Any section or card rendered directly on this background **must** carry `bg-white` so it visually pops. Nested elements placed *inside* a `bg-white` section that need their own background should use `bg-light` (the cream tone) to keep the alternating contrast going.
 
 Quick checklist when adding a new section card:
 - Section sits on `bg-light` page → add `bg-white` to the card/container.
