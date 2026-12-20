@@ -281,7 +281,7 @@ paths:
           Es también la respuesta sin `Accept` o con un comodín.
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
           autorizado).
-        - `application/vnd.paw.user.contact.v1+json` — nombre, email y teléfono, para quien tiene una
+        - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono y CBU, para quien tiene una
           reserva no cancelada con ese usuario (uno es el rider y el otro el dueño del auto), el
           propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
@@ -2590,6 +2590,7 @@ components:
         surname: { type: string }
         email: { type: string, format: email, nullable: true, description: Null si la cuenta fue borrada. }
         phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
+        cbu: { type: string, nullable: true, description: "CBU para transferir el pago (rider a dueño) o el reembolso (dueño a rider). Null si no lo cargó o si la cuenta fue borrada." }
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
         links:
           allOf:

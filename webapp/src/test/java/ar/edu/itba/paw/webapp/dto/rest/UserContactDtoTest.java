@@ -31,6 +31,7 @@ class UserContactDtoTest {
         assertTrue(dto.isDeleted());
         assertNull(dto.getEmail());
         assertNull(dto.getPhoneNumber());
+        assertNull(dto.getCbu());
     }
 
     @Test
@@ -43,6 +44,24 @@ class UserContactDtoTest {
 
         // 3.Assert
         assertEquals(Set.of("self"), LinkRelations.of(dto.getLinks()));
+    }
+
+    @Test
+    void testFromLiveUserCarriesCbu() {
+        // 1.Arrange
+        final User user = User.builder()
+                .id(42L)
+                .email("ada@example.com")
+                .forename("Ada")
+                .surname("Lovelace")
+                .cbu("0000003100010000000001")
+                .build();
+
+        // 2.Act
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
+
+        // 3.Assert
+        assertEquals("0000003100010000000001", dto.getCbu());
     }
 
     @Test
@@ -71,6 +90,7 @@ class UserContactDtoTest {
                 .forename("Ada")
                 .surname("Lovelace")
                 .phoneNumber("1155550000")
+                .cbu("0000003100010000000001")
                 .build();
         user.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
         return user;

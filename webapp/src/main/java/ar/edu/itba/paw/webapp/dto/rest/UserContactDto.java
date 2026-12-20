@@ -6,7 +6,8 @@ import ar.edu.itba.paw.models.domain.user.User;
 
 /**
  * Contact representation of a user, readable by whoever shares a reservation with them, themselves or an admin.
- * A deleted account has no contact details: {@code email} and {@code phoneNumber} are null.
+ * It carries the {@code cbu} too: the rider pays the owner to it, and the owner refunds the rider to it.
+ * A deleted account has no contact details: {@code email}, {@code phoneNumber} and {@code cbu} are null.
  */
 public final class UserContactDto {
 
@@ -14,6 +15,7 @@ public final class UserContactDto {
     private String surname;
     private String email;
     private String phoneNumber;
+    private String cbu;
     private boolean deleted;
     private UserLinksDto links;
 
@@ -28,6 +30,7 @@ public final class UserContactDto {
         // The stored address of a deleted account is a reserved placeholder, never a way to reach it.
         dto.email = dto.deleted ? null : user.getEmail();
         dto.phoneNumber = dto.deleted ? null : user.getPhoneNumber().orElse(null);
+        dto.cbu = dto.deleted ? null : user.getCbu().orElse(null);
         dto.links = UserLinks.buildContact(user, uriInfo);
         return dto;
     }
@@ -62,6 +65,14 @@ public final class UserContactDto {
 
     public void setPhoneNumber(final String phoneNumber) {
         this.phoneNumber = phoneNumber;
+    }
+
+    public String getCbu() {
+        return cbu;
+    }
+
+    public void setCbu(final String cbu) {
+        this.cbu = cbu;
     }
 
     public boolean isDeleted() {
