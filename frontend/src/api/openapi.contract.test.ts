@@ -614,7 +614,7 @@ describe('openapi.yaml contract (frontend)', () => {
 
   it('testLinksSchemaDocumentsTypedUserDocumentRels', () => {
     // 1.Arrange
-    const linkProps = schemaProperties(yaml, 'Links');
+    const linkProps = schemaProperties(yaml, 'UserLinks');
 
     // 2.Act / 3.Assert
     expect(linkProps).toContain('self');

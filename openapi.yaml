@@ -2274,16 +2274,66 @@ components:
         createdAt: { type: string, format: date-time, readOnly: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/FavoriteLinks"
           readOnly: true
           description: self (`/users/{id}/favorites/{carId}`), car, user.
       required: [car]
-    Links:
+    SelfLinks:
       type: object
-      description: Bloque de hipervínculos generado on-the-fly. Siempre incluye self. NUNCA se persiste.
-      additionalProperties: { type: string, format: uri }
+      description: Links of a resource whose only link is itself. Generated on the fly, never stored.
+      additionalProperties: false
       properties:
         self: { type: string, format: uri }
+      required: [self]
+
+    CarLinks:
+      type: object
+      description: Links of a car (car, car.summary, car.private). Each representation announces only the relations it has.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        owner: { type: string, format: uri }
+        model: { type: string, format: uri }
+        brand: { type: string, format: uri }
+        price-insight: { type: string, format: uri }
+        pictures: { type: string, format: uri }
+        availabilities: { type: string, format: uri }
+        bookable-segments: { type: string, format: uri }
+        insurance: { type: string, format: uri }
+        reviews: { type: string, format: uri }
+        similar: { type: string, format: uri }
+        cover: { type: string, format: uri }
+      required: [self]
+
+    ReservationLinks:
+      type: object
+      description: Links of a reservation (reservation, reservation.summary).
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
+        rider: { type: string, format: uri }
+        owner: { type: string, format: uri }
+        messages: { type: string, format: uri }
+        reviews: { type: string, format: uri }
+        payment-receipt: { type: string, format: uri }
+        refund-receipt: { type: string, format: uri }
+        cover: { type: string, format: uri }
+      required: [self]
+
+    UserLinks:
+      type: object
+      description: Links of a user (user, user.private, user.contact); each representation announces only its own relations.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        profilePicture: { type: string, format: uri }
+        cars: { type: string, format: uri }
+        reservations: { type: string, format: uri }
+        owned-reservations: { type: string, format: uri }
+        favorites: { type: string, format: uri }
+        favorite-cars: { type: string, format: uri }
+        reviews: { type: string, format: uri }
         identityDocument:
           type: string
           format: uri
@@ -2299,6 +2349,77 @@ components:
             Present on a user's private profile blocked for refund_overdue: the reservation whose refund
             proof is the most overdue (the blocked-owner banner names it and links to it).
             overdueRefundProofCount says how many there are.
+      required: [self]
+
+    AvailabilityLinks:
+      type: object
+      description: Links of an availability period, a month stretch or a bookable segment. Only a stored period has self.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        availability: { type: string, format: uri }
+        car: { type: string, format: uri }
+        neighborhood: { type: string, format: uri }
+
+    BrandLinks:
+      type: object
+      description: Links of a catalog brand.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        models: { type: string, format: uri }
+      required: [self]
+
+    ModelLinks:
+      type: object
+      description: Links of a catalog model.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        brand: { type: string, format: uri }
+        price-insight: { type: string, format: uri }
+      required: [self]
+
+    MessageLinks:
+      type: object
+      description: Links of a reservation message.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        reservation: { type: string, format: uri }
+        sender: { type: string, format: uri }
+        attachment: { type: string, format: uri }
+      required: [self]
+
+    FavoriteLinks:
+      type: object
+      description: Links of a favorite.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
+        user: { type: string, format: uri }
+      required: [self]
+
+    ReviewLinks:
+      type: object
+      description: Links of a review.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        author: { type: string, format: uri }
+        car: { type: string, format: uri }
+        image: { type: string, format: uri }
+        reservation: { type: string, format: uri }
+      required: [self]
+
+    PictureLinks:
+      type: object
+      description: Links of a car gallery picture.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
       required: [self]
 
     ApiIndex:
@@ -2337,7 +2458,7 @@ components:
       properties:
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/SelfLinks"
           description: self → GET /config.
         cbuRequiredDigits: { type: integer, minimum: 1 }
         maxBillableDays: { type: integer, minimum: 1 }
@@ -2452,7 +2573,7 @@ components:
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/UserLinks"
           description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews. Si deleted=true, sólo self, cars y reviews.
 
     UserContactDto:
@@ -2468,7 +2589,7 @@ components:
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/UserLinks"
           description: self y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
 
     UserPrivateDto:
@@ -2512,7 +2633,7 @@ components:
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/UserLinks"
           description: >
             self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
             favorite-cars (`GET /cars?favoriteOf=<URN>`), reviews, identityDocument,
@@ -2612,7 +2733,7 @@ components:
         marketSampleCount: { type: integer, format: int64, nullable: true }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/CarLinks"
           description: >
             self, owner, cover (browse), pictures, availabilities, bookable-segments,
             insurance, reviews, similar; model, brand y price-insight solo cuando el
@@ -2658,7 +2779,7 @@ components:
         createdAt: { type: string, format: date-time }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/CarLinks"
 
     CarPrivateDto:
       allOf:
@@ -2712,13 +2833,8 @@ components:
         checkOutTime: { type: string, example: "20:00" }
         kind: { type: string, enum: [offered, withdrawn] }
         links:
-          type: object
-          additionalProperties: { type: string, format: uri }
-          properties:
-            self: { type: string, format: uri }
-            availability: { type: string, format: uri }
-            car: { type: string, format: uri }
-            neighborhood: { type: string, format: uri }
+          allOf:
+            - $ref: "#/components/schemas/AvailabilityLinks"
           description: >
             car and neighborhood links. A stored period has self; a computed
             month stretch has no self (it is not a resource) and links the
@@ -2745,7 +2861,7 @@ components:
         contentType: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/PictureLinks"
           description: self (bytes), car.
 
     BookableSegmentDto:
@@ -2762,7 +2878,7 @@ components:
         location: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/AvailabilityLinks"
           description: neighborhood, availability (URN del período), car (opcional).
 
     # ----- RESERVATION -----
@@ -2791,7 +2907,7 @@ components:
         modelName: { type: string, description: Modelo del auto de la reserva (denormalizada para listados). }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ReservationLinks"
           description: self, car, messages, reviews, cover (cuando hay imagen).
 
     ReservationDto:
@@ -2826,7 +2942,7 @@ components:
         createdAt: { type: string, format: date-time }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ReservationLinks"
           description: self, car, rider, owner, messages, reviews, payment-receipt, refund-receipt.
 
     ReservationCreateDto:
@@ -2879,7 +2995,7 @@ components:
           nullable: true
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/MessageLinks"
           description: self, reservation, sender, attachment (si hay).
 
     MessagePatchDto:
@@ -2906,7 +3022,7 @@ components:
         createdAt: { type: string, format: date-time }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ReviewLinks"
           description: >
             self (`/reviews/{id}`), reservation, car, author, image (si hay).
             `author` es el hop intencional (H-F1) para el display name; no se
@@ -2920,7 +3036,7 @@ components:
         validated: { type: boolean }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/BrandLinks"
           description: self, models.
     BrandCreateDto:
       type: object
@@ -2941,7 +3057,7 @@ components:
         validated: { type: boolean }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/ModelLinks"
           description: self, brand, price-insight.
 
     PriceMarketInsightDto:
@@ -2957,7 +3073,7 @@ components:
         sampleCount: { type: integer, format: int64 }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/SelfLinks"
           description: self (URI canónica del insight bajo el modelo).
 
     ModelCreateDto:
@@ -2978,7 +3094,7 @@ components:
         name: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/Links"
+            - $ref: "#/components/schemas/SelfLinks"
           description: self.
 
     # ----- ERRORS -----

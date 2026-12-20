@@ -279,7 +279,7 @@ With JPA, transactional boundaries also control **dirty checking** and **auto-fl
 
 ### Links blocks
 
-Every DTO's `links` is a typed class (`CarLinksDto`, `ReservationLinksDto`, `UserLinksDto`, … extending `ResourceLinksDto`) with one property per relation and the JSON name of `openapi.yaml` (`@JsonProperty("price-insight")`), never a generic map (cátedra correction, `teoria/02-hateoas-y-paginacion.md`). A new relation is a new field; an absent one is left out of the JSON.
+Every DTO's `links` is a typed class (`CarLinksDto`, `ReservationLinksDto`, `UserLinksDto`, … extending `ResourceLinksDto`) with one property per relation and the JSON name of `openapi.yaml` (`@JsonProperty("price-insight")`), never a generic map (cátedra correction, `teoria/02-hateoas-y-paginacion.md`). Each class has its own `*Links` schema in `openapi.yaml` (`CarLinks`, `UserLinks`, …), and `OpenApiContractTest` checks that both name the same relations. A new relation is a new field plus a schema property; an absent one is left out of the JSON.
 
 ### Hypermedia collections (embedded teasers vs link-only)
 

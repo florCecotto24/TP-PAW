@@ -27,7 +27,14 @@ import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
+import ar.edu.itba.paw.webapp.dto.rest.AvailabilityLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.BrandLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.FavoriteLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.ModelLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.PictureLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.ReviewLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.SelfLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.MessageLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserLinksDto;
@@ -586,11 +593,39 @@ class OpenApiContractTest {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> props = OpenApiContractSupport.schemaProperties(openapiYaml, "Links");
+        final Set<String> props = OpenApiContractSupport.schemaProperties(openapiYaml, "UserLinks");
 
         // 3.Assert
         assertTrue(props.contains("self"));
         assertTrue(props.contains("blocked-overdue-reservation"));
+    }
+
+    @Test
+    void testEveryLinksClassAnnouncesTheRelationsOfItsSchema() {
+        // 1.Arrange — each typed links class and the openapi.yaml schema that documents it
+        final java.util.Map<Class<?>, String> schemaOf = java.util.Map.ofEntries(
+                java.util.Map.entry(SelfLinksDto.class, "SelfLinks"),
+                java.util.Map.entry(CarLinksDto.class, "CarLinks"),
+                java.util.Map.entry(ReservationLinksDto.class, "ReservationLinks"),
+                java.util.Map.entry(UserLinksDto.class, "UserLinks"),
+                java.util.Map.entry(AvailabilityLinksDto.class, "AvailabilityLinks"),
+                java.util.Map.entry(BrandLinksDto.class, "BrandLinks"),
+                java.util.Map.entry(ModelLinksDto.class, "ModelLinks"),
+                java.util.Map.entry(MessageLinksDto.class, "MessageLinks"),
+                java.util.Map.entry(FavoriteLinksDto.class, "FavoriteLinks"),
+                java.util.Map.entry(ReviewLinksDto.class, "ReviewLinks"),
+                java.util.Map.entry(PictureLinksDto.class, "PictureLinks"));
+
+        // 2.Act / 3.Assert — the JSON names Jackson writes are exactly the schema's properties
+        for (final java.util.Map.Entry<Class<?>, String> entry : schemaOf.entrySet()) {
+            final Set<String> wire = objectMapper.getSerializationConfig()
+                    .introspect(objectMapper.constructType(entry.getKey()))
+                    .findProperties().stream()
+                    .map(com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition::getName)
+                    .collect(Collectors.toSet());
+            assertEquals(Set.copyOf(OpenApiContractSupport.schemaProperties(openapiYaml, entry.getValue())), wire,
+                    entry.getValue());
+        }
     }
 
     @Test
