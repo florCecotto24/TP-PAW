@@ -9,7 +9,7 @@ import ar.edu.itba.paw.models.domain.user.PasswordResetCode;
 import ar.edu.itba.paw.persistence.user.PasswordResetCodeDao;
 
 /**
- * State-based in-memory fake for {@link PasswordResetCodeDao} (AGENTS.md rule TEST-8): the single
+ * State-based in-memory fake for {@link PasswordResetCodeDao}: the single
  * row per user ({@code UNIQUE (user_id)}, so a second {@code insert} fails) lives in a map, writes mutate it and the read-side contract
  * ({@code hasActiveCode}, {@code findActiveCode}, {@code deleteIfValid}) answers from it. Tests
  * observe the SUT through this persisted state — {@link #storedCodeFor(long)} reads the row (the

@@ -82,7 +82,7 @@ public class CarController {
         this.carItemSupport = carItemSupport;
     }
 
-    // A14 (audit): documented decision — a single collection whose membership is chosen only by
+    // A single collection whose membership is chosen only by
     // query params, never by the MIME type (see openapi.yaml for the full per-branch breakdown):
     // status without ownerId (admin catalog filtered by status, admin only; status=all means every
     // status) / ownerId (self-or-admin sees every

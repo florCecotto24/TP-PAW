@@ -3,9 +3,7 @@ openapi: 3.0.3
 ##############################################################################
 # Ryden REST API — PAW 2026a-08
 #
-# Diseñado siguiendo LINEAMIENTOS-SPA-REST.md (cátedra purista REST).
-#
-# NOTA DE DISEÑO IMPORTANTE (ver PROPUESTA-TP3.md §4, decisión D1):
+# NOTA DE DISEÑO:
 #   En el código REAL no existe una entidad `Listing` ni `ListingUnpauseRequest`.
 #   Una "publicación" = un `Car` + sus filas `CarAvailability`. El estado de
 #   publicación (active/paused/admin_paused/...) vive en `Car.status`.
@@ -19,13 +17,13 @@ openapi: 3.0.3
 #     NUNCA application/json genérico.
 #   - Autenticación stateless por header Authorization (Basic para "loguear",
 #     Bearer para el resto). NO hay /login, /register, /refresh. Ver
-#     securitySchemes y PROPUESTA-TP3.md §2.
+#     securitySchemes.
 #   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
 #     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
 #   - Tras autenticar con Basic o renovar con un Refresh token, el server
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
-#     usuario logueado (sustituto canónico de /me, ver decisión D2).
+#     usuario logueado (sustituto canónico de /me).
 #   - Caché (ApiCacheHeadersFilter, en TODAS las respuestas): `Vary: Authorization`
 #     siempre; `Cache-Control: private` si el request trae Authorization;
 #     `private, no-store` si la respuesta emite tokens. Los GET JSON sin política
@@ -36,10 +34,8 @@ openapi: 3.0.3
 #     entidades, nunca {content,page,totalPages}.
 #   - Toda representación trae un bloque `links` con `self` + relacionados.
 #     Los links se generan on-the-fly con UriInfo; nunca se persisten.
-#   - Colecciones: dos patrones documentados (ver info.description y AGENTS.md
-#     § Hypermedia collections):
-#       (A) link-only — eliminado: la cátedra penaliza las colecciones que
-#           obligan a un GET por ítem.
+#   - Colecciones (ver info.description):
+#       (A) link-only — no se usa: obligaría al cliente a un GET por ítem.
 #       (B) embedded — colección principal, sub-recurso o valor sin URN
 #           propia (GET /cars browse y similares, GET /reservations,
 #           GET /reviews, pictures, availabilities, messages,
@@ -58,14 +54,13 @@ info:
 
     ## Colecciones: link-only vs embedded (decisión de diseño REST)
 
-    Alineado con lineamientos de la cátedra (ver AGENTS.md):
-    (no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos).
+    Criterio: no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos.
 
     **Link-only (patrón A)** — una colección que solo lista `Links` y obliga al
-    cliente a un GET por ítem. **No se usa**: la cátedra lo penaliza como error
-    REST. Toda colección devuelve sus ítems con contenido y `links.self`.
+    cliente a un GET por ítem. **No se usa**: toda colección devuelve sus ítems
+    con contenido y `links.self`.
     En `GET /reviews`, el nombre visible del autor se obtiene siguiendo
-    `links.author` (H-F1): no se embebe forename/surname en la reseña.
+    `links.author`: no se embebe forename/surname en la reseña.
 
     **Embedded (patrón B)** — permitido cuando (1) la colección *es* la vista
     principal de ese recurso o sub-recurso, (2) los ítems no son copias de
@@ -74,8 +69,6 @@ info:
     `/cars/{id}/pictures`, `/cars/{id}/availabilities`,
     `/reservations/{id}/messages`, `/cars/{id}/bookable-segments` (valores
     calculados sin URN), catálogo (`/brands`, `/neighborhoods`, …).
-
-    Detalle operativo: `AGENTS.md` § Hypermedia collections.
 
     ## Modificaciones concurrentes
 
@@ -132,7 +125,7 @@ paths:
   /:
     get:
       tags: [index]
-      summary: Descriptor de la API (opcional, §1.10)
+      summary: Descriptor de la API
       description: >
         Devuelve los recursos top-level y los query params que aceptan, para
         clientes genéricos / crawlers. También es un buen endpoint "neutro"
@@ -338,7 +331,7 @@ paths:
           y no cuenta para la cuota (primero se verifica el email, con su propio código).
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP).
-          El OTP se consume al completar el reset (decisión D4).
+          El OTP se consume al completar el reset.
         - Pedir un código de verificación nuevo → exactamente `{ "emailVerified": false }`, sin
           sesión → 204 y código nuevo por mail mientras la cuenta no esté verificada (en una
           cuenta ya verificada no hace nada). Si ya hay un código vigente, no se emite otro.
@@ -354,7 +347,7 @@ paths:
 
         La verificación de email en sí NO usa PATCH: el OTP se presenta como
         Basic email:otp en cualquier request autenticado (p. ej. login);
-        el backend consume el código y marca emailVerified (decisión D3).
+        el backend consume el código y marca emailVerified.
 
         Reglas de negocio (no auto-bloqueo, no bloquear al grantor, etc.) se
         mapean a 403 vía ExceptionMapper.
@@ -608,7 +601,7 @@ paths:
         **Patrón B (embebido):** la colección devuelve las reseñas con su
         contenido (`ReviewDto`) y cada una trae `links.self` a su URN canónica
         `GET /reviews/{reviewId}`. El display name del autor se obtiene
-        siguiendo `links.author` (H-F1); `ReviewDto` no embebe campos del autor.
+        siguiendo `links.author`; `ReviewDto` no embebe campos del autor.
       parameters:
         - name: car
           in: query
@@ -729,7 +722,7 @@ paths:
         distintas pantallas del MVC (home cheapest/recent, búsqueda pública,
         "mis autos", listado admin) colapsan acá variando query params +
         autorización. Paginación por header `Link`. Semántica según query
-        (decisión documentada, ver auditoría A14): (1) `status` sin `owner` y
+        (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
         (`status=all` → TODO el catálogo); (2) `owner` →
         "autos de este usuario": si el llamante es ese
@@ -743,8 +736,8 @@ paths:
         ofrece devuelve `406`.
 
         **Representación embebida (patrón B):** esta URI es la colección
-        *principal* de autos (browse, home, mis autos, admin). LINEAMIENTOS
-        §1.6: el body es la lista de autos (teasers `CarSummaryDto` o `CarDto`),
+        *principal* de autos (browse, home, mis autos, admin): el body es la
+        lista de autos (teasers `CarSummaryDto` o `CarDto`),
         no links sueltos. Cada ítem trae `links.self` → `GET /cars/{id}`; no
         duplica el recurso en otra URN. Los autos similares son el filtro
         `similarTo` (URN en `car.links.similar`), no otra colección.
@@ -1035,7 +1028,7 @@ paths:
             desactivar vía PATCH (usar DELETE).
     delete:
       tags: [cars]
-      summary: Desactivar (soft-delete) el auto (owner) — ver decisión D5
+      summary: Desactivar (soft-delete) el auto (owner)
       responses:
         "204": { description: Desactivado. }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1365,7 +1358,7 @@ paths:
       summary: Listar reservas (reemplaza /my-reservations, /my-cars/reservations, /admin/reservations)
       description: >
         Una sola colección. El rol del llamante + query params determinan qué
-        ve (decisión documentada, ver auditoría A14): (1) `rider` → reservas
+        ve: (1) `rider` → reservas
         donde el usuario es rider, requiere ser ese usuario o admin (403 si
         no); (2) sin `rider`, `owner` → reservas sobre autos del usuario,
         mismo chequeo self-o-admin; (3) sin `rider` ni `owner` → TODAS las
@@ -1832,7 +1825,7 @@ paths:
     patch:
       tags: [catalog]
       summary: Aprobar marca (admin) — reemplaza /admin/catalog/.../validate
-      description: '{ "validated": true } aprueba la marca (solo admin). Rechazar = DELETE (decisión D6).'
+      description: '{ "validated": true } aprueba la marca (solo admin). Rechazar = DELETE.'
       requestBody:
         required: true
         content:
@@ -3014,7 +3007,7 @@ components:
         queda como UNIQUE para la regla de "una reseña por lado", ya no como PK.
         Esto le da a cada reseña una URN única (`links.self` → `/reviews/{id}`).
         El nombre visible del autor no se embebe aquí: follow intencional de
-        `links.author` (H-F1) tras cargar el `ReviewDto`.
+        `links.author` tras cargar el `ReviewDto`.
       properties:
         rating: { type: integer, minimum: 1, maximum: 5, nullable: true }
         comment: { type: string, nullable: true }
@@ -3025,7 +3018,7 @@ components:
             - $ref: "#/components/schemas/ReviewLinks"
           description: >
             self (`/reviews/{id}`), reservation, car, author, image (si hay).
-            `author` es el hop intencional (H-F1) para el display name; no se
+            `author` es el hop intencional para el display name; no se
             duplican forename/surname en el body de la reseña.
 
     # ----- CATALOG -----

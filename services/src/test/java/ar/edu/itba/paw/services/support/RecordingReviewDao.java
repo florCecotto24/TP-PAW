@@ -25,7 +25,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.review.ReviewDao;
 
 /**
- * State-based in-memory fake for {@link ReviewDao} (AGENTS.md rule TEST-8): {@code insertReview}
+ * State-based in-memory fake for {@link ReviewDao}: {@code insertReview}
  * stores a real {@link Review} row and the read-side contract ({@code findReviewsForReservation},
  * {@code findById}, {@code existsReview}, {@code findAverageRating*}, the paginated finders)
  * answers coherently from that stored state. Tests observe writes only through those reads (or

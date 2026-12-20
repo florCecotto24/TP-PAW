@@ -6,7 +6,7 @@ import javax.servlet.http.HttpServletResponse;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
- * Issues and validates stateless JWT access/refresh tokens (LINEAMIENTOS §1.8).
+ * Issues and validates stateless JWT access/refresh tokens.
  */
 public interface TokenService {
 

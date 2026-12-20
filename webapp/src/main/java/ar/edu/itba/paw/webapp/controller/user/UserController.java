@@ -41,8 +41,8 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.ValidUserRole;
  * not by trimming fields for the same MIME type.
  *
  * {@code PATCH /users/{id}} uses a single JSON partial body ({@link UserPatchForm}) rather than
- * vendor MIME types per operation (contrast MenuMate). One resource URI, field presence routes to
- * profile / password / admin updates — defendible under LINEAMIENTOS (resource identity in the path).
+ * vendor MIME types per operation. One resource URI, field presence routes to
+ * profile / password / admin updates.
  */
 @Path("/users")
 @Component

@@ -2,7 +2,7 @@ package ar.edu.itba.paw.webapp.api.common;
 
 /**
  * Vendor MIME types for REST content negotiation ({@code application/vnd.paw.*}).
- * Mirrors {@code openapi.yaml} and LINEAMIENTOS §1.7.
+ * Mirrors {@code openapi.yaml}.
  */
 public final class VndMediaType {
 

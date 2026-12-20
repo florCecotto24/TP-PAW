@@ -52,7 +52,7 @@ import ar.edu.itba.paw.webapp.security.jwt.TokenService;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
- * Stateless Spring Security for the REST API (LINEAMIENTOS-SPA-REST.md §1.8): no sessions, no form login,
+ * Stateless Spring Security for the REST API: no sessions, no form login,
  * no remember-me, no CSRF. Authentication is resolved per-request from the {@code Authorization} header by
  * {@link JwtAuthenticationFilter}. Every request needs a session except outside {@code /api} (the SPA build), an exact
  * list of public routes, and what no controller serves ({@link UnservedApiRequestMatcher}), which Jersey answers 404
@@ -109,7 +109,7 @@ public class WebAuthConfig {
 
     /**
      * Static SPA assets bypass the security filter chain entirely (no SecurityContext work, no headers
-     * processing). Revved {@code /public} and non-revved {@code /assets} (LINEAMIENTOS §4.3).
+     * processing). Revved {@code /public} and non-revved {@code /assets}.
      */
     @Bean
     public WebSecurityCustomizer staticResourcesSecurityCustomizer() {
@@ -231,14 +231,12 @@ public class WebAuthConfig {
     private static AuthenticationEntryPoint restAuthenticationEntryPoint(final LocaleMessages localeMessages) {
         return (request, response, authException) -> {
             // RFC 7235 §4.1 requires WWW-Authenticate on every 401. This belongs on the 401 only —
-            // never on the 403 (the caller IS authenticated there) — Q&A G11 Vitae "Header
-            // www-authenticate". Only advertise Bearer: Basic is accepted on login-style requests
+            // never on the 403 (the caller IS authenticated there). Only advertise Bearer: Basic is accepted on login-style requests
             // (`Authorization: Basic` built by the SPA's own JS, never a browser-native prompt) but is
             // never the scheme actually protecting a resource here — advertising "Basic" in the
             // challenge makes any browser that reaches a 401 directly (typed URL, broken subresource
             // link, no-JS request) pop up its native credential dialog, which this stateless JWT API
-            // never wants (another group's graded correction: "login form nativo del browser producto
-            // de un 401 mal manejado").
+            // never wants.
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BearerChallenge.DEFAULT);
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, MessageKeys.ERROR_UNAUTHORIZED,
                     localeMessages.msg(MessageKeys.ERROR_UNAUTHORIZED));

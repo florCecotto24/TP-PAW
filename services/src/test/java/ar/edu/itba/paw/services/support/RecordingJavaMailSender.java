@@ -17,9 +17,7 @@ import org.springframework.mail.javamail.MimeMessagePreparator;
  * State-based test double for {@link JavaMailSender}. Each {@code send(MimeMessage)} invocation
  * appends the message to {@link #sent()}; {@link #createMimeMessage()} builds plain
  * {@link MimeMessage} instances backed by a default {@link Session} (matches the testing
- * recipe Spring's javadoc recommends for {@code JavaMailSender}). Replaces the previous
- * {@code Mockito.doAnswer(recordSentInto(list)).when(mailSender).send(...)} captor banned by
- * AGENTS.md rule TEST-8.
+ * recipe Spring's javadoc recommends for {@code JavaMailSender}).
  */
 public class RecordingJavaMailSender implements JavaMailSender {
 

@@ -119,7 +119,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             throw new UserDeletedException();
         }
         // Blocked riders may still authenticate (e.g. to finish in-progress trips) but must not
-        // create new reservations. Existing reservations are left alone (see product rule N-34).
+        // create new reservations. Existing reservations are left alone.
         if (rider.isBlocked()) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
         }

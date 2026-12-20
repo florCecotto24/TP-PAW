@@ -57,9 +57,8 @@ import ar.edu.itba.paw.policy.ReservationTimingPolicy;
  * (Thymeleaf render + {@link MailDispatchSupport#runMail}) or a pure synchronous pass-through
  * to one of the delegated mail services. Neither branch touches JPA on this thread — the
  * {@code @Async} dispatch even hops threads, so a caller-side tx wouldn't propagate anyway.
- * {@code @Transactional} is intentionally omitted throughout the class — AGENTS.md line 229
- * exempts "mail-only {@code @Async} senders" from the transactionality rule, and line 240
- * permits public service methods without {@code @Transactional} under documented justification.
+ * {@code @Transactional} is intentionally omitted throughout the class: mail-only {@code @Async}
+ * senders touch no JPA state, so a transaction would only hold a connection for nothing.
  */
 @Service
 public class EmailServiceImpl implements EmailService {

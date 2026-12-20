@@ -163,7 +163,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /**
      * A Bearer token that cannot authenticate the request is a 401, even on a public endpoint: going on
-     * as anonymous would hide from the client that its session is gone (F-43).
+     * as anonymous would hide from the client that its session is gone.
      *
      * @return {@code true} to continue the chain; {@code false} if an error body was already written.
      */

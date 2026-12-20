@@ -69,7 +69,7 @@ public class ReservationController {
         this.reservationItemSupport = reservationItemSupport;
     }
 
-    // A14 (audit): a single collection whose visibility is a query-param filter, not a different
+    // A single collection whose visibility is a query-param filter, not a different
     // operation per role (see openapi.yaml): rider (self or admin) / owner (self or admin) / neither
     // (every reservation, admin only). @PreAuthorize checks it on the query params.
     @GET

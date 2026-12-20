@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Hypermedia {@code links} block ({@code openapi.yaml} {@code Links} schema): each resource has its own subclass
- * with one concrete property per relation, never a generic map (cátedra correction). An absent relation is
+ * with one concrete property per relation, never a generic map. An absent relation is
  * left out of the JSON.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

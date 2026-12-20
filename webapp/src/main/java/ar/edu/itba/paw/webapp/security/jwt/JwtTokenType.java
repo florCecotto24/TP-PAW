@@ -1,7 +1,7 @@
 package ar.edu.itba.paw.webapp.security.jwt;
 
 /**
- * JWT claim discriminator for access vs refresh tokens (LINEAMIENTOS §1.8).
+ * JWT claim discriminator for access vs refresh tokens.
  */
 public enum JwtTokenType {
     ACCESS("access"),

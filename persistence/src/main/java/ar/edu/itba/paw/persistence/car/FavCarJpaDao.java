@@ -41,8 +41,8 @@ public class FavCarJpaDao implements FavCarDao {
     /**
      * Cross-aggregate DAOs intentionally injected to assemble the favourites {@code CarCard}
      * page in three batched queries (favourite id-pagination, JPQL {@code JOIN FETCH} for catalog
-     * data, plus the cover-image and min-price batch lookups). The N+1 rule in {@code AGENTS.md}
-     * (with {@code loadReservationCardsByIdNativeQuery} as the reference example) takes priority
+     * data, plus the cover-image and min-price batch lookups). Avoiding N+1 reads
+     * (as {@code loadReservationCardsByIdNativeQuery} does) takes priority
      * over the service-layer aggregation rule for these card composers; the equivalent injections
      * exist in {@link CarJpaDao} and
      * {@link ar.edu.itba.paw.persistence.reservation.ReservationJpaDao}.

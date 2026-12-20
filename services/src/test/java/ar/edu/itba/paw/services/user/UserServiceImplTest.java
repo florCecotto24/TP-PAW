@@ -227,8 +227,8 @@ public class UserServiceImplTest {
 
     // NOTE: no happy-path test for updateDisplayName/updatePhoneNumber/updateBirthDate/updateAbout/
     // promoteToAdmin: those methods are void and delegate the write to UserDao without mutating the
-    // loaded entity or returning anything, so the success path has no observable under the course
-    // rules (TEST-4 / no verify allowed). Only the guard (exception) paths are testable here.
+    // loaded entity or returning anything, so the success path has nothing to assert without
+    // checking interactions. Only the guard (exception) paths are testable here.
 
     @Test
     public void testUpdateDisplayNameUserMissingThrows() {

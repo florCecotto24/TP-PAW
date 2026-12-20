@@ -64,8 +64,7 @@ public class EmailServiceImplTest {
     @Mock
     private OwnerListingEmailService ownerListingEmailService;
 
-    // State-based fake mail sender per AGENTS.md rule TEST-8: replaces the previous Mockito mock
-    // + doAnswer(recordSentInto(...)) captor over the JavaMailSender. The fake also produces real
+    // State-based fake mail sender instead of a mocked JavaMailSender. The fake also produces real
     // MimeMessage instances so the production pipeline runs end-to-end against test inputs.
     private RecordingJavaMailSender mailSender;
     private MailDispatchSupport mailDispatch;
