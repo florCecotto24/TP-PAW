@@ -115,7 +115,7 @@ New migrations: `V<number>__<description>.sql` under `webapp/src/main/resources/
 
 ## Security
 
-Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`, `SecurityFilterChain`, `RydenAuthenticationProvider`, `RydenUserDetailsService`, **`JwtAuthenticationFilter`**. **Stateless** JWT (`SessionCreationPolicy.STATELESS`); **CSRF disabled**; no remember-me / form-login session auth.
+Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`, `SecurityFilterChain`, `RydenAuthenticationProvider` (it combines the password and the mailed codes, so it loads the account itself instead of through a `UserDetailsService`), **`JwtAuthenticationFilter`**. **Stateless** JWT (`SessionCreationPolicy.STATELESS`); **CSRF disabled**; no remember-me / form-login session auth.
 
 - **Login**: `Authorization: Basic` on a probe request → response headers `X-Access-Token` / `X-Refresh-Token`; `Link` rel `authenticated-user` carries the user URN (no `/me`).
 - **API calls**: `Authorization: Bearer <access>`; refresh with the refresh token when access expires (SPA retries once on 401, one shared refresh for concurrent 401s, never ahead of the request). An invalid or expired Bearer is a 401 even on public endpoints; if the refresh is rejected too, the SPA drops the session and repeats the request without `Authorization`.
