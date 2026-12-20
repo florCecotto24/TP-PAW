@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -15,7 +14,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -73,7 +71,6 @@ class UserResourceAccessTest {
         // 2.Act / 3.Assert
         assertFalse(access.isSelf(10L, stranger));
         assertFalse(access.isSelfOrAdmin(10L, stranger));
-        assertThrows(AccessDeniedException.class, () -> access.requireSelfOrAdmin(10L, stranger));
     }
 
     @Test

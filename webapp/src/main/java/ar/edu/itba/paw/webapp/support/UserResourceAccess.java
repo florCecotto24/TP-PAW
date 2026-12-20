@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -24,8 +23,6 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  */
 @Component
 public final class UserResourceAccess {
-
-    private static final String ACCESS_DENIED_MESSAGE = "You do not have permission to perform this action.";
 
     private final ReservationService reservationService;
     private final UserService userService;
@@ -60,17 +57,5 @@ public final class UserResourceAccess {
         return isSelfOrAdmin(userId, viewer)
                 || (viewer != null && (reservationService.existsReservationBetween(viewer.getUserId(), userId)
                         || userService.getUserById(userId).isEmpty()));
-    }
-
-    public void requireSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
-        if (!isSelfOrAdmin(userId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
-    public void requireAdmin() {
-        if (!isAdmin()) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
     }
 }

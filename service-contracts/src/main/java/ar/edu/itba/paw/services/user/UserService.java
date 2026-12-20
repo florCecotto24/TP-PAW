@@ -14,7 +14,6 @@ import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
-import ar.edu.itba.paw.models.dto.profile.ProfileUpdateRequest;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.security.UserRole;
 
@@ -93,16 +92,6 @@ public interface UserService {
      * About text shown in profile. Blank input is stored as {@code null}.
      */
     void updateAbout(long userId, String aboutRaw);
-
-    /**
-     * Atomically applies every "edit profile" field in a single transaction. Use this from the
-     * profile form handler instead of calling each {@code updateXxx} sequentially, otherwise a
-     * mid-flight failure leaves the profile in a half-updated state.
-     *
-     * @throws ar.edu.itba.paw.exception.RydenException when any field fails validation; the whole
-     *         operation rolls back.
-     */
-    void updateProfile(long userId, ProfileUpdateRequest request);
 
     /**
      * Applies a signed-in {@code PATCH /users/{id}} body in one transaction: the user's own password change,
@@ -193,9 +182,6 @@ public interface UserService {
      * @throws ar.edu.itba.paw.exception.user.CBUNotFoundException when CBU is unset or blank
      */
     String getUserCbu(long userId);
-
-    /** Owner CBU for the given car, when present and non-blank. */
-    Optional<String> findOwnerCbuForCar(long carId);
 
     /** Whether {@code user} has a persisted CBU that satisfies {@link ar.edu.itba.paw.models.util.rules.CbuRules}. */
     boolean hasValidCbu(User user);

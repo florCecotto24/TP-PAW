@@ -87,9 +87,6 @@ public class UserServiceImplTest {
     @Mock
     private UserLocaleService userLocaleService;
 
-    @Mock
-    private UserOwnerCbuService userOwnerCbuService;
-
     private InMemoryPasswordResetCodeDao passwordResetCodes;
 
     private UserServiceImpl userService;
@@ -121,7 +118,6 @@ public class UserServiceImplTest {
                 adminService,
                 userReadinessService,
                 userLocaleService,
-                userOwnerCbuService,
                 passwordResetService,
                 Clock.systemUTC());
     }
