@@ -108,27 +108,19 @@ public final class ModelCatalogSupport {
         return Response.ok(toDto(requireModel(modelId), uriInfo)).build();
     }
 
-    public Response approveModelIfRequested(final long modelId, final boolean validated, final UriInfo uriInfo) {
+    public Response approveModelIfRequested(
+            final long modelId, final boolean validated, final long actingAdminId, final UriInfo uriInfo) {
         requireModel(modelId);
         if (validated) {
-            approveModel(modelId);
+            adminService.validateCatalogEntry(modelId, actingAdminId);
         }
         return Response.ok(toDto(requireModel(modelId), uriInfo)).build();
     }
 
-    public void approveModel(final long modelId) {
-        requireModel(modelId);
-        adminService.validateCatalogEntry(modelId);
-    }
-
-    public void rejectModel(final long modelId) {
-        adminService.rejectCatalogEntry(modelId);
-    }
-
     /** Admin {@code DELETE /models/{id}}: catalog rejection → {@code 204}. */
-    public Response rejectModelById(final long modelId) {
+    public Response rejectModelById(final long modelId, final long actingAdminId) {
         requireModel(modelId);
-        rejectModel(modelId);
+        adminService.rejectCatalogEntry(modelId, actingAdminId);
         return Response.noContent().build();
     }
 

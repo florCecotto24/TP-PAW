@@ -102,13 +102,13 @@ public class ModelController {
             @PathParam("modelId") final long modelId,
             @NotNull @Valid final CatalogApprovalDto patch) {
         return modelCatalogSupport.approveModelIfRequested(
-                modelId, Boolean.TRUE.equals(patch.getValidated()), uriInfo);
+                modelId, Boolean.TRUE.equals(patch.getValidated()), currentUserResolver.requireUserId(), uriInfo);
     }
 
     @DELETE
     @Path("/{modelId}")
     @PreAuthorize("@userResourceAccess.isAdmin()")
     public Response rejectModel(@PathParam("modelId") final long modelId) {
-        return modelCatalogSupport.rejectModelById(modelId);
+        return modelCatalogSupport.rejectModelById(modelId, currentUserResolver.requireUserId());
     }
 }

@@ -54,23 +54,23 @@ public interface AdminService {
 
     void adminResumeCar(long carId, long actingAdminId);
 
-    void validateCarBrand(long brandId);
+    void validateCarBrand(long brandId, long actingAdminId);
 
-    void rejectCarBrand(long brandId);
+    void rejectCarBrand(long brandId, long actingAdminId);
 
     /**
      * Validates a pending catalog entry: validates the model and, if its brand is also pending, validates the brand.
      * Notifies by email each affected car owner (in each owner's mail locale) indicating whether only the model or
      * both brand and model were validated.
      */
-    void validateCatalogEntry(long modelId);
+    void validateCatalogEntry(long modelId, long actingAdminId);
 
     /**
      * Rejects a pending catalog entry: removes the model and, if its brand is pending and has no remaining models,
      * removes the brand too. Notifies by email each affected car owner (in each owner's mail locale) indicating
      * whether the rejection targeted only the model or both brand and model.
      */
-    void rejectCatalogEntry(long modelId);
+    void rejectCatalogEntry(long modelId, long actingAdminId);
 
     Page<User> listUsers(int page, int pageSize, Boolean blocked, String role, String query);
 

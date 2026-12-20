@@ -110,7 +110,7 @@ class ModelCatalogSupportTest {
         stubModel(modelId);
 
         // 2.Act
-        final Response response = support.rejectModelById(modelId);
+        final Response response = support.rejectModelById(modelId, 1L);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());

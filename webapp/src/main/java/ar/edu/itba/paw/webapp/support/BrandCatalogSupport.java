@@ -77,22 +77,23 @@ public final class BrandCatalogSupport {
         return Response.ok(BrandDto.from(brand, uriInfo)).build();
     }
 
-    public Response approveBrand(final long id, final CatalogApprovalDto patch, final UriInfo uriInfo) {
+    public Response approveBrand(
+            final long id, final CatalogApprovalDto patch, final long actingAdminId, final UriInfo uriInfo) {
         carBrandService.findById(id)
                 .orElseThrow(() -> new CarBrandNotFoundException(id));
         if (Boolean.TRUE.equals(patch.getValidated())) {
-            adminService.validateCarBrand(id);
+            adminService.validateCarBrand(id, actingAdminId);
         }
         final CarBrand updated = carBrandService.findById(id)
                 .orElseThrow(() -> new CarBrandNotFoundException(id));
         return Response.ok(BrandDto.from(updated, uriInfo)).build();
     }
 
-    public Response rejectBrand(final long id) {
+    public Response rejectBrand(final long id, final long actingAdminId) {
         if (carBrandService.findById(id).isEmpty()) {
             throw new CarBrandNotFoundException(id);
         }
-        adminService.rejectCarBrand(id);
+        adminService.rejectCarBrand(id, actingAdminId);
         return Response.noContent().build();
     }
 }
