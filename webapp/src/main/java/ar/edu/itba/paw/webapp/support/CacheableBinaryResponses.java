@@ -10,6 +10,7 @@ import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
+import ar.edu.itba.paw.models.util.media.CarGalleryMediaContentTypes;
 
 /**
  * Shared conditional-GET support for publicly served binary media ({@code /reviews/{id}/image},
@@ -60,7 +61,11 @@ public final class CacheableBinaryResponses {
         return cleaned.isEmpty() ? "download" : cleaned;
     }
 
-    /** Builds a conditional 200 (or 304 if {@code request}'s {@code If-None-Match} still matches). */
+    /**
+     * Builds a conditional 200 (or 304 if {@code request}'s {@code If-None-Match} still matches). Only raster
+     * images and the allowed videos are served inline with their stored type; anything else goes out as
+     * {@code application/octet-stream} and {@code attachment}, so a stored file can never run as a page of the app.
+     */
     public static Response of(final Request request, final BinaryContent content) {
         final EntityTag etag = new EntityTag(sha256Hex(content.getBytes()));
         final Response.ResponseBuilder notModified = request.evaluatePreconditions(etag);
@@ -70,11 +75,16 @@ public final class CacheableBinaryResponses {
                     .header("X-Content-Type-Options", "nosniff")
                     .build();
         }
-        return Response.ok(content.getBytes())
-                .type(mediaTypeWithoutCharset(content.getContentType()))
+        final String contentType = mediaTypeWithoutCharset(content.getContentType());
+        final Response.ResponseBuilder ok = Response.ok(content.getBytes())
                 .tag(etag)
                 .cacheControl(noCacheMustRevalidate())
-                .header("X-Content-Type-Options", "nosniff")
+                .header("X-Content-Type-Options", "nosniff");
+        if (CarGalleryMediaContentTypes.isServableInline(contentType)) {
+            return ok.type(contentType).build();
+        }
+        return ok.type("application/octet-stream")
+                .header("Content-Disposition", "attachment; filename=\"download\"")
                 .build();
     }
 
