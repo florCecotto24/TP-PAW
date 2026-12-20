@@ -72,8 +72,7 @@ class AnonymousRoutesHttpTest {
             "GET /reviews/{reviewId}/image",
             "GET /users/{id} " + VndMediaType.USER_V1_JSON,
             "GET /users/{id}/profile-picture",
-            "POST /users",
-            "PATCH /users/{id}");
+            "POST /users");
 
     @Autowired
     private DataSource dataSource;
@@ -153,12 +152,36 @@ class AnonymousRoutesHttpTest {
     }
 
     @Test
-    void testTheUserLookupByEmailNeedsNoSession() throws Exception {
+    void testTheUserLookupByEmailAsksForASession() throws Exception {
+        // 1.Arrange — the lookup is the admin roster's: it never tells a stranger whether an email has an account
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/users", VndMediaType.USER_PRIVATE_V1_JSON, null,
+                request -> request.setQueryString("email=" + EMAIL));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.USER_PASSWORD_RESET_V1_JSON, VndMediaType.USER_VERIFICATION_CODE_V1_JSON})
+    void testTheTwoCodeRequestsNeedNoSession(final String type) throws Exception {
+        // 1.Arrange — the verified account of setUp
+
+        // 2.Act
+        final MockHttpServletResponse response = postCodeRequest(type, EMAIL);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.USER_PASSWORD_RESET_V1_JSON, VndMediaType.USER_VERIFICATION_CODE_V1_JSON})
+    void testACodeRequestForAnUnknownEmailAnswersTheSame(final String type) throws Exception {
         // 1.Arrange — nobody has that email
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/users", VndMediaType.USER_V1_JSON, null,
-                request -> request.setQueryString("email=nobody@example.com"));
+        final MockHttpServletResponse response = postCodeRequest(type, "nobody@example.com");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -166,14 +189,14 @@ class AnonymousRoutesHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"{\"password\": null}", "{\"emailVerified\": false}"})
-    void testTheTwoCodeRequestsNeedNoSession(final String body) throws Exception {
-        // 1.Arrange — the verified account of setUp
+    void testTheOldAnonymousCodeRequestsAreUnauthorized(final String body) throws Exception {
+        // 1.Arrange — the codes are asked for with POST /users now
 
         // 2.Act
         final MockHttpServletResponse response = patchWithoutASession(body);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
     }
 
     @ParameterizedTest
@@ -327,6 +350,10 @@ class AnonymousRoutesHttpTest {
         } catch (final RequestRejectedException rejected) {
             return false;
         }
+    }
+
+    private MockHttpServletResponse postCodeRequest(final String type, final String email) throws Exception {
+        return api.post("/users", type, "{\"email\": \"" + email + "\"}", null, null);
     }
 
     private MockHttpServletResponse patchWithoutASession(final String body) throws Exception {

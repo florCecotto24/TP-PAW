@@ -18,15 +18,12 @@ public interface PasswordResetService {
     boolean initiatePasswordReset(String email, Locale locale);
 
     /**
-     * Starts password recovery for a user ({@code PATCH /users/{id}} with {@code {"password": null}}).
-     * The current password keeps working until the code is used, so a stranger asking for it can only
-     * send mail, and only up to the account's quota. An already-active code is a silent no-op and does not count.
-     *
-     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when there is no such user
-     * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
-     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException past the quota of requests
+     * Starts password recovery for an address ({@code POST /users} with the password-reset type). The current
+     * password keeps working until the code is used, so a stranger asking for it can only send mail, and only
+     * up to the account's quota. It never tells whether the address has an account: an unknown, deleted or
+     * unverified address, an already-active code and a spent quota are all silent no-ops.
      */
-    void requestPasswordReset(long userId, Locale locale);
+    void requestPasswordReset(String email, Locale locale);
 
     /**
      * Completes password recovery after the user provides the code and a new password pair. It checks the code

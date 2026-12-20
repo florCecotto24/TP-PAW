@@ -1,9 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import java.time.LocalDate;
-import java.util.Locale;
 
-import javax.ws.rs.NotAuthorizedException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -17,7 +15,6 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
-import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.form.user.PasswordResetForm;
@@ -26,35 +23,28 @@ import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.PasswordResetOtpAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
-import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
- * Maps {@link UserPatchForm} to {@link UserPatchCommand} and picks one service operation per PATCH: a code
- * request, the password reset by OTP, or {@link UserService#patchUser} for a signed-in body (own password,
- * profile and admin fields together), so {@code UserController} only routes the PATCH.
- *
- * <p>{@code PATCH /users/*} is open without a session for the two code requests only
- * ({@code {"password": null}} and {@code {"emailVerified": false}}); any other anonymous body is a 401.
+ * Maps {@link UserPatchForm} to {@link UserPatchCommand} and picks one service operation per PATCH: the
+ * password reset by OTP, or {@link UserService#patchUser} for a signed-in body (own password, profile and
+ * admin fields together), so {@code UserController} only routes the PATCH.
  */
 @Component
 public final class UserPatchSupport {
 
     private final UserService userService;
     private final PasswordResetService passwordResetService;
-    private final EmailVerificationService emailVerificationService;
     private final FormValidationSupport formValidationSupport;
     private final UserRepresentationSupport userRepresentationSupport;
 
     public UserPatchSupport(
             final UserService userService,
             final PasswordResetService passwordResetService,
-            final EmailVerificationService emailVerificationService,
             final FormValidationSupport formValidationSupport,
             final UserRepresentationSupport userRepresentationSupport) {
         this.userService = userService;
         this.passwordResetService = passwordResetService;
-        this.emailVerificationService = emailVerificationService;
         this.formValidationSupport = formValidationSupport;
         this.userRepresentationSupport = userRepresentationSupport;
     }
@@ -63,22 +53,8 @@ public final class UserPatchSupport {
             final long userId,
             final UserPatchForm patch,
             final RydenUserDetails viewer,
-            final Locale locale,
             final UriInfo uriInfo,
             final HttpHeaders httpHeaders) {
-        // The password is not erased: the current one keeps working until the mailed code is used,
-        // so anyone may ask, and the worst a stranger can do is send mail.
-        if (patch.requestsPasswordReset()) {
-            passwordResetService.requestPasswordReset(userId, locale);
-            return Response.noContent().build();
-        }
-        if (patch.requestsVerificationCode()) {
-            emailVerificationService.requestVerificationCode(userId, locale);
-            return Response.noContent().build();
-        }
-        if (viewer == null) {
-            throw new NotAuthorizedException("Authentication required.", BearerChallenge.DEFAULT);
-        }
         final UserPatchCommand command = toPatchCommand(patch);
         if (isPasswordResetOtpPatch()) {
             final User user = userService.getUserById(userId)

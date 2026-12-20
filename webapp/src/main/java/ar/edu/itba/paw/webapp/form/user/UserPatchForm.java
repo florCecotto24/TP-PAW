@@ -4,7 +4,6 @@ import ar.edu.itba.paw.webapp.validation.constraint.common.NullOrNotBlank;
 import ar.edu.itba.paw.webapp.validation.constraint.user.OptionalCbu;
 import ar.edu.itba.paw.webapp.validation.constraint.user.PhoneNumber;
 import ar.edu.itba.paw.webapp.validation.constraint.user.SupportedLocaleTag;
-import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchRequestsAlone;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchHasField;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserPatchPasswordCompanions;
 import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength;
@@ -15,14 +14,8 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.UserValidationMaxLength
 /**
  * Partial update body for {@code PATCH /users/{id}}.
  * OTP credentials travel in {@code Authorization: Basic email:code}, never in the JSON body.
- *
- * <p>Two bodies are requests rather than updates, and need no session: {@code {"password": null}}
- * asks for a password-reset code and {@code {"emailVerified": false}} for a new verification code.
- * Jackson calls a setter for an explicit {@code null} and skips an absent field, so the password
- * setter records that the field was sent.
  */
 @UserPatchHasField
-@UserPatchRequestsAlone
 @UserPatchPasswordCompanions
 public final class UserPatchForm {
 
@@ -47,7 +40,6 @@ public final class UserPatchForm {
     @SupportedLocaleTag
     private String latestLocale;
     private String password;
-    private boolean passwordSent;
     private String passwordConfirm;
     private String currentPassword;
     @NullOrNotBlank(message = "{validation.role.invalid}")
@@ -56,7 +48,6 @@ public final class UserPatchForm {
     private Boolean blocked;
     private Boolean identityValidated;
     private Boolean licenseValidated;
-    private Boolean emailVerified;
 
     public String getForename() {
         return forename;
@@ -120,12 +111,6 @@ public final class UserPatchForm {
 
     public void setPassword(final String password) {
         this.password = password;
-        this.passwordSent = true;
-    }
-
-    /** Whether the body had a {@code password} field, even {@code null}. Not a bean property. */
-    public boolean hasPasswordField() {
-        return passwordSent;
     }
 
     public String getPasswordConfirm() {
@@ -174,43 +159,5 @@ public final class UserPatchForm {
 
     public void setLicenseValidated(final Boolean licenseValidated) {
         this.licenseValidated = licenseValidated;
-    }
-
-    public Boolean getEmailVerified() {
-        return emailVerified;
-    }
-
-    public void setEmailVerified(final Boolean emailVerified) {
-        this.emailVerified = emailVerified;
-    }
-
-    /**
-     * Whether any field other than {@code password} and {@code emailVerified} is set: the two
-     * request bodies must come alone.
-     */
-    public boolean hasFieldsBesidesRequests() {
-        return passwordConfirm != null
-                || currentPassword != null
-                || forename != null
-                || surname != null
-                || phoneNumber != null
-                || birthDate != null
-                || about != null
-                || cbu != null
-                || latestLocale != null
-                || role != null
-                || blocked != null
-                || identityValidated != null
-                || licenseValidated != null;
-    }
-
-    /** {@code {"password": null}}: asks for a password-reset code. */
-    public boolean requestsPasswordReset() {
-        return passwordSent && password == null && emailVerified == null && !hasFieldsBesidesRequests();
-    }
-
-    /** {@code {"emailVerified": false}}: asks for a new email-verification code. */
-    public boolean requestsVerificationCode() {
-        return Boolean.FALSE.equals(emailVerified) && !passwordSent && !hasFieldsBesidesRequests();
     }
 }

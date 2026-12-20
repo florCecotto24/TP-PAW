@@ -14,6 +14,10 @@ public final class VndMediaType {
     public static final String USER_PRIVATE_V1_JSON = "application/vnd.paw.user.private.v1+json";
     /** Name, email and phone, for whoever shares a reservation with the user. Same URN as {@link #USER_V1_JSON}. */
     public static final String USER_CONTACT_V1_JSON = "application/vnd.paw.user.contact.v1+json";
+    /** {@code POST /users} body {@code {"email": …}} that asks for a password-reset code. */
+    public static final String USER_PASSWORD_RESET_V1_JSON = "application/vnd.paw.user.password-reset.v1+json";
+    /** {@code POST /users} body {@code {"email": …}} that asks for a new email-verification code. */
+    public static final String USER_VERIFICATION_CODE_V1_JSON = "application/vnd.paw.user.verification-code.v1+json";
     public static final String CAR_SUMMARY_V1_JSON = "application/vnd.paw.car.summary.v1+json";
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */

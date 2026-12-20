@@ -89,78 +89,26 @@ class UserListHttpTest {
     }
 
     @Test
-    void testAnonymousLooksAnAccountUpByItsEmail() throws Exception {
-        // 1.Arrange — no session
-
-        // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_V1_JSON, null, "email=" + ANA);
-
-        // 3.Assert
-        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
-        assertEquals(VndMediaType.USER_V1_JSON, response.getContentType().split(";")[0]);
-        assertEquals(1, json(response).size());
-        assertEquals("Ana", json(response).get(0).path("forename").asText());
-    }
-
-    @Test
-    void testTheLookupHasTheLinksOfAPublicUserAndNoPrivateOnes() throws Exception {
-        // 1.Arrange — no session
-
-        // 2.Act
-        final JsonNode links = json(list(VndMediaType.USER_V1_JSON, null, "email=" + ANA)).get(0).path("links");
-
-        // 3.Assert
-        assertTrue(links.path("self").asText().endsWith("/api/users/" + idOf(ANA)), links::toString);
-        assertTrue(links.has("cars"), links::toString);
-        assertFalse(links.has("favorites"), links::toString);
-        assertFalse(links.has("reservations"), links::toString);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"email", "phoneNumber", "cbu", "birthDate", "blocked", "blockReason", "role",
-            "latestLocale", "licenseUploaded", "identityUploaded"})
-    void testTheLookupDoesNotCarryTheSensitiveFieldsOfAnAccount(final String field) throws Exception {
-        // 1.Arrange — no session
-
-        // 2.Act
-        final JsonNode user = json(list(VndMediaType.USER_V1_JSON, null, "email=" + ANA)).get(0);
-
-        // 3.Assert
-        assertTrue(user.path(field).isMissingNode(), user::toString);
-    }
-
-    @Test
-    void testTheLookupOfAnUnknownEmailIsNoContent() throws Exception {
+    void testTheAdminLookupOfAnUnknownEmailIsNoContent() throws Exception {
         // 1.Arrange — nobody has that email
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_V1_JSON, null, "email=nobody@example.com");
+        final MockHttpServletResponse response =
+                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "email=nobody@example.com");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
     }
 
     @Test
-    void testTheLookupOfADeletedAccountIsNoContent() throws Exception {
+    void testTheAdminLookupOfADeletedAccountIsNoContent() throws Exception {
         // 1.Arrange — GONE was anonymized in setUp
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_V1_JSON, null, "email=" + GONE);
+        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "email=" + GONE);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
-    }
-
-    @Test
-    void testTheLookupCannotBeNarrowedToLeakAnotherAccount() throws Exception {
-        // 1.Arrange — an anonymous caller adds the roster filters to the lookup
-
-        // 2.Act
-        final MockHttpServletResponse response =
-                list(VndMediaType.USER_V1_JSON, null, "email=" + ANA + "&role=admin&blocked=true");
-
-        // 3.Assert
-        assertEquals("Ana", json(response).get(0).path("forename").asText());
     }
 
     @ParameterizedTest
@@ -176,14 +124,14 @@ class UserListHttpTest {
     }
 
     @Test
-    void testWithoutAnEmailAnOrdinaryUserCannotListTheAccounts() throws Exception {
-        // 1.Arrange — a signed-in user who is not an admin
+    void testTheListHasNoPublicRepresentation() throws Exception {
+        // 1.Arrange — the list is the admin roster: it has only the private representation
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_V1_JSON, basic(ANA), "");
+        final MockHttpServletResponse response = list(VndMediaType.USER_V1_JSON, basic(ADMIN), "");
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
     }
 
     @Test
@@ -315,11 +263,11 @@ class UserListHttpTest {
 
     @Test
     void testAPageThatIsNotANumberIsABadRequestOnThatParameter() throws Exception {
-        // 1.Arrange — no session needed for the lookup
+        // 1.Arrange — the admin roster
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_V1_JSON, null, "email=" + ANA + "&page=abc");
+                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=abc");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());

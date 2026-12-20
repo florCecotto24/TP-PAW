@@ -13,10 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.user.EmailNotVerifiedException;
+import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
-import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
@@ -72,11 +71,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Override
     @Transactional
     public boolean initiatePasswordReset(final String email, final Locale locale) {
-        final String normalized = EmailNormalizer.normalize(email);
-        final Optional<User> userOpt = userService.findByEmail(normalized)
-                .flatMap(found -> userService.getUserByIdForUpdate(found.getId()))
-                .filter(locked -> !locked.isDeleted())
-                .filter(PasswordResetServiceImpl::hasVerifiedEmail);
+        final Optional<User> userOpt = lockLiveVerifiedAccount(email);
         if (userOpt.isEmpty()) {
             LOGGER.atDebug().log("Password reset requested for unknown or unverified address (no-op).");
             return false;
@@ -91,21 +86,35 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 
     @Override
     @Transactional
-    public void requestPasswordReset(final long userId, final Locale locale) {
-        final User user = userService.getUserByIdForUpdate(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        if (user.isDeleted()) {
-            throw new UserDeletedException();
+    public void requestPasswordReset(final String email, final Locale locale) {
+        final Optional<User> userOpt = lockLiveVerifiedAccount(email);
+        if (userOpt.isEmpty()) {
+            LOGGER.atDebug().log("Password reset requested for unknown or unverified address (no-op).");
+            return;
         }
-        if (!hasVerifiedEmail(user)) {
-            throw new EmailNotVerifiedException();
-        }
+        final User user = userOpt.get();
         final Instant now = Instant.now();
         if (hasActiveCode(user, now)) {
             return;
         }
-        otpAttemptLimiter.registerResetRequest(user.getEmail());
+        try {
+            otpAttemptLimiter.registerResetRequest(user.getEmail());
+        } catch (final OtpAttemptsExceededException ex) {
+            LOGGER.atDebug().addArgument(user.getId())
+                    .log("Password reset requests of user id={} past the quota (no-op)");
+            return;
+        }
         issueResetCode(user, locale, now);
+    }
+
+    private Optional<User> lockLiveVerifiedAccount(final String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userService.findByEmail(EmailNormalizer.normalize(email))
+                .flatMap(found -> userService.getUserByIdForUpdate(found.getId()))
+                .filter(locked -> !locked.isDeleted())
+                .filter(PasswordResetServiceImpl::hasVerifiedEmail);
     }
 
     private static boolean hasVerifiedEmail(final User user) {

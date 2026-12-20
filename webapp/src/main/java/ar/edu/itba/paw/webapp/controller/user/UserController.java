@@ -24,6 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.form.user.AccountCodeRequestForm;
 import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
@@ -43,6 +44,9 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.ValidUserRole;
  * {@code PATCH /users/{id}} uses a single JSON partial body ({@link UserPatchForm}) rather than
  * vendor MIME types per operation. One resource URI, field presence routes to
  * profile / password / admin updates.
+ *
+ * {@code POST /users} creates an account, or, by {@code Content-Type}, asks for a password-reset code or a
+ * new verification code for an address. Those two answer 204 whether or not the address has an account.
  */
 @Path("/users")
 @Component
@@ -74,14 +78,10 @@ public class UserController {
         this.paginationSupport = paginationSupport;
     }
 
-    /**
-     * Two representations by {@code Accept}: {@code user.private} is the admin roster (admin only);
-     * {@code user} only answers {@code ?email=}, the lookup that lets a client without a session find
-     * the URN of an account to ask for a code. Who may read which is decided in
-     * {@link UserCollectionSupport#list}, because it depends on the negotiated representation.
-     */
+    /** The admin roster, filtered by {@code ?email=}, {@code blocked}, {@code role} or {@code q}. */
     @GET
-    @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
+    @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
+    @PreAuthorize("@userResourceAccess.isAdmin()")
     public Response listUsers(
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
@@ -95,8 +95,7 @@ public class UserController {
                 role,
                 query,
                 email,
-                uriInfo,
-                httpHeaders);
+                uriInfo);
     }
 
     /**
@@ -113,6 +112,20 @@ public class UserController {
                 currentUserResolver.currentPrincipalOrNull(),
                 LocaleContextHolder.getLocale(),
                 uriInfo);
+    }
+
+    /** Asks for a password-reset code for an address; 204 whether or not it has an account. */
+    @POST
+    @Consumes(VndMediaType.USER_PASSWORD_RESET_V1_JSON)
+    public Response requestPasswordReset(@NotNull @Valid final AccountCodeRequestForm form) {
+        return userCollectionSupport.requestPasswordReset(form, LocaleContextHolder.getLocale());
+    }
+
+    /** Asks for a new email-verification code for an address; 204 whether or not it has an account. */
+    @POST
+    @Consumes(VndMediaType.USER_VERIFICATION_CODE_V1_JSON)
+    public Response requestVerificationCode(@NotNull @Valid final AccountCodeRequestForm form) {
+        return userCollectionSupport.requestVerificationCode(form, LocaleContextHolder.getLocale());
     }
 
     @GET
@@ -139,19 +152,19 @@ public class UserController {
         return userCollectionSupport.delete(id, currentUserResolver.currentPrincipalOrNull());
     }
 
-    // Not a @PreAuthorize candidate: the two code requests need no session, password reset uses
-    // OTP credentials in the security context, and profile/admin field authorization is enforced
-    // in UserService#patchUser.
+    // Self covers the holder of a mailed reset code too (Basic email:code, only for its own account).
+    // Which fields each caller may change is enforced in UserService#patchUser.
     @PATCH
     @Path("/{id}")
     @Consumes(VndMediaType.USER_V1_JSON)
     @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
-    public Response patchUser(@PathParam("id") final long id, @NotNull @Valid final UserPatchForm patch) {
+    @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
+    public Response patchUser(
+            @P("id") @PathParam("id") final long id, @NotNull @Valid final UserPatchForm patch) {
         return userPatchSupport.apply(
                 id,
                 patch,
                 currentUserResolver.currentPrincipalOrNull(),
-                LocaleContextHolder.getLocale(),
                 uriInfo,
                 httpHeaders);
     }

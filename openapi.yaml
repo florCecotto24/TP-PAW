@@ -166,19 +166,14 @@ paths:
   /users:
     get:
       tags: [users]
-      summary: Listar usuarios (admin) o buscar uno por email
+      summary: Listar usuarios (solo admin)
       description: >
-        Dos representaciones según Accept:
-        - `application/vnd.paw.user.private.v1+json` — listado de admin (solo admin). Filtros y
-          paginación por query params; la paginación se devuelve en el header `Link` (NO en el body).
-        - `application/vnd.paw.user.v1+json` — solo con `?email=`, sin sesión: la colección con la
-          única cuenta de ese email (perfil público, con `links.self` a /users/{id}) o 204. Así un
-          cliente sin sesión encuentra la URN para pedir un código con PATCH /users/{id}. Sin
-          `?email=` responde 401 sin sesión y 403 con sesión: el listado público entregaría todas
-          las cuentas.
-        Con `?email=` se ignoran los demás filtros. Una cuenta borrada no aparece.
+        El listado de admin, en la representación privada: 401 sin sesión y 403 con la de un usuario
+        común. Filtros y paginación por query params; la paginación se devuelve en el header `Link`
+        (NO en el body). Con `?email=` es la colección con la única cuenta de ese email, o 204, y se
+        ignoran los demás filtros. Una cuenta borrada no aparece. No hay representación pública del
+        listado: nadie sin sesión puede averiguar si un email tiene cuenta.
       security:
-        - {}
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/page"
@@ -200,12 +195,12 @@ paths:
           in: query
           schema: { type: string, format: email }
           description: >
-            Email exacto (sin distinguir mayúsculas). Única búsqueda de la representación pública.
+            Email exacto (sin distinguir mayúsculas).
       responses:
         "200":
           description: >
-            Lista de usuarios: la vista privada de admin, o el perfil público de la cuenta de
-            `?email=` (una lista de un elemento, sin paginación).
+            Lista de usuarios en la vista privada de admin (con `?email=`, una lista de un elemento,
+            sin paginación).
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
@@ -214,22 +209,33 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/UserPrivateDto" }
-            application/vnd.paw.user.v1+json:
-              schema:
-                type: array
-                maxItems: 1
-                items: { $ref: "#/components/schemas/UserDto" }
         "204": { description: Colección vacía (o ninguna cuenta con ese email). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [users]
-      summary: Crear un usuario (registrarse, o un admin que crea otro admin)
+      summary: Crear un usuario, o pedir un código para una cuenta
       description: >
-        Crea el recurso usuario; NO existe /register. El `role` del body, opcional, dice qué cuenta es:
+        Según el `Content-Type`:
+
+        - `application/vnd.paw.user.v1+json`: crea el recurso usuario; NO existe /register. El `role`
+          del body, opcional, dice qué cuenta es (ver abajo). Responde 201.
+        - `application/vnd.paw.user.password-reset.v1+json` con `{"email": …}`: pide el código para
+          resetear la contraseña olvidada. La contraseña NO se borra: la actual sigue andando hasta que
+          se use el código.
+        - `application/vnd.paw.user.verification-code.v1+json` con `{"email": …}`: pide un código de
+          verificación nuevo para una cuenta sin verificar.
+
+        Los dos pedidos de código no necesitan sesión y responden siempre 204, haya o no una cuenta con
+        ese email, esté o no verificada, tenga ya un código vigente o haya pasado la cuota de pedidos:
+        así la respuesta nunca dice si el email está registrado. El código llega por mail solo cuando
+        corresponde. El paso siguiente es el mismo para los dos: el código se presenta como Basic
+        email:código (ver securitySchemes.basicAuth); para el reset, la URN de la cuenta sale del
+        `Link rel="authenticated-user"` de esa respuesta.
+
+        Al crear, el `role` dice qué cuenta es:
         - `user` (por defecto): registrarse; no hace falta sesión. Lleva `password` y `passwordConfirm`. Queda con
-          emailVerified=false y dispara un OTP por email. Reenviar OTP: PATCH `links.self` del UserDto
-          (201) con `{"emailVerified": false}`. Verificar: Basic auth email:otp (ver
+          emailVerified=false y dispara un OTP por email. Verificar: Basic auth email:otp (ver
           securitySchemes.basicAuth).
         - `admin`, sólo con la sesión de un admin: 401 sin sesión, 403 con la de un usuario común, y
           en los dos casos no se crea nada. No lleva contraseña (400 sobre ese campo si viene): la
@@ -245,7 +251,13 @@ paths:
         content:
           application/vnd.paw.user.v1+json:
             schema: { $ref: "#/components/schemas/UserCreateDto" }
+          application/vnd.paw.user.password-reset.v1+json:
+            schema: { $ref: "#/components/schemas/AccountCodeRequestDto" }
+          application/vnd.paw.user.verification-code.v1+json:
+            schema: { $ref: "#/components/schemas/AccountCodeRequestDto" }
       responses:
+        "204":
+          description: Pedido de código recibido (con cualquiera de los dos tipos de código, siempre).
         "201":
           description: Usuario creado.
           headers:
@@ -318,22 +330,11 @@ paths:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, cbu, locale): self (Bearer).
         - Cambiar password (logueado, solo self) → { "password": "...", "currentPassword": "..." }.
-        - Pedir el código de reset de password → exactamente `{ "password": null }`, sin sesión
-          → 204 y código por mail. La contraseña NO se borra: la actual sigue andando hasta que se
-          use el código (si se borrara, cualquiera podría dejar sin acceso a cualquier usuario).
-          La URN se encuentra con GET /users?email=. Si ya hay un código vigente no se emite otro;
-          cada código emitido cuenta para la cuota de la cuenta, y pasada la cuota es un 429.
-          Una cuenta sin el email verificado no recibe código: es un 409 `user.email.notVerified`
-          y no cuenta para la cuota (primero se verifica el email, con su propio código).
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
-          autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP).
-          El OTP se consume al completar el reset.
-        - Pedir un código de verificación nuevo → exactamente `{ "emailVerified": false }`, sin
-          sesión → 204 y código nuevo por mail mientras la cuenta no esté verificada (en una
-          cuenta ya verificada no hace nada). Si ya hay un código vigente, no se emite otro.
+          autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP), pedido antes con
+          POST /users. El OTP se consume al completar el reset.
 
-        Sin sesión solo se aceptan esos dos bodies (cada uno solo, sin otros campos); cualquier
-        otro body sin sesión da 401.
+        Sin sesión da 401: los códigos se piden con POST /users.
         - Promover/degradar admin → { "role": "admin" | "user" } (solo admin).
         - Bloquear/desbloquear → { "blocked": true | false } (solo admin).
         - Validar documentos/identidad → { "identityValidated": true } (solo admin).
@@ -348,7 +349,6 @@ paths:
         Reglas de negocio (no auto-bloqueo, no bloquear al grantor, etc.) se
         mapean a 403 vía ExceptionMapper.
       security:
-        - {}
         - bearerAuth: []
         - basicAuth: []
       requestBody:
@@ -364,18 +364,13 @@ paths:
               schema: { $ref: "#/components/schemas/UserDto" }
             application/vnd.paw.user.private.v1+json:
               schema: { $ref: "#/components/schemas/UserPrivateDto" }
-        "204":
-          description: >
-            Pedido de código aceptado (`{ "password": null }` o `{ "emailVerified": false }`).
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            El usuario está borrado (UserDeletedException), se pidió el código de reset de una
-            cuenta sin el email verificado (EmailNotVerifiedException, `user.email.notVerified`), o un
-            admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
+            El usuario está borrado (UserDeletedException), o un admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
             se lo dio (`admin.role.cannotDemoteGrantor`).
           content:
             application/vnd.paw.error.v1+json:
@@ -2064,8 +2059,8 @@ components:
           `password_reset_required`: se define con el reset de password.
         - Verificación de email (cuenta sin verificar): OTP de 6 dígitos enviado
           por mail tras POST /users. Se consume al autenticar; devuelve JWT.
-        - Reset de password olvidado: OTP enviado tras PATCH /users/{id} con
-          `{ "password": null }`. Otorga
+        - Reset de password olvidado: OTP enviado tras POST /users con
+          `application/vnd.paw.user.password-reset.v1+json`. Otorga
           authority ROLE_PASSWORD_RESET_OTP; se consume al completar PATCH
           /users/{id} con password + passwordConfirm.
         Tras auth válida el server responde con X-Access-Token, X-Refresh-Token
@@ -2661,14 +2656,21 @@ components:
           default: user
           description: Sólo un admin puede mandar `admin`.
 
+    AccountCodeRequestDto:
+      type: object
+      description: >
+        Body de los dos pedidos de código de POST /users (reset de contraseña y verificación nueva).
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+
     UserPatchDto:
       type: object
       description: >
         Todos opcionales; solo se envían los atributos a cambiar. OTPs de
         verificación/reset NO van en el body — viajan en Authorization Basic
         email:otp. La autorización depende de cada campo (self vs admin) y de
-        la credencial presentada. `{ "password": null }` y `{ "emailVerified": false }`,
-        cada uno solo, son pedidos de código y no necesitan sesión.
+        la credencial presentada. Los códigos se piden con POST /users.
       properties:
         forename: { type: string, minLength: 1, maxLength: 50 }
         surname: { type: string, minLength: 1, maxLength: 50 }
@@ -2681,12 +2683,7 @@ components:
           type: string
           format: password
           writeOnly: true
-          nullable: true
-          description: null (y nada más en el body) pide el código de reset; la contraseña actual no se borra.
-        emailVerified:
-          type: boolean
-          enum: [false]
-          description: Solo false, y nada más en el body; pide un código de verificación nuevo.
+          description: La nueva contraseña (con currentPassword estando logueado, o con el código de reset en Basic).
         passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password en reset olvidado; sin password, 400 sobre este campo." }
         currentPassword: { type: string, format: password, writeOnly: true, description: "Requerido al cambiar password estando logueado; sin password, 400 sobre este campo." }
         role: { type: string, enum: [user, admin], description: Solo admin. }

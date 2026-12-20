@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.user;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
-import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
@@ -70,12 +70,18 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     @Override
     @Transactional
-    public void requestVerificationCode(final long userId, final Locale locale) {
-        final User user = userService.getUserByIdForUpdate(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        if (user.isDeleted()) {
-            throw new UserDeletedException();
+    public void requestVerificationCode(final String email, final Locale locale) {
+        final Optional<User> userOpt = email == null || email.isBlank()
+                ? Optional.empty()
+                : userService.findByEmail(EmailNormalizer.normalize(email))
+                        .flatMap(found -> userService.getUserByIdForUpdate(found.getId()))
+                        .filter(locked -> !locked.isDeleted());
+        if (userOpt.isEmpty()) {
+            LOGGER.atDebug().log("Verification-code request for an unknown or deleted address (no-op)");
+            return;
         }
+        final User user = userOpt.get();
+        final long userId = user.getId();
         if (Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
             LOGGER.atDebug().addArgument(userId)
                     .log("Verification-code request for already verified user id={} (no-op)");

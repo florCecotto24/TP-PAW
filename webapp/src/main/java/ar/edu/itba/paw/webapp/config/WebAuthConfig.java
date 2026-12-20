@@ -169,16 +169,10 @@ public class WebAuthConfig {
                                 "/api/neighborhoods", "/api/neighborhoods/*",
                                 "/api/reviews", "/api/reviews/*", "/api/reviews/*/image",
                                 "/api/users/*", "/api/users/*/profile-picture")).permitAll()
-                        // POST /users: registration. Only an admin may send the admin role: @PreAuthorize on
+                        // POST /users: registration and the two code requests (password reset, new
+                        // verification code). Only an admin may send the admin role: @PreAuthorize on
                         // UserController.createUser.
                         .requestMatchers(ant(HttpMethod.POST, "/api/users")).permitAll()
-                        // GET /users: anonymous callers only get the ?email= lookup. Who may read the
-                        // admin roster depends on the negotiated representation: UserCollectionSupport.
-                        .requestMatchers(ant(HttpMethod.GET, "/api/users")).permitAll()
-                        // PATCH /users/{id}: without a session, only the two code requests
-                        // ({"password": null}, {"emailVerified": false}); UserPatchSupport answers
-                        // 401 to any other anonymous body.
-                        .requestMatchers(ant(HttpMethod.PATCH, "/api/users/*")).permitAll()
                         .requestMatchers(new UnservedApiRequestMatcher(
                                 new ResourceConfig().packages(CONTROLLERS_PACKAGE).getClasses())).permitAll()
                         // Everything else needs authentication; owner/admin/participant scoping is per-resource.

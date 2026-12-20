@@ -11,7 +11,7 @@ public final class UserPatchPasswordCompanionsValidator
 
     @Override
     public boolean isValid(final UserPatchForm form, final ConstraintValidatorContext context) {
-        if (form == null || form.hasPasswordField()) {
+        if (form == null || form.getPassword() != null) {
             return true;
         }
         final boolean currentPasswordAlone = form.getCurrentPassword() != null;

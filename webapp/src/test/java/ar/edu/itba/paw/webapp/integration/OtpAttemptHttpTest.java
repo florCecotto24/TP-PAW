@@ -340,7 +340,7 @@ class OtpAttemptHttpTest {
         insertAccount(true);
 
         // 2.Act
-        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+        final MockHttpServletResponse response = requestCode(VndMediaType.USER_PASSWORD_RESET_V1_JSON);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -349,32 +349,30 @@ class OtpAttemptHttpTest {
     }
 
     @Test
-    void testAResetRequestForAnUnverifiedAccountIsAConflictAndIssuesNothing() throws Exception {
+    void testAResetRequestForAnUnverifiedAccountAnswersTheSameAndIssuesNothing() throws Exception {
         // 1.Arrange
         insertAccount(false);
 
         // 2.Act
-        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+        final MockHttpServletResponse response = requestCode(VndMediaType.USER_PASSWORD_RESET_V1_JSON);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
-        assertEquals("user.email.notVerified", errorCode(response));
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
     }
 
     @Test
-    void testAResetRequestOverTheQuotaIssuesNothingAndSaysWhenToRetry() throws Exception {
+    void testAResetRequestOverTheQuotaAnswersTheSameAndIssuesNothing() throws Exception {
         // 1.Arrange
         insertAccount(true);
         insertWindow(RESET_REQUEST_KEY, 5);
 
         // 2.Act
-        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+        final MockHttpServletResponse response = requestCode(VndMediaType.USER_PASSWORD_RESET_V1_JSON);
 
         // 3.Assert
-        assertEquals(429, response.getStatus());
-        assertRetryAfterWithin(response, Duration.ofMinutes(60));
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
     }
 
@@ -386,7 +384,7 @@ class OtpAttemptHttpTest {
         insertWindow(RESET_REQUEST_KEY, 5);
 
         // 2.Act
-        final MockHttpServletResponse response = patchUser("{\"password\": null}", null);
+        final MockHttpServletResponse response = requestCode(VndMediaType.USER_PASSWORD_RESET_V1_JSON);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -434,7 +432,7 @@ class OtpAttemptHttpTest {
         insertAccount(false);
 
         // 2.Act
-        final MockHttpServletResponse response = patchUser("{\"emailVerified\": false}", null);
+        final MockHttpServletResponse response = requestCode(VndMediaType.USER_VERIFICATION_CODE_V1_JSON);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -449,7 +447,7 @@ class OtpAttemptHttpTest {
         insertWindow(ISSUANCE_KEY, 8);
 
         // 2.Act
-        final MockHttpServletResponse response = patchUser("{\"emailVerified\": false}", null);
+        final MockHttpServletResponse response = requestCode(VndMediaType.USER_VERIFICATION_CODE_V1_JSON);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -522,6 +520,10 @@ class OtpAttemptHttpTest {
 
     private MockHttpServletResponse signIn(final String secret) throws Exception {
         return api.get("/config", VndMediaType.CLIENT_CONFIG_V1_JSON, ApiHttpClient.basic(EMAIL, secret));
+    }
+
+    private MockHttpServletResponse requestCode(final String type) throws Exception {
+        return api.post("/users", type, "{\"email\": \"" + EMAIL + "\"}", null, null);
     }
 
     private MockHttpServletResponse patchUser(final String body, final String authorization) throws Exception {
