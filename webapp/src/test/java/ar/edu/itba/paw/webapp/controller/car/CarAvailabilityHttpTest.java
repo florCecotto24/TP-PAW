@@ -1,0 +1,235 @@
+package ar.edu.itba.paw.webapp.controller.car;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ar.edu.itba.paw.models.util.time.AppTimezone;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/**
+ * The owner's availability calendar through the real filters down to an in-memory database. Periods are
+ * layered: a newer period decides its days over an older one, and editing or withdrawing a period never
+ * touches the days of a newer one.
+ */
+@SpringJUnitWebConfig(WebContextSmokeConfig.class)
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
+})
+class CarAvailabilityHttpTest {
+
+    private static final String OWNER = "availability-owner@example.com";
+    private static final String PASSWORD = "secret-pass-12";
+    private static final String PLATE = "AVL001";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+    private YearMonth month;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Owner', ?, TRUE, DATE '2024-01-01', 'USER')",
+                OWNER, passwordEncoder.encode(PASSWORD));
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, 'MANUAL', 'GASOLINE')",
+                idOf(OWNER), PLATE);
+        month = YearMonth.now(AppTimezone.WALL_ZONE).plusMonths(2);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "car_availability", "cars", "users");
+    }
+
+    @Test
+    void testAMonthStretchLinksItsStoredPeriodInsteadOfBeingOne() throws Exception {
+        // 1.Arrange — one period for the whole month, with a street number
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+
+        // 2.Act
+        final JsonNode stretch = getJson("/cars/" + carId() + "/availabilities",
+                request -> monthQuery(request)).get(0);
+
+        // 3.Assert — no self, the period as `availability`, and no street number in the public stretch
+        assertFalse(stretch.get("links").has("self"));
+        assertTrue(stretch.get("links").get("availability").asText().endsWith("/availabilities/" + periodId));
+        assertTrue(stretch.get("startPointNumber").isNull());
+    }
+
+    @Test
+    void testTheStoredPeriodKeepsTheStreetNumber() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+
+        // 2.Act
+        final JsonNode period = getJson("/cars/" + carId() + "/availabilities/" + periodId, request -> { });
+
+        // 3.Assert
+        assertEquals("Av. Corrientes", period.get("startPointStreet").asText());
+        assertEquals("1234", period.get("startPointNumber").asText());
+    }
+
+    @Test
+    void testEditingOnlyThePriceKeepsThePeriodUrn() throws Exception {
+        // 1.Arrange — no reservation was priced with the period
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0, neighborhoodId());
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/cars/" + carId() + "/availabilities/" + periodId,
+                VndMediaType.AVAILABILITY_V1_JSON,
+                "{\"dayPrice\": 150}",
+                VndMediaType.AVAILABILITY_V1_JSON,
+                ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(JSON.readTree(response.getContentAsString()).get("links").get("self").asText()
+                .endsWith("/availabilities/" + periodId));
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
+    @Test
+    void testARejectedEditSaysWhyInTheRequestLanguage() throws Exception {
+        // 1.Arrange — a neighborhood that does not exist
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0, neighborhoodId());
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/cars/" + carId() + "/availabilities/" + periodId,
+                VndMediaType.AVAILABILITY_V1_JSON,
+                "{\"neighborhoodUri\": \"/neighborhoods/999999\"}",
+                VndMediaType.AVAILABILITY_V1_JSON,
+                ApiHttpClient.basic(OWNER, PASSWORD),
+                request -> request.addHeader("Accept-Language", "es"));
+
+        // 3.Assert — the field and a text the SPA can show (it used to be null)
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        final JsonNode error = JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8)).get("errors").get(0);
+        assertEquals("neighborhoodUri", error.get("field").asText());
+        assertEquals("Elegí un barrio de la lista", error.get("message").asText());
+    }
+
+    @Test
+    void testWithdrawingAPeriodLeavesTheDaysOfANewerOne() throws Exception {
+        // 1.Arrange — the month, and a newer period on days 10-15
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+        insertPeriod(10, 15, 1);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.delete(
+                "/cars/" + carId() + "/availabilities/" + periodId,
+                VndMediaType.AVAILABILITY_V1_JSON,
+                ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert — no withdrawn row covers day 12, so the newer period still offers it
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM car_availability WHERE kind = 'withdrawn' AND start_date <= ? AND end_date >= ?",
+                Integer.class, Date.valueOf(month.atDay(12)), Date.valueOf(month.atDay(12))));
+        assertEquals(2, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM car_availability WHERE kind = 'withdrawn'", Integer.class));
+    }
+
+    private void monthQuery(final org.springframework.mock.web.MockHttpServletRequest request) {
+        request.setQueryString("month=" + month);
+        request.setParameter("month", month.toString());
+    }
+
+    private JsonNode getJson(
+            final String path,
+            final java.util.function.Consumer<org.springframework.mock.web.MockHttpServletRequest> customize)
+            throws Exception {
+        final MockHttpServletResponse response = api.get(
+                path, VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD), customize);
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        return JSON.readTree(response.getContentAsString());
+    }
+
+    /** A period of {@code month} without neighborhood, created {@code minutesLater} minutes after the first one. */
+    private long insertPeriod(final int fromDay, final int toDay, final int minutesLater) {
+        return insertPeriod(fromDay, toDay, minutesLater, null);
+    }
+
+    /** A period of {@code month}, created {@code minutesLater} minutes after the first one (newer wins). */
+    private long insertPeriod(final int fromDay, final int toDay, final int minutesLater, final Long neighborhoodId) {
+        final LocalDate from = month.atDay(fromDay);
+        final LocalDate to = month.atDay(toDay);
+        final Timestamp createdAt = Timestamp.from(
+                OffsetDateTime.of(2030, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC).plusMinutes(minutesLater).toInstant());
+        jdbcTemplate.update(
+                // The id comes from the sequence Hibernate uses, as the column default does in PostgreSQL.
+                "INSERT INTO car_availability (id, car_id, start_date, end_date, created_at, updated_at, day_price,"
+                        + " start_point_street, start_point_number, neighborhood_id, check_in_time, check_out_time, kind)"
+                        + " VALUES (NEXT VALUE FOR car_availability_id_seq, ?, ?, ?, ?, ?, 100, 'Av. Corrientes', '1234', ?,"
+                        + " TIME '10:00:00',"
+                        + " TIME '20:00:00', 'offered')",
+                carId(), Date.valueOf(from), Date.valueOf(to), createdAt, createdAt, neighborhoodId);
+        return jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM car_availability WHERE car_id = ?", Long.class, carId());
+    }
+
+    private long neighborhoodId() {
+        return jdbcTemplate.queryForObject("SELECT MIN(id) FROM neighborhoods", Long.class);
+    }
+
+    private long carId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = ?", Long.class, PLATE);
+    }
+
+    private long idOf(final String email) {
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+}
