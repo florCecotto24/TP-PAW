@@ -56,6 +56,8 @@ public final class SecurityErrorWriter {
     private void write(final HttpServletResponse response, final int status,
                        final String code, final String messageKey) throws IOException {
         response.setStatus(status);
+        // The message is in the request's language.
+        response.addHeader(HttpHeaders.VARY, HttpHeaders.ACCEPT_LANGUAGE);
         response.setContentType(VndMediaType.ERROR_V1_JSON);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         objectMapper.writeValue(response.getWriter(), ErrorDto.of(status, code, localeMessages.msg(messageKey)));

@@ -611,6 +611,10 @@ public class UserServiceImpl implements UserService {
             final String passwordConfirm,
             final Locale locale) {
         final User created = registerUser(email, forename, surname, password, passwordConfirm);
+        if (locale != null) {
+            // The language of the sign-up is the one of the mails until the user picks another.
+            userDao.updateLatestLocale(created.getId(), locale.toLanguageTag());
+        }
         emailVerificationService.issueFreshVerificationCode(created.getId(), created.getEmail(), locale);
         return created;
     }

@@ -102,7 +102,7 @@ New migrations: `V<number>__<description>.sql` under `webapp/src/main/resources/
 ## Internationalization (i18n)
 
 - **Server messages / errors**: `ReloadableResourceBundleMessageSource` with `classpath:messages/messages` and `classpath:messages/exception/exception-messages`. Used by Jersey exception mappers, Bean Validation, and related server copy. Spanish and English property files.
-- **Server locale**: `RydenLocaleResolver` — priority: the request's supported `Accept-Language`, else the signed-in user's `latest_locale`, else the `RYDEN_LOCALE` cookie, else **Spanish** (`SupportedLocales.DEFAULT`). `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
+- **Server locale**: `RydenLocaleResolver` — priority: the request's supported `Accept-Language`, else the signed-in user's `latest_locale` (stored at sign-up, then by `PATCH /users/{id}`), else **Spanish** (`SupportedLocales.DEFAULT`); no cookie takes part, and every error carries `Vary: Accept-Language`. `LocaleMessages` resolves keys via `MessageSource` + `LocaleContextHolder`.
 - **SPA UI**: **i18next** + react-i18next in `frontend/src/i18n/` — default **`es`**, fallback **`en`**. Feature modules export `*I18n` `{ es, en }` (e.g. `features/profile/i18n.ts`) merged with shared `locales/*.json`. Logged-in preference can sync via user `latestLocale` (PATCH `/users/{id}`).
 - **Mail**: `mail/messages/MailMessages.properties`, `MailMessages_es.properties`, `MailMessages_en.properties` under **services**. `@Async` mail must not rely on `LocaleContextHolder` — capture locale on the request thread (e.g. reservation mail payload getters).
 - **Exception keys**: `exception-messages.properties`, aligned with `ar.edu.itba.paw.exception.MessageKeys`.

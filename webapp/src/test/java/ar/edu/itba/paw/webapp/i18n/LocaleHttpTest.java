@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.i18n;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Locale;
 
@@ -91,58 +92,58 @@ class LocaleHttpTest {
         JdbcTestUtils.deleteFromTables(jdbcTemplate, "email_verification_codes", "users");
     }
 
-    @ParameterizedTest
-    @CsvSource(value = {"NULL", "es", "en"}, nullValues = "NULL")
-    void testSignedInUserWithEnglishPreferenceGetsEnglishWhateverTheCookie(final String cookie) throws Exception {
+    @Test
+    void testSignedInUserWithEnglishPreferenceGetsEnglish() throws Exception {
         // 1.Arrange — the English user of setUp
 
         // 2.Act
-        final MockHttpServletResponse response = missingUser(ApiHttpClient.basic(ENGLISH_USER, PASSWORD), cookie, null);
+        final MockHttpServletResponse response = missingUser(ApiHttpClient.basic(ENGLISH_USER, PASSWORD), null);
 
         // 3.Assert
         assertEquals(message(NOT_FOUND, Locale.ENGLISH), messageOf(response));
     }
 
     @Test
-    void testSignedInUserWithSpanishPreferenceGetsSpanishOverTheEnglishCookie() throws Exception {
+    void testSignedInUserWithSpanishPreferenceGetsSpanish() throws Exception {
         // 1.Arrange — the Spanish user of setUp
 
         // 2.Act
-        final MockHttpServletResponse response = missingUser(ApiHttpClient.basic(SPANISH_USER, PASSWORD), "en", null);
+        final MockHttpServletResponse response = missingUser(ApiHttpClient.basic(SPANISH_USER, PASSWORD), null);
 
         // 3.Assert
         assertEquals(message(NOT_FOUND, SPANISH), messageOf(response));
     }
 
     @Test
-    void testAnonymousWithEnglishCookieGetsEnglish() throws Exception {
+    void testAnonymousWithoutHeaderGetsSpanish() throws Exception {
         // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = missingUser(null, "en", null);
+        final MockHttpServletResponse response = missingUser(null, null);
 
         // 3.Assert
-        assertEquals(message(NOT_FOUND, Locale.ENGLISH), messageOf(response));
+        assertEquals(message(NOT_FOUND, SPANISH), messageOf(response));
     }
 
     @Test
-    void testAnonymousWithoutCookieNorHeaderGetsSpanish() throws Exception {
-        // 1.Arrange — no session
+    void testTheOldLanguageCookieIsIgnored() throws Exception {
+        // 1.Arrange — no session; the SPA never set this cookie, the language goes in Accept-Language
 
         // 2.Act
-        final MockHttpServletResponse response = missingUser(null, null, null);
+        final MockHttpServletResponse response = api.get(MISSING_USER_PATH, VndMediaType.USER_V1_JSON, null,
+                request -> request.setCookies(new Cookie("RYDEN_LOCALE", "en")));
 
         // 3.Assert
         assertEquals(message(NOT_FOUND, SPANISH), messageOf(response));
     }
 
     @ParameterizedTest
-    @CsvSource(value = {"en,es", "en-US;q=0.9,NULL", "'fr;q=0.9, en;q=0.5',NULL"}, nullValues = "NULL")
-    void testAcceptLanguageWithEnglishWinsOverTheCookie(final String header, final String cookie) throws Exception {
+    @CsvSource(value = {"en", "en-US;q=0.9", "'fr;q=0.9, en;q=0.5'"})
+    void testAcceptLanguageWithEnglishGetsEnglish(final String header) throws Exception {
         // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = missingUser(null, cookie, header);
+        final MockHttpServletResponse response = missingUser(null, header);
 
         // 3.Assert
         assertEquals(message(NOT_FOUND, Locale.ENGLISH), messageOf(response));
@@ -153,24 +154,22 @@ class LocaleHttpTest {
         // 1.Arrange — the Spanish user of setUp
 
         // 2.Act
-        final MockHttpServletResponse response =
-                missingUser(ApiHttpClient.basic(SPANISH_USER, PASSWORD), null, "en");
+        final MockHttpServletResponse response = missingUser(ApiHttpClient.basic(SPANISH_USER, PASSWORD), "en");
 
         // 3.Assert
         assertEquals(message(NOT_FOUND, Locale.ENGLISH), messageOf(response));
     }
 
     @ParameterizedTest
-    @CsvSource(value = {"fr,en,en", "fr,NULL,es", "*,en,en", "not a language;;,NULL,es"}, nullValues = "NULL")
-    void testUnsupportedAcceptLanguageFallsThroughToTheCookieThenSpanish(
-            final String header, final String cookie, final String expected) throws Exception {
+    @CsvSource(value = {"fr", "*", "'not a language;;'"})
+    void testUnsupportedAcceptLanguageFallsThroughToSpanish(final String header) throws Exception {
         // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = missingUser(null, cookie, header);
+        final MockHttpServletResponse response = missingUser(null, header);
 
         // 3.Assert
-        assertEquals(message(NOT_FOUND, new Locale(expected)), messageOf(response));
+        assertEquals(message(NOT_FOUND, SPANISH), messageOf(response));
     }
 
     @Test
@@ -178,23 +177,21 @@ class LocaleHttpTest {
         // 1.Arrange — the English user of setUp
 
         // 2.Act
-        final MockHttpServletResponse response =
-                missingUser(ApiHttpClient.basic(ENGLISH_USER, PASSWORD), "es", "fr");
+        final MockHttpServletResponse response = missingUser(ApiHttpClient.basic(ENGLISH_USER, PASSWORD), "fr");
 
         // 3.Assert
         assertEquals(message(NOT_FOUND, Locale.ENGLISH), messageOf(response));
     }
 
     @Test
-    void testSecurityChainErrorFollowsTheCookie() throws Exception {
-        // 1.Arrange — a wrong password
+    void testAnErrorVariesOnTheLanguage() throws Exception {
+        // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = configWithWrongPassword("en", null);
+        final MockHttpServletResponse response = missingUser(null, null);
 
         // 3.Assert
-        assertEquals(401, response.getStatus());
-        assertEquals(message(BAD_CREDENTIALS, Locale.ENGLISH), messageOf(response));
+        assertTrue(varies(response, "Accept-Language"), () -> "Vary: " + response.getHeaders("Vary"));
     }
 
     @Test
@@ -202,33 +199,44 @@ class LocaleHttpTest {
         // 1.Arrange — a wrong password
 
         // 2.Act
-        final MockHttpServletResponse response = configWithWrongPassword("es", "en");
+        final MockHttpServletResponse response = configWithWrongPassword("en");
 
         // 3.Assert
         assertEquals(message(BAD_CREDENTIALS, Locale.ENGLISH), messageOf(response));
     }
 
     @Test
-    void testSecurityChainErrorIsSpanishWithoutCookieNorHeader() throws Exception {
+    void testSecurityChainErrorIsSpanishWithoutHeader() throws Exception {
         // 1.Arrange — a wrong password
 
         // 2.Act
-        final MockHttpServletResponse response = configWithWrongPassword(null, null);
+        final MockHttpServletResponse response = configWithWrongPassword(null);
 
         // 3.Assert
         assertEquals(message(BAD_CREDENTIALS, SPANISH), messageOf(response));
     }
 
+    @Test
+    void testSecurityChainErrorVariesOnTheLanguage() throws Exception {
+        // 1.Arrange — a wrong password
+
+        // 2.Act
+        final MockHttpServletResponse response = configWithWrongPassword(null);
+
+        // 3.Assert
+        assertTrue(varies(response, "Accept-Language"), () -> "Vary: " + response.getHeaders("Vary"));
+    }
+
     @ParameterizedTest
-    @CsvSource(value = {"en,NULL,en", "NULL,en,en", "NULL,NULL,es"}, nullValues = "NULL")
-    void testFieldErrorOfBeanValidationIsInTheRequestLanguage(
-            final String header, final String cookie, final String expected) throws Exception {
+    @CsvSource(value = {"en,en", "NULL,es"}, nullValues = "NULL")
+    void testFieldErrorOfBeanValidationIsInTheRequestLanguage(final String header, final String expected)
+            throws Exception {
         // 1.Arrange — a registration without forename
 
         // 2.Act
         final MockHttpServletResponse response = api.post("/users", VndMediaType.USER_V1_JSON,
                 REGISTRATION_WITHOUT_FORENAME, VndMediaType.USER_V1_JSON, null,
-                request -> localize(request, cookie, header));
+                request -> localize(request, header));
 
         // 3.Assert
         assertEquals(400, response.getStatus());
@@ -237,25 +245,26 @@ class LocaleHttpTest {
         assertEquals(message(FORENAME_REQUIRED, new Locale(expected)), error.path("message").asText());
     }
 
-    private MockHttpServletResponse configWithWrongPassword(final String cookie, final String header)
-            throws Exception {
+    private MockHttpServletResponse configWithWrongPassword(final String header) throws Exception {
         return api.get("/config", VndMediaType.CLIENT_CONFIG_V1_JSON,
-                ApiHttpClient.basic(ENGLISH_USER, "not-the-password"), request -> localize(request, cookie, header));
+                ApiHttpClient.basic(ENGLISH_USER, "not-the-password"), request -> localize(request, header));
     }
 
-    private MockHttpServletResponse missingUser(final String authorization, final String cookie, final String header)
-            throws Exception {
+    private MockHttpServletResponse missingUser(final String authorization, final String header) throws Exception {
         return api.get(MISSING_USER_PATH, VndMediaType.USER_V1_JSON, authorization,
-                request -> localize(request, cookie, header));
+                request -> localize(request, header));
     }
 
-    private static void localize(final MockHttpServletRequest request, final String cookie, final String header) {
-        if (cookie != null) {
-            request.setCookies(new Cookie(RydenLocaleResolver.COOKIE_NAME, cookie));
-        }
+    private static void localize(final MockHttpServletRequest request, final String header) {
         if (header != null) {
             request.addHeader("Accept-Language", header);
         }
+    }
+
+    private static boolean varies(final MockHttpServletResponse response, final String header) {
+        return response.getHeaders("Vary").stream()
+                .flatMap(value -> java.util.Arrays.stream(value.split(",")))
+                .anyMatch(token -> token.trim().equalsIgnoreCase(header));
     }
 
     private String message(final String code, final Locale locale) {

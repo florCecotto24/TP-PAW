@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Optional;
 
-import javax.servlet.http.Cookie;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +44,7 @@ class RydenLocaleResolverTest {
     }
 
     @Test
-    void testResolveLocaleReturnsSpanishByDefaultForAnonymousUserWithoutCookie() {
+    void testResolveLocaleReturnsSpanishByDefaultForAnonymousUser() {
         // 1.Arrange
         SecurityContextHolder.getContext().setAuthentication(
                 new AnonymousAuthenticationToken(
@@ -122,11 +121,11 @@ class RydenLocaleResolverTest {
     }
 
     @Test
-    void testResolveLocaleReadsCookieWhenSetByLanguageToggleForAnonymousUser() {
+    void testResolveLocaleHonoursAuthenticatedUserPreference() {
         // 1.Arrange
-        SecurityContextHolder.clearContext();
+        authenticateAs(USER_ID);
+        when(userLocaleService.findUserPreferredLocale(USER_ID)).thenReturn(Optional.of(SupportedLocales.ENGLISH));
         final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setCookies(new Cookie(RydenLocaleResolver.COOKIE_NAME, "en"));
 
         // 2.Act
         final Locale resolved = resolver.resolveLocale(request);
@@ -136,48 +135,17 @@ class RydenLocaleResolverTest {
     }
 
     @Test
-    void testResolveLocaleFallsBackToDefaultWhenCookieValueUnsupported() {
+    void testResolveLocaleIsSpanishWhenAuthenticatedUserHasNoStoredPreference() {
         // 1.Arrange
-        SecurityContextHolder.clearContext();
+        authenticateAs(USER_ID);
+        when(userLocaleService.findUserPreferredLocale(USER_ID)).thenReturn(Optional.empty());
         final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setCookies(new Cookie(RydenLocaleResolver.COOKIE_NAME, "fr"));
 
         // 2.Act
         final Locale resolved = resolver.resolveLocale(request);
 
         // 3.Assert
         assertEquals(SupportedLocales.SPANISH, resolved);
-    }
-
-    @Test
-    void testResolveLocaleHonoursAuthenticatedUserPreferenceOverCookie() {
-        // 1.Arrange
-        authenticateAs(USER_ID);
-        when(userLocaleService.findUserPreferredLocale(USER_ID)).thenReturn(Optional.of(SupportedLocales.ENGLISH));
-        final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setCookies(new Cookie(RydenLocaleResolver.COOKIE_NAME, "es"));
-
-        // 2.Act
-        final Locale resolved = resolver.resolveLocale(request);
-
-        // 3.Assert
-        assertEquals(SupportedLocales.ENGLISH, resolved,
-                "When the signed-in user has a stored preference it must win over the cookie");
-    }
-
-    @Test
-    void testResolveLocaleFallsThroughToCookieWhenAuthenticatedUserHasNoStoredPreference() {
-        // 1.Arrange
-        authenticateAs(USER_ID);
-        when(userLocaleService.findUserPreferredLocale(USER_ID)).thenReturn(Optional.empty());
-        final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setCookies(new Cookie(RydenLocaleResolver.COOKIE_NAME, "en"));
-
-        // 2.Act
-        final Locale resolved = resolver.resolveLocale(request);
-
-        // 3.Assert
-        assertEquals(SupportedLocales.ENGLISH, resolved);
     }
 
     private static void authenticateAs(final long userId) {
