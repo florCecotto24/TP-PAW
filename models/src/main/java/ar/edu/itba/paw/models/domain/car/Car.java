@@ -22,6 +22,7 @@ import javax.persistence.ManyToOne;
 import javax.persistence.OneToOne;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
+import javax.persistence.Version;
 
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
@@ -79,6 +80,11 @@ public class Car {
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "cars_id_seq")
     @SequenceGenerator(name = "cars_id_seq", sequenceName = "cars_id_seq", allocationSize = 1)
     private long id;
+
+    /** Optimistic lock: an update based on a stale copy fails instead of overwriting a concurrent change. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", nullable = false)

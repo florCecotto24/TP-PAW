@@ -77,6 +77,13 @@ info:
 
     Detalle operativo: `AGENTS.md` § Hypermedia collections.
 
+    ## Modificaciones concurrentes
+
+    Usuarios, autos y reservas tienen control optimista de versión: si otra
+    request modificó el mismo recurso entre que esta lo leyó y lo escribió, la
+    escritura se descarta y responde `409` con código `error.conflict`. El
+    cliente recarga el recurso y vuelve a intentar.
+
 servers:
   - url: /webapp/api
     description: >

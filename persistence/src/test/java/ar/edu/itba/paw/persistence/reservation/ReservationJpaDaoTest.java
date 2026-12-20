@@ -705,6 +705,26 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(0, updated);
     }
 
+    @Test
+    void testALockedWriteReReadsTheVersionAndDoesNotConflict() {
+        // 1. Arrange — loaded as PENDING; another request then changed the row (and its version)
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("paid-meanwhile.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ?, version = version + 1 "
+                        + "WHERE id = ?",
+                receiptId, reservationId);
+
+        // 2. Act — the locked method refreshes the row, so its write carries the current version
+        dao.updateParticipantCancellationWithRefundMeta(
+                reservationId, "cancelled_by_owner", OffsetDateTime.now(ZoneOffset.UTC).plusHours(24));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(2L, jdbcTemplate.queryForObject(
+                "SELECT version FROM reservations WHERE id = ?", Long.class, reservationId));
+    }
+
     // --- Cancellation refunds decided on the locked row (F-05: the audit's lost-refund race).
 
     @Test

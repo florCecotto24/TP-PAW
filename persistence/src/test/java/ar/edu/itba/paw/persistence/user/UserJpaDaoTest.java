@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Map;
 
 import javax.persistence.EntityManager;
+import javax.persistence.OptimisticLockException;
 import javax.persistence.PersistenceContext;
 import javax.persistence.PersistenceException;
 
@@ -70,6 +71,36 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT surname FROM users WHERE id = ?", String.class, created.getId());
         Assertions.assertEquals("New", forename);
         Assertions.assertEquals("Surname", surname);
+    }
+
+    @Test
+    void testAnUpdateIncrementsTheRowVersion() {
+        // 1.Arrange
+        final User created = dao.createUser(
+                "version@test.com", "Old", "Name", "HASH", UserRole.USER, true, null);
+        em.flush();
+
+        // 2.Act
+        dao.updateUserName(created.getId(), "New", "Name");
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT version FROM users WHERE id = ?", Long.class, created.getId()));
+    }
+
+    @Test
+    void testAWriteBasedOnAStaleCopyIsRejected() {
+        // 1.Arrange — the user is loaded, then another request changes the row and commits
+        final User created = dao.createUser(
+                "stale@test.com", "Old", "Name", "HASH", UserRole.USER, true, null);
+        em.flush();
+        jdbcTemplate.update(
+                "UPDATE users SET about = 'theirs', version = version + 1 WHERE id = ?", created.getId());
+        dao.updateUserName(created.getId(), "Mine", "Name");
+
+        // 2.Act / 3.Assert — the stale write does not overwrite their change
+        Assertions.assertThrows(OptimisticLockException.class, () -> em.flush());
     }
 
     @Test
