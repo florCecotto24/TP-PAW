@@ -81,7 +81,14 @@ Vite proxies REST resources to the backend (see `frontend/vite.config.ts`).
 
 ## Demo accounts
 
-There is one account per access level (`USER` and `ADMIN`) on the deployed application. Their credentials are not kept in the repository: they go to the teaching staff with the delivery.
+One account per access level, valid on the deployed application:
+
+| Role | Email | Password |
+|------|-------|----------|
+| `USER` | `user.ryden.paw@gmail.com` | `ryden.password` |
+| `ADMIN` | `fcecotto@itba.edu.ar` | `89kG9tPZhH5jNXq` |
+
+These are Ryden passwords only: they do not open the associated mail inboxes.
 
 ## Tests
 
