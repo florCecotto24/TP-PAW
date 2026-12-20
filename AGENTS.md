@@ -18,11 +18,7 @@ cd frontend && npm run dev
 # Run all tests
 mvn test
 
-# Run tests for a specific module
-mvn test -pl persistence
-mvn test -pl frontend
-
-# Run a single test class
+# Run a single test class (add -am when running one module alone)
 mvn test -pl persistence -Dtest=CarJpaDaoTest
 
 # Frontend Vitest only
@@ -45,27 +41,13 @@ During SPA development, Vite typically serves the UI on its own port with `base:
 - Java 21
 - Maven
 - PostgreSQL reachable with credentials in **`webapp/src/main/resources/application/application.properties`** (`spring.datasource.url`, `spring.datasource.username`, `spring.datasource.password`). Optional overrides: `application-${spring.profiles.active}.properties` (see `@PropertySources` in `WebConfig`). Local development: use `application-local.properties` for a local PostgreSQL instance.
-- **Node 20+** for local SPA work. Full Maven builds install Node via `frontend-maven-plugin`. For shell npm without a global Node, use `frontend/use-node.sh` to put the Maven-managed Node on `PATH`.
-
-### Key commands
-
-```text
-mvn clean install
-mvn compile -pl webapp -am
-mvn jetty:run -pl webapp
-cd frontend && npm run dev
-mvn test
-```
-
-Base URL depends on `server.port` and `server.servlet.context-path` in `application.properties`.
+- **Node 20+** for local SPA work. Full Maven builds install Node via `frontend-maven-plugin`.
 
 **Jetty + SPA:** `jetty:run` serves `target/webapp-composite/` (static shell from `webapp/src/main/webapp/` merged with `frontend/dist/` from the last `npm run build`). Run `mvn compile -pl webapp -am` before Jetty so the frontend build is current; do not commit hashed bundles under `webapp/src/main/webapp/public/`.
 
 ### Data source and schema (JPA)
 
 PostgreSQL **`DataSource`** is built in **`RydenDataSourceFactory`**: idempotent baseline **`classpath:db/ryden_baseline.sql`**, then **Flyway** on **`classpath:db/migration/`** (`V2__`, `V3__`, …).
-
-Tests use **in-memory HSQLDB** via **`TestPersistenceConfig`** (`schema-hsqldb.sql` under `persistence/src/test/resources`) — no PostgreSQL required for tests.
 
 At runtime, **`application.properties`** must keep `hibernate.hbm2ddl.auto=update` — **cátedra requirement** (do not change to `none` / `validate`). `WebConfig#entityManagerFactory` reads that property. Flyway still applies versioned migrations (`V<number>__<description>.sql`) via **`RydenDataSourceFactory`**; auto-DDL does not replace shipping migrations. The dialect is `PostgreSQL10Dialect`. `unique = true` on a column that already exists creates nothing under `update`, so every one-to-one FK gets its `UNIQUE` from a migration, named `<table>_<column>_unique`. Flyway flags: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
 
@@ -85,13 +67,7 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
 
 ### Module responsibilities
 
-- **models** — Organised by *feature/role* rather than by type:
-  - `domain/` — JPA entities (`@Entity`): `Car`, `User`, `CarAvailability`, `Reservation`, `Image`, `CarPicture`, `StoredFile`, `AvailabilityPeriod`, etc.
-  - `dto/` — transport / page-model objects grouped by business domain: `dto/car/` (cards, projections, market insight, gallery items), `dto/profile/`, `dto/reservation/` (cards, page models, message DTOs), `dto/file/` (`BinaryContent`). `dto/Page<T>` is the only generic that stays in the root. REST wire DTOs for the API live under **`webapp/.../dto/rest/`**, not here.
-  - `email/` — typed mail payloads consumed by `services/mail/`.
-  - `pagination/` — `UiPaging`. UI page sizes live in `AppPaginationProperties` (webapp); DAOs paginate in SQL with `LIMIT`/`OFFSET` from those sizes. Services do not read pagination policy.
-  - `security/` — `UserRole`.
-  - `util/` — split by concern: `util/time/` (`AppTimezone`, wall-clock parsing/format, bookable calendar), `util/search/` (search criteria + sort sanitisers), `util/format/` (money, email normalisation), `util/rules/` (CBU, supported locales), `util/media/` (gallery + chat attachment content types). Business timezone single source of truth is `util/time/AppTimezone.WALL_ZONE`.
+- **models** — JPA entities (`domain/`), transport DTOs by domain (`dto/car/`, `dto/reservation/`, …; REST wire DTOs live in `webapp/.../dto/rest/`), mail payloads (`email/`), `security/UserRole` and `util/` by concern. `util/time/AppTimezone.WALL_ZONE` is the single source of the business timezone; UI page sizes live in `AppPaginationProperties` (webapp), never in services.
 - **persistence-contracts** — DAO interfaces (`CarDao`, `ReservationDao`, …).
 - **persistence** — JPA DAOs under feature packages (`persistence/car/`, `persistence/reservation/`, …) as `*JpaDao`. Tests run against HSQLDB.
 - **service-contracts** — Service interfaces, shared exceptions, `MessageKeys` for i18n codes.
@@ -110,38 +86,18 @@ frontend  →  (assets into WAR)  webapp → services → persistence → models
 - **Enum persistence**: taxonomy enums (`Car.Type`, …) may use `@Enumerated(EnumType.STRING)`; lifecycle enums (`Car.Status`, `Reservation.Status`) use **`AttributeConverter`** implementations that persist **lowercase** names to match legacy SQL and `LOWER(status)` filters.
 - **IDs**: sequences use `@GeneratedValue(strategy = GenerationType.SEQUENCE, …)` with `@SequenceGenerator(…, allocationSize = 1)` aligned with PostgreSQL sequences.
 - **Pagination**: paginate in SQL (`LIMIT`/`OFFSET` + separate `COUNT`) — never overfetch and slice in memory. For entity queries with joins, avoid relying on `setFirstResult` / `setMaxResults` alone on large sets — prefer ID-page + `IN` fetch or DTO-native queries.
-- **Configuration**: Java `@Configuration` (`WebConfig`, `SpringMailConfig`, `WebAuthConfig`, …) plus `web.xml` for servlet/filter bootstrap (Jersey `ServletContainer` as a **filter** on `/api/*`). Properties from `application/application.properties`; profile overrides from `application/application-{profile}.properties` if present. `hibernate.hbm2ddl.auto=update` in **`application.properties`** is **required by the cátedra** — agents must not switch it to `none`/`validate`; schema evolution still ships as Flyway migrations. Not set in `WebConfig` itself.
+- **Configuration**: Java `@Configuration` (`WebConfig`, `SpringMailConfig`, `WebAuthConfig`, …) plus `web.xml` for servlet/filter bootstrap (Jersey `ServletContainer` as a **filter** on `/api/*`). Properties from `application/application.properties`; profile overrides from `application/application-{profile}.properties` if present.
 - **Dependency versions**: Root `pom.xml` `<dependencyManagement>`; child POMs omit versions where managed. JPA stack: Hibernate 5.6.x, `javax.persistence-api` 2.2, `spring-orm` aligned with Spring 5.3. Jersey version: `jersey.version` in root POM.
 - **UI**: source in `frontend/src/`; production assets come from `frontend/dist/` (`index.html` + `/public/`) and are merged into the WAR and Jetty composite webapp at build time. Static images live under `frontend/src/assets/images/` and are **imported** from components, so Vite emits them hashed under `/public/` (immutable cache); do not add images under `webapp/src/main/webapp/`. Deep links are handled by `SpaFallbackFilter` (HTML GETs → `/index.html`).
 - **Component scan** (`WebConfig`): `ar.edu.itba.paw.webapp.controller`, `.exception.mapper`, `.util`, `.support`, `.security`, `.validation`, `.config.properties`, plus `ar.edu.itba.paw.services`, `.persistence`, `.mail`, `.policy`, `.scheduling`, `.util`. **Excludes** Spring `@Controller` (no MVC controllers). Servlet listeners are declared in `WEB-INF/web.xml`.
 
-### Domain overview
-
-A `User` owns `Car`s. A `Car` has price/status and availability (`CarAvailability` / periods). Other users create `Reservation`s. `Image`s are stored as byte arrays and linked via `CarPicture`.
-
-Key enums (on model classes): `Car.Type`, `Car.Powertrain`, `Car.Transmission`, `Car.Status` (active, paused, admin_paused, lack_doc, unavailable, deactivated), `Reservation.Status` (pending, accepted, started, participant/automated cancellation variants, finished — see `Reservation.Status` in code).
-
-## Technologies
-
-- **Backend**: Java 21, Spring 5.3 (Context, TX, ORM, JDBC, Context Support for mail), Spring Security **5.8.16**, **Jersey 2.x** (JAX-RS) for the HTTP API.
-- **Database**: PostgreSQL (runtime), HSQLDB (DAO / persistence tests). Baseline **`db/ryden_baseline.sql`** + **Flyway** (`V2__`, `V3__`, … under `classpath:db/migration/`).
-- **ORM**: Hibernate / JPA (`EntityManager`, `LocalContainerEntityManagerFactoryBean` in `WebConfig`).
-- **API contract**: repo-root **`openapi.yaml`** (vendor MIME types, hypermedia links, JWT headers, `Link` pagination). Consumed by backend and frontend contract tests — not a generated client.
-- **Web UI**: React 18 + TypeScript + Vite 5, React Router 6, TanStack Query, Zustand, Bootstrap 5 + react-bootstrap, i18next, Flatpickr.
-- **Email**: JavaMail, **Thymeleaf** HTML (`services/src/main/resources/mail/html/`), separate `ResourceBundleMessageSource` for mail copy (`mail/messages/MailMessages` + `_es` / `_en`). SMTP config in `webapp` (`mail/config/emailconfig.properties`, `mail/config/javamail.properties`).
-- **Build**: Maven reactor including `frontend`. **Runtime**: Jetty (`jetty-maven-plugin` on the `webapp` module) or Tomcat WAR.
-
 ## Database
-
-Credentials live in **`webapp/src/main/resources/application/application.properties`**. **`RydenDataSourceFactory`** builds the PostgreSQL `DataSource`: it runs the idempotent baseline **`classpath:db/ryden_baseline.sql`**, then **Flyway** on **`classpath:db/migration`** (files under `webapp/src/main/resources/db/migration/`).
 
 Tests use **in-memory HSQLDB** via `TestPersistenceConfig` (`schema-hsqldb.sql` in `persistence/src/test/resources`) — no PostgreSQL required for tests. `schema-hsqldb.sql` has two identical copies (`persistence` and `webapp` test resources) that mirror PostgreSQL after the last migration: same types (`TIMESTAMP WITH TIME ZONE`), constraints and `ON DELETE` actions; every migration changes both. `HsqlTimestampTzDialect` makes native queries read those timestamps as `java.sql.Timestamp`, as PostgreSQL does. Where useful, tests combine `JdbcTemplate` and the test `EntityManagerFactory` on the same `DataSource` to assert persisted state independently of the DAO under test.
 
 ### Flyway migrations
 
-Flyway is configured in **`RydenDataSourceFactory`**: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
-
-New migrations: `V<number>__<description>.sql` (e.g. `V45__car_catalog_name_unique.sql`). Recent examples: `V44__reviews_strong_entity_id.sql`, `V2__users_extend_profile_and_auth.sql`, `V3__email_verification_codes.sql`. Do not rename historical Flyway files once applied — checksums must stay stable across deploys.
+New migrations: `V<number>__<description>.sql` under `webapp/src/main/resources/db/migration/`, with the next free number. Never rename or edit a migration once applied: Flyway checksums must stay stable across deploys.
 
 ## Internationalization (i18n)
 
@@ -196,8 +152,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 - **Exceptions & UX**: Domain failures → `RydenException` + message keys; Jersey **`ExceptionMapper`s** under `webapp.exception.mapper` must not expose raw `Throwable#getMessage()` to clients (i18n keys / structured error DTOs).
 - **SQL / queries**: Use parameterized JQL or native SQL with **bound parameters** (named or positional); never concatenate user input into queries.
 - **N+1 queries (strictly prohibited)**: Never return a `List<entity>` from a DAO and let callers trigger per-row lazy loads on LAZY associations. DAO methods that return a list of entities must pre-hydrate every association the known caller chain will navigate — typically via `JOIN FETCH` in JPQL, or ID-page + `IN` fetch / DTO-native projections (see **Pagination**). FK-only convenience accessors like `Reservation#getCarId()` / `#getRiderId()` are safe and need no fetch; property navigation across a non-FK association (`car.getOwner()`, `carModel.getBrand()`, …) is not. The fix belongs in the DAO; services and resources must not work around it. Existing pattern examples: `findReservationsWithOverdueRefundProof`, `findReservationsRequiringRefundProofForOwner`, and `loadReservationCardsByIdNativeQuery` in `ReservationJpaDao`.
-- **Logging**: Production `logback/logback-prod.xml` (typically **INFO+** for `ar.edu.itba.paw`); local may use `logback-local.xml` with **DEBUG** or **TRACE** on persistence packages when diagnosing car/reservation SQL. Use **SLF4J 2** with parameterized messages — never string concatenation. **DEBUG** must use the fluent API (`LOGGER.atDebug()…log()`), not `LOGGER.debug(…)`; use `.setCause(throwable)` when the catch block swallows an exception but still needs traceability. **INFO** / **WARN** / **ERROR** use the matching fluent helpers (`atInfo`, `atWarn`, `atError`) for the same style.
-- **Tests**: Arrange / Act / assert outcomes, not wiring. **No `Mockito.verify`** (or call-count tricks). Skip tests that only mirror a one-line delegate.
+- **Logging**: see **Logging** below (`logback/logback-prod.xml` in production, `logback-local.xml` locally).
 - **Style**: `final` where appropriate, private constructors on utility classes, immutable DTOs/criteria where practical; avoid magic numbers — read limits from `application.properties` (documented JVM fallbacks only where needed, e.g. `AppPaginationProperties`).
 - **Constructors (Effective Java)**: At most **one public constructor** per class. Do not overload constructors — use **static factories** (`of`, `forUpload`, `denied`, `wrapping`, …) or a **builder** when several creation shapes exist. JPA entities may keep a **package-private** no-arg constructor for Hibernate plus a single public constructor (or static factory) for application code. Spring beans: one `@Autowired` constructor only.
 - **Comments**: English only; remove obsolete chatty notes.
@@ -215,8 +170,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 - **Test method names**: **`testFunctionName`** — camelCase, must **start with `test`**, then descriptive tail (e.g. `testRegistersUser()`). No `should…`, BDD prose, snake_case, or names without the **`test`** prefix.
 - **One behavior per test**: Prefer a single clear behavior per `@Test`; when both return value and DB state matter, split into focused tests rather than asserting everything in one method.
-- **Unit tests**: JUnit 5 + Mockito (`services`, `models`).
-- **Persistence**: HSQLDB, DAO-style tests under `persistence/src/test`.
+- **Unit tests**: JUnit 5 + Mockito (`services`, `models`). Skip tests that only mirror a one-line delegate.
 - **DAO integration tests** (`*JpaDaoTest`, `DaoIntegrationTestSupport`): After a **write** (`create*`, `update*`, `delete*`), call **`em.flush()`** when using JPA in the same transaction, then assert with **`JdbcTemplate`** / SQL fixtures — **never** verify persistence only via another method on the **same** DAO (e.g. `createCar` + `getCarById`) and avoid asserting writes solely with **`em.find`** (first-level cache). For ordered reads with fixtures, optional ground-truth `ORDER BY` via `JdbcTemplate`.
 - **No interaction verification**: No `verify`, `verifyNoInteractions`, `never()`, `times()`, `InOrder`, captors for call wiring.
 - **Do not emulate verify**: No counters or collector lists whose sole purpose is call counts.
@@ -252,15 +206,9 @@ Domain / validation exception copy: **`exception-messages.properties`** (+ `_es`
 
 ### Application properties
 
-- **Main**: `webapp/src/main/resources/application/application.properties` — port, context path (`/paw-2026a-08` local + Pampero), uploads, validation, pagination, reservation timing, JWT, `app.scheduler.*` crons/zones. Keep `hibernate.hbm2ddl.auto=update` (cátedra); do not “harden” it to `none`.
+- **Main**: `webapp/src/main/resources/application/application.properties` — port, context path (`/paw-2026a-08` local + Pampero), uploads, validation, pagination, reservation timing, JWT, `app.scheduler.*` crons/zones.
 - **Profiles**: `application/application-local.properties`, `application/application-deployed.properties` (examples in folder); secrets not committed.
 - **Mail**: `mail/config/emailconfig.properties`, `mail/config/javamail.properties` under `webapp/src/main/resources/mail/`.
-
-### Directory structure (per module)
-
-- `src/main/java`, `src/main/resources`, `src/test/java` as usual.
-- `webapp/src/main/webapp`: `WEB-INF/web.xml`. Vite output (`index.html`, `public/*`) is **not** committed under `webapp/src/main/webapp` — it is copied from `frontend/dist/` into the WAR / Jetty composite at build time.
-- `frontend/src`: see **Frontend SPA conventions** above.
 
 ### Key services and DAOs (orientation)
 
@@ -318,14 +266,6 @@ With JPA, transactional boundaries also control **dirty checking** and **auto-fl
 - Writable transactions that touch JPA domain state: follow **dirty checking** (see **Dirty checking for writable transactions** above); DAO implementations must not silently reintroduce bulk DML for those rows without PR justification.
 - Private helpers are not transactional entry points.
 - Any public method **without** `@Transactional` needs an explicit PR justification.
-
-Quick checks:
-
-```text
-rg "public .*\\(" services/src/main/java/ar/edu/itba/paw/services | rg "ServiceImpl"
-rg "@Transactional\\(readOnly\\s*=\\s*true\\)|@Transactional" services/src/main/java/ar/edu/itba/paw/services
-rg "this\\.[a-zA-Z0-9_]+\\(" services/src/main/java/ar/edu/itba/paw/services
-```
 
 ## API / resource cross-cutting concerns
 
