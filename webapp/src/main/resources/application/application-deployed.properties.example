@@ -22,8 +22,8 @@ app.security.otp.pepper=change-me-to-another-long-random-secret
 # Gmail / SMTP app password
 mail.server.password=change-me-smtp
 
-# Cátedra requires hibernate.hbm2ddl.auto=update (same as application.properties). Flyway still runs
-# versioned migrations; do not override this to none/validate in the deployed profile.
+# hibernate.hbm2ddl.auto stays update (as in application.properties); Flyway still runs the versioned
+# migrations. Do not override it to none or validate in the deployed profile.
 # hibernate.hbm2ddl.auto=update
 
 # CORS: off. The SPA and the API share the same origin from this WAR.

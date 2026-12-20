@@ -77,29 +77,15 @@ public class SpringMailConfig implements ApplicationContextAware, EnvironmentAwa
     @Bean
     public TemplateEngine emailTemplateEngine() {
         final SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.addTemplateResolver(textTemplateResolver());
         templateEngine.addTemplateResolver(htmlTemplateResolver());
         templateEngine.addTemplateResolver(stringTemplateResolver());
         templateEngine.setTemplateEngineMessageSource(emailMessageSource());
         return templateEngine;
     }
 
-    private ITemplateResolver textTemplateResolver() {
-        final ClassLoaderTemplateResolver templateResolver = new ClassLoaderTemplateResolver();
-        templateResolver.setOrder(1);
-        templateResolver.setResolvablePatterns(
-                Collections.singleton(requiredProperty("mail.templates.pattern.text")));
-        templateResolver.setPrefix(requiredProperty("mail.templates.prefix"));
-        templateResolver.setSuffix(requiredProperty("mail.templates.suffix.text"));
-        templateResolver.setTemplateMode(TemplateMode.TEXT);
-        templateResolver.setCharacterEncoding(templateEncoding());
-        templateResolver.setCacheable(templatesCacheable());
-        return templateResolver;
-    }
-
     private ITemplateResolver htmlTemplateResolver() {
         final ClassLoaderTemplateResolver templateResolver = new ClassLoaderTemplateResolver();
-        templateResolver.setOrder(2);
+        templateResolver.setOrder(1);
         templateResolver.setResolvablePatterns(
                 Collections.singleton(requiredProperty("mail.templates.pattern.html")));
         templateResolver.setPrefix(requiredProperty("mail.templates.prefix"));
@@ -112,7 +98,7 @@ public class SpringMailConfig implements ApplicationContextAware, EnvironmentAwa
 
     private ITemplateResolver stringTemplateResolver() {
         final StringTemplateResolver templateResolver = new StringTemplateResolver();
-        templateResolver.setOrder(3);
+        templateResolver.setOrder(2);
         templateResolver.setTemplateMode(
                 TemplateMode.parse(requiredProperty("mail.templates.string.mode")));
         templateResolver.setCacheable(templatesCacheable());

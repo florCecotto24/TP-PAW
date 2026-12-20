@@ -85,7 +85,7 @@ servers:
   - url: /paw-2026a-08/api
     description: >
       API en Pampero (`http://pawserver.it.itba.edu.ar/paw-2026a-08/api`).
-      Empaquetar la SPA con `npm run build:pampero` (Vite base `/paw-2026a-08/`).
+      `mvn clean package` arma la SPA con el `base` de Vite `/paw-2026a-08/`.
   - url: /api
     description: >
       API sin context path (contenedor montado en `/`).

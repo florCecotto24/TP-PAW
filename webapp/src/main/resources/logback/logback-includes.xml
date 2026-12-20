@@ -7,7 +7,6 @@
       paw-2026a-08-webapp-info.*.log, -warn.-, -error.-, -platform-warn.-, -platform-error.- (Logback writes files only).
     -->
     <property name="LOG_DIR" value="${LOG_DIR:-logs}"/>
-    <property name="LOG_BASENAME" value="${LOG_BASENAME:-paw}"/>
     <property name="DEPLOY_LOG_BASENAME" value="${DEPLOY_LOG_BASENAME:-paw-2026a-08-webapp}"/>
     <!-- Prefix in pattern only; do not repeat in log message text in Java. -->
     <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [PAW] [%thread] %-5level %logger{50} - %msg%n"/>
