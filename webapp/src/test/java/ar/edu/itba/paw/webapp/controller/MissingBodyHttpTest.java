@@ -108,9 +108,9 @@ class MissingBodyHttpTest {
                 Arguments.of("POST", "/cars", VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON),
                 Arguments.of("PATCH", "/cars/{car}", VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON),
                 Arguments.of("POST", "/cars/{car}/availabilities",
-                        VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_V1_JSON),
+                        VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON),
                 Arguments.of("PATCH", "/cars/{car}/availabilities/{availability}",
-                        VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_V1_JSON),
+                        VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON),
                 Arguments.of("POST", "/reservations",
                         VndMediaType.RESERVATION_V1_JSON, VndMediaType.RESERVATION_V1_JSON),
                 Arguments.of("PATCH", "/reservations/{reservation}",
@@ -170,7 +170,7 @@ class MissingBodyHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = send("PATCH", "/cars/{car}/availabilities/{availability}",
-                VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_V1_JSON, body);
+                VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, body);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());

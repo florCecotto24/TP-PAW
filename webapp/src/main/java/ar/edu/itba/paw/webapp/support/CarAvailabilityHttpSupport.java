@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
@@ -21,6 +23,7 @@ import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.AvailabilityDto;
 import ar.edu.itba.paw.webapp.form.car.AvailabilityCreateForm;
@@ -39,18 +42,21 @@ public final class CarAvailabilityHttpSupport {
     private final FormValidationSupport formValidationSupport;
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
+    private final CarRepresentationSupport carRepresentationSupport;
 
     public CarAvailabilityHttpSupport(
             final CarService carService,
             final CarAvailabilityService carAvailabilityService,
             final FormValidationSupport formValidationSupport,
             final CarResourceAccess carResourceAccess,
-            final PaginationSupport paginationSupport) {
+            final PaginationSupport paginationSupport,
+            final CarRepresentationSupport carRepresentationSupport) {
         this.carService = carService;
         this.carAvailabilityService = carAvailabilityService;
         this.formValidationSupport = formValidationSupport;
         this.carResourceAccess = carResourceAccess;
         this.paginationSupport = paginationSupport;
+        this.carRepresentationSupport = carRepresentationSupport;
     }
 
     public Response list(
@@ -82,10 +88,9 @@ public final class CarAvailabilityHttpSupport {
 
         final Page<CarAvailability> availabilityPage = carAvailabilityService.findEffectiveOfferedByCarPaginated(
                 carId, paging.getZeroBasedPage(), paging.getPageSize());
-        final boolean withStreetNumber = carResourceAccess.isOwnerOrAdminOfExistingCar(carId, viewer);
         return pagedAvailabilityDtos(
                 availabilityPage.getContent().stream()
-                        .map(row -> AvailabilityDto.from(row, withStreetNumber, uriInfo))
+                        .map(row -> AvailabilityDto.fromPublic(row, uriInfo))
                         .collect(Collectors.toList()),
                 paging,
                 (int) availabilityPage.getTotalItems(),
@@ -107,19 +112,35 @@ public final class CarAvailabilityHttpSupport {
                 .path("cars").path(String.valueOf(carId))
                 .path("availabilities").path(String.valueOf(availability.getId()))
                 .build();
-        return Response.created(location).entity(AvailabilityDto.from(availability, true, uriInfo)).build();
+        return Response.created(location)
+                .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
+                .entity(AvailabilityDto.fromPrivate(availability, uriInfo))
+                .build();
     }
 
     public Response get(
             final long carId,
             final long availabilityId,
             final RydenUserDetails viewer,
+            final HttpHeaders httpHeaders,
             final UriInfo uriInfo) {
-        carResourceAccess.requireViewableCar(carId, viewer);
+        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        // Same policy as car.private: an explicit Accept opts into the street number, and only the owner
+        // and admins get it; anyone else asking for it gets 403, never a private type without the field.
+        final boolean asPrivate = carRepresentationSupport.acceptsPrivateAvailability(httpHeaders);
+        if (asPrivate && !carResourceAccess.isOwnerOrAdmin(car, viewer)) {
+            throw new AccessDeniedException("You do not have permission to perform this action.");
+        }
         final CarAvailability availability = carAvailabilityService.findByIdForCar(carId, availabilityId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        return Response.ok(AvailabilityDto.from(
-                availability, carResourceAccess.isOwnerOrAdminOfExistingCar(carId, viewer), uriInfo)).build();
+        if (asPrivate) {
+            return Response.ok(AvailabilityDto.fromPrivate(availability, uriInfo))
+                    .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
+                    .build();
+        }
+        return Response.ok(AvailabilityDto.fromPublic(availability, uriInfo))
+                .type(VndMediaType.AVAILABILITY_V1_JSON)
+                .build();
     }
 
     public Response patch(
@@ -138,7 +159,9 @@ public final class CarAvailabilityHttpSupport {
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
                 viewer.getUserId(), carId, availabilityId, toInput(form), Instant.now());
-        return Response.ok(AvailabilityDto.from(updated, true, uriInfo)).build();
+        return Response.ok(AvailabilityDto.fromPrivate(updated, uriInfo))
+                .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
+                .build();
     }
 
     public Response deleteRange(final long carId, final String from, final String until) {

@@ -109,16 +109,47 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
-    void testTheStoredPeriodKeepsTheStreetNumber() throws Exception {
+    void testTheOwnerGetsTheStreetNumberWithThePrivateType() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/cars/" + carId() + "/availabilities/" + periodId,
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+                ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("1234", JSON.readTree(response.getContentAsString()).get("startPointNumber").asText());
+    }
+
+    @Test
+    void testThePublicTypeHasNoStreetNumberEvenForTheOwner() throws Exception {
         // 1.Arrange
         final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
 
         // 2.Act
         final JsonNode period = getJson("/cars/" + carId() + "/availabilities/" + periodId, request -> { });
 
-        // 3.Assert
+        // 3.Assert — one URN and one type give one representation, whoever asks
         assertEquals("Av. Corrientes", period.get("startPointStreet").asText());
-        assertEquals("1234", period.get("startPointNumber").asText());
+        assertTrue(period.path("startPointNumber").isNull() || period.path("startPointNumber").isMissingNode());
+    }
+
+    @Test
+    void testAnAnonymousVisitorCannotAskForThePrivateType() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/cars/" + carId() + "/availabilities/" + periodId,
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+                null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
     }
 
     @Test
@@ -155,7 +186,7 @@ class CarAvailabilityHttpTest {
                 "/cars/" + carId() + "/availabilities/" + periodId,
                 VndMediaType.AVAILABILITY_V1_JSON,
                 "{\"dayPrice\": 150}",
-                VndMediaType.AVAILABILITY_V1_JSON,
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(OWNER, PASSWORD));
 
         // 3.Assert
@@ -175,7 +206,7 @@ class CarAvailabilityHttpTest {
                 "/cars/" + carId() + "/availabilities/" + periodId,
                 VndMediaType.AVAILABILITY_V1_JSON,
                 "{\"neighborhoodUri\": \"/neighborhoods/999999\"}",
-                VndMediaType.AVAILABILITY_V1_JSON,
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(OWNER, PASSWORD),
                 request -> request.addHeader("Accept-Language", "es"));
 

@@ -110,10 +110,10 @@ describe('owner availability hypermedia', () => {
   it('testFetchAvailabilityFollowsTheStretchLinkToTheStoredPeriod', async () => {
     // 1.Arrange / 2.Act
     const result = await fetchAvailability(projection.links.availability as string);
-    // 3.Assert — the stored period keeps its street number and full dates
+    // 3.Assert — the owner's copy of the stored period, with its street number and full dates
     expect(result.data).toEqual(persisted);
     expect(httpOps).toEqual([
-      { op: 'follow', path: '/cars/7/availabilities/3', opts: { accept: MediaTypes.availability } },
+      { op: 'follow', path: '/cars/7/availabilities/3', opts: { accept: MediaTypes.availabilityPrivate } },
     ]);
   });
 
@@ -139,7 +139,7 @@ describe('owner availability hypermedia', () => {
         path: '/cars/7/availabilities/3',
         body,
         opts: {
-          accept: MediaTypes.availability,
+          accept: MediaTypes.availabilityPrivate,
           contentType: MediaTypes.availability,
         },
       },

@@ -233,7 +233,7 @@ export function createAvailability(
 ): Promise<ApiResponse<AvailabilityDto>> {
   return sessionClient.request<AvailabilityDto>(car.links.availabilities, {
     method: 'POST',
-    accept: MediaTypes.availability,
+    accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
     body,
   });
@@ -249,10 +249,11 @@ export function availabilityIdentity(
 
 /**
  * The stored period a month stretch comes from (`links.availability`): the resource that is edited. The
- * stretch only has the stretch's dates and the public location, without the street number.
+ * stretch only has the stretch's dates and the public location; the owner's copy of the period
+ * (`availability.private`) adds the street number.
  */
 export function fetchAvailability(link: string): Promise<ApiResponse<AvailabilityDto>> {
-  return sessionClient.follow<AvailabilityDto>(link, { accept: MediaTypes.availability });
+  return sessionClient.follow<AvailabilityDto>(link, { accept: MediaTypes.availabilityPrivate });
 }
 
 /** Edits a stored period with one PATCH on its `self`: the server applies it in a single transaction. */
@@ -265,7 +266,7 @@ export function updateAvailability(
     throw new Error('owner.availability.missingSelfLink');
   }
   return sessionClient.patch<AvailabilityDto>(self, body, {
-    accept: MediaTypes.availability,
+    accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
   });
 }

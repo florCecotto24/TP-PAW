@@ -29,11 +29,17 @@ public final class AvailabilityDto {
     public AvailabilityDto() {
     }
 
-    /**
-     * @param withStreetNumber whether the caller may see the street number of the pickup point: it is often the
-     *     owner's home, so only the owner and admins get it here; a rider gets it with the reservation
-     */
-    public static AvailabilityDto from(
+    /** {@code availability.v1}: the pickup point without its street number, which is often the owner's home. */
+    public static AvailabilityDto fromPublic(final CarAvailability availability, final UriInfo uriInfo) {
+        return from(availability, false, uriInfo);
+    }
+
+    /** {@code availability.private.v1}, for the owner and admins: with the street number of the pickup point. */
+    public static AvailabilityDto fromPrivate(final CarAvailability availability, final UriInfo uriInfo) {
+        return from(availability, true, uriInfo);
+    }
+
+    private static AvailabilityDto from(
             final CarAvailability availability, final boolean withStreetNumber, final UriInfo uriInfo) {
         final AvailabilityDto dto = new AvailabilityDto();
         dto.startDate = ISO_DATE.format(availability.getStartInclusive());
