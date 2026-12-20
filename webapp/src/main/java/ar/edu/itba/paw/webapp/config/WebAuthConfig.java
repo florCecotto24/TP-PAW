@@ -182,11 +182,14 @@ public class WebAuthConfig {
         return new AntPathRequestMatcher(pattern, method.name());
     }
 
-    /** Jersey also serves a path with a trailing slash, which an ant pattern tells apart. */
+    /**
+     * GET and HEAD of each path: Jersey answers a HEAD with the headers of the GET, so both are public or
+     * neither is. Jersey also serves a path with a trailing slash, which an ant pattern tells apart.
+     */
     private static RequestMatcher[] publicReads(final String... paths) {
         return Stream.of(paths)
                 .flatMap(path -> Stream.of(path, path + "/"))
-                .map(path -> ant(HttpMethod.GET, path))
+                .flatMap(path -> Stream.of(ant(HttpMethod.GET, path), ant(HttpMethod.HEAD, path)))
                 .toArray(RequestMatcher[]::new);
     }
 

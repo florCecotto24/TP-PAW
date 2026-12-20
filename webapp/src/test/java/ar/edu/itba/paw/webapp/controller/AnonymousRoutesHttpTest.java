@@ -139,6 +139,19 @@ class AnonymousRoutesHttpTest {
         assertFalse(served);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/brands", "/cars", "/users/{id}"})
+    void testAHeadOfAPublicReadAnswersWithoutASessionLikeItsGet(final String template) throws Exception {
+        // 1.Arrange — a verified account with a car of its own
+        final String path = template.replace("{id}", Long.toString(userId()));
+
+        // 2.Act
+        final MockHttpServletResponse head = api.send("HEAD", path, null, null, null, null);
+
+        // 3.Assert
+        assertEquals(api.get(path, null, null).getStatus(), head.getStatus());
+    }
+
     @Test
     void testAnEscapedPathAsksForASession() throws Exception {
         // 1.Arrange — the escape spells /reservations; a container decodes the servlet path, not the URI
