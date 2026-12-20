@@ -122,7 +122,6 @@ export interface AvailabilityDto {
   endDate: string;
   dayPrice: number;
   startPointStreet: string;
-  startPointNumber?: string | null;
   checkInTime: string;
   checkOutTime: string;
   kind: 'offered' | 'withdrawn';

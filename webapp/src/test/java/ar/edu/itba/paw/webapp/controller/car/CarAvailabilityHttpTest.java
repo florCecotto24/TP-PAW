@@ -105,7 +105,7 @@ class CarAvailabilityHttpTest {
         // 3.Assert — no self, the period as `availability`, and no street number in the public stretch
         assertFalse(stretch.get("links").has("self"));
         assertTrue(stretch.get("links").get("availability").asText().endsWith("/availabilities/" + periodId));
-        assertTrue(stretch.get("startPointNumber").isNull());
+        assertFalse(stretch.has("startPointNumber"));
     }
 
     @Test
@@ -134,7 +134,7 @@ class CarAvailabilityHttpTest {
 
         // 3.Assert — one URN and one type give one representation, whoever asks
         assertEquals("Av. Corrientes", period.get("startPointStreet").asText());
-        assertTrue(period.path("startPointNumber").isNull() || period.path("startPointNumber").isMissingNode());
+        assertFalse(period.has("startPointNumber"));
     }
 
     @Test
@@ -161,7 +161,7 @@ class CarAvailabilityHttpTest {
         final JsonNode period = getJsonAnonymously("/cars/" + carId() + "/availabilities/" + periodId);
 
         // 3.Assert
-        assertTrue(period.path("startPointNumber").isNull() || period.path("startPointNumber").isMissingNode());
+        assertFalse(period.has("startPointNumber"));
     }
 
     @Test
@@ -173,7 +173,7 @@ class CarAvailabilityHttpTest {
         final JsonNode period = getJsonAnonymously("/cars/" + carId() + "/availabilities").get(0);
 
         // 3.Assert
-        assertTrue(period.path("startPointNumber").isNull() || period.path("startPointNumber").isMissingNode());
+        assertFalse(period.has("startPointNumber"));
     }
 
     @Test

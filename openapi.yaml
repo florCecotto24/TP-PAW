@@ -1095,7 +1095,7 @@ paths:
             Location: { $ref: "#/components/headers/Location" }
           content:
             application/vnd.paw.availability.private.v1+json:
-              schema: { $ref: "#/components/schemas/AvailabilityDto" }
+              schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1153,7 +1153,7 @@ paths:
             application/vnd.paw.availability.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
             application/vnd.paw.availability.private.v1+json:
-              schema: { $ref: "#/components/schemas/AvailabilityDto" }
+              schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1180,7 +1180,7 @@ paths:
           description: Período editado, con el número de calle.
           content:
             application/vnd.paw.availability.private.v1+json:
-              schema: { $ref: "#/components/schemas/AvailabilityDto" }
+              schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400":
           description: >-
             Datos inválidos, un período retirado (`carAvailability.notOffered`), o fechas que ya cubre
@@ -2832,13 +2832,7 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }
-        startPointStreet: { type: string }
-        startPointNumber:
-          type: string
-          nullable: true
-          description: >-
-            Solo en `availability.private.v1+json` (dueño del auto y admins); en
-            `availability.v1+json` es null. Quien reserva lo recibe en la reserva.
+        startPointStreet: { type: string, description: Calle del punto de retiro, sin la altura. }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
         kind: { type: string, enum: [offered, withdrawn] }
@@ -2849,6 +2843,17 @@ components:
             car and neighborhood links. A stored period has self; a computed
             month stretch has no self (it is not a resource) and links the
             period it comes from as availability.
+
+    AvailabilityPrivateDto:
+      description: >
+        Representación privada (`Accept: application/vnd.paw.availability.private.v1+json`), para el
+        dueño del auto y admins: la pública más la altura del punto de retiro, que suele ser la casa
+        del dueño. Quien reserva la recibe en la reserva.
+      allOf:
+        - $ref: "#/components/schemas/AvailabilityDto"
+        - type: object
+          properties:
+            startPointNumber: { type: string, nullable: true, description: Null si no la cargó. }
 
     AvailabilityCreateDto:
       type: object
