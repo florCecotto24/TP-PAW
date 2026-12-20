@@ -39,6 +39,8 @@ import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.config.JacksonConfig;
+import ar.edu.itba.paw.webapp.security.SecurityErrorWriter;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,8 +64,8 @@ class JwtAuthenticationFilterTest {
         tokenService = new JwtTokenService(props, testEnvironment());
         final StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage(MessageKeys.AUTH_TOKEN_INVALID, SPANISH, "Tu sesión ya no es válida.");
-        filter = new JwtAuthenticationFilter(
-                authenticationManager, tokenService, userService, new LocaleMessages(messages));
+        filter = new JwtAuthenticationFilter(authenticationManager, tokenService, userService,
+                new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(messages)));
         SecurityContextHolder.clearContext();
     }
 

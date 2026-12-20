@@ -54,6 +54,8 @@ import ar.edu.itba.paw.webapp.support.FormValidationSupport;
 import ar.edu.itba.paw.webapp.validation.user.RegistrationPasswordRulesValidator;
 import ar.edu.itba.paw.webapp.support.UserPatchSupport;
 import ar.edu.itba.paw.webapp.support.UserRepresentationSupport;
+import ar.edu.itba.paw.webapp.config.JacksonConfig;
+import ar.edu.itba.paw.webapp.security.SecurityErrorWriter;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
@@ -105,7 +107,7 @@ class PasswordResetOtpFlowTest {
                 new JwtTokenService(new AppSecurityJwtProperties(SECRET, "ryden", 15, 30), environment);
         filter = new JwtAuthenticationFilter(
                 new WebAuthConfig().authenticationManager(provider), tokenService, userService,
-                new LocaleMessages(new StaticMessageSource()));
+                new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(new StaticMessageSource())));
         userPatchSupport = new UserPatchSupport(
                 userService, passwordResetService, formValidationSupport(),
                 new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));
