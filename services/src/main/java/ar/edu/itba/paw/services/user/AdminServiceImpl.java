@@ -170,7 +170,12 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void unblockUser(final long targetUserId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
+        // Same guards as blockUser: a blocked admin keeps its session, so it must not lift its own block.
+        if (actingAdminId == targetUserId) {
+            throw new AdminCannotBlockSelfException();
+        }
         assertTargetNotDeleted(targetUserId);
+        assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
         userService.unblockUser(targetUserId);
     }
 

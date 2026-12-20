@@ -268,6 +268,35 @@ public class AdminServiceImplTest {
     }
 
     @Test
+    public void testUnblockUserRejectsUnblockingYourself() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotBlockSelfException.class,
+                () -> adminService.unblockUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testUnblockUserRejectsUnblockingOwnGrantor() {
+        // 1. Arrange
+        givenAdminHierarchy();
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotBlockGrantorException.class,
+                () -> adminService.unblockUser(GRANTOR_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testUnblockUserAllowsUnblockingAnAdminTheCallerPromoted() {
+        // 1. Arrange
+        givenAdminHierarchy();
+
+        // 2. Act and 3. Assert
+        Assertions.assertDoesNotThrow(() -> adminService.unblockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
     public void testUnblockUserRejectsNonAdminCaller() {
         // 1. Arrange
         Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
