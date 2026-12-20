@@ -10,12 +10,10 @@ import {
 import type { ReservationSummaryDto } from '../types';
 
 function filtersToApiQuery(
-  riderId: string | number,
   filters: RiderReservationFilters,
   pageIndex: number,
 ): ReservationListQuery {
   return {
-    riderId,
     page: pageIndex + 1,
     pageSize: RIDER_RESERVATIONS_PAGE_SIZE,
     q: filters.q,
@@ -41,7 +39,7 @@ export function useRiderReservationsPage(
     enabled: !!reservationsLink && riderId != null,
     queryFn: async () => {
       if (!reservationsLink) throw new Error('reservations.list.missingLink');
-      const query = filtersToApiQuery(riderId as string | number, filters, pageIndex);
+      const query = filtersToApiQuery(filters, pageIndex);
       const res = await listReservations(query, reservationsLink);
       return {
         items: (res.data ?? []) as ReservationSummaryDto[],

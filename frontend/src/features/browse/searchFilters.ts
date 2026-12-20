@@ -1,5 +1,6 @@
 // Bidirectional mapping between URL search params and SearchFilters for /search.
 
+import { expandItemTemplate } from '../../api/apiDiscovery';
 import {
   CAR_SORTS,
   CAR_TYPES,
@@ -172,7 +173,8 @@ export function filtersToApiParams(
   if (filters.priceMarket?.length) out.priceMarket = [...filters.priceMarket];
   if (filters.rating?.length) out.rating = [...filters.rating];
   if (filters.neighborhoodIds?.length) {
-    out.neighborhoodId = filters.neighborhoodIds.map(String);
+    // The SPA URL keeps the ids (deep link); the API filters by each neighborhood's URN.
+    out.neighborhood = filters.neighborhoodIds.map((id) => expandItemTemplate('neighborhoods', String(id)));
   }
   if (filters.flexible) {
     out.flexible = true;

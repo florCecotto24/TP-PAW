@@ -27,9 +27,8 @@ import type { MultipartPart } from '../../api/multipart';
 export { idFromUri };
 
 export interface ReservationListQuery {
-  riderId?: string | number;
-  ownerId?: string | number;
-  carId?: string | number;
+  /** URN of the car (`links.self`); the rider or owner is already in the user's reservations link. */
+  car?: string;
   status?: string | string[];
   riderStatus?: string | string[];
   q?: string;
@@ -55,16 +54,16 @@ export async function listReservations(
   q: ReservationListQuery,
   reservationsLink: string,
 ): Promise<ApiResponse<ReservationSummaryDto[]>> {
-  // Always start from a user (or owned) reservations link — never invent the
-  // global `/reservations` collection path from bare riderId/ownerId.
+  // Always start from a user (or owned) reservations link: never build the
+  // global `/reservations` collection path with a rider or owner filter.
   if (!reservationsLink.trim()) {
     throw new Error('reservations.list.missingLink');
   }
   const res = await sessionClient.follow<ReservationSummaryDto[]>(reservationsLink, {
     accept: MediaTypes.reservationSummary,
     query: {
-      // riderId/ownerId are already encoded in the user link; only filters remain.
-      carId: q.carId,
+      // The rider or owner is already in the user's link; only the other filters remain.
+      car: q.car,
       status: toQueryArray(q.status),
       riderStatus: toQueryArray(q.riderStatus),
       q: q.q,
@@ -269,11 +268,12 @@ export async function listReviews(reviewsUri: string): Promise<ApiResponse<Revie
 
 export function listMessages(
   messagesUri: string,
-  opts: { afterId?: string | number; page?: number; pageSize?: number } = {},
+  opts: { after?: string; page?: number; pageSize?: number } = {},
 ): Promise<ApiResponse<MessageDto[]>> {
+  // `after` is the URN (`links.self`) of the newest message the client already has.
   return sessionClient.get<MessageDto[]>(messagesUri, {
     accept: MediaTypes.message,
-    query: { afterId: opts.afterId, page: opts.page, pageSize: opts.pageSize },
+    query: { after: opts.after, page: opts.page, pageSize: opts.pageSize },
   });
 }
 

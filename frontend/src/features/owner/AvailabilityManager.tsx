@@ -8,7 +8,6 @@ import FlatpickrCalendar, { compactPrice, dayStartFromYmd, dayEndFromYmd, ymd } 
 import { ConfirmModal, NeighborhoodPicker } from '../../components/ryden';
 import PriceMarketInsightCard from '../../components/ryden/car/PriceMarketInsightCard';
 import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
-import { idFromUri } from '../../api/uri';
 import { useClientConfig } from '../../api/clientConfig';
 import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
 import {
@@ -110,12 +109,11 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   useEffect(() => {
     let active = true;
     const priceInsightLink = car.links['price-insight'];
-    const carId = idFromUri(car.links.self);
-    if (!priceInsightLink || !carId) {
+    if (!priceInsightLink) {
       setPriceInsight(null);
       return undefined;
     }
-    fetchPriceMarketInsight(priceInsightLink, carId)
+    fetchPriceMarketInsight(priceInsightLink)
       .then((res) => {
         if (!active) return;
         const data = res.data;

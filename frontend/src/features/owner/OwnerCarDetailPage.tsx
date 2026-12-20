@@ -62,7 +62,7 @@ export default function OwnerCarDetailPage() {
   const [insuranceViewError, setInsuranceViewError] = useState(false);
   const [insuranceViewBusy, setInsuranceViewBusy] = useState(false);
 
-  const reservationsPreview = useCarReservationPreview(ownerId, id);
+  const reservationsPreview = useCarReservationPreview(carSelfUri);
 
   // Edición de atributos (mismo patrón que perfil: vista → Editar → Cancelar/Guardar).
   const [editingAttributes, setEditingAttributes] = useState(false);

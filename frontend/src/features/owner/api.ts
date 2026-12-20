@@ -198,14 +198,11 @@ export async function publishCar(
   });
 }
 
+/** The car's `price-insight` link already names the car to leave out of the comparison. */
 export function fetchPriceMarketInsight(
   priceInsightLink: string,
-  excludeCarId: string,
 ): Promise<ApiResponse<{ minPrice: number; maxPrice: number; averagePrice: number; sampleCount: number } | undefined>> {
-  return sessionClient.follow(priceInsightLink, {
-    accept: MediaTypes.priceMarketInsight,
-    query: { excludeCarId },
-  });
+  return sessionClient.follow(priceInsightLink, { accept: MediaTypes.priceMarketInsight });
 }
 
 export function patchCar(carSelf: string, patch: CarPatchDto): Promise<ApiResponse<CarDto>> {

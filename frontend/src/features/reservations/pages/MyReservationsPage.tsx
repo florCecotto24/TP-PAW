@@ -211,7 +211,9 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const carQuery = useCar(scopedToCar ? carIdParam : undefined);
   const selectedCar = scopedToCar ? carQuery.data : null;
 
-  const list = useOwnerReservationsPage(ownerId, filters, pageIndex, carIdParam);
+  // Scoped to a car: filter by its URN once it loaded (the route id is only for the deep link).
+  const list = useOwnerReservationsPage(
+    ownerId, filters, pageIndex, scopedToCar ? selectedCar?.links.self ?? null : undefined);
 
   const items = list.data?.items ?? [];
   const total = list.data?.total;

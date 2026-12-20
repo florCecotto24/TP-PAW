@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
@@ -34,6 +35,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
 import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CarItemSupport;
 import ar.edu.itba.paw.webapp.support.CarListSupport;
 import ar.edu.itba.paw.webapp.support.CarPatchSupport;
@@ -96,7 +98,7 @@ public class CarController {
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
             @QueryParam("q") final String query,
-            @QueryParam("ownerId") final Long ownerId,
+            @QueryParam("owner") final String owner,
             @QueryParam("similarTo") final String similarTo,
             @QueryParam("favoriteOf") final String favoriteOf,
             @QueryParam("category") @ValidCarTypeList final List<String> category,
@@ -106,7 +108,7 @@ public class CarController {
             @QueryParam("priceMax") final BigDecimal priceMax,
             @QueryParam("priceMarket") final List<String> priceMarket,
             @QueryParam("rating") final List<String> rating,
-            @QueryParam("neighborhoodId") final List<Long> neighborhoodId,
+            @QueryParam("neighborhood") final List<String> neighborhood,
             @QueryParam("from") final String from,
             @QueryParam("until") final String until,
             @QueryParam("flexible") @DefaultValue("false") final boolean flexible,
@@ -118,7 +120,7 @@ public class CarController {
                 page,
                 pageSizeParam,
                 query,
-                ownerId,
+                RestUriPaths.optionalId(owner, "users"),
                 similarTo,
                 favoriteOf,
                 category,
@@ -128,7 +130,7 @@ public class CarController {
                 priceMax,
                 priceMarket,
                 rating,
-                neighborhoodId,
+                neighborhood.stream().map(uri -> RestUriPaths.optionalId(uri, "neighborhoods")).filter(Objects::nonNull).toList(),
                 from,
                 until,
                 flexible,

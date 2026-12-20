@@ -345,7 +345,20 @@ describe('openapi.yaml contract (frontend)', () => {
   });
 
   it('testFiltersToApiParamsOnlyEmitOpenApiCarSearchQueryParams', () => {
-    // 1.Arrange
+    // 1.Arrange — the neighborhoods' URNs come from the item template the API index publishes
+    useApiDiscoveryStore.setState({
+      ready: true,
+      index: {
+        links: { self: 'http://localhost/webapp/api/' },
+        resources: {
+          neighborhoods: {
+            href: 'http://localhost/webapp/api/neighborhoods',
+            itemTemplate: 'http://localhost/webapp/api/neighborhoods/{id}',
+            queryParams: [],
+          },
+        },
+      },
+    });
     const specParams = new Set(openapiCarSearchQueryParams(yaml));
     const sample = filtersToApiParams({
       q: 'corolla',

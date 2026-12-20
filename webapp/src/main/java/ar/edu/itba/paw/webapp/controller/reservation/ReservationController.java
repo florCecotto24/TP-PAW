@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationPatchForm;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationParams;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
@@ -79,9 +80,9 @@ public class ReservationController {
     public Response listReservations(
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam,
-            @QueryParam("riderId") final Long riderId,
-            @QueryParam("ownerId") final Long ownerId,
-            @QueryParam("carId") final Long carId,
+            @QueryParam("rider") final String rider,
+            @QueryParam("owner") final String owner,
+            @QueryParam("car") final String car,
             @QueryParam("status") @ValidReservationStatusList final List<String> status,
             @QueryParam("riderStatus") @ValidReservationStatusList final List<String> riderStatus,
             @QueryParam("q") final String q,
@@ -95,9 +96,9 @@ public class ReservationController {
         final PaginationParams paging = paginationSupport.forDefaultCollection(page, pageSizeParam);
         return reservationListSupport.listForViewer(
                 paging,
-                riderId,
-                ownerId,
-                carId,
+                RestUriPaths.optionalId(rider, "users"),
+                RestUriPaths.optionalId(owner, "users"),
+                RestUriPaths.optionalId(car, "cars"),
                 status,
                 riderStatus,
                 category,

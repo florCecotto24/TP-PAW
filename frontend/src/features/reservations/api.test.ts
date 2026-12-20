@@ -75,8 +75,7 @@ describe('reservations api hypermedia', () => {
     // 2.Act
     await listReservations(
       {
-        riderId: 5,
-        carId: 7,
+        car: '/cars/7',
         status: ['accepted'],
         page: 1,
         pageSize: 10,
@@ -88,7 +87,7 @@ describe('reservations api hypermedia', () => {
     expect(followCalls).toHaveLength(1);
     expect(followCalls[0].path).toBe(userLink);
     expect(followCalls[0].opts.query).toMatchObject({
-      carId: 7,
+      car: '/cars/7',
       status: ['accepted'],
       page: 1,
       pageSize: 10,

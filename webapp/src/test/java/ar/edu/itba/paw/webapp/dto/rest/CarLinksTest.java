@@ -76,6 +76,20 @@ class CarLinksTest {
     }
 
     @Test
+    void testPriceInsightAlreadyNamesTheCarToLeaveOut() {
+        // 1.Arrange
+        final Car car = carWithModel(true);
+
+        // 2.Act
+        final LinksDto links = CarLinks.forCar(car, null, uriInfo);
+
+        // 3.Assert — the client follows the link; it never adds the car itself
+        Assertions.assertEquals(
+                BASE + "models/7/price-insight?excludeCar=http%3A%2F%2Flocalhost%2Fpaw-2026a-08%2Fapi%2Fcars%2F42",
+                links.get("price-insight"));
+    }
+
+    @Test
     void testCatalogLinksAreOmittedWhileTheModelIsPending() {
         // 1.Arrange: a pending model answers 404 to everyone but admins
         final Car car = carWithModel(false);

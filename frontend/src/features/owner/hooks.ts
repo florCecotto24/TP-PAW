@@ -76,21 +76,18 @@ export function myCarsPageCount(total: number | undefined): number {
 }
 
 /** Vista previa de reservas activas del auto (en curso o próximas) para el detalle owner. */
-export function useCarReservationPreview(
-  _ownerId: string | null | undefined,
-  carId: string | null | undefined,
-) {
+export function useCarReservationPreview(carUri: string | null | undefined) {
   const ownedReservationsLink = useSessionStore(
     (s) => s.currentUser?.links?.['owned-reservations'],
   );
   return useQuery({
-    queryKey: ['owner', 'car-reservations-preview', ownedReservationsLink, carId],
-    enabled: !!ownedReservationsLink && carId != null,
+    queryKey: ['owner', 'car-reservations-preview', ownedReservationsLink, carUri],
+    enabled: !!ownedReservationsLink && carUri != null,
     queryFn: async () => {
       if (!ownedReservationsLink) throw new Error('reservations.list.missingLink');
       const res = await listReservations(
         {
-          carId: carId as string,
+          car: carUri as string,
           status: ['pending', 'accepted', 'started'],
           page: 1,
           pageSize: 20,

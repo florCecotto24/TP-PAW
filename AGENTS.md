@@ -332,6 +332,7 @@ rg "this\\.[a-zA-Z0-9_]+\\(" services/src/main/java/ar/edu/itba/paw/services
 
 - **Resource identity on GET**: Identifiers that name the resource being accessed (`carId`, `userId`, `reservationId`, `documentType`, …) belong in the path as JAX-RS `@PathParam`s — e.g. `GET /cars/{carId}`, `GET /users/{userId}/profile`, `GET /users/{userId}/documents/{documentType}` — not as `@QueryParam`s. Prefer `/cars/123` over `/car-detail?carId=123`.
 - **Query params for everything else**: Pagination, sorting, filters, and UI state (`page`, `sort`, `status`, `role`, `src`, `fromCar`, `tab`, …) stay as query params.
+- **Filters name resources by URN**: a filter that points at another resource takes its URN, never a numeric id (`owner`, `rider`, `car`, `recipient`, `reservation`, `neighborhood`, `similarTo`, `favoriteOf`, `brand`, `excludeCar`, `after`); the controller turns it into an id with `RestUriPaths.optionalId`, and a URN of another collection is a `400`. Links the server builds carry these filters already, and the SPA follows them; it never extracts an id from a URN to build a query (`idFromUri` is only for SPA routes).
 - **Consistency**: New resources, OpenAPI paths, SPA routes (`frontend/src/routes/paths.ts`), mail CTA URLs, and client `follow()` targets must agree. Canonical API base: `/paw-2026a-08/api` (local Jetty/Tomcat and Pampero). Canonical SPA examples: owner car detail and reservation detail paths in `paths.ts`.
 - **Contract source of truth**: [openapi.yaml](openapi.yaml) at the repo root — agents should consult it for MIME types, link relations, auth headers, and collection shapes before inventing endpoints.
 
@@ -378,7 +379,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 |----------|------|--------------|
 | `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection (LINEAMIENTOS §1.6); paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
-| `GET /reviews` | `review` | Reviews with content; filters optional (`carId`, `recipientUserId`, `reservationId`), none = every public review. |
+| `GET /reviews` | `review` | Reviews with content; filters optional (`car`, `recipient`, `reservation`, each a URN), none = every public review. |
 | `GET /users/{id}/favorites` | `favorite` | Each favorite is a resource (`/users/{id}/favorites/{carId}`, created by `POST` with the car URN); `?car=<URN>` returns 0–1 items. |
 | `GET /cars/{id}/pictures` | `picture` | Gallery sub-resource; metadata + pagination in one response. |
 | `GET /cars/{id}/availabilities` | `availability` | Owner/rider calendar view; dates/prices needed together. |

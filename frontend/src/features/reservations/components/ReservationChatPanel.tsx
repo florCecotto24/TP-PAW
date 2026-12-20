@@ -12,7 +12,7 @@ import {
   formatFileSize,
   validateChatFile,
 } from '../chatAttachment';
-import { formatDayLabel, groupMessagesByDay, latestMessageId, mergeMessages } from '../chatLog';
+import { formatDayLabel, groupMessagesByDay, latestMessageUri, mergeMessages } from '../chatLog';
 import { sendChatMessage } from '../chatUpload';
 import { isChatAvailable } from '../reservationChat';
 import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
@@ -217,10 +217,10 @@ export default function ReservationChatPanel({
     if (!messagesUri || !onLastPage || !chatAvailable) return;
     const timer = window.setInterval(() => {
       setMessages((prev) => {
-        // Poll even when the thread is empty (afterId=0): otherwise the first message from
-        // the counterparty never appears until remount/reload.
-        const after = latestMessageId(prev);
-        void listMessages(messagesUri, { afterId: after })
+        // Poll even when the thread is empty (no cursor: the first page): otherwise the first
+        // message from the counterparty never appears until remount/reload.
+        const after = latestMessageUri(prev);
+        void listMessages(messagesUri, { after })
           .then((res) => {
             if (res.data?.length) {
               setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
