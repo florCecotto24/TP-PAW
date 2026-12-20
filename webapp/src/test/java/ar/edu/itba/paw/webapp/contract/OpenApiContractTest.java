@@ -650,8 +650,9 @@ class OpenApiContractTest {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act / 3.Assert
-        assertTrue(openapiYaml.contains("url: /webapp/api"), "Tomcat WAR server entry");
-        assertTrue(openapiYaml.contains("url: /api"), "Jetty dev server entry");
+        assertTrue(openapiYaml.contains("url: /paw-2026a-08/api"), "Jetty and Pampero server entry");
+        assertTrue(openapiYaml.contains("url: /api"), "Vite dev server entry");
+        assertFalse(openapiYaml.contains("/webapp/api"), "old context path");
     }
 
     @Test

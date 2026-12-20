@@ -78,18 +78,14 @@ info:
     cliente recarga el recurso y vuelve a intentar.
 
 servers:
-  - url: /webapp/api
-    description: >
-      API bajo el context path local (Jetty / `webapp.war` → `/webapp`).
-      La SPA vive en /webapp/; los recursos REST en /webapp/api/.
   - url: /paw-2026a-08/api
     description: >
-      API en Pampero (`http://pawserver.it.itba.edu.ar/paw-2026a-08/api`).
-      `mvn clean package` arma la SPA con el `base` de Vite `/paw-2026a-08/`.
+      La API bajo el context path de Jetty en local y de Pampero
+      (`http://pawserver.it.itba.edu.ar/paw-2026a-08/api`). `mvn clean package` arma la SPA con el
+      `base` de Vite `/paw-2026a-08/`.
   - url: /api
     description: >
-      API sin context path (contenedor montado en `/`).
-      Ajustar el prefijo al probar según el entorno.
+      La API a través del servidor de desarrollo de Vite (`npm run dev`), que la reenvía a Jetty.
 
 tags:
   - name: index
