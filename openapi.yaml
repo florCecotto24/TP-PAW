@@ -347,7 +347,7 @@ paths:
         Con sesión, la password propia y los campos de perfil y de admin de un mismo body se
         aplican juntos o ninguno: si uno falla, no queda ningún cambio.
 
-        Reglas de negocio (no auto-bloqueo, no bloquear al grantor, etc.) se
+        Reglas de negocio (un admin no se bloquea ni se desbloquea a sí mismo, ni bloquea o desbloquea a quien le dio el rol, etc.) se
         mapean a 403 vía ExceptionMapper.
       security:
         - bearerAuth: []

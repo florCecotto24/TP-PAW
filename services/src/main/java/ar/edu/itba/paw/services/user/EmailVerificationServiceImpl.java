@@ -108,14 +108,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             return;
         }
         emailVerificationCodeDao.deleteForUser(userId);
-        try {
-            insertAndSend(userId, user.getEmail(), locale);
-        } catch (final RuntimeException e) {
-            LOGGER.atWarn()
-                    .addArgument(userId)
-                    .setCause(e)
-                    .log("Failed to dispatch verification code for user id={}; responding success anyway");
-        }
+        // The mail goes out after commit (TransactionalEmailServiceDecorator), so a delivery failure never reaches here.
+        insertAndSend(userId, user.getEmail(), locale);
     }
 
     private void insertAndSend(final long userId, final String email, final Locale locale) {

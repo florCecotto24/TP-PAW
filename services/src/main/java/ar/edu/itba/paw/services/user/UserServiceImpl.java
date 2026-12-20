@@ -47,7 +47,6 @@ import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
-import ar.edu.itba.paw.models.dto.profile.ProfileUpdateRequest;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
@@ -82,7 +81,6 @@ public class UserServiceImpl implements UserService {
     private final AdminService adminService;
     private final UserReadinessService userReadinessService;
     private final UserLocaleService userLocaleService;
-    private final UserOwnerCbuService userOwnerCbuService;
     private final PasswordResetService passwordResetService;
     private final Clock clock;
 
@@ -98,7 +96,6 @@ public class UserServiceImpl implements UserService {
             @Lazy final AdminService adminService,
             final UserReadinessService userReadinessService,
             @Lazy final UserLocaleService userLocaleService,
-            @Lazy final UserOwnerCbuService userOwnerCbuService,
             @Lazy final PasswordResetService passwordResetService,
             final Clock clock) {
         this.userDao = userDao;
@@ -111,7 +108,6 @@ public class UserServiceImpl implements UserService {
         this.adminService = adminService;
         this.userReadinessService = userReadinessService;
         this.userLocaleService = userLocaleService;
-        this.userOwnerCbuService = userOwnerCbuService;
         this.passwordResetService = passwordResetService;
         this.clock = clock;
     }
@@ -228,7 +224,7 @@ public class UserServiceImpl implements UserService {
     public void updateBirthDate(final long userId, final LocalDate birthDate) {
         userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (birthDate != null) {
-            final LocalDate today = LocalDate.now(AppTimezone.WALL_ZONE);
+            final LocalDate today = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE));
             if (birthDate.isAfter(today)) {
                 throw new InvalidProfileBirthDateException(MessageKeys.USER_PROFILE_BIRTH_DATE_FUTURE);
             }
@@ -247,21 +243,6 @@ public class UserServiceImpl implements UserService {
                     validationPolicy.getProfileAboutMaxLength());
         }
         userDao.updateAbout(userId, about);
-    }
-
-    @Override
-    @Transactional
-    public void updateProfile(final long userId, final ProfileUpdateRequest request) {
-        // Single-transaction wrapper around the five per-field updaters. Calling them via `this.`
-        // bypasses the AOP proxy, so the @Transactional annotations on the inner methods are NOT
-        // re-applied — which is exactly what we want: everything participates in the outer tx and
-        // a failure halfway through rolls back the whole batch (the bug the controller used to have
-        // when it called each updater in sequence outside a tx).
-        updateDisplayName(userId, request.getForename(), request.getSurname());
-        updatePhoneNumber(userId, request.getPhoneNumberRaw());
-        updateBirthDate(userId, request.getBirthDate().orElse(null));
-        updateAbout(userId, request.getAboutRaw());
-        updateCbu(userId, request.getCbuRaw());
     }
 
     @Override
@@ -460,12 +441,6 @@ public class UserServiceImpl implements UserService {
             throw new CBUNotFoundException(userId);
         }
         return cbu.get();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<String> findOwnerCbuForCar(final long carId) {
-        return userOwnerCbuService.findOwnerCbuForCar(carId);
     }
 
     private void assertNewPasswordPair(final String password, final String passwordConfirm) {

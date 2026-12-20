@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.security.jwt;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
 
@@ -13,6 +14,7 @@ import javax.ws.rs.core.UriBuilder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
@@ -42,10 +44,14 @@ public final class JwtTokenService implements TokenService {
 
     private final AppSecurityJwtProperties properties;
     private final SecretKey signingKey;
+    private final Clock clock;
 
-    public JwtTokenService(final AppSecurityJwtProperties properties, final Environment environment) {
+    @Autowired
+    public JwtTokenService(
+            final AppSecurityJwtProperties properties, final Environment environment, final Clock clock) {
         this.properties = properties;
         this.signingKey = resolveSigningKey(properties.secret(), environment);
+        this.clock = clock;
     }
 
     @Override
@@ -76,6 +82,7 @@ public final class JwtTokenService implements TokenService {
             final Jws<Claims> parsed = Jwts.parser()
                     .verifyWith(signingKey)
                     .requireIssuer(properties.issuer())
+                    .clock(() -> Date.from(clock.instant()))
                     .build()
                     .parseSignedClaims(token);
             final Claims claims = parsed.getPayload();
@@ -100,7 +107,7 @@ public final class JwtTokenService implements TokenService {
     private String generateToken(final RydenUserDetails principal,
                                  final JwtTokenType type,
                                  final int lifetimeMinutes) {
-        final Instant now = Instant.now();
+        final Instant now = clock.instant();
         final Instant expiry = now.plusSeconds((long) lifetimeMinutes * 60L);
 
         return Jwts.builder()

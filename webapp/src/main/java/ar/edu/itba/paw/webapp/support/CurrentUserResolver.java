@@ -40,9 +40,4 @@ public final class CurrentUserResolver {
         }
         return null;
     }
-
-    public Long currentUserIdOrNull() {
-        final RydenUserDetails details = currentPrincipalOrNull();
-        return details == null ? null : details.getUserId();
-    }
 }

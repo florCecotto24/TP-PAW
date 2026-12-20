@@ -56,19 +56,17 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testUpdateUserNameMutatesForenameAndSurname() {
         // 1.Arrange
-        final User created = dao.createUser(
-                "rename@test.com", "Old", "Name", "HASH", UserRole.USER, true, null);
-        em.flush();
+        final long userId = insertAccount("rename@test.com", UserRole.USER);
 
         // 2.Act
-        dao.updateUserName(created.getId(), "New", "Surname");
+        dao.updateUserName(userId, "New", "Surname");
         em.flush();
 
         // 3.Assert
         final String forename = jdbcTemplate.queryForObject(
-                "SELECT forename FROM users WHERE id = ?", String.class, created.getId());
+                "SELECT forename FROM users WHERE id = ?", String.class, userId);
         final String surname = jdbcTemplate.queryForObject(
-                "SELECT surname FROM users WHERE id = ?", String.class, created.getId());
+                "SELECT surname FROM users WHERE id = ?", String.class, userId);
         Assertions.assertEquals("New", forename);
         Assertions.assertEquals("Surname", surname);
     }
@@ -76,28 +74,25 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testAnUpdateIncrementsTheRowVersion() {
         // 1.Arrange
-        final User created = dao.createUser(
-                "version@test.com", "Old", "Name", "HASH", UserRole.USER, true, null);
-        em.flush();
+        final long userId = insertAccount("version@test.com", UserRole.USER);
 
         // 2.Act
-        dao.updateUserName(created.getId(), "New", "Name");
+        dao.updateUserName(userId, "New", "Name");
         em.flush();
 
         // 3.Assert
         Assertions.assertEquals(1L, jdbcTemplate.queryForObject(
-                "SELECT version FROM users WHERE id = ?", Long.class, created.getId()));
+                "SELECT version FROM users WHERE id = ?", Long.class, userId));
     }
 
     @Test
     void testAWriteBasedOnAStaleCopyIsRejected() {
         // 1.Arrange — the user is loaded, then another request changes the row and commits
-        final User created = dao.createUser(
-                "stale@test.com", "Old", "Name", "HASH", UserRole.USER, true, null);
-        em.flush();
+        final long userId = insertAccount("stale@test.com", UserRole.USER);
+        em.find(User.class, userId);
         jdbcTemplate.update(
-                "UPDATE users SET about = 'theirs', version = version + 1 WHERE id = ?", created.getId());
-        dao.updateUserName(created.getId(), "Mine", "Name");
+                "UPDATE users SET about = 'theirs', version = version + 1 WHERE id = ?", userId);
+        dao.updateUserName(userId, "Mine", "Name");
 
         // 2.Act / 3.Assert — the stale write does not overwrite their change
         Assertions.assertThrows(OptimisticLockException.class, () -> em.flush());
@@ -105,23 +100,18 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testUpdatePasswordHashBumpsPasswordVersion() {
-        // 1.Arrange
-        final User created = dao.createUser(
-                "pwd@test.com", "Ada", "Lovelace", "OLD_HASH", UserRole.USER, true, null);
-        em.flush();
-        final Integer initial = jdbcTemplate.queryForObject(
-                "SELECT password_version FROM users WHERE id = ?", Integer.class, created.getId());
-        Assertions.assertEquals(0, initial);
+        // 1.Arrange — a fresh account starts at password version 0.
+        final long userId = insertAccount("pwd@test.com", UserRole.USER);
 
         // 2.Act
-        dao.updatePasswordHash(created.getId(), "NEW_HASH");
+        dao.updatePasswordHash(userId, "NEW_HASH");
         em.flush();
 
         // 3.Assert
         final String hash = jdbcTemplate.queryForObject(
-                "SELECT password_hash FROM users WHERE id = ?", String.class, created.getId());
+                "SELECT password_hash FROM users WHERE id = ?", String.class, userId);
         final Integer version = jdbcTemplate.queryForObject(
-                "SELECT password_version FROM users WHERE id = ?", Integer.class, created.getId());
+                "SELECT password_version FROM users WHERE id = ?", Integer.class, userId);
         Assertions.assertEquals("NEW_HASH", hash);
         Assertions.assertEquals(1, version);
     }
@@ -179,12 +169,12 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testGetUserByIdForUpdateRereadsAUserAlreadyLoadedInMemory() {
         // 1. Arrange — the user is cached in the persistence context, then the row changes underneath.
-        final User created = dao.createUser("lock@test.com", "Before", "Lock", "hash");
-        dao.getUserById(created.getId());
-        jdbcTemplate.update("UPDATE users SET forename = ? WHERE id = ?", "After", created.getId());
+        final long userId = insertAccount("lock@test.com", UserRole.USER);
+        em.find(User.class, userId);
+        jdbcTemplate.update("UPDATE users SET forename = ? WHERE id = ?", "After", userId);
 
         // 2. Act
-        final User locked = dao.getUserByIdForUpdate(created.getId()).orElseThrow();
+        final User locked = dao.getUserByIdForUpdate(userId).orElseThrow();
 
         // 3. Assert — the locking read sees the current row, not the stale cached value.
         Assertions.assertEquals("After", locked.getForename());
@@ -193,11 +183,12 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testIsBlockedReadsABlockMadeAfterTheUserWasLoaded() {
         // 1. Arrange — the user is in the persistence context; an admin blocks them in another request
-        final User created = dao.createUser("blocked-later@test.com", "Later", "Blocked", "hash");
-        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE id = ?", created.getId());
+        final long userId = insertAccount("blocked-later@test.com", UserRole.USER);
+        em.find(User.class, userId);
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE id = ?", userId);
 
         // 2. Act
-        final boolean blocked = dao.isBlocked(created.getId());
+        final boolean blocked = dao.isBlocked(userId);
 
         // 3. Assert — the in-memory copy still says false; the database says true
         Assertions.assertTrue(blocked);
@@ -206,11 +197,12 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testFindRolesForUserReadsADemotionMadeAfterTheUserWasLoaded() {
         // 1. Arrange — the admin is in the persistence context; another request demotes them
-        final User admin = dao.createUser("demoted@test.com", "Later", "Demoted", "hash", UserRole.ADMIN, true, null);
-        jdbcTemplate.update("UPDATE users SET user_role = 'USER' WHERE id = ?", admin.getId());
+        final long adminId = insertAccount("demoted@test.com", UserRole.ADMIN);
+        em.find(User.class, adminId);
+        jdbcTemplate.update("UPDATE users SET user_role = 'USER' WHERE id = ?", adminId);
 
         // 2. Act
-        final List<UserRole> roles = dao.findRolesForUser(admin.getId());
+        final List<UserRole> roles = dao.findRolesForUser(adminId);
 
         // 3. Assert
         Assertions.assertEquals(List.of(UserRole.USER), roles);
@@ -221,11 +213,10 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         // 1. Arrange
         final long before = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM users WHERE user_role = 'ADMIN' AND deleted_at IS NULL", Long.class);
-        dao.createUser("live-admin@test.com", "Live", "Admin", "hash", UserRole.ADMIN, true, null);
-        final User deleted = dao.createUser("gone-admin@test.com", "Gone", "Admin", "hash", UserRole.ADMIN, true, null);
-        dao.createUser("plain@test.com", "Plain", "User", "hash");
-        em.flush();
-        jdbcTemplate.update("UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", deleted.getId());
+        insertAccount("live-admin@test.com", UserRole.ADMIN);
+        final long deletedId = insertAccount("gone-admin@test.com", UserRole.ADMIN);
+        insertAccount("plain@test.com", UserRole.USER);
+        jdbcTemplate.update("UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", deletedId);
 
         // 2. Act
         final long admins = dao.countAdmins();
@@ -237,11 +228,12 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testFindPasswordVersionReadsAResetMadeAfterTheUserWasLoaded() {
         // 1. Arrange
-        final User created = dao.createUser("reset-later@test.com", "Later", "Reset", "hash");
-        jdbcTemplate.update("UPDATE users SET password_version = 7 WHERE id = ?", created.getId());
+        final long userId = insertAccount("reset-later@test.com", UserRole.USER);
+        em.find(User.class, userId);
+        jdbcTemplate.update("UPDATE users SET password_version = 7 WHERE id = ?", userId);
 
         // 2. Act
-        final Optional<Integer> version = dao.findPasswordVersion(created.getId());
+        final Optional<Integer> version = dao.findPasswordVersion(userId);
 
         // 3. Assert
         Assertions.assertEquals(Optional.of(7), version);
@@ -504,6 +496,14 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
                 "INSERT INTO users (email, forename, surname, member_since, blocked, block_reason)"
                         + " VALUES (?, ?, ?, CURRENT_DATE, ?, ?)",
                 email, "Ada", "Lovelace", blockReason != null, blockReason == null ? null : blockReason.name());
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private long insertAccount(final String email, final UserRole role) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since, password_hash, user_role)"
+                        + " VALUES (?, 'Ada', 'Lovelace', CURRENT_DATE, 'HASH', ?)",
+                email, role.name());
         return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
     }
 
