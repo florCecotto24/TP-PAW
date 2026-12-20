@@ -9,8 +9,8 @@
         </encoder>
     </appender>
     <!--
-      Same intentional ignore as runtime (WebAuthConfig + cátedra OK for /public|/assets).
-      Contained in logback-includes.xml for Jetty/prod; tests use this file alone.
+      The static assets WebAuthConfig leaves out of the security chain make WebSecurity warn once per
+      pattern. logback-includes.xml silences it at runtime; tests use this file alone.
     -->
     <logger name="org.springframework.security.config.annotation.web.builders.WebSecurity" level="ERROR"/>
     <root level="INFO">
