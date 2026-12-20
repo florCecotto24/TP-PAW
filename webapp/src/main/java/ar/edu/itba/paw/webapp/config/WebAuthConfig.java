@@ -41,6 +41,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.security.ContentSecurityPolicy;
 import ar.edu.itba.paw.webapp.security.UnservedApiRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.PendingCatalogRequestMatcher;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthenticationProvider;
@@ -148,19 +149,7 @@ public class WebAuthConfig {
                         .referrerPolicy(referrer -> referrer.policy(
                                 org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter
                                         .ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
-                        // Conservative CSP. Scripts stay 'self' (the Vite bundle is same-origin).
-                        // Google Fonts remain allowlisted until the SPA self-hosts Plus Jakarta /
-                        // Inter under /public (then drop fonts.googleapis.com / fonts.gstatic.com from CSP).
-                        // 'unsafe-inline' on style-src covers React/Bootstrap inline styles.
-                        // Images/media also allow {@code data:} and {@code blob:} (local upload
-                        // previews via {@code URL.createObjectURL}). Everything else is locked to self,
-                        // no plugins (object-src 'none'), no framing ancestors, fixed base-uri.
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'self'; img-src 'self' data: blob:; "
-                                        + "media-src 'self' blob:; "
-                                        + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                                        + "font-src 'self' https://fonts.gstatic.com; "
-                                        + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(ContentSecurityPolicy.DIRECTIVES)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(new NegatedRequestMatcher(ant("/api/**"))).permitAll()
                         // CORS preflight (harmless when same-origin).
