@@ -2,19 +2,64 @@ package ar.edu.itba.paw.models.util.media;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CarGalleryMediaContentTypesTest {
 
+    private static final byte[] MP4 = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+    private static final byte[] QUICKTIME = {0, 0, 0, 0x14, 'f', 't', 'y', 'p', 'q', 't', ' ', ' '};
+    private static final byte[] HTML = "<html><script></script>".getBytes();
+
     @Test
-    void testAllowsImagesAndKnownVideoTypes() {
-        Assertions.assertTrue(CarGalleryMediaContentTypes.isAllowed("image/jpeg", "photo.jpg"));
-        Assertions.assertTrue(CarGalleryMediaContentTypes.isAllowed("video/mp4", "clip.mp4"));
-        Assertions.assertTrue(CarGalleryMediaContentTypes.isAllowed("application/octet-stream", "clip.mov"));
+    void testDetectVideoContentTypeReadsTheTypeFromTheBytes() {
+        // 2.Act
+        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", QUICKTIME);
+
+        // 3.Assert
+        Assertions.assertEquals("video/quicktime", detected);
     }
 
     @Test
-    void testRejectsUnsupportedTypes() {
-        Assertions.assertFalse(CarGalleryMediaContentTypes.isAllowed("application/pdf", "doc.pdf"));
-        Assertions.assertFalse(CarGalleryMediaContentTypes.isAllowed("video/x-msvideo", "clip.avi"));
+    void testDetectVideoContentTypeAcceptsAGenericDeclaredType() {
+        // 2.Act
+        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("application/octet-stream", MP4);
+
+        // 3.Assert
+        Assertions.assertEquals("video/mp4", detected);
+    }
+
+    @Test
+    void testDetectVideoContentTypeRejectsANonVideoDeclaredType() {
+        // 2.Act
+        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("text/html", MP4);
+
+        // 3.Assert
+        Assertions.assertNull(detected);
+    }
+
+    @Test
+    void testDetectVideoContentTypeRejectsMarkupDeclaredAsVideo() {
+        // 2.Act
+        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", HTML);
+
+        // 3.Assert
+        Assertions.assertNull(detected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"video/mp4, clip.mp4, true", "application/octet-stream, clip.mov, true",
+            "text/html, page.mp4, false", "video/x-msvideo, clip.avi, false"})
+    void testIsDeclaredVideo(final String contentType, final String fileName, final boolean expected) {
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(expected, CarGalleryMediaContentTypes.isDeclaredVideo(contentType, fileName));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"image/png, true", "video/webm, true", "video/quicktime, true",
+            "text/html, false", "application/javascript, false", "image/svg+xml, false"})
+    void testIsServableInline(final String contentType, final boolean expected) {
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(expected, CarGalleryMediaContentTypes.isServableInline(contentType));
     }
 }

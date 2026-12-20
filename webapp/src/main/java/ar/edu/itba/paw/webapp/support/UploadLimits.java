@@ -133,6 +133,6 @@ public final class UploadLimits {
         final String fileName =
                 part.getContentDisposition() == null ? null : part.getContentDisposition().getFileName();
         return !CarGalleryMediaContentTypes.isImageContentType(contentType)
-                && CarGalleryMediaContentTypes.isVideoContentType(contentType, fileName);
+                && CarGalleryMediaContentTypes.isDeclaredVideo(contentType, fileName);
     }
 }

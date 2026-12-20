@@ -57,6 +57,24 @@ public final class BinaryMagicBytes {
     }
 
     /**
+     * Returns {@code video/mp4}, {@code video/quicktime} or {@code video/webm} when the leading bytes are an
+     * ISO base media {@code ftyp} box or an EBML header; otherwise {@code null}.
+     */
+    public static String sniffVideoMime(final byte[] data) {
+        if (data == null || data.length < 4) {
+            return null;
+        }
+        if (data[0] == 0x1a && data[1] == 0x45 && data[2] == (byte) 0xdf && data[3] == (byte) 0xa3) {
+            return "video/webm";
+        }
+        if (data.length >= 12 && data[4] == 'f' && data[5] == 't' && data[6] == 'y' && data[7] == 'p') {
+            final boolean quickTime = data[8] == 'q' && data[9] == 't' && data[10] == ' ' && data[11] == ' ';
+            return quickTime ? "video/quicktime" : "video/mp4";
+        }
+        return null;
+    }
+
+    /**
      * True when {@code declaredContentType} is on the document allowlist and the payload magic bytes
      * match that type.
      */

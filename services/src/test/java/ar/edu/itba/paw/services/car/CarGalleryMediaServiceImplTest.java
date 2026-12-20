@@ -8,9 +8,15 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
+import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.StoredFile;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.file.StoredFileService;
 
@@ -20,7 +26,9 @@ class CarGalleryMediaServiceImplTest {
     private static final long OWNER_ID = 5L;
     private static final long CAR_ID = 42L;
     private static final long IMAGE_ID = 9L;
+    private static final long VIDEO_ID = 11L;
     private static final byte[] PNG = {1, 2, 3};
+    private static final byte[] MP4 = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
 
     @Mock
     private ImageService imageService;
@@ -36,6 +44,9 @@ class CarGalleryMediaServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new CarGalleryMediaServiceImpl(imageService, storedFileService, carPictureService, carService);
+    }
+
+    private void givenThePngIsStored() {
         Mockito.when(imageService.createImage("car.png", "image/png", PNG))
                 .thenReturn(Image.identified(IMAGE_ID, "car.png", "image/png", PNG));
     }
@@ -43,6 +54,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaPlacesThePictureAfterTheLastOne() {
         // 1. Arrange — the gallery already has pictures up to order 3.
+        givenThePngIsStored();
         final CarPicture expected = Mockito.mock(CarPicture.class);
         Mockito.when(carPictureService.findMaxDisplayOrderByCarId(CAR_ID)).thenReturn(3);
         Mockito.when(carPictureService.createCarPicture(CAR_ID, IMAGE_ID, 4)).thenReturn(expected);
@@ -58,6 +70,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaStartsAtOneOnAnEmptyGallery() {
         // 1. Arrange — no pictures yet (the service answers 0 for an empty gallery).
+        givenThePngIsStored();
         final CarPicture expected = Mockito.mock(CarPicture.class);
         Mockito.when(carPictureService.findMaxDisplayOrderByCarId(CAR_ID)).thenReturn(0);
         Mockito.when(carPictureService.createCarPicture(CAR_ID, IMAGE_ID, 1)).thenReturn(expected);
@@ -68,5 +81,40 @@ class CarGalleryMediaServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(expected, created);
+    }
+
+    @Test
+    void testAppendGalleryMediaStoresTheVideoWithTheTypeReadFromItsBytes() {
+        // 1. Arrange — the browser did not know the type of the file and sent a generic one.
+        final StoredFile video = StoredFile.identified(VIDEO_ID, User.identities(OWNER_ID, "o@test.com", "O", "O"),
+                "clip.mov", "video/mp4", MP4, OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC));
+        final CarPicture expected = Mockito.mock(CarPicture.class);
+        Mockito.when(storedFileService.create(OWNER_ID, "clip.mov", "video/mp4", MP4)).thenReturn(video);
+        Mockito.when(carPictureService.createCarPictureFromVideo(CAR_ID, VIDEO_ID, 1)).thenReturn(expected);
+
+        // 2. Act
+        final CarPicture created = service.appendGalleryMedia(
+                OWNER_ID, CAR_ID, new GalleryMediaUpload("clip.mov", "application/octet-stream", MP4));
+
+        // 3. Assert
+        Assertions.assertSame(expected, created);
+    }
+
+    @Test
+    void testAppendGalleryMediaRejectsAPageNamedLikeAVideo() {
+        // 1. Arrange
+        final GalleryMediaUpload page = new GalleryMediaUpload("page.mp4", "text/html", "<script></script>".getBytes());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarValidationException.class, () -> service.appendGalleryMedia(OWNER_ID, CAR_ID, page));
+    }
+
+    @Test
+    void testAppendGalleryMediaRejectsMarkupDeclaredAsAVideo() {
+        // 1. Arrange
+        final GalleryMediaUpload page = new GalleryMediaUpload("clip.mp4", "video/mp4", "<script></script>".getBytes());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarValidationException.class, () -> service.appendGalleryMedia(OWNER_ID, CAR_ID, page));
     }
 }

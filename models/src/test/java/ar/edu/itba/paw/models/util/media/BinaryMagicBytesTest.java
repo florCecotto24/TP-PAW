@@ -28,6 +28,25 @@ class BinaryMagicBytesTest {
     }
 
     @Test
+    void testSniffVideoMimeRecognizesMp4QuickTimeAndWebm() {
+        // 1.Arrange
+        final byte[] mp4 = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'};
+        final byte[] quickTime = {0, 0, 0, 0x14, 'f', 't', 'y', 'p', 'q', 't', ' ', ' '};
+        final byte[] webm = {0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 0x01};
+
+        // 2.Act / 3.Assert
+        assertEquals("video/mp4", BinaryMagicBytes.sniffVideoMime(mp4));
+        assertEquals("video/quicktime", BinaryMagicBytes.sniffVideoMime(quickTime));
+        assertEquals("video/webm", BinaryMagicBytes.sniffVideoMime(webm));
+    }
+
+    @Test
+    void testSniffVideoMimeRejectsMarkup() {
+        // 2.Act / 3.Assert
+        assertNull(BinaryMagicBytes.sniffVideoMime("<html><body></body></html>".getBytes()));
+    }
+
+    @Test
     void testMatchesDeclaredRequiresAllowlistAndMagicAgreement() {
         // 1.Arrange
         final byte[] jpeg = new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0x00};
