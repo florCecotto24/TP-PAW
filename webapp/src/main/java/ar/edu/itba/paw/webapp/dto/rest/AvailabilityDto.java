@@ -62,13 +62,14 @@ public final class AvailabilityDto {
         dto.checkInTime = segment.getCheckInTime().toString();
         dto.checkOutTime = segment.getCheckOutTime().toString();
         dto.kind = CarRestEnums.toRestName(CarAvailability.Kind.OFFERED);
-        // Monthly rows are computed projections; link the source availability when known.
+        // A month row is a computed stretch, not a resource: no self. Its dates and street are the
+        // stretch's (public location, no street number), so it links the period it comes from instead.
         dto.links = new LinksDto()
                 .withRelated("car", RestUriUtils.carUri(uriInfo, carId).toString());
         final Long availabilityId = segment.getAvailabilityId();
         if (availabilityId != null) {
             dto.links.withRelated(
-                    "self",
+                    "availability",
                     RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
         }
         final Long neighborhoodId = segment.getNeighborhoodId();

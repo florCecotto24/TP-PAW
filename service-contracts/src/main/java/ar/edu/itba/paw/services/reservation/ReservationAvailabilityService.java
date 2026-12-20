@@ -28,6 +28,12 @@ public interface ReservationAvailabilityService {
     void deleteCoveringAvailabilities(long reservationId);
 
     /**
+     * Whether some reservation priced its days with {@code availabilityId}: that row is the reservation's
+     * pickup snapshot and must not change in place.
+     */
+    boolean isReferencedByReservation(long availabilityId);
+
+    /**
      * Reconstructs the reservation total from the bridge rows by, for each wall-calendar day of the
      * reservation, picking among the bridged availabilities the one whose range covers the day with
      * the most recent {@code createdAt}, and summing its {@code dayPrice}.

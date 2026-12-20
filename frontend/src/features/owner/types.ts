@@ -110,12 +110,13 @@ export type AvailabilityKind = 'offered' | 'withdrawn';
 
 /**
  * Links de availability.
- * - Recurso persistido: `self` dereferenciable (PATCH/DELETE por id).
- * - Proyección mensual (`?month=`): sin `self`; mutaciones van por colección del auto
- *   (`car.links.availabilities` + `from`/`until`).
+ * - Período guardado: `self` dereferenciable (PATCH/DELETE por id).
+ * - Tramo de la vista mensual (`?month=`): sin `self`; `availability` es el período del que sale
+ *   (el que se edita). Retirar el tramo va por la colección del auto (`from`/`until`).
  */
 export interface AvailabilityLinks {
   self?: string;
+  availability?: string;
   car?: string;
   neighborhood?: string;
   [rel: string]: string | undefined;

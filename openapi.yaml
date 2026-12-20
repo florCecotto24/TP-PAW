@@ -1053,9 +1053,12 @@ paths:
         **Representación embebida (patrón B):** sub-colección de
         `/cars/{id}/availabilities`; la lista *es* la vista de calendario y
         necesita fechas/precios en un round-trip. Las filas normales tienen
-        `links.self` → `GET /cars/{id}/availabilities/{availabilityId}`; los
-        segmentos calculados de la vista mensual no tienen `self`, porque no son
-        recursos individuales dereferenciables.
+        `links.self` → `GET /cars/{id}/availabilities/{availabilityId}`. Con
+        `month`, cada ítem es un tramo calculado (los días seguidos que decide un
+        mismo período): no tiene `self`, porque no es un recurso; trae las fechas
+        del tramo, la ubicación pública en `startPointStreet` (calle y barrio, sin
+        número) y `links.availability` → el período del que sale, que es el que
+        se edita o retira.
       parameters:
         - name: month
           in: query
@@ -1103,8 +1106,10 @@ paths:
       summary: Retirar disponibilidad por rango de fechas (owner)
       description: >
         DELETE sobre la colección `/cars/{id}/availabilities` con query params
-        `from` y `until` (wall-local `YYYY-MM-DD`). Inserta filas WITHDRAWN
-        cubriendo el rango. Falla con 409 si hay reservas activas solapadas.
+        `from` y `until` (wall-local `YYYY-MM-DD`). Inserta una fila WITHDRAWN
+        que cubre el rango, sin importar de qué período sea cada día (retira un
+        tramo de la vista mensual). Si ningún día del rango está ofrecido, no
+        hace nada. Falla con 409 si hay reservas activas solapadas.
       parameters:
         - name: from
           in: query
@@ -1145,12 +1150,14 @@ paths:
       summary: Editar un período (owner)
       description: >
         Edición parcial: los campos que no vienen en el body conservan su valor
-        actual, y tiene que venir al menos uno. Si no cambian las fechas (precio, punto de encuentro, barrio u
-        horarios), el período se actualiza en el lugar y conserva su URN. Si
-        cambian las fechas, el período resultante es uno nuevo (fila OFFERED
-        nueva + filas WITHDRAWN para los días retirados, porque el calendario
-        efectivo se calcula por capas según createdAt); su URN viene en
-        `links.self` de la respuesta.
+        actual, y tiene que venir al menos uno. Solo cambia los días que decide
+        este período: los días que decide un período más nuevo (por createdAt)
+        siguen con ese período. Si no cambian las fechas y ninguna reserva se
+        cotizó con este período, se actualiza en el lugar y conserva su URN. Si
+        cambian las fechas, o si una reserva lo usa (es la foto de su punto de
+        encuentro y horarios, que no cambia), el resultado son filas nuevas:
+        OFFERED para los días nuevos y WITHDRAWN para los que se quitan; la URN
+        del período resultante viene en `links.self` de la respuesta.
       requestBody:
         required: true
         content:
@@ -1162,13 +1169,26 @@ paths:
           content:
             application/vnd.paw.availability.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: >-
+            Datos inválidos, un período retirado (`carAvailability.notOffered`), o fechas que ya cubre
+            entero un período más nuevo (`carAvailability.editHidden`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Hay reservas activas en los días que se quitan.
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
-      description: Inserta una fila WITHDRAWN cubriendo el período. Falla si hay reservas activas que se solapan.
+      description: >
+        Inserta filas WITHDRAWN sobre los días que este período todavía decide;
+        los días que decide un período más nuevo siguen con ese período. Falla
+        si hay reservas activas en esos días.
       responses:
         "204": { description: Retirado. }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2684,11 +2704,13 @@ components:
           additionalProperties: { type: string, format: uri }
           properties:
             self: { type: string, format: uri }
+            availability: { type: string, format: uri }
             car: { type: string, format: uri }
             neighborhood: { type: string, format: uri }
           description: >
-            car and neighborhood links; self is omitted for computed month
-            projections because they are not individually dereferenceable.
+            car and neighborhood links. A stored period has self; a computed
+            month stretch has no self (it is not a resource) and links the
+            period it comes from as availability.
 
     AvailabilityCreateDto:
       type: object

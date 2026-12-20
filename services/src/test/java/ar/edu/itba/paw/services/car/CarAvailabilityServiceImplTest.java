@@ -6,7 +6,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,12 @@ import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
+import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
+import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.UserService;
 
@@ -48,6 +56,9 @@ public class CarAvailabilityServiceImplTest {
 
     @Mock
     private CarAvailabilityCalendarService carAvailabilityCalendarService;
+
+    @Mock
+    private ReservationAvailabilityService reservationAvailabilityService;
 
     @InjectMocks
     private CarAvailabilityServiceImpl carAvailabilityService;
@@ -108,8 +119,170 @@ public class CarAvailabilityServiceImplTest {
         Assertions.assertEquals(row, result.get(0));
     }
 
-    @SuppressWarnings("unused")
-    private static OffsetDateTime utc(final String iso) {
-        return OffsetDateTime.parse(iso).withOffsetSameInstant(ZoneOffset.UTC);
+    // ---- Edits and withdrawals of a period that a newer period partly covers ----
+
+    private static final OffsetDateTime OLDER = OffsetDateTime.of(2030, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC);
+    private static final OffsetDateTime NEWER = OLDER.plusDays(1);
+    private static final BigDecimal NEW_PRICE = new BigDecimal("120.00");
+    private static final Instant NOW = OLDER.toInstant();
+
+    private static LocalDate aug(final int day) {
+        return LocalDate.of(2030, 8, day);
+    }
+
+    private static CarAvailability row(
+            final long id, final LocalDate start, final LocalDate end, final OffsetDateTime createdAt) {
+        final Car carRef = Mockito.mock(Car.class);
+        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
+        return CarAvailability.builder()
+                .id(id).car(carRef).startInclusive(start).endInclusive(end)
+                .dayPrice(PRICE).startPointStreet("Street").checkInTime(CHECK_IN).checkOutTime(CHECK_OUT)
+                .kind(CarAvailability.Kind.OFFERED).createdAt(createdAt)
+                .build();
+    }
+
+    private static AvailabilityCreateInput editTo(final LocalDate start, final LocalDate end) {
+        return new AvailabilityCreateInput(NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT,
+                List.of(AvailabilityPeriod.of(start, end)), List.of(NEW_PRICE), 1);
+    }
+
+    /** Stubs the reads every owner edit makes: the car's rows, an owner that is not blocked, no reservations. */
+    private void givenCarRows(final CarAvailability... rows) {
+        Mockito.when(carAvailabilityDao.findByCarId(CAR_ID)).thenReturn(List.of(rows));
+        Mockito.lenient().when(reservationService.findBlockingReservationsByCarIdInRange(
+                        Mockito.eq(CAR_ID), Mockito.any(), Mockito.any()))
+                .thenReturn(List.of());
+    }
+
+    private void givenOwnerNotBlocked() {
+        final Car car = Mockito.mock(Car.class);
+        Mockito.when(car.getOwnerId()).thenReturn(5L);
+        final User owner = Mockito.mock(User.class);
+        Mockito.when(owner.isBlocked()).thenReturn(false);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(owner));
+    }
+
+    private CarAvailability givenInsert(
+            final LocalDate start, final LocalDate end, final BigDecimal price, final CarAvailability.Kind kind) {
+        final CarAvailability inserted = row(100L + start.getDayOfMonth(), start, end, NEWER.plusDays(1));
+        Mockito.when(carAvailabilityDao.createFullForCar(
+                        CAR_ID, start, end, price, "Street", null, null, CHECK_IN, CHECK_OUT, kind))
+                .thenReturn(inserted);
+        return inserted;
+    }
+
+    @Test
+    public void testEditingTheDatesLeavesTheDaysANewerPeriodDecides() {
+        // 1. Arrange — period 1 offers August; period 2, created later, decides 10-15
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        givenOwnerNotBlocked();
+        // Strict stubs: a row over 10-15 (the old bug withdrew them and covered them again) would not match.
+        final CarAvailability firstOffered = givenInsert(aug(1), aug(9), NEW_PRICE, CarAvailability.Kind.OFFERED);
+        givenInsert(aug(16), aug(30), NEW_PRICE, CarAvailability.Kind.OFFERED);
+        givenInsert(aug(31), aug(31), PRICE, CarAvailability.Kind.WITHDRAWN);
+
+        // 2. Act — the owner shortens the period by one day
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                5L, CAR_ID, 1L, editTo(aug(1), aug(30)), NOW);
+
+        // 3. Assert
+        Assertions.assertSame(firstOffered, result);
+    }
+
+    @Test
+    public void testEditingThePricesOfAPeriodAReservationUsesAddsARowOnTop() {
+        // 1. Arrange — a reservation was priced with the period, so it is that reservation's pickup snapshot
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period);
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(reservationAvailabilityService.isReferencedByReservation(1L)).thenReturn(true);
+        givenOwnerNotBlocked();
+        final CarAvailability onTop = givenInsert(aug(1), aug(31), NEW_PRICE, CarAvailability.Kind.OFFERED);
+
+        // 2. Act — same dates, new price
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                5L, CAR_ID, 1L, editTo(aug(1), aug(31)), NOW);
+
+        // 3. Assert — a new row; the period itself keeps its terms
+        Assertions.assertSame(onTop, result);
+        Assertions.assertEquals(PRICE, period.getDayPriceValue());
+    }
+
+    @Test
+    public void testEditingThePricesOfAPeriodNoReservationUsesKeepsItsRow() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period);
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(reservationAvailabilityService.isReferencedByReservation(1L)).thenReturn(false);
+        givenOwnerNotBlocked();
+        Mockito.when(carAvailabilityDao.updateTerms(1L, NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT))
+                .thenReturn(period);
+
+        // 2. Act
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                5L, CAR_ID, 1L, editTo(aug(1), aug(31)), NOW);
+
+        // 3. Assert — the same row, so the same URN
+        Assertions.assertSame(period, result);
+    }
+
+    @Test
+    public void testEditingToDatesANewerPeriodCoversEntirelyIsRejected() {
+        // 1. Arrange — a new start date is checked against the pickup lead time
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        givenOwnerNotBlocked();
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.editAvailability(5L, CAR_ID, 1L, editTo(aug(10), aug(15)), NOW));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_EDIT_HIDDEN, ex.getMessageCode());
+    }
+
+    @Test
+    public void testWithdrawingAPeriodLeavesTheDaysANewerPeriodDecides() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        // Strict stubs: one WITHDRAWN row over the whole of August (the old behavior) would not match.
+        givenInsert(aug(1), aug(9), PRICE, CarAvailability.Kind.WITHDRAWN);
+        givenInsert(aug(16), aug(31), PRICE, CarAvailability.Kind.WITHDRAWN);
+
+        // 2. Act / 3. Assert — every expected row is written (unused stubs fail the test)
+        Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+    }
+
+    @Test
+    public void testWithdrawingARangeCopiesTheTermsOfItsFirstOfferedDay() {
+        // 1. Arrange — the range starts on days no period offers; a row priced 0 would break the price check
+        givenCarRows(row(1L, aug(5), aug(10), OLDER));
+        givenOwnerNotBlocked();
+        givenInsert(aug(1), aug(10), PRICE, CarAvailability.Kind.WITHDRAWN);
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawRangeByCar(CAR_ID, aug(1), aug(10)));
+    }
+
+    @Test
+    public void testWithdrawingAWithdrawnRowIsRejected() {
+        // 1. Arrange
+        final CarAvailability withdrawn = buildAvailability(1L, CAR_ID, aug(1), aug(31), CarAvailability.Kind.WITHDRAWN);
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(withdrawn));
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_NOT_OFFERED, ex.getMessageCode());
     }
 }

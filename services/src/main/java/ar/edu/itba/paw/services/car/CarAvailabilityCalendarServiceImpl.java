@@ -284,14 +284,7 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
             return Map.of();
         }
         final List<CarAvailability> ordered = new ArrayList<>(allRows);
-        // Null-safe ordering so unit tests (which build CarAvailability without auditing
-        // populating createdAt) still get a stable "most recent createdAt wins, ties broken by id"
-        // resolution. nullsLast on the descending sort means a null createdAt loses to any populated
-        // one — identical to how a freshly-inserted row would lose to a previously-persisted row.
-        ordered.sort(Comparator
-                .comparing(CarAvailability::getCreatedAt,
-                        Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(CarAvailability::getId, Comparator.reverseOrder()));
+        ordered.sort(CarAvailability.NEWEST_FIRST);
         final Map<LocalDate, CarAvailability> effective = new HashMap<>(wantedDays.size());
         for (final CarAvailability row : ordered) {
             final LocalDate start = row.getStartInclusive();

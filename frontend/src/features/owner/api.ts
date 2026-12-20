@@ -11,6 +11,7 @@ import { followAllPages } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import type { UserDto } from '../../api/types';
 import { idFromUri } from '../../api/uri';
+import { shiftMonth } from '../../i18n/dateFormat';
 import type {
   AvailabilityCreateDto,
   AvailabilityDto,
@@ -241,7 +242,7 @@ export function createAvailability(
   });
 }
 
-/** Stable UI key for monthly projections (no `self`) vs persisted rows. */
+/** Stable UI key: a stored period by its `self`; a month stretch (no `self`) by its kind and dates. */
 export function availabilityIdentity(
   a: Pick<AvailabilityDto, 'startDate' | 'endDate' | 'kind' | 'links'>,
 ): string {
@@ -249,39 +250,59 @@ export function availabilityIdentity(
   return `${a.kind}:${a.startDate}:${a.endDate}`;
 }
 
-export async function updateAvailability(
-  availability: AvailabilityDto,
-  car: CarDto,
-  body: AvailabilityCreateDto,
-): Promise<ApiResponse<AvailabilityDto>> {
-  const self = availability.links.self;
-  // Persisted resource: PATCH by self. Monthly projection (no self): replace via collection DELETE+POST.
-  if (self && !self.includes('from=') && !self.includes('until=')) {
-    return sessionClient.patch<AvailabilityDto>(self, body, {
-      accept: MediaTypes.availability,
-      contentType: MediaTypes.availability,
-    });
-  }
-  await deleteAvailability(car, availability);
-  return createAvailability(car, body);
+/**
+ * The stored period a month stretch comes from (`links.availability`): the resource that is edited. The
+ * stretch only has the stretch's dates and the public location, without the street number.
+ */
+export function fetchAvailability(link: string): Promise<ApiResponse<AvailabilityDto>> {
+  return sessionClient.follow<AvailabilityDto>(link, { accept: MediaTypes.availability });
 }
 
-export function deleteAvailability(
-  car: CarDto,
-  availability: AvailabilityDto,
-): Promise<ApiResponse<unknown>> {
-  const self = availability.links.self;
-  if (self && !self.includes('from=') && !self.includes('until=')) {
-    return sessionClient.del(self, { accept: MediaTypes.availability });
+/** Edits a stored period with one PATCH on its `self`: the server applies it in a single transaction. */
+export function updateAvailability(
+  period: AvailabilityDto,
+  body: AvailabilityCreateDto,
+): Promise<ApiResponse<AvailabilityDto>> {
+  const self = period.links.self;
+  if (!self) {
+    throw new Error('owner.availability.missingSelfLink');
   }
+  return sessionClient.patch<AvailabilityDto>(self, body, {
+    accept: MediaTypes.availability,
+    contentType: MediaTypes.availability,
+  });
+}
+
+/** Withdraws exactly the days of a month stretch: DELETE on the car's collection with its range. */
+export function withdrawStretch(
+  car: CarDto,
+  stretch: AvailabilityDto,
+): Promise<ApiResponse<unknown>> {
   const collection = car.links.availabilities;
   if (!collection) {
     throw new Error('owner.availability.missingCollectionLink');
   }
   return sessionClient.del(collection, {
     accept: MediaTypes.availability,
-    query: { from: availability.startDate, until: availability.endDate },
+    query: { from: stretch.startDate, until: stretch.endDate },
   });
+}
+
+/** Offered stretches of every month the range touches, to warn before a new period covers them. */
+export async function fetchOfferedStretchesInRange(
+  car: CarDto,
+  startYmd: string,
+  endYmd: string,
+): Promise<AvailabilityDto[]> {
+  const months: string[] = [];
+  const lastMonth = endYmd.slice(0, 7);
+  for (let m = startYmd.slice(0, 7); m <= lastMonth && months.length < 24; m = shiftMonth(m, 1)) {
+    months.push(m);
+  }
+  const pages = await Promise.all(months.map((m) => fetchAvailabilities(car, m)));
+  return pages
+    .flatMap((res) => res.data ?? [])
+    .filter((s) => s.kind === 'offered' && s.startDate <= endYmd && startYmd <= s.endDate);
 }
 
 // ---- Gallery (sub-recurso débil) ----

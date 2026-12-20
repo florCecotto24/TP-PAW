@@ -173,6 +173,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 
 - Car availability and reservation datetimes use wall zone `AppTimezone.WALL_ZONE` (Argentina) when parsing server-side. `AppTimezone` (in `models/util/`) is the single source of truth — never hardcode `ZoneId.of("America/Argentina/Buenos_Aires")` again.
 - **Publishing / availability**: valid date order; period end not before **today** in that zone (`CarAvailabilityServiceImpl` and related car services).
+- **Availability layers**: `car_availability` rows are layered, and each day belongs to the newest row that covers it (`CarAvailability.NEWEST_FIRST`; WITHDRAWN rows mask). Editing or withdrawing a row only changes the days it still decides, never those of a newer row. A row a reservation was priced with (`ReservationAvailabilityService#isReferencedByReservation`) is that reservation's pickup snapshot: it never changes in place, new terms go in a new row on top. The `?month=` list returns computed stretches with no `self`; `links.availability` is the stored row to edit.
 - **Reserving**: pickup day not before **today**; interval must fit published availability (`ReservationPricingServiceImpl` / reservation services).
 - **Flatpickr**: `minDate: 'today'` in SPA calendars (e.g. `useSearchDatePickers`, `DetailReservationInlineCalendar`) complements server validation.
 

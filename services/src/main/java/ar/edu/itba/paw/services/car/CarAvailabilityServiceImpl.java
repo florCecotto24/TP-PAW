@@ -37,7 +37,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
+import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
@@ -60,6 +63,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final CarAvailabilityPolicy carAvailabilityPolicy;
     private final CarAvailabilityCalendarService carAvailabilityCalendarService;
+    private final ReservationAvailabilityService reservationAvailabilityService;
 
     @Autowired
     public CarAvailabilityServiceImpl(
@@ -70,7 +74,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final UserReadinessService userReadinessService,
             final ReservationTimingPolicy reservationTimingPolicy,
             final CarAvailabilityPolicy carAvailabilityPolicy,
-            @Lazy final CarAvailabilityCalendarService carAvailabilityCalendarService) {
+            @Lazy final CarAvailabilityCalendarService carAvailabilityCalendarService,
+            final ReservationAvailabilityService reservationAvailabilityService) {
         this.carAvailabilityDao = carAvailabilityDao;
         this.reservationService = reservationService;
         this.carService = carService;
@@ -79,6 +84,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.carAvailabilityPolicy = carAvailabilityPolicy;
         this.carAvailabilityCalendarService = carAvailabilityCalendarService;
+        this.reservationAvailabilityService = reservationAvailabilityService;
     }
 
     @Override
@@ -207,83 +213,22 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         return carAvailabilityDao.findByCarIdsEndingOnOrAfter(carIds, minEndDate);
     }
 
-    private CarAvailability applyOwnerEditByCar(
-            final long carId,
-            final LocalDate oldStartInclusive,
-            final LocalDate oldEndInclusive,
-            final LocalDate newStartInclusive,
-            final LocalDate newEndInclusive,
-            final BigDecimal dayPrice,
-            final String startPointStreet,
-            final String startPointNumber,
-            final Long neighborhoodId,
-            final LocalTime checkInTime,
-            final LocalTime checkOutTime) {
-        Objects.requireNonNull(oldStartInclusive, "oldStartInclusive");
-        Objects.requireNonNull(oldEndInclusive, "oldEndInclusive");
-        Objects.requireNonNull(newStartInclusive, "newStartInclusive");
-        Objects.requireNonNull(newEndInclusive, "newEndInclusive");
-        if (newEndInclusive.isBefore(newStartInclusive)) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER);
-        }
-        // Defense-in-depth: an edit can extend a window or move it forward, which both re-introduce
-        // bookable days. applyOwnerWithdrawByCar is intentionally left unguarded — it only ever
-        // *reduces* bookability and is the safety valve that a blocked owner may need to use.
-        requireOwnerOfCarNotBlocked(carId);
-
-        final List<DateRange> removed = CarAvailabilityCalendarMath.subtractDayRange(
-                oldStartInclusive, oldEndInclusive, newStartInclusive, newEndInclusive);
-
-        // Serialize against concurrent booking: acquire the per-car reservation-write lock before the
-        // overlap check so a booking cannot slip in between the check and the OFFERED/WITHDRAWN writes.
-        carService.lockForReservationWrite(carId);
-        rejectIfReservationsOverlapAnyChunkByCar(carId, removed, MessageKeys.CAR_AVAILABILITY_EDIT_CONFLICT);
-
-        final CarAvailability offered = carAvailabilityDao.createFullForCar(
-                carId, newStartInclusive, newEndInclusive, dayPrice,
-                startPointStreet, startPointNumber, neighborhoodId,
-                checkInTime, checkOutTime, CarAvailability.Kind.OFFERED);
-
-        for (final DateRange chunk : removed) {
-            carAvailabilityDao.createFullForCar(
-                    carId, chunk.start(), chunk.end(), dayPrice,
-                    startPointStreet, startPointNumber, neighborhoodId,
-                    checkInTime, checkOutTime, CarAvailability.Kind.WITHDRAWN);
-        }
-
-        return offered;
-    }
-
     @Override
     @Transactional
-    public CarAvailability applyOwnerWithdrawByCar(final long carId, final long availabilityId) {
-        final CarAvailability target = carAvailabilityDao.findById(availabilityId)
-                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_FOUND));
-        if (target.getCarId() != carId) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OWNED);
-        }
-        if (target.getKind() != CarAvailability.Kind.OFFERED) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OFFERED);
-        }
-
-        // Serialize against concurrent booking before the overlap check + WITHDRAWN write.
+    public void applyOwnerWithdrawByCar(final long carId, final long availabilityId) {
+        final CarAvailability target = requireOfferedRowOfCar(carId, availabilityId);
+        // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForReservationWrite(carId);
-        final List<DateRange> withdrawnChunks = List.of(
-                new DateRange(target.getStartInclusive(), target.getEndInclusive()));
+        // Only the days this period still decides: a newer period on some of its days stays as it is.
+        final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(
+                target.getStartInclusive(), target.getEndInclusive());
+        days.removeAll(daysDecidedByNewerRows(target, carAvailabilityDao.findByCarId(carId)));
+        final List<DateRange> withdrawnChunks = CarAvailabilityCalendarMath.contiguousRanges(days);
         rejectIfReservationsOverlapAnyChunkByCar(carId, withdrawnChunks,
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
-
-        return carAvailabilityDao.createFullForCar(
-                carId,
-                target.getStartInclusive(),
-                target.getEndInclusive(),
-                target.getDayPriceValue(),
-                target.getStartPointStreet(),
-                target.getStartPointNumber().orElse(null),
-                target.getNeighborhoodId().orElse(null),
-                target.getCheckInTime(),
-                target.getCheckOutTime(),
-                CarAvailability.Kind.WITHDRAWN);
+        for (final DateRange chunk : withdrawnChunks) {
+            insertRow(carId, chunk, target, CarAvailability.Kind.WITHDRAWN);
+        }
     }
 
     @Override
@@ -305,25 +250,11 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         rejectIfReservationsOverlapAnyChunkByCar(carId, withdrawnChunks,
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
 
-        final Optional<CarAvailability> template = findEffectiveForDayByCar(carId, startInclusive);
-        final BigDecimal dayPrice = template.map(CarAvailability::getDayPriceValue).orElse(BigDecimal.ZERO);
-        final String street = template.map(CarAvailability::getStartPointStreet).orElse("");
-        final String number = template.flatMap(CarAvailability::getStartPointNumber).orElse(null);
-        final Long neighborhoodId = template.flatMap(CarAvailability::getNeighborhoodId).orElse(null);
-        final LocalTime checkIn = template.map(CarAvailability::getCheckInTime).orElse(LocalTime.of(10, 0));
-        final LocalTime checkOut = template.map(CarAvailability::getCheckOutTime).orElse(LocalTime.of(20, 0));
-
-        carAvailabilityDao.createFullForCar(
-                carId,
-                startInclusive,
-                endInclusive,
-                dayPrice,
-                street,
-                number,
-                neighborhoodId,
-                checkIn,
-                checkOut,
-                CarAvailability.Kind.WITHDRAWN);
+        // The WITHDRAWN row copies the terms of the first offered day in the range (they are never shown).
+        // A range with no offered day has nothing to withdraw.
+        final Optional<CarAvailability> template = firstOfferedRowInRange(
+                carAvailabilityDao.findByCarId(carId), startInclusive, endInclusive);
+        template.ifPresent(row -> insertRow(carId, withdrawnChunks.get(0), row, CarAvailability.Kind.WITHDRAWN));
     }
 
     @Override
@@ -508,11 +439,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final Instant now) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(now, "now");
-        final CarAvailability old = carAvailabilityDao.findById(availabilityId)
-                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_FOUND));
-        if (old.getCarId() != carId) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OWNED);
-        }
+        final CarAvailability old = requireOfferedRowOfCar(carId, availabilityId);
         validateEditAvailabilityRiderLead(
                 input.periods(), input.checkInTime(), now, old.getStartInclusive());
         validatePublicationAvailabilityAgainstWallCalendar(input.periods());
@@ -520,11 +447,33 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_REQUIRED);
         }
         final AvailabilityPeriod newPeriod = input.periods().get(0);
-        if (newPeriod.getStartInclusive().equals(old.getStartInclusive())
-                && newPeriod.getEndInclusive().equals(old.getEndInclusive())
-                && old.getKind() == CarAvailability.Kind.OFFERED) {
-            // Same dates: the bookable days do not change, so the period keeps its row and its URN.
-            requireOwnerOfCarNotBlocked(carId);
+        if (newPeriod.getEndInclusive().isBefore(newPeriod.getStartInclusive())) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER);
+        }
+        // Defense-in-depth: an edit can extend a window or move it forward, which both re-introduce
+        // bookable days. Withdrawing is left unguarded: it only reduces bookability.
+        requireOwnerOfCarNotBlocked(carId);
+        // Serialize against concurrent booking and edits before reading the car's rows.
+        carService.lockForReservationWrite(carId);
+
+        // The edit only changes the days this period decides. Days a newer period decides keep that
+        // period: neither the withdrawn days nor the new offered rows may cover them.
+        final SortedSet<LocalDate> decidedByNewer = daysDecidedByNewerRows(old, carAvailabilityDao.findByCarId(carId));
+        final SortedSet<LocalDate> newDays = CarAvailabilityCalendarMath.daysBetween(
+                newPeriod.getStartInclusive(), newPeriod.getEndInclusive());
+        final SortedSet<LocalDate> removedDays = CarAvailabilityCalendarMath.daysBetween(
+                old.getStartInclusive(), old.getEndInclusive());
+        removedDays.removeAll(newDays);
+        removedDays.removeAll(decidedByNewer);
+        newDays.removeAll(decidedByNewer);
+        final List<DateRange> removed = CarAvailabilityCalendarMath.contiguousRanges(removedDays);
+        rejectIfReservationsOverlapAnyChunkByCar(carId, removed, MessageKeys.CAR_AVAILABILITY_EDIT_CONFLICT);
+
+        final boolean sameDates = newPeriod.getStartInclusive().equals(old.getStartInclusive())
+                && newPeriod.getEndInclusive().equals(old.getEndInclusive());
+        // A period a reservation was priced with is that reservation's pickup snapshot (address, times):
+        // it never changes in place. New terms go in a new row on top of it.
+        if (sameDates && !reservationAvailabilityService.isReferencedByReservation(availabilityId)) {
             return carAvailabilityDao.updateTerms(
                     availabilityId,
                     input.pricePerDay(),
@@ -532,14 +481,76 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                     input.rawNeighborhoodId(),
                     input.checkInTime(), input.checkOutTime());
         }
-        return applyOwnerEditByCar(
-                carId,
-                old.getStartInclusive(), old.getEndInclusive(),
-                newPeriod.getStartInclusive(), newPeriod.getEndInclusive(),
-                input.pricePerDay(),
-                input.startPointStreet(), input.rawStartPointNumber(),
-                input.rawNeighborhoodId(),
-                input.checkInTime(), input.checkOutTime());
+        if (newDays.isEmpty()) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_EDIT_HIDDEN);
+        }
+        final List<CarAvailability> offered = new ArrayList<>();
+        for (final DateRange chunk : CarAvailabilityCalendarMath.contiguousRanges(newDays)) {
+            offered.add(carAvailabilityDao.createFullForCar(
+                    carId, chunk.start(), chunk.end(), input.pricePerDay(),
+                    input.startPointStreet(), input.rawStartPointNumber(), input.rawNeighborhoodId(),
+                    input.checkInTime(), input.checkOutTime(), CarAvailability.Kind.OFFERED));
+        }
+        for (final DateRange chunk : removed) {
+            insertRow(carId, chunk, old, CarAvailability.Kind.WITHDRAWN);
+        }
+        return offered.get(0);
+    }
+
+    private CarAvailability requireOfferedRowOfCar(final long carId, final long availabilityId) {
+        final CarAvailability row = carAvailabilityDao.findById(availabilityId)
+                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_FOUND));
+        if (row.getCarId() != carId) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OWNED);
+        }
+        if (row.getKind() != CarAvailability.Kind.OFFERED) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OFFERED);
+        }
+        return row;
+    }
+
+    /** Days that a row created after {@code row} (offered or withdrawn) already decides. */
+    private static SortedSet<LocalDate> daysDecidedByNewerRows(
+            final CarAvailability row, final List<CarAvailability> carRows) {
+        final SortedSet<LocalDate> days = new TreeSet<>();
+        for (final CarAvailability other : carRows) {
+            if (other.getId() != row.getId() && CarAvailability.NEWEST_FIRST.compare(other, row) < 0) {
+                days.addAll(CarAvailabilityCalendarMath.daysBetween(
+                        other.getStartInclusive(), other.getEndInclusive()));
+            }
+        }
+        return days;
+    }
+
+    /** The row that offers the first offered day of the range, if any day of it is offered. */
+    private static Optional<CarAvailability> firstOfferedRowInRange(
+            final List<CarAvailability> carRows, final LocalDate startInclusive, final LocalDate endInclusive) {
+        final List<CarAvailability> newestFirst = new ArrayList<>(carRows);
+        newestFirst.sort(CarAvailability.NEWEST_FIRST);
+        for (LocalDate day = startInclusive; !day.isAfter(endInclusive); day = day.plusDays(1)) {
+            final LocalDate current = day;
+            final Optional<CarAvailability> deciding = newestFirst.stream()
+                    .filter(r -> !current.isBefore(r.getStartInclusive()) && !current.isAfter(r.getEndInclusive()))
+                    .findFirst();
+            if (deciding.isPresent() && deciding.get().getKind() == CarAvailability.Kind.OFFERED) {
+                return deciding;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Inserts a row for {@code chunk} with the terms of {@code terms} (price, pickup point, times). */
+    private CarAvailability insertRow(
+            final long carId, final DateRange chunk, final CarAvailability terms, final CarAvailability.Kind kind) {
+        return carAvailabilityDao.createFullForCar(
+                carId, chunk.start(), chunk.end(),
+                terms.getDayPriceValue(),
+                terms.getStartPointStreet(),
+                terms.getStartPointNumber().orElse(null),
+                terms.getNeighborhoodId().orElse(null),
+                terms.getCheckInTime(),
+                terms.getCheckOutTime(),
+                kind);
     }
 
     /**
