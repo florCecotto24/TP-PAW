@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence.car;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
@@ -85,6 +86,8 @@ public class CarJpaDao implements CarDao {
     @PersistenceContext
     private EntityManager em;
 
+    private final Clock clock;
+
     /**
      * Cross-aggregate DAOs intentionally injected here (not via peer services). They power the
      * batched {@code CarCard} composition in {@link #findSimilarCarCards}, {@link #searchCarCards},
@@ -105,9 +108,11 @@ public class CarJpaDao implements CarDao {
 
     @org.springframework.beans.factory.annotation.Autowired
     public CarJpaDao(final CarPictureDao carPictureDao,
-                     final CarAvailabilityDao carAvailabilityDao) {
+                     final CarAvailabilityDao carAvailabilityDao,
+                     final Clock clock) {
         this.carPictureDao = carPictureDao;
         this.carAvailabilityDao = carAvailabilityDao;
+        this.clock = clock;
     }
 
     @Override
@@ -121,7 +126,7 @@ public class CarJpaDao implements CarDao {
                         "FROM CarModel m JOIN FETCH m.brand WHERE m.id = :id", CarModel.class)
                 .setParameter("id", carModelId)
                 .getSingleResult();
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final Car car = Car.builder()
                 .owner(ownerRef)
                 .plate(plate)
@@ -460,7 +465,7 @@ public class CarJpaDao implements CarDao {
         final Car car = findForUpdate(carId);
         if (car != null) {
             car.setStatus(newStatus);
-            car.setUpdatedAt(OffsetDateTime.now());
+            car.setUpdatedAt(OffsetDateTime.now(clock));
         }
     }
 
@@ -572,7 +577,7 @@ public class CarJpaDao implements CarDao {
             return false;
         }
         car.setStatus(newStatus);
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
         return true;
     }
 
@@ -585,7 +590,7 @@ public class CarJpaDao implements CarDao {
         }
         final StoredFile file = em.getReference(StoredFile.class, insuranceFileId);
         car.setInsuranceFile(file);
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
     }
 
     @Override
@@ -596,7 +601,7 @@ public class CarJpaDao implements CarDao {
             return;
         }
         car.setInsuranceFile(null);
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
     }
 
     @Override
@@ -605,7 +610,7 @@ public class CarJpaDao implements CarDao {
         final Car car = em.find(Car.class, carId);
         if (car != null) {
             car.setMinimumRentalDays(days);
-            car.setUpdatedAt(OffsetDateTime.now());
+            car.setUpdatedAt(OffsetDateTime.now(clock));
         }
     }
 
@@ -615,7 +620,7 @@ public class CarJpaDao implements CarDao {
         final Car car = findForUpdate(carId);
         if (car != null) {
             car.setRatingAvg(average);
-            car.setUpdatedAt(OffsetDateTime.now());
+            car.setUpdatedAt(OffsetDateTime.now(clock));
         }
     }
 

@@ -46,6 +46,11 @@ public class TestPersistenceConfig {
     }
 
     @Bean
+    public TestClock clock() {
+        return new TestClock();
+    }
+
+    @Bean
     public PlatformTransactionManager transactionManager(final EntityManagerFactory emf) {
         return new JpaTransactionManager(emf);
     }

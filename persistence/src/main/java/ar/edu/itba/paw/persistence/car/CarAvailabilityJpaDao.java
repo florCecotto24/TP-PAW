@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.car;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -28,6 +29,12 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
 
     @PersistenceContext
     private EntityManager em;
+
+    private final Clock clock;
+
+    public CarAvailabilityJpaDao(final Clock clock) {
+        this.clock = clock;
+    }
 
     @Override
     public Optional<CarAvailability> findById(final long availabilityId) {
@@ -93,7 +100,7 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
                 ? null
                 : em.getReference(Neighborhood.class, neighborhoodId);
         availability.changeTerms(dayPrice, startPointStreet, startPointNumber, neighborhoodRef,
-                checkInTime, checkOutTime, OffsetDateTime.now());
+                checkInTime, checkOutTime, OffsetDateTime.now(clock));
         return availability;
     }
 
@@ -114,7 +121,7 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
         final Neighborhood neighborhoodRef = neighborhoodId == null
                 ? null
                 : em.getReference(Neighborhood.class, neighborhoodId);
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final CarAvailability availability = CarAvailability.builder()
                 .car(carRef)
                 .startInclusive(startInclusive)

@@ -1,8 +1,8 @@
 package ar.edu.itba.paw.persistence.reservation;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -79,6 +79,7 @@ public class ReservationJpaDao implements ReservationDao {
      */
     private final CarPictureDao carPictureDao;
     private final int paymentProofReminderLeadHours;
+    private final Clock clock;
 
     @PersistenceContext
     private EntityManager em;
@@ -86,9 +87,11 @@ public class ReservationJpaDao implements ReservationDao {
     @Autowired
     public ReservationJpaDao(
             final CarPictureDao carPictureDao,
-            @Value("${app.reservation.payment-proof-reminder-lead-hours:2}") final int paymentProofReminderLeadHours) {
+            @Value("${app.reservation.payment-proof-reminder-lead-hours:2}") final int paymentProofReminderLeadHours,
+            final Clock clock) {
         this.carPictureDao = carPictureDao;
         this.paymentProofReminderLeadHours = paymentProofReminderLeadHours;
+        this.clock = clock;
     }
 
     /**
@@ -223,7 +226,7 @@ public class ReservationJpaDao implements ReservationDao {
             final OffsetDateTime paymentProofDeadlineAt) {
         final User riderRef = em.getReference(User.class, riderId);
         final Car carRef = em.getReference(Car.class, carId);
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final Reservation reservation = Reservation.builder()
                 .rider(riderRef)
                 .car(carRef)
@@ -274,14 +277,14 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setStatus(Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF);
-        r.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        r.setUpdatedAt(now);
         return 1;
     }
 
     @Override
     @Transactional
     public int attachPaymentReceiptAndAccept(final long reservationId, final long riderId, final long storedFileId) {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final Reservation r = findForUpdate(reservationId);
         if (r == null
                 || r.getRiderId() != riderId
@@ -418,7 +421,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setStatus(Reservation.Status.STARTED);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -459,7 +462,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setStatus(Reservation.Status.valueOf(status.toUpperCase(Locale.ROOT)));
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -474,7 +477,7 @@ public class ReservationJpaDao implements ReservationDao {
         // Pessimistic write lock so a concurrent overlap check / payment-proof upload cannot race with
         // the period mutation: the row must stay in PENDING + no-receipt while we re-validate and write.
         final Reservation r = findForUpdate(reservationId);
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         if (r == null
                 || r.getRiderId() != riderId
                 || r.getStatus() != Reservation.Status.PENDING
@@ -672,7 +675,7 @@ public class ReservationJpaDao implements ReservationDao {
                 && status != Reservation.Status.FINISHED) {
             return 0;
         }
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         if (!now.isAfter(r.getEndDate())) {
             return 0;
         }
@@ -786,7 +789,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setReturnReminderEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -800,7 +803,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setPickupReminderEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -815,7 +818,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setReturnCheckoutEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -830,7 +833,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setRiderReviewInviteEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -872,7 +875,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setPendingPaymentproofEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -897,7 +900,7 @@ public class ReservationJpaDao implements ReservationDao {
                 return 0;
             }
         } else if (current == Reservation.Status.ACCEPTED) {
-            final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            final OffsetDateTime now = OffsetDateTime.now(clock);
             if (!now.isBefore(r.getStartDate())) {
                 return 0;
             }
@@ -912,7 +915,7 @@ public class ReservationJpaDao implements ReservationDao {
         r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
         r.setPaymentRefundReceiptFile(null);
         r.setPendingRefundEmailSent(false);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -945,7 +948,7 @@ public class ReservationJpaDao implements ReservationDao {
                 return 0;
             }
         }
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -981,7 +984,7 @@ public class ReservationJpaDao implements ReservationDao {
         }
         r.setPaymentRefundReceiptFile(em.getReference(StoredFile.class, storedFileId));
         r.setPendingRefundEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 
@@ -1016,7 +1019,7 @@ public class ReservationJpaDao implements ReservationDao {
             return 0;
         }
         r.setPendingRefundEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now());
+        r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
 

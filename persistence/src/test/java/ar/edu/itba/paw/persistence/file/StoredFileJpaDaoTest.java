@@ -1,19 +1,21 @@
 package ar.edu.itba.paw.persistence.file;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.file.StoredFile;
+import ar.edu.itba.paw.persistence.config.TestClock;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 class StoredFileJpaDaoTest extends DaoIntegrationTestSupport {
@@ -21,10 +23,18 @@ class StoredFileJpaDaoTest extends DaoIntegrationTestSupport {
     @Autowired
     private StoredFileDao dao;
 
+    @Autowired
+    private TestClock clock;
+
     @PersistenceContext
     private EntityManager em;
 
     private long uploaderId;
+
+    @AfterEach
+    void restoreClock() {
+        clock.useSystemTime();
+    }
 
     @BeforeEach
     void seedUploader() {
@@ -57,18 +67,19 @@ class StoredFileJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testCreateSetsCreatedAt() {
-        // 1. Arrange / 2. Act
+    void testCreateTakesCreatedAtFromTheInjectedClock() {
+        // 1. Arrange
+        final Instant now = Instant.parse("2026-03-14T15:09:26Z");
+        clock.fixAt(now);
+
+        // 2. Act
         final StoredFile created = dao.create(uploaderId, "doc.pdf", "application/pdf", new byte[] {1});
         em.flush();
 
         // 3. Assert
-        final OffsetDateTime createdAt = jdbcTemplate.queryForObject(
-                "SELECT created_at FROM stored_files WHERE id = ?",
-                OffsetDateTime.class,
-                created.getId());
-        Assertions.assertNotNull(createdAt);
-        Assertions.assertTrue(createdAt.isBefore(OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(5)));
+        final Timestamp createdAt = jdbcTemplate.queryForObject(
+                "SELECT created_at FROM stored_files WHERE id = ?", Timestamp.class, created.getId());
+        Assertions.assertEquals(now, createdAt.toInstant());
     }
 
     @Test
