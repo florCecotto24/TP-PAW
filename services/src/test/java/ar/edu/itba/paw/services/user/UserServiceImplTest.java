@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -107,8 +108,9 @@ public class UserServiceImplTest {
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5),
                 Mockito.mock(UserService.class),
                 userLocaleService,
-                OtpAttemptLimiter.forTests(8, Duration.ofMinutes(15)),
-                new OtpCodeDigest("unit-test-otp-pepper-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)));
+                InMemoryOtpAttempts.limiter(8, Duration.ofMinutes(15)),
+                new OtpCodeDigest("unit-test-otp-pepper-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)),
+                Clock.systemUTC());
         userService = new UserServiceImpl(
                 userDao,
                 emailService,
@@ -121,7 +123,8 @@ public class UserServiceImplTest {
                 userReadinessService,
                 userLocaleService,
                 userOwnerCbuService,
-                passwordResetService);
+                passwordResetService,
+                Clock.systemUTC());
     }
 
     @Test

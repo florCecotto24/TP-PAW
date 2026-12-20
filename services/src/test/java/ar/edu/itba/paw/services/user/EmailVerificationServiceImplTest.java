@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -65,13 +66,14 @@ class EmailVerificationServiceImplTest {
     }
 
     private EmailVerificationServiceImpl serviceOver(final InMemoryEmailVerificationCodeDao codes) {
-        final OtpAttemptLimiter limiter = OtpAttemptLimiter.forTests(MAX_ATTEMPTS, Duration.ofMinutes(15));
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(MAX_ATTEMPTS, Duration.ofMinutes(15));
         return new EmailVerificationServiceImpl(
                 codes, emailService, userService, userLocaleService,
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5),
                 limiter,
                 otpCodeDigest,
-                new EmailVerificationCodeConsumer(codes, userService, limiter, otpCodeDigest));
+                new EmailVerificationCodeConsumer(codes, userService, limiter, otpCodeDigest, Clock.systemUTC()),
+                Clock.systemUTC());
     }
 
     @Test

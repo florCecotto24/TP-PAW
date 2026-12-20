@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -28,8 +29,8 @@ class OtpPurgeServiceImplTest {
         verificationCodes = new InMemoryEmailVerificationCodeDao();
         windows = new InMemoryOtpAttemptWindowDao();
         final OtpAttemptLimiter limiter =
-                new OtpAttemptLimiter(new StandardEnvironment(), windows, new OtpFailureRecorder(windows));
-        service = new OtpPurgeServiceImpl(resetCodes, verificationCodes, limiter);
+                new OtpAttemptLimiter(new StandardEnvironment(), windows, new OtpFailureRecorder(windows), Clock.systemUTC());
+        service = new OtpPurgeServiceImpl(resetCodes, verificationCodes, limiter, Clock.systemUTC());
     }
 
     @Test

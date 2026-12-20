@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
@@ -40,6 +41,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private final OtpAttemptLimiter otpAttemptLimiter;
     private final OtpCodeDigest otpCodeDigest;
     private final EmailVerificationCodeConsumer emailVerificationCodeConsumer;
+    private final Clock clock;
 
     @Autowired
     public EmailVerificationServiceImpl(
@@ -50,7 +52,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             final VerificationCodePolicy verificationCodePolicy,
             final OtpAttemptLimiter otpAttemptLimiter,
             final OtpCodeDigest otpCodeDigest,
-            final EmailVerificationCodeConsumer emailVerificationCodeConsumer) {
+            final EmailVerificationCodeConsumer emailVerificationCodeConsumer,
+            final Clock clock) {
         this.emailVerificationCodeDao = emailVerificationCodeDao;
         this.emailService = emailService;
         this.userService = userService;
@@ -59,6 +62,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         this.otpAttemptLimiter = otpAttemptLimiter;
         this.otpCodeDigest = otpCodeDigest;
         this.emailVerificationCodeConsumer = emailVerificationCodeConsumer;
+        this.clock = clock;
     }
 
     @Override
@@ -87,7 +91,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                     .log("Verification-code request for already verified user id={} (no-op)");
             return;
         }
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         if (emailVerificationCodeDao.hasActiveCode(userId, now)) {
             LOGGER.atDebug().addArgument(userId)
                     .log("Verification-code request for user id={} with an active code (no-op)");
@@ -117,7 +121,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private void insertAndSend(final long userId, final String email, final Locale locale) {
         final String code = generateNumericCode();
         final String salt = otpCodeDigest.newSalt();
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         emailVerificationCodeDao.insert(
                 userId,
                 salt,
@@ -149,7 +153,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         final long userId = userService.findByEmail(normalized)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND))
                 .getId();
-        if (!emailVerificationCodeDao.hasActiveCode(userId, Instant.now())) {
+        if (!emailVerificationCodeDao.hasActiveCode(userId, Instant.now(clock))) {
             throw new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID);
         }
         otpAttemptLimiter.registerAttempt(normalized);

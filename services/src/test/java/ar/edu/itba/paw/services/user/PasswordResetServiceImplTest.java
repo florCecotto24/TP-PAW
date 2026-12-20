@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -87,8 +88,9 @@ class PasswordResetServiceImplTest {
                 codes, emailService, passwordEncoder, validationPolicy,
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5), userService,
                 userLocaleService,
-                OtpAttemptLimiter.forTests(MAX_ATTEMPTS, Duration.ofMinutes(15)),
-                otpCodeDigest);
+                InMemoryOtpAttempts.limiter(MAX_ATTEMPTS, Duration.ofMinutes(15)),
+                otpCodeDigest,
+                Clock.systemUTC());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Clock;
 import java.time.Instant;
 
 import org.slf4j.Logger;
@@ -22,20 +23,23 @@ public class OtpPurgeServiceImpl implements OtpPurgeService {
     private final PasswordResetCodeDao passwordResetCodeDao;
     private final EmailVerificationCodeDao emailVerificationCodeDao;
     private final OtpAttemptLimiter otpAttemptLimiter;
+    private final Clock clock;
 
     @Autowired
     public OtpPurgeServiceImpl(
             final PasswordResetCodeDao passwordResetCodeDao,
             final EmailVerificationCodeDao emailVerificationCodeDao,
-            final OtpAttemptLimiter otpAttemptLimiter) {
+            final OtpAttemptLimiter otpAttemptLimiter,
+            final Clock clock) {
         this.passwordResetCodeDao = passwordResetCodeDao;
         this.emailVerificationCodeDao = emailVerificationCodeDao;
         this.otpAttemptLimiter = otpAttemptLimiter;
+        this.clock = clock;
     }
 
     @Override
     public void purgeExpired() {
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         final int resetCodes = passwordResetCodeDao.deleteExpired(now);
         final int verificationCodes = emailVerificationCodeDao.deleteExpired(now);
         final int windows = otpAttemptLimiter.purgeExpiredWindows(now);

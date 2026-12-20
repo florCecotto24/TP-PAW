@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.user;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
@@ -45,6 +46,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private final UserLocaleService userLocaleService;
     private final OtpAttemptLimiter otpAttemptLimiter;
     private final OtpCodeDigest otpCodeDigest;
+    private final Clock clock;
 
     @Autowired
     public PasswordResetServiceImpl(
@@ -56,7 +58,8 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             final UserService userService,
             final UserLocaleService userLocaleService,
             final OtpAttemptLimiter otpAttemptLimiter,
-            final OtpCodeDigest otpCodeDigest) {
+            final OtpCodeDigest otpCodeDigest,
+            final Clock clock) {
         this.passwordResetCodeDao = passwordResetCodeDao;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
@@ -66,6 +69,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         this.userLocaleService = userLocaleService;
         this.otpAttemptLimiter = otpAttemptLimiter;
         this.otpCodeDigest = otpCodeDigest;
+        this.clock = clock;
     }
 
     @Override
@@ -76,7 +80,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             LOGGER.atDebug().log("Password reset requested for unknown or unverified address (no-op).");
             return false;
         }
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         if (hasActiveCode(userOpt.get(), now)) {
             return false;
         }
@@ -93,7 +97,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             return;
         }
         final User user = userOpt.get();
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         if (hasActiveCode(user, now)) {
             return;
         }
@@ -168,11 +172,11 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         }
         final String normalized = EmailNormalizer.normalize(email);
         final Optional<User> userOpt = userService.findByEmail(normalized);
-        if (userOpt.isEmpty() || !passwordResetCodeDao.hasActiveCode(userOpt.get().getId(), Instant.now())) {
+        if (userOpt.isEmpty() || !passwordResetCodeDao.hasActiveCode(userOpt.get().getId(), Instant.now(clock))) {
             return false;
         }
         otpAttemptLimiter.registerAttempt(normalized);
-        final boolean ok = findMatchingCode(userOpt.get().getId(), code, Instant.now()).isPresent();
+        final boolean ok = findMatchingCode(userOpt.get().getId(), code, Instant.now(clock)).isPresent();
         if (ok) {
             otpAttemptLimiter.clear(normalized);
         }
@@ -205,7 +209,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         final User user = userService.getUserByIdForUpdate(found.getId())
                 .filter(locked -> !locked.isDeleted())
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final Instant now = Instant.now();
+        final Instant now = Instant.now(clock);
         final boolean ok = findMatchingCode(user.getId(), code, now)
                 .filter(row -> passwordResetCodeDao.deleteIfValid(user.getId(), row.getCode(), now))
                 .isPresent();
