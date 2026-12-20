@@ -10,7 +10,7 @@ import { listReservations } from '../reservations/api';
 import type { ReservationSummaryDto } from '../reservations/types';
 import { fetchOwnerCars, idFromUri } from './api';
 import { pickCarReservationPreview } from './carReservationPreview';
-import { jspSortToApiSort, MY_CARS_PAGE_SIZE, type MyCarsFilters } from './myCarsFilters';
+import { urlSortToApiSort, MY_CARS_PAGE_SIZE, type MyCarsFilters } from './myCarsFilters';
 import type { CarSummaryDto } from './types';
 import type { UserDto } from '../../api/types';
 
@@ -20,7 +20,7 @@ export function useCurrentUserId(): string | null {
   return idFromUri(uri);
 }
 
-/** Un CBU cargado en el perfil (mismo criterio que `ownerHasValidCbu` del JSP: no vacío). */
+/** Un CBU cargado en el perfil (no vacío). */
 export function hasCbu(user: UserDto | null | undefined): boolean {
   return !!user?.cbu && user.cbu.trim().length > 0;
 }
@@ -40,7 +40,7 @@ export function useApiErrorMessage(): (err: unknown, fallbackKey?: string) => st
   );
 }
 
-/** Página de "Mis autos" con filtros avanzados (paridad myCars.jsp) + paginación numerada. */
+/** Página de "Mis autos" con filtros avanzados + paginación numerada. */
 export function useMyCarsPage(
   filters: MyCarsFilters,
   pageIndex: number,
@@ -61,7 +61,7 @@ export function useMyCarsPage(
         priceMin: filters.priceMin,
         priceMax: filters.priceMax,
         rating: filters.rating,
-        sort: jspSortToApiSort(filters.sort ?? 'date,desc'),
+        sort: urlSortToApiSort(filters.sort ?? 'date,desc'),
       });
       return {
         items: (res.data ?? []) as CarSummaryDto[],

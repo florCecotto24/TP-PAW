@@ -425,7 +425,7 @@
     margin-bottom: 1rem;
 }
 
-/* ─── Publish form catalog picker (publishCarForm.jsp + publish-wizard.js):
+/* ─── Publish form catalog picker:
        searchable brand/model dropdown button. `form-select` already paints the
        caret background-image, so the Bootstrap-generated one is hidden. ─── */
 .ryden-select-btn.dropdown-toggle::after {

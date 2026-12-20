@@ -15,7 +15,7 @@ import {
   riderReservationsPageCount,
   useRiderReservationsPage,
 } from '../hooks/useRiderReservationsPage';
-import { currentJspReservationSort } from '../reservationListSort';
+import { currentUrlReservationSort } from '../reservationListSort';
 import {
   OWNER_RESERVATIONS_PAGE_SIZE,
   filtersToOwnerSearchParams,
@@ -78,7 +78,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const activeFilters = hasActiveRiderReservationFilters(searchParams);
   const showFilters = items.length > 0 || activeFilters;
   const baseUrl = riderReservationsBasePath(searchParams);
-  const currentSort = currentJspReservationSort(filters.sort);
+  const currentSort = currentUrlReservationSort(filters.sort);
   const firstItem = total != null && total > 0 ? pageIndex * RIDER_RESERVATIONS_PAGE_SIZE + 1 : 0;
   const lastItem = total != null ? Math.min((pageIndex + 1) * RIDER_RESERVATIONS_PAGE_SIZE, total) : 0;
 
@@ -104,10 +104,10 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
     setSearchParams(params);
   };
 
-  const onSortChange = (jspSort: string) => {
+  const onSortChange = (urlSort: string) => {
     const params = filtersToRiderSearchParams({
       ...filters,
-      sort: jspSort,
+      sort: urlSort,
     });
     params.set('riderPage', '0');
     setSearchParams(params);
@@ -221,7 +221,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const activeFilters = hasActiveOwnerReservationFilters(searchParams, scopedToCar);
   const showFilters = items.length > 0 || activeFilters;
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
-  const currentSort = currentJspReservationSort(filters.ownerSort);
+  const currentSort = currentUrlReservationSort(filters.ownerSort);
   const firstItem =
     total != null && total > 0 ? pageIndex * OWNER_RESERVATIONS_PAGE_SIZE + 1 : 0;
   const lastItem =
@@ -253,10 +253,10 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
     setSearchParams(params);
   };
 
-  const onSortChange = (jspSort: string) => {
+  const onSortChange = (urlSort: string) => {
     const params = filtersToOwnerSearchParams({
       ...filters,
-      ownerSort: jspSort,
+      ownerSort: urlSort,
     });
     params.set('page', '0');
     setSearchParams(params);

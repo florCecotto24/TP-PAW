@@ -86,7 +86,7 @@ export function getReservation(uri: string): Promise<ApiResponse<ReservationDto>
   return sessionClient.follow<ReservationDto>(uri, { accept: MediaTypes.reservation });
 }
 
-// ---- Datos para el formulario de reserva (réplica de reservationForm.jsp) ----
+// ---- Datos para el formulario de reserva ----
 
 /** Vista mínima del rider para chequear documentos (licencia/identidad) y datos de cuenta. */
 export interface RiderUserView {

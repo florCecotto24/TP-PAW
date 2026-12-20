@@ -15,7 +15,7 @@ export interface FlexibleDateControlsProps {
   onFlexDaysChange: (value: string) => void;
 }
 
-/** Month + days inputs for flexible search (JSP {@code searchWithFilters} flex block). */
+/** Month + days inputs for flexible search. */
 export default function FlexibleDateControls({
   formId,
   flexMonth,

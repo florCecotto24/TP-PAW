@@ -6,9 +6,9 @@ import BrowseCarCard from '../components/BrowseCarCard';
 import ExploreSearchForm from '../components/ExploreSearchForm';
 import {
   SEARCH_PAGE_SIZE,
-  apiSortToJspSort,
+  apiSortToUrlSort,
   hasActiveSearchFilters,
-  jspSortToApiSort,
+  urlSortToApiSort,
   searchBasePath,
 } from '../exploreSearch';
 import { pageCount, useSearchCarsPage } from '../hooks';
@@ -40,8 +40,8 @@ export default function SearchPage() {
     setSearchParams(params);
   };
 
-  const onSortChange = (jspSort: string) => {
-    const params = filtersToSearchParams({ ...filters, sort: jspSortToApiSort(jspSort) });
+  const onSortChange = (urlSort: string) => {
+    const params = filtersToSearchParams({ ...filters, sort: urlSortToApiSort(urlSort) });
     params.set('page', '0');
     setSearchParams(params);
   };
@@ -73,7 +73,7 @@ export default function SearchPage() {
           {cars.length > 0 ? (
             <SortBar
               baseUrl={baseUrl}
-              currentSort={apiSortToJspSort(filters.sort)}
+              currentSort={apiSortToUrlSort(filters.sort)}
               onSortChange={onSortChange}
             />
           ) : null}
@@ -144,7 +144,7 @@ export default function SearchPage() {
             currentPage={pageIndex}
             totalPages={totalPages}
             baseUrl={baseUrl}
-            sortParam={apiSortToJspSort(filters.sort)}
+            sortParam={apiSortToUrlSort(filters.sort)}
             pageParam="page"
             sortParamName="sort"
           />

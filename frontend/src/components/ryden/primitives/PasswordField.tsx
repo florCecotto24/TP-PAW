@@ -13,7 +13,7 @@ export interface PasswordFieldProps {
 
 /**
  * Input de contraseña con botón de mostrar/ocultar (réplica de
- * `ryden-pw-wrap` + `ryden-password-toggle` de `login.jsp`/`register.jsp`).
+ * `ryden-pw-wrap` + `ryden-password-toggle`, como en login y registro).
  */
 export default function PasswordField({
   id,

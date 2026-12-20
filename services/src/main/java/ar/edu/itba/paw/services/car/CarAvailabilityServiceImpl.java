@@ -124,7 +124,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final List<BigDecimal> periodPrices,
             final int minimumRentalDays) {
         // Defense-in-depth: opening a new availability window makes the car bookable again. The UI hides
-        // the entry point for blocked owners (myCarDetail.jsp), but a direct POST must still be rejected.
+        // the entry point for blocked owners, but a direct POST must still be rejected.
         requireOwnerOfCarNotBlocked(carId);
         if (carService.isModelPendingValidation(carId)) {
             throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);

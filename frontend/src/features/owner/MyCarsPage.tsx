@@ -83,8 +83,8 @@ export default function MyCarsPage() {
     setSearchParams(params);
   };
 
-  const onSortChange = (jspSort: string) => {
-    applyFilters({ ...filters, sort: jspSort });
+  const onSortChange = (urlSort: string) => {
+    applyFilters({ ...filters, sort: urlSort });
   };
 
   if (!ownerId) {

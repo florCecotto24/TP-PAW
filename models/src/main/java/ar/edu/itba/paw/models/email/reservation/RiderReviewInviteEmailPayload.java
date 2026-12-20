@@ -45,7 +45,7 @@ public final class RiderReviewInviteEmailPayload {
 
     /**
      * Path from servlet context root for the mail CTA; must align with {@code GET /my-reservations/{id}} and fragment
-     * {@code rider-review-owner} on {@code myReservationDetail.jsp}.
+     * {@code rider-review-owner} on the reservation detail.
      */
     public String getReviewSectionPath() {
         return reviewSectionPath;

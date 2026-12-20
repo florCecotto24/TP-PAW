@@ -1,5 +1,5 @@
 /**
- * Client-side routes aligned with the legacy JSP URL shape (English paths).
+ * Client-side routes (English paths).
  */
 export const paths = {
   home: '/',

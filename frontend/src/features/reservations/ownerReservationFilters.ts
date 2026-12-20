@@ -22,7 +22,7 @@ const RESERVATION_STATUSES: readonly ReservationStatus[] = [
   'finished',
 ];
 
-const JSP_SORTS = new Set([
+const URL_SORTS = new Set([
   'date,desc',
   'date,asc',
   'price,asc',
@@ -66,7 +66,7 @@ function toNonNegativeNumber(value: string | null): number | undefined {
 export function parseOwnerReservationFilters(params: URLSearchParams): OwnerReservationFilters {
   const ownerQ = params.get('ownerQ')?.trim();
   const sortRaw = params.get('ownerSort')?.trim();
-  const ownerSort = sortRaw && JSP_SORTS.has(sortRaw) ? sortRaw : undefined;
+  const ownerSort = sortRaw && URL_SORTS.has(sortRaw) ? sortRaw : undefined;
 
   const filters: OwnerReservationFilters = {
     ownerQ: ownerQ || undefined,

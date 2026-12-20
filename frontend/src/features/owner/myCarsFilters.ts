@@ -1,12 +1,12 @@
-// Filtros avanzados de "Mis autos" (paridad con myCars.jsp): búsqueda de texto +
+// Filtros avanzados de "Mis autos": búsqueda de texto +
 // dropdowns multi-select (estado/categoría/transmisión/motor/rating) + rango de
 // precio + orden + paginación numerada. Mismo patrón que ownerReservationFilters.ts.
 
 import { paths } from '../../routes/paths';
 import {
-  apiSortToJspSort,
+  apiSortToUrlSort,
   categoryFilterOptions,
-  jspSortToApiSort,
+  urlSortToApiSort,
   powertrainFilterOptions,
   ratingFilterOptions,
   transmissionFilterOptions,
@@ -26,8 +26,8 @@ const CAR_STATUSES: readonly CarStatus[] = [
   'deactivated',
 ];
 
-/** Sort JSP whitelist — valores fuera de lista se descartan (V-10). */
-const MY_CARS_JSP_SORTS = new Set([
+/** Sorts permitidos en la URL — valores fuera de lista se descartan (V-10). */
+const MY_CARS_URL_SORTS = new Set([
   'date,desc',
   'date,asc',
   'price,asc',
@@ -45,7 +45,7 @@ export interface MyCarsFilters {
   priceMin?: number;
   priceMax?: number;
   rating?: string[];
-  sort?: string; // formato JSP: "date,desc" | "price,asc" | "rating,desc" | ...
+  sort?: string; // formato de la URL: "date,desc" | "price,asc" | "rating,desc" | ...
 }
 
 function readAll(params: URLSearchParams, key: string): string[] {
@@ -81,7 +81,7 @@ export function parseMyCarsFilters(params: URLSearchParams): MyCarsFilters {
     priceMin: toNonNegativeNumber(params.get('priceMin')),
     priceMax: toNonNegativeNumber(params.get('priceMax')),
     rating: readAll(params, 'rating').filter((r) => ['3', '4', '5'].includes(r)),
-    sort: sortRaw && MY_CARS_JSP_SORTS.has(sortRaw) ? sortRaw : undefined,
+    sort: sortRaw && MY_CARS_URL_SORTS.has(sortRaw) ? sortRaw : undefined,
   };
 
   if (
@@ -153,4 +153,4 @@ export function showMyCarsFilterClear(params: URLSearchParams): boolean {
   return hasActiveMyCarsFilters(params) || Boolean(sort && sort !== 'date,desc');
 }
 
-export { apiSortToJspSort, jspSortToApiSort };
+export { apiSortToUrlSort, urlSortToApiSort };

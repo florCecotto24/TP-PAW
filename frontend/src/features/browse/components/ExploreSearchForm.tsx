@@ -68,7 +68,7 @@ function fromMulti(
 }
 
 /**
- * Formulario de exploración idéntico al tag {@code searchWithFilters} del JSP.
+ * Formulario de exploración con filtros.
  */
 export default function ExploreSearchForm({
   formId,
@@ -218,7 +218,7 @@ export default function ExploreSearchForm({
     navigate(clearFiltersHref);
   };
 
-  // Misma regla que el JSP: solo filtros con valor real. buildFilters() ya descarta flexMonth/
+  // Solo filtros con valor real. buildFilters() ya descarta flexMonth/
   // flexDays cuando flexible=false (FlexibleDateControls pre-selecciona un mes en state local
   // aunque el toggle esté apagado — no debe contar como filtro activo).
   const showClear = !isEmptyFilters(buildFilters());

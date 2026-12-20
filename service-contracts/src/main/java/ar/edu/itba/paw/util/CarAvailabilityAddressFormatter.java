@@ -6,7 +6,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 /**
  * Builds human-readable pickup and return address lines from a {@link CarAvailability} row.
  * Combines street, optional door number, and neighborhood label resolved from the location service.
- * Intended for JSPs, reservation detail views, and email payloads; does not read or write persistence.
+ * Intended for reservation detail views and email payloads; does not read or write persistence.
  */
 public interface CarAvailabilityAddressFormatter {
 

@@ -11,7 +11,7 @@ import { fetchUser, patchCbu, uploadIdentityDocument } from '../api';
 
 // =============================================================================
 // (1) Prerequisitos: cargar CBU y subir documento de identidad.
-// Replica publishCarPrerequisites.jsp (checklist + acciones inline).
+// Checklist + acciones inline.
 // =============================================================================
 export default function PublishPrerequisites({
   user,

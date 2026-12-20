@@ -15,7 +15,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.ValidCbu;
 /**
  * Bean Validation engine for {@link ValidCbu}: rejects null, blank or malformed CBUs by delegating
  * the digit-length check to {@link CbuRules#isValidFormat(String)}. The accompanying message is resolved
- * against the application {@link MessageSource} using the request locale so JSP error tags render the
+ * against the application {@link MessageSource} using the request locale so validation errors carry the
  * localized text without callers having to plumb {@link MessageSource} manually.
  */
 @Component

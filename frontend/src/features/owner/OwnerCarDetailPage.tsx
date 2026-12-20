@@ -314,7 +314,7 @@ export default function OwnerCarDetailPage() {
   }
 
   const isPaused = car.status === 'paused';
-  // Igual que myCarDetail.jsp: el bloqueo de cuenta (comprobante de devolución
+  // El bloqueo de cuenta (comprobante de devolución
   // vencido) pisa el estado ACTIVE/PAUSED/LACK_DOC en el sidebar, salvo que el
   // auto ya esté desactivado o pausado por un admin (esos estados mandan).
   const ownerBlocked = !!currentUser?.blocked && car.status !== 'deactivated' && car.status !== 'admin_paused';
@@ -322,7 +322,7 @@ export default function OwnerCarDetailPage() {
   const canTogglePause = !ownerBlocked && (car.status === 'active' || car.status === 'paused');
   // admin_paused y deactivated no tienen ninguna acción disponible para el owner
   // (el admin_paused solo se revierte por soporte); antes se mostraba "Desactivar"
-  // también en admin_paused, lo cual no refleja el JSP de referencia.
+  // también en admin_paused, que no corresponde.
   const canDeactivate = car.status !== 'deactivated' && car.status !== 'admin_paused';
   const missingCbu = car.status === 'lack_doc' && !hasCbu(currentUser);
   const missingIdentity = car.status === 'lack_doc' && !currentUser?.identityUploaded;
@@ -554,7 +554,7 @@ export default function OwnerCarDetailPage() {
                   {t('owner.detail.statusLabel')}
                 </span>
                 {/* El bloqueo de cuenta pisa el badge de estado normal, igual que
-                    myCarDetail.jsp (owner.blocked overrides ACTIVE/PAUSED/LACK_DOC). */}
+                    (owner.blocked overrides ACTIVE/PAUSED/LACK_DOC). */}
                 {ownerBlocked ? (
                   <span className="badge text-bg-danger w-100 py-2" style={{ whiteSpace: 'normal' }}>
                     {t('owner.detail.ownerBlockedBadge')}

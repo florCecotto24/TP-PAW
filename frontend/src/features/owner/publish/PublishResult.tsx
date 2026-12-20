@@ -8,7 +8,7 @@ import type { CarDto } from '../types';
 
 // =============================================================================
 // (3) Resultado post-publicación: pending (modelo nuevo no validado) o
-// confirmación. Replica publishCarPending.jsp + publishCarConfirmation.jsp.
+// confirmación.
 // =============================================================================
 export default function PublishResult({
   car,

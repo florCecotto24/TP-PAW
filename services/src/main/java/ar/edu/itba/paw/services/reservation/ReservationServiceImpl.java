@@ -48,7 +48,7 @@ import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
  *
  * <p>New consumers should depend on the focused service that matches their use case. This
  * facade exists so the legacy {@link ReservationService} surface keeps working for existing
- * controllers, schedulers, security adapters, JSP views, and tests without having to migrate
+ * controllers, schedulers, security adapters and tests without having to migrate
  * every call site in the same change.
  */
 @Service

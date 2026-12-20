@@ -100,7 +100,7 @@ export function searchTotal(
 
 const SEARCH_PAGE_SIZE = 12;
 
-/** Búsqueda paginada (una página) — alineada con search.jsp + ryden:pagination. */
+/** Búsqueda paginada (una página). */
 export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize = SEARCH_PAGE_SIZE) {
   return useQuery({
     queryKey: ['browse', 'cars', 'search-page', filtersToApiParams(filters), page, pageSize],

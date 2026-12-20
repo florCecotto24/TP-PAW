@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 
 /**
- * Espejo del indicador deslizante de {@code components.js} (JSP):
+ * Indicador deslizante de la navbar:
  * barra azul bajo el {@code .nav-link.active}, con preview al hover.
  */
 export function useNavActivePill(

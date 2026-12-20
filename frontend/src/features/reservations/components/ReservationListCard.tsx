@@ -4,7 +4,7 @@ import { formatDateTime, formatPrice } from '../format';
 import type { ReservationSummaryDto } from '../types';
 import { myReservationDetailTo } from '../../../routes/navigationState';
 
-/** Tarjeta de reserva — delega en {@link CarReservationCard} (tag JSP) con datos del teaser. */
+/** Tarjeta de reserva — delega en {@link CarReservationCard} con datos del teaser. */
 export default function ReservationListCard({
   reservation,
   role,

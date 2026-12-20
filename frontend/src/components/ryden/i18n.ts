@@ -1,5 +1,5 @@
 /**
- * Claves planas equivalentes a messages.properties del JSP (tags ryden:*).
+ * Claves planas de los componentes compartidos de Ryden.
  * Se mergean en el bundle global vía unflatten en src/i18n/index.ts.
  */
 export const rydenI18n = {

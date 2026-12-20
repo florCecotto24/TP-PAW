@@ -21,7 +21,7 @@ const RESERVATION_STATUSES: readonly ReservationStatus[] = [
   'finished',
 ];
 
-const JSP_SORTS = new Set([
+const URL_SORTS = new Set([
   'date,desc',
   'date,asc',
   'price,asc',
@@ -65,7 +65,7 @@ function toNonNegativeNumber(value: string | null): number | undefined {
 export function parseRiderReservationFilters(params: URLSearchParams): RiderReservationFilters {
   const q = params.get('q')?.trim();
   const sortRaw = params.get('sort')?.trim();
-  const sort = sortRaw && JSP_SORTS.has(sortRaw) ? sortRaw : undefined;
+  const sort = sortRaw && URL_SORTS.has(sortRaw) ? sortRaw : undefined;
 
   const filters: RiderReservationFilters = {
     q: q || undefined,

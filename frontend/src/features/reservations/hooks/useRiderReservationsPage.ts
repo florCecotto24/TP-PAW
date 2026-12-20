@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSessionStore } from '../../../session/sessionStore';
 import { pageCount } from '../../browse/hooks';
 import { listReservations, type ReservationListQuery } from '../api';
-import { jspReservationSortToApi } from '../reservationListSort';
+import { urlReservationSortToApi } from '../reservationListSort';
 import {
   RIDER_RESERVATIONS_PAGE_SIZE,
   type RiderReservationFilters,
@@ -24,7 +24,7 @@ function filtersToApiQuery(
     priceMin: filters.priceMin,
     priceMax: filters.priceMax,
     rating: filters.rating,
-    sort: jspReservationSortToApi(filters.sort),
+    sort: urlReservationSortToApi(filters.sort),
   };
 }
 

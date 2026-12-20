@@ -6,7 +6,7 @@ import type { Options } from 'flatpickr/dist/types/options';
 import { flatpickrLocale } from '../i18n/dateFormat';
 
 // Wrapper React liviano sobre Flatpickr (vanilla) — reemplaza los calendarios
-// inline que el sitio JSP dibujaba con flatpickr + ownerCalendar.js /
+// inline que el sitio dibuja con flatpickr /
 // detailReservationForm.js. Reutiliza los overrides de styles/components/calendars-and-panels.css
 // (.fp-day-price, .has-active-reservation, etc.), por eso usamos flatpickr a pelo
 // y no un input nativo. El idioma sigue al de i18next (es ⇒ d/m/Y).

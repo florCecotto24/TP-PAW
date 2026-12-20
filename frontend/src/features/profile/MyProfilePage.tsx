@@ -27,7 +27,7 @@ import {
 import { formatDate, formatMonthYear, wallTodayYmd } from '../../i18n/dateFormat';
 
 // =============================================================================
-// MyProfilePage — perfil propio editable. Markup espejo del profile.jsp original
+// MyProfilePage — perfil propio editable.
 // (Bootstrap + clases del tema: profile-card, profile-fields-grid, etc.).
 //   GET /users/{myId} → datos. PATCH para editar / cambiar password.
 //   PUT/DELETE profile-picture y documents (el binario directo) vía sub-recursos.
@@ -137,7 +137,7 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
   const [menuOpen, setMenuOpen] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
 
-  // Cierra el menú al clickear fuera (espejo del comportamiento del JSP).
+  // Cierra el menú al clickear fuera.
   useEffect(() => {
     if (!menuOpen) return;
     const close = () => setMenuOpen(false);

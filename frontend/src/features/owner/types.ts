@@ -28,7 +28,7 @@ export type CarStatus =
 
 /**
  * Mapea cada estado del auto a una clase de badge Bootstrap (replica los colores
- * del JSP original: active=success, paused/lack_doc=warning, admin_paused=danger…).
+ * active=success, paused/lack_doc=warning, admin_paused=danger…).
  * Compartido por MyCarsPage y OwnerCarDetailPage para no duplicar (ni desincronizar)
  * las clases. Se usan los `text-dark` en los amarillos para mantener el contraste.
  */

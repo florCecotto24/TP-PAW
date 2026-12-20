@@ -58,7 +58,7 @@ export interface ReceiptUploadPickerProps {
 }
 
 /**
- * Flujo de subida con confirmación (espejo JSP): elegir archivo → preview →
+ * Flujo de subida con confirmación: elegir archivo → preview →
  * confirmar. Sirve para comprobantes de pago/reintegro, seguro, docs KYC, etc.
  */
 export default function ReceiptUploadPicker({

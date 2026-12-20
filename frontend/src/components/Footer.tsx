@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { paths } from '../routes/paths';
 
-/** Espejo de footer.jsp: nav Inicio/Explorar/Publicar + copyright. */
+/** Pie de página: nav Inicio/Explorar/Publicar + copyright. */
 export default function Footer() {
   const { t } = useTranslation();
   const year = new Date().getFullYear();

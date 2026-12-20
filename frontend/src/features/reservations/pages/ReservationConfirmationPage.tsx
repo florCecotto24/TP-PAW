@@ -11,7 +11,7 @@ import { carDetailTo, myReservationDetailTo, type ReservationConfirmationLocatio
 import { resolveResourceUri } from '../../../api/resourceUri';
 import { useSessionStore } from '../../../session/sessionStore';
 
-/** Espejo de reservationConfirmation.jsp: agradecimiento + subida de comprobante de pago. */
+/** Confirmación de reserva: agradecimiento + subida de comprobante de pago. */
 export default function ReservationConfirmationPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();

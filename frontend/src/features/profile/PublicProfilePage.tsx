@@ -17,7 +17,7 @@ import type { UserDto } from './types';
 // PublicProfilePage — perfil público de un usuario (/usuarios/:id).
 //   GET /users/{id} (el server recorta campos sensibles si no sos vos/admin).
 //   Autos activos: navegando user.links.cars (GET /cars?ownerId={id}).
-// Markup espejo del counterpartyProfile.jsp (counterparty-* + Bootstrap cards).
+// Markup counterparty-* + Bootstrap cards.
 // =============================================================================
 
 export default function PublicProfilePage() {

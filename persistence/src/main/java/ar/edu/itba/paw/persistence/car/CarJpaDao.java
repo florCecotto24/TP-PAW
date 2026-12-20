@@ -57,7 +57,7 @@ public class CarJpaDao implements CarDao {
                          final Integer year, final Car.Powertrain powertrain,
                          final Car.Transmission transmission) {
         final User ownerRef = em.getReference(User.class, ownerId);
-        // Load carModel with JOIN FETCH so brand is available outside the transaction (JSP display)
+        // Load carModel with JOIN FETCH so brand is available outside the transaction
         final CarModel carModel = em.createQuery(
                         "FROM CarModel m JOIN FETCH m.brand WHERE m.id = :id", CarModel.class)
                 .setParameter("id", carModelId)

@@ -109,14 +109,14 @@ export function availableActions(
     canUploadPayment: side === 'rider' && isPending && !hasPaymentReceipt,
     // El reintegro solo aplica si: el server marcó la obligación, la reserva
     // fue cancelada (no por falta de pago) y todavía no se subió el comprobante.
-    // Espeja el guard del myReservationDetail.jsp original.
+    // Mismo guard que el detalle de reserva.
     canUploadRefund:
       side === 'owner' &&
       reservation.paymentRefundRequired &&
       REFUNDABLE_CANCELLED.has(status) &&
       !hasRefundReceipt,
     canEditDates: side === 'rider' && isPending,
-    // JSP: owner && periodEnded && !carReturned. Server también exige
+    // owner && periodEnded && !carReturned. Server también exige
     // ACCEPTED|STARTED|FINISHED (incluye finished sin return para destrabar reseña).
     canMarkReturned:
       side === 'owner' &&

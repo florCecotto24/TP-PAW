@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 export interface PaginationProps {
-  /** Página actual (0-based, como el tag JSP). */
+  /** Página actual (0-based). */
   currentPage: number;
   totalPages: number;
   baseUrl: string;
