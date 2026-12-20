@@ -248,7 +248,7 @@ class JwtAuthenticationFilterTest {
         final TokenService.ParsedJwt rotated =
                 tokenService.parseToken(response.getHeader(JwtTokenService.REFRESH_TOKEN_HEADER));
         assertNotNull(rotated);
-        assertEquals(2, rotated.principal().getPasswordVersion());
+        assertEquals(2, rotated.passwordVersion());
     }
 
     @Test

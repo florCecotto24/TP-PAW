@@ -191,10 +191,9 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /** The principal a well-signed token stands for today, or empty when the token no longer holds. */
     private Optional<RydenUserDetails> currentPrincipal(final TokenService.ParsedJwt parsed) {
-        final RydenUserDetails claims = parsed.principal();
         // Refresh and access both reload roles from the DB, so demotions apply without waiting for the TTL.
         // A password-reset code never gets a token, so the roles a token names are never needed here.
-        return reloadPrincipalFromDatabase(claims.getUserId(), claims.getPasswordVersion());
+        return reloadPrincipalFromDatabase(parsed.userId(), parsed.passwordVersion());
     }
 
     private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {

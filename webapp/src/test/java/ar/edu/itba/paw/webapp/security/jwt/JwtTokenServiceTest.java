@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.Set;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -75,10 +76,8 @@ class JwtTokenServiceTest {
     private static String tokenWithType(final Object tokenType) {
         final JwtBuilder builder = Jwts.builder()
                 .issuer("ryden")
-                .subject("ana@example.com")
-                .expiration(Date.from(Instant.now().plusSeconds(600)))
-                .claim("userId", 42L)
-                .claim("authorities", "ROLE_USER");
+                .subject("42")
+                .expiration(Date.from(Instant.now().plusSeconds(600)));
         if (tokenType != null) {
             builder.claim("tokenType", tokenType);
         }
@@ -115,29 +114,34 @@ class JwtTokenServiceTest {
         // 3.Assert
         assertNotNull(parsed);
         assertEquals(JwtTokenType.ACCESS, parsed.type());
-        assertEquals(42L, parsed.principal().getUserId());
-        assertEquals("ana@example.com", parsed.principal().getUsername());
-        assertEquals(3, parsed.principal().getPasswordVersion());
-        assertNull(parsed.principal().getForename());
-        assertNull(parsed.principal().getSurname());
-        assertTrue(parsed.principal().getRoleAssignedBy().isEmpty());
-        assertTrue(parsed.principal().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
+        assertEquals(42L, parsed.userId());
+        assertEquals(3, parsed.passwordVersion());
     }
 
     @Test
-    void testNormalLoginRefreshDoesNotCarryPasswordResetOtp() {
-        // 1.Arrange / 2.Act
-        final JwtTokenService jwt = service(SECRET, 15, 30);
-        final MockHttpServletResponse response = issue(jwt, principal(false));
-        final TokenService.ParsedJwt access = jwt.parseToken(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
-        final TokenService.ParsedJwt refresh = jwt.parseToken(response.getHeader(JwtTokenService.REFRESH_TOKEN_HEADER));
+    void testTheTokenNamesTheUserByIdOnly() {
+        // 1.Arrange
+        final MockHttpServletResponse response = issue(service(SECRET, 15, 30), principal());
 
-        // 3.Assert
-        assertNotNull(access);
-        assertNotNull(refresh);
-        assertFalse(hasPasswordResetOtp(access.principal()));
-        assertFalse(hasPasswordResetOtp(refresh.principal()));
+        // 2.Act
+        final Claims claims = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(sha256(SECRET))).build()
+                .parseSignedClaims(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER)).getPayload();
+
+        // 3.Assert — no email (personal data) and no roles (read from the database on every request).
+        assertEquals("42", claims.getSubject());
+        assertEquals(Set.of("iss", "sub", "iat", "exp", "tokenType", "passwordVersion"), claims.keySet());
+    }
+
+    @Test
+    void testATokenWhoseSubjectIsNotAnIdIsRejected() {
+        // 1.Arrange — the shape tokens had before: the email as subject
+        final String token = Jwts.builder().issuer("ryden").subject("ana@example.com")
+                .expiration(Date.from(Instant.now().plusSeconds(600))).claim("tokenType", "access")
+                .signWith(Keys.hmacShaKeyFor(sha256(SECRET)), Jwts.SIG.HS256).compact();
+        final JwtTokenService jwt = service(SECRET, 15, 30);
+
+        // 2.Act / 3.Assert
+        assertThrows(BadCredentialsException.class, () -> jwt.parseToken(token));
     }
 
     @Test
@@ -210,11 +214,6 @@ class JwtTokenServiceTest {
         assertTrue(link.contains("rel=\"authenticated-user\""));
         assertFalse(link.contains("http://"));
         assertFalse(link.contains("https://"));
-    }
-
-    private static boolean hasPasswordResetOtp(final RydenUserDetails principal) {
-        return principal.getAuthorities().stream()
-                .anyMatch(a -> RydenAuthorities.PASSWORD_RESET_OTP.equals(a.getAuthority()));
     }
 
     @Test
