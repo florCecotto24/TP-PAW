@@ -224,7 +224,7 @@ public class UserServiceImpl implements UserService {
     public void updateBirthDate(final long userId, final LocalDate birthDate) {
         userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (birthDate != null) {
-            final LocalDate today = LocalDate.now(AppTimezone.WALL_ZONE);
+            final LocalDate today = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE));
             if (birthDate.isAfter(today)) {
                 throw new InvalidProfileBirthDateException(MessageKeys.USER_PROFILE_BIRTH_DATE_FUTURE);
             }
