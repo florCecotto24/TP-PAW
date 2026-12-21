@@ -566,7 +566,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final int updated = dao.updateParticipantCancellationWithRefundMeta(
-                reservationId, "cancelled_by_rider", OffsetDateTime.parse("2026-06-15T10:00:00Z"));
+                reservationId, Reservation.Status.CANCELLED_BY_RIDER, OffsetDateTime.parse("2026-06-15T10:00:00Z"));
         em.flush();
 
         // 3. Assert
@@ -1222,7 +1222,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act — the locked method refreshes the row, so its write carries the current version
         dao.updateParticipantCancellationWithRefundMeta(
-                reservationId, "cancelled_by_owner", OffsetDateTime.now(ZoneOffset.UTC).plusHours(24));
+                reservationId, Reservation.Status.CANCELLED_BY_OWNER, OffsetDateTime.now(ZoneOffset.UTC).plusHours(24));
         em.flush();
 
         // 3. Assert
@@ -1243,7 +1243,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
 
         // 2. Act
-        dao.updateParticipantCancellationWithRefundMeta(reservationId, "cancelled_by_owner", deadline);
+        dao.updateParticipantCancellationWithRefundMeta(reservationId, Reservation.Status.CANCELLED_BY_OWNER, deadline);
         em.flush();
 
         // 3. Assert — the rider paid, so the owner owes a refund
@@ -1262,7 +1262,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
 
         // 2. Act
-        dao.updateParticipantCancellationWithRefundMeta(reservationId, "cancelled_by_owner", deadline);
+        dao.updateParticipantCancellationWithRefundMeta(reservationId, Reservation.Status.CANCELLED_BY_OWNER, deadline);
         em.flush();
 
         // 3. Assert — without a deadline the overdue-refund sweep would never pick it up
@@ -1277,7 +1277,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
 
         // 2. Act
-        dao.updateParticipantCancellationWithRefundMeta(reservationId, "cancelled_by_rider", deadline);
+        dao.updateParticipantCancellationWithRefundMeta(reservationId, Reservation.Status.CANCELLED_BY_RIDER, deadline);
         em.flush();
 
         // 3. Assert — nothing was paid: no refund and no deadline

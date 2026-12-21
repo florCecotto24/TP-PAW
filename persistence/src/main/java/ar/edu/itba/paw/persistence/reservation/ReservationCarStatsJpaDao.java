@@ -2,7 +2,6 @@ package ar.edu.itba.paw.persistence.reservation;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -47,32 +46,20 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
 
     @Override
     public BigDecimal sumCarRevenueByStatuses(
-            final long ownerId, final long carId, final Collection<String> statuses) {
+            final long ownerId, final long carId, final Collection<Reservation.Status> statuses) {
         if (statuses == null || statuses.isEmpty()) {
             return BigDecimal.ZERO;
         }
-        final List<Reservation.Status> statusEnums = new ArrayList<>(statuses.size());
-        for (final String s : statuses) {
-            statusEnums.add(Reservation.Status.valueOf(s.toUpperCase(Locale.ROOT)));
-        }
-        final Object result = em.createQuery(
-                        "SELECT COALESCE(SUM(r.totalPrice), 0) FROM Reservation r "
+        final BigDecimal sum = em.createQuery(
+                        "SELECT SUM(r.totalPrice) FROM Reservation r "
                                 + "WHERE r.car.id = :carId AND r.car.owner.id = :ownerId "
-                                + "AND r.status IN :statuses")
+                                + "AND r.status IN :statuses",
+                        BigDecimal.class)
                 .setParameter("ownerId", ownerId)
                 .setParameter("carId", carId)
-                .setParameter("statuses", statusEnums)
+                .setParameter("statuses", statuses)
                 .getSingleResult();
-        if (result == null) {
-            return BigDecimal.ZERO;
-        }
-        if (result instanceof BigDecimal) {
-            return (BigDecimal) result;
-        }
-        if (result instanceof Number) {
-            return BigDecimal.valueOf(((Number) result).doubleValue());
-        }
-        return new BigDecimal(result.toString());
+        return sum == null ? BigDecimal.ZERO : sum;
     }
 
     @Override
@@ -113,8 +100,8 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
                 .setParameter("ownerId", ownerId)
                 .setParameter("carId", carId)
                 .setParameter("statuses", Arrays.asList(
-                        Reservation.Status.ACCEPTED.name().toLowerCase(Locale.ROOT),
-                        Reservation.Status.STARTED.name().toLowerCase(Locale.ROOT)))
+                        Reservation.Status.ACCEPTED.dbValue(),
+                        Reservation.Status.STARTED.dbValue()))
                 .setParameter("after", after)
                 .getResultList();
         if (ids.isEmpty()) {

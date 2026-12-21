@@ -10,7 +10,6 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -449,12 +448,12 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     @Transactional
-    public int updateReservationStatus(final long reservationId, final String status) {
+    public int updateReservationStatus(final long reservationId, final Reservation.Status status) {
         final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
-        r.setStatus(Reservation.Status.valueOf(status.toUpperCase(Locale.ROOT)));
+        r.setStatus(status);
         r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
@@ -638,14 +637,14 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int updateParticipantCancellationWithRefundMeta(
             final long reservationId,
-            final String statusLower,
+            final Reservation.Status cancelledStatus,
             final OffsetDateTime refundProofDeadlineIfPaid) {
         final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
-        final Reservation.Status target = Reservation.Status.valueOf(statusLower.toUpperCase(Locale.ROOT));
-        if (target != Reservation.Status.CANCELLED_BY_RIDER && target != Reservation.Status.CANCELLED_BY_OWNER) {
+        if (cancelledStatus != Reservation.Status.CANCELLED_BY_RIDER
+                && cancelledStatus != Reservation.Status.CANCELLED_BY_OWNER) {
             return 0;
         }
         final Reservation.Status current = r.getStatus();
@@ -665,7 +664,7 @@ public class ReservationJpaDao implements ReservationDao {
         // Decided on the locked, re-read row: the rider paid iff a receipt is attached. The caller's copy may
         // predate a payment that was accepted in the meantime.
         final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        r.setStatus(target);
+        r.setStatus(cancelledStatus);
         r.setPaymentRefundRequired(refundRequired);
         r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
         r.setPaymentRefundReceiptFile(null);

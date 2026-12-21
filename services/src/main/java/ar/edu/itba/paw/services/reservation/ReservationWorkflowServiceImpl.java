@@ -10,7 +10,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -379,7 +378,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             return Optional.empty();
         }
         final int updated = reservationService.updateParticipantCancellationWithRefundMeta(
-                reservationId, cancelledStatus.name().toLowerCase(Locale.ROOT), refundDeadlineIfPaid(nowUtc));
+                reservationId, cancelledStatus, refundDeadlineIfPaid(nowUtc));
         if (updated == 0) {
             return Optional.empty();
         }
@@ -485,11 +484,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 .log("Owner ownerUserId={} marked car returned for reservation id={}");
     }
 
-    /**
-     * Sets {@link Reservation.Status#FINISHED} when the car is marked returned; if status was
-     * {@code finished} and the car is no longer returned, reverts to
-     * {@link Reservation.Status#STARTED}.
-     */
+    /** Sets {@link Reservation.Status#FINISHED} once the car is marked returned; a return is never unmarked. */
     private void syncFinishedStatusWithCarReturned(final long ownerUserId, final long reservationId) {
         final Optional<Reservation> freshOpt = queryService.getOwnerReservationById(ownerUserId, reservationId);
         if (freshOpt.isEmpty()) {
@@ -500,11 +495,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (carReturned
                 && (fresh.getStatus() == Reservation.Status.ACCEPTED
                         || fresh.getStatus() == Reservation.Status.STARTED)) {
-            reservationService.updateReservationStatus(
-                    reservationId, Reservation.Status.FINISHED.name().toLowerCase(Locale.ROOT));
-        } else if (!carReturned && fresh.getStatus() == Reservation.Status.FINISHED) {
-            reservationService.updateReservationStatus(
-                    reservationId, Reservation.Status.STARTED.name().toLowerCase(Locale.ROOT));
+            reservationService.updateReservationStatus(reservationId, Reservation.Status.FINISHED);
         }
     }
 }

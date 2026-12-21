@@ -548,7 +548,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    public int updateReservationStatus(final long reservationId, final String status) {
+    public int updateReservationStatus(final long reservationId, final Reservation.Status status) {
         return reservationDao.updateReservationStatus(reservationId, status);
     }
 
@@ -565,9 +565,11 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional
     public int updateParticipantCancellationWithRefundMeta(
-            final long reservationId, final String statusLower, final OffsetDateTime refundProofDeadlineIfPaid) {
+            final long reservationId,
+            final Reservation.Status cancelledStatus,
+            final OffsetDateTime refundProofDeadlineIfPaid) {
         return reservationDao.updateParticipantCancellationWithRefundMeta(
-                reservationId, statusLower, refundProofDeadlineIfPaid);
+                reservationId, cancelledStatus, refundProofDeadlineIfPaid);
     }
 
     @Override
@@ -779,7 +781,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public BigDecimal sumCarRevenueByStatuses(
-            final long ownerId, final long carId, final Collection<String> statuses) {
+            final long ownerId, final long carId, final Collection<Reservation.Status> statuses) {
         return reservationCarStatsDao.sumCarRevenueByStatuses(ownerId, carId, statuses);
     }
 

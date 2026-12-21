@@ -357,18 +357,14 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     public BigDecimal getCarTotalEarnings(final long ownerId, final long carId) {
         return reservationService.sumCarRevenueByStatuses(
                 ownerId, carId, List.of(
-                        Reservation.Status.ACCEPTED.dbValue(),
-                        Reservation.Status.STARTED.dbValue(),
-                        Reservation.Status.FINISHED.dbValue()));
+                        Reservation.Status.ACCEPTED, Reservation.Status.STARTED, Reservation.Status.FINISHED));
     }
 
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getCarPendingEarnings(final long ownerId, final long carId) {
         return reservationService.sumCarRevenueByStatuses(
-                ownerId, carId, List.of(
-                        Reservation.Status.ACCEPTED.dbValue(),
-                        Reservation.Status.STARTED.dbValue()));
+                ownerId, carId, List.of(Reservation.Status.ACCEPTED, Reservation.Status.STARTED));
     }
 
     @Override

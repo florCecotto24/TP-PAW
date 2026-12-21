@@ -380,8 +380,8 @@ public interface ReservationService {
             BigDecimal totalPrice,
             OffsetDateTime paymentProofDeadlineAt);
 
-    /** Updates {@code status} for the reservation row (lower-case string token). Returns rows affected. */
-    int updateReservationStatus(long reservationId, String status);
+    /** Sets the status of the reservation row. Returns rows affected. */
+    int updateReservationStatus(long reservationId, Reservation.Status status);
 
     /**
      * Rider-driven edit of a pending unpaid reservation row: replaces the rental period and total price; the
@@ -403,7 +403,7 @@ public interface ReservationService {
      */
     int updateParticipantCancellationWithRefundMeta(
             long reservationId,
-            String statusLower,
+            Reservation.Status cancelledStatus,
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
@@ -537,7 +537,7 @@ public interface ReservationService {
     List<Reservation> findReservationsRequiringRefundProofForOwner(long ownerUserId);
 
     /** Sum of {@code total_price} for reservations in the given statuses, scoped to a car. */
-    BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<String> statuses);
+    BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<Reservation.Status> statuses);
 
     /** Count of reservations for a car created within {@code [from, until)}. */
     long countCarReservationsCreatedBetween(long ownerId, long carId, OffsetDateTime from, OffsetDateTime until);

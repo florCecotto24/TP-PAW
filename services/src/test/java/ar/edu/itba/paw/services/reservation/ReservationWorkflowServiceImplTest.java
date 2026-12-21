@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -405,9 +404,9 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(cancelledByRider));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                Mockito.eq(reservationId),
-                Mockito.eq("cancelled_by_rider"),
-                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
+                reservationId,
+                Reservation.Status.CANCELLED_BY_RIDER,
+                OffsetDateTime.now(CLOCK).plusHours(24))).thenReturn(1);
 
         // 2. Act
         final Optional<Reservation> result = workflowService.cancelReservationAsParticipant(riderId, reservationId);
@@ -457,9 +456,9 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(cancelledByOwner));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                Mockito.eq(reservationId),
-                Mockito.eq("cancelled_by_owner"),
-                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
+                reservationId,
+                Reservation.Status.CANCELLED_BY_OWNER,
+                OffsetDateTime.now(CLOCK).plusHours(24))).thenReturn(1);
 
         // 2. Act
         final Optional<Reservation> result = workflowService.cancelReservationAsParticipant(ownerId, reservationId);
@@ -509,7 +508,7 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(afterReturn));
         Mockito.when(reservationService.markCarReturned(reservationId, ownerId)).thenReturn(1);
         Mockito.when(reservationService.updateReservationStatus(
-                reservationId, "finished")).thenReturn(1);
+                reservationId, Reservation.Status.FINISHED)).thenReturn(1);
 
         // 2. Act and 3. Assert — orchestration completes without surfacing an exception.
         Assertions.assertDoesNotThrow(() -> workflowService.markCarReturnedByOwner(ownerId, reservationId));
@@ -637,9 +636,9 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(pending));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                Mockito.eq(reservationId),
-                Mockito.eq("cancelled_by_rider"),
-                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
+                reservationId,
+                Reservation.Status.CANCELLED_BY_RIDER,
+                OffsetDateTime.now(CLOCK).plusHours(24))).thenReturn(1);
         Mockito.when(reservationService.getReservationById(reservationId))
                 .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(pending))
