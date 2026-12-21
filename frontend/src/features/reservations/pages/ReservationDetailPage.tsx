@@ -355,7 +355,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {side === 'rider' && reservation.hasPaymentReceipt ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div>
                   <h2 className="h6 fw-semibold mb-1">{t('res.detail.payment.viewReceipt')}</h2>
@@ -376,7 +376,7 @@ export default function ReservationDetailPage() {
           {side === 'owner'
           && reservation.hasPaymentReceipt
           && ['accepted', 'started', 'finished'].includes(reservation.status) ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <h2 className="h6 fw-semibold mb-0">{t('res.detail.payment.ownerTitle')}</h2>
                 {paymentReceiptDownloadLink ? (
@@ -393,7 +393,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {actions?.canUploadRefund ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 border-warning bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-3">{t('res.detail.refund.ownerTitle')}</h2>
                 <p className="text-secondary mb-3">{t('res.detail.refund.ownerIntro')}</p>
@@ -419,7 +419,7 @@ export default function ReservationDetailPage() {
           && reservation.paymentRefundRequired
           && !reservation.hasRefundReceipt
           && (reservation.status === 'cancelled_by_owner' || reservation.status === 'cancelled_by_rider') ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-2">{t('res.detail.refund.riderWaitingTitle')}</h2>
                 <p className="text-secondary small mb-0">{t('res.detail.refund.riderWaitingIntro')}</p>
@@ -428,7 +428,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {reservation.hasRefundReceipt ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <h2 className="h6 fw-semibold mb-0">
                   {side === 'owner' ? t('res.detail.refund.ownerUploadedTitle') : t('res.detail.refund.riderTitle')}
@@ -446,7 +446,7 @@ export default function ReservationDetailPage() {
             </section>
           ) : null}
 
-          <section className="bg-white rounded-4 shadow-sm p-4 mb-4">
+          <section className="ry-glass-flat rounded-4 p-4 mb-4">
             <h2 className="h5 fw-semibold mb-3">{t('res.detail.carSummaryTitle')}</h2>
             <div className="d-flex flex-column flex-md-row gap-3 align-items-start">
               <div className="reservation-detail-car-media rounded-3 overflow-hidden border">
@@ -500,7 +500,7 @@ export default function ReservationDetailPage() {
             </div>
           </section>
 
-          <section className="bg-white rounded-4 shadow-sm p-4 mb-4">
+          <section className="ry-glass-flat rounded-4 p-4 mb-4">
             <h2 className="h5 fw-semibold mb-3">{t('res.detail.detailsTitle')}</h2>
             <dl className="row small mb-0">
               <dt className="col-sm-4 text-secondary">{t('res.detail.status')}</dt>
@@ -553,7 +553,7 @@ export default function ReservationDetailPage() {
           </section>
 
           {reviews.length > 0 ? (
-            <section className="bg-white rounded-4 shadow-sm p-4 mt-4">
+            <section className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-3">{t('res.review.existing')}</h2>
               <div className="d-flex flex-column gap-3">
                 {reviews.map((review) => (
@@ -564,7 +564,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {showReviewForm ? (
-            <section className="bg-white rounded-4 shadow-sm p-4 mt-4">
+            <section className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-2">
                 {t(side === 'owner' ? 'res.review.titleOwner' : 'res.review.titleRider')}
               </h2>
@@ -609,7 +609,7 @@ export default function ReservationDetailPage() {
         </div>
 
         <div className="col-lg-4">
-          <aside className="card border-0 shadow-sm rounded-4 reservation-detail-sticky bg-white">
+          <aside className="card ry-glass-flat rounded-4 reservation-detail-sticky">
             <div className="card-body p-4">
               <div className="reservation-price-compact mb-3">
                 <span className="reservation-card__meta-label mb-0">{t('res.detail.total')}</span>

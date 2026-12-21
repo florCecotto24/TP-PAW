@@ -8,6 +8,7 @@ import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
 import { myCarsPageCount, useApiErrorMessage, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
+  MY_CARS_SORT_OPTIONS,
   hasActiveMyCarsFilters,
   myCarsBasePath,
   myCarsPageIndex,
@@ -130,6 +131,7 @@ export default function MyCarsPage() {
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
+                options={MY_CARS_SORT_OPTIONS}
                 currentSort={currentSort}
                 wrapperClass="d-flex align-items-center gap-2 flex-wrap"
                 onSortChange={onSortChange}
@@ -177,7 +179,7 @@ export default function MyCarsPage() {
                   state={detailLink.state}
                   className="reservation-card text-decoration-none text-reset"
                 >
-                  <article className="card border-0 shadow-sm rounded-4 overflow-hidden reservation-card__surface position-relative">
+                  <article className="card ry-glass-flat rounded-4 overflow-hidden position-relative">
                     <span className={`position-absolute top-0 end-0 m-3 badge ${STATUS_BADGE[car.status]}`}>
                       {t(`owner.enums.status.${car.status}`)}
                     </span>

@@ -256,15 +256,6 @@
     gap: 10px;
 }
 
-#picturesChooseLabel.is-invalid {
-    border-color: var(--bs-danger, #dc3545);
-    color: var(--bs-danger, #dc3545);
-}
-
-.input-group .ryden-password-toggle {
-    flex-shrink: 0;
-}
-
 .reservation-management-header {
     max-width: 70ch;
 }
@@ -280,15 +271,6 @@
     transform: translateY(-1px);
 }
 
-.reservation-card:focus-visible {
-    outline: 2px solid var(--color-primary, #6E8DB8);
-    outline-offset: 3px;
-}
-
-.reservation-card__surface {
-    border: 1px solid var(--color-border, rgba(0, 0, 0, 0.07));
-}
-
 .reservation-card__media-wrap {
     max-height: 190px;
 }
@@ -300,12 +282,7 @@
     display: block;
 }
 
-.reservation-card__media--placeholder {
-    background: #f3f4f6;
-}
-
 .reservation-card__meta-label {
-    color: #6b7280;
     font-size: 0.78rem;
     font-weight: 600;
     letter-spacing: 0.05em;
@@ -323,7 +300,7 @@
     width: min(100%, 220px);
     aspect-ratio: 4 / 3;
     flex-shrink: 0;
-    background: #f3f4f6;
+    background: var(--color-tint);
 }
 
 .reservation-detail-sticky {
@@ -345,7 +322,7 @@
     overflow: hidden;
     background-color: var(--color-bg);
     border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-card, 0 2px 12px rgba(0, 0, 0, 0.055));
+    box-shadow: var(--shadow-card);
 }
 
 .reservation-chat-card__body {

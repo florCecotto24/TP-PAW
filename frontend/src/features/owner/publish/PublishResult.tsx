@@ -29,7 +29,7 @@ export default function PublishResult({
         <BreadcrumbTrail currentLabel={t('owner.pending.title')} />
         <div className="row justify-content-center">
           <div className="col-md-9 col-lg-7">
-            <div className="card border-0 shadow-sm rounded-4 bg-white">
+            <div className="card ry-glass-flat rounded-4">
               <div className="card-body p-4 p-md-5 text-center">
                 <div className="mb-3">
                   <i className="bi bi-hourglass-split text-warning" style={{ fontSize: '2.5rem' }} aria-hidden="true" />
@@ -76,7 +76,7 @@ export default function PublishResult({
       <BreadcrumbTrail currentLabel={t('owner.confirmation.title')} />
       <div className="row justify-content-center">
         <div className="col-md-9 col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 bg-white">
+          <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5 text-center">
               <div className="mb-3">
                 <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '2.5rem' }} aria-hidden="true" />

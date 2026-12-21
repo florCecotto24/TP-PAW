@@ -3,7 +3,6 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next';
 import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination, SortBar } from '../../../components/ryden';
 import { useCar } from '../../browse/hooks';
-import carEmptyIllustrationUrl from '../../../assets/images/filmore-cars.png';
 import MyReservationsOwnerFilterForm from '../components/MyReservationsOwnerFilterForm';
 import MyReservationsRiderFilterForm from '../components/MyReservationsRiderFilterForm';
 import ReservationListCard from '../components/ReservationListCard';
@@ -15,7 +14,7 @@ import {
   riderReservationsPageCount,
   useRiderReservationsPage,
 } from '../hooks/useRiderReservationsPage';
-import { currentUrlReservationSort } from '../reservationListSort';
+import { RESERVATION_SORT_OPTIONS, currentUrlReservationSort } from '../reservationListSort';
 import {
   OWNER_RESERVATIONS_PAGE_SIZE,
   filtersToOwnerSearchParams,
@@ -144,6 +143,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
+                options={RESERVATION_SORT_OPTIONS}
                 currentSort={currentSort}
                 wrapperClass="d-flex align-items-center gap-2 flex-wrap"
                 onSortChange={onSortChange}
@@ -302,6 +302,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
+                options={RESERVATION_SORT_OPTIONS}
                 currentSort={currentSort}
                 sortParamName="ownerSort"
                 pageParamName="page"
@@ -325,18 +326,11 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
             )}
           />
         ) : scopedToCar ? (
-          <div className="search-empty-state text-center">
-            <img
-              src={carEmptyIllustrationUrl}
-              alt=""
-              className="mb-4 img-fluid"
-              style={{ maxWidth: 260 }}
-            />
-            <h2 className="h5 fw-semibold mb-2">{t('res.list.ownerCarEmpty.title')}</h2>
-            <p className="text-secondary mb-0 search-empty-state__text">
-              {t('res.list.ownerCarEmpty.description')}
-            </p>
-          </div>
+          <EmptyState
+            icon="car-front"
+            title={t('res.list.ownerCarEmpty.title')}
+            description={t('res.list.ownerCarEmpty.description')}
+          />
         ) : (
           <EmptyState
             icon="calendar-event"

@@ -1,25 +1,25 @@
-/* Price market insight, Flatpickr calendars, manage-periods marks, admin panel and the publish catalog picker. Imported in order from main.tsx: the cascade depends on it. */
+/* Price market insight, Flatpickr calendars, the manage-periods highlight and the admin panel. Imported in order from main.tsx: the cascade depends on it. */
 
 /* Price market insight card (owner publish / edit listing) */
 .ryden-price-insight {
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     border: 2px solid transparent !important;
-    background: linear-gradient(135deg, rgba(255, 193, 7, 0.08) 0%, rgba(255, 255, 255, 1) 55%);
+    background: linear-gradient(135deg, rgba(255, 193, 7, 0.08) 0%, var(--color-surface) 55%);
 }
 
 .ryden-price-insight--zone-red {
-    border-color: rgba(220, 53, 69, 0.5) !important;
-    background: linear-gradient(135deg, rgba(220, 53, 69, 0.12) 0%, rgba(255, 255, 255, 1) 60%);
+    border-color: rgba(var(--bs-danger-rgb), 0.5) !important;
+    background: linear-gradient(135deg, rgba(var(--bs-danger-rgb), 0.12) 0%, var(--color-surface) 60%);
 }
 
 .ryden-price-insight--zone-yellow {
     border-color: rgba(255, 193, 7, 0.55) !important;
-    background: linear-gradient(135deg, rgba(255, 193, 7, 0.16) 0%, rgba(255, 255, 255, 1) 60%);
+    background: linear-gradient(135deg, rgba(255, 193, 7, 0.16) 0%, var(--color-surface) 60%);
 }
 
 .ryden-price-insight--zone-green {
-    border-color: rgba(25, 135, 84, 0.5) !important;
-    background: linear-gradient(135deg, rgba(25, 135, 84, 0.12) 0%, rgba(255, 255, 255, 1) 60%);
+    border-color: rgba(var(--bs-success-rgb), 0.5) !important;
+    background: linear-gradient(135deg, rgba(var(--bs-success-rgb), 0.12) 0%, var(--color-surface) 60%);
 }
 
 .ryden-price-insight__bar-wrap {
@@ -54,11 +54,11 @@
     /* Red extremes, green at average, yellow fade between */
     background: linear-gradient(
         90deg,
-        #dc3545 0%,
+        var(--color-danger) 0%,
         #ffc107 calc(var(--avg-pct) - var(--fade-width)),
-        #198754 var(--avg-pct),
+        var(--color-good) var(--avg-pct),
         #ffc107 calc(var(--avg-pct) + var(--fade-width)),
-        #dc3545 100%
+        var(--color-danger) 100%
     );
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -79,7 +79,7 @@
     width: 0.85rem;
     height: 0.85rem;
     border-radius: 50%;
-    border: 2px solid #fff;
+    border: 2px solid var(--color-surface);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     flex-shrink: 0;
 }
@@ -110,11 +110,11 @@
 
 .ryden-price-insight__marker--min .ryden-price-insight__marker-dot,
 .ryden-price-insight__marker--max .ryden-price-insight__marker-dot {
-    background-color: #dc3545;
+    background-color: var(--color-danger);
 }
 
 .ryden-price-insight__marker--avg .ryden-price-insight__marker-dot {
-    background-color: #198754;
+    background-color: var(--color-good);
     width: 1rem;
     height: 1rem;
 }
@@ -164,21 +164,10 @@
     font-weight: 700;
     line-height: 1.1;
     white-space: nowrap;
-    color: #0d6efd;
+    color: var(--color-primary);
 }
 
 /* ─── Owner availability calendar (read-only, myCarDetail & manageCarPeriods) ─── */
-
-/* Hidden anchor that Flatpickr binds to */
-.owner-cal-anchor {
-    display: block;
-    width: 0;
-    height: 0;
-    overflow: hidden;
-    border: 0;
-    padding: 0;
-    margin: 0;
-}
 
 /* Inline calendar: remove popup shadow/border, fill container width */
 .owner-cal-container .flatpickr-calendar.inline {
@@ -241,45 +230,9 @@
 
 .manage-period-card.period-highlighted {
     border-color: var(--bs-primary) !important;
-    background-color: rgba(13, 110, 253, 0.05) !important;
-    box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.2);
+    background-color: var(--color-primary-soft) !important;
+    box-shadow: 0 0 0 2px var(--color-primary-glow);
     transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-/* ─── Manage periods: mark days with an active reservation inside the edited
-       period. Used by managePeriods.js#applyReservedDayMarkers via onDayCreate.
-       Visible cue: small red dot in the bottom-right of the day cell + subtle
-       background. Works on both selected and unselected states. ─────────── */
-
-.flatpickr-day.has-active-reservation {
-    position: relative;
-    background-color: rgba(220, 53, 69, 0.08);
-}
-
-.flatpickr-day.has-active-reservation::after {
-    content: "";
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--bs-danger, #dc3545);
-    pointer-events: none;
-}
-
-.flatpickr-day.has-active-reservation.selected,
-.flatpickr-day.has-active-reservation.startRange,
-.flatpickr-day.has-active-reservation.endRange,
-.flatpickr-day.has-active-reservation.inRange {
-    background-color: rgba(13, 110, 253, 0.85);
-}
-
-.flatpickr-day.has-active-reservation.selected::after,
-.flatpickr-day.has-active-reservation.startRange::after,
-.flatpickr-day.has-active-reservation.endRange::after,
-.flatpickr-day.has-active-reservation.inRange::after {
-    background-color: #fff;
 }
 
 /* ─── Admin panel: nav cards + quick-action pill. ─── */
@@ -335,7 +288,7 @@
 
 .admin-action-btn:hover {
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
     box-shadow: var(--shadow-soft);
 }
 
@@ -350,11 +303,4 @@
     text-transform: uppercase;
     color: var(--color-text-muted);
     margin-bottom: 1rem;
-}
-
-/* ─── Publish form catalog picker:
-       searchable brand/model dropdown button. `form-select` already paints the
-       caret background-image, so the Bootstrap-generated one is hidden. ─── */
-.ryden-select-btn.dropdown-toggle::after {
-    display: none;
 }

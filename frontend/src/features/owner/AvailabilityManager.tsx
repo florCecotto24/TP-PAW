@@ -452,7 +452,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   }
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white" id="availabilityDisplaySection">
+    <article className="card ry-glass-flat rounded-4 mb-4" id="availabilityDisplaySection">
       <div className="card-body p-4">
         <div className="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
           <h2 className="h5 fw-semibold mb-0">{t('owner.availability.title')}</h2>

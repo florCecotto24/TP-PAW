@@ -232,12 +232,6 @@ input.form-control:not([type='file']),
     border-color: var(--color-primary);
 }
 
-.input-group-text {
-    background-color: var(--color-surface-elevated) !important;
-    border-color: var(--color-line) !important;
-    color: var(--color-text-muted) !important;
-}
-
 .form-label {
     color: var(--color-heading) !important;
     font-weight: 600 !important;

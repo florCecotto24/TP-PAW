@@ -387,7 +387,7 @@ export default function PublishCarForm({
       <BreadcrumbTrail currentLabel={t('owner.publish.title')} />
       <div className="row justify-content-center">
         <div className="col-md-8 col-lg-6">
-          <div className="card border-0 shadow-sm rounded-4 bg-white">
+          <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
               <h4 className="fw-semibold mb-2">{t('owner.publish.title')}</h4>
               <p className="text-secondary small mb-4">{t('owner.publish.prerequisitesNote')}</p>

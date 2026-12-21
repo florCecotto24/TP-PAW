@@ -347,7 +347,7 @@ export default function OwnerCarDetailPage() {
         {/* Columna principal */}
         <div className="col-lg-8">
           {/* Cabecera del auto */}
-          <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+          <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
               <div className="d-flex flex-column flex-md-row gap-3 align-items-start">
                 <div className="reservation-detail-car-media rounded-3 overflow-hidden border flex-shrink-0">
@@ -399,7 +399,7 @@ export default function OwnerCarDetailPage() {
           {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
               ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
           {!car.modelValidated ? (
-            <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <article className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-column align-items-center text-center gap-3">
                 <i className="bi bi-clock-history fs-2 text-info-emphasis" aria-hidden="true" />
                 <div>
@@ -411,7 +411,7 @@ export default function OwnerCarDetailPage() {
           ) : (
           <>
           {/* Datos del auto: vista → Editar → Cancelar/Guardar (como perfil). */}
-          <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+          <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
               <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
                 <h2 className="h5 fw-semibold mb-0">{t('owner.detail.dataSection')}</h2>
@@ -516,7 +516,7 @@ export default function OwnerCarDetailPage() {
           </>
           )}
 
-          <article className="card border-0 shadow-sm rounded-4 bg-white">
+          <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4">
               <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
                 <h2 className="h5 fw-semibold mb-0">{t('owner.detail.upcomingReservations.title')}</h2>
@@ -547,7 +547,7 @@ export default function OwnerCarDetailPage() {
 
         {/* Barra lateral: estado, acciones, seguro */}
         <div className="col-lg-4">
-          <article className="card border-0 shadow-sm rounded-4 bg-white">
+          <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 d-flex flex-column gap-3">
               <div>
                 <span className="text-secondary small text-uppercase fw-semibold d-block mb-2" style={{ letterSpacing: '.04em' }}>

@@ -7,6 +7,7 @@ import {
 } from '../browse/exploreSearch';
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS, type CarType, type Powertrain, type Transmission } from '../browse/types';
 import type { ReservationStatus } from './types';
+import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
 
 export const RIDER_RESERVATIONS_PAGE_SIZE = 8;
 
@@ -21,13 +22,7 @@ const RESERVATION_STATUSES: readonly ReservationStatus[] = [
   'finished',
 ];
 
-const URL_SORTS = new Set([
-  'date,desc',
-  'date,asc',
-  'price,asc',
-  'price,desc',
-  'rating,desc',
-]);
+const URL_SORTS = new Set<string>(RESERVATION_SORT_OPTIONS);
 
 export interface RiderReservationFilters {
   q?: string;

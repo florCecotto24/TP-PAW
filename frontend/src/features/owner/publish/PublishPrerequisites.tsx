@@ -82,7 +82,7 @@ export default function PublishPrerequisites({
       <BreadcrumbTrail currentLabel={t('owner.prereq.title')} />
       <div className="row justify-content-center">
         <div className="col-md-8 col-lg-6">
-          <article className="card border-0 shadow-sm rounded-4 bg-white">
+          <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
               <h1 className="h4 fw-bold mb-3">{t('owner.prereq.title')}</h1>
               <p className="text-secondary mb-4">{t('owner.prereq.intro')}</p>

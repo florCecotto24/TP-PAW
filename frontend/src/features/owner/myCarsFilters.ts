@@ -3,6 +3,7 @@
 // precio + orden + paginación numerada. Mismo patrón que ownerReservationFilters.ts.
 
 import { paths } from '../../routes/paths';
+import type { SortValue } from '../../components/ryden';
 import {
   apiSortToUrlSort,
   categoryFilterOptions,
@@ -27,13 +28,14 @@ const CAR_STATUSES: readonly CarStatus[] = [
 ];
 
 /** Sorts permitidos en la URL — valores fuera de lista se descartan (V-10). */
-const MY_CARS_URL_SORTS = new Set([
+export const MY_CARS_SORT_OPTIONS: readonly SortValue[] = [
   'date,desc',
-  'date,asc',
   'price,asc',
   'price,desc',
   'rating,desc',
-]);
+];
+
+const MY_CARS_URL_SORTS = new Set<string>(MY_CARS_SORT_OPTIONS);
 
 export interface MyCarsFilters {
   q?: string;

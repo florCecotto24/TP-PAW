@@ -1,6 +1,14 @@
+import type { SortValue } from '../../components/ryden';
 import type { ReservationListQuery } from './api';
 
 const DEFAULT_URL_SORT = 'date,desc';
+
+export const RESERVATION_SORT_OPTIONS: readonly SortValue[] = [
+  'date,desc',
+  'date,asc',
+  'price,asc',
+  'price,desc',
+];
 
 export function urlReservationSortToApi(sort?: string): ReservationListQuery['sort'] {
   switch (sort) {

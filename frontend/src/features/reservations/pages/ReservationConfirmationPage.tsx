@@ -95,7 +95,7 @@ export default function ReservationConfirmationPage() {
       />
       <div className="row justify-content-center">
         <div className="col-md-9 col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 bg-white">
+          <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
               {reservationQuery.isLoading ? (
                 <LoadingBlock variant="page" className="py-3" />

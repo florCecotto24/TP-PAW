@@ -58,7 +58,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
   }
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+    <article className="card ry-glass-flat rounded-4 mb-4">
       <div className="card-body p-4">
         <h2 className="h5 fw-semibold mb-3">{t('owner.gallery.title')}</h2>
 
