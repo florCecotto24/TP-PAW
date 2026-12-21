@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../../api/client';
 import { useClientConfig } from '../../../api/clientConfig';
-import { BreadcrumbTrail, CatalogSelect, FileInputField } from '../../../components/ryden';
+import { BreadcrumbTrail, CatalogSelect, ConfirmModal, FileInputField } from '../../../components/ryden';
+import { useUnsavedChangesGuard } from '../../../router/useUnsavedChangesGuard';
 import {
   createBrand,
   createModel,
@@ -64,6 +65,11 @@ const POWERTRAINS: Powertrain[] = ['gasoline', 'diesel', 'electric', 'hybrid', '
 
 const OTHER = '__other__';
 
+const INITIAL_TYPE: CarType = 'sedan';
+const INITIAL_TRANSMISSION: Transmission = 'manual';
+const INITIAL_POWERTRAIN: Powertrain = 'gasoline';
+const INITIAL_MINIMUM_RENTAL_DAYS = '1';
+
 
 
 // =============================================================================
@@ -89,11 +95,11 @@ export default function PublishCarForm({
   // Atributos del auto.
   const [plate, setPlate] = useState('');
   const [year, setYear] = useState('');
-  const [type, setType] = useState<CarType>('sedan');
-  const [transmission, setTransmission] = useState<Transmission>('manual');
-  const [powertrain, setPowertrain] = useState<Powertrain>('gasoline');
+  const [type, setType] = useState<CarType>(INITIAL_TYPE);
+  const [transmission, setTransmission] = useState<Transmission>(INITIAL_TRANSMISSION);
+  const [powertrain, setPowertrain] = useState<Powertrain>(INITIAL_POWERTRAIN);
   const [description, setDescription] = useState('');
-  const [minimumRentalDays, setMinimumRentalDays] = useState('1');
+  const [minimumRentalDays, setMinimumRentalDays] = useState(INITIAL_MINIMUM_RENTAL_DAYS);
   const [pictures, setPictures] = useState<File[]>([]);
   const [picturesError, setPicturesError] = useState<string | null>(null);
   const [insuranceError, setInsuranceError] = useState<string | null>(null);
@@ -114,6 +120,15 @@ export default function PublishCarForm({
 
   /** Categoría solo al crear un modelo nuevo ("Otro…"); si el modelo ya existe en catálogo, viene de la BD. */
   const showCategory = modelSel === OTHER;
+
+  const dirty = [brandSel, modelSel, newBrandName, newModelName, plate, year, description].some((v) => v !== '')
+    || type !== INITIAL_TYPE
+    || transmission !== INITIAL_TRANSMISSION
+    || powertrain !== INITIAL_POWERTRAIN
+    || minimumRentalDays !== INITIAL_MINIMUM_RENTAL_DAYS
+    || pictures.length > 0
+    || insurance != null;
+  const guard = useUnsavedChangesGuard(dirty);
 
   const onPicturesChange = useCallback((files: File[]) => {
     setPictures(files);
@@ -708,6 +723,23 @@ export default function PublishCarForm({
           </div>
         </div>
       </div>
+      <ConfirmModal
+        id="publishLeaveModal"
+        title={t('owner.publish.leave.title')}
+        message={t('owner.publish.leave.message')}
+        action="#"
+        cancelLabel={t('owner.publish.leave.stay')}
+        confirmLabel={t('owner.publish.leave.confirm')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        focusCancel
+        open={guard.leaving}
+        onOpenChange={(open) => { if (!open) guard.stay(); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          guard.leave();
+        }}
+      />
     </div>
   );
 }

@@ -22,9 +22,8 @@ export function normalizeYearDigits(raw: string): string {
 }
 
 /**
- * Validación del año de fabricación (opcional), alineada con
- * {@code CarCreateFormValidator} / mensajes {@code validation.year.min|max}.
- * Vacío = OK. Devuelve clave i18n o null.
+ * Optional model year, with the bounds of the server's {@code ValidCarYear}.
+ * Empty is valid. Returns an i18n key or null.
  */
 export function validatePublishCarYear(year: string): string | null {
   const limits = carLimits();

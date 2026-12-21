@@ -99,6 +99,12 @@ export const ownerI18n = {
         insurance: 'Seguro (opcional)',
         submit: 'Publicar',
         submitting: 'Publicando…',
+        leave: {
+          title: '¿Salir sin publicar?',
+          message: 'Se pierde todo lo que cargaste, incluidas las fotos y el seguro.',
+          stay: 'Seguir publicando',
+          confirm: 'Salir sin publicar',
+        },
         errors: {
           plateRequired: 'La patente es obligatoria.',
           plateSize: 'La patente debe tener entre {{plateMin}} y {{plateMax}} caracteres (solo letras y números).',
@@ -381,6 +387,12 @@ export const ownerI18n = {
         insurance: 'Insurance (optional)',
         submit: 'Publish',
         submitting: 'Publishing…',
+        leave: {
+          title: 'Leave without publishing?',
+          message: 'You will lose everything you entered, including the photos and the insurance.',
+          stay: 'Keep publishing',
+          confirm: 'Leave without publishing',
+        },
         errors: {
           plateRequired: 'Plate is required.',
           plateSize: 'Plate must be between {{plateMin}} and {{plateMax}} characters (letters and numbers only).',
