@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 public class ImageVariantBackfillServiceImpl implements ImageVariantBackfillService {
 
     static final String PROPERTY_BATCH_SIZE = "app.image.variant-backfill-batch-size";
-    private static final int DEFAULT_BATCH_SIZE = 20;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ImageVariantBackfillServiceImpl.class);
 
@@ -27,7 +26,7 @@ public class ImageVariantBackfillServiceImpl implements ImageVariantBackfillServ
     @Autowired
     public ImageVariantBackfillServiceImpl(final ImageService imageService, final Environment environment) {
         this.imageService = imageService;
-        this.batchSize = Math.max(1, environment.getProperty(PROPERTY_BATCH_SIZE, Integer.class, DEFAULT_BATCH_SIZE));
+        this.batchSize = Math.max(1, environment.getRequiredProperty(PROPERTY_BATCH_SIZE, Integer.class));
     }
 
     /**
