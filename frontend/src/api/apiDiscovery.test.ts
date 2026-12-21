@@ -19,6 +19,7 @@ function clientReturning(data: ApiIndexDto): HypermediaClient {
 
 const OTHER_INDEX: ApiIndexDto = {
   links: {
+    self: `http://localhost${apiBasePath()}/`,
     cars: `http://localhost${apiBasePath()}/other-cars`,
   },
   resources: {},
@@ -26,6 +27,7 @@ const OTHER_INDEX: ApiIndexDto = {
 
 const SAMPLE_INDEX: ApiIndexDto = {
   links: {
+    self: `http://localhost${apiBasePath()}/`,
     cars: `http://localhost${apiBasePath()}/cars-from-links`,
     reviews: `http://localhost${apiBasePath()}/reviews`,
   },
