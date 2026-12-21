@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../../i18n';
@@ -16,6 +16,18 @@ vi.mock('../hooks/useOwnerReservationsPage', async (importOriginal) => ({
     data: { items: [], total: 0 },
   }),
 }));
+
+vi.mock('../hooks/useRiderReservationsPage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useRiderReservationsPage')>()),
+  useRiderReservationsPage: () => ({
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    data: { items: [{ links: { self: '/reservations/1' } }], total: 1 },
+  }),
+}));
+
+vi.mock('../components/ReservationListCard', () => ({ default: () => <div>reservation</div> }));
 
 vi.mock('../../browse/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../browse/hooks')>()),
@@ -39,6 +51,35 @@ function renderCarReservations() {
   );
 }
 
+/** Shows the current URL and offers the browser's Back. */
+function RiderHarness() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="url">{location.search}</output>
+      <button type="button" onClick={() => navigate(-1)}>back</button>
+      <MyReservationsPage />
+    </>
+  );
+}
+
+function renderRiderReservations(entry: string) {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Routes>
+          <Route path="/my-reservations" element={<RiderHarness />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function currentUrl(): string {
+  return screen.getByLabelText('url').textContent ?? '';
+}
+
 describe('MyReservationsPage', () => {
   beforeAll(async () => {
     await i18n.changeLanguage('es');
@@ -60,5 +101,18 @@ describe('MyReservationsPage', () => {
     // 3.Assert
     expect(screen.getByRole('heading', { name: i18n.t('res.list.ownerCarEmpty.title') })).toBeInTheDocument();
     expect(screen.getByText(i18n.t('res.list.ownerCarEmpty.description'))).toBeInTheDocument();
+  });
+
+  it('testTickingAStatusAppliesItAndBackUndoesIt', () => {
+    // 1.Arrange
+    renderRiderReservations('/my-reservations?sort=price,asc');
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('enum.reservation.status.pending') }));
+    const applied = currentUrl();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+
+    // 3.Assert — applied without "Buscar", as its own history entry
+    expect([applied, currentUrl()]).toEqual(['?riderStatus=pending&sort=price%2Casc&riderPage=0', '?sort=price,asc']);
   });
 });

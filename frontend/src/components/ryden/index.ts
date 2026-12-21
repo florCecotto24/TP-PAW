@@ -68,6 +68,7 @@ export { default as ExploreFilterDropdown } from './search/ExploreFilterDropdown
 export type { ExploreFilterDropdownProps, ExploreFilterOption } from './search/ExploreFilterDropdown';
 export { default as NeighborhoodPicker } from './search/NeighborhoodPicker';
 export type { NeighborhoodPickerProps, NeighborhoodOption } from './search/NeighborhoodPicker';
+export { default as PriceRangeFields } from './search/PriceRangeFields';
 export { default as SearchWithFilters } from './search/SearchWithFilters';
 export type { SearchWithFiltersProps } from './search/SearchWithFilters';
 

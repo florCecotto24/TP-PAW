@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
 
 import i18n from '../../../i18n';
 import SearchPage from './SearchPage';
@@ -195,24 +194,22 @@ describe('SearchPage', () => {
     expect(currentUrl()).toBe('?powertrain=hybrid&page=0');
   });
 
-  it('testPriceAppliesOnceAfterTyping', () => {
+  it('testPriceRangeIsOneHistoryEntry', () => {
     // 1.Arrange
-    vi.useFakeTimers();
     renderAt('/search?query=fiat');
     const minimum = screen.getByLabelText('Mínimo');
+    const maximum = screen.getByLabelText('Máximo');
 
-    // 2.Act — three keystrokes, then the pause
-    fireEvent.change(minimum, { target: { value: '5' } });
-    fireEvent.change(minimum, { target: { value: '50' } });
+    // 2.Act — the minimum, then the maximum, then the focus leaves the pair
     fireEvent.change(minimum, { target: { value: '500' } });
-    act(() => {
-      vi.advanceTimersByTime(600);
-    });
+    fireEvent.blur(minimum, { relatedTarget: maximum });
+    fireEvent.change(maximum, { target: { value: '900' } });
+    fireEvent.blur(maximum, { relatedTarget: null });
     const applied = currentUrl();
     fireEvent.click(screen.getByRole('button', { name: 'back' }));
 
-    // 3.Assert — one entry: a single Back returns to the search before the price
-    expect([applied, currentUrl()]).toEqual(['?query=fiat&priceMin=500&page=0', '?query=fiat']);
+    // 3.Assert — one entry: a single Back returns to the search before the range
+    expect([applied, currentUrl()]).toEqual(['?query=fiat&priceMin=500&priceMax=900&page=0', '?query=fiat']);
   });
 
   it('testClearFiltersDropsQueryAndDates', () => {
@@ -228,14 +225,12 @@ describe('SearchPage', () => {
 
   it('testPriceMinAboveMaxDoesNotApply', () => {
     // 1.Arrange
-    vi.useFakeTimers();
     renderAt('/search?priceMax=100');
+    const minimum = screen.getByLabelText('Mínimo');
 
     // 2.Act
-    fireEvent.change(screen.getByLabelText('Mínimo'), { target: { value: '500' } });
-    act(() => {
-      vi.advanceTimersByTime(600);
-    });
+    fireEvent.change(minimum, { target: { value: '500' } });
+    fireEvent.keyDown(minimum, { key: 'Enter' });
 
     // 3.Assert — the URL keeps its range and the field says why
     expect(currentUrl()).toBe('?priceMax=100');

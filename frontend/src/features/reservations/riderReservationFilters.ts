@@ -11,11 +11,11 @@ import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
 
 export const RIDER_RESERVATIONS_PAGE_SIZE = 8;
 
-const RESERVATION_STATUSES: readonly ReservationStatus[] = [
+// No generic `cancelled`: its three variants cover it, and offering both lists "Cancelada" twice.
+export const RESERVATION_FILTER_STATUSES: readonly ReservationStatus[] = [
   'pending',
   'accepted',
   'started',
-  'cancelled',
   'cancelled_by_rider',
   'cancelled_by_owner',
   'cancelled_due_to_missing_payment_proof',
@@ -63,7 +63,7 @@ export function parseRiderReservationFilters(params: URLSearchParams): RiderRese
 
   const filters: RiderReservationFilters = {
     q: q || undefined,
-    riderStatus: inEnumList(readAll(params, 'riderStatus'), RESERVATION_STATUSES),
+    riderStatus: inEnumList(readAll(params, 'riderStatus'), RESERVATION_FILTER_STATUSES),
     category: inEnumList(readAll(params, 'category'), CAR_TYPES),
     transmission: inEnumList(readAll(params, 'transmission'), TRANSMISSIONS),
     powertrain: inEnumList(readAll(params, 'powertrain'), POWERTRAINS),
@@ -127,7 +127,7 @@ export function filtersToRiderSearchParams(filters: RiderReservationFilters): UR
 }
 
 export function reservationStatusFilterOptions(t: (key: string) => string) {
-  return RESERVATION_STATUSES.map((key) => ({
+  return RESERVATION_FILTER_STATUSES.map((key) => ({
     key,
     label: t(`enum.reservation.status.${key}`),
   }));

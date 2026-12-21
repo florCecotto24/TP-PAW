@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FilterChip, NeighborhoodPicker, type ExploreFilterOption } from '../../../../components/ryden';
+import {
+  FilterChip,
+  NeighborhoodPicker,
+  PriceRangeFields,
+  type ExploreFilterOption,
+} from '../../../../components/ryden';
 import type { ActiveFilterCatalogs } from '../../activeFilterChips';
 import type { SearchFilters } from '../../searchFilters';
-import PriceRangeFields from './PriceRangeFields';
 
 type ChipFilter = 'category' | 'transmission' | 'powertrain' | 'rating' | 'priceMarket';
 

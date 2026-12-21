@@ -76,7 +76,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const total = list.data?.total;
   const totalPages = riderReservationsPageCount(total);
   const activeFilters = hasActiveRiderReservationFilters(searchParams);
-  const showFilters = items.length > 0 || activeFilters;
+  const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = riderReservationsBasePath(searchParams);
   const currentSort = currentUrlReservationSort(filters.sort);
   const firstItem = total != null && total > 0 ? pageIndex * RIDER_RESERVATIONS_PAGE_SIZE + 1 : 0;
@@ -125,21 +125,21 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
       </section>
 
       {list.isError ? <div className="alert alert-danger">{t('res.list.error')}</div> : null}
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
-
       {showFilters ? (
         <>
           <MyReservationsRiderFilterForm
-            initial={filters}
+            filters={filters}
             showClear={showRiderFilterClear(searchParams)}
-            onSubmit={applyFilters}
+            onChange={applyFilters}
           />
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h3 className="h6 mb-0">
-              {total != null && total > 0
-                ? t('myReservations.resultsRange', { from: firstItem, to: lastItem, count: total })
-                : t('myReservations.resultsCount', { count: 0 })}
-            </h3>
+            {total != null ? (
+              <h3 className="h6 mb-0">
+                {total > 0
+                  ? t('myReservations.resultsRange', { from: firstItem, to: lastItem, count: total })
+                  : t('myReservations.resultsCount', { count: 0 })}
+              </h3>
+            ) : null}
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
@@ -153,6 +153,8 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
           </div>
         </>
       ) : null}
+
+      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.isLoading && items.length === 0 ? (
         <EmptyState
@@ -220,7 +222,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const total = list.data?.total;
   const totalPages = ownerReservationsPageCount(total);
   const activeFilters = hasActiveOwnerReservationFilters(searchParams, scopedToCar);
-  const showFilters = items.length > 0 || activeFilters;
+  const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
   const currentSort = currentUrlReservationSort(filters.ownerSort);
   const firstItem =
@@ -283,22 +285,22 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
       </section>
 
       {list.isError ? <div className="alert alert-danger">{t('res.list.error')}</div> : null}
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
-
       {showFilters ? (
         <>
           <MyReservationsOwnerFilterForm
-            initial={filters}
+            filters={filters}
             showClear={showOwnerFilterClear(searchParams, scopedToCar)}
             carId={carIdParam}
-            onSubmit={applyFilters}
+            onChange={applyFilters}
           />
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h3 className="h6 mb-0">
-              {total != null && total > 0
-                ? t('res.list.ownerResultsRange', { from: firstItem, to: lastItem, total })
-                : t('res.list.ownerResultsCount', { count: 0 })}
-            </h3>
+            {total != null ? (
+              <h3 className="h6 mb-0">
+                {total > 0
+                  ? t('res.list.ownerResultsRange', { from: firstItem, to: lastItem, total })
+                  : t('res.list.ownerResultsCount', { count: 0 })}
+              </h3>
+            ) : null}
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
@@ -313,6 +315,8 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
           </div>
         </>
       ) : null}
+
+      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.isLoading && items.length === 0 ? (
         activeFilters ? (

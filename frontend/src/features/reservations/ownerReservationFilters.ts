@@ -8,20 +8,9 @@ import {
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS, type CarType, type Powertrain, type Transmission } from '../browse/types';
 import type { ReservationStatus } from './types';
 import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
-import { reservationStatusFilterOptions } from './riderReservationFilters';
+import { RESERVATION_FILTER_STATUSES, reservationStatusFilterOptions } from './riderReservationFilters';
 
 export const OWNER_RESERVATIONS_PAGE_SIZE = 8;
-
-const RESERVATION_STATUSES: readonly ReservationStatus[] = [
-  'pending',
-  'accepted',
-  'started',
-  'cancelled',
-  'cancelled_by_rider',
-  'cancelled_by_owner',
-  'cancelled_due_to_missing_payment_proof',
-  'finished',
-];
 
 const URL_SORTS = new Set<string>(RESERVATION_SORT_OPTIONS);
 
@@ -64,7 +53,7 @@ export function parseOwnerReservationFilters(params: URLSearchParams): OwnerRese
 
   const filters: OwnerReservationFilters = {
     ownerQ: ownerQ || undefined,
-    ownerStatus: inEnumList(readAll(params, 'ownerStatus'), RESERVATION_STATUSES),
+    ownerStatus: inEnumList(readAll(params, 'ownerStatus'), RESERVATION_FILTER_STATUSES),
     ownerCategory: inEnumList(readAll(params, 'ownerCategory'), CAR_TYPES),
     ownerTransmission: inEnumList(readAll(params, 'ownerTransmission'), TRANSMISSIONS),
     ownerPowertrain: inEnumList(readAll(params, 'ownerPowertrain'), POWERTRAINS),

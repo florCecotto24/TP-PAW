@@ -58,6 +58,7 @@ export function useSearchDatePickers(
         onFromChangeRef.current(dates[0] ? formatYmd(dates[0]) : '');
         if (dates[0] && untilFp.current) {
           untilFp.current.set('minDate', dates[0]);
+          if (untilFp.current.selectedDates.length === 0) untilFp.current.open();
         }
       },
     });
