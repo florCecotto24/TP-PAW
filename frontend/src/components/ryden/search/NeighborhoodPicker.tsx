@@ -1,12 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-
-/** Closes an open Bootstrap dropdown via its toggle (data-api), without relying on {@code window.bootstrap}. */
-function closeDropdownToggle(toggle: HTMLButtonElement) {
-  if (toggle.getAttribute('aria-expanded') === 'true') {
-    toggle.click();
-  }
-}
 
 export interface NeighborhoodOption {
   id: number | string;
@@ -72,7 +66,7 @@ export default function NeighborhoodPicker({
 }: NeighborhoodPickerProps) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
 
   const selectedSet = useMemo(() => {
     if (allowMultiple) return new Set(selectedNeighborhoodIds.map(String));
@@ -111,7 +105,7 @@ export default function NeighborhoodPicker({
     const s = String(id);
     if (!allowMultiple) {
       onSelectionChange?.([id]);
-      if (toggleRef.current) closeDropdownToggle(toggleRef.current);
+      setOpen(false);
       return;
     }
     const next = selectedSet.has(s)
@@ -134,23 +128,23 @@ export default function NeighborhoodPicker({
           {selectFieldLabel}
         </label>
       ) : null}
-      <div
+      <Dropdown
         id={`nb_dd_wrap_${pickerId}`}
-        className="dropdown explore-filter-dropdown neighborhood-picker__dropdown w-100"
+        show={open}
+        onToggle={(nextShow) => setOpen(nextShow)}
+        autoClose={allowMultiple ? 'outside' : true}
+        className="explore-filter-dropdown neighborhood-picker__dropdown w-100"
         data-nb-any={anyLabel}
       >
-        <button
+        <Dropdown.Toggle
+          as="button"
           type="button"
-          ref={toggleRef}
           className={
             searchBarInline
               ? 'form-control form-control-sm border-0 shadow-none dropdown-toggle neighborhood-picker__toggle neighborhood-picker__toggle--search-bar d-flex align-items-center gap-2 w-100 text-start'
               : 'form-select dropdown-toggle neighborhood-picker__toggle neighborhood-picker__toggle--form-select text-start'
           }
           id={btnId}
-          data-bs-toggle="dropdown"
-          data-bs-auto-close="outside"
-          aria-expanded="false"
           aria-haspopup="true"
           aria-label={toggleAriaLabel}
         >
@@ -170,8 +164,10 @@ export default function NeighborhoodPicker({
               {multiCount}
             </span>
           ) : null}
-        </button>
-        <div
+        </Dropdown.Toggle>
+        <Dropdown.Menu
+          align="end"
+          renderOnMount
           className="dropdown-menu dropdown-menu-end shadow explore-filter-dropdown__panel p-0 w-100 neighborhood-picker__menu"
           style={{ minWidth: 0 }}
           aria-labelledby={btnId}
@@ -222,8 +218,8 @@ export default function NeighborhoodPicker({
               })}
             </ul>
           </div>
-        </div>
-      </div>
+        </Dropdown.Menu>
+      </Dropdown>
       <div id={`nb_src_${pickerId}`} className="d-none" aria-hidden="true">
         {neighborhoodList.map((nb) => (
           <span key={nb.id} data-nid={nb.id} data-name={nb.name} />

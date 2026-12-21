@@ -107,8 +107,6 @@ export default function CarouselSection<T>({
         <div
           id={id}
           className="carousel slide"
-          data-bs-ride="false"
-          data-bs-wrap="false"
           aria-roledescription="carousel"
         >
           <div className="carousel-inner">

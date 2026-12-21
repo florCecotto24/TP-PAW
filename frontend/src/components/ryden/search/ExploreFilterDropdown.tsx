@@ -1,3 +1,4 @@
+import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 
 export interface ExploreFilterOption {
@@ -34,14 +35,12 @@ export default function ExploreFilterDropdown({
   };
 
   return (
-    <div className="dropdown explore-filter-dropdown mx-1 my-1">
-      <button
+    <Dropdown autoClose="outside" className="explore-filter-dropdown mx-1 my-1">
+      <Dropdown.Toggle
+        as="button"
         className="btn btn-light border dropdown-toggle rounded-4 d-inline-flex align-items-center gap-1"
         type="button"
         id={`explore_dd_${ariaGroup}`}
-        data-bs-toggle="dropdown"
-        data-bs-auto-close="outside"
-        aria-expanded="false"
         aria-haspopup="true"
         aria-label={t('exploreFilterDropdown.ariaLabel', { filter: filterLabel })}
       >
@@ -52,8 +51,13 @@ export default function ExploreFilterDropdown({
         >
           {selCount}
         </span>
-      </button>
-      <ul className="dropdown-menu shadow explore-filter-dropdown__panel p-0" aria-labelledby={`explore_dd_${ariaGroup}`}>
+      </Dropdown.Toggle>
+      <Dropdown.Menu
+        as="ul"
+        renderOnMount
+        className="dropdown-menu shadow explore-filter-dropdown__panel p-0"
+        aria-labelledby={`explore_dd_${ariaGroup}`}
+      >
         <li>
           <h6 className="dropdown-header mb-0">{filterLabel}</h6>
         </li>
@@ -85,7 +89,7 @@ export default function ExploreFilterDropdown({
             </li>
           );
         })}
-      </ul>
-    </div>
+      </Dropdown.Menu>
+    </Dropdown>
   );
 }

@@ -1,4 +1,5 @@
 import { useRef, type FormEvent, type ReactNode } from 'react';
+import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import ExploreFilterDropdown, { type ExploreFilterOption } from './ExploreFilterDropdown';
 import NeighborhoodPicker, { type NeighborhoodOption } from './NeighborhoodPicker';
@@ -230,13 +231,11 @@ export default function SearchWithFilters({
                 selectedKeys={selectedFilters.powertrain ?? []}
                 onChange={onFilterChange}
               />
-              <div className="dropdown explore-filter-dropdown mx-1 my-1">
-                <button
+              <Dropdown autoClose="outside" className="explore-filter-dropdown mx-1 my-1">
+                <Dropdown.Toggle
+                  as="button"
                   className="btn btn-light border dropdown-toggle rounded-4 d-inline-flex align-items-center gap-1"
                   type="button"
-                  data-bs-toggle="dropdown"
-                  data-bs-auto-close="outside"
-                  aria-expanded="false"
                 >
                   <span className="explore-filter-dropdown__label">{t('search.filter.price.label')}</span>
                   <span
@@ -245,8 +244,8 @@ export default function SearchWithFilters({
                   >
                     1
                   </span>
-                </button>
-                <div className="dropdown-menu p-3" style={{ minWidth: 200 }}>
+                </Dropdown.Toggle>
+                <Dropdown.Menu renderOnMount className="dropdown-menu p-3" style={{ minWidth: 200 }}>
                   <div className="mb-2">
                     <label className="form-label small mb-1">{t('search.filter.price.min')}</label>
                     <input
@@ -271,8 +270,8 @@ export default function SearchWithFilters({
                       onChange={(e) => onPriceMaxChange?.(e.target.value)}
                     />
                   </div>
-                </div>
-              </div>
+                </Dropdown.Menu>
+              </Dropdown>
               {priceMarketFilterOptions.length > 0 ? (
                 <ExploreFilterDropdown
                   filterLabel={t('search.filter.priceMarket.label')}

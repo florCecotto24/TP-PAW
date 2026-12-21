@@ -428,7 +428,7 @@ export default function CarDetailPage() {
             ) : null}
 
             {!reviewsIsListView && reviewItems.length > 0 ? (
-              <div id={REVIEWS_CAROUSEL_ID} className="carousel slide ryden-review-carousel" data-bs-ride="false">
+              <div id={REVIEWS_CAROUSEL_ID} className="carousel slide ryden-review-carousel">
                 <div className="carousel-inner">
                   {reviewSlides.map((slideReviews, slideIndex) => (
                     <div

@@ -1,3 +1,4 @@
+import { Dropdown } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -63,25 +64,29 @@ export default function SortBar({
   return (
     <div className={wrapperClass}>
       <span className="text-secondary small fw-medium flex-shrink-0">{t('search.sort.label')}:</span>
-      <div className="dropdown">
-        <button
+      <Dropdown autoClose={true}>
+        <Dropdown.Toggle
+          as="button"
           type="button"
           className="form-select form-select-sm dropdown-toggle ryden-select-btn text-start"
           style={{ minWidth: 190 }}
-          data-bs-toggle="dropdown"
-          data-bs-auto-close="true"
-          aria-expanded="false"
           aria-label={t('search.sort.label')}
         >
           {activeLabel}
-        </button>
-        <ul className="dropdown-menu shadow ryden-select-menu p-1" style={{ minWidth: 200 }}>
+        </Dropdown.Toggle>
+        <Dropdown.Menu
+          as="ul"
+          renderOnMount
+          className="dropdown-menu shadow ryden-select-menu p-1"
+          style={{ minWidth: 200 }}
+        >
           {visibleOptions.map((sort) => {
             const isAct = active === sort || (!currentSort && sort === 'date,desc');
             return (
               <li key={sort}>
                 {onSortChange ? (
-                  <button
+                  <Dropdown.Item
+                    as="button"
                     type="button"
                     className={`dropdown-item ryden-select-item${isAct ? ' ryden-select-item--active' : ''}`}
                     onClick={() => onSortChange(sort)}
@@ -91,9 +96,10 @@ export default function SortBar({
                       aria-hidden="true"
                     ></i>
                     {t(sortLabelKey(sort))}
-                  </button>
+                  </Dropdown.Item>
                 ) : (
-                  <Link
+                  <Dropdown.Item
+                    as={Link}
                     to={buildHref(sort)}
                     className={`dropdown-item ryden-select-item${isAct ? ' ryden-select-item--active' : ''}`}
                   >
@@ -102,13 +108,13 @@ export default function SortBar({
                       aria-hidden="true"
                     ></i>
                     {t(sortLabelKey(sort))}
-                  </Link>
+                  </Dropdown.Item>
                 )}
               </li>
             );
           })}
-        </ul>
-      </div>
+        </Dropdown.Menu>
+      </Dropdown>
     </div>
   );
 }
