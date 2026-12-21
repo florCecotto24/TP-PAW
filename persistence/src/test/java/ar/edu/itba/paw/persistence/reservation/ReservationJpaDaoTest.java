@@ -20,6 +20,8 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /** Reservation rows: locked writes and the claims of the sweeps, lists, overlaps and receipts. */
@@ -1110,6 +1112,68 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
     private static java.sql.Timestamp toTimestamp(final OffsetDateTime value) {
         return java.sql.Timestamp.from(value.toInstant());
+    }
+
+    @Test
+    void testCreateReservationForCarStoresThePendingRow() {
+        // 1. Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-07-01T13:00:00Z");
+        final OffsetDateTime end = OffsetDateTime.parse("2026-07-03T21:00:00Z");
+        final OffsetDateTime deadline = OffsetDateTime.parse("2026-06-02T12:00:00Z");
+
+        // 2. Act
+        final Reservation created = dao.createReservationForCar(
+                riderId, carId, start, end, Reservation.Status.PENDING, new BigDecimal("300.00"), deadline);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(riderId, carId, "pending", "300.00", deadline.toInstant()),
+                jdbcTemplate.queryForObject(
+                        "SELECT rider_id, car_id, status, total_price, payment_proof_deadline_at "
+                                + "FROM reservations WHERE id = ?",
+                        (rs, i) -> List.of(
+                                rs.getLong(1), rs.getLong(2), rs.getString(3),
+                                rs.getBigDecimal(4).setScale(2).toPlainString(),
+                                rs.getObject(5, OffsetDateTime.class).toInstant()),
+                        created.getId()));
+    }
+
+    @Test
+    void testGetRiderReservationCardsReturnsTheRowsOfTheSecondPage() {
+        // 1. Arrange — three reservations by price: 100, 200, 300
+        final long cheapest = insertReservation("pending", false, null, null);
+        final long middle = insertReservation("pending", false, null, null);
+        final long dearest = insertReservation("pending", false, null, null);
+        jdbcTemplate.update("UPDATE reservations SET total_price = 200 WHERE id = ?", middle);
+        jdbcTemplate.update("UPDATE reservations SET total_price = 300 WHERE id = ?", dearest);
+        final ReservationSearchCriteria secondPageOfTwo = new ReservationSearchCriteria(
+                null, riderId, null, 1, 2, List.of(), List.of(), List.of(), List.of(),
+                null, null, List.of(), "price", "asc", null);
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getRiderReservationCards(secondPageOfTwo);
+
+        // 3. Assert — the first page holds the two cheaper ones
+        Assertions.assertEquals(List.of(dearest),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testGetRiderReservationCardsCountsEveryRowOnAnyPage() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+        insertReservation("pending", false, null, null);
+        insertReservation("pending", false, null, null);
+        final ReservationSearchCriteria secondPageOfTwo = new ReservationSearchCriteria(
+                null, riderId, null, 1, 2, List.of(), List.of(), List.of(), List.of(),
+                null, null, List.of(), "price", "asc", null);
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getRiderReservationCards(secondPageOfTwo);
+
+        // 3. Assert
+        Assertions.assertEquals(3L, page.getTotalItems());
     }
 
     @Test
