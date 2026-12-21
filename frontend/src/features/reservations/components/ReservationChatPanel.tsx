@@ -1,12 +1,13 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { sameResource } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
 import { sessionClient } from '../../../session/sessionStore';
 import { useClientConfig } from '../../../api/clientConfig';
-import { idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
+import { getCar, idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
 import {
   CHAT_FILE_ACCEPT,
   chatLimits,
@@ -26,8 +27,22 @@ import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
 import { useCurrentUser } from '../useCurrentUser';
 import type { MessageDto, ReservationDto } from '../types';
 import { ChatAttachmentPreview, Avatar } from '../../../components/ryden';
+import { wrapTabTarget } from '../../../components/ryden/primitives/focusTrap';
 
 const POLL_INTERVAL_MS = 5000;
+const PHONE_WIDTH_QUERY = '(max-width: 575.98px)';
+const SHEET_OPEN_CLASS = 'reservation-chat-sheet-open';
+
+function subscribePhoneWidth(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(PHONE_WIDTH_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function isPhoneWidth(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(PHONE_WIDTH_QUERY).matches;
+}
 
 interface PageLinks {
   prev?: string;
@@ -269,6 +284,51 @@ export default function ReservationChatPanel({
     });
   }, [expanded, messages.length]);
 
+  const phoneWidth = useSyncExternalStore(subscribePhoneWidth, isPhoneWidth, () => false);
+  const sheetOpen = expanded && phoneWidth;
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const sheetTitleId = useId();
+  const carUri = reservation.links.car;
+  const carQuery = useQuery({
+    queryKey: ['reservations', 'detail', 'car', carUri],
+    queryFn: () => getCar(carUri).then((r) => r.data),
+    enabled: sheetOpen && Boolean(carUri),
+  });
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const active = document.activeElement;
+    const opener = active instanceof HTMLElement && active !== document.body ? active : null;
+    const root = document.documentElement;
+    const scrollY = window.scrollY;
+    root.classList.add(SHEET_OPEN_CLASS);
+    sheetRef.current?.focus();
+    return () => {
+      root.classList.remove(SHEET_OPEN_CLASS);
+      if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
+      // The launcher unmounts as the sheet opens, so focus is already on <body> when it opened it.
+      const target = opener?.isConnected ? opener : launcherRef.current;
+      target?.focus({ preventScroll: true });
+    };
+  }, [sheetOpen]);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onExpandedChange(false);
+      if (e.key === 'Tab' && sheetRef.current) {
+        const target = wrapTabTarget(sheetRef.current, document.activeElement, e.shiftKey);
+        if (target) {
+          e.preventDefault();
+          target.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sheetOpen, onExpandedChange]);
+
   const clearPendingFile = () => {
     setFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -406,10 +466,13 @@ export default function ReservationChatPanel({
   const composerDisabled = sending || uploading;
   const showEmptyState = !loading && messages.length === 0;
   const displayName = counterparty?.name?.trim() || t('res.chat.title');
+  const sheetName = counterparty?.forename?.trim() || counterparty?.name?.trim();
+  const reservationId = idFromUri(reservation.links.self);
+  const carName = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
 
   const chatShell = (
     <div
-      className="reservation-chat reservation-chat-page reservation-chat-shell p-3 reservation-chat__drop-zone"
+      className={`reservation-chat reservation-chat-page reservation-chat-shell${sheetOpen ? '' : ' p-3'} reservation-chat__drop-zone`}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -543,7 +606,7 @@ export default function ReservationChatPanel({
 
           <form
             onSubmit={(e) => void onSend(e)}
-            className="reservation-chat__composer reservation-chat-page__composer d-flex gap-2 align-items-end mt-3"
+            className={`reservation-chat__composer reservation-chat-page__composer d-flex gap-2 align-items-end${sheetOpen ? '' : ' mt-3'}`}
           >
             <input
               ref={fileInputRef}
@@ -581,9 +644,20 @@ export default function ReservationChatPanel({
               }}
               placeholder={t('res.chat.placeholder')}
             />
-            <button type="submit" className="btn btn-primary flex-shrink-0" disabled={composerDisabled}>
-              {sending || uploading ? t('res.chat.sending') : t('res.chat.send')}
-            </button>
+            {sheetOpen ? (
+              <button
+                type="submit"
+                className="btn btn-primary flex-shrink-0 reservation-chat-sheet__send"
+                disabled={composerDisabled}
+                aria-label={composerDisabled ? t('res.chat.sending') : t('res.chat.send')}
+              >
+                <i className="bi bi-send-fill" aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="submit" className="btn btn-primary flex-shrink-0" disabled={composerDisabled}>
+                {sending || uploading ? t('res.chat.sending') : t('res.chat.send')}
+              </button>
+            )}
           </form>
 
       {sendError ? (
@@ -594,6 +668,45 @@ export default function ReservationChatPanel({
     </div>
   );
 
+  if (sheetOpen) {
+    return (
+      <div
+        ref={sheetRef}
+        className="reservation-chat-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={sheetTitleId}
+        tabIndex={-1}
+      >
+        <header className="reservation-chat-sheet__header">
+          <button
+            type="button"
+            className="reservation-chat-sheet__close"
+            onClick={() => onExpandedChange(false)}
+          >
+            <i className="bi bi-chevron-left" aria-hidden="true" />
+            {t('common.close')}
+          </button>
+          <div className="reservation-chat-sheet__heading">
+            <h2 id={sheetTitleId} className="reservation-chat-sheet__title text-truncate">
+              {sheetName ? t('res.chat.sheetTitle', { name: sheetName }) : t('res.chat.title')}
+            </h2>
+            {reservationId ? (
+              <p className="reservation-chat-sheet__subtitle text-truncate">
+                {carName
+                  ? t('res.chat.sheetSubtitle', { id: reservationId, car: carName })
+                  : t('res.chat.sheetSubtitleNoCar', { id: reservationId })}
+              </p>
+            ) : null}
+          </div>
+        </header>
+        <section className="reservation-chat-card reservation-chat-card--floating reservation-chat-card--sheet">
+          <div className="reservation-chat-card__body">{chatShell}</div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div
       className="reservation-chat-widget"
@@ -603,6 +716,7 @@ export default function ReservationChatPanel({
     >
       {!expanded ? (
         <button
+          ref={launcherRef}
           type="button"
           className="reservation-chat-widget__launcher"
           onClick={() => onExpandedChange(true)}

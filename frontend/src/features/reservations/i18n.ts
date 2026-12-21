@@ -254,6 +254,9 @@ export const reservationsI18n = {
         minimize: 'Minimizar chat',
         receiptSent: 'Enviado',
         receiptSeen: 'Visto',
+        sheetTitle: 'Chat con {{name}}',
+        sheetSubtitle: 'Reserva #{{id}} · {{car}}',
+        sheetSubtitleNoCar: 'Reserva #{{id}}',
       },
       review: {
         title: 'Dejar una reseña',
@@ -534,6 +537,9 @@ export const reservationsI18n = {
         minimize: 'Minimize chat',
         receiptSent: 'Sent',
         receiptSeen: 'Seen',
+        sheetTitle: 'Chat with {{name}}',
+        sheetSubtitle: 'Reservation #{{id}} · {{car}}',
+        sheetSubtitleNoCar: 'Reservation #{{id}}',
       },
       review: {
         title: 'Leave a review',
