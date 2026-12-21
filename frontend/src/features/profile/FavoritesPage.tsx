@@ -151,15 +151,7 @@ function FavoritesList({ user }: { user: UserDto }) {
                         if (remove.isPending) return;
                         remove.mutate(car.links.self);
                       }}
-                      imageSlot={
-                        <CarCardImage coverUri={car.links.cover} authenticated>
-                          {href ? (
-                            <span className="carcard-view-chip" aria-hidden="true">
-                              {t('carCard.viewChip')}
-                            </span>
-                          ) : null}
-                        </CarCardImage>
-                      }
+                      imageSlot={<CarCardImage coverUri={car.links.cover} authenticated />}
                     />
                   </div>
                 );

@@ -349,10 +349,6 @@
     color: var(--color-primary-dark, #4E6F99);
 }
 
-.similarVehiclesSection .carcard {
-    max-width: 100%;
-}
-
 .explore-filter-dropdown .dropdown-toggle::after {
     margin-left: 0.35rem;
 }
@@ -449,10 +445,6 @@ select.form-select.ryden-car-spec-select option {
 .js-date-mode-hidden {
     visibility: hidden;
     pointer-events: none;
-}
-
-.carouselSection .carcard {
-    max-width: 100%;
 }
 
 /* Hero photo: imported in HomePage.tsx, so Vite serves it hashed under /public/. */

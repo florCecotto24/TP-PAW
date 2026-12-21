@@ -42,7 +42,6 @@ export const browseI18n = {
         view: 'Ver',
         viewAria: 'Ver detalle de {{car}}',
         noReviews: 'Sin reseñas',
-        minRentalDays: 'Mínimo {{count}} días',
         pricePerDay: '{{price}} / día',
       },
       search: {
@@ -163,7 +162,6 @@ export const browseI18n = {
         view: 'View',
         viewAria: 'View details for {{car}}',
         noReviews: 'No reviews',
-        minRentalDays: 'Minimum {{count}} days',
         pricePerDay: '{{price}} / day',
       },
       search: {

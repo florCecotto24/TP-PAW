@@ -163,3 +163,87 @@
     border-radius: 50% !important;
     font-size: 0.8rem !important;
 }
+
+/* ------------------------------------------------------------------
+   Filter chips: the toggle pill of a filter group and the removable chip of an applied filter.
+   ------------------------------------------------------------------ */
+.ry-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: rgba(255, 255, 255, 0.75);
+    color: var(--color-text);
+    font: 500 14px var(--font-ui);
+    cursor: pointer;
+    transition: border-color var(--transition-base), background-color var(--transition-base);
+}
+
+.ry-filter-chip:hover {
+    border-color: var(--color-brand);
+}
+
+.ry-filter-chip--on {
+    padding-left: 12px;
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.ry-filter-chip--on:hover {
+    border-color: var(--color-primary-dark);
+    background: var(--color-primary-dark);
+}
+
+.ry-filter-chip__count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.88;
+}
+
+.ry-active-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 4px 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: rgba(255, 255, 255, 0.75);
+    color: var(--color-heading);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ry-active-chip__icon {
+    color: var(--color-link);
+}
+
+.ry-active-chip__remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color var(--transition-base);
+}
+
+.ry-active-chip__remove:hover {
+    background: rgba(255, 255, 255, 0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ry-filter-chip,
+    .ry-active-chip__remove {
+        transition: none;
+    }
+}

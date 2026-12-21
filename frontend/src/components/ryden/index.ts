@@ -42,6 +42,10 @@ export { default as LoadingBlock } from './ui/LoadingBlock';
 export type { LoadingBlockProps, LoadingBlockVariant } from './ui/LoadingBlock';
 export { default as EmptyState } from './ui/EmptyState';
 export type { EmptyStateProps } from './ui/EmptyState';
+export { default as FilterChip } from './ui/FilterChip';
+export type { FilterChipProps } from './ui/FilterChip';
+export { default as ActiveFilterChip } from './ui/ActiveFilterChip';
+export type { ActiveFilterChipProps } from './ui/ActiveFilterChip';
 export { default as FieldView } from './ui/FieldView';
 export type { FieldViewProps } from './ui/FieldView';
 

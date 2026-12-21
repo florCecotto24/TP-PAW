@@ -23,6 +23,7 @@ import { pageIndexFromParams, pagelessUrl, totalPagesOf } from '../../../api/pag
 import { apiAssetUrl, idFromUri, imageAssetUrl } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { formatDateLong } from '../../../i18n/dateFormat';
+import { formatDecimal } from '../../../i18n/numberFormat';
 import { useSessionStore } from '../../../session/sessionStore';
 import { apiErrorMessage } from '../../auth/errorMessage';
 import { carDetail, paths } from '../../../routes/paths';
@@ -209,7 +210,7 @@ export default function CarDetailPage() {
     ) : (
       title
     );
-  const ratingLabel = car.ratingAvg != null ? car.ratingAvg.toFixed(1) : undefined;
+  const ratingLabel = car.ratingAvg != null ? formatDecimal(car.ratingAvg) : undefined;
   const reviewCountLabel = reviewTotal ?? 0;
   const favoriteBusy = toggleFavorite.isPending;
   const isFavorited = favoriteQuery.data ?? false;

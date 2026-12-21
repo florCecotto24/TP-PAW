@@ -71,7 +71,6 @@ textarea {
 .form-control:focus-visible,
 .form-select:focus-visible,
 .form-check-input:focus-visible,
-.page-link:focus-visible,
 .nav-link:focus-visible,
 .dropdown-item:focus-visible,
 .btn-close:focus-visible,
@@ -181,28 +180,6 @@ textarea {
 hr {
     border-color: var(--color-border) !important;
     opacity: 1 !important;
-}
-
-.page-link {
-    background-color: var(--color-surface) !important;
-    border-color: var(--color-border) !important;
-    color: var(--color-text-muted) !important;
-}
-
-.page-link:hover {
-    background-color: var(--color-surface-elevated) !important;
-    color: var(--color-text) !important;
-}
-
-.page-item.active .page-link {
-    background-color: var(--color-primary) !important;
-    border-color: var(--color-primary) !important;
-    color: #FFFFFF !important;
-}
-
-.page-item.disabled .page-link {
-    background-color: var(--color-surface) !important;
-    color: var(--color-text-muted) !important;
 }
 
 .counterparty-summary-card {

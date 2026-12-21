@@ -1,66 +1,242 @@
 /* ------------------------------------------------------------------
-   6. CAR CARDS
+   6. CAR CARDS — glass card: photo with rounded corners, model and year, brand, rating and
+   minimum days, price and the "Ver" pill whose stretched link covers the whole card.
    ------------------------------------------------------------------ */
 .carcard {
-    background-color: var(--color-surface) !important;
-    border: 1px solid var(--color-border) !important;
-    border-radius: var(--radius-card) !important;
-    box-shadow: var(--shadow-card) !important;
-    transition: transform 0.35s ease-out, box-shadow 0.35s ease-out, border-color 0.35s ease-out !important;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    padding: 10px 10px 14px;
+    border-radius: var(--radius-panel);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-card);
+    transition: transform var(--transition-base), box-shadow var(--transition-base), opacity 0.6s ease-out;
 }
 
-.carcard:hover,
-.carcard:focus-within {
-    transform: translateY(-5px) !important;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.12) !important;
-    border-color: rgba(110, 141, 184, 0.28) !important;
+.carcard--clickable:hover,
+.carcard--clickable:focus-within {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover);
+}
+
+.carcard-media {
+    position: relative;
 }
 
 .carcard-image {
-    background-color: var(--color-surface-elevated) !important;
-    border-radius: var(--radius-card) var(--radius-card) 0 0 !important;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
+    border-radius: var(--radius-card);
+    background-color: var(--color-tint);
 }
 
 .carcard-image img {
-    transition: transform 0.6s ease-out !important;
-}
-
-.carcard:hover .carcard-image img,
-.carcard:focus-within .carcard-image img {
-    transform: scale(1.06) !important;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .no-image-badge {
-    color: rgba(0, 0, 0, 0.2) !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--color-disabled);
+    font-size: 4.5rem;
+}
+
+.carcard-market-badge {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 2;
+    max-width: calc(100% - 80px);
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.carcard-market-badge--below_market {
+    background: var(--color-good-bg);
+    color: var(--color-good);
+}
+
+.carcard-market-badge--at_market {
+    background: var(--glass-bg-strong);
+    color: var(--color-heading);
+}
+
+.carcard-market-badge--above_market {
+    background: var(--color-surface);
+    color: var(--color-warning-text);
+}
+
+.carcard-favorite-form {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 3;
+    margin: 0;
+}
+
+.carcard-favorite-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--color-heading);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+.carcard-favorite-btn:hover {
+    background: rgba(255, 255, 255, 0.92);
+}
+
+.carcard-favorite-btn--on,
+.carcard-favorite-btn--on:hover {
+    color: var(--color-danger);
+}
+
+.carcard-favorite-error {
+    padding: 0 8px;
+}
+
+.carcard-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 8px;
+}
+
+.carcard-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.carcard-model {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+}
+
+.carcard-year {
+    flex: none;
+    font-size: 14px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
 .carcard-brand {
-    color: var(--color-text-muted) !important;
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text-muted);
 }
 
-.carcard-price * {
-    color: var(--color-text-muted) !important;
+/* Brand and model are free text up to 50 chars: one line, cut with an ellipsis; title= keeps the whole. */
+.carcard-model,
+.carcard-brand {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
-.carcard-price .carcard-price-amount {
-    color: var(--color-primary) !important;
+.carcard-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text-muted);
 }
 
-.carcard-price .carcard-price-market-badge {
-    color: inherit !important;
+.carcard-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 
-.carcard-price-market-badge--below_market {
-    color: #3B6D11 !important;
+.carcard-star {
+    color: var(--color-star);
 }
 
-.carcard-price-market-badge--at_market {
-    color: #854F0B !important;
+.carcard-rating-value {
+    font-weight: 600;
+    color: var(--color-text);
 }
 
-.carcard-price-market-badge--above_market {
-    color: #791F1F !important;
+.carcard-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding: 4px 4px 0 8px;
+}
+
+.carcard-price {
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.carcard-price-amount {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+    font-variant-numeric: tabular-nums;
+}
+
+.carcard-view.btn {
+    flex: none;
+    min-height: 44px;
+    padding-left: 18px;
+    font-size: 15px;
+}
+
+.carcard-view.stretched-link::after {
+    z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carcard {
+        transition: none;
+    }
+
+    .carcard--clickable:hover,
+    .carcard--clickable:focus-within {
+        transform: none;
+    }
 }
 
 /* ------------------------------------------------------------------
@@ -160,56 +336,4 @@
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-}
-
-/* ------------------------------------------------------------------
-   27. CAR CARD VIEW CHIP — Airbnb-style overlay on hover
-   ------------------------------------------------------------------ */
-.carcard-image {
-    position: relative !important;
-}
-
-/* Dark gradient that rises from the bottom of the image */
-.carcard--clickable .carcard-image::before {
-    content: '';
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 55%;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.52), transparent);
-    opacity: 0;
-    transition: opacity 0.35s ease;
-    z-index: 1;
-    pointer-events: none;
-}
-
-.carcard--clickable:hover .carcard-image::before,
-.carcard--clickable:focus-within .carcard-image::before {
-    opacity: 1;
-}
-
-.carcard-view-chip {
-    position: absolute;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%) translateY(10px);
-    z-index: 2;
-    background: rgba(255, 255, 255, 0.95);
-    color: var(--color-text);
-    font-size: 0.76rem;
-    font-weight: 700;
-    padding: 6px 18px;
-    border-radius: var(--radius-pill);
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity 0.3s ease,
-                transform 0.35s cubic-bezier(0.34, 1.2, 0.64, 1);
-    pointer-events: none;
-    letter-spacing: 0.02em;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
-}
-
-.carcard--clickable:hover .carcard-view-chip,
-.carcard--clickable:focus-within .carcard-view-chip {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
 }

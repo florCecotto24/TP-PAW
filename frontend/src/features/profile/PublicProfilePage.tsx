@@ -4,6 +4,7 @@ import { useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
+import { formatDecimal } from '../../i18n/numberFormat';
 import { Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
 import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
 import { useUserBrief } from '../browse/hooks';
@@ -92,7 +93,7 @@ export default function PublicProfilePage() {
                     <div className="d-flex align-items-center gap-2 mt-2">
                       {rating != null ? (
                         <>
-                          <span className="counterparty-rating-value">{rating.toFixed(1)}</span>
+                          <span className="counterparty-rating-value">{formatDecimal(rating)}</span>
                           <ReviewStarsRow {...starsFromRating(rating)} />
                           {reviewCount > 0 && (
                             <span className="text-secondary small">

@@ -94,6 +94,13 @@
     margin: 0 auto;
 }
 
+.search-empty-state h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+}
+
 .search-empty-state__icon {
     width: 4rem;
     height: 4rem;
@@ -101,8 +108,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    background: var(--color-primary-soft);
+    border-radius: var(--radius-pill);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-soft);
     color: var(--color-primary);
     font-size: 1.75rem;
 }
@@ -115,6 +124,10 @@
 
 .search-empty-state__actions {
     margin-top: 1.5rem;
+}
+
+.ry-empty-panel {
+    border-radius: var(--radius-panel);
 }
 
 .btn-action {
@@ -139,19 +152,21 @@
 
 .ryden-loading-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
     padding: 1rem 0;
 }
 
 .ryden-loading-grid__card {
-    height: 280px;
-    border-radius: var(--radius-card);
+    aspect-ratio: 4 / 5;
+    border-radius: var(--radius-panel);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-card);
     background: linear-gradient(
         90deg,
-        var(--color-surface-elevated) 0%,
-        var(--color-surface) 50%,
-        var(--color-surface-elevated) 100%
+        var(--glass-bg) 0%,
+        rgba(255, 255, 255, 0.92) 50%,
+        var(--glass-bg) 100%
     );
     background-size: 200% 100%;
     animation: ryden-shimmer 1.4s ease-in-out infinite;
@@ -166,6 +181,12 @@
 @keyframes ryden-shimmer {
     0% { background-position: 100% 0; }
     100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ryden-loading-grid__card {
+        animation: none;
+    }
 }
 
 .ryden-not-found {
