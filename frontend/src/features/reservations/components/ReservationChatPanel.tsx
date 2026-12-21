@@ -2,11 +2,17 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sameResource } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
-import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
-import { sessionClient } from '../../../session/sessionStore';
 import { useClientConfig } from '../../../api/clientConfig';
-import { idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
+import { apiErrorMessage } from '../../auth/errorMessage';
+import {
+  followMessagesPage,
+  idFromUri,
+  lastUnseenReceived,
+  listMessagesLatestPage,
+  markMessageSeen,
+  pollMessagesAfter,
+} from '../api';
 import {
   CHAT_FILE_ACCEPT,
   chatLimits,
@@ -18,6 +24,7 @@ import { sendChatMessage } from '../chatUpload';
 import { isChatAvailable } from '../reservationChat';
 import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
 import { useCurrentUser } from '../useCurrentUser';
+import { usePageVisible } from '../usePageVisible';
 import type { MessageDto, ReservationDto } from '../types';
 import { ChatAttachmentPreview, Avatar } from '../../../components/ryden';
 
@@ -174,16 +181,25 @@ export default function ReservationChatPanel({
   const { stickyDayKey, dayBarScrolling, showDayBar, registerSeparator, syncStickyToLastDay } =
     useReservationChatStickyDay(messagesRef, hasMessages);
 
-  const acknowledgeReceipts = useCallback(
-    (loaded: MessageDto[]) => {
-      const target = lastUnseenReceived(loaded, myUri);
-      if (!target?.links.self) return;
-      void markMessageSeen(target.links.self).catch(() => {
-        /* lectura en segundo plano: no bloquear el chat */
-      });
-    },
-    [myUri],
-  );
+  // Messages are read only while the chat is open in a visible tab: then they are polled and marked as seen.
+  const pageVisible = usePageVisible();
+  const reading = expanded && pageVisible;
+  const readingRef = useRef(reading);
+  readingRef.current = reading;
+  const myUriRef = useRef(myUri);
+  myUriRef.current = myUri;
+  const messagesStateRef = useRef<MessageDto[]>(messages);
+  messagesStateRef.current = messages;
+
+  // Stable on purpose (it reads refs): a new identity would reload the history.
+  const acknowledgeReceipts = useCallback((loaded: MessageDto[]) => {
+    if (!readingRef.current) return;
+    const target = lastUnseenReceived(loaded, myUriRef.current);
+    if (!target?.links.self) return;
+    void markMessageSeen(target.links.self).catch(() => {
+      /* background read receipt: never blocks the chat */
+    });
+  }, []);
 
   const loadLatest = useCallback(async () => {
     if (!messagesUri) return;
@@ -214,28 +230,29 @@ export default function ReservationChatPanel({
     void loadLatest();
   }, [chatAvailable, loadLatest, messagesUri]);
 
+  // Opening the chat (or coming back to its tab) reads what was already loaded.
   useEffect(() => {
-    if (!messagesUri || !onLastPage || !chatAvailable) return;
+    if (reading) acknowledgeReceipts(messagesStateRef.current);
+  }, [reading, acknowledgeReceipts]);
+
+  useEffect(() => {
+    if (!messagesUri || !onLastPage || !chatAvailable || !reading) return;
     const timer = window.setInterval(() => {
-      setMessages((prev) => {
-        // Poll even when the thread is empty (no cursor: the first page): otherwise the first
-        // message from the counterparty never appears until remount/reload.
-        const after = latestMessageUri(prev);
-        void listMessages(messagesUri, { after })
-          .then((res) => {
-            if (res.data?.length) {
-              setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
-              acknowledgeReceipts(res.data as MessageDto[]);
-            }
-          })
-          .catch(() => {
-            /* polling en segundo plano */
-          });
-        return prev;
-      });
+      // Poll even when the thread is empty (no cursor: the first page): otherwise the first
+      // message from the counterparty never appears until remount/reload.
+      const after = latestMessageUri(messagesStateRef.current);
+      void pollMessagesAfter(messagesUri, after)
+        .then((fresh) => {
+          if (fresh.length === 0) return;
+          setMessages((cur) => mergeMessages(cur, fresh));
+          acknowledgeReceipts(fresh);
+        })
+        .catch(() => {
+          /* background polling */
+        });
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [messagesUri, onLastPage, chatAvailable, acknowledgeReceipts]);
+  }, [messagesUri, onLastPage, chatAvailable, reading, acknowledgeReceipts]);
 
   useEffect(() => {
     if (onLastPage) {
@@ -311,7 +328,7 @@ export default function ReservationChatPanel({
     if (!link || paging) return;
     setPaging(true);
     try {
-      const res = await sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.message });
+      const res = await followMessagesPage(link);
       setMessages(res.data ?? []);
       setPageLinks({ prev: res.page.prev, next: res.page.next });
       setLoadError(null);
@@ -367,7 +384,7 @@ export default function ReservationChatPanel({
       if (err instanceof Error && err.message === 'timeout') {
         setSendError(t('res.chat.uploadTimeout'));
       } else if (err instanceof ApiError) {
-        setSendError(err.message || t('res.chat.sendError'));
+        setSendError(apiErrorMessage(t, err));
       } else {
         setSendError(t('res.chat.sendError'));
       }

@@ -291,6 +291,28 @@ export async function listMessagesLatestPage(
   return listMessages(messagesUri, { page: lastPage, pageSize });
 }
 
+/** Follows a page link of the chat history (`Link` rel first/prev/next/last). */
+export function followMessagesPage(link: string): Promise<ApiResponse<MessageDto[]>> {
+  return sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.message });
+}
+
+/** At most this many batches per poll: a chat that keeps growing waits for the next poll. */
+const MAX_POLL_BATCHES = 5;
+
+/**
+ * The messages after `after` (the newest the client has), following the `next` link the API sends
+ * while a batch comes full. Empty when there is nothing new.
+ */
+export async function pollMessagesAfter(messagesUri: string, after: string | undefined): Promise<MessageDto[]> {
+  const collected: MessageDto[] = [];
+  let res = await listMessages(messagesUri, { after });
+  for (let batch = 1; ; batch++) {
+    collected.push(...(res.data ?? []));
+    if (!res.page.next || batch >= MAX_POLL_BATCHES) return collected;
+    res = await followMessagesPage(res.page.next);
+  }
+}
+
 /**
  * Marks a received message as seen (`PATCH` with `{"seen": true}` on its own URN); the server marks the
  * earlier received messages too ("read up to here"). Kept apart from the GET so reading never mutates.

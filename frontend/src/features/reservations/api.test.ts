@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
-import { getUserContact, lastUnseenReceived, listReservations, postReview } from './api';
+import { getUserContact, lastUnseenReceived, listReservations, pollMessagesAfter, postReview } from './api';
 import type { MessageDto } from './types';
 
 type PostCall = {
@@ -157,5 +157,47 @@ describe('reservations api hypermedia', () => {
     const target = lastUnseenReceived([msg('/m/1', '/users/7', true), msg('/m/2', '/users/5', false)], '/users/5');
     // 3.Assert
     expect(target).toBeNull();
+  });
+
+  it('testPollMessagesAfterFollowsTheNextLinkOfAFullBatch', async () => {
+    // 1.Arrange — a full batch with a next link, then the last one
+    const msg = (self: string) => ({ links: { self } }) as unknown as MessageDto;
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: [msg('/m/2'), msg('/m/3')],
+      status: 200,
+      page: { next: '/messages?after=/m/3' },
+      location: null,
+      headers: new Headers(),
+    });
+    vi.mocked(sessionClient.follow).mockResolvedValueOnce({
+      data: [msg('/m/4')],
+      status: 200,
+      page: {},
+      location: null,
+      headers: new Headers(),
+    });
+
+    // 2.Act
+    const fresh = await pollMessagesAfter('/messages', '/m/1');
+
+    // 3.Assert
+    expect(fresh.map((m) => m.links.self)).toEqual(['/m/2', '/m/3', '/m/4']);
+  });
+
+  it('testPollMessagesAfterIsEmptyWithNothingNew', async () => {
+    // 1.Arrange
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: undefined,
+      status: 204,
+      page: {},
+      location: null,
+      headers: new Headers(),
+    });
+
+    // 2.Act
+    const fresh = await pollMessagesAfter('/messages', '/m/1');
+
+    // 3.Assert
+    expect(fresh).toEqual([]);
   });
 });
