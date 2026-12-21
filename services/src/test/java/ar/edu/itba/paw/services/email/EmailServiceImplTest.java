@@ -25,6 +25,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
@@ -189,6 +191,42 @@ public class EmailServiceImplTest {
         Assertions.assertTrue(
                 log.startsWith("ERROR Failed to send reservation reminder email (reservation id=41)"), log);
         Assertions.assertFalse(log.contains("rider@test.com"), log);
+    }
+
+    @Test
+    public void testACancellationIsMailedToTheRiderAndTheOwner() {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceSendingWith(sender).sendReservationCancellationEmail(cancellationPayload(true));
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("rider@test.com", "owner@test.com"), recipients(sender));
+    }
+
+    @Test
+    public void testACancellationWithARefundIsNotMailedTwiceToTheOwner() {
+        // 1.Arrange — the owner gets the refund obligation mail instead
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceSendingWith(sender).sendReservationCancellationEmail(cancellationPayload(false));
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("rider@test.com"), recipients(sender));
+    }
+
+    private static ReservationCancellationEmailPayload cancellationPayload(final boolean notifyOwner) {
+        return ReservationCancellationEmailPayload.builder()
+                .mail(reminderPayload())
+                .cancellationStatus(Reservation.Status.CANCELLED_BY_RIDER)
+                .notifyOwnerCancellation(notifyOwner)
+                .build();
+    }
+
+    private static List<String> recipients(final RecordingJavaMailSender sender) {
+        return sender.sent().stream().map(EmailServiceImplTest::toSentMail).map(SentMail::to).toList();
     }
 
     private static EmailServiceImpl serviceSendingWith(final JavaMailSender sender) {

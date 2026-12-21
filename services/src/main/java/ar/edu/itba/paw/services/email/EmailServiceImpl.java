@@ -312,12 +312,17 @@ public class EmailServiceImpl implements EmailService {
 
         final Context riderCtx = buildReservationCancellationRiderMailContext(
                 mail, mail.getMessageLocale(), cancellationStatus);
-        final Context ownerCtx = buildReservationCancellationOwnerMailContext(
-                mail, mail.getOwnerMailLocale(), cancellationStatus);
 
         try {
             sendReservationCancellationToClient(mail, riderCtx, mail.getRecipientEmail());
-            sendReservationCancellationToOwner(mail, ownerCtx);
+            if (!payload.isNotifyOwnerCancellation()) {
+                // The owner learns of the cancellation from the refund obligation mail instead.
+                LOGGER.atInfo().addArgument(mail.getReservationId())
+                        .log("Reservation cancellation email sent to the rider (reservation id={})");
+                return;
+            }
+            sendReservationCancellationToOwner(mail, buildReservationCancellationOwnerMailContext(
+                    mail, mail.getOwnerMailLocale(), cancellationStatus));
             LOGGER.atInfo().addArgument(mail.getReservationId())
                     .log("Reservation cancellation emails sent to the rider and the owner (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
