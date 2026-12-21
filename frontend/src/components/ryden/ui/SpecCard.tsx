@@ -1,14 +1,20 @@
 export interface SpecCardProps {
   icon: string;
   label: string;
+  value: string;
 }
 
-/** Espejo de {@code ryden:specCard}. */
-export default function SpecCard({ icon, label }: SpecCardProps) {
+/** One specification of a list: an icon disc, the label and its value. Render it inside a {@code ul}. */
+export default function SpecCard({ icon, label, value }: SpecCardProps) {
   return (
-    <div className="spec-card border rounded-4 p-3 text-center h-100 d-flex flex-column align-items-center justify-content-center gap-2">
-      <i className={`bi bi-${icon} fs-3 text-primary`} aria-hidden="true"></i>
-      <span className="small fw-medium text-dark">{label}</span>
-    </div>
+    <li className="ry-spec">
+      <span className="ry-spec__icon" aria-hidden="true">
+        <i className={`bi bi-${icon}`}></i>
+      </span>
+      <span className="ry-spec__text">
+        <span className="ry-spec__label">{label}</span>
+        <span className="ry-spec__value">{value}</span>
+      </span>
+    </li>
   );
 }

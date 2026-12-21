@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Pagination, SortBar, LoadingBlock } from '../../../components/ryden';
 import BrowseCarCard from '../components/BrowseCarCard';
@@ -19,6 +19,7 @@ import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
 export default function SearchPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const pageIndex = pageIndexFromParams(searchParams);
   const search = useSearchCarsPage(filters, pageIndex + 1, SEARCH_PAGE_SIZE);
@@ -132,6 +133,7 @@ export default function SearchPage() {
                 <div key={car.links.self} className="col d-flex justify-content-center">
                   <BrowseCarCard
                     car={car}
+                    fromSearch={location.search}
                     searchQuery={
                       filters.flexible && filters.flexMonth
                         ? { flexMonth: filters.flexMonth }

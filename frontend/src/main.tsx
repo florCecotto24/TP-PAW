@@ -12,7 +12,6 @@ import '@fontsource-variable/encode-sans/wght.css';
 import 'flatpickr/dist/flatpickr.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import './styles/components/forms-and-modals.css';
-import './styles/components/car-card.css';
 import './styles/components/search-car-detail-reservations.css';
 import './styles/components/reservation-chat.css';
 import './styles/components/profile.css';

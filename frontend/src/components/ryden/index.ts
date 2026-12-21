@@ -58,8 +58,6 @@ export { default as CarDetailGalleryGrid } from './car/CarDetailGalleryGrid';
 export type { CarDetailGalleryGridProps, GalleryMediaItem } from './car/CarDetailGalleryGrid';
 export { default as CarDetailGalleryModal } from './car/CarDetailGalleryModal';
 export type { CarDetailGalleryModalProps } from './car/CarDetailGalleryModal';
-export { default as DetailListingMeta } from './car/DetailListingMeta';
-export type { DetailListingMetaProps } from './car/DetailListingMeta';
 export { default as PriceMarketInsightCard } from './car/PriceMarketInsightCard';
 export type { PriceMarketInsightCardProps, PriceMarketInsight } from './car/PriceMarketInsightCard';
 export { default as SimilarVehiclesHeader } from './car/SimilarVehiclesHeader';
