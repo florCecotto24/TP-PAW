@@ -1,11 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
 import { ApiError, type ApiResponse } from '../../../api/client';
-import { getCar, getReservation, getUserContact, listReviews, type UserContactView } from '../api';
+import {
+  getCar,
+  getReservation,
+  getUserContact,
+  listReviews,
+  patchReservation,
+  type UserContactView,
+} from '../api';
 import type { ReservationDto } from '../types';
 import ReservationDetailPage from './ReservationDetailPage';
 
@@ -15,6 +22,7 @@ vi.mock('../api', async (importOriginal) => ({
   getReservation: vi.fn(),
   getUserContact: vi.fn(),
   listReviews: vi.fn(),
+  patchReservation: vi.fn(),
 }));
 
 const RESERVATION_URI = '/paw-2026a-08/api/reservations/42';
@@ -36,6 +44,16 @@ const RESERVATION: ReservationDto = {
     owner: OWNER_URI,
     reviews: '/paw-2026a-08/api/reviews?reservationId=42',
   },
+};
+
+const PENDING_RESERVATION: ReservationDto = {
+  ...RESERVATION,
+  startDate: '2099-04-01T13:00:00Z',
+  endDate: '2099-04-05T13:00:00Z',
+  status: 'pending',
+  hasPaymentReceipt: false,
+  checkInTime: '10:00',
+  checkOutTime: '10:00',
 };
 
 const CONTACTS: Record<string, UserContactView> = {
@@ -149,5 +167,97 @@ describe('ReservationDetailPage contact panel', () => {
     // 3.Assert
     expect(await screen.findByText(i18n.t('res.detail.actionError.forbidden'))).toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+  });
+});
+
+describe('ReservationDetailPage actions', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    vi.mocked(getReservation).mockResolvedValue(ok(PENDING_RESERVATION));
+    vi.mocked(getCar).mockResolvedValue(
+      ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: '/paw-2026a-08/api/cars/9' } }),
+    );
+    vi.mocked(listReviews).mockResolvedValue(ok([]));
+    vi.mocked(getUserContact).mockImplementation(async (uri) => ok(CONTACTS[uri]));
+  });
+
+  afterEach(() => {
+    cleanup();
+    useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testAFailedDateEditShowsItsErrorBesideTheActions', async () => {
+    // 1.Arrange — the server rejects these exact dates; a rejection left unhandled fails the run
+    vi.mocked(patchReservation).mockImplementation(async (uri, body) => {
+      if (
+        uri === RESERVATION_URI
+        && body.startDate === '2099-04-01T10:00:00'
+        && body.endDate === '2099-04-05T10:00:00'
+      ) {
+        throw new ApiError(400);
+      }
+      return ok(PENDING_RESERVATION);
+    });
+    renderAs(RIDER_URI);
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('res.detail.editDates') }));
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('res.detail.saveDates') }));
+
+    // 3.Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('res.detail.actionError.validation'));
+  });
+
+  it('testTheOwnerOfAPendingReservationSeesWhatIsAwaitedAndCanCancel', async () => {
+    // 1.Arrange — the pending reservation of beforeEach
+
+    // 2.Act
+    renderAs(OWNER_URI);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('res.detail.alert.pendingPaymentOwner'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: i18n.t('res.detail.cancelAction') })).toBeInTheDocument();
+  });
+
+  it('testTheCancelDialogOfAPaidReservationTellsTheOwnerAboutTheRefund', async () => {
+    // 1.Arrange
+    vi.mocked(getReservation).mockResolvedValue(
+      ok({ ...PENDING_RESERVATION, status: 'accepted', hasPaymentReceipt: true }),
+    );
+    renderAs(OWNER_URI);
+
+    // 2.Act
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('res.detail.cancelAction') }));
+
+    // 3.Assert
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(i18n.t('res.detail.cancelModalRefundOwner'))).toBeInTheDocument();
+  });
+
+  it('testTheCancelDialogGoesBackWithVolverInsteadOfCancelar', async () => {
+    // 1.Arrange
+    renderAs(RIDER_URI);
+
+    // 2.Act
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('res.detail.cancelAction') }));
+
+    // 3.Assert
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: i18n.t('res.detail.cancelModalBack') })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: i18n.t('res.detail.cancelEdit') })).toBeNull();
+  });
+
+  it('testTheHandoverTimesUseTheSameClockAsTheDates', async () => {
+    // 1.Arrange — 13:00 UTC is 10:00 in Buenos Aires, the same wall time as the handover
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByText('01/04/2099, 10:00')).toBeInTheDocument();
+    expect(screen.getByText('Retiro 10:00 · Devolución 10:00')).toBeInTheDocument();
   });
 });

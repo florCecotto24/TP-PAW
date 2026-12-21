@@ -6,6 +6,7 @@ import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
 import { LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
 import { getCar, getReservation, idFromUri, uploadReceipt } from '../api';
 import { formatDateTime, formatPrice } from '../format';
+import { visibleDeadlines } from '../reservationActions';
 import { paths } from '../../../routes/paths';
 import { carDetailTo, myReservationDetailTo, type ReservationConfirmationLocationState } from '../../../routes/navigationState';
 import { resolveResourceUri } from '../../../api/resourceUri';
@@ -80,6 +81,7 @@ export default function ReservationConfirmationPage() {
 
   const heading = t('res.confirmation.title');
   const receiptLocked = Boolean(reservation?.hasPaymentReceipt || uploadDone);
+  const paymentStillOwed = Boolean(reservation && visibleDeadlines(reservation).payment && !uploadDone);
   const ownerCbuLabel = reservation?.ownerCbu ?? lastOwnerCbu ?? '—';
   const carDetailLink = reservation?.links?.car
     ? carDetailTo(idFromUri(reservation.links.car) ?? '', reservation.links.car)
@@ -115,7 +117,7 @@ export default function ReservationConfirmationPage() {
                       {t('res.confirmation.contactAfterCar')} <strong>{currentUser?.email}</strong>{' '}
                       {t('res.confirmation.contactAfterEmail')}
                     </p>
-                    {reservation.paymentProofDeadlineAt ? (
+                    {paymentStillOwed ? (
                       <div className="small text-secondary mx-auto" style={{ maxWidth: '32rem' }}>
                         <p className="mb-0">
                           {t('res.confirmation.paymentProofNoticeUntil', {

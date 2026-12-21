@@ -87,6 +87,14 @@ export function formatDate(
   }).format(d);
 }
 
+function timeOptions(language: string | undefined): Intl.DateTimeFormatOptions {
+  return {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: isSpanishLanguage(language) ? 'h23' : 'h12',
+  };
+}
+
 /** Fecha con hora en la zona de negocio. */
 export function formatDateTime(value: string | null | undefined, language?: string): string {
   if (!value) return '';
@@ -100,8 +108,7 @@ export function formatDateTime(value: string | null | undefined, language?: stri
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+      ...timeOptions(language),
     }).format(d);
   }
   return new Intl.DateTimeFormat(locale, {
@@ -109,8 +116,18 @@ export function formatDateTime(value: string | null | undefined, language?: stri
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+    ...timeOptions(language),
+  }).format(d);
+}
+
+export function formatWallTime(hhmm: string | null | undefined, language?: string): string {
+  if (!hhmm) return '';
+  const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(hhmm.trim());
+  if (!match) return hhmm;
+  const d = new Date(Date.UTC(2000, 0, 1, Number(match[1]), Number(match[2])));
+  return new Intl.DateTimeFormat(resolveIntlLocale(language), {
+    ...timeOptions(language),
+    timeZone: 'UTC',
   }).format(d);
 }
 
@@ -136,8 +153,7 @@ export function formatTime(value: string | null | undefined, language?: string):
   const locale = resolveIntlLocale(language);
   return new Intl.DateTimeFormat(locale, {
     timeZone: APP_TIMEZONE,
-    hour: '2-digit',
-    minute: '2-digit',
+    ...timeOptions(language),
   }).format(d);
 }
 

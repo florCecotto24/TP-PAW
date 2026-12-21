@@ -22,7 +22,7 @@ export interface CarReservationCardProps {
   showRefundBadge?: boolean;
 }
 
-function statusBadgeClass(statusKey: string): string {
+export function statusBadgeClass(statusKey: string): string {
   if (statusKey === 'accepted') return 'bg-success';
   if (statusKey.startsWith('cancelled')) return 'bg-danger';
   if (statusKey === 'started') return 'bg-info text-dark';

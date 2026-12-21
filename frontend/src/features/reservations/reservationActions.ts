@@ -32,19 +32,11 @@ export interface ReservationActions {
   canEditDates: boolean;
   /** Owner marca el auto como devuelto. */
   canMarkReturned: boolean;
-  /** Puede cancelar (rider u owner) en estados no terminales. */
+  /** Rider or owner: pending without a receipt, or accepted before its start (as the server allows). */
   canCancel: boolean;
   /** Accepted, started or finished: the rider after endDate, the owner only after carReturned. */
   canReview: boolean;
 }
-
-const TERMINAL = new Set([
-  'cancelled',
-  'cancelled_by_rider',
-  'cancelled_by_owner',
-  'cancelled_due_to_missing_payment_proof',
-  'finished',
-]);
 
 const REVIEWABLE = new Set(['accepted', 'started', 'finished']);
 
@@ -98,8 +90,9 @@ export function availableActions(
 ): ReservationActions {
   const status = reservation.status;
   const isPending = status === 'pending';
-  const isTerminal = TERMINAL.has(status);
   const isFinished = status === 'finished';
+  const started = Date.parse(reservation.startDate);
+  const beforeStart = Number.isFinite(started) && now.getTime() < started;
   const periodEnded = reservationPeriodEnded(reservation, now);
   // Comprobante ya subido (flags del server; los links de descarga son condicionales).
   const hasPaymentReceipt = reservation.hasPaymentReceipt === true;
@@ -123,7 +116,10 @@ export function availableActions(
       !reservation.carReturned &&
       periodEnded &&
       (status === 'accepted' || status === 'started' || isFinished),
-    canCancel: side !== 'none' && !isTerminal,
+    // Mirrors ReservationWorkflowServiceImpl.cancelReservationAsParticipant.
+    canCancel:
+      side !== 'none' &&
+      ((isPending && !hasPaymentReceipt) || (status === 'accepted' && beforeStart)),
     // Mirrors ReviewServiceImpl, including the review-auto-skip-days window.
     canReview:
       REVIEWABLE.has(status) &&
@@ -132,6 +128,44 @@ export function availableActions(
           reservation.carReturned === true &&
           isOwnerReviewWindowOpen(reservation, now))),
   };
+}
+
+export interface VisibleDeadlines {
+  payment: boolean;
+  refund: boolean;
+}
+
+export function visibleDeadlines(
+  reservation: Pick<
+    ReservationDto,
+    | 'status'
+    | 'hasPaymentReceipt'
+    | 'hasRefundReceipt'
+    | 'paymentRefundRequired'
+    | 'paymentProofDeadlineAt'
+    | 'refundProofDeadlineAt'
+  >,
+): VisibleDeadlines {
+  return {
+    payment:
+      Boolean(reservation.paymentProofDeadlineAt) &&
+      reservation.status === 'pending' &&
+      reservation.hasPaymentReceipt !== true,
+    refund:
+      Boolean(reservation.refundProofDeadlineAt) &&
+      reservation.paymentRefundRequired &&
+      REFUNDABLE_CANCELLED.has(reservation.status) &&
+      reservation.hasRefundReceipt !== true,
+  };
+}
+
+// Mirrors ReservationJpaDao.updateParticipantCancellationWithRefundMeta: a refund is owed iff paid, whoever cancels.
+export function cancelRefundNotice(
+  reservation: Pick<ReservationDto, 'hasPaymentReceipt'>,
+  side: Side,
+): 'rider' | 'owner' | null {
+  if (reservation.hasPaymentReceipt !== true || side === 'none') return null;
+  return side;
 }
 
 /** Status que produce una cancelación según el lado. */
