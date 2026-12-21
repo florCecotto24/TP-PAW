@@ -111,7 +111,9 @@ public final class ReservationReceiptHttpSupport {
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        final boolean created = attach.attach(viewer.getUserId(), reservationId, defaultFilename, contentType, bytes);
-        return created ? Response.created(receiptUri).build() : Response.noContent().build();
+        // The receipt is downloaded under this name, so it carries the extension of its type.
+        final String filename = BinaryContentResponses.fallbackFileName(defaultFilename, contentType);
+        final boolean created = attach.attach(viewer.getUserId(), reservationId, filename, contentType, bytes);
+        return BinaryContentResponses.stored(created, receiptUri);
     }
 }

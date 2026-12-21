@@ -1549,9 +1549,10 @@ paths:
       tags: [reservations, files]
       summary: Descargar comprobante de pago (participantes)
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ReceiptFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [reservations, files]
       summary: Subir o reemplazar el comprobante de pago (rider)
@@ -1564,8 +1565,17 @@ paths:
         `cancelled_due_to_missing_payment_proof` si no.
       requestBody:
         required: true
+        description: El archivo mismo, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          application/octet-stream:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+          application/pdf:
             schema: { type: string, format: binary }
       responses:
         "201":
@@ -1577,8 +1587,11 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: La reserva no está PENDING o venció el plazo de carga.
+          description: >
+            La reserva no está PENDING, venció el plazo de carga, o el rider, el auto o su dueño dejaron
+            de poder reservar (rider bloqueado, auto no activo, dueño bloqueado).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   # --- Comprobante de reintegro (owner) ---
   /reservations/{id}/refund-receipt:
@@ -1588,9 +1601,10 @@ paths:
       tags: [reservations, files]
       summary: Descargar comprobante de reintegro (participantes)
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ReceiptFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [reservations, files]
       summary: Subir o reemplazar el comprobante de reintegro (owner)
@@ -1601,8 +1615,17 @@ paths:
         debe ningún comprobante vencido.
       requestBody:
         required: true
+        description: El archivo mismo, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          application/octet-stream:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+          application/pdf:
             schema: { type: string, format: binary }
       responses:
         "201":
@@ -1616,6 +1639,7 @@ paths:
         "409":
           description: La reserva no está cancelada o no debe reintegro.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   #############################################################################
   # RESERVATION MESSAGES (chat) — entidad débil
@@ -1765,10 +1789,14 @@ paths:
     get:
       tags: [reservations, files]
       summary: Descargar el adjunto de un mensaje (participantes)
+      description: >
+        Sirve imágenes, videos, PDF, documentos de Office, texto plano y zip; un `Accept` que no
+        admite ninguno (por ejemplo, solo `application/json`) es un `406`.
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
 
   #############################################################################
   # CATÁLOGO: BRANDS / MODELS
@@ -2272,6 +2300,29 @@ components:
       content:
         image/*:
           schema: { type: string, format: binary }
+    ReceiptFile:
+      description: Bytes de un comprobante (imagen o PDF), bajado con la extensión de su tipo.
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/gif:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+        application/pdf:
+          schema: { type: string, format: binary }
+    NotAcceptable:
+      description: >
+        406 — El `Accept` no admite ninguno de los tipos que sirve el recurso (por ejemplo,
+        `application/json` sobre un binario).
+    UnsupportedMediaType:
+      description: >
+        415 — El `Content-Type` del body no es uno de los tipos que el recurso guarda.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryFile:
       description: Bytes de un archivo (pdf/imagen/video; content-type detectado).
       content:
