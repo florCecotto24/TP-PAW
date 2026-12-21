@@ -67,6 +67,18 @@
     box-shadow: none !important;
 }
 
+/* Phone: the field keeps a readable width and "clear filters" drops to its own line. */
+@media (max-width: 575.98px) {
+    :has(> .ryden-search-pill) {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .ryden-search-pill {
+        flex-basis: 12rem;
+    }
+}
+
 /* ------------------------------------------------------------------
    21. FILTER DROPDOWNS — refined pill chips
    ------------------------------------------------------------------ */

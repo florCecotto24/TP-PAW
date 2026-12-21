@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -210,6 +210,21 @@ describe('SearchPage', () => {
 
     // 3.Assert — one entry: a single Back returns to the search before the range
     expect([applied, currentUrl()]).toEqual(['?query=fiat&priceMin=500&priceMax=900&page=0', '?query=fiat']);
+  });
+
+  it('testEscapeInDrawerAppliesTypedPrice', () => {
+    // 1.Arrange
+    renderAt('/search?query=fiat');
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    const maximum = within(screen.getByRole('dialog')).getByLabelText('Máximo');
+    maximum.focus();
+    fireEvent.change(maximum, { target: { value: '900' } });
+
+    // 2.Act
+    fireEvent.keyDown(maximum, { key: 'Escape', code: 'Escape', keyCode: 27 });
+
+    // 3.Assert
+    expect(currentUrl()).toBe('?query=fiat&priceMax=900&page=0');
   });
 
   it('testClearFiltersDropsQueryAndDates', () => {

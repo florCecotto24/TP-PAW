@@ -89,6 +89,10 @@ export default function SearchPage() {
   const clearFilters = () => pushParams(new URLSearchParams());
   const onSortChange = (urlSort: string) => applyFilters({ ...filters, sort: urlSortToApiSort(urlSort) });
   const closeDrawer = () => setDrawerOpen(false);
+  // Escape closes the drawer with the focus still inside: the blur applies a typed price first.
+  const leaveDrawerField = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
 
   const baseUrl = searchBasePath(searchParams);
   const activeFilters = hasActiveSearchFilters(searchParams);
@@ -249,6 +253,7 @@ export default function SearchPage() {
       <Offcanvas
         show={drawerOpen}
         onHide={closeDrawer}
+        onEscapeKeyDown={leaveDrawerField}
         placement="start"
         className="ry-filter-drawer"
         aria-labelledby="search-drawer-title"
