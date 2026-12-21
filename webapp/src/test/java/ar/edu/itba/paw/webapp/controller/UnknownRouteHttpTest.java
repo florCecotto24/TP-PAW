@@ -83,7 +83,7 @@ class UnknownRouteHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/nope", "/reservations/1/nope", "/cars/1/nope", "/users/1/documents"})
+    @ValueSource(strings = {"/nope", "/reservations/1/nope", "/cars/1/nope", "/users/1/documents", "/cars/abc"})
     void testAnUnknownRouteIsNotFoundWithoutASession(final String path) throws Exception {
         // 1.Arrange — no session
 
