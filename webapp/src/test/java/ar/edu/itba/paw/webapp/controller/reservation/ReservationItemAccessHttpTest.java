@@ -27,7 +27,8 @@ import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
 /**
- * {@code GET} and {@code PATCH /reservations/{id}}: 404 when the reservation does not exist, 403 when it is not yours,
+ * Who reads and changes reservations: {@code GET} and {@code PATCH /reservations/{id}} answer the rider and the owner,
+ * 403 to anyone else and 404 when the reservation does not exist; {@code GET /reservations} lists a user's own. Also
  * the representation the {@code Accept} header asks for, and the body type of {@code POST /reservations}.
  */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
@@ -84,6 +85,59 @@ class ReservationItemAccessHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(jdbcTemplate, "reservations", "cars", "users");
+    }
+
+    @Test
+    void testTheRiderReadsTheirReservation() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testTheOwnerReadsTheReservationOfTheirCar() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testAStrangerCannotCancelTheReservationOfOthers() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, CANCEL_BODY,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testTheRiderListsTheirReservations() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD),
+                request -> request.setQueryString("rider=/users/" + idOf(RIDER)));
+
+        // 3.Assert
+        assertEquals("1", response.getHeader("X-Total-Count"));
+    }
+
+    @Test
+    void testListingTheReservationsOfAnotherUserIsForbidden() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD),
+                request -> request.setQueryString("rider=/users/" + idOf(RIDER)));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
     @Test
