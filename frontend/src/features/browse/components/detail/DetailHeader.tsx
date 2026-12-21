@@ -14,6 +14,13 @@ export type DetailSaveAction =
   | { kind: 'login' }
   | { kind: 'toggle'; saved: boolean; busy: boolean; error: boolean; onToggle: () => void };
 
+/** How "Share" can hand the link over in this browser; null when it has no way. */
+export function shareMethod(nav: Pick<Navigator, 'share' | 'clipboard'>): 'webShare' | 'clipboard' | null {
+  if (typeof nav.share === 'function') return 'webShare';
+  if (typeof nav.clipboard?.writeText === 'function') return 'clipboard';
+  return null;
+}
+
 export interface DetailHeaderProps {
   car: CarDto;
   /** The car's name with its year, as the breadcrumb and the gallery name it. */
@@ -45,7 +52,8 @@ export default function DetailHeader({
 
   async function share() {
     const url = window.location.href;
-    if (typeof navigator.share === 'function') {
+    const method = shareMethod(navigator);
+    if (method === 'webShare') {
       try {
         await navigator.share({ url });
       } catch {
@@ -54,6 +62,7 @@ export default function DetailHeader({
       return;
     }
     try {
+      if (method !== 'clipboard') throw new Error('No clipboard');
       await navigator.clipboard.writeText(url);
       setShareStatus(t('browse.detail.shareCopied'));
     } catch {

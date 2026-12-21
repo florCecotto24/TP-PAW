@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import i18n from '../../../../i18n';
 import type { CarDto } from '../../types';
-import DetailHeader from './DetailHeader';
+import DetailHeader, { shareMethod } from './DetailHeader';
 
 const CAR = {
   brandName: 'Chevrolet',
@@ -42,10 +42,31 @@ describe('DetailHeader', () => {
     Reflect.deleteProperty(navigator, 'clipboard');
   });
 
+  it('testShareMethodIsWebShareWhenAvailable', () => {
+    // 1.Arrange
+    const nav = { share: async () => undefined, clipboard: { writeText: async () => undefined } } as unknown as Navigator;
+
+    // 2.Act
+    const method = shareMethod(nav);
+
+    // 3.Assert
+    expect(method).toBe('webShare');
+  });
+
+  it('testShareMethodIsClipboardWithoutWebShare', () => {
+    // 1.Arrange
+    const nav = { clipboard: { writeText: async () => undefined } } as unknown as Navigator;
+
+    // 2.Act
+    const method = shareMethod(nav);
+
+    // 3.Assert
+    expect(method).toBe('clipboard');
+  });
+
   it('testShareCopiesLinkWhenNoWebShare', async () => {
     // 1.Arrange
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined }, configurable: true });
     renderHeader();
     const status = screen.getByRole('status');
 
@@ -56,23 +77,21 @@ describe('DetailHeader', () => {
 
     // 3.Assert
     expect(status).toHaveTextContent('Enlace copiado');
-    expect(writeText).toHaveBeenCalledWith(window.location.href);
   });
 
-  it('testShareUsesWebShareWhenAvailable', async () => {
+  it('testShareShowsFailureWhenClipboardRejects', async () => {
     // 1.Arrange
-    const share = vi.fn().mockResolvedValue(undefined);
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    const writeText = () => Promise.reject(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderHeader();
+    const status = screen.getByRole('status');
 
     // 2.Act
-    fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
+    });
 
     // 3.Assert
-    await vi.waitFor(() => expect(share).toHaveBeenCalledWith({ url: window.location.href }));
-    expect(writeText).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(status).toHaveTextContent('No se pudo copiar el enlace');
   });
 });

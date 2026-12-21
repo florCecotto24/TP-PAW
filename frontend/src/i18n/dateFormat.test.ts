@@ -80,14 +80,20 @@ describe('dateFormat', () => {
   });
 
   describe('formatWallDay', () => {
-    it('testFormatWallDayKeepsTheDayAndDropsTheYear', () => {
+    it('testFormatWallDayLongSpanish', () => {
       // 2.Act
-      const es = formatWallDay('2027-01-08T10:00', 'long', 'es');
-      const en = formatWallDay('2027-01-08', 'long', 'en');
+      const day = formatWallDay('2027-01-08T10:00', 'long', 'es');
 
       // 3.Assert
-      expect(es).toBe('8 de enero');
-      expect(en).toBe('January 8');
+      expect(day).toBe('8 de enero');
+    });
+
+    it('testFormatWallDayLongEnglish', () => {
+      // 2.Act
+      const day = formatWallDay('2027-01-08', 'long', 'en');
+
+      // 3.Assert
+      expect(day).toBe('January 8');
     });
   });
 });

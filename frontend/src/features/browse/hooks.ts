@@ -26,7 +26,6 @@ import { fetchPriceMarketInsight } from './api';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
 import { isCarFavoritable } from './carCardAdapter';
 import type {
-  AvailabilityDto,
   CarDto,
   CarSummaryDto,
   NeighborhoodDto,
@@ -173,20 +172,6 @@ export function useCarOwner(ownerLink: string | undefined, privateView = false) 
     queryFn: async () => {
       const res = await sessionClient.follow<UserDto>(ownerLink as string, { accept });
       return res.data;
-    },
-  });
-}
-
-/** Disponibilidad: navega car.links.availabilities. */
-export function useCarAvailabilities(availabilitiesLink: string | undefined) {
-  return useQuery({
-    queryKey: ['browse', 'availabilities', availabilitiesLink],
-    enabled: !!availabilitiesLink,
-    queryFn: async () => {
-      const res = await sessionClient.follow<AvailabilityDto[]>(availabilitiesLink as string, {
-        accept: MediaTypes.availability,
-      });
-      return res.data ?? [];
     },
   });
 }

@@ -179,6 +179,24 @@ export function toBookableSegments(raw: BookableSegmentDto[] | undefined): Booka
   }));
 }
 
+export interface PriceSummary {
+  /** Cheapest day price among the segments still bookable; null when none has a price. */
+  minPrice: number | null;
+  /** Whether those segments carry more than one day price. */
+  variable: boolean;
+}
+
+/** The "from" price of the detail, read from the same bookable segments the calendar shows. */
+export function priceSummary(segments: BookableSegment[], todayYmd: string): PriceSummary {
+  const prices = segments
+    .filter((s) => s.to >= todayYmd && s.dayPrice != null && Number.isFinite(s.dayPrice))
+    .map((s) => s.dayPrice as number);
+  return {
+    minPrice: prices.length > 0 ? Math.min(...prices) : null,
+    variable: new Set(prices).size > 1,
+  };
+}
+
 export interface ReservationQuote {
   /** Sum of each day's price; null when a day of the range is not bookable. */
   total: number | null;

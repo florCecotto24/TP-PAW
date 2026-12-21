@@ -18,12 +18,11 @@ import DetailReviews from '../components/detail/DetailReviews';
 import OwnerCard from '../components/detail/OwnerCard';
 import DetailAdminActions from '../components/detail/DetailAdminActions';
 import MobileBookingBar from '../components/detail/MobileBookingBar';
-import { reservationBlockReason } from '../detailReservationFormLogic';
+import { priceSummary, reservationBlockReason, toBookableSegments } from '../detailReservationFormLogic';
 import { wallTodayYmd } from '../../../i18n/dateFormat';
 import {
   CAR_REVIEWS_PAGE_SIZE,
   useCar,
-  useCarAvailabilities,
   useCarBookableSegments,
   useCarOwner,
   useCarPictures,
@@ -32,27 +31,12 @@ import {
   useSimilarCars,
   useToggleFavorite,
 } from '../hooks';
-import type { AvailabilityDto, PictureDto, ReviewDto } from '../types';
+import type { PictureDto, ReviewDto } from '../types';
 
 const REVIEW_PAGE_PARAM = 'reviewPage';
 const REVIEWS_ANCHOR = 'listing-reviews';
 /** Stable empty fallback so `useMemo` deps do not churn each render. */
 const EMPTY_REVIEW_ITEMS: ReviewDto[] = [];
-
-function minOfferedPrice(availabilities: AvailabilityDto[]): number | null {
-  const prices = availabilities
-    .filter((a) => a.kind === 'offered')
-    .map((a) => a.dayPrice)
-    .filter((p) => Number.isFinite(p));
-  return prices.length > 0 ? Math.min(...prices) : null;
-}
-
-function isVariablePrice(availabilities: AvailabilityDto[]): boolean {
-  const prices = availabilities
-    .filter((a) => a.kind === 'offered')
-    .map((a) => a.dayPrice);
-  return new Set(prices).size > 1;
-}
 
 function picturesToGalleryMedia(pictures: PictureDto[]): GalleryMediaItem[] {
   return pictures.map((pic) => ({
@@ -81,9 +65,8 @@ export default function CarDetailPage() {
   const isLoggedIn = useSessionStore((s) => s.status === 'authenticated');
   const currentUser = useSessionStore((s) => s.currentUser);
   const isAdmin = currentUser?.role === 'admin';
-  // Admin pide vista privada del dueño para saber el rol (el DTO público no lo expone).
+  // The admin reads the owner's private view to learn the role; the public DTO hides it.
   const ownerQuery = useCarOwner(car?.links?.owner, isAdmin);
-  const availQuery = useCarAvailabilities(car?.links?.availabilities);
   const segmentsQuery = useCarBookableSegments(car?.links?.['bookable-segments']);
   const similarQuery = useSimilarCars(car);
   const favoriteQuery = useIsFavorite(car?.links?.self);
@@ -107,19 +90,12 @@ export default function CarDetailPage() {
     pageParam: REVIEW_PAGE_PARAM,
   });
 
-  const offeredAvailabilities = useMemo(
-    () => (availQuery.data ?? []).filter((a) => a.kind === 'offered'),
-    [availQuery.data],
-  );
-  const minPrice = useMemo(() => minOfferedPrice(offeredAvailabilities), [offeredAvailabilities]);
-  const priceFrom = isVariablePrice(offeredAvailabilities);
   const galleryMedia = useMemo(
     () => picturesToGalleryMedia(picturesQuery.data ?? []),
     [picturesQuery.data],
   );
 
-  // Preferir car.links.owner (siempre en el DTO) frente a esperar el GET del dueño;
-  // el fetch privado del admin no debe condicionar si se puede favoritar.
+  // car.links.owner is always present: the admin's private owner GET must not gate favoriting.
   const ownerUri = car?.links?.owner ?? ownerQuery.data?.links?.self;
   const isOwnerRequesting = sameResource(ownerUri, currentUser?.links?.self);
   const today = wallTodayYmd();
@@ -128,6 +104,7 @@ export default function CarDetailPage() {
     viewerBlocked: currentUser?.blocked === true,
     hasSegments: segmentsQuery.isLoading || (segmentsQuery.data ?? []).some((s) => s.to >= today),
   });
+  const { minPrice, variable: priceFrom } = priceSummary(toBookableSegments(segmentsQuery.data), today);
 
   const preservedParams = useMemo(() => {
     const q: Record<string, string> = {};
