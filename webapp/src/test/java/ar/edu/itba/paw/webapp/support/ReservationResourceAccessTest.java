@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -59,6 +62,11 @@ class ReservationResourceAccessTest {
     void testAnonymousCannotViewReservation() {
         // 1.Arrange / 2.Act / 3.Assert
         assertFalse(access.canViewReservation(5L, null));
+    }
+
+    @Test
+    void testAnonymousIsDeniedTheReservation() {
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> access.requireViewReservation(5L, null));
     }
 
@@ -71,6 +79,16 @@ class ReservationResourceAccessTest {
 
         // 2.Act / 3.Assert
         assertFalse(access.canViewReservation(5L, stranger));
+    }
+
+    @Test
+    void testStrangerIsDeniedTheReservation() {
+        // 1.Arrange
+        when(reservationService.getRiderReservationById(99L, 5L)).thenReturn(Optional.empty());
+        when(reservationService.getOwnerReservationById(99L, 5L)).thenReturn(Optional.empty());
+        when(reservationService.getReservationById(5L)).thenReturn(Optional.of(reservation));
+
+        // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> access.requireViewReservation(5L, stranger));
     }
 
@@ -92,6 +110,14 @@ class ReservationResourceAccessTest {
 
         // 2.Act / 3.Assert
         assertTrue(access.canViewReservation(5L, rider));
+    }
+
+    @Test
+    void testTheRiderOfAReservationIsItsRider() {
+        // 1.Arrange
+        when(reservationService.getRiderReservationById(11L, 5L)).thenReturn(Optional.of(reservation));
+
+        // 2.Act / 3.Assert
         assertTrue(access.isRider(5L, rider));
     }
 
@@ -103,6 +129,14 @@ class ReservationResourceAccessTest {
 
         // 2.Act / 3.Assert
         assertTrue(access.canViewReservation(5L, owner));
+    }
+
+    @Test
+    void testTheOwnerOfTheCarIsTheOwnerOfTheReservation() {
+        // 1.Arrange
+        when(reservationService.getOwnerReservationById(22L, 5L)).thenReturn(Optional.of(reservation));
+
+        // 2.Act / 3.Assert
         assertTrue(access.isOwner(5L, owner));
     }
 
@@ -119,21 +153,37 @@ class ReservationResourceAccessTest {
         assertTrue(access.canViewReservation(5L, stranger));
     }
 
-    @Test
-    void testAUserListsTheirOwnReservationsButNotSomeoneElses() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertTrue(access.canListReservations("/users/11", null, rider));
-        assertTrue(access.canListReservations(null, "/users/22", owner));
-        assertFalse(access.canListReservations("/users/11", null, stranger));
-        assertFalse(access.canListReservations(null, "/users/22", null));
+    @ParameterizedTest
+    @CsvSource({
+            "/users/11, , 11, true",
+            ", /users/22, 22, true",
+            "/users/11, , 99, false",
+            ", /users/22, , false"})
+    void testAUserListsTheirOwnReservationsButNotSomeoneElses(
+            final String riderFilter, final String ownerFilter, final Long viewerId, final boolean allowed) {
+        // 1.Arrange
+        final RydenUserDetails listViewer = viewerId == null ? null : viewer(viewerId);
+
+        // 2.Act
+        final boolean canList = access.canListReservations(riderFilter, ownerFilter, listViewer);
+
+        // 3.Assert
+        assertEquals(allowed, canList);
     }
 
     @Test
-    void testEveryReservationIsForAdminsOnly() {
+    void testEveryReservationIsNotForAUser() {
         // 1.Arrange / 2.Act / 3.Assert — no rider nor owner filter
         assertFalse(access.canListReservations(null, null, rider));
+    }
+
+    @Test
+    void testEveryReservationIsForAnAdmin() {
+        // 1.Arrange
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+
+        // 2.Act / 3.Assert
         assertTrue(access.canListReservations(null, null, stranger));
     }
 

@@ -67,12 +67,23 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         insertCoverages(reservationId, availabilityId100);
 
         // 2. Act
-        final boolean usedPeriod = dao.isReferencedByReservation(availabilityId100);
-        final boolean otherPeriod = dao.isReferencedByReservation(availabilityId200);
+        final boolean referenced = dao.isReferencedByReservation(availabilityId100);
 
         // 3. Assert
-        Assertions.assertTrue(usedPeriod);
-        Assertions.assertFalse(otherPeriod);
+        Assertions.assertTrue(referenced);
+    }
+
+    @Test
+    void testAnAvailabilityNoReservationWasPricedWithIsNotReferenced() {
+        // 1. Arrange — a reservation priced with the first period only
+        final long reservationId = insertReservation("2026-06-03T10:00", "2026-06-05T18:00");
+        insertCoverages(reservationId, availabilityId100);
+
+        // 2. Act
+        final boolean referenced = dao.isReferencedByReservation(availabilityId200);
+
+        // 3. Assert
+        Assertions.assertFalse(referenced);
     }
 
     @Test
