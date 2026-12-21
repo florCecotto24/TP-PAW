@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.persistence.reservation;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -76,23 +75,6 @@ public class ReservationAvailabilityJpaDao implements ReservationAvailabilityDao
     }
 
     @Override
-    public Optional<BigDecimal> sumReservationTotal(final long reservationId) {
-        final List<ReservationAvailabilityCoverage> coverages = loadCoveragesForReservation(reservationId);
-        if (coverages.isEmpty()) {
-            return Optional.empty();
-        }
-        final Reservation reservation = coverages.get(0).getReservation();
-        final List<CarAvailability> candidates = coverages.stream()
-                .map(ReservationAvailabilityCoverage::getAvailability)
-                .toList();
-        final LocalDate firstDay = reservation.getStartDate()
-                .atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalDate();
-        final LocalDate lastDay = reservation.getEndDate()
-                .atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalDate();
-        return sumDayPricesByEffectiveCandidate(candidates, firstDay, lastDay);
-    }
-
-    @Override
     public Optional<CarAvailability> findEffectivePickupAvailabilityForReservation(final long reservationId) {
         final List<ReservationAvailabilityCoverage> coverages = loadCoveragesForReservation(reservationId);
         if (coverages.isEmpty()) {
@@ -162,31 +144,11 @@ public class ReservationAvailabilityJpaDao implements ReservationAvailabilityDao
     }
 
     /**
-     * For each day in {@code [firstDay, lastDay]}, picks the candidate availability whose date range
-     * covers the day with the latest {@code createdAt} (ties broken by id) and accumulates its
-     * {@code day_price}. Returns empty when any day lacks coverage among the candidates.
-     */
-    static Optional<BigDecimal> sumDayPricesByEffectiveCandidate(
-            final List<CarAvailability> candidates,
-            final LocalDate firstDay,
-            final LocalDate lastDay) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (LocalDate day = firstDay; !day.isAfter(lastDay); day = day.plusDays(1)) {
-            final Optional<CarAvailability> winner = pickEffectiveOfferedForDay(candidates, day);
-            if (winner.isEmpty()) {
-                return Optional.empty();
-            }
-            total = total.add(winner.get().getDayPriceValue());
-        }
-        return Optional.of(total);
-    }
-
-    /**
      * Picks the OFFERED candidate whose range covers {@code day} with the latest {@code createdAt}
      * (ties broken by id). WITHDRAWN candidates are ignored — the bridge only stores rows that were
      * pricing-relevant at booking time, but a WITHDRAWN row that was inserted on top of the bridged
      * candidates should not flip the day to "no pickup info available" for an already-booked
-     * reservation: the rule reflects the same semantics as the price sum.
+     * reservation.
      */
     static Optional<CarAvailability> pickEffectiveOfferedForDay(
             final List<CarAvailability> candidates, final LocalDate day) {
