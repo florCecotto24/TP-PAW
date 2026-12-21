@@ -592,8 +592,8 @@ public final class ReservationMailComposer {
         final User rider = riderOpt.get();
         final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);
         final Locale locale = userLocaleService.resolveMailLocaleFor(rider);
-        /* Deep link must stay consistent with GET /my-reservations/{id} (default role=rider) + #rider-review-owner. */
-        final String path = "/my-reservations/" + reservation.getId() + "?role=rider#rider-review-owner";
+        // The SPA reservation detail, scrolled to its review form (#review).
+        final String path = "/my-reservations/" + reservation.getId() + "#review";
         return Optional.of(RiderReviewInviteEmailPayload.builder()
                 .messageLocale(locale)
                 .recipientEmail(rider.getEmail())

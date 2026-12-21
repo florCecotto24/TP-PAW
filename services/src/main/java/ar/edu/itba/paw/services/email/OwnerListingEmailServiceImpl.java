@@ -171,7 +171,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                 .collect(Collectors.toList());
         ctx.setVariable("overdueReservations", rows);
         final List<Long> reservationIds = rows.stream().map(OwnerBlockedTemplateRow::getReservationId).toList();
-        ctx.setVariable("ctaUrl", mailPublicUrls.absolutePath("/my-reservations?role=owner"));
+        // The owner's reservation list in the SPA, where the overdue refunds are.
+        ctx.setVariable("ctaUrl", mailPublicUrls.absolutePath("/my-cars/reservations"));
         final String to = payload.getRecipientEmail();
         try {
             mailDispatch.runMail(() -> {

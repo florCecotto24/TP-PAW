@@ -131,6 +131,20 @@ class ReservationMailComposerTest {
         Assertions.assertEquals("1234567890123456789012", mails.mailedReservationRequests().get(0).getOwnerCbu());
     }
 
+    @Test
+    void testAReviewInviteLinksToTheReviewFormOfTheReservation() {
+        // 1.Arrange
+        final Reservation reservation = pendingReservation();
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getRider())).thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        final String path = editComposerMailingTo(RecordingEmailService.create())
+                .buildRiderReviewInvitePayload(reservation).orElseThrow().getReviewSectionPath();
+
+        // 3.Assert
+        Assertions.assertEquals("/my-reservations/41#review", path);
+    }
+
     /** The rider and owner of the edited reservation are already loaded, so no user is looked up. */
     private ReservationMailComposer editComposerMailingTo(final RecordingEmailService mails) {
         return new ReservationMailComposer(

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,6 +37,9 @@ import { useCurrentUser } from '../useCurrentUser';
 import type { ReviewDto } from '../types';
 
 import { useClientConfig } from '../../../api/clientConfig';
+
+/** Where the review invite mails land (`/my-reservations/{id}#review`). */
+const REVIEW_ANCHOR = '#review';
 
 /** Wall-clock handover as {@code HH:mm:ss} for PATCH date payloads (keeps existing times). */
 function normalizeHandoverTime(hhmm: string | null | undefined): string {
@@ -112,6 +115,12 @@ export default function ReservationDetailPage() {
 
   const reviews = reviewsQuery.data ?? [];
   const showReviewForm = Boolean(actions?.canReview && !userAlreadyReviewed(reviews, side));
+  // The review invite mails link to #review; the router does not scroll to a hash by itself.
+  useEffect(() => {
+    if (showReviewForm && location.hash === REVIEW_ANCHOR) {
+      document.getElementById(REVIEW_ANCHOR.slice(1))?.scrollIntoView();
+    }
+  }, [showReviewForm, location.hash]);
 
   const [actionError, setActionError] = useState<{ area: ActionErrorArea; message: string } | null>(null);
   const [uploadConflict, setUploadConflict] = useState<string | null>(null);
@@ -517,7 +526,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {showReviewForm ? (
-            <section className="ry-glass-flat rounded-4 p-4 mt-4">
+            <section id={REVIEW_ANCHOR.slice(1)} className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-2">
                 {t(side === 'owner' ? 'res.review.titleOwner' : 'res.review.titleRider')}
               </h2>

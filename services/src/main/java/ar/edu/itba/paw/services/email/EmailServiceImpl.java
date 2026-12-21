@@ -457,7 +457,7 @@ public class EmailServiceImpl implements EmailService {
         ctx.setVariable("endDateFormatted", mailDispatch.formatWallDateTime(payload.getEndDate(), mailLocale));
         ctx.setVariable("ctaUrl",
                 mailPublicUrls.absolutePathWithSelf(
-                        "/my-reservations/" + payload.getReservationId() + "?role=rider",
+                        "/my-reservations/" + payload.getReservationId(),
                         "reservations",
                         payload.getReservationId()));
         final String to = payload.getRecipientEmail();
