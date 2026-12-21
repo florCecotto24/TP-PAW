@@ -19,9 +19,14 @@ describe('CarDetailGalleryGrid', () => {
     cleanup();
   });
 
-  it('testTokenItemsAreFetchedWithTheSessionNotLinked', async () => {
+  it('testTokenItemsShowTheBlobTheSessionFetchedNotALinkToTheApi', async () => {
     // 1.Arrange
-    vi.mocked(sessionClient.getBlob).mockResolvedValue(null as never);
+    URL.createObjectURL = () => 'blob:medium-copy';
+    URL.revokeObjectURL = () => {};
+    vi.mocked(sessionClient.getBlob).mockImplementation((async (path: string, options?: unknown) =>
+      path === '/cars/1/pictures/2' && JSON.stringify(options) === JSON.stringify({ query: { size: 'medium' } })
+        ? new Blob(['bytes'])
+        : null) as never);
 
     // 2.Act
     const { container } = render(
@@ -31,8 +36,8 @@ describe('CarDetailGalleryGrid', () => {
       />,
     );
 
-    // 3.Assert — no plain <img src> to the API: the bytes go through getBlob
-    await waitFor(() => expect(sessionClient.getBlob).toHaveBeenCalledWith('/cars/1/pictures/2', { query: { size: 'medium' } }));
+    // 3.Assert
+    await waitFor(() => expect(container.querySelector('img[src^="blob:"]')).not.toBeNull());
     expect(container.querySelector('img[src="/cars/1/pictures/2"]')).toBeNull();
   });
 

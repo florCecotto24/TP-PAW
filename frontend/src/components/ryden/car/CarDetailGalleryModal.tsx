@@ -1,14 +1,26 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AuthenticatedImg from '../media/AuthenticatedImg';
 import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 import type { GalleryMediaItem } from './CarDetailGalleryGrid';
 
-function CarouselMedia({ item, index, label }: { item: GalleryMediaItem; index: number; label: string }) {
+function CarouselMedia({
+  item,
+  index,
+  label,
+  opened,
+}: {
+  item: GalleryMediaItem;
+  index: number;
+  label: string;
+  opened: boolean;
+}) {
   const { t } = useTranslation();
   const videoAlt = t('carDetailGalleryModal.videoAlt', { vehicle: label, index: index + 1 });
   const photoAlt = t('carDetailGalleryModal.photoAlt', { vehicle: label, index: index + 1 });
 
+  if (item.withToken && !opened) return null;
   if (item.video && item.withToken) {
     return <AuthenticatedVideo src={item.url} className="car-detail-carousel-video" controls aria-label={videoAlt} />;
   }
@@ -90,9 +102,20 @@ export default function CarDetailGalleryModal({
 }: CarDetailGalleryModalProps) {
   const { t } = useTranslation();
   const label = vehicleLabel ?? t('carDetailGalleryModal.defaultVehicleLabel');
+  const modalRef = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState(false);
+
+  useEffect(() => {
+    const modal = modalRef.current;
+    if (!modal) return undefined;
+    const onShow = () => setOpened(true);
+    modal.addEventListener('show.bs.modal', onShow);
+    return () => modal.removeEventListener('show.bs.modal', onShow);
+  }, []);
 
   return (
     <div
+      ref={modalRef}
       className="modal fade car-detail-gallery-modal"
       id={modalId}
       tabIndex={-1}
@@ -118,7 +141,7 @@ export default function CarDetailGalleryModal({
                 {mediaItems.map((item, index) => (
                   <div key={index} className={`carousel-item${index === 0 ? ' active' : ''}`}>
                     <div className="car-detail-carousel-frame">
-                      <CarouselMedia item={item} index={index} label={label} />
+                      <CarouselMedia item={item} index={index} label={label} opened={opened} />
                     </div>
                   </div>
                 ))}

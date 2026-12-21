@@ -23,32 +23,39 @@ describe('admin api', () => {
     vi.mocked(sessionClient.follow).mockReset();
   });
 
-  it('testPatchCarStatusAsksThePrivateCarRepresentation', async () => {
+  it('testPatchCarStatusReturnsThePrivateCarRepresentation', async () => {
     // 1.Arrange
-    vi.mocked(sessionClient.patch).mockResolvedValue(response({}) as never);
+    vi.mocked(sessionClient.patch).mockImplementation((async (url: string, body: unknown, options: unknown) =>
+      url === '/cars/7'
+      && JSON.stringify(body) === JSON.stringify({ status: 'admin_paused' })
+      && JSON.stringify(options) === JSON.stringify({ accept: MediaTypes.carPrivate, contentType: MediaTypes.car })
+        ? response({ status: 'admin_paused' })
+        : Promise.reject(new Error('unexpected patch'))) as never);
 
     // 2.Act
-    await patchCarStatus('/cars/7', 'admin_paused');
+    const res = await patchCarStatus('/cars/7', 'admin_paused');
 
     // 3.Assert
-    expect(sessionClient.patch).toHaveBeenCalledWith(
-      '/cars/7',
-      { status: 'admin_paused' },
-      { accept: MediaTypes.carPrivate, contentType: MediaTypes.car },
-    );
+    expect(res.data).toEqual({ status: 'admin_paused' });
   });
 
   it('testFetchAdminUserLinksGathersEveryPage', async () => {
     // 1.Arrange
-    vi.mocked(sessionClient.follow)
-      .mockResolvedValueOnce(response([{ links: { self: '/users/1' } }], '/users?role=admin&page=2') as never)
-      .mockResolvedValueOnce(response([{ links: { self: '/users/2' } }]) as never);
+    const firstPage = response([{ links: { self: '/users/1' } }], '/users?role=admin&page=2');
+    const lastPage = response([{ links: { self: '/users/2' } }]);
+    vi.mocked(sessionClient.follow).mockImplementation((async (url: string, options: unknown) => {
+      if (JSON.stringify(options) !== JSON.stringify({ accept: MediaTypes.userPrivate })) {
+        return Promise.reject(new Error('unexpected accept'));
+      }
+      if (url === '/users?role=admin') return firstPage;
+      if (url === '/users?role=admin&page=2') return lastPage;
+      return Promise.reject(new Error('unexpected follow'));
+    }) as never);
 
     // 2.Act
     const links = await fetchAdminUserLinks();
 
     // 3.Assert
     expect(links).toEqual(['/users/1', '/users/2']);
-    expect(sessionClient.follow).toHaveBeenNthCalledWith(1, '/users?role=admin', { accept: MediaTypes.userPrivate });
   });
 });

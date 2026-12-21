@@ -1,6 +1,6 @@
 import type { GalleryMediaItem } from '../../components/ryden';
 import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
-import type { PictureDto } from './types';
+import type { CarStatus, PictureDto } from './types';
 
 /**
  * Gallery items for a car's pictures. The binaries of a car that is not active answer 404 to a plain
@@ -8,8 +8,9 @@ import type { PictureDto } from './types';
  */
 export function picturesToGalleryMedia(
   pictures: PictureDto[],
-  withToken: boolean,
+  carStatus: CarStatus | undefined,
 ): GalleryMediaItem[] {
+  const withToken = carStatus != null && carStatus !== 'active';
   return pictures.map((pic) => {
     const video = pic.kind === 'video';
     return {

@@ -15,11 +15,10 @@ import {
   validatePassword,
   validatePasswordConfirm,
 } from './passwordValidation';
-import { PasswordField } from '../../components/ryden';
+import { EMAIL_SHAPE, PasswordField } from '../../components/ryden';
 import { readFromState, rememberReturnTo } from './returnTo';
 
 const REGISTER_FIELDS = ['forename', 'surname', 'email', 'password', 'passwordConfirm'] as const;
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
 
 // /register: signing up creates the user resource (anonymous POST /users, vendor user type).
 // The 201's links.self goes to /verify-email with the email, to resend the code there.

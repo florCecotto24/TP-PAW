@@ -38,6 +38,8 @@ export { default as LoadingBlock } from './ui/LoadingBlock';
 export type { LoadingBlockProps, LoadingBlockVariant } from './ui/LoadingBlock';
 export { default as EmptyState } from './ui/EmptyState';
 export type { EmptyStateProps } from './ui/EmptyState';
+export { default as NotFoundPanel } from './ui/NotFoundPanel';
+export type { NotFoundPanelProps } from './ui/NotFoundPanel';
 export { default as FilterChip } from './ui/FilterChip';
 export type { FilterChipProps } from './ui/FilterChip';
 export { default as ActiveFilterChip } from './ui/ActiveFilterChip';
@@ -85,6 +87,7 @@ export type { AuthenticatedCoverMediaProps } from './media/AuthenticatedCoverMed
 export { paintVideoPoster, videoPreviewSrc } from './media/videoPoster';
 export { default as FlatpickrDateInput } from './forms/FlatpickrDateInput';
 export type { FlatpickrDateInputProps } from './forms/FlatpickrDateInput';
+export { EMAIL_SHAPE } from './forms/emailShape';
 export { default as FileInputField } from './forms/FileInputField';
 export type { FileInputFieldProps } from './forms/FileInputField';
 

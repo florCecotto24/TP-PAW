@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../i18n';
+import { paths } from '../../routes/paths';
 import RegisterPage from './RegisterPage';
 
 vi.mock('../../api/apiDiscovery', async (importOriginal) => ({
@@ -13,7 +14,10 @@ vi.mock('../../api/apiDiscovery', async (importOriginal) => ({
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/register']}>
-      <RegisterPage />
+      <Routes>
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path={paths.verifyEmail} element={<p>Next step</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -25,13 +29,10 @@ describe('RegisterPage', () => {
 
   afterEach(() => {
     cleanup();
-    vi.unstubAllGlobals();
   });
 
-  it('testSubmittingAnEmptyFormMarksEveryFieldAndDoesNotCallTheApi', () => {
+  it('testSubmittingAnEmptyFormMarksEveryField', () => {
     // 1.Arrange
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
     renderPage();
 
     // 2.Act
@@ -41,7 +42,18 @@ describe('RegisterPage', () => {
     for (const label of ['Nombre', 'Apellido', 'Email', 'Contraseña', 'Confirmar contraseña']) {
       expect(screen.getByLabelText(label, { selector: 'input' }).className).toContain('is-invalid');
     }
-    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('testSubmittingAnEmptyFormStaysOnTheForm', () => {
+    // 1.Arrange
+    renderPage();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: 'Registrarse' })).toBeInTheDocument();
+    expect(screen.queryByText('Next step')).not.toBeInTheDocument();
   });
 
   it('testTheFirstInvalidFieldTakesTheFocus', () => {

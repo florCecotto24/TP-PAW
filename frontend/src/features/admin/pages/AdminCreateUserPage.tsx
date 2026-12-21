@@ -4,12 +4,11 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { ApiError } from '../../../api/client';
 import { useClientConfig } from '../../../api/clientConfig';
-import { BreadcrumbTrail } from '../../../components/ryden';
+import { BreadcrumbTrail, EMAIL_SHAPE } from '../../../components/ryden';
 import { paths } from '../../../routes/paths';
 import { createAdminUser } from '../api';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
 const FIELDS = ['forename', 'surname', 'email'] as const;
 
 /** Alta de un admin pre-verificado; el invitee define la contraseña con el OTP de reset. */

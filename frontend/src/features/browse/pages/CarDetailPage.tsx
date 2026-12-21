@@ -84,10 +84,10 @@ export default function CarDetailPage() {
     pageParam: REVIEW_PAGE_PARAM,
   });
 
-  const picturesNeedToken = car != null && car.status !== 'active';
+  const carStatus = car?.status;
   const galleryMedia = useMemo(
-    () => picturesToGalleryMedia(picturesQuery.data ?? [], picturesNeedToken),
-    [picturesQuery.data, picturesNeedToken],
+    () => picturesToGalleryMedia(picturesQuery.data ?? [], carStatus),
+    [picturesQuery.data, carStatus],
   );
 
   // car.links.owner is always present: the admin's private owner GET must not gate favoriting.

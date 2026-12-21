@@ -9,9 +9,12 @@ import { useAdminSetCarStatus } from './hooks';
 vi.mock('../admin/api', () => ({ patchCarStatus: vi.fn() }));
 
 describe('useAdminSetCarStatus', () => {
-  it('testPausingGoesThroughTheAdminPatchOnTheCarSelfLink', async () => {
+  it('testPausingTheCarSelfLinkReturnsTheAdminPausedCar', async () => {
     // 1.Arrange
-    vi.mocked(patchCarStatus).mockResolvedValue({} as never);
+    vi.mocked(patchCarStatus).mockImplementation((async (link: string, status: string) =>
+      link === '/cars/7' && status === 'admin_paused'
+        ? { data: { status: 'admin_paused' } }
+        : Promise.reject(new Error('unexpected patch'))) as never);
     const client = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -25,6 +28,6 @@ describe('useAdminSetCarStatus', () => {
 
     // 3.Assert
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(patchCarStatus).toHaveBeenCalledWith('/cars/7', 'admin_paused');
+    expect(result.current.data).toEqual({ data: { status: 'admin_paused' } });
   });
 });

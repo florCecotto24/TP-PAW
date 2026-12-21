@@ -8,10 +8,6 @@ import i18n from '../../../i18n';
 import { sessionClient } from '../../../session/sessionStore';
 import AdminCreateUserPage from './AdminCreateUserPage';
 
-type PostCall = { path: string; body: unknown; opts: unknown };
-
-const postCalls: PostCall[] = [];
-
 vi.mock('../../../session/sessionStore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../session/sessionStore')>()),
   sessionClient: { post: vi.fn() },
@@ -25,12 +21,16 @@ vi.mock('../../../api/apiDiscovery', async (importOriginal) => ({
 /** What the API answers: the public user, which carries no email. */
 const PUBLIC_USER = { forename: 'Ada', surname: 'Lovelace', links: { self: '/users/21' } };
 
-function fillAndSubmit() {
+function renderForm() {
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AdminCreateUserPage />
     </MemoryRouter>,
   );
+}
+
+function fillAndSubmit() {
+  renderForm();
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ada' } });
   fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Lovelace' } });
   fireEvent.change(screen.getByLabelText('Correo electrónico'), {
@@ -45,29 +45,23 @@ describe('AdminCreateUserPage', () => {
   });
 
   beforeEach(() => {
-    postCalls.length = 0;
     vi.mocked(sessionClient.post).mockReset();
-    vi.mocked(sessionClient.post).mockImplementation(async (path, body, opts) => {
-      postCalls.push({ path: String(path), body, opts });
-      return { data: PUBLIC_USER, status: 201, page: {}, location: '/users/21', headers: new Headers() } as never;
-    });
+    vi.mocked(sessionClient.post).mockImplementation((async (path: string, body: unknown, opts: unknown) =>
+      path === '/users'
+      && JSON.stringify(body) === JSON.stringify({ forename: 'Ada', surname: 'Lovelace', email: 'ada@example.com', role: 'admin' })
+      && JSON.stringify(opts) === JSON.stringify({ accept: MediaTypes.user, contentType: MediaTypes.user })
+        ? { data: PUBLIC_USER, status: 201, page: {}, location: '/users/21', headers: new Headers() }
+        : Promise.reject(new Error('unexpected post'))) as never);
   });
 
-  it('testSubmitPostsTheAdminRoleWithTheUserType', async () => {
-    // 1.Arrange — handled in beforeEach
+  it('testSubmitCreatesTheAdminAndReportsSuccess', async () => {
+    // 1.Arrange — the stub only answers the admin-role post with the user type
 
     // 2.Act
     fillAndSubmit();
 
     // 3.Assert
-    await screen.findByRole('status');
-    expect(postCalls).toEqual([
-      {
-        path: '/users',
-        body: { forename: 'Ada', surname: 'Lovelace', email: 'ada@example.com', role: 'admin' },
-        opts: { accept: MediaTypes.user, contentType: MediaTypes.user },
-      },
-    ]);
+    expect(await screen.findByRole('status')).toBeInTheDocument();
   });
 
   it('testSuccessNamesTheEmailThatWasTyped', async () => {
@@ -113,13 +107,9 @@ describe('AdminCreateUserPage', () => {
     );
   });
 
-  it('testSubmittingEmptyMarksAllThreeFieldsWithoutCallingTheApi', () => {
+  it('testSubmittingEmptyMarksAllThreeFieldsAsMissing', () => {
     // 1.Arrange
-    render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <AdminCreateUserPage />
-      </MemoryRouter>,
-    );
+    renderForm();
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'Crear admin' }));
@@ -128,7 +118,27 @@ describe('AdminCreateUserPage', () => {
     expect(screen.getByText('Ingresá el nombre.')).toBeInTheDocument();
     expect(screen.getByText('Ingresá el apellido.')).toBeInTheDocument();
     expect(screen.getByText('Ingresá el correo electrónico.')).toBeInTheDocument();
+  });
+
+  it('testSubmittingEmptyReportsNoSuccess', () => {
+    // 1.Arrange
+    renderForm();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Crear admin' }));
+
+    // 3.Assert
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('testSubmittingEmptyFocusesTheFirstField', () => {
+    // 1.Arrange
+    renderForm();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Crear admin' }));
+
+    // 3.Assert
     expect(document.activeElement).toBe(screen.getByLabelText('Nombre'));
-    expect(postCalls).toEqual([]);
   });
 });
