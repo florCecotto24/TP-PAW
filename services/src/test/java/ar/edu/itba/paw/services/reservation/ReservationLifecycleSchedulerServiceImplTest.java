@@ -133,8 +133,8 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
                 .thenReturn(Map.of());
-        Mockito.when(mailComposer.buildReservationReminderPayload(
-                Mockito.eq(reservation), Mockito.isNull()))
+        // No pickup row: the availability lookup returned none for this reservation.
+        Mockito.when(mailComposer.buildReservationReminderPayload(reservation, null))
                 .thenReturn(Optional.of(payload));
         Mockito.when(lifecycleRowProcessor.claimPickupReminder(RESERVATION_ID)).thenReturn(true);
 
@@ -156,8 +156,8 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
                 .thenReturn(Map.of());
-        Mockito.when(mailComposer.buildReservationReminderPayload(
-                Mockito.eq(reservation), Mockito.isNull()))
+        // No pickup row: the availability lookup returned none for this reservation.
+        Mockito.when(mailComposer.buildReservationReminderPayload(reservation, null))
                 .thenReturn(Optional.empty());
 
         // 2. Act
