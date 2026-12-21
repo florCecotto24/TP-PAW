@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.services.email;
 
-import java.util.List;
-
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
@@ -102,11 +100,6 @@ public class TransactionalEmailServiceDecorator implements EmailService {
     @Override
     public void sendReservationReminderEmail(final ReservationMailPayload payload) {
         dispatch(() -> delegate.sendReservationReminderEmail(payload));
-    }
-
-    @Override
-    public void sendListingDeletionEmail(final List<ReservationMailPayload> reservationsToCancel) {
-        dispatch(() -> delegate.sendListingDeletionEmail(reservationsToCancel));
     }
 
     @Override

@@ -1,8 +1,5 @@
 package ar.edu.itba.paw.services.email;
 
-
-import java.util.List;
-
 import ar.edu.itba.paw.models.email.listing.CarPausedByAdminOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPayload;
@@ -11,7 +8,6 @@ import ar.edu.itba.paw.models.email.listing.CarValidatedByAdminOwnerEmailPayload
 import ar.edu.itba.paw.models.email.reservation.OwnerBlockedEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerPaymentProofReceivedEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerRefundProofObligationEmailPayload;
-import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 
 /**
  * Owner-facing transactional emails (listing lifecycle, payment-proof receipts, refund-proof
@@ -20,9 +16,6 @@ import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
  * <p>{@link EmailService} keeps these methods declared (back-compat) and delegates here.</p>
  */
 public interface OwnerListingEmailService {
-
-    /** See {@link EmailService#sendListingDeletionEmail(List)}. */
-    void sendListingDeletionEmail(List<ReservationMailPayload> reservationsToCancel);
 
     /** See {@link EmailService#sendOwnerPaymentProofReceivedEmail(OwnerPaymentProofReceivedEmailPayload)}. */
     void sendOwnerPaymentProofReceivedEmail(OwnerPaymentProofReceivedEmailPayload payload);
