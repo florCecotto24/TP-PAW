@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.integration;
 
+import java.time.Clock;
 import java.util.Properties;
 
 import javax.persistence.EntityManagerFactory;
@@ -78,5 +79,11 @@ public class PostgresCarSearchTestConfig {
     @Bean
     public JdbcTemplate jdbcTemplate(final DataSource dataSource) {
         return new JdbcTemplate(dataSource);
+    }
+
+    /** The scanned DAOs read the current time from it. */
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 }
