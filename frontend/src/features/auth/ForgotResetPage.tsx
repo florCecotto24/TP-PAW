@@ -13,6 +13,7 @@ import {
   validatePasswordConfirm,
 } from './passwordValidation';
 import { PasswordField } from '../../components/ryden';
+import { consumeReturnTo, readFromState, rememberReturnTo } from './returnTo';
 
 // /forgot-password, two steps on one page:
 //   1) POST /users {email} with the password-reset type asks for the mailed code (the current password keeps
@@ -22,12 +23,21 @@ import { PasswordField } from '../../components/ryden';
 export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const location = useLocation();
   const emailFromLogin = (location.state as { email?: string } | null)?.email;
+  const from = readFromState(location.state);
+  const fromState = from ? { from } : undefined;
 
   // The reset mail links to ?step=reset; the email is never in the URL.
-  const [step, setStep] = useState<ForgotStep>(params.get('step') === 'reset' ? 'reset' : 'request');
+  const step: ForgotStep = params.get('step') === 'reset' ? 'reset' : 'request';
+
+  const setStep = (nextStep: ForgotStep) => {
+    const next = new URLSearchParams(params);
+    if (nextStep === 'reset') next.set('step', 'reset');
+    else next.delete('step');
+    setParams(next);
+  };
 
   const [email, setEmail] = useState(emailFromLogin ?? '');
   const [resetCode, setResetCode] = useState('');
@@ -87,6 +97,7 @@ export default function ForgotResetPage() {
     setSubmitting(true);
     try {
       await requestPasswordResetCode(email.trim());
+      rememberReturnTo(from);
       setInfo(t('auth.forgot.sent', { minutes: limits.otpCodeTtlMinutes }));
     } catch (err) {
       setError(apiErrorMessage(t, err));
@@ -118,7 +129,8 @@ export default function ForgotResetPage() {
     try {
       const body: PasswordResetPatch = { password, passwordConfirm };
       await resetPasswordAndSignIn(trimmedEmail, resetCode.trim(), body);
-      navigate(paths.home, { replace: true });
+      const remembered = consumeReturnTo();
+      navigate(from ?? remembered ?? paths.home, { replace: true });
     } catch (err) {
       // For an account without a password, the API answers a wrong code with password_reset_required.
       if (isRejectedCode(err) || (err instanceof ApiError && err.code === 'password_reset_required')) {
@@ -172,7 +184,7 @@ export default function ForgotResetPage() {
               <Alert variant="info" role="status">
                 {info}{' '}
                 {t('auth.forgot.verifyFirst')}{' '}
-                <Link to={paths.verifyEmail} state={{ email: email.trim() }} className="alert-link">
+                <Link to={paths.verifyEmail} state={{ email: email.trim(), ...fromState }} className="alert-link">
                   {t('auth.forgot.verifyFirstLink')}
                 </Link>
               </Alert>
@@ -283,7 +295,7 @@ export default function ForgotResetPage() {
             )}
 
             <p className="text-center mt-3 small">
-              <Link to={paths.login}>{t('auth.forgot.back')}</Link>
+              <Link to={paths.login} state={fromState}>{t('auth.forgot.back')}</Link>
             </p>
           </div>
         </div>
