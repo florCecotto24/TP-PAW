@@ -333,24 +333,3 @@ export function lastUnseenReceived(messages: MessageDto[], myUri: string | null 
   return null;
 }
 
-/** Envía un mensaje (multipart: body + file opcional). */
-export async function sendMessage(
-  messagesUri: string,
-  body: string,
-  file?: File | null,
-): Promise<ApiResponse<MessageDto>> {
-  const parts: MultipartPart[] = [{ name: 'body', value: body ?? '' }];
-  if (file) {
-    parts.push({
-      name: 'file',
-      value: file,
-      filename: file.name || 'attachment',
-      contentType: file.type || 'application/octet-stream',
-    });
-  }
-  const { body: payload, contentType } = await encodeMultipart(parts);
-  return sessionClient.post<MessageDto>(messagesUri, payload, {
-    accept: MediaTypes.message,
-    contentType,
-  });
-}

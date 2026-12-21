@@ -211,7 +211,7 @@ export default function ReservationDetailPage() {
 
   const onSaveDates = () => {
     if (!reservation || !editStart || !editEnd) return;
-    // Preserve existing handover wall-clock times (P3-6); date-only edit must not force midnight.
+    // Keep the handover times of the reservation: editing the days must not move them to midnight.
     const checkIn = normalizeHandoverTime(reservation.checkInTime);
     const checkOut = normalizeHandoverTime(reservation.checkOutTime);
     const startIso = `${editStart}T${checkIn}`;
