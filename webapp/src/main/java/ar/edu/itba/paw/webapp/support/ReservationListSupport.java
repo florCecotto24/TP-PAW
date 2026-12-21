@@ -113,7 +113,7 @@ public final class ReservationListSupport {
     public Response pagedReservations(
             final Page<ReservationCard> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
         }
         final List<ReservationSummaryDto> summaries = page.getContent().stream()
                 .map(card -> ReservationSummaryDto.fromCard(card, uriInfo))

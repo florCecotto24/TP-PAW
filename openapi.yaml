@@ -1443,7 +1443,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReservationSummaryDto" }
-        "204": { description: Sin reservas. }
+        "204":
+          description: Sin reservas en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: `rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.
@@ -2155,7 +2158,8 @@ components:
       description: >
         Links de paginación con rel="first" | "prev" | "next" | "last",
         honrando los query params de filtro activos. El cliente los navega
-        genéricamente; NO construye URLs a mano.
+        genéricamente; NO construye URLs a mano. Una página pasada del final
+        es un 204 que trae `first`, `last` y `prev` (que apunta a `last`).
       schema: { type: string }
       example: '</cars?page=2&category=suv>; rel="next", </cars?page=5&category=suv>; rel="last"'
     X-Total-Count:
