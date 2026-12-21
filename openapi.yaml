@@ -2811,12 +2811,12 @@ components:
       required: [plate, transmission, powertrain]
       properties:
         plate: { type: string }
-        year: { type: integer }
+        year: { type: integer, minimum: 1886, description: Hasta el año en curso. }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
         description: { type: string, maxLength: 200 }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365, default: 1 }
-        # Catálogo: por nombre o por URN de modelo existente.
+        # Catálogo: por URN de modelo existente o, sin `modelUri`, con los tres: marca, modelo y tipo.
         brandName: { type: string }
         modelName: { type: string }
         type: { $ref: "#/components/schemas/CarType" }
