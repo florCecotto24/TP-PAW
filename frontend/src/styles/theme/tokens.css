@@ -34,6 +34,10 @@
     --radius-modal: 16px;
     --radius-pill:  999px;
 
+    /* Fonts: self-hosted variable faces from @fontsource-variable (imported in main.tsx). */
+    --font-display: 'Montserrat Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-ui:      'Encode Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
     /* Transitions */
     --transition-base: 0.3s ease-out;
     --transition-slow: 0.6s ease-out;

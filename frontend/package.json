@@ -15,6 +15,8 @@
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
+    "@fontsource-variable/encode-sans": "5.3.1",
+    "@fontsource-variable/montserrat": "5.3.1",
     "@tanstack/react-query": "^5.51.0",
     "bootstrap": "5.3.8",
     "bootstrap-icons": "1.13.1",

@@ -1,6 +1,6 @@
 /* Form controls, the blocked-account banner, auth layout and modals. Imported in order from main.tsx: the cascade depends on it. */
 
-/* Font family is handled by ryden-theme.css (Inter / Plus Jakarta Sans) */
+/* Font family is handled by the theme tokens (--font-ui / --font-display) */
 
 .js-no-number-wheel-step::-webkit-outer-spin-button,
 .js-no-number-wheel-step::-webkit-inner-spin-button {
@@ -145,7 +145,7 @@ body.auth-page {
 }
 
 .auth-page__logo {
-    font-family: "Plus Jakarta Sans", sans-serif;
+    font-family: var(--font-display);
     font-size: clamp(1.75rem, 4vw, 2.5rem);
     font-weight: 700;
     color: var(--color-text);

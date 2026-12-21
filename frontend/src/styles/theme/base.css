@@ -9,7 +9,7 @@ html {
 body {
     background: var(--color-bg) !important;
     color: var(--color-text) !important;
-    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+    font-family: var(--font-ui) !important;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -27,7 +27,7 @@ body.bg-light {
 }
 
 h1, h2, h3, h4, h5, h6, .navbar-brand {
-    font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, sans-serif;
+    font-family: var(--font-display);
 }
 
 h1 { letter-spacing: -0.03em; }

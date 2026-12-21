@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client';
 // Orden de estilos y scripts globales: importa para la cascada.
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
+// Self-hosted variable fonts: Vite fingerprints the woff2 files; unicode-range loads only the subsets in use.
+import '@fontsource-variable/montserrat/wght.css';
+import '@fontsource-variable/encode-sans/wght.css';
 // Flatpickr base styles ANTES de styles/components/*.css, que trae los overrides del tema
 // Ryden para los calendarios inline (galería de precios por día, días reservados…).
 import 'flatpickr/dist/flatpickr.css';
