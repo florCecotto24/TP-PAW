@@ -222,6 +222,28 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(frontendShape).toEqual(spec);
   });
 
+  it('testCarEarningsDtoShapeMatchesOpenApi', () => {
+    // 1.Arrange
+    const spec = schemaProperties(yaml, 'CarEarningsDto');
+    const frontendShape = [
+      'totalEarnings',
+      'pendingEarnings',
+      'totalDaysRented',
+      'reservationsThisMonth',
+      'totalReservations',
+      'nextReservationDate',
+      'reservationsByStatus',
+      'links',
+    ];
+
+    // 2.Act
+    frontendShape.sort();
+    spec.sort();
+
+    // 3.Assert
+    expect(frontendShape).toEqual(spec);
+  });
+
   it('testCarDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'CarDto');

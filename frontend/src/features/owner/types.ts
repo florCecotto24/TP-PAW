@@ -77,6 +77,7 @@ export interface CarDto {
     availabilities: string;
     'bookable-segments'?: string;
     insurance?: string;
+    earnings?: string;
     reviews?: string;
     similar?: string;
     model?: string;
@@ -170,6 +171,27 @@ export interface ModelDto {
   type: CarType;
   validated: boolean;
   links: Links & { brand?: string; 'price-insight'?: string };
+}
+
+/** Aggregated reservation counts by status for a single car's earnings summary. */
+export interface CarEarningsStatusCounts {
+  pending: number;
+  accepted: number;
+  started: number;
+  finished: number;
+  cancelled: number;
+}
+
+/** Per-car earnings dashboard payload (`application/vnd.paw.car.earnings.v1+json`). */
+export interface CarEarningsDto {
+  totalEarnings: number;
+  pendingEarnings: number;
+  totalDaysRented: number;
+  reservationsThisMonth: number;
+  totalReservations: number;
+  nextReservationDate?: string | null;
+  reservationsByStatus: CarEarningsStatusCounts;
+  links: Links & { car: string };
 }
 
 /** Barrio (select de ubicación en disponibilidad). `links`: self. */

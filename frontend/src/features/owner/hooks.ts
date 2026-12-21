@@ -8,7 +8,7 @@ import { resolveApiErrorMessage } from '../../api/apiErrorMessage';
 import { pageCount } from '../browse/hooks';
 import { listReservations } from '../reservations/api';
 import type { ReservationSummaryDto } from '../reservations/types';
-import { fetchOwnerCars, idFromUri } from './api';
+import { fetchCarEarnings, fetchOwnerCars, idFromUri } from './api';
 import { pickCarReservationPreview } from './carReservationPreview';
 import { urlSortToApiSort, MY_CARS_PAGE_SIZE, type MyCarsFilters } from './myCarsFilters';
 import type { CarSummaryDto } from './types';
@@ -73,6 +73,18 @@ export function useMyCarsPage(
 
 export function myCarsPageCount(total: number | undefined): number {
   return pageCount(total, MY_CARS_PAGE_SIZE);
+}
+
+/** Aggregated earnings and reservation counts for the owner's car detail page. */
+export function useCarEarnings(earningsLink: string | null | undefined) {
+  return useQuery({
+    queryKey: ['owner', 'car-earnings', earningsLink],
+    enabled: !!earningsLink,
+    queryFn: async () => {
+      const res = await fetchCarEarnings(earningsLink as string);
+      return res.data;
+    },
+  });
 }
 
 /** Vista previa de reservas activas del auto (en curso o próximas) para el detalle owner. */

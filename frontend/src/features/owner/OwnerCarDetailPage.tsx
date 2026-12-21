@@ -25,6 +25,7 @@ import {
 } from './publishCarValidation';
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
+import CarEarningsDashboard from './components/CarEarningsDashboard';
 import GalleryManager from './GalleryManager';
 import { STATUS_BADGE, type CarDto, type PictureDto } from './types';
 import { paths, ownerReservationsCar } from '../../routes/paths';
@@ -516,6 +517,8 @@ export default function OwnerCarDetailPage() {
           </>
           )}
 
+          <CarEarningsDashboard earningsLink={car.links.earnings} />
+
           <article className="card border-0 shadow-sm rounded-4 bg-white">
             <div className="card-body p-4">
               <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
@@ -547,6 +550,8 @@ export default function OwnerCarDetailPage() {
 
         {/* Barra lateral: estado, acciones, seguro */}
         <div className="col-lg-4">
+          <CarEarningsDashboard earningsLink={car.links.earnings} />
+
           <article className="card border-0 shadow-sm rounded-4 bg-white">
             <div className="card-body p-4 d-flex flex-column gap-3">
               <div>
