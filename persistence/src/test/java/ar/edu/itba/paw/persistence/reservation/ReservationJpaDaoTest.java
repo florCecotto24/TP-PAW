@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
+import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /** Phase 1 coverage: refund-overdue queries that drive the owner-blocking sweep. */
@@ -1326,6 +1327,18 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         insertReview(pendingId, true);
         Assertions.assertFalse(notificationDao.findReservationsForRiderReviewInviteEmail(now)
                 .stream().map(Reservation::getId).toList().contains(pendingId));
+    }
+
+    @Test
+    void testFindReservationCardByIdCarriesTheRiderAndTheOwner() {
+        // 1. Arrange
+        final long reservationId = insertReservation("pending", false, null, null);
+
+        // 2. Act
+        final ReservationCard card = dao.findReservationCardById(reservationId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(riderId, ownerId), List.of(card.getRiderId(), card.getOwnerId()));
     }
 
     @Test

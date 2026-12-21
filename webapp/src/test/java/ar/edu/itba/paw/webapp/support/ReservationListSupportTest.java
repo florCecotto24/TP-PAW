@@ -77,6 +77,21 @@ class ReservationListSupportTest {
     }
 
     @Test
+    void testASummaryLinksItsRiderAndItsOwner() {
+        // 1.Arrange
+        stubUriInfo();
+
+        // 2.Act
+        final Response response = support.pagedReservations(onePage(), paging(), uriInfo);
+
+        // 3.Assert
+        final ReservationSummaryDto summary = summaries(response).get(0);
+        Assertions.assertEquals(
+                List.of("http://localhost/paw-2026a-08/api/users/5", "http://localhost/paw-2026a-08/api/users/9"),
+                List.of(summary.getLinks().getRider(), summary.getLinks().getOwner()));
+    }
+
+    @Test
     void testPagedReservationsReturnsNoContentWhenEmpty() {
         // 1.Arrange
         final Page<ReservationCard> empty = new Page<>(List.of(), 0, 10, 0L);
@@ -106,7 +121,7 @@ class ReservationListSupportTest {
     private static Page<ReservationCard> onePage() {
         final OffsetDateTime start = OffsetDateTime.parse("2026-12-20T10:00:00-03:00");
         final ReservationCard card = new ReservationCard(
-                RESERVATION_ID, 7L, "Fiat", "Cronos", new BigDecimal("100.00"), 0L,
+                RESERVATION_ID, 7L, 5L, 9L, "Fiat", "Cronos", new BigDecimal("100.00"), 0L,
                 start, start.plusDays(2), Reservation.Status.ACCEPTED);
         return new Page<>(List.of(card), 0, 10, 1L);
     }

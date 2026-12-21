@@ -934,7 +934,7 @@ public class ReservationJpaDao implements ReservationDao {
             final String modelName = model == null ? null : model.getName();
             final long imageId = coverByCar.getOrDefault(c.getId(), 0L);
             cards.add(new ReservationCard(
-                    r.getId(), c.getId(), brandName, modelName,
+                    r.getId(), c.getId(), r.getRiderId(), c.getOwnerId(), brandName, modelName,
                     r.getTotalPrice(), imageId,
                     r.getStartDate(), r.getEndDate(), r.getStatus()));
         }
