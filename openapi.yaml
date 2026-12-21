@@ -1557,7 +1557,8 @@ paths:
       description: >
         `Accept: application/vnd.paw.reservation.v1+json` → detalle completo;
         `Accept: application/vnd.paw.reservation.summary.v1+json` → teaser para
-        tarjetas de listado (misma URN canónica).
+        tarjetas de listado (misma URN canónica). Sin `Accept`, o con un comodín,
+        responde el detalle completo; un tipo que no es ninguno de los dos, `406`.
       parameters:
         - name: Accept
           in: header
@@ -1574,6 +1575,7 @@ paths:
               schema: { $ref: "#/components/schemas/ReservationSummaryDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     patch:
       tags: [reservations]
       summary: Confirmar el pago, cancelar, marcar el auto devuelto o editar fechas

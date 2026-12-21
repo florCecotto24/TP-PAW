@@ -26,7 +26,10 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** {@code GET} and {@code PATCH /reservations/{id}}: 404 when the reservation does not exist, 403 when it is not yours. */
+/**
+ * {@code GET} and {@code PATCH /reservations/{id}}: 404 when the reservation does not exist, 403 when it is not yours,
+ * and the representation the {@code Accept} header asks for.
+ */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -103,6 +106,27 @@ class ReservationItemAccessHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testAWildcardAcceptGetsTheFullRepresentation() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId, "*/*", ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(VndMediaType.RESERVATION_V1_JSON, response.getContentType());
+    }
+
+    @Test
+    void testTheSummaryIsServedWhenAskedFor() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_SUMMARY_V1_JSON,
+                ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(VndMediaType.RESERVATION_SUMMARY_V1_JSON, response.getContentType());
     }
 
     @Test

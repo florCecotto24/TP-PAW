@@ -8,8 +8,6 @@ import java.util.stream.Collectors;
 
 import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
-import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -126,29 +124,6 @@ public final class ReservationListSupport {
                 .header("X-Total-Count", page.getTotalItems());
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
         return builder.build();
-    }
-
-    public boolean acceptsReservationSummary(final HttpHeaders httpHeaders) {
-        if (httpHeaders == null) {
-            return false;
-        }
-        final List<MediaType> acceptable = httpHeaders.getAcceptableMediaTypes();
-        if (acceptable == null || acceptable.isEmpty()) {
-            return false;
-        }
-        final MediaType summary = MediaType.valueOf(VndMediaType.RESERVATION_SUMMARY_V1_JSON);
-        final MediaType full = MediaType.valueOf(VndMediaType.RESERVATION_V1_JSON);
-        boolean wantsSummary = false;
-        boolean wantsFull = false;
-        for (final MediaType candidate : acceptable) {
-            if (candidate.isCompatible(summary)) {
-                wantsSummary = true;
-            }
-            if (candidate.isCompatible(full)) {
-                wantsFull = true;
-            }
-        }
-        return wantsSummary && !wantsFull;
     }
 
     /** The list order of a {@code sort} query param; one the collection does not document is a 400. */
