@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { sameResource } from '../../../api/uri';
@@ -25,6 +34,7 @@ import { sendChatMessage } from '../chatUpload';
 import { reservationQueries } from '../queryKeys';
 import { isChatAvailable } from '../reservationChat';
 import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
+import { useStickToLatestMessage } from '../useStickToLatestMessage';
 import { useCurrentUser } from '../useCurrentUser';
 import type { MessageDto, ReservationDto } from '../types';
 import { ChatAttachmentPreview, Avatar } from '../../../components/ryden';
@@ -192,6 +202,7 @@ export default function ReservationChatPanel({
   const [dropOverlayVisible, setDropOverlayVisible] = useState(false);
 
   const messagesRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   const shownMessagesRef = useRef<MessageDto[]>(messages);
   shownMessagesRef.current = messages;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -280,20 +291,31 @@ export default function ReservationChatPanel({
     }
   }, [messages.length, onLastPage, syncStickyToLastDay]);
 
-  useEffect(() => {
-    if (!expanded || !messagesRef.current) return;
-    const el = messagesRef.current;
-    requestAnimationFrame(() => {
-      el.scrollTop = el.scrollHeight;
-    });
-  }, [expanded, messages.length]);
-
   const phoneWidth = useSyncExternalStore(subscribePhoneWidth, isPhoneWidth, () => false);
   const sheetOpen = expanded && phoneWidth;
+  const openView = expanded ? (sheetOpen ? 'sheet' : 'window') : null;
+  const { onScroll, goToLatest, scrollToEndIfThere } = useStickToLatestMessage(
+    messagesRef,
+    threadRef,
+    openView,
+    messages,
+  );
   const sheetRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const sheetWasOpenRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const field = composerRef.current;
+    if (!field) return;
+    field.style.height = '';
+    if (!body) return;
+    const borders = field.offsetHeight - field.clientHeight;
+    field.style.height = `${field.scrollHeight + Math.max(0, borders)}px`;
+    // Measuring at one row enlarges the log for an instant, and the browser may pull its scroll up.
+    scrollToEndIfThere();
+  }, [body, openView, scrollToEndIfThere]);
+
   const sheetTitleId = useId();
   const carUri = reservation.links.car;
   const carQuery = useQuery({
@@ -401,6 +423,7 @@ export default function ReservationChatPanel({
     setPaging(true);
     try {
       const res = await sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.message });
+      goToLatest();
       setMessages(res.data ?? []);
       setPageLinks({ prev: res.page.prev, next: res.page.next });
       setLoadError(null);
@@ -429,6 +452,7 @@ export default function ReservationChatPanel({
       }
     }
 
+    composerRef.current?.focus({ preventScroll: true });
     setSending(true);
     setSendError(null);
     const fileToSend = file;
@@ -447,6 +471,7 @@ export default function ReservationChatPanel({
         onProgress: fileToSend ? setUploadProgress : undefined,
       });
       setSendError(null);
+      goToLatest();
       if (onLastPage && res.data) {
         setMessages((prev) => mergeMessages(prev, [res.data as MessageDto]));
       } else {
@@ -460,7 +485,7 @@ export default function ReservationChatPanel({
       } else {
         setSendError(t('res.chat.sendError'));
       }
-      setBody(caption);
+      setBody((typed) => [caption, typed].filter(Boolean).join('\n'));
       if (fileToSend) setFile(fileToSend);
     } finally {
       setSending(false);
@@ -529,48 +554,50 @@ export default function ReservationChatPanel({
                   .join(' ')}
                 role="log"
                 aria-live="polite"
+                onScroll={onScroll}
               >
-                {showDayBar ? (
-                  <div
-                    className={`reservation-chat-day-bar${dayBarScrolling ? ' reservation-chat-day-bar--scrolling' : ''}`}
-                    aria-live="polite"
-                  >
-                    <span className="reservation-chat__day-pill reservation-chat-day-bar__label">
-                      {stickyDayKey ? formatDayLabel(stickyDayKey, t, i18n.language) : ''}
-                    </span>
-                  </div>
-                ) : null}
-
-                {loading ? (
-                  <p className="text-muted small mb-0 reservation-chat__empty">{t('res.detail.loading')}</p>
-                ) : null}
-
-                {showEmptyState ? (
-                  <p className="text-muted small mb-0 reservation-chat__empty">{t('res.chat.empty')}</p>
-                ) : null}
-
-                {dayGroups.map((group) => (
-                  <Fragment key={group.dayKey || 'sin-fecha'}>
+                <div ref={threadRef}>
+                  {showDayBar ? (
                     <div
-                      className="reservation-chat__day-separator"
-                      data-day-key={group.dayKey}
-                      ref={(node) => registerSeparator(group.dayKey, node)}
+                      className={`reservation-chat-day-bar${dayBarScrolling ? ' reservation-chat-day-bar--scrolling' : ''}`}
+                      aria-live="polite"
                     >
-                      <span className="reservation-chat__day-pill reservation-chat__day-separator-pill">
-                        {formatDayLabel(group.dayKey, t, i18n.language)}
+                      <span className="reservation-chat__day-pill reservation-chat-day-bar__label">
+                        {stickyDayKey ? formatDayLabel(stickyDayKey, t, i18n.language) : ''}
                       </span>
                     </div>
-                    <div className="reservation-chat__day-group" data-day-key={group.dayKey}>
-                      {group.messages.map((msg) => {
-                        const mine = sameResource(msg.links.sender, myUri);
-                        return (
-                          <ChatMessageBubble key={msg.links.self} msg={msg} mine={mine} locale={i18n.language} />
-                        );
-                      })}
-                    </div>
-                  </Fragment>
-                ))}
+                  ) : null}
 
+                  {loading ? (
+                    <p className="text-muted small mb-0 reservation-chat__empty">{t('res.detail.loading')}</p>
+                  ) : null}
+
+                  {showEmptyState ? (
+                    <p className="text-muted small mb-0 reservation-chat__empty">{t('res.chat.empty')}</p>
+                  ) : null}
+
+                  {dayGroups.map((group) => (
+                    <Fragment key={group.dayKey || 'sin-fecha'}>
+                      <div
+                        className="reservation-chat__day-separator"
+                        data-day-key={group.dayKey}
+                        ref={(node) => registerSeparator(group.dayKey, node)}
+                      >
+                        <span className="reservation-chat__day-pill reservation-chat__day-separator-pill">
+                          {formatDayLabel(group.dayKey, t, i18n.language)}
+                        </span>
+                      </div>
+                      <div className="reservation-chat__day-group" data-day-key={group.dayKey}>
+                        {group.messages.map((msg) => {
+                          const mine = sameResource(msg.links.sender, myUri);
+                          return (
+                            <ChatMessageBubble key={msg.links.self} msg={msg} mine={mine} locale={i18n.language} />
+                          );
+                        })}
+                      </div>
+                    </Fragment>
+                  ))}
+                </div>
               </div>
 
               {!loading && pageLinks.next ? (
@@ -622,7 +649,7 @@ export default function ReservationChatPanel({
             <input
               ref={fileInputRef}
               type="file"
-              className="visually-hidden"
+              hidden
               accept={CHAT_FILE_ACCEPT}
               onChange={(e) => setPendingFile(e.target.files?.[0] ?? null)}
             />
@@ -646,7 +673,6 @@ export default function ReservationChatPanel({
               rows={1}
               maxLength={messageMaxLength}
               value={body}
-              disabled={composerDisabled}
               onChange={(e) => setBody(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {

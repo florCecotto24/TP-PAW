@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
@@ -263,6 +263,40 @@ describe('ReservationDetailPage actions', () => {
       i18n.t('error.byCode.reservation.paymentReceipt.conflict'),
     );
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  describe('when the receipt was already uploaded from another tab', () => {
+    beforeEach(async () => {
+      const links = { ...PENDING_RESERVATION.links, 'payment-receipt': PAYMENT_RECEIPT_URI };
+      serveReservation({ ...PENDING_RESERVATION, links });
+      const receipt = new File(['%PDF'], 'comprobante.pdf', { type: 'application/pdf' });
+      vi.mocked(uploadReceipt).mockImplementation(async (uri, file) => {
+        if (uri !== PAYMENT_RECEIPT_URI || file !== receipt) unexpected(uri);
+        serveReservation({ ...PENDING_RESERVATION, status: 'accepted', hasPaymentReceipt: true, links });
+        throw new ApiError(409, { status: 409, code: 'reservation.paymentReceipt.conflict', message: 'x' });
+      });
+      renderAs(RIDER_URI);
+      const upload = await screen.findByRole('button', { name: i18n.t('res.confirmation.uploadAria') });
+      fireEvent.change(document.getElementById('paymentFile') as HTMLInputElement, { target: { files: [receipt] } });
+      await act(async () => {
+        fireEvent.click(upload);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    });
+
+    it('testTheDetailStopsAskingForThePayment', async () => {
+      // 3.Assert
+      expect(await screen.findByText(i18n.t('res.detail.payment.riderTitle'))).toBeInTheDocument();
+      expect(screen.queryByText(i18n.t('res.detail.payment.title'))).not.toBeInTheDocument();
+    });
+
+    it('testTheReasonOfTheRejectionStaysOnScreen', async () => {
+      // 1.Arrange
+      await screen.findByText(i18n.t('res.detail.payment.riderTitle'));
+
+      // 3.Assert
+      expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('error.byCode.reservation.paymentReceipt.conflict'));
+    });
   });
 
   it('testTheOwnerOfAPendingReservationSeesWhatIsAwaitedAndCanCancel', async () => {

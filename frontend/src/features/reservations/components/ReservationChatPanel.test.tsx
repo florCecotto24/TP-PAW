@@ -12,6 +12,7 @@ import {
   markMessageSeen,
   type CarDetailView,
 } from '../api';
+import { sendChatMessage } from '../chatUpload';
 import { useSessionStore } from '../../../session/sessionStore';
 import { useOverdueRefundReservation } from '../hooks/useOverdueRefundReservation';
 import type { MessageDto, ReservationDto } from '../types';
@@ -25,6 +26,8 @@ vi.mock('../api', async (importOriginal) => ({
   listMessagesLatestPage: vi.fn(),
   markMessageSeen: vi.fn(),
 }));
+
+vi.mock('../chatUpload', () => ({ sendChatMessage: vi.fn() }));
 
 const CAR_URI = '/paw-2026a-08/api/cars/9';
 const RESERVATION_URI = '/paw-2026a-08/api/reservations/96';
@@ -362,5 +365,255 @@ describe('ReservationChatPanel polling', () => {
 
     // 3.Assert
     expect(thread[1].seen).toBe(true);
+  });
+});
+
+describe('ReservationChatPanel thread and composer', () => {
+  const ME = '/paw-2026a-08/api/users/7';
+  const OTHER = '/paw-2026a-08/api/users/5';
+  const LOG_HEIGHT = 400;
+  const originalScrollHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!;
+  const originalClientHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight')!;
+  const originalScrollTop = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+  let thread: MessageDto[];
+  let threadHeight: number;
+  let composerTextHeight: number;
+  let layoutChanged: () => void;
+
+  function message(id: number, sender: string, body = `mensaje ${id}`): MessageDto {
+    return {
+      body,
+      seen: true,
+      createdAt: '2099-03-02T10:00:00Z',
+      links: { self: `${MESSAGES_URI}/${id}`, sender },
+    } as unknown as MessageDto;
+  }
+
+  function hiddenBelow(): number {
+    return threadHeight - LOG_HEIGHT - screen.getByRole('log').scrollTop;
+  }
+
+  function readFrom(scrollTop: number) {
+    const log = screen.getByRole('log');
+    log.scrollTop = scrollTop;
+    fireEvent.scroll(log);
+  }
+
+  function composer(): HTMLTextAreaElement {
+    return screen.getByRole('textbox', { name: i18n.t('res.chat.message') });
+  }
+
+  async function nextFrame() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+  }
+
+  async function send(text: string) {
+    fireEvent.change(composer(), { target: { value: text } });
+    const button = screen.getByRole('button', { name: i18n.t('res.chat.send') });
+    button.focus();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    await nextFrame();
+  }
+
+  async function nextPoll() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    await nextFrame();
+  }
+
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    stubViewport(false);
+    useSessionStore.setState({ currentUserUri: ME });
+    thread = [message(1, OTHER), message(2, OTHER)];
+    threadHeight = 1000;
+    composerTextHeight = 38;
+    const observers = new Set<() => void>();
+    layoutChanged = () => act(() => observers.forEach((notify) => notify()));
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly notify: () => void;
+        constructor(callback: () => void) {
+          this.notify = callback;
+        }
+        observe() {
+          observers.add(this.notify);
+        }
+        unobserve() {}
+        disconnect() {
+          observers.delete(this.notify);
+        }
+      },
+    );
+    // jsdom has no layout
+    Object.defineProperty(Element.prototype, 'scrollHeight', {
+      configurable: true,
+      get(this: Element) {
+        return this.tagName === 'TEXTAREA' ? composerTextHeight : threadHeight;
+      },
+    });
+    Object.defineProperty(Element.prototype, 'clientHeight', { configurable: true, get: () => LOG_HEIGHT });
+    let scrollTop = 0;
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (top: number) => {
+        scrollTop = Math.max(0, Math.min(top, threadHeight - LOG_HEIGHT));
+      },
+    });
+    vi.mocked(listMessagesLatestPage).mockImplementation(async (uri) => {
+      if (uri !== MESSAGES_URI) throw new Error(`unexpected ${uri}`);
+      return ok([...thread]);
+    });
+    vi.mocked(listMessages).mockImplementation(async (uri, opts) => {
+      const cursor = thread.findIndex((m) => m.links.self === opts?.after);
+      if (uri !== MESSAGES_URI || cursor < 0) throw new Error(`unexpected ${uri} ${opts?.after}`);
+      return ok(thread.slice(cursor + 1));
+    });
+    vi.mocked(sendChatMessage).mockImplementation(async (uri, body, file) => {
+      if (uri !== MESSAGES_URI || file) throw new Error(`unexpected ${uri}`);
+      const sent = message(thread.length + 1, ME, body);
+      thread.push(sent);
+      threadHeight += 200;
+      return ok(sent);
+    });
+    await renderChat();
+    await openWithLauncher();
+    await nextFrame();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Object.defineProperty(Element.prototype, 'scrollHeight', originalScrollHeight);
+    Object.defineProperty(Element.prototype, 'clientHeight', originalClientHeight);
+    Object.defineProperty(Element.prototype, 'scrollTop', originalScrollTop);
+    useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testAPhotoThatLoadsAfterOpeningLeavesTheLastMessageInView', () => {
+    // 1.Arrange
+    threadHeight = 1400;
+
+    // 2.Act
+    layoutChanged();
+
+    // 3.Assert
+    expect(hiddenBelow()).toBe(0);
+  });
+
+  it('testAPhotoThatLoadsWhileReadingAboveLeavesTheReaderInPlace', () => {
+    // 1.Arrange
+    readFrom(100);
+    threadHeight = 1400;
+
+    // 2.Act
+    layoutChanged();
+
+    // 3.Assert
+    expect(screen.getByRole('log').scrollTop).toBe(100);
+  });
+
+  it('testAReceivedMessageLeavesTheReaderAboveInPlace', async () => {
+    // 1.Arrange
+    readFrom(100);
+    thread.push(message(3, OTHER));
+    threadHeight = 1200;
+
+    // 2.Act
+    await nextPoll();
+
+    // 3.Assert
+    expect(screen.getByText('mensaje 3')).toBeInTheDocument();
+    expect(screen.getByRole('log').scrollTop).toBe(100);
+  });
+
+  it('testAReceivedMessageIsInViewForWhoIsAtTheEnd', async () => {
+    // 1.Arrange
+    readFrom(600);
+    thread.push(message(3, OTHER));
+    threadHeight = 1200;
+
+    // 2.Act
+    await nextPoll();
+
+    // 3.Assert
+    expect(hiddenBelow()).toBe(0);
+  });
+
+  it('testAnOwnMessageBringsTheReaderAboveToTheEnd', async () => {
+    // 1.Arrange
+    readFrom(100);
+
+    // 2.Act
+    await send('Llego 10:15');
+
+    // 3.Assert
+    expect(hiddenBelow()).toBe(0);
+  });
+
+  it('testSendingLeavesTheFocusInTheField', async () => {
+    // 2.Act
+    await send('Llego 10:15');
+
+    // 3.Assert
+    expect(composer()).toHaveFocus();
+  });
+
+  it('testAFailedSendKeepsWhatWasTypedMeanwhile', async () => {
+    // 1.Arrange
+    let failSend = () => {};
+    vi.mocked(sendChatMessage).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          failSend = () => reject(new ApiError(500));
+        }),
+    );
+    await send('Llego 10:15');
+    fireEvent.change(composer(), { target: { value: 'en taxi' } });
+
+    // 2.Act
+    await act(async () => failSend());
+
+    // 3.Assert
+    expect(composer()).toHaveValue('Llego 10:15\nen taxi');
+  });
+
+  it('testTheFieldGrowsWithTheText', () => {
+    // 1.Arrange
+    composerTextHeight = 86;
+
+    // 2.Act
+    fireEvent.change(composer(), { target: { value: 'uno\ndos\ntres' } });
+
+    // 3.Assert
+    expect(parseFloat(composer().style.height)).toBeGreaterThanOrEqual(86);
+  });
+
+  it('testTheFieldShrinksBackAfterSending', async () => {
+    // 1.Arrange
+    composerTextHeight = 86;
+
+    // 2.Act
+    await send('uno\ndos\ntres');
+
+    // 3.Assert
+    expect(composer().style.height).toBe('');
+  });
+
+  it('testTheFileInputIsNotAStopForTheKeyboard', () => {
+    // 3.Assert
+    expect(document.querySelector('input[type="file"]')).not.toBeVisible();
   });
 });

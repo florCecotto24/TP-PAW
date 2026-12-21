@@ -10,9 +10,9 @@ import type { ReservationStatus } from './types';
 // Re-export del formateador de moneda centralizado para call sites del área.
 export { formatCurrency };
 
-/** Clave i18n para una etiqueta de estado de reserva. */
+/** I18n key of a status label: the list's own, except the rider's cancellation, whose role word differs on purpose. */
 export function statusLabelKey(status: ReservationStatus): string {
-  return `res.status.${status}`;
+  return status === 'cancelled_by_rider' ? 'res.status.cancelled_by_rider' : `enum.reservation.status.${status}`;
 }
 
 /** Formatea un date-time ISO según el idioma activo; tolera valores vacíos/inválidos. */

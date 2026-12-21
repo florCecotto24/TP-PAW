@@ -20,6 +20,7 @@ import { formatDateTime, formatPrice } from '../format';
 import { isChatAvailable } from '../reservationChat';
 import { paths, ownerReservationsCar } from '../../../routes/paths';
 import { carDetailTo, publicProfileTo, type ReservationDetailLocationState } from '../../../routes/navigationState';
+import { ApiError } from '../../../api/client';
 import { resolveResourceUri } from '../../../api/resourceUri';
 import { receiptUploadError, reservationActionError } from '../reservationError';
 import {
@@ -111,6 +112,7 @@ export default function ReservationDetailPage() {
   const showReviewForm = Boolean(actions?.canReview && !userAlreadyReviewed(reviews, side));
 
   const [actionError, setActionError] = useState<{ area: ActionErrorArea; message: string } | null>(null);
+  const [uploadConflict, setUploadConflict] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -154,6 +156,7 @@ export default function ReservationDetailPage() {
   const runAction = async (area: ActionErrorArea, fn: () => Promise<void>) => {
     setBusy(true);
     setActionError(null);
+    setUploadConflict(null);
     setNotice(null);
     try {
       await fn();
@@ -206,11 +209,18 @@ export default function ReservationDetailPage() {
     if (!uri) throw new Error(`missing ${kind}-receipt link`);
     setBusy(true);
     setActionError(null);
+    setUploadConflict(null);
     setNotice(null);
     try {
       await uploadReceipt(uri, file);
       await invalidate();
       setNotice(t('res.confirmation.uploadSuccess'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setUploadConflict(describeUploadError(err));
+        await invalidate();
+      }
+      throw err;
     } finally {
       setBusy(false);
     }
@@ -322,6 +332,10 @@ export default function ReservationDetailPage() {
 
       <div className="row g-4 align-items-start">
         <div className="col-lg-8">
+          {uploadConflict && !actions?.canUploadPayment && !actions?.canUploadRefund ? (
+            <div className="alert alert-danger mb-4" role="alert">{uploadConflict}</div>
+          ) : null}
+
           {side === 'rider' && actions?.canUploadPayment ? (
             <section className="card border border-warning shadow-sm rounded-4 mb-4 bg-warning-subtle">
               <div className="card-body p-4">

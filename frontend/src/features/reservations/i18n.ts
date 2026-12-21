@@ -5,14 +5,7 @@ export const reservationsI18n = {
   es: {
     res: {
       status: {
-        pending: 'Pendiente',
-        accepted: 'Aceptada',
-        started: 'En curso',
-        cancelled: 'Cancelada',
         cancelled_by_rider: 'Cancelada por el inquilino',
-        cancelled_by_owner: 'Cancelada por el dueño',
-        cancelled_due_to_missing_payment_proof: 'Cancelada por falta de pago',
-        finished: 'Finalizada',
       },
       new: {
         title: 'Formulario de reserva',
@@ -288,14 +281,7 @@ export const reservationsI18n = {
   en: {
     res: {
       status: {
-        pending: 'Pending',
-        accepted: 'Accepted',
-        started: 'In progress',
-        cancelled: 'Cancelled',
         cancelled_by_rider: 'Cancelled by renter',
-        cancelled_by_owner: 'Cancelled by owner',
-        cancelled_due_to_missing_payment_proof: 'Cancelled — no payment proof',
-        finished: 'Finished',
       },
       new: {
         title: 'Reservation form',

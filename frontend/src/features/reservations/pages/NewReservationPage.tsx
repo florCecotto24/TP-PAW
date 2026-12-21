@@ -228,7 +228,12 @@ export default function NewReservationPage() {
                     <div className="alert alert-danger mt-3" role="alert">{actionError}</div>
                   ) : null}
 
-                  {!availabilityUri || estimatedTotal == null ? (
+                  {!startDate || !endDate ? (
+                    <>
+                      <div className="alert alert-warning mt-3 mb-0">{t('res.new.missingParams')}</div>
+                      <Link to={paths.search} className="btn btn-link">{t('res.new.backToSearch')}</Link>
+                    </>
+                  ) : !availabilityUri || estimatedTotal == null ? (
                     <div className="alert alert-warning mt-3 mb-0">{t('browse.detail.noAvailability')}</div>
                   ) : (
                     <>
