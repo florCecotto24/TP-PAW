@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageProjection;
 
@@ -22,7 +23,11 @@ public interface ReservationMessageDao {
 
     long countByReservationId(long reservationId);
 
-    Optional<ReservationMessage> findByIdAndReservationId(long messageId, long reservationId);
+    /**
+     * The bytes, type and name of the attachment of a message of the reservation, without loading the message
+     * or its sender. Empty when the message is not in the reservation or has no attachment.
+     */
+    Optional<BinaryContent> findAttachmentContent(long messageId, long reservationId);
 
     Optional<ReservationMessageProjection> findProjectedByIdAndReservationId(long messageId, long reservationId);
 

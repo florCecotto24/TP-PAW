@@ -5,8 +5,6 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
@@ -48,13 +46,13 @@ public interface ReservationMessageService {
             String contentType,
             byte[] data);
 
-    Optional<StoredFile> findMessageAttachmentForParticipant(
-            long viewerUserId, long reservationId, long messageId);
-
     /**
-     * Same participant scoping as {@link #findMessageAttachmentForParticipant} but returns a
-     * detached {@link BinaryContent} value object so download endpoints don't leak the JPA
-     * entity (issue #16).
+     * The attachment of a message, for a participant of the reservation while its chat is open. Empty when the
+     * message is not in the reservation or has no attachment.
+     *
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the viewer is not a
+     *     participant
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the chat is closed
      */
     Optional<BinaryContent> findMessageAttachmentContentForParticipant(
             long viewerUserId, long reservationId, long messageId);
@@ -95,8 +93,6 @@ public interface ReservationMessageService {
     Optional<ReservationMessageDto> getMessageForParticipant(
             long viewerUserId, long reservationId, long messageId);
 
-    /** Admin-scoped message fetch (no participant gate). */
-    Optional<ReservationMessage> findMessageForAdmin(long reservationId, long messageId);
 
     /** Admin-scoped message DTO fetch (no participant gate). */
     Optional<ReservationMessageDto> findMessageDtoForAdmin(long reservationId, long messageId);

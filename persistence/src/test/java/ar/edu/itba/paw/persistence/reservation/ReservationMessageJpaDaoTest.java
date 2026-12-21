@@ -349,6 +349,44 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
                 Long.class, reservationId, senderUserId, body);
     }
 
+    @Test
+    void testFindAttachmentContentReturnsTheBytesOfTheAttachment() {
+        // 1. Arrange
+        final long fileId = insertStoredFile("receipt.pdf", "application/pdf", new byte[] {1, 2, 3, 4});
+        final long messageId = insertMessageWithAttachment(reservationId, riderId, "", fileId);
+
+        // 2. Act
+        final var content = dao.findAttachmentContent(messageId, reservationId);
+
+        // 3. Assert
+        Assertions.assertArrayEquals(new byte[] {1, 2, 3, 4}, content.orElseThrow().getBytes());
+    }
+
+    @Test
+    void testFindAttachmentContentIsEmptyForAMessageWithoutAttachment() {
+        // 1. Arrange
+        final long messageId = insertMessage(reservationId, riderId, BODY);
+
+        // 2. Act
+        final var content = dao.findAttachmentContent(messageId, reservationId);
+
+        // 3. Assert
+        Assertions.assertTrue(content.isEmpty());
+    }
+
+    @Test
+    void testFindAttachmentContentIsEmptyForAnotherReservation() {
+        // 1. Arrange
+        final long fileId = insertStoredFile("photo.png", "image/png", new byte[] {1, 2, 3});
+        final long messageId = insertMessageWithAttachment(reservationId, riderId, "", fileId);
+
+        // 2. Act
+        final var content = dao.findAttachmentContent(messageId, reservationId + 1);
+
+        // 3. Assert
+        Assertions.assertTrue(content.isEmpty());
+    }
+
     private long insertMessageWithAttachment(
             final long reservationId,
             final long senderUserId,

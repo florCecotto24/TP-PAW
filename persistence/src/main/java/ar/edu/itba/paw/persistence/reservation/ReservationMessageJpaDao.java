@@ -19,6 +19,7 @@ import javax.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
@@ -120,13 +121,12 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     }
 
     @Override
-    public Optional<ReservationMessage> findByIdAndReservationId(final long messageId, final long reservationId) {
-        final List<ReservationMessage> results = em.createQuery(
-                        "FROM ReservationMessage m "
-                                + "JOIN FETCH m.sender "
-                                + "LEFT JOIN FETCH m.attachment "
+    public Optional<BinaryContent> findAttachmentContent(final long messageId, final long reservationId) {
+        final List<BinaryContent> results = em.createQuery(
+                        "SELECT new ar.edu.itba.paw.models.dto.file.BinaryContent(sf.data, sf.contentType, sf.fileName) "
+                                + "FROM ReservationMessage m JOIN m.attachment sf "
                                 + "WHERE m.id = :messageId AND m.reservation.id = :reservationId",
-                        ReservationMessage.class)
+                        BinaryContent.class)
                 .setParameter("messageId", messageId)
                 .setParameter("reservationId", reservationId)
                 .getResultList();

@@ -279,13 +279,6 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<ReservationMessage> findMessageForAdmin(
-            final long reservationId, final long messageId) {
-        return reservationMessageDao.findByIdAndReservationId(messageId, reservationId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Optional<ReservationMessageDto> findMessageDtoForAdmin(
             final long reservationId, final long messageId) {
         return reservationMessageDao.findProjectedByIdAndReservationId(messageId, reservationId).map(this::toDto);
@@ -347,39 +340,21 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<StoredFile> findMessageAttachmentForParticipant(
+    public Optional<BinaryContent> findMessageAttachmentContentForParticipant(
             final long viewerUserId, final long reservationId, final long messageId) {
         final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
                 .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
-        final Optional<ReservationMessage> messageOpt =
-                reservationMessageDao.findByIdAndReservationId(messageId, reservationId);
-        if (messageOpt.isEmpty() || messageOpt.get().getAttachment() == null) {
-            return Optional.empty();
-        }
-        return Optional.of(messageOpt.get().getAttachment());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<BinaryContent> findMessageAttachmentContentForParticipant(
-            final long viewerUserId, final long reservationId, final long messageId) {
-        // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
-        return findMessageAttachmentForParticipant(viewerUserId, reservationId, messageId)
-                .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
+        return reservationMessageDao.findAttachmentContent(messageId, reservationId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findMessageAttachmentContentForAdmin(
             final long reservationId, final long messageId) {
-        return findMessageForAdmin(reservationId, messageId)
-                .map(ReservationMessage::getAttachment)
-                .filter(attachment -> attachment != null)
-                .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
+        return reservationMessageDao.findAttachmentContent(messageId, reservationId);
     }
 
     /** {@code recipient} comes from the batch lookup; {@code null} when the account no longer exists. */
