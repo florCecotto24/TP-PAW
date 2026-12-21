@@ -1,7 +1,7 @@
 package ar.edu.itba.paw.services.reservation;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,13 +27,16 @@ public class ReservationSweepRowProcessor {
 
     private final ReservationService reservationService;
     private final UserService userService;
+    private final Clock clock;
 
     @Autowired
     public ReservationSweepRowProcessor(
             @Lazy final ReservationService reservationService,
-            final UserService userService) {
+            final UserService userService,
+            final Clock clock) {
         this.reservationService = reservationService;
         this.userService = userService;
+        this.clock = clock;
     }
 
     /** Atomically claims the due-payment-proof reminder for this reservation. True iff this call won it. */
@@ -61,7 +64,7 @@ public class ReservationSweepRowProcessor {
         if (ownerOpt.isEmpty() || ownerOpt.get().isBlocked()) {
             return Optional.empty();
         }
-        if (reservationService.countOverdueRefundProofsForOwner(ownerId, OffsetDateTime.now(ZoneOffset.UTC)) == 0L) {
+        if (reservationService.countOverdueRefundProofsForOwner(ownerId, OffsetDateTime.now(clock)) == 0L) {
             return Optional.empty();
         }
         userService.blockUser(ownerId, UserBlockReason.REFUND_OVERDUE);

@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -9,9 +11,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -21,10 +23,12 @@ import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.policy.MoneyFormatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.util.format.MoneyFormat;
 /**
  * Pure date-math coverage for {@link ReservationPricingServiceImpl}; the per-day pricing
  * plan and validation paths are exercised end-to-end via the workflow controller and
@@ -32,6 +36,8 @@ import ar.edu.itba.paw.services.car.CarService;
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationPricingServiceImplTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-01T15:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private CarAvailabilityService carAvailabilityService;
@@ -45,8 +51,15 @@ class ReservationPricingServiceImplTest {
     @Mock
     private ReservationService reservationService;
 
-    @InjectMocks
     private ReservationPricingServiceImpl pricingService;
+
+    @BeforeEach
+    void setUp() {
+        pricingService = new ReservationPricingServiceImpl(
+                carAvailabilityService, reservationTimingPolicy,
+                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)),
+                carService, reservationService, CLOCK);
+    }
 
     @Test
     void testCalculateBillableDaysWhenWallDatesSpanSixteenDaysReturnsSixteen() {

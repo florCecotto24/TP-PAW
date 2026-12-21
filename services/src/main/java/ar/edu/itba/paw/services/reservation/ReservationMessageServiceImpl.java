@@ -1,7 +1,7 @@
 package ar.edu.itba.paw.services.reservation;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,6 +68,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     private final ReservationChatPolicy chatPolicy;
     private final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy;
     private final ReservationLifecycleRowProcessor lifecycleRowProcessor;
+    private final Clock clock;
 
     @Autowired
     public ReservationMessageServiceImpl(
@@ -81,7 +82,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
             final ReservationMessageValidationPolicy messageValidationPolicy,
             final ReservationChatPolicy chatPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
-            @Lazy final ReservationLifecycleRowProcessor lifecycleRowProcessor) {
+            @Lazy final ReservationLifecycleRowProcessor lifecycleRowProcessor,
+            final Clock clock) {
         this.reservationMessageDao = reservationMessageDao;
         this.reservationService = reservationService;
         this.userService = userService;
@@ -93,12 +95,13 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
         this.chatPolicy = chatPolicy;
         this.chatAttachmentUploadPolicy = chatAttachmentUploadPolicy;
         this.lifecycleRowProcessor = lifecycleRowProcessor;
+        this.clock = clock;
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean isChatAvailable(final Reservation reservation) {
-        return chatPolicy.isChatAvailable(reservation, OffsetDateTime.now(ZoneOffset.UTC));
+        return chatPolicy.isChatAvailable(reservation, OffsetDateTime.now(clock));
     }
 
     @Override

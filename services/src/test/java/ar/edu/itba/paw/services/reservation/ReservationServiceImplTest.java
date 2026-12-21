@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services.reservation;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -9,9 +11,9 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -20,7 +22,9 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.persistence.reservation.ReservationCarStatsDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationDao;
+import ar.edu.itba.paw.persistence.reservation.ReservationNotificationDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
 
 /**
@@ -32,6 +36,8 @@ import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceImplTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2030-01-15T15:00:00Z"), ZoneOffset.UTC);
 
     private static final long RIDER_ID = 20L;
     private static final long OWNER_ID = 10L;
@@ -58,8 +64,20 @@ class ReservationServiceImplTest {
     @Mock
     private ReservationPaymentService paymentService;
 
-    @InjectMocks
+    @Mock
+    private ReservationCarStatsDao reservationCarStatsDao;
+
+    @Mock
+    private ReservationNotificationDao reservationNotificationDao;
+
     private ReservationServiceImpl reservationService;
+
+    @BeforeEach
+    void setUp() {
+        reservationService = new ReservationServiceImpl(
+                reservationDao, reservationCarStatsDao, reservationNotificationDao, reservationRefundProofDao,
+                queryService, pricingService, workflowService, schedulerService, paymentService, CLOCK);
+    }
 
     private static Car car(final long carId) {
         final User owner = User.identities(OWNER_ID, "owner@test.com", "Owner", "Test");
@@ -71,7 +89,7 @@ class ReservationServiceImplTest {
 
     private static Reservation reservation(final long reservationId, final long riderId, final Car car) {
         final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         return Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -178,7 +196,7 @@ class ReservationServiceImplTest {
         final Reservation first = reservation(301L, RIDER_ID, sharedCar);
         final Reservation second = reservation(302L, RIDER_ID, sharedCar);
         Mockito.when(reservationRefundProofDao.findOverdueRefundProofReservationsForOwner(
-                        Mockito.eq(OWNER_ID), Mockito.any(OffsetDateTime.class)))
+                        OWNER_ID, OffsetDateTime.now(CLOCK)))
                 .thenReturn(List.of(first, second));
 
         // 2. Act

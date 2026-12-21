@@ -2,8 +2,8 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +74,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationWorkflowService workflowService;
     private final ReservationLifecycleSchedulerService schedulerService;
     private final ReservationPaymentService paymentService;
+    private final Clock clock;
 
     @Autowired
     public ReservationServiceImpl(
@@ -85,7 +86,8 @@ public class ReservationServiceImpl implements ReservationService {
             @Lazy final ReservationPricingService pricingService,
             @Lazy final ReservationWorkflowService workflowService,
             @Lazy final ReservationLifecycleSchedulerService schedulerService,
-            @Lazy final ReservationPaymentService paymentService) {
+            @Lazy final ReservationPaymentService paymentService,
+            final Clock clock) {
         this.reservationDao = reservationDao;
         this.reservationCarStatsDao = reservationCarStatsDao;
         this.reservationNotificationDao = reservationNotificationDao;
@@ -95,6 +97,7 @@ public class ReservationServiceImpl implements ReservationService {
         this.workflowService = workflowService;
         this.schedulerService = schedulerService;
         this.paymentService = paymentService;
+        this.clock = clock;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -247,7 +250,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public List<Long> findOverdueRefundProofReservationIdsForOwner(final long ownerUserId) {
         return reservationRefundProofDao.findOverdueRefundProofReservationsForOwner(
-                        ownerUserId, OffsetDateTime.now(ZoneOffset.UTC))
+                        ownerUserId, OffsetDateTime.now(clock))
                 .stream()
                 .map(Reservation::getId)
                 .toList();
@@ -261,7 +264,7 @@ public class ReservationServiceImpl implements ReservationService {
             return Map.of();
         }
         return reservationRefundProofDao.findOverdueRefundProofReservationIdsByOwnerIds(
-                ownerUserIds, OffsetDateTime.now(ZoneOffset.UTC));
+                ownerUserIds, OffsetDateTime.now(clock));
     }
 
     @Override

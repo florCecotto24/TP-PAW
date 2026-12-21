@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services.reservation;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -9,10 +11,10 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -47,6 +49,8 @@ import ar.edu.itba.paw.services.user.UserService;
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationWorkflowServiceImplTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2030-01-15T15:00:00Z"), ZoneOffset.UTC);
 
     private static final String WALL_FROM = "2030-06-01T10:00";
     private static final String WALL_UNTIL = "2030-06-02T18:00";
@@ -84,8 +88,14 @@ class ReservationWorkflowServiceImplTest {
     @Mock
     private ReservationPaymentService reservationPaymentService;
 
-    @InjectMocks
     private ReservationWorkflowServiceImpl workflowService;
+
+    @BeforeEach
+    void setUp() {
+        workflowService = new ReservationWorkflowServiceImpl(
+                reservationService, reservationAvailabilityService, queryService, pricingService, userService,
+                userReadinessService, carService, mailComposer, reservationPaymentService, CLOCK);
+    }
 
     @Test
     void testSubmitRiderReservationByCarThrowsWhenOwnerIsBlocked() {
@@ -314,7 +324,7 @@ class ReservationWorkflowServiceImplTest {
                 .kind(CarAvailability.Kind.OFFERED)
                 .build();
         final BigDecimal expectedTotal = new BigDecimal("200.00");
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation persisted = Reservation.builder()
                 .id(createdReservationId)
                 .rider(rider).car(car)
@@ -372,7 +382,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation pending = Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -420,7 +430,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final StoredFile receipt = StoredFile.identified(
                 500L, rider, "receipt.pdf", "application/pdf", new byte[] {1}, null);
         final Reservation accepted = Reservation.builder()
@@ -475,7 +485,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final OffsetDateTime startInPast = OffsetDateTime.parse("2000-01-01T10:00:00Z");
         final OffsetDateTime endInPast = OffsetDateTime.parse("2000-01-02T18:00:00Z");
         final Reservation acceptedBeforeReturn = Reservation.builder()
@@ -519,7 +529,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation accepted = Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.ACCEPTED)
@@ -606,7 +616,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation pending = Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -757,7 +767,7 @@ class ReservationWorkflowServiceImplTest {
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .minimumRentalDays(1)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         return Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -772,7 +782,7 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testEditPendingReservationByRiderRejectsAnExpiredHold() {
         // 1. Arrange — unpaid and past its payment deadline (the scheduler is about to cancel it)
-        final Reservation expired = pendingReservation(77L, OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(5));
+        final Reservation expired = pendingReservation(77L, OffsetDateTime.now(CLOCK).minusMinutes(5));
         Mockito.when(queryService.getRiderReservationById(20L, 77L)).thenReturn(Optional.of(expired));
 
         // 2. Act
@@ -787,7 +797,7 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testEditPendingReservationByRiderRejectsWhenTheOwnerIsBlocked() {
         // 1. Arrange — a valid edit, but the owner was blocked after the reservation was made
-        final Reservation pending = pendingReservation(78L, OffsetDateTime.now(ZoneOffset.UTC).plusHours(6));
+        final Reservation pending = pendingReservation(78L, OffsetDateTime.now(CLOCK).plusHours(6));
         Mockito.when(queryService.getRiderReservationById(20L, 78L)).thenReturn(Optional.of(pending));
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(pending.getCar()));
         Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(

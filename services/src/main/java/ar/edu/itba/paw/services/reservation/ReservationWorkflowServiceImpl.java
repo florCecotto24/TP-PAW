@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.reservation;
 
 import static ar.edu.itba.paw.util.ReservationServiceSupport.isBlank;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -67,6 +68,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     private final ReservationMailComposer mailComposer;
     private final ReservationPaymentService reservationPaymentService;
     private final ReservationBookingChecks bookingChecks;
+    private final Clock clock;
 
     @Autowired
     public ReservationWorkflowServiceImpl(
@@ -78,7 +80,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final UserReadinessService userReadinessService,
             final CarService carService,
             final ReservationMailComposer mailComposer,
-            @Lazy final ReservationPaymentService reservationPaymentService) {
+            @Lazy final ReservationPaymentService reservationPaymentService,
+            final Clock clock) {
         this.reservationService = reservationService;
         this.reservationAvailabilityService = reservationAvailabilityService;
         this.queryService = queryService;
@@ -88,6 +91,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         this.carService = carService;
         this.mailComposer = mailComposer;
         this.reservationPaymentService = reservationPaymentService;
+        this.clock = clock;
         this.bookingChecks = new ReservationBookingChecks(userService, carService);
     }
 
@@ -148,7 +152,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                     return new ReservationConflictException(MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE);
                 });
         final OffsetDateTime proofDeadline = OffsetDateTime.ofInstant(
-                Instant.now().plus(pricingService.getConfiguredPaymentProofDeadlineHours(), ChronoUnit.HOURS),
+                clock.instant().plus(pricingService.getConfiguredPaymentProofDeadlineHours(), ChronoUnit.HOURS),
                 ZoneOffset.UTC);
         return createReservationForCar(
                 rider.getId(), carId, startDate, endDate,
@@ -174,7 +178,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         }
         // An unpaid hold past its deadline is about to be cancelled by the scheduler; editing must not revive it.
         if (reservation.getPaymentProofDeadlineAt()
-                .map(OffsetDateTime.now(ZoneOffset.UTC)::isAfter)
+                .map(OffsetDateTime.now(clock)::isAfter)
                 .orElse(false)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
@@ -302,7 +306,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     @Override
     @Transactional
     public void cancelBlockingReservationsForAdminCarPause(final long carId) {
-        final OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime nowUtc = OffsetDateTime.now(clock);
         // One query for the rows and their mail data, one for their pickup places; a STARTED
         // reservation is not among them: the car is already with the rider.
         final List<Reservation> reservations = reservationService.findReservationsCancelledByAdminPause(carId);
@@ -364,7 +368,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         }
         final Reservation.Status cancelledStatus =
                 isRider ? Reservation.Status.CANCELLED_BY_RIDER : Reservation.Status.CANCELLED_BY_OWNER;
-        final OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime nowUtc = OffsetDateTime.now(clock);
         // Fast rejection on the loaded copy; the DAO checks again on the locked, re-read row.
         final boolean cancellable = switch (r.getStatus()) {
             case PENDING -> r.getPaymentReceiptFileId().isEmpty();
@@ -459,7 +463,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
                 .orElseThrow(() -> ReservationAccessDeniedException.withCode(
                         MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
-        if (!OffsetDateTime.now(ZoneOffset.UTC).isAfter(r.getEndDate())) {
+        if (!OffsetDateTime.now(clock).isAfter(r.getEndDate())) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
         // ACCEPTED/STARTED: flujo normal. FINISHED sin carReturned: permite destrabar

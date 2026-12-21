@@ -1,12 +1,15 @@
 package ar.edu.itba.paw.services.reservation;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -18,6 +21,8 @@ import ar.edu.itba.paw.services.user.UserService;
 @ExtendWith(MockitoExtension.class)
 class ReservationSweepRowProcessorTest {
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2030-01-15T15:00:00Z"), ZoneOffset.UTC);
+
     private static final long OWNER_ID = 100L;
 
     @Mock
@@ -26,16 +31,19 @@ class ReservationSweepRowProcessorTest {
     @Mock
     private UserService userService;
 
-    @InjectMocks
     private ReservationSweepRowProcessor rowProcessor;
+
+    @BeforeEach
+    void setUp() {
+        rowProcessor = new ReservationSweepRowProcessor(reservationService, userService, CLOCK);
+    }
 
     @Test
     void testBlockOwnerForRefundOverdueBlocksAnOwnerWhoStillOwesAReceipt() {
         // 1.Arrange
         final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
         Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenReturn(Optional.of(owner));
-        Mockito.when(reservationService.countOverdueRefundProofsForOwner(
-                Mockito.eq(OWNER_ID), Mockito.any(OffsetDateTime.class))).thenReturn(1L);
+        Mockito.when(reservationService.countOverdueRefundProofsForOwner(OWNER_ID, OffsetDateTime.now(CLOCK))).thenReturn(1L);
 
         // 2.Act
         final Optional<User> blocked = rowProcessor.blockOwnerForRefundOverdueIfEligible(OWNER_ID);
@@ -49,8 +57,7 @@ class ReservationSweepRowProcessorTest {
         // 1.Arrange
         final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
         Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenReturn(Optional.of(owner));
-        Mockito.when(reservationService.countOverdueRefundProofsForOwner(
-                Mockito.eq(OWNER_ID), Mockito.any(OffsetDateTime.class))).thenReturn(0L);
+        Mockito.when(reservationService.countOverdueRefundProofsForOwner(OWNER_ID, OffsetDateTime.now(CLOCK))).thenReturn(0L);
 
         // 2.Act
         final Optional<User> blocked = rowProcessor.blockOwnerForRefundOverdueIfEligible(OWNER_ID);
