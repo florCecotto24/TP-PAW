@@ -30,7 +30,7 @@
     background-color: var(--color-primary) !important;
     border-color: var(--color-primary) !important;
     border-radius: var(--radius-btn) !important;
-    color: #FFFFFF !important;
+    color: var(--color-on-primary) !important;
     font-weight: 600 !important;
 }
 
@@ -38,7 +38,7 @@
     background-color: var(--color-primary-dark) !important;
     border-color: var(--color-primary-dark) !important;
     box-shadow: var(--shadow-button) !important;
-    color: #FFFFFF !important;
+    color: var(--color-on-primary) !important;
 }
 
 .btn-primary:active {
@@ -88,7 +88,7 @@
 .btn-outline-primary:active {
     background-color: var(--color-primary) !important;
     border-color: var(--color-primary) !important;
-    color: #FFFFFF !important;
+    color: var(--color-on-primary) !important;
 }
 
 /* Secondary actions: the glass pill. */
@@ -97,7 +97,7 @@
 .btn-secondary,
 .btn-outline-secondary,
 .btn-outline-warm {
-    background-color: rgba(255, 255, 255, 0.75) !important;
+    background-color: var(--glass-control-bg) !important;
     border: 1px solid var(--color-line) !important;
     color: var(--color-heading) !important;
     border-radius: var(--radius-btn) !important;
@@ -112,7 +112,7 @@
 .btn-secondary:active,
 .btn-outline-secondary:active,
 .btn-outline-warm:active {
-    background-color: rgba(255, 255, 255, 0.96) !important;
+    background-color: var(--glass-control-bg-hover) !important;
     border-color: var(--color-brand) !important;
     color: var(--color-heading) !important;
 }
@@ -121,11 +121,11 @@
 .btn-light:disabled,
 .btn-secondary:disabled {
     color: var(--color-text-muted) !important;
-    background-color: rgba(255, 255, 255, 0.45) !important;
+    background-color: var(--glass-control-bg-disabled) !important;
 }
 
 .btn-pause {
-    background-color: rgba(255, 255, 255, 0.75);
+    background-color: var(--glass-control-bg);
     border-color: #C77D0A;
     color: var(--color-warning-text);
     border-radius: var(--radius-btn);
@@ -355,7 +355,7 @@ input.form-control:not([type='file']),
     padding: 0;
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
-    background: rgba(255, 255, 255, 0.75);
+    background: var(--glass-control-bg);
     color: var(--color-text);
     font-size: 1.05rem;
     text-decoration: none;
@@ -363,7 +363,7 @@ input.form-control:not([type='file']),
 }
 
 .ry-page-btn:hover {
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--glass-control-bg-hover);
     border-color: var(--color-brand);
     color: var(--color-heading);
 }
@@ -379,11 +379,11 @@ input.form-control:not([type='file']),
 .ry-page-btn--current:hover {
     border-color: var(--color-primary);
     background: var(--color-primary);
-    color: #FFFFFF;
+    color: var(--color-on-primary);
 }
 
 .ry-page-btn:disabled {
-    background: rgba(255, 255, 255, 0.45);
+    background: var(--glass-control-bg-disabled);
     border-color: var(--color-line);
     color: var(--color-disabled);
     cursor: default;

@@ -5,14 +5,14 @@ import { resolveIntlLocale } from './dateFormat';
 
 const FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-function decimalFormatter(locale: string, digits: number): Intl.NumberFormat {
-  const key = `${locale}|${digits}`;
+function decimalFormatter(locale: string, digits: number, fixed = false): Intl.NumberFormat {
+  const key = `${locale}|${digits}|${fixed}`;
   let formatter = FORMATTERS.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 0,
+      minimumFractionDigits: fixed ? digits : 0,
       maximumFractionDigits: digits,
-      useGrouping: false,
+      useGrouping: fixed,
     });
     FORMATTERS.set(key, formatter);
   }
@@ -25,10 +25,7 @@ function activeLocale(): string {
 
 /** Decimal in the active language, always with `digits` decimals: 4.85 → "4,9" (es) / "4.9" (en). */
 export function formatDecimal(value: number, digits = 1): string {
-  return new Intl.NumberFormat(activeLocale(), {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
+  return decimalFormatter(activeLocale(), digits, true).format(value);
 }
 
 /** Compact price of the calendar labels: "$95k", "$12,3k", "$1,2M" (es) / "$12.3k" (en). */

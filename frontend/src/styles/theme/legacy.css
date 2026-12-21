@@ -165,7 +165,7 @@
     background: linear-gradient(
         90deg,
         var(--glass-bg) 0%,
-        rgba(255, 255, 255, 0.92) 50%,
+        var(--glass-raised-bg) 50%,
         var(--glass-bg) 100%
     );
     background-size: 200% 100%;

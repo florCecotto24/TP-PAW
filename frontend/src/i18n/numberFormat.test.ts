@@ -40,17 +40,25 @@ describe('numberFormat', () => {
     expect(label).toBe('$1,2M');
   });
 
-  it('testFormatDecimalPerLocale', async () => {
+  it('testFormatDecimalUsesCommaInSpanish', async () => {
     // 1.Arrange
     await i18n.changeLanguage('es');
-    const spanish = formatDecimal(4.85);
+
+    // 2.Act
+    const value = formatDecimal(4.85);
+
+    // 3.Assert
+    expect(value).toBe('4,9');
+  });
+
+  it('testFormatDecimalUsesPointInEnglish', async () => {
+    // 1.Arrange
     await i18n.changeLanguage('en');
 
     // 2.Act
-    const english = formatDecimal(4.85);
+    const value = formatDecimal(4.85);
 
     // 3.Assert
-    expect(spanish).toBe('4,9');
-    expect(english).toBe('4.9');
+    expect(value).toBe('4.9');
   });
 });

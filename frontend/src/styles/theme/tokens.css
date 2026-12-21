@@ -38,6 +38,12 @@
     /* Glass */
     --glass-bg:               rgba(255, 255, 255, 0.66);
     --glass-bg-strong:        rgba(255, 255, 255, 0.72);
+    --glass-control-bg:       rgba(255, 255, 255, 0.75);
+    --glass-control-bg-hover: rgba(255, 255, 255, 0.96);
+    --glass-control-bg-disabled: rgba(255, 255, 255, 0.45);
+    --glass-card-bg:          rgba(255, 255, 255, 0.82);
+    --glass-raised-bg:        rgba(255, 255, 255, 0.92);
+    --color-on-primary:       #FFFFFF;
     --glass-blur:             blur(20px) saturate(160%);
     --glass-border:           1px solid rgba(255, 255, 255, 0.85);
     --shadow-glass:           0 22px 48px -34px rgba(28, 51, 84, 0.45);

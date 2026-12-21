@@ -15,23 +15,21 @@ export default function Layout() {
   return (
     <div className="min-vh-100">
       <NavBar />
-      <div>
-        {showBlockedBanner ? (
-          <BlockedUserBanner
-            blockReason={currentUser?.blockReason}
-            blockedOverdueReservationUri={currentUser?.links?.['blocked-overdue-reservation']}
-            overdueRefundProofCount={currentUser?.overdueRefundProofCount}
-          />
-        ) : null}
-        <main>
-          {/* Suspense boundary: cubre las páginas lazy-loadeadas de browse
-              (excepto Home), owner, reservations, profile y admin. */}
-          <Suspense fallback={<LoadingBlock variant="page" className="py-5" />}>
-            <Outlet />
-          </Suspense>
-        </main>
-        <Footer />
-      </div>
+      {showBlockedBanner ? (
+        <BlockedUserBanner
+          blockReason={currentUser?.blockReason}
+          blockedOverdueReservationUri={currentUser?.links?.['blocked-overdue-reservation']}
+          overdueRefundProofCount={currentUser?.overdueRefundProofCount}
+        />
+      ) : null}
+      <main>
+        {/* Suspense boundary: cubre las páginas lazy-loadeadas de browse
+            (excepto Home), owner, reservations, profile y admin. */}
+        <Suspense fallback={<LoadingBlock variant="page" className="py-5" />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <Footer />
     </div>
   );
 }

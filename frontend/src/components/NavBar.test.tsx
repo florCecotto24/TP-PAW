@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
@@ -64,5 +64,31 @@ describe('NavBar', () => {
     expect(menu).toHaveAttribute('id', menuId);
     expect(menu).toBeVisible();
     expect(within(menu).getByRole('link', { name: 'Explorar' })).toBeInTheDocument();
+  });
+
+  it('testMenuClosesOnNavigation', async () => {
+    // 1.Arrange
+    function GoToSearchResults() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('/search?page=2')}>
+          go
+        </button>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/search']}>
+        <NavBar />
+        <GoToSearchResults />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    await screen.findByRole('dialog');
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+
+    // 3.Assert
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

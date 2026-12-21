@@ -97,7 +97,7 @@
     padding: 0;
     border-radius: var(--radius-pill);
     border: 1px solid rgba(255, 255, 255, 0.8);
-    background: rgba(255, 255, 255, 0.82);
+    background: var(--glass-card-bg);
     color: var(--color-heading);
     font-size: 1.25rem;
     line-height: 1;
@@ -106,7 +106,7 @@
 }
 
 .carcard-favorite-btn:hover {
-    background: rgba(255, 255, 255, 0.92);
+    background: var(--glass-raised-bg);
 }
 
 .carcard-favorite-btn--on,

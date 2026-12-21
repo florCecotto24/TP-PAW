@@ -95,8 +95,8 @@ export default function Pagination({
     );
   };
 
-  const ArrowItem = ({ page, enabled, label, icon }: { page: number; enabled: boolean; label: string; icon: string }) => (
-    <li>
+  const arrowItem = (key: string, page: number, enabled: boolean, label: string, icon: string) => (
+    <li key={key}>
       {enabled ? (
         <PageLink page={page} label={label} className="ry-page-btn">
           <i className={`bi bi-${icon}`} aria-hidden="true"></i>
@@ -109,8 +109,8 @@ export default function Pagination({
     </li>
   );
 
-  const NumberItem = ({ page }: { page: number }) => (
-    <li>
+  const numberItem = (page: number) => (
+    <li key={`p${page}`}>
       {page === currentPage ? (
         <span className="ry-page-btn ry-page-btn--number ry-page-btn--current" aria-current="page">
           {page + 1}
@@ -127,8 +127,8 @@ export default function Pagination({
     </li>
   );
 
-  const Ellipsis = () => (
-    <li className="ry-pagination__gap" aria-hidden="true">
+  const ellipsis = (key: string) => (
+    <li key={key} className="ry-pagination__gap" aria-hidden="true">
       &hellip;
     </li>
   );
@@ -139,17 +139,15 @@ export default function Pagination({
   return (
     <nav aria-label={t('pagination.navAria')} className="ry-pagination mt-4">
       <ul className="ry-pagination__list">
-        <ArrowItem page={0} enabled={hasPrev} label={t('pagination.first')} icon="chevron-double-left" />
-        <ArrowItem page={currentPage - 1} enabled={hasPrev} label={t('pagination.prev')} icon="chevron-left" />
-        {windowStart > 0 ? <NumberItem page={0} /> : null}
-        {windowStart > 1 ? <Ellipsis /> : null}
-        {pages.map((p) => (
-          <NumberItem key={p} page={p} />
-        ))}
-        {windowEnd < totalPages - 2 ? <Ellipsis /> : null}
-        {windowEnd < totalPages - 1 ? <NumberItem page={totalPages - 1} /> : null}
-        <ArrowItem page={currentPage + 1} enabled={hasNext} label={t('pagination.next')} icon="chevron-right" />
-        <ArrowItem page={totalPages - 1} enabled={hasNext} label={t('pagination.last')} icon="chevron-double-right" />
+        {arrowItem('chevron-double-left', 0, hasPrev, t('pagination.first'), 'chevron-double-left')}
+        {arrowItem('chevron-left', currentPage - 1, hasPrev, t('pagination.prev'), 'chevron-left')}
+        {windowStart > 0 ? numberItem(0) : null}
+        {windowStart > 1 ? ellipsis('gap-start') : null}
+        {pages.map((p) => numberItem(p))}
+        {windowEnd < totalPages - 2 ? ellipsis('gap-end') : null}
+        {windowEnd < totalPages - 1 ? numberItem(totalPages - 1) : null}
+        {arrowItem('chevron-right', currentPage + 1, hasNext, t('pagination.next'), 'chevron-right')}
+        {arrowItem('chevron-double-right', totalPages - 1, hasNext, t('pagination.last'), 'chevron-double-right')}
       </ul>
       <p className="ry-pagination__status">
         {t('pagination.status', { page: currentPage + 1, total: totalPages })}

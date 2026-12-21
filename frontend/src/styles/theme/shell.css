@@ -86,7 +86,7 @@
 
 .ryden-navbar__menu .navbar-nav .nav-link.active,
 .ryden-language-toggle__btn.is-active {
-    color: #FFFFFF;
+    color: var(--color-on-primary);
     font-weight: 600;
     background-color: var(--color-primary);
 }
@@ -138,7 +138,7 @@
     align-items: center;
     justify-content: center;
     background: var(--color-primary);
-    color: #FFFFFF;
+    color: var(--color-on-primary);
     font: 700 13px var(--font-display);
 }
 

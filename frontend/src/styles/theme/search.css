@@ -175,7 +175,7 @@
     padding: 0 16px;
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
-    background: rgba(255, 255, 255, 0.75);
+    background: var(--glass-control-bg);
     color: var(--color-text);
     font: 500 14px var(--font-ui);
     cursor: pointer;
@@ -190,7 +190,7 @@
     padding-left: 12px;
     border-color: var(--color-primary);
     background: var(--color-primary);
-    color: #FFFFFF;
+    color: var(--color-on-primary);
     font-weight: 600;
 }
 
@@ -212,7 +212,7 @@
     padding: 0 4px 0 14px;
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
-    background: rgba(255, 255, 255, 0.75);
+    background: var(--glass-control-bg);
     color: var(--color-heading);
     font-size: 14px;
     font-weight: 600;
@@ -238,7 +238,7 @@
 }
 
 .ry-active-chip__remove:hover {
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--glass-control-bg-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
