@@ -4,7 +4,7 @@ import { useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
-import { Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
+import { ApiErrorView, Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
 import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
 import { useUserBrief } from '../browse/hooks';
 import type { ReviewDto, CarSummaryDto } from '../browse/types';
@@ -56,13 +56,7 @@ export default function PublicProfilePage() {
     );
   }
   if (userQuery.isError || !userQuery.data) {
-    return (
-      <div className="container counterparty-profile-page pb-4">
-        <div className="alert alert-danger" role="alert">
-          {t('profile.common.notFound')}
-        </div>
-      </div>
-    );
+    return <ApiErrorView error={userQuery.error} onRetry={() => void userQuery.refetch()} />;
   }
 
   const user = userQuery.data;

@@ -44,6 +44,8 @@ export { default as EmptyState } from './ui/EmptyState';
 export type { EmptyStateProps } from './ui/EmptyState';
 export { default as FieldView } from './ui/FieldView';
 export type { FieldViewProps } from './ui/FieldView';
+export { default as ApiErrorView } from './ui/ApiErrorView';
+export type { ApiErrorViewProps } from './ui/ApiErrorView';
 
 // Car
 export { default as CarCard } from './car/CarCard';

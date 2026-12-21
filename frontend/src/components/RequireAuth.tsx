@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { LoadingBlock } from './ryden';
+import ForbiddenPage from '../pages/ForbiddenPage';
 import { useSessionStore } from '../session/sessionStore';
 import { paths } from '../routes/paths';
 
 /**
- * Route guard: replica el comportamiento de Spring Security del proyecto original
- * (las rutas protegidas redirigen al login si no hay sesión). Para rutas de admin
- * exige además el rol ADMIN. Preserva el destino en `state.from` para volver tras
- * loguearse.
+ * Route guard: redirects anonymous users to login while preserving the requested URL,
+ * and shows the 403 page when a signed-in non-admin visits an admin route.
  */
 export default function RequireAuth({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
   const status = useSessionStore((s) => s.status);
@@ -20,13 +19,12 @@ export default function RequireAuth({ children, admin = false }: { children: Rea
   }
 
   if (admin) {
-    // Tras un refresh el UserDto se rehidrata async: esperamos a tenerlo antes de
-    // decidir, para no expulsar a un admin válido mientras carga.
+    // Wait for the user representation to rehydrate after a reload before denying access.
     if (!currentUser) {
       return <LoadingBlock variant="page" className="container py-5" />;
     }
     if (currentUser.role !== 'admin') {
-      return <Navigate to={paths.home} replace />;
+      return <ForbiddenPage />;
     }
   }
 

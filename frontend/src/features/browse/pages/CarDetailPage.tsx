@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { sameResource } from '../../../api/uri';
 import { useTranslation } from 'react-i18next';
 import {
+  ApiErrorView,
   BreadcrumbTrail,
   CarDetailGalleryGrid,
   CarDetailGalleryModal,
@@ -187,14 +188,12 @@ export default function CarDetailPage() {
 
   if (carQuery.isError || !car) {
     return (
-      <main className="car-detail-page container pb-4">
-        <div className="alert alert-danger rounded-3 mt-3" role="alert">
-          {t('browse.detail.loadError')}
-        </div>
-        <Link to={paths.search} className="btn btn-link ps-0">
-          {t('browse.detail.backToSearch')}
-        </Link>
-      </main>
+      <ApiErrorView
+        error={carQuery.error}
+        onRetry={() => void carQuery.refetch()}
+        backHref={paths.search}
+        backLabel={t('browse.detail.backToSearch')}
+      />
     );
   }
 
