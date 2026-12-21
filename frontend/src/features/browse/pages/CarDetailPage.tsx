@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadingBlock, SimilarVehiclesHeader, type GalleryMediaItem } from '../../../components/ryden';
@@ -8,7 +8,7 @@ import { apiAssetUrl, idFromUri, imageAssetUrl, sameResource } from '../../../ap
 import { useSessionStore } from '../../../session/sessionStore';
 import { carDetail, paths } from '../../../routes/paths';
 import { publicProfileTo, type CarDetailLocationState } from '../../../routes/navigationState';
-import DetailReservationForm from '../components/DetailReservationForm';
+import DetailReservationForm, { type BookingRangeSummary } from '../components/DetailReservationForm';
 import BrowseCarCard from '../components/BrowseCarCard';
 import DetailHeader, { type DetailSaveAction } from '../components/detail/DetailHeader';
 import DetailGallery from '../components/detail/DetailGallery';
@@ -17,6 +17,9 @@ import DetailAvailabilityList from '../components/detail/DetailAvailabilityList'
 import DetailReviews from '../components/detail/DetailReviews';
 import OwnerCard from '../components/detail/OwnerCard';
 import DetailAdminActions from '../components/detail/DetailAdminActions';
+import MobileBookingBar from '../components/detail/MobileBookingBar';
+import { reservationBlockReason } from '../detailReservationFormLogic';
+import { wallTodayYmd } from '../../../i18n/dateFormat';
 import {
   CAR_REVIEWS_PAGE_SIZE,
   useCar,
@@ -85,6 +88,7 @@ export default function CarDetailPage() {
   const similarQuery = useSimilarCars(car);
   const favoriteQuery = useIsFavorite(car?.links?.self);
   const toggleFavorite = useToggleFavorite();
+  const [bookingRange, setBookingRange] = useState<BookingRangeSummary | null>(null);
 
   const src = searchParams.get('src');
   const fromParam = searchParams.get('from') ?? undefined;
@@ -118,6 +122,12 @@ export default function CarDetailPage() {
   // el fetch privado del admin no debe condicionar si se puede favoritar.
   const ownerUri = car?.links?.owner ?? ownerQuery.data?.links?.self;
   const isOwnerRequesting = sameResource(ownerUri, currentUser?.links?.self);
+  const today = wallTodayYmd();
+  const blockReason = reservationBlockReason({
+    viewerIsOwner: isOwnerRequesting,
+    viewerBlocked: currentUser?.blocked === true,
+    hasSegments: segmentsQuery.isLoading || (segmentsQuery.data ?? []).some((s) => s.to >= today),
+  });
 
   const preservedParams = useMemo(() => {
     const q: Record<string, string> = {};
@@ -229,7 +239,7 @@ export default function CarDetailPage() {
           />
         </div>
 
-        <div className="col-lg-4 d-flex flex-column gap-4">
+        <div className="col-lg-4 d-flex flex-column gap-4 align-self-stretch">
           {ownerQuery.data && ownerProfileLink ? (
             <OwnerCard owner={ownerQuery.data} profileLink={ownerProfileLink} />
           ) : null}
@@ -241,20 +251,21 @@ export default function CarDetailPage() {
               ownerIsAdmin={ownerQuery.data?.role === 'admin'}
             />
           ) : null}
-          <div className="detail-reservation-sticky">
-            {resolvedId ? (
-              <DetailReservationForm
-                bookableSegmentsLink={car.links['bookable-segments']}
-                carId={Number(resolvedId)}
-                carSelf={car.links.self}
-                carName={titleWithYear}
-                dailyPrice={minPrice ?? 0}
-                priceFrom={priceFrom}
-                isOwnerRequesting={isOwnerRequesting}
-                minimumRentalDays={car.minimumRentalDays}
-              />
-            ) : null}
-          </div>
+          {resolvedId ? (
+            <DetailReservationForm
+              bookableSegmentsLink={car.links['bookable-segments']}
+              priceInsightLink={car.links['price-insight']}
+              carId={Number(resolvedId)}
+              carSelf={car.links.self}
+              carName={titleWithYear}
+              dailyPrice={minPrice}
+              priceFrom={priceFrom}
+              blockReason={blockReason}
+              similarHref="#detail-similar-title"
+              minimumRentalDays={car.minimumRentalDays}
+              onRangeChange={setBookingRange}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -271,6 +282,10 @@ export default function CarDetailPage() {
           </div>
         )}
       </section>
+
+      {blockReason === null ? (
+        <MobileBookingBar dailyPrice={minPrice} priceFrom={priceFrom} range={bookingRange} />
+      ) : null}
     </div>
   );
 }

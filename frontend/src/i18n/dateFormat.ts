@@ -172,6 +172,23 @@ export function formatMonthYear(yyyyMm: string, language?: string): string {
   return label ? label.charAt(0).toUpperCase() + label.slice(1) : yyyyMm;
 }
 
+const WALL_DAY_OPTIONS: Record<'long' | 'short' | 'weekday', Intl.DateTimeFormatOptions> = {
+  long: { day: 'numeric', month: 'long' },
+  short: { day: 'numeric', month: 'short' },
+  weekday: { weekday: 'short', day: 'numeric', month: 'short' },
+};
+
+/** A wall day (`YYYY-MM-DD`) without its year: "8 de enero" / "8 ene" / "vie, 8 ene" (es). */
+export function formatWallDay(ymd: string, style: 'long' | 'short' | 'weekday', language?: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd);
+  if (!match) return ymd;
+  const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
+  return new Intl.DateTimeFormat(resolveIntlLocale(language), {
+    ...WALL_DAY_OPTIONS[style],
+    timeZone: 'UTC',
+  }).format(d);
+}
+
 /** Suma o resta meses a un valor `YYYY-MM`. */
 export function shiftMonth(yyyyMm: string, delta: number): string {
   const match = /^(\d{4})-(\d{2})$/.exec(yyyyMm);

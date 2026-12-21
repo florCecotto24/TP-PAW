@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatMonthYear, wallTodayYmd } from './dateFormat';
+import { formatDateTime, formatMonthYear, formatWallDay, wallTodayYmd } from './dateFormat';
 
 describe('dateFormat', () => {
   describe('formatDateTime', () => {
@@ -76,6 +76,18 @@ describe('dateFormat', () => {
 
       // 3.Assert
       expect(ymd).toBe('2026-07-17');
+    });
+  });
+
+  describe('formatWallDay', () => {
+    it('testFormatWallDayKeepsTheDayAndDropsTheYear', () => {
+      // 2.Act
+      const es = formatWallDay('2027-01-08T10:00', 'long', 'es');
+      const en = formatWallDay('2027-01-08', 'long', 'en');
+
+      // 3.Assert
+      expect(es).toBe('8 de enero');
+      expect(en).toBe('January 8');
     });
   });
 });

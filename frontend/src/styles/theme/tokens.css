@@ -66,6 +66,7 @@
     --shadow-button:          0 12px 24px -14px rgba(28, 51, 84, 0.55);
     --shadow-card:            0 22px 48px -32px rgba(28, 51, 84, 0.5);
     --shadow-card-hover:      0 30px 60px -28px rgba(28, 51, 84, 0.5);
+    --shadow-booking:         0 30px 60px -34px rgba(28, 51, 84, 0.55);
     --focus-ring:             0 0 0 3px var(--color-link);
 
     /* Layout: height of the sticky header, for the sticky offsets below it. */

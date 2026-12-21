@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import i18n from '../../i18n';
 import * as api from './api';
+import * as browseApi from '../browse/api';
 import AvailabilityManager from './AvailabilityManager';
 import type { AvailabilityDto, CarDto } from './types';
 
@@ -13,10 +14,11 @@ vi.mock('./api', async (importOriginal) => {
     fetchAvailabilities: vi.fn(),
     fetchAvailability: vi.fn(),
     fetchNeighborhoods: vi.fn(),
-    fetchPriceMarketInsight: vi.fn(),
     withdrawStretch: vi.fn(),
   };
 });
+
+vi.mock('../browse/api', () => ({ fetchPriceMarketInsight: vi.fn() }));
 
 const CAR = {
   links: { self: '/cars/7', availabilities: '/cars/7/availabilities' },
@@ -57,7 +59,7 @@ describe('AvailabilityManager', () => {
     vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([STRETCH]));
     vi.mocked(api.fetchAvailability).mockResolvedValue(ok(PERIOD));
     vi.mocked(api.fetchNeighborhoods).mockResolvedValue(ok([]));
-    vi.mocked(api.fetchPriceMarketInsight).mockResolvedValue(ok(undefined));
+    vi.mocked(browseApi.fetchPriceMarketInsight).mockResolvedValue(ok(undefined));
     // The fake server only accepts withdrawing the stretch's own days.
     vi.mocked(api.withdrawStretch).mockImplementation(async (_car, stretch) => {
       if (stretch !== STRETCH) throw new Error('unexpected withdrawal');

@@ -22,6 +22,7 @@ import type { UserDto } from '../../api/types';
 import { lastPathSegment } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
+import { fetchPriceMarketInsight } from './api';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
 import { isCarFavoritable } from './carCardAdapter';
 import type {
@@ -420,6 +421,18 @@ export function useCarBookableSegments(bookableSegmentsLink: string | undefined)
         accept: MediaTypes.bookableSegment,
       });
       return res.data ?? [];
+    },
+  });
+}
+
+/** The market average of the car's model, without the car itself; null when there is nothing to compare. */
+export function useCarPriceInsight(priceInsightLink: string | undefined) {
+  return useQuery({
+    queryKey: ['browse', 'price-insight', priceInsightLink],
+    enabled: !!priceInsightLink,
+    queryFn: async () => {
+      const res = await fetchPriceMarketInsight(priceInsightLink!);
+      return res.data != null && res.data.sampleCount > 0 ? res.data : null;
     },
   });
 }

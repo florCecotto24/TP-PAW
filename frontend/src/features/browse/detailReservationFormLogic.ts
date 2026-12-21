@@ -26,6 +26,7 @@ export interface RangeProjection {
   total: number | null;
   showPricing: boolean;
   billableDays: number;
+  dayPrices: number[];
   availabilityUri?: string;
 }
 
@@ -92,6 +93,7 @@ function computeSubtotalForRange(fromYmd: string, untilYmd: string, segments: Bo
   let total = 0;
   let days = 0;
   let anyMissing = false;
+  const prices: number[] = [];
   for (let d = fromYmd; ymdCompare(d, untilYmd) <= 0; d = ymdPlusOne(d)) {
     const s = findSegmentForYmd(d, segments);
     if (!s || s.dayPrice == null) {
@@ -100,9 +102,10 @@ function computeSubtotalForRange(fromYmd: string, untilYmd: string, segments: Bo
       continue;
     }
     total += s.dayPrice;
+    prices.push(s.dayPrice);
     days++;
   }
-  return { total, days, complete: !anyMissing };
+  return { total, days, prices, complete: !anyMissing };
 }
 
 export function applyRangeProjection(
@@ -119,6 +122,7 @@ export function applyRangeProjection(
     total: null,
     showPricing: false,
     billableDays: 0,
+    dayPrices: [],
   };
 
   if (!selectedDates.length) {
@@ -156,6 +160,7 @@ export function applyRangeProjection(
     total: subtotalInfo.complete && subtotalInfo.days > 0 ? subtotalInfo.total : null,
     showPricing: subtotalInfo.complete && subtotalInfo.days > 0,
     billableDays,
+    dayPrices: subtotalInfo.complete ? subtotalInfo.prices : [],
     availabilityUri: pickupSeg?.availabilityUri,
   };
 }
@@ -259,4 +264,75 @@ export function dayEndFromYmd(s: string): Date | null {
   const p = s.substring(0, 10).split('-');
   if (p.length !== 3) return null;
   return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 23, 59, 59, 999);
+}
+
+export interface PriceGroup {
+  dayPrice: number;
+  days: number;
+}
+
+export interface GroupedTotal {
+  groups: PriceGroup[];
+  total: number;
+}
+
+export function groupTotalByPrice(dayPrices: number[]): GroupedTotal {
+  const groups: PriceGroup[] = [];
+  let total = 0;
+  for (const price of dayPrices) {
+    const group = groups.find((g) => g.dayPrice === price);
+    if (group) group.days++;
+    else groups.push({ dayPrice: price, days: 1 });
+    total += price;
+  }
+  return { groups, total };
+}
+
+export type ReservationBlockReason = 'owner' | 'blocked' | 'noDates';
+
+/** Why the viewer can't book this car, if they can't: the owner first, then a blocked account, then no dates. */
+export function reservationBlockReason({
+  viewerIsOwner,
+  viewerBlocked,
+  hasSegments,
+}: {
+  viewerIsOwner: boolean;
+  viewerBlocked: boolean;
+  hasSegments: boolean;
+}): ReservationBlockReason | null {
+  if (viewerIsOwner) return 'owner';
+  if (viewerBlocked) return 'blocked';
+  if (!hasSegments) return 'noDates';
+  return null;
+}
+
+/** The month a `flexMonth` param ("YYYY-MM", or a full "YYYY-MM-DD") opens the calendar on. */
+export function monthStartFromParam(value: string | undefined): Date | null {
+  const match = value ? /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(value) : null;
+  if (!match) return null;
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  return new Date(Number(match[1]), month - 1, 1);
+}
+
+export type DayKind = 'start' | 'end' | 'startEnd' | 'inRange' | 'free' | 'unavailable';
+
+export interface DayDecoration {
+  kind: DayKind;
+  price: number | null;
+}
+
+export function dayDecoration(
+  ymd: string,
+  segments: BookableSegment[],
+  { enabled, startYmd, endYmd }: { enabled: boolean; startYmd?: string; endYmd?: string },
+): DayDecoration {
+  if (!enabled) return { kind: 'unavailable', price: null };
+  const price = findSegmentForYmd(ymd, segments)?.dayPrice ?? null;
+  let kind: DayKind = 'free';
+  if (ymd === startYmd && ymd === endYmd) kind = 'startEnd';
+  else if (ymd === startYmd) kind = 'start';
+  else if (ymd === endYmd) kind = 'end';
+  else if (startYmd && endYmd && ymdCompare(startYmd, ymd) < 0 && ymdCompare(ymd, endYmd) < 0) kind = 'inRange';
+  return { kind, price };
 }

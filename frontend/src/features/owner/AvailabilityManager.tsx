@@ -17,10 +17,10 @@ import {
   fetchAvailability,
   fetchNeighborhoods,
   fetchOfferedStretchesInRange,
-  fetchPriceMarketInsight,
   updateAvailability,
   withdrawStretch,
 } from './api';
+import { fetchPriceMarketInsight } from '../browse/api';
 import { useApiErrorMessage } from './hooks';
 import type {
   AvailabilityCreateDto,

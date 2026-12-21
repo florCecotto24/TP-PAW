@@ -111,6 +111,13 @@ export const browseI18n = {
           insuranceUploaded: 'Póliza cargada',
           insuranceMissing: 'Sin póliza cargada',
         },
+        mobileBar: {
+          aria: 'Resumen de la reserva',
+          total: 'total',
+          range_one: '{{from}} – {{until}} · {{count}} día',
+          range_other: '{{from}} – {{until}} · {{count}} días',
+          chooseDates: 'Elegir fechas',
+        },
         ownerCard: {
           aria: 'Dueño del auto',
           role: 'Dueño',
@@ -256,6 +263,13 @@ export const browseI18n = {
           insurance: 'Insurance',
           insuranceUploaded: 'Policy uploaded',
           insuranceMissing: 'No policy uploaded',
+        },
+        mobileBar: {
+          aria: 'Reservation summary',
+          total: 'total',
+          range_one: '{{from}} – {{until}} · {{count}} day',
+          range_other: '{{from}} – {{until}} · {{count}} days',
+          chooseDates: 'Choose dates',
         },
         ownerCard: {
           aria: "The car's owner",

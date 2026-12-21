@@ -148,27 +148,6 @@
     }
 }
 
-.detail-total-amount {
-    color: var(--color-primary, #6E8DB8);
-}
-
-.detail-reservation-disclaimer {
-    font-size: 0.75rem;
-    line-height: 1.45;
-    color: var(--color-text-muted);
-}
-
-.detail-reservation-sticky {
-    position: sticky;
-    top: calc(var(--ryden-navbar-h) + 1rem);
-}
-
-@media (max-width: 991.98px) {
-    .detail-reservation-sticky {
-        position: static;
-    }
-}
-
 .reviewStarsRow i {
     font-size: 0.95rem;
 }

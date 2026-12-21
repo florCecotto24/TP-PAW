@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { initialDefaultDates, quoteReservation, type BookableSegment } from './detailReservationFormLogic';
+import {
+  applyRangeProjection,
+  groupTotalByPrice,
+  initialDefaultDates,
+  quoteReservation,
+  reservationBlockReason,
+  type BookableSegment,
+} from './detailReservationFormLogic';
 
 describe('detailReservationFormLogic', () => {
   const segments: BookableSegment[] = [
@@ -89,5 +96,54 @@ describe('detailReservationFormLogic', () => {
 
     // 3.Assert
     expect(quote.total).toBeNull();
+  });
+
+  it('testGroupTotalByPriceSplitsTwoPeriods', () => {
+    // 1.Arrange
+    const projection = applyRangeProjection([new Date(2027, 0, 8), new Date(2027, 0, 11)], twoPrices);
+
+    // 2.Act
+    const grouped = groupTotalByPrice(projection.dayPrices);
+
+    // 3.Assert
+    expect(grouped).toEqual({
+      groups: [
+        { dayPrice: 95000, days: 3 },
+        { dayPrice: 99000, days: 1 },
+      ],
+      total: 384000,
+    });
+  });
+
+  it('testReservationBlockReasonOwner', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: true, viewerBlocked: true, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('owner');
+  });
+
+  it('testReservationBlockReasonBlocked', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: true, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('blocked');
+  });
+
+  it('testReservationBlockReasonNoDates', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('noDates');
+  });
+
+  it('testReservationBlockReasonNullForRider', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, hasSegments: true });
+
+    // 3.Assert
+    expect(reason).toBeNull();
   });
 });
