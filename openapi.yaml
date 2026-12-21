@@ -48,8 +48,7 @@ info:
   version: "1.0"
   description: >
     API REST (Jersey/JAX-RS) de Ryden — plataforma P2P de alquiler de autos.
-    Reemplaza la capa Spring MVC + JSP. Consumida por una SPA servida como
-    estáticos desde Tomcat (sin SSR). Esta especificación es el contrato
+    Consumida por una SPA servida como estáticos desde Tomcat (sin SSR). Esta especificación es el contrato
     público (DTOs), independiente del modelo de dominio.
 
     ## Colecciones: link-only vs embedded (decisión de diseño REST)
@@ -357,8 +356,7 @@ paths:
       tags: [users]
       summary: Actualización parcial / transiciones de estado del usuario
       description: >
-        Un único endpoint PATCH absorbe TODAS las "acciones" del MVC viejo
-        que eran cambios de estado sobre el usuario. El cuerpo solo lleva los
+        Cambia el perfil, la contraseña o el estado del usuario. El cuerpo solo lleva los
         atributos a cambiar; el resource autoriza según quién sea el llamante:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, cbu, locale): self (Bearer).
@@ -769,17 +767,16 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
   #############################################################################
-  # CARS  (incluye lo que el MVC llamaba "publicación")
+  # CARS
   #############################################################################
   /cars:
     get:
       tags: [cars]
-      summary: Buscar / listar autos (reemplaza /search, home, /my-cars, /admin/cars)
+      summary: Buscar / listar autos
       description: >
-        Una sola colección con TODOS los filtros como query params. Las
-        distintas pantallas del MVC (home cheapest/recent, búsqueda pública,
-        "mis autos", listado admin) colapsan acá variando query params +
-        autorización. Paginación por header `Link`. Semántica según query
+        Una sola colección con todos los filtros como query params: la búsqueda
+        pública, los autos de un dueño y el catálogo del admin son esta colección
+        con distintos query params y autorización. Paginación por header `Link`. Semántica según query
         (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
         (`status=all` → TODO el catálogo); (2) `owner` →
@@ -818,7 +815,7 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: 'URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.'
+          description: 'URN del dueño (`?owner=/users/5`): sus autos; con la propia URN, los del llamante.'
         - name: favoriteOf
           in: query
           schema: { type: string, format: uri }
@@ -962,7 +959,7 @@ paths:
             `car.private` fuera del catálogo admin).
     post:
       tags: [cars]
-      summary: Publicar un auto (reemplaza POST /publish-car)
+      summary: Publicar un auto
       description: >
         Crea el Car. Según prerequisitos (identidad+cbu) y si la marca/modelo
         está validada, el server fija el `status` inicial (active / lack_doc) y
@@ -1057,7 +1054,7 @@ paths:
       tags: [cars]
       summary: Transiciones de estado y campos editables del auto
       description: >
-        Absorbe las "acciones" del MVC sobre el auto vía atributos del body:
+        Cambia el estado o los campos editables del auto según los atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
           (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
@@ -1425,7 +1422,7 @@ paths:
   /reservations:
     get:
       tags: [reservations]
-      summary: Listar reservas (reemplaza /my-reservations, /my-cars/reservations, /admin/reservations)
+      summary: Listar reservas (del rider, del dueño o todas para el admin)
       description: >
         Una sola colección. El rol del llamante + query params determinan qué
         ve: (1) `rider` → reservas
@@ -1526,7 +1523,7 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
     post:
       tags: [reservations]
-      summary: Crear una reserva (rider) — reemplaza POST /reservation
+      summary: Crear una reserva (rider)
       requestBody:
         required: true
         content:
@@ -1725,8 +1722,8 @@ paths:
       tags: [reservations]
       summary: Mensajes del chat (participantes/admin) — paginado y polleable
       description: >
-        Reemplaza GET /messages y el endpoint de polling: el "polling" se hace
-        con el mismo recurso + query param `after` (o paginación por `Link`).
+        Los mensajes nuevos se piden al mismo recurso con el query param `after`
+        (la URN del último mensaje recibido); el historial se pagina por `Link`.
 
         **Representación embebida (patrón B):** sub-recurso débil del chat bajo
         la reserva. El listado incluye cuerpo/adjuntos porque la UI de chat y
@@ -1952,7 +1949,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [catalog]
-      summary: Aprobar marca (admin) — reemplaza /admin/catalog/.../validate
+      summary: Aprobar marca (admin)
       description: '{ "validated": true } aprueba la marca (solo admin). Rechazar = DELETE.'
       requestBody:
         required: true
@@ -1971,7 +1968,7 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
-      description: Reemplaza /admin/catalog/.../reject. Borra la fila pendiente.
+      description: Borra la fila pendiente.
       responses:
         "204": { description: Eliminada. }
         "403": { $ref: "#/components/responses/Forbidden" }

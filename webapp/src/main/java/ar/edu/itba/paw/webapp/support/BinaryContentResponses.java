@@ -2,13 +2,9 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.net.URI;
 
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
-import ar.edu.itba.paw.models.dto.file.BinaryContent;
-import ar.edu.itba.paw.webapp.util.DownloadFileNameSanitizer;
-
-/** Builds Jersey {@link Response} bodies for binary uploads and inline binary downloads. */
+/** The answer to a binary upload and the file name a stored file is served with. */
 public final class BinaryContentResponses {
 
     private BinaryContentResponses() {
@@ -22,27 +18,11 @@ public final class BinaryContentResponses {
         return created ? Response.created(location).build() : Response.noContent().build();
     }
 
-    public static Response inline(final BinaryContent content, final String fallbackFileName) {
-        final String safeName = DownloadFileNameSanitizer.sanitize(
-                content.getFileName(),
-                fallbackFileNameWithExtension(fallbackFileName, content.getContentType()));
-        final String contentType = content.getContentType();
-        final Response.ResponseBuilder builder = Response.ok(content.getBytes())
-                .header("Content-Disposition", "inline; filename=\"" + safeName + "\"");
-        if (contentType != null && !contentType.isBlank()) {
-            final int semi = contentType.indexOf(';');
-            builder.type(semi < 0 ? contentType.trim() : contentType.substring(0, semi).trim());
-        } else {
-            builder.type(MediaType.APPLICATION_OCTET_STREAM);
-        }
-        return builder.build();
-    }
-
+    /**
+     * The name to serve a stored file with when it was uploaded without one: {@code baseName} plus the extension of
+     * its content type, or {@code document} with no base name.
+     */
     public static String fallbackFileName(final String baseName, final String contentType) {
-        return fallbackFileNameWithExtension(baseName, contentType);
-    }
-
-    private static String fallbackFileNameWithExtension(final String baseName, final String contentType) {
         if (baseName == null || baseName.isBlank()) {
             return "document";
         }
