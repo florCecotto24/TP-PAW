@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -120,12 +119,6 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public int getConfiguredReturnReminderHoursBeforeCheckout() {
         return pricingService.getConfiguredReturnReminderHoursBeforeCheckout();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public int getConfiguredMaxReservationBillableDays() {
-        return pricingService.getConfiguredMaxReservationBillableDays();
     }
 
     // ---------------------------------------------------------------------------------------
@@ -304,13 +297,6 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<BigDecimal> calculateTotalByCar(
-            final long carId, final OffsetDateTime startDate, final OffsetDateTime endDate) {
-        return pricingService.calculateTotalByCar(carId, startDate, endDate);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public long calculateBillableDays(final OffsetDateTime startDate, final OffsetDateTime endDate) {
         return pricingService.calculateBillableDays(startDate, endDate);
     }
@@ -325,14 +311,6 @@ public class ReservationServiceImpl implements ReservationService {
             final long riderId, final long carId, final Long availabilityId,
             final String fromDateTime, final String untilDateTime) {
         return workflowService.submitRiderReservationByCar(riderId, carId, availabilityId, fromDateTime, untilDateTime);
-    }
-
-    @Override
-    @Transactional
-    public Reservation editPendingReservationByRider(
-            final long riderId, final long reservationId,
-            final String fromDateTime, final String untilDateTime) {
-        return workflowService.editPendingReservationByRider(riderId, reservationId, fromDateTime, untilDateTime);
     }
 
     @Override
@@ -397,12 +375,6 @@ public class ReservationServiceImpl implements ReservationService {
             final long riderId, final long reservationId,
             final String originalFilename, final String contentType, final byte[] data) {
         return paymentService.attachPaymentReceipt(riderId, reservationId, originalFilename, contentType, data);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<StoredFile> findPaymentReceiptForParticipant(final long userId, final long reservationId) {
-        return paymentService.findPaymentReceiptForParticipant(userId, reservationId);
     }
 
     @Override
@@ -703,16 +675,14 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Reservation> findReservationsForRiderReviewAutoSkip(
-            final OffsetDateTime now, final OffsetDateTime endDateCutoff) {
-        return reservationNotificationDao.findReservationsForRiderReviewAutoSkip(now, endDateCutoff);
+    public List<Reservation> findReservationsForRiderReviewAutoSkip(final OffsetDateTime endDateCutoff) {
+        return reservationNotificationDao.findReservationsForRiderReviewAutoSkip(endDateCutoff);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Reservation> findReservationsForOwnerReviewAutoSkip(
-            final OffsetDateTime now, final OffsetDateTime carReturnedAtCutoff) {
-        return reservationNotificationDao.findReservationsForOwnerReviewAutoSkip(now, carReturnedAtCutoff);
+    public List<Reservation> findReservationsForOwnerReviewAutoSkip(final OffsetDateTime carReturnedAtCutoff) {
+        return reservationNotificationDao.findReservationsForOwnerReviewAutoSkip(carReturnedAtCutoff);
     }
 
     @Override

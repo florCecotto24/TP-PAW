@@ -96,9 +96,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         return reservationTimingPolicy.getReturnReminderHoursBeforeCheckout();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public int getConfiguredMaxReservationBillableDays() {
+    private int getConfiguredMaxReservationBillableDays() {
         return reservationTimingPolicy.getMaxBillableDaysPerReservation();
     }
 
@@ -194,9 +192,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         return new OffsetDateTime[] {startDate, endDate};
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<BigDecimal> calculateTotalByCar(
+    private Optional<BigDecimal> calculateTotalByCar(
             final long carId, final OffsetDateTime startDate, final OffsetDateTime endDate) {
         if (calculateBillableDays(startDate, endDate) <= 0) {
             return Optional.empty();

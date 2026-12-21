@@ -124,8 +124,7 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
     }
 
     @Override
-    public List<Reservation> findReservationsForRiderReviewAutoSkip(
-            final OffsetDateTime now, final OffsetDateTime endDateCutoff) {
+    public List<Reservation> findReservationsForRiderReviewAutoSkip(final OffsetDateTime endDateCutoff) {
         return em.createQuery(
                         "FROM Reservation r "
                                 + "WHERE r.status IN :statuses "
@@ -140,8 +139,7 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
     }
 
     @Override
-    public List<Reservation> findReservationsForOwnerReviewAutoSkip(
-            final OffsetDateTime now, final OffsetDateTime carReturnedAtCutoff) {
+    public List<Reservation> findReservationsForOwnerReviewAutoSkip(final OffsetDateTime carReturnedAtCutoff) {
         return em.createQuery(
                         "FROM Reservation r "
                                 + "JOIN FETCH r.car c "

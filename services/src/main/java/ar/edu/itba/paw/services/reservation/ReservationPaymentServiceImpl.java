@@ -209,9 +209,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<StoredFile> findPaymentReceiptForParticipant(final long userId, final long reservationId) {
+    private Optional<StoredFile> findPaymentReceiptForParticipant(final long userId, final long reservationId) {
         final Optional<Reservation> resOpt = findReservationForParticipant(userId, reservationId);
         if (resOpt.isEmpty()) {
             return Optional.empty();
@@ -227,7 +225,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     public Optional<BinaryContent> findPaymentReceiptContentForParticipant(
             final long userId, final long reservationId) {
         // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
+        // depend on the JPA entity.
         return findPaymentReceiptForParticipant(userId, reservationId)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }

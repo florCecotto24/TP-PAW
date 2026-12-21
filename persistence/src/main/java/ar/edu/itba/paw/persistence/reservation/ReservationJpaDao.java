@@ -19,7 +19,6 @@ import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,17 +47,13 @@ public class ReservationJpaDao implements ReservationDao {
     private static final List<Reservation.Status> BLOCKING_STATUSES = Arrays.asList(
             Reservation.Status.PENDING, Reservation.Status.ACCEPTED, Reservation.Status.STARTED);
 
-    private final int paymentProofReminderLeadHours;
     private final Clock clock;
 
     @PersistenceContext
     private EntityManager em;
 
     @Autowired
-    public ReservationJpaDao(
-            @Value("${app.reservation.payment-proof-reminder-lead-hours:2}") final int paymentProofReminderLeadHours,
-            final Clock clock) {
-        this.paymentProofReminderLeadHours = paymentProofReminderLeadHours;
+    public ReservationJpaDao(final Clock clock) {
         this.clock = clock;
     }
 

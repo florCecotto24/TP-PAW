@@ -108,11 +108,9 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final long succeedingReservationId = RESERVATION_ID + 1;
         final Reservation failing = finishedReservation(failingReservationId);
         final Reservation succeeding = finishedReservation(succeedingReservationId);
-        Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(
-                NOW, REVIEW_CUTOFF))
+        Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(REVIEW_CUTOFF))
                 .thenReturn(List.of(failing, succeeding));
-        Mockito.when(reservationService.findReservationsForOwnerReviewAutoSkip(
-                NOW, REVIEW_CUTOFF))
+        Mockito.when(reservationService.findReservationsForOwnerReviewAutoSkip(REVIEW_CUTOFF))
                 .thenReturn(List.of());
         Mockito.doThrow(new RiderReservationException("err"))
                 .when(lifecycleRowProcessor).autoSkipRiderReview(RIDER_ID, failingReservationId);

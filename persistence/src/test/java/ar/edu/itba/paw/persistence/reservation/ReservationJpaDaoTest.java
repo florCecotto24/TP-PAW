@@ -1331,31 +1331,29 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testFindReservationsForRiderReviewAutoSkipExecutesAndRespectsExistingReview() {
         // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
         final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-05T00:00:00Z");
         final long candidateId = insertReservation("finished", false, null, null);
 
         // 2. Act + 3. Assert
-        Assertions.assertTrue(notificationDao.findReservationsForRiderReviewAutoSkip(now, cutoff)
+        Assertions.assertTrue(notificationDao.findReservationsForRiderReviewAutoSkip(cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
         insertReview(candidateId, true);
-        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewAutoSkip(now, cutoff)
+        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewAutoSkip(cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 
     @Test
     void testFindReservationsForOwnerReviewAutoSkipExecutesAndRespectsExistingReview() {
         // 1. Arrange — a returned reservation with no owner review yet.
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
         final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-15T00:00:00Z");
         final long candidateId = insertReturnedReservation(
                 "finished", OffsetDateTime.parse("2026-06-08T00:00:00Z"));
 
         // 2. Act + 3. Assert
-        Assertions.assertTrue(notificationDao.findReservationsForOwnerReviewAutoSkip(now, cutoff)
+        Assertions.assertTrue(notificationDao.findReservationsForOwnerReviewAutoSkip(cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
         insertReview(candidateId, false);
-        Assertions.assertFalse(notificationDao.findReservationsForOwnerReviewAutoSkip(now, cutoff)
+        Assertions.assertFalse(notificationDao.findReservationsForOwnerReviewAutoSkip(cutoff)
                 .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 
