@@ -26,7 +26,6 @@
        sticks on scroll over content with a different background. */
     padding-bottom: 0;
     margin-bottom: 1rem;
-    background-color: var(--color-bg, #FAF9F7);
 }
 
 /* .btn-light colours owned by ryden-theme.css */
@@ -156,10 +155,6 @@
     margin-left: 0.35rem;
 }
 
-.explore-filter-dropdown__panel {
-    min-width: 16rem;
-}
-
 /* Toggle text of the neighborhood toggle */
 .explore-filter-dropdown__label {
     font-weight: 400;
@@ -202,13 +197,6 @@
     cursor: pointer;
 }
 
-/* Blue hover on neighborhood rows (matches native select highlight) */
-.neighborhood-picker__menu .dropdown-item:hover,
-.neighborhood-picker__menu .dropdown-item:focus {
-    background-color: var(--bs-primary);
-    color: #fff;
-}
-
 /* Neighborhoods in the search bar: same visual criteria as From/To (form-control-sm, without chip btn-light) */
 .neighborhood-picker--search-bar .neighborhood-picker__toggle--search-bar.dropdown-toggle::after {
     margin-left: auto;
@@ -216,13 +204,6 @@
 
 .neighborhood-picker--search-bar .neighborhood-picker__toggle--search-bar {
     cursor: pointer;
-}
-
-/* Search bar VR separators: stretch full row height; margin-right adds space between
-   the divider and the content to its right so it doesn't look cramped */
-.search-menu .vr {
-    align-self: stretch;
-    margin-right: 0.5rem;
 }
 
 /* Month flex dropdown: push caret to the right end, matching the neighborhood picker */
@@ -245,10 +226,8 @@
 }
 
 .alert-project {
-    background-color: var(--color-primary-soft);
     border: 2px solid var(--color-primary);
     border-radius: 8px;
-    color: var(--color-text);
     padding: 14px 18px;
     font-weight: 500;
     display: flex;

@@ -248,33 +248,8 @@ input.form-control::-webkit-calendar-picker-indicator:focus-visible {
 }
 
 /* ------------------------------------------------------------------
-   9. MODALS (custom .modal-overlay + Bootstrap .modal)
+   9. MODALS (Bootstrap .modal)
    ------------------------------------------------------------------ */
-.modal__content {
-    background: var(--color-surface) !important;
-    color: var(--color-text);
-    box-shadow: 0 40px 80px -40px rgba(28, 51, 84, 0.6) !important;
-    border-radius: var(--radius-modal) !important;
-}
-
-.modal__close {
-    background: var(--color-tint) !important;
-    color: var(--color-heading) !important;
-}
-
-.modal__close:hover {
-    background: var(--color-line) !important;
-    color: var(--color-heading) !important;
-}
-
-.modal__title {
-    color: var(--color-heading) !important;
-}
-
-.modal__message {
-    color: var(--color-text-muted) !important;
-}
-
 /* Bootstrap native modal */
 .modal-content {
     background-color: var(--color-surface) !important;

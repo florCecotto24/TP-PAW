@@ -84,10 +84,6 @@
     border-radius: 0 50px 50px 0 !important;
 }
 
-.flatpickr-profile-clear-btn {
-    color: var(--color-primary) !important;
-}
-
 .flatpickr-profile-clear-btn:hover {
     background: rgba(110, 141, 184, 0.08) !important;
 }

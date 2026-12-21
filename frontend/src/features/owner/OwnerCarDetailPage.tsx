@@ -650,7 +650,7 @@ export default function OwnerCarDetailPage() {
                     </>
                   ) : (
                     <>
-                      <i className="bi bi-shield-exclamation text-warning fs-5" aria-hidden="true" />
+                      <i className="bi bi-shield-exclamation ry-text-warning fs-5" aria-hidden="true" />
                       <span className="fw-semibold">{t('owner.detail.insurance.missing')}</span>
                     </>
                   )}

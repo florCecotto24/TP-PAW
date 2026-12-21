@@ -225,19 +225,6 @@
 }
 
 /* ------------------------------------------------------------------
-   29. ANIMATED SEARCH PLACEHOLDER
-   ------------------------------------------------------------------ */
-/* Float the label up and shift input padding so animated text doesn't overlap */
-.form-floating.placeholder-anim > .form-control ~ label {
-    opacity: 0.65 !important;
-    transform: scale(0.85) translateY(-0.5rem) translateX(0.15rem) !important;
-}
-.form-floating.placeholder-anim > .form-control {
-    padding-top: 1.625rem !important;
-    padding-bottom: 0.625rem !important;
-}
-
-/* ------------------------------------------------------------------
    31. SKELETON SHIMMER — image loading state
    ------------------------------------------------------------------ */
 @keyframes shimmer {

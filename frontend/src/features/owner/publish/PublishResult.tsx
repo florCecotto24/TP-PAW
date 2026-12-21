@@ -32,7 +32,7 @@ export default function PublishResult({
             <div className="card ry-glass-flat rounded-4">
               <div className="card-body p-4 p-md-5 text-center">
                 <div className="mb-3">
-                  <i className="bi bi-hourglass-split text-warning" style={{ fontSize: '2.5rem' }} aria-hidden="true" />
+                  <i className="bi bi-hourglass-split ry-text-warning" style={{ fontSize: '2.5rem' }} aria-hidden="true" />
                 </div>
                 <h1 className="h3 fw-bold mb-2">{t('owner.pending.title')}</h1>
                 <p className="text-secondary mb-4">{t('owner.pending.subtitle')}</p>

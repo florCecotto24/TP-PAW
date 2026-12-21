@@ -40,10 +40,6 @@ a:hover {
     color: var(--color-heading);
 }
 
-.tabular-nums {
-    font-variant-numeric: tabular-nums;
-}
-
 ::selection {
     background: rgba(110, 141, 184, 0.35);
     color: var(--color-heading);
@@ -73,8 +69,7 @@ textarea {
 .form-check-input:focus-visible,
 .nav-link:focus-visible,
 .dropdown-item:focus-visible,
-.btn-close:focus-visible,
-.accordion-button:focus-visible {
+.btn-close:focus-visible {
     outline: 3px solid var(--color-link) !important;
     outline-offset: 2px;
     box-shadow: none !important;
@@ -120,6 +115,10 @@ textarea {
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+}
+
+.ry-text-warning {
+    color: var(--color-warning-text) !important;
 }
 
 /* Reduced motion: hovers don't move. */

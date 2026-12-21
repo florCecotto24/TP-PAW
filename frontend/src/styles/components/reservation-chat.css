@@ -243,10 +243,6 @@
     overflow: hidden;
 }
 
-.reservation-chat__messages-stage:has(#reservationChatLoadOlder:not(.d-none)) {
-    --chat-top-inset: 2.75rem;
-}
-
 .reservation-chat__load-page-host {
     position: absolute;
     right: 0;

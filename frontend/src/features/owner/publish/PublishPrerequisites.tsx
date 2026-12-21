@@ -90,14 +90,14 @@ export default function PublishPrerequisites({
               <ul className="list-unstyled mb-4">
                 <li className="d-flex align-items-center gap-2 mb-2">
                   <i
-                    className={`bi ${cbuOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-warning'} fs-5`}
+                    className={`bi ${cbuOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill ry-text-warning'} fs-5`}
                     aria-hidden="true"
                   />
                   <span>{cbuOk ? t('owner.prereq.cbuDone') : t('owner.prereq.requirementCbu')}</span>
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <i
-                    className={`bi ${identityOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-warning'} fs-5`}
+                    className={`bi ${identityOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill ry-text-warning'} fs-5`}
                     aria-hidden="true"
                   />
                   <span>{identityOk ? t('owner.prereq.identityDone') : t('owner.prereq.requirementIdentity')}</span>

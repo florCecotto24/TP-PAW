@@ -97,7 +97,6 @@
     /* Motion */
     --ease-out-expo:   cubic-bezier(0.2, 0.8, 0.2, 1);
     --transition-base: 0.22s var(--ease-out-expo);
-    --transition-slow: 0.6s var(--ease-out-expo);
 
     /* Bootstrap's own variables, always through the tokens above */
     --bs-body-bg:                    var(--color-bg);

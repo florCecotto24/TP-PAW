@@ -132,6 +132,10 @@ body.modal-open {
     position: relative;
     overflow: hidden;
     padding: 2rem;
+    background: var(--color-surface) !important;
+    color: var(--color-text);
+    box-shadow: 0 40px 80px -40px rgba(28, 51, 84, 0.6) !important;
+    border-radius: var(--radius-modal) !important;
 }
 
 .modal-overlay--info .modal__content,
@@ -165,6 +169,13 @@ body.modal-open {
     border-radius: 50%;
     font-size: 1.5rem;
     cursor: pointer;
+    background: var(--color-tint) !important;
+    color: var(--color-heading) !important;
+}
+
+.modal__close:hover {
+    background: var(--color-line) !important;
+    color: var(--color-heading) !important;
 }
 
 .modal__header {
@@ -176,6 +187,7 @@ body.modal-open {
     font-size: clamp(1.6rem, 1.2rem + 1vw, 2.3rem);
     line-height: 1.1;
     text-align: center;
+    color: var(--color-heading) !important;
 }
 
 .modal__body {
@@ -187,6 +199,7 @@ body.modal-open {
     margin: 0;
     font-size: 1.02rem;
     line-height: 1.65;
+    color: var(--color-text-muted) !important;
 }
 
 /* Modal: acciones disponibles */
