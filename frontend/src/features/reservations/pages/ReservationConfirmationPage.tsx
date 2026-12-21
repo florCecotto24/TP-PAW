@@ -58,9 +58,9 @@ export default function ReservationConfirmationPage() {
 
   if (!id) {
     return (
-      <main className="container py-5">
+      <div className="container py-5">
         <div className="alert alert-warning">{t('res.new.missingParams')}</div>
-      </main>
+      </div>
     );
   }
 
@@ -87,7 +87,7 @@ export default function ReservationConfirmationPage() {
   const reservationDetailLink = myReservationDetailTo(id, reservation?.links?.self, { role: 'rider' });
 
   return (
-    <main className="container py-5 reservation-confirmation">
+    <div className="container py-5 reservation-confirmation">
       <BreadcrumbTrail
         homeLabel={t('nav.myReservations')}
         homeHref={paths.myReservations}
@@ -182,6 +182,6 @@ export default function ReservationConfirmationPage() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

@@ -25,7 +25,7 @@ export default function PublishResult({
   // Pending: la marca/modelo quedó pendiente de aprobación admin.
   if (!car.modelValidated) {
     return (
-      <main className="container py-5">
+      <div className="container py-5">
         <BreadcrumbTrail currentLabel={t('owner.pending.title')} />
         <div className="row justify-content-center">
           <div className="col-md-9 col-lg-7">
@@ -63,7 +63,7 @@ export default function PublishResult({
             </div>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -72,7 +72,7 @@ export default function PublishResult({
   // (CarServiceImpl.publish): el status explícito es la única señal necesaria.
   const lackDoc = car.status === 'lack_doc';
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail currentLabel={t('owner.confirmation.title')} />
       <div className="row justify-content-center">
         <div className="col-md-9 col-lg-7">
@@ -149,6 +149,6 @@ export default function PublishResult({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

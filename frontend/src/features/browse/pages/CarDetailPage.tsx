@@ -179,22 +179,22 @@ export default function CarDetailPage() {
 
   if (carQuery.isLoading) {
     return (
-      <main className="car-detail-page container pb-4">
+      <div className="car-detail-page container pb-4">
         <LoadingBlock variant="page" className="py-4" />
-      </main>
+      </div>
     );
   }
 
   if (carQuery.isError || !car) {
     return (
-      <main className="car-detail-page container pb-4">
+      <div className="car-detail-page container pb-4">
         <div className="alert alert-danger rounded-3 mt-3" role="alert">
           {t('browse.detail.loadError')}
         </div>
         <Link to={paths.search} className="btn btn-link ps-0">
           {t('browse.detail.backToSearch')}
         </Link>
-      </main>
+      </div>
     );
   }
 
@@ -235,7 +235,7 @@ export default function CarDetailPage() {
   const canNextReviewSlide = reviewSlideSafe < reviewSlides.length - 1;
 
   return (
-    <main className="car-detail-page container pb-4">
+    <div className="car-detail-page container pb-4">
       {src === 'search' ? (
         <BreadcrumbTrail
           midLabel={t('nav.search')}
@@ -537,6 +537,6 @@ export default function CarDetailPage() {
           vehicleLabel={titleWithYear}
         />
       ) : null}
-    </main>
+    </div>
   );
 }

@@ -50,12 +50,12 @@ export default function MyReservationsPage({ scope = 'rider' }: MyReservationsPa
 
   if (!isAuthenticated) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
         <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
-      </main>
+      </div>
     );
   }
 
@@ -117,7 +117,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const heading = t('myReservations.heading');
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       <BreadcrumbTrail currentLabel={heading} />
 
       <section className="reservation-management-header mt-4 pt-5 mb-4">
@@ -198,7 +198,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }
 
@@ -266,7 +266,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const clearHref = scopedToCar && carIdParam ? paths.ownerReservations : baseUrl.split('?')[0];
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       {scopedToCar && carTitle ? (
         <BreadcrumbTrail
           homeLabel={heading}
@@ -379,6 +379,6 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

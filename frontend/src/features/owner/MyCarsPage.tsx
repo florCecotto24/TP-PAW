@@ -89,17 +89,17 @@ export default function MyCarsPage() {
 
   if (!ownerId) {
     return (
-      <main className="container pt-5 pb-4">
+      <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
           <h1 className="h3 fw-bold mb-2">{t('owner.myCars.title')}</h1>
         </section>
         <div className="alert alert-warning" role="alert">{t('owner.errors.notAuthenticated')}</div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       <section className="reservation-management-header mb-4 d-flex flex-wrap align-items-end justify-content-between gap-3">
         <div>
           <h1 className="h3 fw-bold mb-2">{t('owner.myCars.title')}</h1>
@@ -216,6 +216,6 @@ export default function MyCarsPage() {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

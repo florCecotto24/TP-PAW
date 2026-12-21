@@ -252,52 +252,52 @@ export default function ReservationDetailPage() {
 
   if (!isAuthenticated) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
         <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
-      </main>
+      </div>
     );
   }
 
   if (!id) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.detail.notFound')}</div>
-      </main>
+      </div>
     );
   }
 
   if (reservationQuery.isLoading) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <LoadingBlock variant="page" className="py-4" />
-      </main>
+      </div>
     );
   }
 
   if (reservationQuery.isError || !reservation) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-danger">{t('res.detail.error')}</div>
         <Link to={paths.myReservations} className="btn btn-link">{t('res.list.title')}</Link>
-      </main>
+      </div>
     );
   }
 
   if (side === 'none') {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-danger">{t('res.detail.actionError.forbidden')}</div>
-      </main>
+      </div>
     );
   }
 
   const carLabel = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       {fromCarId ? (
         <BreadcrumbTrail
           homeLabel={t('res.list.ownerTitle')}
@@ -836,6 +836,6 @@ export default function ReservationDetailPage() {
           }
         />
       ) : null}
-    </main>
+    </div>
   );
 }

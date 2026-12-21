@@ -38,10 +38,16 @@
     "login": "Log in",
     "register": "Sign up",
     "logout": "Log out",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "mainAria": "Main",
+    "accountMenu": "Your account menu"
   },
   "footer": {
-    "copyright": "© {{year}} {{name}}"
+    "copyright": "© {{year}} {{name}}",
+    "navAria": "Footer",
+    "switchLanguage": "Español"
   },
   "auth": {
     "login": {

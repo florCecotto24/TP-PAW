@@ -383,7 +383,7 @@ export default function PublishCarForm({
   }
 
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail currentLabel={t('owner.publish.title')} />
       <div className="row justify-content-center">
         <div className="col-md-8 col-lg-6">
@@ -710,6 +710,6 @@ export default function PublishCarForm({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

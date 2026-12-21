@@ -349,34 +349,6 @@
 }
 
 /* ------------------------------------------------------------------
-   30. NAVBAR SLIDING ACTIVE INDICATOR — replaces pill bg
-   Also neutralize Bootstrap's .nav-pills .show > .nav-link (open dropdown
-   toggle) so the avatar menu stays grey instead of primary blue.
-   ------------------------------------------------------------------ */
-.navbar-nav .nav-link.active,
-.navbar-nav.nav-pills .show > .nav-link,
-.nav-pills .show > .nav-link {
-    --bs-nav-pills-link-active-bg: transparent !important;
-    --bs-nav-pills-link-active-color: inherit !important;
-    background: transparent !important;
-    background-color: transparent !important;
-    color: inherit !important;
-}
-
-.nav-active-pill {
-    position: absolute;
-    bottom: -1px;
-    height: 2px;
-    background: var(--color-primary);
-    border-radius: 2px;
-    transition: left 0.32s cubic-bezier(0.4, 0, 0.2, 1),
-                width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
-                opacity 0.2s ease;
-    pointer-events: none;
-    z-index: 2;
-}
-
-/* ------------------------------------------------------------------
    31. SKELETON SHIMMER — image loading state
    ------------------------------------------------------------------ */
 @keyframes shimmer {

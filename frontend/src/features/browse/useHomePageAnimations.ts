@@ -3,13 +3,6 @@ import { useEffect } from 'react';
 
 export function useHomePageAnimations(contentRevision = 0): void {
   useEffect(() => {
-    const navbar = document.querySelector('.navbar');
-    const onNavbarScroll = () => {
-      navbar?.classList.toggle('navbar--scrolled', window.scrollY > 30);
-    };
-    window.addEventListener('scroll', onNavbarScroll, { passive: true });
-    onNavbarScroll();
-
     const heroSection = document.querySelector('.hero-section') as HTMLElement | null;
     const onHeroScroll = () => {
       if (!heroSection) return;
@@ -91,7 +84,6 @@ export function useHomePageAnimations(contentRevision = 0): void {
 
     return () => {
       window.clearTimeout(safetyTimer);
-      window.removeEventListener('scroll', onNavbarScroll);
       window.removeEventListener('scroll', onHeroScroll);
       fadeObserver?.disconnect();
       staggerObserver?.disconnect();

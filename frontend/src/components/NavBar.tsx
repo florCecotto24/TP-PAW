@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Navbar, Nav, Container, NavDropdown } from 'react-bootstrap';
+import { Navbar, Nav, Dropdown, Offcanvas } from 'react-bootstrap';
 import i18n, { SUPPORTED_LOCALES, type Locale } from '../i18n';
 import { persistLocaleToServer, useSessionStore } from '../session/sessionStore';
 import { paths } from '../routes/paths';
@@ -12,11 +12,12 @@ import {
 } from '../routes/navActive';
 import { resolveProfilePictureAssetUrl } from '../api/uri';
 import { LogoutConfirmModal, Avatar } from './ryden';
-import { useNavActivePill } from './useNavActivePill';
 import logoUrl from '../assets/images/Ryden_logo.ico';
 
 /** On these the login link keeps no return path: it would point back at an auth screen. */
 const AUTH_PATHS = [paths.login, paths.register, paths.verifyEmail, paths.forgotPassword];
+
+const MENU_ID = 'ryden-nav-menu';
 
 export default function NavBar() {
   const { t } = useTranslation();
@@ -27,7 +28,12 @@ export default function NavBar() {
   const currentUserUri = useSessionStore((s) => s.currentUserUri);
   const logout = useSessionStore((s) => s.logout);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const navRef = useRef<HTMLDivElement>(null);
+
+  // The menu remembers the route it was opened on, so navigating anywhere closes it.
+  const routeKey = location.pathname + location.search;
+  const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
+  const menuExpanded = menuOpenedAt === routeKey;
+  const closeMenu = () => setMenuOpenedAt(null);
 
   const isAuthenticated = status === 'authenticated';
   const isAdmin = currentUser?.role === 'admin';
@@ -55,129 +61,160 @@ export default function NavBar() {
   const myCarsActive = isMyCarsNavActive(location.pathname, location.search);
   const ownerReservationsActive = isOwnerReservationsNavActive(location.pathname, location.search);
 
-  useNavActivePill(navRef, [
-    location.pathname,
-    location.search,
-    isAuthenticated,
-    riderReservationsActive,
-  ]);
-
   return (
     <>
-      <Navbar
-        expand
-        className="shadow-sm fixed-top mb-0 bg-body"
-      >
-        <Container fluid>
-          <Navbar.Brand as={Link} to={paths.home} className="ms-3 fw-semibold">
-            <img
-              src={logoUrl}
-              alt=""
-              width={30}
-              height={24}
-              className="d-inline-block align-text-top me-1"
-            />
+      <div className="ryden-header">
+        <Navbar
+          expand="lg"
+          expanded={menuExpanded}
+          onToggle={(next) => setMenuOpenedAt(next ? routeKey : null)}
+          className="ryden-navbar ry-glass"
+        >
+          <Navbar.Brand as={Link} to={paths.home} className="ryden-navbar__brand">
+            <span className="ryden-navbar__logo">
+              <img src={logoUrl} alt="" width={32} height={32} />
+            </span>
             {t('app.name')}
           </Navbar.Brand>
 
-          <div className="d-flex flex-row justify-content-end align-items-center">
-            <Nav ref={navRef} className="nav-pills align-items-center mb-0">
-              <Nav.Link as={NavLink} to={paths.home} end className="my-nav-item">
-                {t('nav.home')}
-              </Nav.Link>
-              <Nav.Link as={NavLink} to={paths.search} className="my-nav-item">
-                {t('nav.search')}
-              </Nav.Link>
-              <Nav.Link as={NavLink} to={paths.publishCar} className="px-1">
-                {t('nav.publish')}
-              </Nav.Link>
-              {isAuthenticated && (
-                <NavLink
-                  to={paths.myReservations}
-                  className={`nav-link px-1${riderReservationsActive ? ' active' : ''}`}
-                  aria-current={riderReservationsActive ? 'page' : undefined}
-                >
-                  {t('nav.myReservations')}
-                </NavLink>
-              )}
-
-              <div className="ryden-language-toggle ms-1 me-1" role="group" aria-label={t('nav.language')}>
-                {SUPPORTED_LOCALES.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    className={`ryden-language-toggle__btn${lang === l ? ' is-active' : ''}`}
-                    aria-pressed={lang === l}
-                    onClick={() => setLanguage(l)}
-                  >
-                    {l.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-
-              {!isAuthenticated && (
-                <Nav.Link as={NavLink} to={paths.login} state={loginState} className="px-1">
-                  {t('nav.login')}
+          <Navbar.Offcanvas
+            id={MENU_ID}
+            placement="end"
+            aria-labelledby={`${MENU_ID}-title`}
+            className="ryden-navbar__menu"
+          >
+            <Offcanvas.Header closeButton closeLabel={t('common.close')}>
+              <Offcanvas.Title id={`${MENU_ID}-title`}>
+                {t('nav.menu')}
+              </Offcanvas.Title>
+            </Offcanvas.Header>
+            <Offcanvas.Body className="ryden-navbar__body">
+              <Nav as="nav" className="ryden-navbar__links" aria-label={t('nav.mainAria')}>
+                <Nav.Link as={NavLink} to={paths.home} end onClick={closeMenu}>
+                  {t('nav.home')}
                 </Nav.Link>
-              )}
+                <Nav.Link as={NavLink} to={paths.search} onClick={closeMenu}>
+                  {t('nav.search')}
+                </Nav.Link>
+                <Nav.Link as={NavLink} to={paths.publishCar} onClick={closeMenu}>
+                  {t('nav.publish')}
+                </Nav.Link>
+                {isAuthenticated && (
+                  <NavLink
+                    to={paths.myReservations}
+                    className={`nav-link${riderReservationsActive ? ' active' : ''}`}
+                    aria-current={riderReservationsActive ? 'page' : undefined}
+                    onClick={closeMenu}
+                  >
+                    {t('nav.myReservations')}
+                  </NavLink>
+                )}
+              </Nav>
 
-              {isAuthenticated && (
-                <NavDropdown
-                  align="end"
-                  active={false}
-                  title={
-                    <span
-                      className="navbar-user-menu-toggle rounded-circle d-inline-flex align-items-center justify-content-center p-0 overflow-hidden"
-                      style={{ width: 40, height: 40 }}
+              <div className="d-flex flex-wrap align-items-center gap-2 mt-4 mt-lg-0">
+                <div className="ryden-language-toggle" role="group" aria-label={t('nav.language')}>
+                  {SUPPORTED_LOCALES.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      className={`ryden-language-toggle__btn${lang === l ? ' is-active' : ''}`}
+                      aria-pressed={lang === l}
+                      onClick={() => setLanguage(l)}
                     >
-                      <Avatar
-                        src={avatarUrl}
-                        forename={currentUser?.forename}
-                        surname={currentUser?.surname}
-                        alt={t('navbar.avatar.alt')}
-                        className="navbar-user-menu-toggle w-100 h-100"
-                        imgClassName="navbar-user-menu-toggle__img w-100 h-100"
-                        placeholderClassName="d-flex align-items-center justify-content-center w-100 h-100"
-                      />
-                    </span>
-                  }
+                      {l.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+
+                {!isAuthenticated && (
+                  <>
+                    <Link
+                      to={paths.login}
+                      state={loginState}
+                      className="btn btn-light d-inline-flex align-items-center ryden-navbar__auth-btn"
+                      onClick={closeMenu}
+                    >
+                      {t('nav.login')}
+                    </Link>
+                    <Link
+                      to={paths.register}
+                      className="btn btn-primary d-inline-flex align-items-center ryden-navbar__auth-btn"
+                      onClick={closeMenu}
+                    >
+                      {t('nav.register')}
+                    </Link>
+                  </>
+                )}
+              </div>
+            </Offcanvas.Body>
+          </Navbar.Offcanvas>
+
+          <div className="d-flex align-items-center gap-2 ms-auto ms-lg-0">
+            {isAuthenticated && (
+              <Dropdown align="end">
+                <Dropdown.Toggle
                   id="navbar-user-menu"
+                  variant="light"
+                  className="ryden-account__toggle d-flex align-items-center gap-2"
+                  aria-label={t('nav.accountMenu')}
                 >
+                  <Avatar
+                    src={avatarUrl}
+                    forename={currentUser?.forename}
+                    surname={currentUser?.surname}
+                    alt=""
+                    className="ryden-account__avatar"
+                    imgClassName="ryden-account__avatar-img"
+                    placeholderClassName="ryden-account__initials"
+                  />
+                  {currentUser?.forename && (
+                    <span className="d-none d-md-inline">{currentUser.forename}</span>
+                  )}
+                </Dropdown.Toggle>
+                <Dropdown.Menu>
                   {isAdmin && (
                     <>
-                      <NavDropdown.Item as={Link} to={paths.admin.panel}>
+                      <Dropdown.Item as={Link} to={paths.admin.panel}>
                         {t('nav.admin')}
-                      </NavDropdown.Item>
-                      <NavDropdown.Divider />
+                      </Dropdown.Item>
+                      <Dropdown.Divider />
                     </>
                   )}
-                  <NavDropdown.Item as={Link} to={paths.profile}>
+                  <Dropdown.Item as={Link} to={paths.profile}>
                     {t('nav.profile')}
-                  </NavDropdown.Item>
-                  <NavDropdown.Divider />
-                  <NavDropdown.Item as={Link} to={paths.myCars} active={myCarsActive}>
+                  </Dropdown.Item>
+                  <Dropdown.Divider />
+                  <Dropdown.Item as={Link} to={paths.myCars} active={myCarsActive}>
                     {t('nav.myCars')}
-                  </NavDropdown.Item>
-                  <NavDropdown.Item
+                  </Dropdown.Item>
+                  <Dropdown.Item
                     as={Link}
                     to={paths.ownerReservations}
                     active={ownerReservationsActive}
                   >
                     {t('nav.ownerReservations')}
-                  </NavDropdown.Item>
-                  <NavDropdown.Item as={Link} to={paths.myFavorites}>
+                  </Dropdown.Item>
+                  <Dropdown.Item as={Link} to={paths.myFavorites}>
                     {t('nav.favorites')}
-                  </NavDropdown.Item>
-                  <NavDropdown.Divider />
-                  <NavDropdown.Item className="text-danger" onClick={() => setLogoutOpen(true)}>
+                  </Dropdown.Item>
+                  <Dropdown.Divider />
+                  <Dropdown.Item className="text-danger" onClick={() => setLogoutOpen(true)}>
                     {t('nav.logout')}
-                  </NavDropdown.Item>
-                </NavDropdown>
-              )}
-            </Nav>
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown>
+            )}
+
+            <Navbar.Toggle
+              aria-controls={MENU_ID}
+              label={t('nav.openMenu')}
+              className="btn btn-light ryden-navbar__toggler"
+            >
+              <i className="bi bi-list" aria-hidden="true" />
+            </Navbar.Toggle>
           </div>
-        </Container>
-      </Navbar>
+        </Navbar>
+      </div>
 
       <LogoutConfirmModal
         open={logoutOpen}

@@ -1,25 +1,21 @@
 import { Suspense } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import NavBar from './NavBar';
 import Footer from './Footer';
 import { BlockedUserBanner, LoadingBlock } from './ryden';
 import { useDocumentTitle } from '../i18n/useDocumentTitle';
 import { useSessionStore } from '../session/sessionStore';
-import { paths } from '../routes/paths';
 
-/** Root layout: fixed navbar, optional blocked-user banner, routed content. */
+/** Root layout: sticky header, optional blocked-user banner, the page's only <main>, footer. */
 export default function Layout() {
   useDocumentTitle();
-  const location = useLocation();
-
   const currentUser = useSessionStore((s) => s.currentUser);
   const showBlockedBanner = currentUser?.blocked === true;
-  const isHomeRoute = location.pathname === paths.home || location.pathname === '/';
 
   return (
     <div className="min-vh-100">
       <NavBar />
-      <div className={isHomeRoute ? 'app-shell app-shell--flush' : 'app-shell'}>
+      <div>
         {showBlockedBanner ? (
           <BlockedUserBanner
             blockReason={currentUser?.blockReason}

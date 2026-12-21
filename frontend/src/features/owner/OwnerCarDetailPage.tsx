@@ -293,23 +293,23 @@ export default function OwnerCarDetailPage() {
 
   if (error && !car) {
     return (
-      <main className="container pt-5 pb-4">
+      <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
           <h1 className="h3 fw-bold mb-2">{t('owner.detail.title')}</h1>
         </section>
         <div className="alert alert-danger" role="alert">{error}</div>
-      </main>
+      </div>
     );
   }
 
   if (!car) {
     return (
-      <main className="container pt-5 pb-4">
+      <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
           <h1 className="h3 fw-bold mb-2">{t('owner.detail.title')}</h1>
         </section>
         <LoadingBlock variant="page" className="py-4" />
-      </main>
+      </div>
     );
   }
 
@@ -329,7 +329,7 @@ export default function OwnerCarDetailPage() {
   const publicCarLink = id ? carDetailTo(id, car.links.self) : null;
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       <nav aria-label="breadcrumb" className="mb-3">
         <ol className="breadcrumb mb-0">
           <li className="breadcrumb-item">
@@ -806,6 +806,6 @@ export default function OwnerCarDetailPage() {
           </Button>
         </Modal.Footer>
       </Modal>
-    </main>
+    </div>
   );
 }

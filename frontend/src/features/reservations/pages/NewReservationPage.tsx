@@ -176,21 +176,21 @@ export default function NewReservationPage() {
 
   if (!isAuthenticated) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
         <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
-      </main>
+      </div>
     );
   }
 
   if (!carId) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.new.missingParams')}</div>
         <Link to={paths.search} className="btn btn-link">{t('res.new.backToSearch')}</Link>
-      </main>
+      </div>
     );
   }
 
@@ -199,7 +199,7 @@ export default function NewReservationPage() {
   const carDetailLink = carId ? carDetailTo(carId, carSelf) : null;
 
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail
         midLabel={carName}
         midHref={carDetailLink ?? undefined}
@@ -313,6 +313,6 @@ export default function NewReservationPage() {
         <p className="mb-2 text-secondary text-center">{t('res.new.docs.modalBody')}</p>
         <p className="mb-3 text-secondary text-center">{t('res.new.docs.modalBodyFormats')}</p>
       </DocumentPromptModal>
-    </main>
+    </div>
   );
 }

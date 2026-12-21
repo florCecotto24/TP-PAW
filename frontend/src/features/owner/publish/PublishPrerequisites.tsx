@@ -78,7 +78,7 @@ export default function PublishPrerequisites({
   }
 
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail currentLabel={t('owner.prereq.title')} />
       <div className="row justify-content-center">
         <div className="col-md-8 col-lg-6">
@@ -181,6 +181,6 @@ export default function PublishPrerequisites({
           </article>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

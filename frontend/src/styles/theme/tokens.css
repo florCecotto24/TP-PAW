@@ -63,7 +63,7 @@
     --focus-ring:             0 0 0 3px var(--color-link);
 
     /* Layout: height of the sticky header, for the sticky offsets below it. */
-    --ryden-navbar-h: 65px;
+    --ryden-navbar-h: 84px;
 
     /* Radii */
     --radius-sm:      16px;
