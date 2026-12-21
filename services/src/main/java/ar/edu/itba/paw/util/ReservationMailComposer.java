@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.util;
 
 
-import static ar.edu.itba.paw.util.ReservationServiceSupport.formatHandoverLocation;
 import static ar.edu.itba.paw.util.ReservationServiceSupport.trimName;
 import static ar.edu.itba.paw.util.ReservationServiceSupport.trimToNull;
 
@@ -108,7 +107,6 @@ public final class ReservationMailComposer {
             }
             final User rider = riderOpt.get();
             final String vehicleLabel = car.getBrand() + " " + car.getModel();
-            final String handoverLocation = formatHandoverLocation(pickupAvailability);
             final ReservationMailPayload payload = ReservationMailPayload.builder()
                     .recipientEmail(rider.getEmail())
                     .riderFullName(rider.getForename() + " " + rider.getSurname())
@@ -117,8 +115,8 @@ public final class ReservationMailComposer {
                     .vehicleLabel(vehicleLabel)
                     .startDate(reservation.getStartDate())
                     .endDate(reservation.getEndDate())
-                    .riderHandoverLocation(handoverLocation)
-                    .ownerHandoverLocation(handoverLocation)
+                    .riderHandoverLocation(riderHandoverLocation(pickupAvailability, reservation))
+                    .ownerHandoverLocation(ownerHandoverLocation(pickupAvailability))
                     .ownerFullName(carOwner.getForename() + " " + carOwner.getSurname())
                     .ownerEmail(carOwner.getEmail())
                     .reservationTotal(moneyFormat.format(reservation.getTotalPrice()))
@@ -136,9 +134,24 @@ public final class ReservationMailComposer {
     }
 
     /**
-     * Rider-driven edit of an unpaid pending reservation. We re-use the confirmation copy on
-     * purpose: the rider just chose new dates so they need the same payment-on-hold message
-     * and CBU line as a brand-new pending reservation would receive.
+     * The handover place as the rider may see it: without the door number until the payment receipt is in,
+     * as in the reservation detail.
+     */
+    private String riderHandoverLocation(final CarAvailability pickupAvailability, final Reservation reservation) {
+        return pickupAvailability == null
+                ? null
+                : trimToNull(addressFormatter.formatRiderReservationHandoverSummary(pickupAvailability, reservation));
+    }
+
+    private String ownerHandoverLocation(final CarAvailability pickupAvailability) {
+        return pickupAvailability == null
+                ? null
+                : trimToNull(addressFormatter.formatOwnerReservationHandoverSummary(pickupAvailability));
+    }
+
+    /**
+     * Rider-driven edit of an unpaid pending reservation: the change mail carries the same payment-on-hold
+     * details and CBU line as a new pending reservation, with its own title, intro and subject.
      */
     public void sendReservationEditedEmail(final Reservation reservation, final CarAvailability pickupAvailability) {
         try {
@@ -150,7 +163,6 @@ public final class ReservationMailComposer {
             final User rider = riderOpt.get();
             final User owner = ownerOpt.get();
             final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);
-            final String handoverLocation = formatHandoverLocation(pickupAvailability);
             final String ownerCbu;
             try {
                 ownerCbu = userService.getUserCbu(owner.getId());
@@ -171,8 +183,8 @@ public final class ReservationMailComposer {
                     .vehicleLabel(vehicleLabel)
                     .startDate(reservation.getStartDate())
                     .endDate(reservation.getEndDate())
-                    .riderHandoverLocation(handoverLocation)
-                    .ownerHandoverLocation(handoverLocation)
+                    .riderHandoverLocation(riderHandoverLocation(pickupAvailability, reservation))
+                    .ownerHandoverLocation(ownerHandoverLocation(pickupAvailability))
                     .ownerFullName(owner.getForename() + " " + owner.getSurname())
                     .ownerEmail(owner.getEmail())
                     .reservationTotal(moneyFormat.format(reservation.getTotalPrice()))

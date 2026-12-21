@@ -24,13 +24,14 @@ import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailP
 import ar.edu.itba.paw.services.email.EmailService;
 
 /**
- * State-based fake for {@link EmailService}: keeps the codes it mailed, so a
+ * State-based fake for {@link EmailService}: keeps the codes and the reservation requests it mailed, so a
  * test can tell what the user received from what the DAO stored. Every other mail is discarded.
  */
 public final class RecordingEmailService implements EmailService {
 
     private final List<String> mailedVerificationCodes = new ArrayList<>();
     private final List<String> mailedResetCodes = new ArrayList<>();
+    private final List<ReservationMailPayload> mailedReservationRequests = new ArrayList<>();
 
     private RecordingEmailService() {
     }
@@ -47,12 +48,19 @@ public final class RecordingEmailService implements EmailService {
         return mailedResetCodes;
     }
 
+    /** The payloads of the new and changed reservation request mails, in order. */
+    public List<ReservationMailPayload> mailedReservationRequests() {
+        return mailedReservationRequests;
+    }
+
     @Override
     public void sendReservationConfirmationEmail(final ReservationMailPayload payload) {
+        mailedReservationRequests.add(payload);
     }
 
     @Override
     public void sendReservationEditedEmail(final ReservationMailPayload payload) {
+        mailedReservationRequests.add(payload);
     }
 
     @Override
