@@ -24,7 +24,6 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
@@ -316,36 +315,34 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
-    void testAttachRefundReceiptPropagatesAutoUnblockFailure() {
-        // 1. Arrange — receipt attached, no refund proof left overdue, and the unblock write fails:
-        // the failure must surface (and roll the upload back) instead of being swallowed.
-        final Reservation cancelled = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
-                .paymentRefundRequired(true)
-                .build();
-        final StoredFile file = StoredFile.identified(
-                78L, User.identities(OWNER_ID, "o@test.com", "O", "Owner"),
-                "refund.pdf", "application/pdf", PDF_BYTES, null);
-        final IllegalStateException unblockFailure = new IllegalStateException("unblock failed");
-        Mockito.when(queryService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
-                .thenReturn(Optional.of(cancelled));
-        Mockito.when(storedFileService.create(OWNER_ID, "refund.pdf", "application/pdf", PDF_BYTES))
-                .thenReturn(file);
-        Mockito.when(reservationService.attachRefundReceipt(RESERVATION_ID, OWNER_ID, 78L, NOW))
-                .thenReturn(ReceiptAttachment.created());
-        Mockito.when(reservationService.countOverdueRefundProofsForOwner(
-                        OWNER_ID, NOW))
-                .thenReturn(0L);
-        Mockito.when(userService.unblockUserIfBlockedFor(OWNER_ID, UserBlockReason.REFUND_OVERDUE))
-                .thenThrow(unblockFailure);
+    void testUnblockOwnersWithoutOverdueRefundProofCountsTheOwnersItUnblocked() {
+        // 1.Arrange — the second owner was unblocked by an admin in the meantime
+        Mockito.when(reservationService.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(NOW))
+                .thenReturn(List.of(OWNER_ID, OWNER_ID + 1));
+        Mockito.when(sweepRowProcessor.unblockOwnerIfNoOverdueRefundProof(OWNER_ID, NOW)).thenReturn(true);
+        Mockito.when(sweepRowProcessor.unblockOwnerIfNoOverdueRefundProof(OWNER_ID + 1, NOW)).thenReturn(false);
 
-        // 2. Act
-        final IllegalStateException thrown = Assertions.assertThrows(
-                IllegalStateException.class,
-                () -> paymentService.attachRefundReceiptByOwner(
-                        OWNER_ID, RESERVATION_ID, "refund.pdf", "application/pdf", PDF_BYTES));
+        // 2.Act
+        final int unblocked = paymentService.unblockOwnersWithoutOverdueRefundProof();
 
-        // 3. Assert
-        Assertions.assertSame(unblockFailure, thrown);
+        // 3.Assert
+        Assertions.assertEquals(1, unblocked);
+    }
+
+    @Test
+    void testUnblockOwnersWithoutOverdueRefundProofGoesOnAfterAFailingOwner() {
+        // 1.Arrange
+        Mockito.when(reservationService.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(NOW))
+                .thenReturn(List.of(OWNER_ID, OWNER_ID + 1));
+        Mockito.when(sweepRowProcessor.unblockOwnerIfNoOverdueRefundProof(OWNER_ID, NOW))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(sweepRowProcessor.unblockOwnerIfNoOverdueRefundProof(OWNER_ID + 1, NOW)).thenReturn(true);
+
+        // 2.Act
+        final int unblocked = paymentService.unblockOwnersWithoutOverdueRefundProof();
+
+        // 3.Assert
+        Assertions.assertEquals(1, unblocked);
     }
 
     @Test

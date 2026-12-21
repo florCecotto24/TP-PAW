@@ -456,6 +456,12 @@ public class ReservationServiceImpl implements ReservationService {
         return paymentService.sweepRefundOverdueAndBlockOwners();
     }
 
+    /** Not {@code @Transactional}: each owner is unblocked in its own transaction (see the payment service). */
+    @Override
+    public int unblockOwnersWithoutOverdueRefundProof() {
+        return paymentService.unblockOwnersWithoutOverdueRefundProof();
+    }
+
     // ---------------------------------------------------------------------------------------
     // Scheduled lifecycle jobs + per-car analytics → scheduler service
     // ---------------------------------------------------------------------------------------
@@ -625,6 +631,12 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Override
+    @Transactional
+    public int acceptPendingWithPaymentReceiptPastDeadline(final long reservationId, final OffsetDateTime now) {
+        return reservationDao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<Reservation> findPendingPaymentPastDeadline(final OffsetDateTime now) {
         return reservationNotificationDao.findPendingPaymentPastDeadline(now);
@@ -739,6 +751,12 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public long countOverdueRefundProofsForOwner(final long ownerUserId, final OffsetDateTime now) {
         return reservationRefundProofDao.countOverdueRefundProofsForOwner(ownerUserId, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(final OffsetDateTime now) {
+        return reservationRefundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
     }
 
     @Override

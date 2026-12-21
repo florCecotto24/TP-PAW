@@ -166,7 +166,8 @@ public interface ReservationService {
             String untilDateTimeWall);
 
     /**
-     * Batch job: cancels pending reservations whose payment-proof deadline passed without a receipt, and notifies.
+     * Batch job for the pending reservations whose payment-proof deadline passed: cancels those without a
+     * receipt, accepts those whose receipt was stored but never confirmed, and notifies.
      */
     void cancelExpiredPendingPaymentReservations();
 
@@ -447,9 +448,15 @@ public interface ReservationService {
 
     /**
      * Payment-proof deadline sweep: cancels only when still {@code pending} without receipt.
-     * Returns 0 when a concurrent receipt upload already accepted the row.
+     * Returns 0 when the rider confirmed the payment or stored a receipt in the meantime.
      */
     int cancelPendingMissingPaymentProofIfEligible(long reservationId, OffsetDateTime now);
+
+    /**
+     * Payment-proof deadline sweep: accepts a row still {@code pending} past its deadline whose receipt was
+     * stored in time but never confirmed. Returns 0 otherwise.
+     */
+    int acceptPendingWithPaymentReceiptPastDeadline(long reservationId, OffsetDateTime now);
 
     /**
      * {@link Reservation.Status#ACCEPTED} reservations whose pickup {@code start_date} is on or before {@code now}
@@ -510,6 +517,15 @@ public interface ReservationService {
 
     /** Count of pending refund proofs (deadline already lapsed, no receipt) belonging to the cars of {@code ownerUserId}. */
     long countOverdueRefundProofsForOwner(long ownerUserId, OffsetDateTime now);
+
+    /** Owners blocked for {@code REFUND_OVERDUE} who no longer owe an overdue refund proof. */
+    List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(OffsetDateTime now);
+
+    /**
+     * Batch job: lifts the {@code REFUND_OVERDUE} block of every owner who no longer owes an overdue refund
+     * proof. Returns how many it unblocked.
+     */
+    int unblockOwnersWithoutOverdueRefundProof();
 
     /**
      * Whether {@code userId}, as rider or as car owner, takes part in a reservation that is still running

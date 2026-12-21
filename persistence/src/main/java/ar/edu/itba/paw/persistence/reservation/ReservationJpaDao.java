@@ -239,7 +239,28 @@ public class ReservationJpaDao implements ReservationDao {
         if (r.getPaymentProofDeadlineAt().map(deadline -> !now.isAfter(deadline)).orElse(true)) {
             return 0;
         }
+        if (r.getPaymentReceiptFileId().isPresent()) {
+            return 0;
+        }
         r.setStatus(Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF);
+        r.setUpdatedAt(now);
+        return 1;
+    }
+
+    @Override
+    @Transactional
+    public int acceptPendingWithPaymentReceiptPastDeadline(final long reservationId, final OffsetDateTime now) {
+        final Reservation r = findForUpdate(reservationId);
+        if (r == null || r.getStatus() != Reservation.Status.PENDING) {
+            return 0;
+        }
+        if (r.getPaymentProofDeadlineAt().map(deadline -> !now.isAfter(deadline)).orElse(true)) {
+            return 0;
+        }
+        if (r.getPaymentReceiptFileId().isEmpty()) {
+            return 0;
+        }
+        r.setStatus(Reservation.Status.ACCEPTED);
         r.setUpdatedAt(now);
         return 1;
     }

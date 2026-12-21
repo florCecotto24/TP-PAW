@@ -13,6 +13,8 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -126,6 +128,57 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert — two past-deadline + receipt-less + refund-required rows.
         Assertions.assertEquals(2L, count);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REFUND_OVERDUE, true", "ADMIN, false"})
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofListsOnlyARefundBlock(
+            final String reason, final boolean listed) {
+        // 1.Arrange — the overdue receipt was stored
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, insertStoredFile("paid.pdf"),
+                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
+        blockOwner(reason);
+
+        // 2.Act
+        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
+
+        // 3.Assert
+        Assertions.assertEquals(listed, owners.contains(ownerId));
+    }
+
+    @Test
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofSkipsAnOwnerWhoStillOwesOne() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, null,
+                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
+        blockOwner("REFUND_OVERDUE");
+
+        // 2.Act
+        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
+
+        // 3.Assert
+        Assertions.assertTrue(owners.isEmpty());
+    }
+
+    @Test
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofIgnoresAReceiptNotYetDue() {
+        // 1.Arrange — the receipt is owed, but its deadline has not passed
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, null,
+                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+        blockOwner("REFUND_OVERDUE");
+
+        // 2.Act
+        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(ownerId), owners);
+    }
+
+    private void blockOwner(final String reason) {
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = ? WHERE id = ?", reason, ownerId);
     }
 
     @Test
@@ -650,28 +703,90 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testCancelPendingMissingPaymentProofIfEligibleCancelsAPendingWithAnUnconfirmedReceipt() {
-        // 1. Arrange — the receipt was stored but the rider never confirmed the payment
+    void testCancelPendingMissingPaymentProofIfEligibleKeepsAPendingWithAReceipt() {
+        // 1.Arrange — the receipt was stored in time but the rider never confirmed the payment
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        final long receiptId = insertStoredFile("unconfirmed.pdf");
-        final long reservationId = insertDatedReservation(
-                "pending",
-                OffsetDateTime.parse("2099-06-15T10:00:00Z"),
-                OffsetDateTime.parse("2099-06-20T18:00:00Z"),
-                now.minusHours(1),
-                receiptId);
-        em.flush();
-        em.clear();
+        final long reservationId = overduePendingReservation(insertStoredFile("unconfirmed.pdf"), now);
 
-        // 2. Act
+        // 2.Act
         dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
         em.flush();
 
-        // 3. Assert
-        Assertions.assertEquals(
-                "cancelled_due_to_missing_payment_proof",
-                jdbcTemplate.queryForObject(
-                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+        // 3.Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineAcceptsAnUnconfirmedReceipt() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = overduePendingReservation(insertStoredFile("unconfirmed.pdf"), now);
+
+        // 2.Act
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("accepted", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineLeavesAReservationWithoutReceipt() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = overduePendingReservation(null, now);
+
+        // 2.Act
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineWaitsForTheDeadline() {
+        // 1.Arrange — the rider can still confirm it
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation("pending", now.plusDays(10), now.plusDays(12),
+                now.plusHours(1), insertStoredFile("in-time.pdf"));
+        em.flush();
+        em.clear();
+
+        // 2.Act
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineRejectsAReservationCancelledAfterLoading() {
+        // 1.Arrange — overdue PENDING loaded here; the rider cancelled it in another request
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), insertStoredFile("late.pdf"));
+        em.find(Reservation.class, reservationId);
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
+
+        // 2.Act
+        final int accepted = dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+
+        // 3.Assert
+        Assertions.assertEquals(0, accepted);
+    }
+
+    private long overduePendingReservation(final Long receiptId, final OffsetDateTime now) {
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), receiptId);
+        em.flush();
+        em.clear();
+        return reservationId;
+    }
+
+    private String statusOf(final long reservationId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM reservations WHERE id = ?", String.class, reservationId);
     }
 
     @Test

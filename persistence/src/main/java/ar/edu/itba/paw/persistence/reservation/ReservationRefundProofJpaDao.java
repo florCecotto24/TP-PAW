@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 
 @Transactional(readOnly = true)
 @Repository
@@ -52,6 +53,26 @@ public class ReservationRefundProofJpaDao implements ReservationRefundProofDao {
                 .setParameter("cancelledStatuses", ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES)
                 .getSingleResult();
         return count == null ? 0L : count.longValue();
+    }
+
+    @Override
+    public List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(final OffsetDateTime now) {
+        return em.createQuery(
+                        "SELECT u.id FROM User u "
+                                + "WHERE u.blockReason = :reason "
+                                + "AND NOT EXISTS (SELECT r.id FROM Reservation r "
+                                + "WHERE r.car.owner = u "
+                                + "AND r.paymentRefundRequired = TRUE "
+                                + "AND r.paymentRefundReceiptFile IS NULL "
+                                + "AND r.refundProofDeadlineAt IS NOT NULL "
+                                + "AND r.refundProofDeadlineAt < :now "
+                                + "AND r.status IN :cancelledStatuses) "
+                                + "ORDER BY u.id ASC",
+                        Long.class)
+                .setParameter("reason", UserBlockReason.REFUND_OVERDUE)
+                .setParameter("now", now)
+                .setParameter("cancelledStatuses", ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES)
+                .getResultList();
     }
 
     @Override

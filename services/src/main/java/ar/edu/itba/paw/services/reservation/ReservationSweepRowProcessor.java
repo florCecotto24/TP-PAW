@@ -67,4 +67,21 @@ public class ReservationSweepRowProcessor {
         userService.blockUser(ownerId, UserBlockReason.REFUND_OVERDUE);
         return ownerOpt;
     }
+
+    /**
+     * Lifts the owner's {@link UserBlockReason#REFUND_OVERDUE} block in its own transaction iff, with their
+     * row locked, they no longer owe an overdue refund proof. An admin block is never lifted here.
+     *
+     * @return whether this call unblocked the owner.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean unblockOwnerIfNoOverdueRefundProof(final long ownerId, final OffsetDateTime now) {
+        if (userService.getUserByIdForUpdate(ownerId).isEmpty()) {
+            return false;
+        }
+        if (reservationService.countOverdueRefundProofsForOwner(ownerId, now) > 0L) {
+            return false;
+        }
+        return userService.unblockUserIfBlockedFor(ownerId, UserBlockReason.REFUND_OVERDUE);
+    }
 }

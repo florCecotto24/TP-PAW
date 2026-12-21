@@ -21,7 +21,6 @@ import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
@@ -88,25 +87,39 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     // ---------------------------------------------------------------------------------------
 
     /**
-     * Batch cancellation for expired proof deadlines. Deliberately NOT {@code @Transactional}: each
-     * reservation is cancelled in its OWN transaction via
-     * {@link ExpiredPaymentProofRowCanceller#cancelExpiredReservation(long, OffsetDateTime)} (propagation
-     * {@code REQUIRES_NEW}), so one failing row can no longer roll back the whole batch and the per-row
-     * lock is released promptly. The cancellation email is sent AFTER the per-row commit and is guarded
-     * by its own try/catch, so a mail failure neither rolls back the (already committed) cancellation nor
-     * aborts the sweep — and, crucially, no email is dispatched for a cancellation that rolled back.
+     * Resolves the pending reservations past their payment-proof deadline: one without receipt is cancelled,
+     * one whose receipt was stored in time but never confirmed is accepted. Deliberately NOT
+     * {@code @Transactional}: each row is resolved in its OWN transaction through
+     * {@link ExpiredPaymentProofRowCanceller} (propagation {@code REQUIRES_NEW}), so one failing row can no
+     * longer roll back the whole batch and the per-row lock is released promptly. The emails are sent AFTER
+     * the per-row commit, each guarded by its own try/catch, so a mail failure neither rolls back the
+     * (already committed) row nor aborts the sweep, and no email goes out for a row that rolled back.
      */
     @Override
     public void cancelExpiredPendingPaymentReservations() {
         final OffsetDateTime now = OffsetDateTime.now(clock);
         int cancelled = 0;
+        int accepted = 0;
         for (final Reservation r : reservationService.findPendingPaymentPastDeadline(now)) {
             final Optional<Reservation> refreshedOpt;
+            final Optional<Reservation> acceptedOpt;
             try {
                 refreshedOpt = expiredPaymentProofRowCanceller.cancelExpiredReservation(r.getId(), now);
+                acceptedOpt = refreshedOpt.isPresent()
+                        ? Optional.empty()
+                        : expiredPaymentProofRowCanceller.acceptExpiredReservationWithReceipt(r.getId(), now);
             } catch (final RuntimeException e) {
                 LOGGER.atError().setCause(e).addArgument(r.getId())
-                        .log("Failed to cancel expired pending reservation (reservation id={})");
+                        .log("Failed to resolve expired pending reservation (reservation id={})");
+                continue;
+            }
+            if (acceptedOpt.isPresent()) {
+                accepted++;
+                final Reservation acceptedReservation = acceptedOpt.get();
+                mailComposer.sendOwnerPaymentProofReceived(
+                        acceptedReservation.getId(), acceptedReservation.getRiderId(), acceptedReservation);
+                mailComposer.sendRiderReservationConfirmedAfterPaymentProof(
+                        acceptedReservation.getRiderId(), acceptedReservation);
                 continue;
             }
             if (refreshedOpt.isEmpty()) {
@@ -121,7 +134,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
                         .log("Failed to send expiration cancellation email (reservation id={})");
             }
         }
-        LOGGER.atInfo().addArgument(cancelled).log("Payment proof deadline sweep: cancelled {} pending reservation(s)");
+        LOGGER.atInfo().addArgument(cancelled).addArgument(accepted)
+                .log("Payment proof deadline sweep: cancelled {} and accepted {} pending reservation(s)");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -248,9 +262,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
         attachment.getReplacedFileId().ifPresent(storedFileService::deleteById);
-        // The REFUND_OVERDUE block is derived from the receipts still owed, so it is recomputed with the receipt
-        // just stored. Before the mail, so a failing unblock rolls the upload back without having emailed the rider.
-        unblockOwnerIfNoMoreRefundOverdue(ownerUserId);
+        // The upload only stores the receipt: the REFUND_OVERDUE block is lifted by the refund sweep.
         if (attachment.isCreated()) {
             final Reservation after = queryService.getOwnerReservationById(ownerUserId, reservationId).orElse(r);
             mailComposer.sendRiderRefundProofReceived(reservationId, after);
@@ -326,24 +338,6 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         }
         if (len > paymentReceiptUploadPolicy.getMaxBytes()) {
             throw new RiderReservationException(tooLargeKey, paymentReceiptUploadPolicy.getMaxMegabytesRoundedUp());
-        }
-    }
-
-    /**
-     * Unblocks {@code ownerUserId} when they are blocked for {@link UserBlockReason#REFUND_OVERDUE} and no
-     * refund-proof deadline remains overdue; an {@link UserBlockReason#ADMIN} block is left alone. Runs in
-     * the caller's transaction on purpose, without swallowing errors: the count sees the receipt just
-     * attached, and the receipt and the unblock commit (or roll back) together. The caller already
-     * holds the owner row lock, as the refund-overdue sweep does before blocking.
-     */
-    private void unblockOwnerIfNoMoreRefundOverdue(final long ownerUserId) {
-        final OffsetDateTime now = OffsetDateTime.now(clock);
-        if (reservationService.countOverdueRefundProofsForOwner(ownerUserId, now) > 0L) {
-            return;
-        }
-        if (userService.unblockUserIfBlockedFor(ownerUserId, UserBlockReason.REFUND_OVERDUE)) {
-            LOGGER.atInfo().addArgument(ownerUserId)
-                    .log("Auto-unblocked ownerId={} after all refund-proof debts cleared");
         }
     }
 
@@ -477,5 +471,25 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         }
         LOGGER.atInfo().addArgument(blockedCount).log("Refund-overdue sweep: blocked {} owner(s)");
         return blockedCount;
+    }
+
+    // Deliberately NOT @Transactional: each owner is unblocked in its own REQUIRES_NEW transaction, so one
+    // failing owner does not keep the others blocked.
+    @Override
+    public int unblockOwnersWithoutOverdueRefundProof() {
+        final OffsetDateTime now = OffsetDateTime.now(clock);
+        int unblocked = 0;
+        for (final long ownerId : reservationService.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now)) {
+            try {
+                if (sweepRowProcessor.unblockOwnerIfNoOverdueRefundProof(ownerId, now)) {
+                    unblocked++;
+                }
+            } catch (final RuntimeException e) {
+                LOGGER.atError().setCause(e).addArgument(ownerId)
+                        .log("Failed to unblock ownerId={} during refund-overdue sweep");
+            }
+        }
+        LOGGER.atInfo().addArgument(unblocked).log("Refund-overdue sweep: unblocked {} owner(s)");
+        return unblocked;
     }
 }

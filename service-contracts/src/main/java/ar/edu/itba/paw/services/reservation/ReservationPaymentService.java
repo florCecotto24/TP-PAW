@@ -79,8 +79,8 @@ public interface ReservationPaymentService {
     Optional<BinaryContent> findRefundReceiptContentForAdmin(long reservationId);
 
     /**
-     * Batch job: cancels pending reservations whose payment-proof deadline passed without a
-     * receipt, and notifies.
+     * Batch job for the pending reservations whose payment-proof deadline passed: cancels those without a
+     * receipt, accepts those whose receipt was stored but never confirmed, and notifies.
      */
     void cancelExpiredPendingPaymentReservations();
 
@@ -102,6 +102,12 @@ public interface ReservationPaymentService {
      * enqueued per newly-blocked owner with the full list of overdue reservations.
      */
     int sweepRefundOverdueAndBlockOwners();
+
+    /**
+     * Batch job: lifts the {@code REFUND_OVERDUE} block of every owner who no longer owes an overdue refund
+     * proof. Returns how many it unblocked.
+     */
+    int unblockOwnersWithoutOverdueRefundProof();
 
     /**
      * Queues the "you must upload a refund receipt within X" email for the owner of

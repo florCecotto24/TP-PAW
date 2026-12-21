@@ -1558,7 +1558,9 @@ paths:
         Guarda el archivo y nada más: la reserva sigue PENDING hasta que el
         rider confirma el pago con `PATCH /reservations/{id}`
         `{"status": "accepted"}`. Idempotente mientras la reserva esté PENDING
-        y el plazo vigente: `201` la primera vez, `204` al reemplazar.
+        y el plazo vigente: `201` la primera vez, `204` al reemplazar. Al vencer
+        el plazo, el servidor acepta la reserva si tiene comprobante y la pasa a
+        `cancelled_due_to_missing_payment_proof` si no.
       requestBody:
         required: true
         content:
@@ -1592,9 +1594,10 @@ paths:
       tags: [reservations, files]
       summary: Subir o reemplazar el comprobante de reintegro (owner)
       description: >
-        Guarda el archivo: `201` la primera vez, `204` al reemplazar. El bloqueo
-        por reintegros vencidos es un atributo derivado de los comprobantes que
-        el owner todavía debe, así que se recalcula con el comprobante guardado.
+        Guarda el archivo y nada más: `201` la primera vez, `204` al reemplazar.
+        El bloqueo por reintegros vencidos (`blockReason: refund_overdue`) lo pone
+        y lo levanta el servidor en su barrido periódico, cuando el owner ya no
+        debe ningún comprobante vencido.
       requestBody:
         required: true
         content:
@@ -2642,8 +2645,9 @@ components:
           enum: [admin, refund_overdue]
           nullable: true
           description: >
-            Por qué está bloqueado; null si no lo está. refund_overdue se levanta solo cuando no queda
-            ningún comprobante de reembolso vencido; admin, solo cuando un admin desbloquea.
+            Por qué está bloqueado; null si no lo está. refund_overdue lo levanta el barrido periódico
+            del servidor cuando no queda ningún comprobante de reembolso vencido; admin, solo cuando un
+            admin desbloquea.
         overdueRefundProofCount:
           type: integer
           minimum: 0

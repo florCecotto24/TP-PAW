@@ -67,11 +67,16 @@ public interface ReservationDao {
             OffsetDateTime paymentProofDeadlineAt);
 
     /**
-     * Payment-proof deadline sweep: cancels only when the row is still {@link Reservation.Status#PENDING}
-     * and the deadline has passed, whether or not a receipt was stored: the rider confirms the payment
-     * before the deadline. Returns 0 when the rider already confirmed it.
+     * Payment-proof deadline sweep: cancels only when the row is still {@link Reservation.Status#PENDING},
+     * the deadline has passed and no receipt was stored. Returns 0 otherwise.
      */
     int cancelPendingMissingPaymentProofIfEligible(long reservationId, OffsetDateTime now);
+
+    /**
+     * Payment-proof deadline sweep: accepts a row still {@link Reservation.Status#PENDING} whose deadline has
+     * passed with a receipt stored in time, which the rider did not confirm. Returns 0 otherwise.
+     */
+    int acceptPendingWithPaymentReceiptPastDeadline(long reservationId, OffsetDateTime now);
 
     /**
      * Stores {@code storedFileId} as the payment receipt of a {@link Reservation.Status#PENDING} reservation of
