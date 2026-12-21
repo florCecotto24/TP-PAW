@@ -755,6 +755,63 @@ public class CarServiceImplTest {
                 id, User.identities(2L, "o@test.com", "O", "O"), "policy.pdf", "application/pdf", PDF, null);
     }
 
+    private static Car carLastChangedIn2020(final long ownerId) {
+        return Car.builder()
+                .id(1L)
+                .owner(User.identities(ownerId, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .description("Original")
+                .updatedAt(OffsetDateTime.parse("2020-01-01T10:00:00Z"))
+                .build();
+    }
+
+    @Test
+    public void testPatchCarDescriptionMovesUpdatedAtForward() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.patchCar(1L, CarPatchCommand.builder().description("New").build(), 2L);
+
+        // 3.Assert
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testClearCarModelMovesUpdatedAtForward() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.clearCarModel(1L);
+
+        // 3.Assert
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testLockForGalleryWriteMovesUpdatedAtForward() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(userService.getUserByIdForUpdate(2L))
+                .thenReturn(Optional.of(User.identities(2L, "o@test.com", "O", "O")));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.lockForGalleryWrite(2L, 1L);
+
+        // 3.Assert
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
     private static Car activeCarOwnedBy(final long ownerId) {
         return Car.builder()
                 .id(1L)

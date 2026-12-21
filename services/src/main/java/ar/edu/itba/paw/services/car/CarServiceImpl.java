@@ -212,7 +212,7 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public void lockForGalleryWrite(final long ownerId, final long carId) {
         userService.getUserByIdForUpdate(ownerId);
-        carDao.getCarByIdForUpdate(carId);
+        carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.setUpdatedAt(OffsetDateTime.now()));
     }
 
     @Override
@@ -705,6 +705,7 @@ public class CarServiceImpl implements CarService {
         } else {
             car.setDescription(null);
         }
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override
@@ -774,7 +775,10 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void clearCarModel(final long carId) {
-        carDao.getCarById(carId).ifPresent(car -> car.setCarModel(null));
+        carDao.getCarById(carId).ifPresent(car -> {
+            car.setCarModel(null);
+            car.setUpdatedAt(OffsetDateTime.now());
+        });
     }
 
     private static String carLabel(final Car car) {

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +139,7 @@ public class CarPictureServiceImpl implements CarPictureService {
         final Long imageId = picture.getImageId();
         final Long storedFileId = picture.getStoredFileId();
         carPictureDao.deleteCarPicture(pictureId);
+        picture.getCar().setUpdatedAt(OffsetDateTime.now());
         if (imageId != null && imageId > 0) {
             imageService.deleteImage(imageId);
         }
