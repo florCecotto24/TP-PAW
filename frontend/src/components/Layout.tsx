@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import NavBar from './NavBar';
 import Footer from './Footer';
@@ -16,15 +16,8 @@ export default function Layout() {
   const showBlockedBanner = currentUser?.blocked === true;
   const isHomeRoute = location.pathname === paths.home || location.pathname === '/';
 
-  useEffect(() => {
-    document.body.classList.add('bg-light');
-    return () => {
-      document.body.classList.remove('bg-light');
-    };
-  }, []);
-
   return (
-    <div className="bg-cream min-vh-100">
+    <div className="min-vh-100">
       <NavBar />
       <div className={isHomeRoute ? 'app-shell app-shell--flush' : 'app-shell'}>
         {showBlockedBanner ? (

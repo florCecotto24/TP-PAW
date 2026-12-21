@@ -13,7 +13,7 @@
 }
 
 .reservation-card__meta-label {
-    color: var(--color-text-tertiary) !important;
+    color: var(--color-text-muted) !important;
 }
 
 .reservation-status-badge--pending {
@@ -448,7 +448,7 @@
 .wizard-node-num {
     font-size: 0.7rem;
     font-weight: 600;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
     line-height: 1;
     transition: color 0.2s ease;
 }
@@ -483,7 +483,7 @@
 
 .wizard-node-label {
     font-size: 0.68rem;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
     font-weight: 500;
     margin-top: 6px;
     text-align: center;

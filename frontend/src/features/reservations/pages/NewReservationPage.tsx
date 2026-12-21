@@ -232,7 +232,7 @@ export default function NewReservationPage() {
                     <div className="alert alert-warning mt-3 mb-0">{t('browse.detail.noAvailability')}</div>
                   ) : (
                     <>
-                      <div className="border rounded-3 p-3 bg-cream mb-4 mt-3">
+                      <div className="border rounded-3 p-3 bg-light mb-4 mt-3">
                         <h2 className="h6 fw-bold mb-2">{t('res.new.summaryTitle')}</h2>
                         <p className="mb-1"><strong>{t('res.new.car')}</strong> {carName}</p>
                         <p className="mb-1">
@@ -251,7 +251,7 @@ export default function NewReservationPage() {
                         ) : null}
                       </div>
 
-                      <div className="border rounded-3 p-3 bg-cream mb-3">
+                      <div className="border rounded-3 p-3 bg-light mb-3">
                         <h2 className="h6 fw-bold mb-2">{t('res.new.account.title')}</h2>
                         <p className="mb-1">
                           <strong>{t('res.new.account.name')}</strong>{' '}

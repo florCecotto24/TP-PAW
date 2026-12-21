@@ -273,7 +273,6 @@
 .car-detail-favorite-btn:focus {
     transform: scale(1.08);
     color: #e11d48;
-    outline: none;
 }
 
 .carcard-favorite-btn--on,

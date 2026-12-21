@@ -32,12 +32,11 @@
 .custom-input:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px var(--color-primary-glow);
-    outline: none;
 }
 
 .custom-input:disabled {
     background-color: var(--color-surface-elevated);
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
     cursor: not-allowed;
 }
 
@@ -47,7 +46,7 @@
 }
 
 .custom-input::placeholder {
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
 }
 
 .form-control.form-control-verify-email-locked {
@@ -77,7 +76,6 @@
     color: #495057;
     border-color: #ced4da;
     box-shadow: none;
-    outline: none;
 }
 
 /* Required field indicator */

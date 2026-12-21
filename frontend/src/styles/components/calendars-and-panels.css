@@ -178,7 +178,6 @@
     border: 0;
     padding: 0;
     margin: 0;
-    outline: none;
 }
 
 /* Inline calendar: remove popup shadow/border, fill panel width */
@@ -250,7 +249,6 @@
     border: 0;
     padding: 0;
     margin: 0;
-    outline: none;
 }
 
 /* Inline calendar: remove popup shadow/border, fill container width */
@@ -421,7 +419,7 @@
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
     margin-bottom: 1rem;
 }
 

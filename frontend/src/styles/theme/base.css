@@ -6,39 +6,121 @@ html {
     scrollbar-gutter: stable;
 }
 
+/* The ground: soft light fields of the brand blue over --color-bg, attached to the page. */
 body {
-    background: var(--color-bg) !important;
+    background-color: var(--color-bg) !important;
+    background-image: var(--ground-fields) !important;
+    background-repeat: no-repeat !important;
     color: var(--color-text) !important;
     font-family: var(--font-ui) !important;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
-.bg-cream { background-color: var(--color-bg) !important; }
-
-/* Override Bootstrap's bg-light on body so every page uses the cream */
-body.bg-light {
-    background-color: var(--color-bg) !important;
-}
-
-/* Internal elements with bg-light get the warm elevated surface instead of Bootstrap grey */
-:not(body).bg-light {
+/* Inner elements with bg-light get the elevated surface instead of Bootstrap grey */
+.bg-light {
     background-color: var(--color-surface-elevated) !important;
 }
 
-h1, h2, h3, h4, h5, h6, .navbar-brand {
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .navbar-brand {
     font-family: var(--font-display);
+    color: var(--color-heading);
 }
 
-h1 { letter-spacing: -0.03em; }
-h2 { letter-spacing: -0.02em; }
-h3 { letter-spacing: -0.015em; }
+h1, .h1 { letter-spacing: -0.035em; }
+h2, .h2 { letter-spacing: -0.03em; }
+h3, .h3, h4, .h4 { letter-spacing: -0.02em; }
 
-/* Scrollbar cálido */
-::-webkit-scrollbar              { width: 8px; height: 8px; }
-::-webkit-scrollbar-track        { background: #F0EFE9; }
-::-webkit-scrollbar-thumb        { background: rgba(0,0,0,0.18); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover  { background: rgba(0,0,0,0.3); }
+a {
+    color: var(--color-link);
+    text-underline-offset: 3px;
+}
+
+a:hover {
+    color: var(--color-heading);
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+::selection {
+    background: rgba(110, 141, 184, 0.35);
+    color: var(--color-heading);
+}
+
+input,
+textarea {
+    caret-color: var(--color-primary);
+}
+
+::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+}
+
+::-webkit-scrollbar              { width: 10px; height: 10px; }
+::-webkit-scrollbar-track        { background: transparent; }
+::-webkit-scrollbar-thumb        { background: rgba(44, 74, 114, 0.28); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover  { background: rgba(44, 74, 114, 0.45); background-clip: padding-box; }
+
+/* Keyboard focus: one visible ring everywhere, different from hover. Bootstrap's own focus rules
+   (outline: 0 plus a faint shadow) are replaced for the components that use them. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.page-link:focus-visible,
+.nav-link:focus-visible,
+.dropdown-item:focus-visible,
+.btn-close:focus-visible,
+.accordion-button:focus-visible {
+    outline: 3px solid var(--color-link) !important;
+    outline-offset: 2px;
+    box-shadow: none !important;
+}
+
+/* Glass panel: the header, the filter panel, the booking panel and the phone booking bar blur
+   what is behind them; everything else uses .ry-glass-flat (same colours, no blur). */
+.ry-glass,
+.ry-glass-flat {
+    background: var(--glass-bg);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-glass);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .ry-glass {
+        -webkit-backdrop-filter: var(--glass-blur);
+        backdrop-filter: var(--glass-blur);
+    }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .ry-glass {
+        background: #FFFFFF;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .ry-glass,
+    .ry-glass-flat {
+        background: #FFFFFF;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* Visually hidden text that stays in the accessibility tree */
+.ry-visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
 
 /* ------------------------------------------------------------------
    16. SCROLL ANIMATION UTILITIES
@@ -63,6 +145,28 @@ h3 { letter-spacing: -0.015em; }
 .animate-stagger-child.is-visible {
     opacity: 1;
     transform: translateY(0);
+}
+
+/* Reduced motion: reveals show at once and hovers don't move. */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .animate-on-scroll,
+    .animate-stagger-child {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }
 
 /* ------------------------------------------------------------------
@@ -98,7 +202,7 @@ hr {
 
 .page-item.disabled .page-link {
     background-color: var(--color-surface) !important;
-    color: var(--color-text-tertiary) !important;
+    color: var(--color-text-muted) !important;
 }
 
 .counterparty-summary-card {

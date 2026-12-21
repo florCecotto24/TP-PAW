@@ -1,80 +1,149 @@
 /* ------------------------------------------------------------------
-   1. CSS VARIABLES
+   1. CSS VARIABLES — frosted glass over a soft blue ground
+
+   Contrast of every text pair (WCAG 2.2: text ≥ 4.5:1, large text and UI ≥ 3:1). "Fields" is the
+   darkest point of the light fields where content sits; "glass" is --glass-bg over the ground.
+
+   Foreground            ground  fields  white  glass  range
+   --color-heading        11.10   8.55   12.72  12.15  10.09
+   --color-text            7.86   6.06    9.01   8.61   7.15
+   --color-text-muted      5.95   4.58    6.82   6.51   5.41
+   --color-link            6.14   4.73    7.04   6.73   5.59
+   White on --color-primary 9.01; white at 88% on --color-primary 7.41;
+   --color-good on --color-good-bg 5.67.
+   UI: the focus ring (--color-link) on the ground 6.14; --color-brand on white 3.41, so it is
+   for fills and icons, never text. --color-disabled (2.50 on white) only marks disabled controls,
+   always with a second cue (strike-through, or the control's own disabled state).
    ------------------------------------------------------------------ */
 :root {
-    /* Brand */
-    --color-primary:          #6E8DB8;   /* azul grisáceo */
-    --color-primary-dark:     #4E6F99;
-    --color-primary-soft:     rgba(110, 141, 184, 0.09);
-    --color-primary-glow:     rgba(110, 141, 184, 0.18);
+    /* Brand and actions */
+    --color-primary:          #2C4A72;   /* primary buttons, selected days */
+    --color-primary-dark:     #1C3354;   /* hover of the primary */
+    --color-brand:            #6E8DB8;   /* fills, tints, icons: never text */
+    --color-primary-soft:     rgba(110, 141, 184, 0.12);
+    --color-primary-glow:     rgba(110, 141, 184, 0.22);
 
-    /* Backgrounds */
-    --color-bg:               #FAF9F7;   /* crema cálido */
+    /* Ground and surfaces */
+    --color-bg:               #EAF0F8;
+    --ground-fields:          radial-gradient(900px 620px at 88% -8%, rgba(110, 141, 184, 0.42), rgba(110, 141, 184, 0) 62%),
+                              radial-gradient(760px 560px at -6% 38%, rgba(169, 191, 221, 0.55), rgba(169, 191, 221, 0) 64%),
+                              radial-gradient(900px 700px at 70% 82%, rgba(200, 214, 234, 0.7), rgba(200, 214, 234, 0) 60%);
     --color-surface:          #FFFFFF;
-    --color-surface-elevated: #F5F4F0;
+    --color-surface-elevated: #F4F7FB;
+    --color-tint:             #E2EAF5;   /* icon discs, segmented backgrounds */
+    --color-line:             #C8D6EA;   /* pill and control borders */
+    --color-range:            #DCE6F3;   /* calendar range band */
+    --color-disabled:         #8AA6CB;
+
+    /* Glass */
+    --glass-bg:               rgba(255, 255, 255, 0.66);
+    --glass-bg-strong:        rgba(255, 255, 255, 0.72);
+    --glass-blur:             blur(20px) saturate(160%);
+    --glass-border:           1px solid rgba(255, 255, 255, 0.85);
+    --shadow-glass:           0 22px 48px -34px rgba(28, 51, 84, 0.45);
 
     /* Text */
-    --color-text:             #1C1B1A;
-    --color-text-muted:       #6B6B6B;
-    --color-text-tertiary:    #9B9B9B;
+    --color-heading:          #1C3354;
+    --color-text:             #2C4A72;
+    --color-text-muted:       #3F5C85;
+    --color-link:             #3A5A85;
+    --color-star:             #F2A65A;   /* rating stars, icon only */
+    --color-good:             #1F6B43;
+    --color-good-bg:          #E3F4EA;
+    --color-danger:           #B02A37;   /* 5.67 on the ground, 6.50 on white */
+    --color-warning-text:     #8A5300;   /* 5.52 on the ground, 6.33 on white */
 
-    /* Borders & shadows */
-    --color-border:           rgba(0, 0, 0, 0.07);
-    --color-overlay:          rgba(0, 0, 0, 0.75);
-    --shadow-soft:            0 8px 32px rgba(0, 0, 0, 0.08);
-    --shadow-button:          0 6px 20px rgba(110, 141, 184, 0.28);
-    --shadow-card:            0 2px 12px rgba(0, 0, 0, 0.055);
+    /* Lines and depth */
+    --color-border:           rgba(110, 141, 184, 0.25);
+    --color-overlay:          rgba(18, 32, 54, 0.72);
+    --shadow-soft:            0 18px 40px -24px rgba(28, 51, 84, 0.35);
+    --shadow-button:          0 12px 24px -14px rgba(28, 51, 84, 0.55);
+    --shadow-card:            0 22px 48px -32px rgba(28, 51, 84, 0.5);
+    --shadow-card-hover:      0 30px 60px -28px rgba(28, 51, 84, 0.5);
+    --focus-ring:             0 0 0 3px var(--color-link);
 
-    /* Layout — altura de la navbar fija (SPA). */
+    /* Layout: height of the sticky header, for the sticky offsets below it. */
     --ryden-navbar-h: 65px;
 
     /* Radii */
-    --radius-card:  12px;
-    --radius-btn:   10px;
-    --radius-modal: 16px;
-    --radius-pill:  999px;
+    --radius-sm:      16px;
+    --radius-card:    22px;
+    --radius-tile:    28px;
+    --radius-panel:   32px;
+    --radius-section: 40px;
+    --radius-btn:     999px;
+    --radius-modal:   28px;
+    --radius-pill:    999px;
 
     /* Fonts: self-hosted variable faces from @fontsource-variable (imported in main.tsx). */
     --font-display: 'Montserrat Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-ui:      'Encode Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-    /* Transitions */
-    --transition-base: 0.3s ease-out;
-    --transition-slow: 0.6s ease-out;
+    /* Motion */
+    --ease-out-expo:   cubic-bezier(0.2, 0.8, 0.2, 1);
+    --transition-base: 0.22s var(--ease-out-expo);
+    --transition-slow: 0.6s var(--ease-out-expo);
 
-    /* ── Bootstrap token overrides ─────────────────────────────── */
-    --bs-body-bg:                    #FAF9F7;
-    --bs-body-color:                 #1C1B1A;
-    --bs-body-color-rgb:             28, 27, 26;
-    --bs-emphasis-color:             #0A0A0A;
-    --bs-secondary-color:            rgba(107, 107, 107, 0.9);
-    --bs-secondary-color-rgb:        107, 107, 107;
-    --bs-tertiary-color:             rgba(155, 155, 155, 0.85);
-    --bs-secondary-bg:               #F5F4F0;
-    --bs-tertiary-bg:                #EEEDE8;
-    --bs-border-color:               rgba(0, 0, 0, 0.08);
-    --bs-border-color-translucent:   rgba(0, 0, 0, 0.05);
-    --bs-secondary-border-subtle:    rgba(0, 0, 0, 0.1);
-    --bs-primary-border-subtle:      rgba(110, 141, 184, 0.3);
-    --bs-link-color:                 #4E6F99;
-    --bs-link-hover-color:           #3A5580;
-    --bs-link-color-rgb:             78, 111, 153;
-    --bs-link-hover-color-rgb:       58, 85, 128;
-    --bs-primary:                    #6E8DB8;
-    --bs-primary-rgb:                110, 141, 184;
-    --bs-primary-text-emphasis:      #3A5580;
-    --bs-primary-bg-subtle:          rgba(110, 141, 184, 0.09);
-    --bs-card-bg:                    #FFFFFF;
-    --bs-card-cap-bg:                rgba(0, 0, 0, 0.02);
-    --bs-card-border-color:          rgba(0, 0, 0, 0.07);
-    --bs-dropdown-bg:                #FFFFFF;
-    --bs-dropdown-border-color:      rgba(0, 0, 0, 0.08);
-    --bs-dropdown-link-color:        #1C1B1A;
-    --bs-dropdown-link-hover-color:  #0A0A0A;
-    --bs-dropdown-link-hover-bg:     rgba(110, 141, 184, 0.08);
-    --bs-dropdown-divider-bg:        rgba(0, 0, 0, 0.07);
-    --bs-modal-bg:                   #FFFFFF;
-    --bs-modal-content-bg:           #FFFFFF;
-    --bs-modal-header-border-color:  rgba(0, 0, 0, 0.07);
-    --bs-modal-footer-border-color:  rgba(0, 0, 0, 0.07);
+    /* Bootstrap's own variables, always through the tokens above */
+    --bs-body-bg:                    var(--color-bg);
+    --bs-body-color:                 var(--color-text);
+    --bs-body-color-rgb:             44, 74, 114;
+    --bs-body-font-family:           var(--font-ui);
+    --bs-font-sans-serif:            var(--font-ui);
+    --bs-heading-color:              var(--color-heading);
+    --bs-emphasis-color:             var(--color-heading);
+    --bs-emphasis-color-rgb:         28, 51, 84;
+    --bs-secondary-color:            var(--color-text-muted);
+    --bs-secondary-color-rgb:        63, 92, 133;
+    --bs-tertiary-color:             var(--color-text-muted);
+    --bs-tertiary-color-rgb:         63, 92, 133;
+    --bs-secondary-bg:               var(--color-surface-elevated);
+    --bs-tertiary-bg:                var(--color-tint);
+    --bs-border-color:               var(--color-border);
+    --bs-border-color-translucent:   var(--color-border);
+    --bs-secondary-border-subtle:    var(--color-line);
+    --bs-primary-border-subtle:      var(--color-line);
+    --bs-link-color:                 var(--color-link);
+    --bs-link-hover-color:           var(--color-heading);
+    --bs-link-color-rgb:             58, 90, 133;
+    --bs-link-hover-color-rgb:       28, 51, 84;
+    --bs-primary:                    var(--color-primary);
+    --bs-primary-rgb:                44, 74, 114;
+    --bs-primary-text-emphasis:      var(--color-heading);
+    --bs-primary-bg-subtle:          var(--color-primary-soft);
+    --bs-secondary:                  var(--color-text-muted);
+    --bs-secondary-rgb:              63, 92, 133;
+    --bs-secondary-bg-subtle:        var(--color-tint);
+    --bs-secondary-text-emphasis:    var(--color-heading);
+    --bs-dark:                       var(--color-heading);
+    --bs-dark-rgb:                   28, 51, 84;
+    --bs-danger:                     var(--color-danger);
+    --bs-danger-rgb:                 176, 42, 55;
+    --bs-danger-text-emphasis:       var(--color-danger);
+    --bs-success:                    var(--color-good);
+    --bs-success-rgb:                31, 107, 67;
+    --bs-success-text-emphasis:      var(--color-good);
+    --bs-form-invalid-color:         var(--color-danger);
+    --bs-form-invalid-border-color:  var(--color-danger);
+    --bs-form-valid-color:           var(--color-good);
+    --bs-form-valid-border-color:    var(--color-good);
+    --bs-focus-ring-color:           var(--color-link);
+    --bs-border-radius:              0.875rem;
+    --bs-border-radius-sm:           0.625rem;
+    --bs-border-radius-lg:           1.375rem;
+    --bs-border-radius-xl:           1.75rem;
+    --bs-border-radius-xxl:          2rem;
+    --bs-card-bg:                    var(--color-surface);
+    --bs-card-cap-bg:                var(--color-surface-elevated);
+    --bs-card-border-color:          var(--color-border);
+    --bs-dropdown-bg:                var(--color-surface);
+    --bs-dropdown-border-color:      var(--color-border);
+    --bs-dropdown-link-color:        var(--color-heading);
+    --bs-dropdown-link-hover-color:  var(--color-heading);
+    --bs-dropdown-link-hover-bg:     var(--color-primary-soft);
+    --bs-dropdown-divider-bg:        var(--color-border);
+    --bs-modal-bg:                   var(--color-surface);
+    --bs-modal-content-bg:           var(--color-surface);
+    --bs-modal-header-border-color:  var(--color-border);
+    --bs-modal-footer-border-color:  var(--color-border);
 }
