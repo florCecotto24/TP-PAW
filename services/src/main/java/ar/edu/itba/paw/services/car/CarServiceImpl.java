@@ -739,6 +739,7 @@ public class CarServiceImpl implements CarService {
             throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
         }
         car.setStatus(Car.Status.ADMIN_PAUSED);
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override
@@ -767,6 +768,7 @@ public class CarServiceImpl implements CarService {
         } else {
             car.setStatus(Car.Status.LACK_DOC);
         }
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override

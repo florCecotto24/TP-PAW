@@ -375,6 +375,56 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testMarkCarAsAdminPausedMovesUpdatedAtForward() {
+        // 1.Arrange
+        final long carId = 99L;
+        final OffsetDateTime lastChange = OffsetDateTime.parse("2020-01-01T10:00:00Z");
+        final Car activeCar = Car.builder()
+                .id(carId)
+                .owner(User.builder().id(42L).email("o@test.com").forename("O").surname("O").build())
+                .plate("AA000AA")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .createdAt(lastChange)
+                .updatedAt(lastChange)
+                .build();
+        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(activeCar));
+
+        // 2.Act
+        carService.markCarAsAdminPaused(carId);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.ADMIN_PAUSED, activeCar.getStatus());
+        Assertions.assertTrue(activeCar.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testReleaseAdminCarPauseMovesUpdatedAtForward() {
+        // 1.Arrange
+        final long carId = 99L;
+        final OffsetDateTime lastChange = OffsetDateTime.parse("2020-01-01T10:00:00Z");
+        final Car adminPausedCar = Car.builder()
+                .id(carId)
+                .owner(User.builder().id(42L).email("o@test.com").forename("O").surname("O").build())
+                .plate("AA000AA")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ADMIN_PAUSED)
+                .createdAt(lastChange)
+                .updatedAt(lastChange)
+                .build();
+        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
+
+        // 2.Act
+        carService.releaseAdminCarPause(carId);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
+        Assertions.assertTrue(adminPausedCar.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
     public void testPauseCarsForMissingIdentityReturnsPausedCarIdWhenStatusFlipSucceeds() {
         // 1.Arrange
         final long ownerId = 42L;

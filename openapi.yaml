@@ -405,6 +405,9 @@ paths:
     get:
       tags: [users, files]
       summary: Foto de perfil (binario público)
+      description: >
+        Sirve la foto actual. El `v` que trae `links.profilePicture` sólo versiona la URL; el
+        servidor no lo lee.
       security: []
       parameters:
         - $ref: "#/components/parameters/imageSize"
@@ -755,7 +758,7 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.
+          description: 'URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.'
         - name: favoriteOf
           in: query
           schema: { type: string, format: uri }
@@ -1446,7 +1449,7 @@ paths:
         "204": { description: Sin reservas. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: `rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.
+          description: '`rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.'
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -2329,7 +2332,13 @@ components:
       additionalProperties: false
       properties:
         self: { type: string, format: uri }
-        profilePicture: { type: string, format: uri }
+        profilePicture:
+          type: string
+          format: uri
+          description: >
+            Con foto, lleva `?v=` con la versión de la foto actual: una foto nueva es un link nuevo
+            (el `ETag` del binario se queda). Sin foto, sin `v`. El cliente usa el link tal cual y le
+            agrega `size`.
         cars: { type: string, format: uri }
         reservations: { type: string, format: uri }
         owned-reservations: { type: string, format: uri }
