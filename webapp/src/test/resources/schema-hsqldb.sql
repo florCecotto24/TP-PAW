@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS users(
         CHECK ((blocked AND block_reason IS NOT NULL AND block_reason IN ('ADMIN', 'REFUND_OVERDUE'))
             OR (NOT blocked AND block_reason IS NULL)),
     CONSTRAINT users_email_lowercase_chk CHECK (email = LOWER(email)),
+    CONSTRAINT users_user_role_check CHECK (user_role IN ('USER', 'ADMIN')),
     CONSTRAINT users_profile_picture_id_unique UNIQUE (profile_picture_id),
     CONSTRAINT users_license_file_id_unique UNIQUE (license_file_id),
     CONSTRAINT users_identity_file_id_unique UNIQUE (identity_file_id)
