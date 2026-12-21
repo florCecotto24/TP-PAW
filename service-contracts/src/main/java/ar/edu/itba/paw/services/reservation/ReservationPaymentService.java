@@ -19,10 +19,24 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
 public interface ReservationPaymentService {
 
     /**
-     * Rider uploads a payment receipt file; validates rider, state, and size policy, persists
-     * file metadata, and notifies the owner.
+     * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
+     * policy. The reservation stays pending: {@link #acceptWithPaymentReceipt} confirms the payment.
+     *
+     * @return true when the reservation had no receipt before
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the file is invalid, the
+     *         reservation is not a pending one of the rider, or its payment deadline passed
      */
-    void attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
+    boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
+
+    /**
+     * Rider confirms the payment of a pending reservation with the receipt already stored: the reservation is
+     * accepted and both parties are notified.
+     *
+     * @return the accepted reservation
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the reservation is not a
+     *         pending one of the rider, has no receipt, or its payment deadline passed
+     */
+    Reservation acceptWithPaymentReceipt(long riderId, long reservationId);
 
     /**
      * Payment proof if the viewer is the rider or the owner of the car and the reservation has
@@ -42,10 +56,13 @@ public interface ReservationPaymentService {
     Optional<BinaryContent> findPaymentReceiptContentForAdmin(long reservationId);
 
     /**
-     * Owner uploads refund transfer proof for a cancelled confirmed reservation that requires
-     * refund documentation.
+     * Owner stores or replaces the refund transfer proof of a cancelled reservation that owes a refund. The
+     * rider is notified of the first one, and an owner blocked for overdue refunds is unblocked once none is
+     * owed any more.
+     *
+     * @return true when the reservation had no refund receipt before
      */
-    void attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
+    boolean attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
 
     /** Refund receipt file when the viewer is rider or owner on a cancelled reservation that has one. */
     Optional<StoredFile> findRefundReceiptForParticipant(long userId, long reservationId);

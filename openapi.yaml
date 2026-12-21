@@ -1503,21 +1503,20 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [reservations]
-      summary: Transiciones de estado de la reserva (accept/cancel/return/finish + editar fechas)
+      summary: Confirmar el pago, cancelar, marcar el auto devuelto o editar fechas
       description: >
-        Absorbe TODAS las acciones del MVC sobre la reserva:
+        - Confirmar el pago (rider) → { "status": "accepted" }. Pasa la reserva
+          PENDING a ACCEPTED; exige el comprobante ya subido con
+          `PUT .../payment-receipt` y el plazo vigente (si no, `409`).
         - Editar fechas de una PENDING impaga (rider) → { "startDate", "endDate" }.
           No extiende el plazo para subir el comprobante (si ya venció → `409`),
           así una reserva no se puede retener indefinidamente sin pagar.
         - Cancelar (rider u owner) → { "status": "cancelled_by_rider" |
-          "cancelled_by_owner" }. Reemplaza /cancel. Genera obligación de
-          refund si correspondía.
-        - Marcar auto devuelto (owner) → { "carReturned": true }. Reemplaza
-          /car-returned. Puede transicionar a FINISHED.
-        - (La transición PENDING→ACCEPTED ocurre al subir el comprobante de
-          pago — ver PUT .../payment-receipt — no por PATCH manual.)
-        El resource valida la transición permitida según estado y rol
-        (403/409 según corresponda).
+          "cancelled_by_owner" }. Genera obligación de reintegro si correspondía.
+        - Marcar el auto devuelto (owner) → { "carReturned": true }. Puede
+          pasar la reserva a FINISHED.
+        Un campo que no corresponde al rol de quien llama da `403`; una
+        transición que el estado no permite, `409`.
       requestBody:
         required: true
         content:
@@ -1548,25 +1547,28 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [reservations, files]
-      summary: Subir comprobante de pago (rider) — dispara PENDING→ACCEPTED
+      summary: Subir o reemplazar el comprobante de pago (rider)
       description: >
-        Subir el comprobante es lo que confirma el pago: el server transiciona
-        la reserva a ACCEPTED. Por eso es un PUT al sub-recurso (crear/reemplazar
-        el comprobante), no un PATCH de status arbitrario.
+        Guarda el archivo y nada más: la reserva sigue PENDING hasta que el
+        rider confirma el pago con `PATCH /reservations/{id}`
+        `{"status": "accepted"}`. Idempotente mientras la reserva esté PENDING
+        y el plazo vigente: `201` la primera vez, `204` al reemplazar.
       requestBody:
         required: true
         content:
           application/octet-stream:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Comprobante subido; reserva ACCEPTED. }
+        "201":
+          description: Comprobante guardado por primera vez.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
+        "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: >
-            Conflicto de estado: la reserva no está PENDING, ya tiene comprobante,
-            o venció el plazo de carga.
+          description: La reserva no está PENDING o venció el plazo de carga.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   # --- Comprobante de reintegro (owner) ---
@@ -1582,24 +1584,27 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [reservations, files]
-      summary: Subir comprobante de reintegro (owner)
+      summary: Subir o reemplazar el comprobante de reintegro (owner)
       description: >
-        Reemplaza el sub-recurso binario de reintegro. Si el owner no tiene más
-        reintegros vencidos pendientes, el server puede desbloquear su cuenta.
+        Guarda el archivo: `201` la primera vez, `204` al reemplazar. El bloqueo
+        por reintegros vencidos es un atributo derivado de los comprobantes que
+        el owner todavía debe, así que se recalcula con el comprobante guardado.
       requestBody:
         required: true
         content:
           application/octet-stream:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Subido. }
+        "201":
+          description: Comprobante guardado por primera vez.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
+        "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: >
-            Conflicto de estado: la reserva no está cancelada, el reintegro no
-            es requerido, o ya tiene comprobante.
+          description: La reserva no está cancelada o no debe reintegro.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   #############################################################################
@@ -2972,7 +2977,10 @@ components:
     ReservationPatchDto:
       type: object
       properties:
-        status: { $ref: "#/components/schemas/ReservationStatus" }
+        status:
+          type: string
+          enum: [accepted, cancelled_by_rider, cancelled_by_owner]
+          description: "`accepted` lo manda el rider para confirmar el pago; las cancelaciones, cada parte la suya."
         carReturned: { type: boolean }
         startDate: { type: string, format: date-time, description: Solo PENDING impaga (rider). }
         endDate: { type: string, format: date-time }

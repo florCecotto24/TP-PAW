@@ -23,6 +23,8 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
 import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
@@ -128,7 +130,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
 
     @Override
     @Transactional
-    public void attachPaymentReceipt(
+    public boolean attachPaymentReceipt(
             final long riderId,
             final long reservationId,
             final String originalFilename,
@@ -143,18 +145,42 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
         final StoredFile file = storedFileService.create(riderId, originalFilename, contentType, data);
-        // PENDING / no-receipt eligibility is enforced atomically in attachPaymentReceiptAndAccept.
-        final int updated = reservationService.attachPaymentReceiptAndAccept(reservationId, riderId, file.getId());
-        if (updated == 0) {
-            // Compensate orphan blob if attach lost a race (or TX boundaries change later) — R18.
-            storedFileService.deleteById(file.getId());
+        // The status and the deadline are checked again on the locked row.
+        final ReceiptAttachment attachment =
+                reservationService.attachPaymentReceipt(reservationId, riderId, file.getId(), now);
+        if (!attachment.isAttached()) {
             throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_CONFLICT);
         }
-        final Reservation afterAttach = queryService.getRiderReservationById(riderId, reservationId).orElse(r);
-        mailComposer.sendOwnerPaymentProofReceived(reservationId, riderId, afterAttach);
-        mailComposer.sendRiderReservationConfirmedAfterPaymentProof(riderId, afterAttach);
+        attachment.getReplacedFileId().ifPresent(storedFileService::deleteById);
         LOGGER.atInfo().addArgument(riderId).addArgument(reservationId)
-                .log("Rider riderId={} attached payment receipt for reservation id={}");
+                .log("Rider riderId={} stored the payment receipt of reservation id={}");
+        return attachment.isCreated();
+    }
+
+    @Override
+    @Transactional
+    public Reservation acceptWithPaymentReceipt(final long riderId, final long reservationId) {
+        final OffsetDateTime now = OffsetDateTime.now(clock);
+        final PaymentConfirmation outcome = reservationService.acceptWithPaymentReceipt(reservationId, riderId, now);
+        switch (outcome) {
+            case ACCEPTED -> {
+                // Accepting reached the row, so it exists.
+                final Reservation accepted = queryService.getRiderReservationById(riderId, reservationId)
+                        .orElseThrow();
+                mailComposer.sendOwnerPaymentProofReceived(reservationId, riderId, accepted);
+                mailComposer.sendRiderReservationConfirmedAfterPaymentProof(riderId, accepted);
+                LOGGER.atInfo().addArgument(riderId).addArgument(reservationId)
+                        .log("Rider riderId={} confirmed the payment of reservation id={}");
+                return accepted;
+            }
+            case NOT_FOUND -> throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND);
+            case NOT_PENDING -> throw new RiderReservationException(MessageKeys.RESERVATION_ACCEPT_NOT_PENDING);
+            case RECEIPT_MISSING ->
+                    throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_REQUIRED);
+            case DEADLINE_PASSED ->
+                    throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
+            default -> throw new IllegalStateException("Unhandled payment confirmation " + outcome);
+        }
     }
 
     @Override
@@ -195,7 +221,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
 
     @Override
     @Transactional
-    public void attachRefundReceiptByOwner(
+    public boolean attachRefundReceiptByOwner(
             final long ownerUserId,
             final long reservationId,
             final String originalFilename,
@@ -211,23 +237,27 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
                 && r.getStatus() != Reservation.Status.CANCELLED_BY_RIDER) {
             throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
-        if (!r.isPaymentRefundRequired() || r.getPaymentRefundReceiptFileId().isPresent()) {
+        if (!r.isPaymentRefundRequired()) {
             throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         final StoredFile file = storedFileService.create(ownerUserId, originalFilename, contentType, data);
-        final int updated = reservationService.attachRefundReceipt(reservationId, ownerUserId, file.getId());
-        if (updated == 0) {
-            // Compensate orphan blob if attach lost a race (or TX boundaries change later) — R18.
-            storedFileService.deleteById(file.getId());
+        final ReceiptAttachment attachment =
+                reservationService.attachRefundReceipt(reservationId, ownerUserId, file.getId(), now);
+        if (!attachment.isAttached()) {
             throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
-        // Owner becomes eligible for auto-unblock as soon as no overdue refund proof remains. Before the
-        // mail, so a failing unblock rolls the upload back without having emailed the rider.
+        attachment.getReplacedFileId().ifPresent(storedFileService::deleteById);
+        // The REFUND_OVERDUE block is derived from the receipts still owed, so it is recomputed with the receipt
+        // just stored. Before the mail, so a failing unblock rolls the upload back without having emailed the rider.
         unblockOwnerIfNoMoreRefundOverdue(ownerUserId);
-        final Reservation after = queryService.getOwnerReservationById(ownerUserId, reservationId).orElse(r);
-        mailComposer.sendRiderRefundProofReceived(reservationId, after);
+        if (attachment.isCreated()) {
+            final Reservation after = queryService.getOwnerReservationById(ownerUserId, reservationId).orElse(r);
+            mailComposer.sendRiderRefundProofReceived(reservationId, after);
+        }
         LOGGER.atInfo().addArgument(ownerUserId).addArgument(reservationId)
-                .log("Owner ownerUserId={} attached refund receipt for reservation id={}");
+                .log("Owner ownerUserId={} stored the refund receipt of reservation id={}");
+        return attachment.isCreated();
     }
 
     @Override

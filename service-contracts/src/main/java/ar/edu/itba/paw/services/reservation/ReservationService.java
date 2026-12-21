@@ -16,6 +16,8 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
@@ -152,11 +154,13 @@ public interface ReservationService {
 
     /**
      * Applies all fields present in a {@code PATCH /reservations/{id}} body inside one transaction.
+     * {@code status} is {@code accepted} (the rider confirms the payment with the stored receipt) or a
+     * cancellation.
      */
     Reservation patchReservation(
             long viewerUserId,
             long reservationId,
-            Reservation.Status cancellationStatus,
+            Reservation.Status status,
             Boolean carReturned,
             String fromDateTimeWall,
             String untilDateTimeWall);
@@ -173,10 +177,12 @@ public interface ReservationService {
     int transitionAcceptedReservationsToStarted();
 
     /**
-     * Rider uploads a payment receipt file; validates rider, state, and size policy, persists file metadata, and may
-     * notify the owner.
+     * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
+     * policy. The reservation stays pending until the rider confirms the payment.
+     *
+     * @return true when the reservation had no receipt before
      */
-    void attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
+    boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
 
     /**
      * Payment proof if the user is the rider or the owner of the car and the reservation has an associated file.
@@ -189,8 +195,12 @@ public interface ReservationService {
     /** Admin download of the payment receipt without participant scoping. */
     Optional<BinaryContent> findPaymentReceiptContentForAdmin(long reservationId);
 
-    /** Owner uploads refund transfer proof for a cancelled confirmed reservation that requires refund documentation. */
-    void attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
+    /**
+     * Owner stores or replaces the refund transfer proof of a cancelled reservation that owes a refund.
+     *
+     * @return true when the reservation had no refund receipt before
+     */
+    boolean attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
 
     /** Refund receipt file when the viewer is rider or owner on a cancelled reservation that has one. */
     Optional<StoredFile> findRefundReceiptForParticipant(long userId, long reservationId);
@@ -423,11 +433,14 @@ public interface ReservationService {
     /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
     int markCarReturned(long reservationId, long ownerUserId);
 
-    /** Attaches a payment receipt to the reservation and flips status to {@code accepted}. */
-    int attachPaymentReceiptAndAccept(long reservationId, long riderId, long storedFileId);
+    /** Stores or replaces the payment receipt of a pending reservation; the status does not change. */
+    ReceiptAttachment attachPaymentReceipt(long reservationId, long riderId, long storedFileId, OffsetDateTime now);
 
-    /** Attaches a refund receipt to a cancelled-with-refund reservation. */
-    int attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId);
+    /** Moves a pending reservation with a payment receipt to {@code accepted}. */
+    PaymentConfirmation acceptWithPaymentReceipt(long reservationId, long riderId, OffsetDateTime now);
+
+    /** Stores or replaces the refund receipt of a cancelled-with-refund reservation. */
+    ReceiptAttachment attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId, OffsetDateTime now);
 
     /** Pending reservations whose payment-proof deadline has lapsed (UTC). */
     List<Reservation> findPendingPaymentPastDeadline(OffsetDateTime now);

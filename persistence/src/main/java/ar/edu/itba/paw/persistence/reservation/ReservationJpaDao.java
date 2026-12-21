@@ -30,6 +30,8 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarPictureDao;
@@ -231,9 +233,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int cancelPendingMissingPaymentProofIfEligible(final long reservationId, final OffsetDateTime now) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null
-                || r.getStatus() != Reservation.Status.PENDING
-                || r.getPaymentReceiptFileId().isPresent()) {
+        if (r == null || r.getStatus() != Reservation.Status.PENDING) {
             return 0;
         }
         if (r.getPaymentProofDeadlineAt().map(deadline -> !now.isAfter(deadline)).orElse(true)) {
@@ -246,22 +246,41 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     @Transactional
-    public int attachPaymentReceiptAndAccept(final long reservationId, final long riderId, final long storedFileId) {
-        final OffsetDateTime now = OffsetDateTime.now(clock);
+    public ReceiptAttachment attachPaymentReceipt(
+            final long reservationId, final long riderId, final long storedFileId, final OffsetDateTime now) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null
-                || r.getRiderId() != riderId
-                || r.getStatus() != Reservation.Status.PENDING
-                || r.getPaymentReceiptFileId().isPresent()) {
-            return 0;
+        if (r == null || r.getRiderId() != riderId || r.getStatus() != Reservation.Status.PENDING) {
+            return ReceiptAttachment.rejected();
         }
         if (r.getPaymentProofDeadlineAt().map(now::isAfter).orElse(false)) {
-            return 0;
+            return ReceiptAttachment.rejected();
         }
-        r.setStatus(Reservation.Status.ACCEPTED);
+        final Optional<Long> previous = r.getPaymentReceiptFileId();
         r.setPaymentReceiptFile(em.getReference(StoredFile.class, storedFileId));
         r.setUpdatedAt(now);
-        return 1;
+        return previous.map(ReceiptAttachment::replacing).orElseGet(ReceiptAttachment::created);
+    }
+
+    @Override
+    @Transactional
+    public PaymentConfirmation acceptWithPaymentReceipt(
+            final long reservationId, final long riderId, final OffsetDateTime now) {
+        final Reservation r = findForUpdate(reservationId);
+        if (r == null || r.getRiderId() != riderId) {
+            return PaymentConfirmation.NOT_FOUND;
+        }
+        if (r.getStatus() != Reservation.Status.PENDING) {
+            return PaymentConfirmation.NOT_PENDING;
+        }
+        if (r.getPaymentProofDeadlineAt().map(now::isAfter).orElse(false)) {
+            return PaymentConfirmation.DEADLINE_PASSED;
+        }
+        if (r.getPaymentReceiptFileId().isEmpty()) {
+            return PaymentConfirmation.RECEIPT_MISSING;
+        }
+        r.setStatus(Reservation.Status.ACCEPTED);
+        r.setUpdatedAt(now);
+        return PaymentConfirmation.ACCEPTED;
     }
 
     @Override
@@ -672,26 +691,22 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     @Transactional
-    public int attachRefundReceipt(final long reservationId, final long ownerUserId, final long storedFileId) {
-        // PESSIMISTIC_WRITE on the reservation row only (same pattern as attachPaymentReceiptAndAccept).
-        // Ownership uses getOwnerId() on the car proxy — no JOIN FETCH that would widen FOR UPDATE.
+    public ReceiptAttachment attachRefundReceipt(
+            final long reservationId, final long ownerUserId, final long storedFileId, final OffsetDateTime now) {
+        // Ownership uses getOwnerId() on the car proxy, so no JOIN FETCH widens the FOR UPDATE.
         final Reservation r = findForUpdate(reservationId);
-        if (r == null) {
-            return 0;
-        }
-        if (r.getCar().getOwnerId() != ownerUserId
-                || !r.isPaymentRefundRequired()
-                || r.getPaymentRefundReceiptFileId().isPresent()) {
-            return 0;
+        if (r == null || r.getCar().getOwnerId() != ownerUserId || !r.isPaymentRefundRequired()) {
+            return ReceiptAttachment.rejected();
         }
         final Reservation.Status s = r.getStatus();
         if (s != Reservation.Status.CANCELLED_BY_OWNER && s != Reservation.Status.CANCELLED_BY_RIDER) {
-            return 0;
+            return ReceiptAttachment.rejected();
         }
+        final Optional<Long> previous = r.getPaymentRefundReceiptFileId();
         r.setPaymentRefundReceiptFile(em.getReference(StoredFile.class, storedFileId));
         r.setPendingRefundEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now(clock));
-        return 1;
+        r.setUpdatedAt(now);
+        return previous.map(ReceiptAttachment::replacing).orElseGet(ReceiptAttachment::created);
     }
 
     @Override

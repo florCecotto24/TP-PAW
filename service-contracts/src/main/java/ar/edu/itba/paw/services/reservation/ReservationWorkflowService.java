@@ -79,16 +79,19 @@ public interface ReservationWorkflowService {
 
     /**
      * Applies all fields present in a {@code PATCH /reservations/{id}} body inside one transaction.
-     * {@code cancellationStatus} must be {@link Reservation.Status#CANCELLED_BY_RIDER} or
-     * {@link Reservation.Status#CANCELLED_BY_OWNER} when non-null.
+     * {@code status}, when non-null, is {@link Reservation.Status#ACCEPTED} (the rider confirms the payment
+     * with the receipt already stored), {@link Reservation.Status#CANCELLED_BY_RIDER} or
+     * {@link Reservation.Status#CANCELLED_BY_OWNER}.
      *
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when someone other than
+     *         the rider sends {@link Reservation.Status#ACCEPTED}
      * @throws ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException when
-     *         {@code cancellationStatus} is another lifecycle value
+     *         {@code status} is another lifecycle value
      */
     Reservation patchReservation(
             long viewerUserId,
             long reservationId,
-            Reservation.Status cancellationStatus,
+            Reservation.Status status,
             Boolean carReturned,
             String fromDateTimeWall,
             String untilDateTimeWall);

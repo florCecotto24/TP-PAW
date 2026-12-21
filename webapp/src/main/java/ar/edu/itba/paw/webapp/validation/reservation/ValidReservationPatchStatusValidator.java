@@ -17,7 +17,8 @@ public final class ValidReservationPatchStatusValidator
         }
         try {
             final Reservation.Status status = ReservationRestEnums.parseStatus(value);
-            return status == Reservation.Status.CANCELLED_BY_RIDER
+            return status == Reservation.Status.ACCEPTED
+                    || status == Reservation.Status.CANCELLED_BY_RIDER
                     || status == Reservation.Status.CANCELLED_BY_OWNER;
         } catch (final IllegalArgumentException ex) {
             return false;
