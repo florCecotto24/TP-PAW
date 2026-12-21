@@ -3,8 +3,9 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.Locale;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.webapp.exception.UnknownEnumValueException;
 
-/** Parses REST enum tokens ({@code openapi.yaml}) into domain enums. */
+/** Parses REST enum tokens ({@code openapi.yaml}) into domain enums; an unknown token is a 400. */
 public final class CarRestEnums {
 
     private CarRestEnums() {
@@ -18,14 +19,14 @@ public final class CarRestEnums {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        return Car.Type.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        return valueOf(Car.Type.class, raw.trim().toUpperCase(Locale.ROOT));
     }
 
     public static Car.Powertrain parsePowertrain(final String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        return Car.Powertrain.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        return valueOf(Car.Powertrain.class, raw.trim().toUpperCase(Locale.ROOT));
     }
 
     public static Car.Transmission parseTransmission(final String raw) {
@@ -36,13 +37,21 @@ public final class CarRestEnums {
         if ("SEMI_AUTOMATIC".equals(normalized)) {
             return Car.Transmission.SEMI_AUTOMATIC;
         }
-        return Car.Transmission.valueOf(normalized);
+        return valueOf(Car.Transmission.class, normalized);
     }
 
     public static Car.Status parseStatus(final String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        return Car.Status.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        return valueOf(Car.Status.class, raw.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private static <E extends Enum<E>> E valueOf(final Class<E> type, final String name) {
+        try {
+            return Enum.valueOf(type, name);
+        } catch (final IllegalArgumentException ex) {
+            throw UnknownEnumValueException.of(type);
+        }
     }
 }
