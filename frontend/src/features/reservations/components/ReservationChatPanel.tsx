@@ -210,8 +210,11 @@ export default function ReservationChatPanel({
   const onLastPage = !pageLinks.next;
 
   const hasMessages = !loading && messages.length > 0;
+  const phoneWidth = useSyncExternalStore(subscribePhoneWidth, isPhoneWidth, () => false);
+  const sheetOpen = expanded && phoneWidth;
+  const openView = expanded ? (sheetOpen ? 'sheet' : 'window') : null;
   const { stickyDayKey, dayBarScrolling, showDayBar, registerSeparator, syncStickyToLastDay } =
-    useReservationChatStickyDay(messagesRef, hasMessages);
+    useReservationChatStickyDay(messagesRef, openView, hasMessages);
 
   const acknowledgeReceipts = useCallback(
     (loaded: MessageDto[]) => {
@@ -291,9 +294,6 @@ export default function ReservationChatPanel({
     }
   }, [messages.length, onLastPage, syncStickyToLastDay]);
 
-  const phoneWidth = useSyncExternalStore(subscribePhoneWidth, isPhoneWidth, () => false);
-  const sheetOpen = expanded && phoneWidth;
-  const openView = expanded ? (sheetOpen ? 'sheet' : 'window') : null;
   const { onScroll, goToLatest, scrollToEndIfThere } = useStickToLatestMessage(
     messagesRef,
     threadRef,

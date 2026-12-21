@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
-/** Barra de día flotante al hacer scroll — espejo de `reservation-chat.js`. */
+/** Floating day label while the thread scrolls. {@code openView} names the open window, {@code null} when closed. */
 export function useReservationChatStickyDay(
   messagesRef: RefObject<HTMLElement | null>,
+  openView: string | null,
   hasMessages: boolean,
 ) {
   const [stickyDayKey, setStickyDayKey] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function useReservationChatStickyDay(
 
   useEffect(() => {
     const el = messagesRef.current;
-    if (!el || !hasMessages) {
+    if (!el || !openView || !hasMessages) {
       setStickyDayKey(null);
       lastStickyDayKey.current = null;
       return;
@@ -132,7 +133,7 @@ export function useReservationChatStickyDay(
       observer?.disconnect();
       if (fadeTimer.current != null) window.clearTimeout(fadeTimer.current);
     };
-  }, [hasMessages, messagesRef, setStickyLabel, showDayBarWhileScrolling, updateStickyFromScroll]);
+  }, [openView, hasMessages, messagesRef, setStickyLabel, showDayBarWhileScrolling, updateStickyFromScroll]);
 
   return {
     stickyDayKey,

@@ -525,6 +525,33 @@ describe('ReservationChatPanel thread and composer', () => {
     expect(screen.getByRole('log').scrollTop).toBe(100);
   });
 
+  it('testAScrollMovedByTheComposerWhileAPhotoLoadsKeepsTheLastMessageInView', () => {
+    // 1.Arrange
+    threadHeight = 1400;
+    readFrom(594);
+
+    // 2.Act
+    layoutChanged();
+
+    // 3.Assert
+    expect(hiddenBelow()).toBe(0);
+  });
+
+  it('testScrollingTheThreadShowsTheDayBeingRead', () => {
+    // 1.Arrange
+    const log = screen.getByRole('log');
+    log.getBoundingClientRect = () => new DOMRect(0, 100, 300, LOG_HEIGHT);
+    log.querySelector('.reservation-chat__day-separator')!.getBoundingClientRect = () => new DOMRect(0, 0, 300, 20);
+
+    // 2.Act
+    readFrom(100);
+
+    // 3.Assert
+    const bar = log.querySelector('.reservation-chat-day-bar');
+    expect(bar).toHaveClass('reservation-chat-day-bar--scrolling');
+    expect(bar).toHaveTextContent(log.querySelector('.reservation-chat__day-separator')!.textContent!.trim());
+  });
+
   it('testAReceivedMessageLeavesTheReaderAboveInPlace', async () => {
     // 1.Arrange
     readFrom(100);

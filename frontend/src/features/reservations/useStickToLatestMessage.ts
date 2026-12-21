@@ -14,12 +14,14 @@ export function useStickToLatestMessage(
 ) {
   const atEndRef = useRef(true);
   const lastTopRef = useRef(0);
+  const lastRangeRef = useRef(0);
 
   const scrollToEndIfThere = useCallback(() => {
     const el = messagesRef.current;
     if (!el || !atEndRef.current) return;
     el.scrollTop = el.scrollHeight;
     lastTopRef.current = el.scrollTop;
+    lastRangeRef.current = el.scrollHeight - el.clientHeight;
   }, [messagesRef]);
 
   const goToLatest = useCallback(() => {
@@ -30,10 +32,12 @@ export function useStickToLatestMessage(
   const onScroll = useCallback(() => {
     const el = messagesRef.current;
     if (!el) return;
-    // Content that grows between our scroll and its event also leaves a gap: only moving up is the reader leaving.
-    if (el.scrollHeight - el.clientHeight - el.scrollTop <= END_TOLERANCE_PX) atEndRef.current = true;
-    else if (el.scrollTop < lastTopRef.current) atEndRef.current = false;
+    const range = el.scrollHeight - el.clientHeight;
+    // Content or composer changing height also moves the scroll: only moving up in a still layout is the reader leaving.
+    if (range - el.scrollTop <= END_TOLERANCE_PX) atEndRef.current = true;
+    else if (range === lastRangeRef.current && el.scrollTop < lastTopRef.current) atEndRef.current = false;
     lastTopRef.current = el.scrollTop;
+    lastRangeRef.current = range;
   }, [messagesRef]);
 
   useLayoutEffect(() => {

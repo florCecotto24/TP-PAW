@@ -250,8 +250,11 @@
     outline-offset: -3px;
 }
 
+/* Leaves blue on both sides: on the edge, the white ring blends into the card */
 .owner-cal-readonly .flatpickr-day.selected:focus-visible {
     outline-color: var(--color-on-primary) !important;
+    outline-width: 2px !important;
+    outline-offset: -5px;
 }
 
 /* ─── Manage periods: highlighted period card on calendar day click ─────────── */
