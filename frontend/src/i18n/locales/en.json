@@ -22,7 +22,8 @@
     "favorites": "Favorites",
     "publicProfile": "User profile",
     "admin": "Administration",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "error": "Something went wrong"
   },
   "nav": {
     "home": "Home",
@@ -168,6 +169,12 @@
     "title": "Page not found",
     "message": "The page you are looking for does not exist.",
     "back": "Back to home"
+  },
+  "routeError": {
+    "title": "Something went wrong",
+    "message": "We couldn't show this page. Try again or go back home.",
+    "home": "Back to home",
+    "retry": "Try again"
   },
   "placeholder": {
     "comingSoon": "This section is under construction."

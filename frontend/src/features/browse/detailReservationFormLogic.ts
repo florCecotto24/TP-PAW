@@ -3,6 +3,7 @@
  */
 
 import { idFromUri } from '../../api/uri';
+import type { BookableSegmentDto } from './hooks';
 
 export interface BookableSegment {
   from: string;
@@ -156,6 +157,47 @@ export function applyRangeProjection(
     showPricing: subtotalInfo.complete && subtotalInfo.days > 0,
     billableDays,
     availabilityUri: pickupSeg?.availabilityUri,
+  };
+}
+
+/** The API's bookable segments as the picker and the quote read them. */
+export function toBookableSegments(raw: BookableSegmentDto[] | undefined): BookableSegment[] {
+  return (raw ?? []).map((s) => ({
+    from: s.from,
+    to: s.to,
+    dayPrice: s.dayPrice != null ? Number(s.dayPrice) : null,
+    checkInTime: s.checkInTime,
+    checkOutTime: s.checkOutTime,
+    location: s.location ?? '',
+    neighborhoodUri: s.links?.neighborhood,
+    availabilityUri: s.links?.availability,
+  }));
+}
+
+export interface ReservationQuote {
+  /** Sum of each day's price; null when a day of the range is not bookable. */
+  total: number | null;
+  /** Availability of the first day, the one the server books against. */
+  availabilityUri: string | null;
+  pickupLocation: string | null;
+}
+
+/**
+ * Prices a range from the bookable segments the way the server does: day by day, each day at the
+ * price of the segment that covers it (`ReservationPricingServiceImpl.planReservationByCar`).
+ */
+export function quoteReservation(fromIso: string, untilIso: string, segments: BookableSegment[]): ReservationQuote {
+  const fromYmd = wallYmdFromHidden(fromIso);
+  const untilYmd = wallYmdFromHidden(untilIso);
+  if (!fromYmd || !untilYmd || ymdCompare(untilYmd, fromYmd) < 0) {
+    return { total: null, availabilityUri: null, pickupLocation: null };
+  }
+  const pickup = findSegmentForYmd(fromYmd, segments);
+  const subtotal = computeSubtotalForRange(fromYmd, untilYmd, segments);
+  return {
+    total: subtotal.complete && subtotal.days > 0 ? subtotal.total : null,
+    availabilityUri: pickup?.availabilityUri ?? null,
+    pickupLocation: pickup?.location || null,
   };
 }
 

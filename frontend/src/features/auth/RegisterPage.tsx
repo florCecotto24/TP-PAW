@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { sessionClient } from '../../session/sessionStore';
 import { MediaTypes } from '../../api/mediaTypes';
@@ -16,12 +16,16 @@ import {
   validatePasswordConfirm,
 } from './passwordValidation';
 import { PasswordField } from '../../components/ryden';
+import { readFromState, rememberReturnTo } from './returnTo';
 
 // /register: signing up creates the user resource (anonymous POST /users, vendor user type).
 // The 201's links.self goes to /verify-email with the email, to resend the code there.
 export default function RegisterPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = readFromState(location.state);
+  const fromState = from ? { from } : undefined;
 
   const [form, setForm] = useState<RegisterForm>({
     email: '',
@@ -117,7 +121,9 @@ export default function RegisterPage() {
       const userUri = res.data?.links?.self;
       const params = new URLSearchParams({ email: form.email });
       if (userUri) params.set('userUri', userUri);
-      navigate(`${paths.verifyEmail}?${params.toString()}`);
+      // The mail's button opens a new tab, without this router state: keep it in storage too.
+      rememberReturnTo(from);
+      navigate(`${paths.verifyEmail}?${params.toString()}`, { state: fromState });
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {
         const byField: Record<string, string> = {};
@@ -237,7 +243,7 @@ export default function RegisterPage() {
             </Form>
 
             <p className="text-center mt-3 small">
-              {t('auth.register.haveAccount')} <Link to={paths.login}>{t('auth.login.submit')}</Link>
+              {t('auth.register.haveAccount')} <Link to={paths.login} state={fromState}>{t('auth.login.submit')}</Link>
             </p>
           </div>
         </div>

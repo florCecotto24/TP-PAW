@@ -110,18 +110,6 @@ export interface CarSummaryView {
   links: Record<string, string>;
 }
 
-export interface AvailabilityView {
-  startDate: string;
-  endDate: string;
-  dayPrice: number;
-  kind?: 'offered' | 'withdrawn';
-  startPointStreet?: string;
-  startPointNumber?: string;
-  checkInTime?: string;
-  checkOutTime?: string;
-  links: Record<string, string>;
-}
-
 /** Usuario propio (rider) para el resumen de la nueva reserva: vista PRIVADA (muestra su email). */
 export function getUser(userUri: string): Promise<ApiResponse<RiderUserView>> {
   return sessionClient.follow<RiderUserView>(userUri, { accept: MediaTypes.userPrivate });
@@ -174,14 +162,6 @@ export function uploadUserDocument(
     method: 'PUT',
     body: file,
     contentType: file.type || 'application/octet-stream',
-  });
-}
-
-export function listCarAvailabilities(
-  availabilitiesLink: string,
-): Promise<ApiResponse<AvailabilityView[]>> {
-  return sessionClient.follow<AvailabilityView[]>(availabilitiesLink, {
-    accept: MediaTypes.availability,
   });
 }
 

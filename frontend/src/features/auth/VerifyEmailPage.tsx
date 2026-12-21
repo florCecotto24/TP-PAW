@@ -8,6 +8,7 @@ import { useSessionStore } from '../../session/sessionStore';
 import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { findUserUriByEmail, requestVerificationCode } from './accountCodes';
+import { consumeReturnTo, readFromState } from './returnTo';
 
 /** Accepts only a same-origin user URN (`/users/{id}`) from the query string before PATCHing it. */
 function isTrustedUserUri(userUri: string): boolean {
@@ -75,7 +76,9 @@ export default function VerifyEmailPage() {
     setSubmitting(true);
     try {
       await login(email.trim(), code.trim());
-      navigate('/');
+      // Always consume the stored path, so a stale one never applies to a later sign-in.
+      const remembered = consumeReturnTo();
+      navigate(readFromState(location.state) ?? remembered ?? paths.home, { replace: true });
     } catch (err) {
       setError(isRejectedCode(err) ? t('error.byCode.user.verification.codeInvalid') : apiErrorMessage(t, err));
     } finally {
