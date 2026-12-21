@@ -24,13 +24,15 @@ import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailP
 import ar.edu.itba.paw.services.email.EmailService;
 
 /**
- * State-based fake for {@link EmailService}: keeps the codes it mailed, so a
+ * State-based fake for {@link EmailService}: keeps the codes and car rejections it mailed, so a
  * test can tell what the user received from what the DAO stored. Every other mail is discarded.
  */
 public final class RecordingEmailService implements EmailService {
 
     private final List<String> mailedVerificationCodes = new ArrayList<>();
     private final List<String> mailedResetCodes = new ArrayList<>();
+
+    private final List<CarRejectedByAdminOwnerEmailPayload> mailedCarRejections = new ArrayList<>();
 
     private RecordingEmailService() {
     }
@@ -45,6 +47,10 @@ public final class RecordingEmailService implements EmailService {
 
     public List<String> mailedResetCodes() {
         return mailedResetCodes;
+    }
+
+    public List<CarRejectedByAdminOwnerEmailPayload> mailedCarRejections() {
+        return mailedCarRejections;
     }
 
     @Override
@@ -131,6 +137,7 @@ public final class RecordingEmailService implements EmailService {
 
     @Override
     public void sendCarRejectedByAdmin(final CarRejectedByAdminOwnerEmailPayload payload) {
+        mailedCarRejections.add(payload);
     }
 
     @Override

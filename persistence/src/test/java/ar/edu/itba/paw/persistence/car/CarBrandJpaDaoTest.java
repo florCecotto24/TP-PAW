@@ -145,4 +145,20 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertTrue(page.getContent().isEmpty());
         Assertions.assertEquals(0L, page.getTotalItems());
     }
+
+    @Test
+    void testDeleteByIdRemovesTheBrand() {
+        // 1. Arrange
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", false);
+        final long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Honda");
+
+        // 2. Act
+        dao.deleteById(brandId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM car_brands WHERE id = ?", Integer.class, brandId));
+    }
 }
