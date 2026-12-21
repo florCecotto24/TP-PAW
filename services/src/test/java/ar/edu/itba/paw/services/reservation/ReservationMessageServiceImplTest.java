@@ -45,6 +45,7 @@ import ar.edu.itba.paw.services.user.UserService;
 @ExtendWith(MockitoExtension.class)
 class ReservationMessageServiceImplTest {
 
+    private static final int DIGEST_BATCH_SIZE = 3;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2030-01-15T15:00:00Z"), ZoneOffset.UTC);
 
     private static final long OWNER_ID = 10L;
@@ -98,7 +99,7 @@ class ReservationMessageServiceImplTest {
                 mailPublicUrls,
                 storedFileService,
                 ReservationMessageValidationPolicy.fromValidatedBodyMaxLength(1000),
-                ReservationChatPolicy.fromValidatedConfiguration(7, 50),
+                ReservationChatPolicy.fromValidatedConfiguration(7, 50, DIGEST_BATCH_SIZE),
                 chatAttachmentUploadPolicy,
                 lifecycleRowProcessor,
                 CLOCK);
@@ -381,7 +382,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testDispatchChatDigestEmailsReturnsZeroWhenNoPendingMessages() {
         // 1.Arrange
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of());
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE)).thenReturn(List.of());
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -397,7 +398,7 @@ class ReservationMessageServiceImplTest {
         final ReservationMessage message = Mockito.mock(ReservationMessage.class);
         Mockito.when(message.isSeen()).thenReturn(true);
 
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE)).thenReturn(List.of(message));
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -427,7 +428,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.now(CLOCK));
         Mockito.when(message.isSeen()).thenReturn(false);
 
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE)).thenReturn(List.of(message));
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(55L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
@@ -447,8 +448,8 @@ class ReservationMessageServiceImplTest {
         final ReservationMessage seen = Mockito.mock(ReservationMessage.class);
         Mockito.when(seen.isSeen()).thenReturn(true);
         Mockito.when(seen.getId()).thenReturn(200L);
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200))
-                .thenReturn(Collections.nCopies(200, seen));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE))
+                .thenReturn(Collections.nCopies(DIGEST_BATCH_SIZE, seen));
         Mockito.when(userService.getUsersByIds(Set.of())).thenReturn(List.of());
         stubLastPageWithOneDigest(200L);
 
@@ -467,9 +468,9 @@ class ReservationMessageServiceImplTest {
         Mockito.when(failing.getId()).thenReturn(200L);
         Mockito.when(failing.getReservation()).thenReturn(reservation);
         Mockito.when(failing.getSenderUserId()).thenReturn(OWNER_ID);
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200))
-                .thenReturn(Collections.nCopies(200, failing));
-        Mockito.when(lifecycleRowProcessor.markChatDigestNotified(Collections.nCopies(200, 200L)))
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE))
+                .thenReturn(Collections.nCopies(DIGEST_BATCH_SIZE, failing));
+        Mockito.when(lifecycleRowProcessor.markChatDigestNotified(Collections.nCopies(DIGEST_BATCH_SIZE, 200L)))
                 .thenThrow(new IllegalStateException("lock timeout"));
         Mockito.when(userService.getUsersByIds(Set.of(RIDER_ID))).thenReturn(List.of(riderUser()));
         stubLastPageWithOneDigest(200L);
@@ -494,7 +495,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(message.getSender()).thenReturn(riderUser());
         Mockito.when(message.getBody()).thenReturn("When can I pick up?");
         Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.parse("2026-04-01T10:00:00Z"));
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(afterId, 200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(afterId, DIGEST_BATCH_SIZE)).thenReturn(List.of(message));
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(201L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);

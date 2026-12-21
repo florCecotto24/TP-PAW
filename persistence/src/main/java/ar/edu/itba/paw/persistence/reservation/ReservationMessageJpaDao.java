@@ -150,7 +150,6 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     @Override
     @SuppressWarnings("unchecked")
     public List<ReservationMessage> findPendingEmailNotificationAfter(final Long afterId, final int limit) {
-        final int safeLimit = Math.max(1, Math.min(limit, 500));
         final long minExclusive = afterId == null ? 0L : afterId;
         // No JOIN FETCH of attachment: StoredFile.data is effectively eager without bytecode
         // enhancement; digest only needs reservation/sender (+ optional filename via FK id).
@@ -160,7 +159,7 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
                                 + "ORDER BY m.id ASC "
                                 + "LIMIT :limit")
                 .setParameter("afterId", minExclusive)
-                .setParameter("limit", safeLimit)
+                .setParameter("limit", limit)
                 .getResultList();
         if (idRows.isEmpty()) {
             return List.of();

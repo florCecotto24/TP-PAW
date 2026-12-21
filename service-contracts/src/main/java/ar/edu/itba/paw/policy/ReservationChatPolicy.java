@@ -4,14 +4,15 @@ import java.time.OffsetDateTime;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 
-/** Chat availability window and history paging for reservation messages. */
+/** Chat availability window, history paging and digest batch size for reservation messages. */
 public final class ReservationChatPolicy {
 
     private final int graceDaysAfterFinished;
     private final int historyPageSize;
+    private final int digestBatchSize;
 
     public static ReservationChatPolicy fromValidatedConfiguration(
-            final int graceDaysAfterFinished, final int historyPageSize) {
+            final int graceDaysAfterFinished, final int historyPageSize, final int digestBatchSize) {
         if (graceDaysAfterFinished < 0) {
             throw new IllegalArgumentException(
                     "app.reservation.chat.grace-days-after-finished must be >= 0, got " + graceDaysAfterFinished);
@@ -20,16 +21,27 @@ public final class ReservationChatPolicy {
             throw new IllegalArgumentException(
                     "app.reservation.chat.history-page-size must be >= 1, got " + historyPageSize);
         }
-        return new ReservationChatPolicy(graceDaysAfterFinished, historyPageSize);
+        if (digestBatchSize < 1) {
+            throw new IllegalArgumentException(
+                    "app.reservation.chat.digest-batch-size must be >= 1, got " + digestBatchSize);
+        }
+        return new ReservationChatPolicy(graceDaysAfterFinished, historyPageSize, digestBatchSize);
     }
 
-    private ReservationChatPolicy(final int graceDaysAfterFinished, final int historyPageSize) {
+    private ReservationChatPolicy(
+            final int graceDaysAfterFinished, final int historyPageSize, final int digestBatchSize) {
         this.graceDaysAfterFinished = graceDaysAfterFinished;
         this.historyPageSize = historyPageSize;
+        this.digestBatchSize = digestBatchSize;
     }
 
     public int getHistoryPageSize() {
         return historyPageSize;
+    }
+
+    /** How many pending messages the chat digest reads at a time. */
+    public int getDigestBatchSize() {
+        return digestBatchSize;
     }
 
     public boolean isChatAvailable(final Reservation reservation, final OffsetDateTime now) {

@@ -294,7 +294,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
      */
     @Override
     public int dispatchChatDigestEmails() {
-        final int digestBatchSize = 200;
+        final int digestBatchSize = chatPolicy.getDigestBatchSize();
         Long afterId = null;
         int queued = 0;
         while (true) {
