@@ -61,8 +61,8 @@ public interface CarDao {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** All cars whose catalog model id equals {@code modelId}. */
-    List<Car> findCarsByModelId(long modelId);
+    /** All cars whose catalog model id is one of {@code modelIds}. */
+    List<Car> findCarsByModelIds(Collection<Long> modelIds);
 
     /**
      * Atomically transitions a car from {@code expected} to {@code newStatus} only when its current

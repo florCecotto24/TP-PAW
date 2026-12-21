@@ -722,12 +722,6 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public List<Car> findCarsByModelId(final long modelId) {
-        return carDao.findCarsByModelId(modelId);
-    }
-
-    @Override
     @Transactional
     public void markCarAsAdminPaused(final long carId) {
         // Serialize this status flip against concurrent status transitions and reservation writes on
@@ -774,17 +768,20 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void clearCarModel(final long carId) {
-        carDao.getCarById(carId).ifPresent(car -> {
+    public List<Car> clearCarModels(final Collection<Long> modelIds) {
+        final List<Car> cars = carDao.findCarsByModelIds(modelIds);
+        final OffsetDateTime now = OffsetDateTime.now();
+        cars.forEach(car -> {
             car.setCarModel(null);
-            car.setUpdatedAt(OffsetDateTime.now());
+            car.setUpdatedAt(now);
         });
+        return cars;
     }
 
     @Override
     @Transactional
     public List<Car> markModelValidated(final long modelId) {
-        final List<Car> cars = carDao.findCarsByModelId(modelId);
+        final List<Car> cars = carDao.findCarsByModelIds(List.of(modelId));
         final OffsetDateTime now = OffsetDateTime.now();
         cars.forEach(car -> car.setUpdatedAt(now));
         return cars;

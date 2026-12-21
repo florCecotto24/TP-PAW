@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -614,6 +615,49 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 ownerId, "FIA003", cronosModelId, 2023, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
         jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", pausedCarId);
         return pausedCarId;
+    }
+
+    private long insertModel(final String brandName, final String modelName) {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", brandName, true);
+        final Long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, brandName);
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
+                brandId, modelName, true, "SEDAN");
+        return jdbcTemplate.queryForObject("SELECT id FROM car_models WHERE name = ?", Long.class, modelName);
+    }
+
+    @Test
+    void testFindCarsByModelIdsReturnsOnlyTheCarsOfTheRequestedModels() {
+        // 1. Arrange
+        final long cronosId = insertModel("Fiat", "Cronos");
+        final long kaId = insertModel("Ford", "Ka");
+        final long corollaId = insertModel("Toyota", "Corolla");
+        final long cronosCarId = insertCar(
+                ownerId, "FIA001", cronosId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long kaCarId = insertCar(
+                ownerId, "FOR001", kaId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(ownerId, "TOY001", corollaId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final List<Car> cars = dao.findCarsByModelIds(List.of(cronosId, kaId));
+
+        // 3. Assert
+        Assertions.assertEquals(
+                Set.of(cronosCarId, kaCarId), cars.stream().map(Car::getId).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void testFindCarsByModelIdsReturnsNoCarsForNoModels() {
+        // 1. Arrange
+        final long cronosId = insertModel("Fiat", "Cronos");
+        insertCar(ownerId, "FIA001", cronosId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final List<Car> cars = dao.findCarsByModelIds(List.of());
+
+        // 3. Assert
+        Assertions.assertTrue(cars.isEmpty());
     }
 
     private long insertCar(

@@ -315,10 +315,6 @@ public interface CarService {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** All cars in the catalog linked to the given model id. Admin uses it to enumerate cars affected by a
-     *  catalog validation/rejection. */
-    List<Car> findCarsByModelId(long modelId);
-
     /** Admin-only: transitions the car to {@link Car.Status#ADMIN_PAUSED}. Throws when the car does not exist. */
     void markCarAsAdminPaused(long carId);
 
@@ -326,8 +322,9 @@ public interface CarService {
      *  Throws when the car is not currently admin-paused. */
     void releaseAdminCarPause(long carId);
 
-    /** Admin-only: orphans the car from its catalog model (used when the catalog model is rejected and removed). */
-    void clearCarModel(long carId);
+    /** Admin-only: orphans every car of the models from its catalog model (used when they are rejected and removed),
+     *  moving {@code updatedAt}; returns those cars. */
+    List<Car> clearCarModels(Collection<Long> modelIds);
 
     /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
      *  conditional GET no longer answers 304; returns those cars. */

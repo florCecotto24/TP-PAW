@@ -26,6 +26,8 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -783,17 +785,37 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testClearCarModelMovesUpdatedAtForward() {
+    public void testClearCarModelsRemovesTheModelOfEveryCarOfTheModels() {
         // 1.Arrange
-        final Car car = carLastChangedIn2020(2L);
-        final OffsetDateTime lastChange = car.getUpdatedAt();
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        final Car first = carLastChangedIn2020(2L);
+        final Car second = carLastChangedIn2020(3L);
+        final CarBrand brand = CarBrand.builder().id(1L).name("Fiat").build();
+        first.setCarModel(CarModel.builder().id(7L).brand(brand).name("Cronos").type(Car.Type.SEDAN).build());
+        second.setCarModel(CarModel.builder().id(8L).brand(brand).name("Argo").type(Car.Type.HATCHBACK).build());
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
 
         // 2.Act
-        carService.clearCarModel(1L);
+        carService.clearCarModels(List.of(7L, 8L));
 
         // 3.Assert
-        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertTrue(first.getCarModel().isEmpty());
+        Assertions.assertTrue(second.getCarModel().isEmpty());
+    }
+
+    @Test
+    public void testClearCarModelsMovesUpdatedAtOfEveryCarOfTheModels() {
+        // 1.Arrange
+        final Car first = carLastChangedIn2020(2L);
+        final Car second = carLastChangedIn2020(3L);
+        final OffsetDateTime lastChange = first.getUpdatedAt();
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+
+        // 2.Act
+        carService.clearCarModels(List.of(7L, 8L));
+
+        // 3.Assert
+        Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
     }
 
     @Test
@@ -802,7 +824,7 @@ public class CarServiceImplTest {
         final Car first = carLastChangedIn2020(2L);
         final Car second = carLastChangedIn2020(3L);
         final OffsetDateTime lastChange = first.getUpdatedAt();
-        Mockito.when(carDao.findCarsByModelId(7L)).thenReturn(List.of(first, second));
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(first, second));
 
         // 2.Act
         final List<Car> cars = carService.markModelValidated(7L);
