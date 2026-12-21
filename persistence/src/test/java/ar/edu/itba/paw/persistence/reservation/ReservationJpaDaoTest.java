@@ -14,8 +14,6 @@ import javax.persistence.PersistenceUnitUtil;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -24,17 +22,11 @@ import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
-/** Phase 1 coverage: refund-overdue queries that drive the owner-blocking sweep. */
+/** Reservation rows: locked writes and the claims of the sweeps, lists, overlaps and receipts. */
 class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Autowired
     private ReservationDao dao;
-
-    @Autowired
-    private ReservationNotificationDao notificationDao;
-
-    @Autowired
-    private ReservationRefundProofDao refundProofDao;
 
     @PersistenceContext
     private EntityManager em;
@@ -71,130 +63,6 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 ownerId, "RES001", "MANUAL", "GASOLINE", "active", modelId, now, now);
         carId = jdbcTemplate.queryForObject(
                 "SELECT id FROM cars WHERE plate = ?", Long.class, "RES001");
-    }
-
-    @Test
-    void testFindReservationsWithOverdueRefundProofReturnsOnlyPastDueWithoutReceipt() {
-        // 1. Arrange — three reservations: overdue (no receipt), overdue (receipt uploaded), future deadline.
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        final long overdueWithoutReceiptId = insertReservation(
-                "cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-        final long overdueWithReceiptId = insertReservation(
-                "cancelled_by_owner", true, insertStoredFile("rcpt.pdf"),
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-        final long futureDeadlineId = insertReservation(
-                "cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-
-        // 2. Act
-        final List<Reservation> overdue = refundProofDao.findReservationsWithOverdueRefundProof(now);
-
-        // 3. Assert — only the past-deadline, receipt-less, refund-required reservation comes back.
-        final List<Long> ids = overdue.stream().map(Reservation::getId).toList();
-        Assertions.assertTrue(ids.contains(overdueWithoutReceiptId));
-        Assertions.assertFalse(ids.contains(overdueWithReceiptId));
-        Assertions.assertFalse(ids.contains(futureDeadlineId));
-    }
-
-    @Test
-    void testFindReservationsWithOverdueRefundProofExcludesNonCancelledStatuses() {
-        // 1. Arrange — a 'finished' reservation with overdue deadline must not surface.
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation(
-                "finished", true, null,
-                OffsetDateTime.parse("2026-05-29T00:00:00Z"));
-
-        // 2. Act
-        final List<Reservation> overdue = refundProofDao.findReservationsWithOverdueRefundProof(now);
-
-        // 3. Assert
-        Assertions.assertTrue(overdue.isEmpty());
-    }
-
-    @Test
-    void testCountOverdueRefundProofsForOwnerCountsOnlyTrueOverdueRows() {
-        // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-        insertReservation("cancelled_by_rider", true, null,
-                OffsetDateTime.parse("2026-05-31T00:00:00Z"));
-        insertReservation("cancelled_by_owner", true, insertStoredFile("ok.pdf"),
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-        insertReservation("cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-
-        // 2. Act
-        final long count = refundProofDao.countOverdueRefundProofsForOwner(ownerId, now);
-
-        // 3. Assert — two past-deadline + receipt-less + refund-required rows.
-        Assertions.assertEquals(2L, count);
-    }
-
-    @ParameterizedTest
-    @CsvSource({"REFUND_OVERDUE, true", "ADMIN, false"})
-    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofListsOnlyARefundBlock(
-            final String reason, final boolean listed) {
-        // 1.Arrange — the overdue receipt was stored
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, insertStoredFile("paid.pdf"),
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-        blockOwner(reason);
-
-        // 2.Act
-        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
-
-        // 3.Assert
-        Assertions.assertEquals(listed, owners.contains(ownerId));
-    }
-
-    @Test
-    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofSkipsAnOwnerWhoStillOwesOne() {
-        // 1.Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-        blockOwner("REFUND_OVERDUE");
-
-        // 2.Act
-        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
-
-        // 3.Assert
-        Assertions.assertTrue(owners.isEmpty());
-    }
-
-    @Test
-    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofIgnoresAReceiptNotYetDue() {
-        // 1.Arrange — the receipt is owed, but its deadline has not passed
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-        blockOwner("REFUND_OVERDUE");
-
-        // 2.Act
-        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
-
-        // 3.Assert
-        Assertions.assertEquals(List.of(ownerId), owners);
-    }
-
-    private void blockOwner(final String reason) {
-        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = ? WHERE id = ?", reason, ownerId);
-    }
-
-    @Test
-    void testCountOverdueRefundProofsForOwnerReturnsZeroForUnrelatedOwner() {
-        // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, null,
-                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
-
-        // 2. Act
-        final long count = refundProofDao.countOverdueRefundProofsForOwner(ownerId + 9999L, now);
-
-        // 3. Assert
-        Assertions.assertEquals(0L, count);
     }
 
     @Test
@@ -575,79 +443,6 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "pending",
                 jdbcTemplate.queryForObject(
                         "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
-    }
-
-    @Test
-    void testFindReservationsWithDuePendingPaymentProofSkipsAPassedDeadline() {
-        // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
-        insertDatedReservation(
-                "pending",
-                OffsetDateTime.parse("2026-06-15T10:00:00Z"),
-                OffsetDateTime.parse("2026-06-20T18:00:00Z"),
-                now.minusMinutes(5),
-                null);
-        em.flush();
-        em.clear();
-
-        // 2. Act
-        final List<Reservation> due = notificationDao.findReservationsWithDuePendingPaymentProof(now);
-
-        // 3. Assert
-        Assertions.assertTrue(due.isEmpty());
-    }
-
-    @Test
-    void testFindReservationsWithDuePendingRefundProofSkipsAPassedDeadline() {
-        // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, null, now.minusMinutes(5));
-        em.flush();
-        em.clear();
-
-        // 2. Act
-        final List<Reservation> due = notificationDao.findReservationsWithDuePendingRefundProof(now);
-
-        // 3. Assert
-        Assertions.assertTrue(due.isEmpty());
-    }
-
-    @Test
-    void testFindReservationsWithDuePendingRefundProofFindsADeadlineWithinTheLead() {
-        // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
-        final long reservationId = insertReservation("cancelled_by_owner", true, null, now.plusMinutes(30));
-        em.flush();
-        em.clear();
-
-        // 2. Act
-        final List<Reservation> due = notificationDao.findReservationsWithDuePendingRefundProof(now);
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(reservationId), due.stream().map(Reservation::getId).toList());
-    }
-
-    @Test
-    void testFindReservationsWithDuePendingPaymentProofExcludesCancelledRows() {
-        // 1. Arrange
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
-        final long pendingId = insertDatedReservation(
-                "pending",
-                OffsetDateTime.parse("2026-06-15T10:00:00Z"),
-                OffsetDateTime.parse("2026-06-20T18:00:00Z"),
-                now.plusHours(1),
-                null);
-        insertReservation("cancelled_by_rider", false, null, null);
-        em.flush();
-        em.clear();
-
-        // 2. Act
-        final List<Reservation> due = notificationDao.findReservationsWithDuePendingPaymentProof(now);
-
-        // 3. Assert
-        final List<Long> ids = due.stream().map(Reservation::getId).toList();
-        Assertions.assertTrue(ids.contains(pendingId));
-        Assertions.assertEquals(1, ids.size());
     }
 
     @Test
@@ -1307,28 +1102,6 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         return java.sql.Timestamp.from(value.toInstant());
     }
 
-    // --- Review scheduler queries (regression for the `rv.madeByRider` JPQL path) -----------------
-    // These three queries navigate `rv.madeByRider` inside a NOT EXISTS subquery. A prior version
-    // referenced `rv.id.madeByRider` (a leftover from an old @EmbeddedId), which Hibernate cannot
-    // dereference against the surrogate-id Review entity: building the query threw at runtime, so
-    // every scheduler run failed. Executing each method here validates the JPQL path end to end.
-
-    @Test
-    void testFindReservationsForRiderReviewInviteEmailExecutesAndRespectsExistingReview() {
-        // 1. Arrange — an ended reservation with no rider review yet.
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        final long pendingId = insertReservation("finished", false, null, null);
-
-        // 2. Act
-        final List<Reservation> pending = notificationDao.findReservationsForRiderReviewInviteEmail(now);
-
-        // 3. Assert — surfaces while no rider review exists, disappears once one does.
-        Assertions.assertTrue(pending.stream().map(Reservation::getId).toList().contains(pendingId));
-        insertReview(pendingId, true);
-        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewInviteEmail(now)
-                .stream().map(Reservation::getId).toList().contains(pendingId));
-    }
-
     @Test
     void testFindReservationCardByIdCarriesTheRiderAndTheOwner() {
         // 1. Arrange
@@ -1339,35 +1112,6 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(List.of(riderId, ownerId), List.of(card.getRiderId(), card.getOwnerId()));
-    }
-
-    @Test
-    void testFindReservationsForRiderReviewAutoSkipExecutesAndRespectsExistingReview() {
-        // 1. Arrange
-        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-05T00:00:00Z");
-        final long candidateId = insertReservation("finished", false, null, null);
-
-        // 2. Act + 3. Assert
-        Assertions.assertTrue(notificationDao.findReservationsForRiderReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
-        insertReview(candidateId, true);
-        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
-    }
-
-    @Test
-    void testFindReservationsForOwnerReviewAutoSkipExecutesAndRespectsExistingReview() {
-        // 1. Arrange — a returned reservation with no owner review yet.
-        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-15T00:00:00Z");
-        final long candidateId = insertReturnedReservation(
-                "finished", OffsetDateTime.parse("2026-06-08T00:00:00Z"));
-
-        // 2. Act + 3. Assert
-        Assertions.assertTrue(notificationDao.findReservationsForOwnerReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
-        insertReview(candidateId, false);
-        Assertions.assertFalse(notificationDao.findReservationsForOwnerReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
     }
 
     @Test
@@ -1473,23 +1217,6 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "INSERT INTO reviews (reservation_id, made_by_rider, car_id, created_at, rating) "
                         + "VALUES (?, ?, ?, ?, ?)",
                 reservationId, madeByRider, carId, OffsetDateTime.now(ZoneOffset.UTC), 5);
-    }
-
-    private long insertReturnedReservation(final String statusLower, final OffsetDateTime carReturnedAt) {
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        jdbcTemplate.update(
-                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, "
-                        + "total_price, created_at, updated_at, car_returned, car_returned_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                riderId, carId,
-                LocalDate.of(2026, 4, 1).atStartOfDay(),
-                LocalDate.of(2026, 4, 3).atStartOfDay(),
-                statusLower, new BigDecimal("100.00"),
-                now, now,
-                true,
-                carReturnedAt);
-        return jdbcTemplate.queryForObject(
-                "SELECT MAX(id) FROM reservations WHERE car_id = ?", Long.class, carId);
     }
 
     private long insertReservation(
