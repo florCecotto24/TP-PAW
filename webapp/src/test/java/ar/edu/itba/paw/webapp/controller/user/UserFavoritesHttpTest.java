@@ -356,6 +356,59 @@ class UserFavoritesHttpTest {
     }
 
     @Test
+    void testRemovingAFavoriteOfAPausedCarAnswersNoContentAndDeletesIt() throws Exception {
+        // 1.Arrange — the favorited car is paused
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", favoritedCarId);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.delete(favorites(RIDER) + "/" + favoritedCarId, null, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "fav_cars"));
+    }
+
+    @Test
+    void testAFavoriteOfADeactivatedCarIsNotFoundByCar() throws Exception {
+        // 1.Arrange — the favorited car is deactivated
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", favoritedCarId);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                favorites(RIDER) + "/" + favoritedCarId, VndMediaType.FAVORITE_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testFilteringFavoritesByADeactivatedCarIsNoContent() throws Exception {
+        // 1.Arrange — the favorited car is deactivated
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", favoritedCarId);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON,
+                basic(RIDER), request -> request.setQueryString("car=/api/cars/" + favoritedCarId));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
+    void testAFavoriteOfABlockedOwnersCarIsNotFoundByCar() throws Exception {
+        // 1.Arrange — the owner of the favorited car is blocked
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE email = ?", OWNER);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                favorites(RIDER) + "/" + favoritedCarId, VndMediaType.FAVORITE_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
     void testRemovingAFavoriteOfACarThatDoesNotExistIsNotFound() throws Exception {
         // 1.Arrange — no car has MISSING_ID
 

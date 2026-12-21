@@ -25,8 +25,11 @@ public interface FavCarDao {
      */
     void addFavorite(long carId, long userId, OffsetDateTime favoritedAt);
 
-    /** The (car, user) favorite mark, if present. */
-    Optional<FavCar> findFavorite(long carId, long userId);
+    /**
+     * The (car, user) favorite mark, if present and its car status is in {@code allowedStatuses}
+     * with a non-blocked owner.
+     */
+    Optional<FavCar> findFavorite(long carId, long userId, Collection<Car.Status> allowedStatuses);
 
     /**
      * Favorite marks of {@code userId} whose car status is in {@code allowedStatuses} (and whose

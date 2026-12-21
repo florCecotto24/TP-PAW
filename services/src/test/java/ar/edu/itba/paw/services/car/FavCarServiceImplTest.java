@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
 import java.time.OffsetDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -19,6 +20,7 @@ import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
@@ -111,7 +113,8 @@ class FavCarServiceImplTest {
         paused.setStatus(Car.Status.PAUSED);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(paused));
         // Lenient: only reached if the hidden car were accepted (then the favorite would be created).
-        Mockito.lenient().when(favCarDao.findFavorite(CAR_ID, OTHER_USER_ID)).thenReturn(Optional.of(new FavCar(
+        Mockito.lenient().when(favCarDao.findFavorite(
+                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED))).thenReturn(Optional.of(new FavCar(
                 paused, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now())));
 
         // 2. Act + 3. Assert: the same error as a car that does not exist
@@ -173,6 +176,64 @@ class FavCarServiceImplTest {
         Assertions.assertEquals(1L, page.getTotalItems());
         Assertions.assertEquals(0, page.getCurrentPage());
         Assertions.assertEquals(10, page.getPageSize());
+    }
+
+    @Test
+    void testAddFavoriteThrowsNotFoundWhenCarOwnerIsBlocked() {
+        // 1. Arrange
+        final Car car = carOwnedBy(OWNER_ID);
+        car.getOwner().block(UserBlockReason.ADMIN);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
+
+        // 2. Act
+        final FavoriteValidationException ex = Assertions.assertThrows(
+                FavoriteValidationException.class,
+                () -> service.addFavorite(CAR_ID, OTHER_USER_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
+    }
+
+    @Test
+    void testFindFavoriteFiltersByVisibleStatuses() {
+        // 1. Arrange
+        final Car car = carOwnedBy(OWNER_ID);
+        final FavCar expected = new FavCar(
+                car, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now());
+        Mockito.when(favCarDao.findFavorite(
+                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED)))
+                .thenReturn(Optional.of(expected));
+
+        // 2. Act
+        final Optional<FavCar> result = service.findFavorite(CAR_ID, OTHER_USER_ID);
+
+        // 3. Assert
+        Assertions.assertTrue(result.isPresent());
+        Assertions.assertSame(expected, result.get());
+    }
+
+    @Test
+    void testRemoveFavoriteRemovesExistingFavoriteOfPausedCar() {
+        // 1. Arrange
+        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);
+
+        // 2. Act + 3. Assert
+        Assertions.assertDoesNotThrow(() -> service.removeFavorite(CAR_ID, OTHER_USER_ID));
+    }
+
+    @Test
+    void testRemoveFavoriteThrowsNotFoundWhenFavoriteAndCarAreMissing() {
+        // 1. Arrange
+        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+
+        // 2. Act
+        final FavoriteValidationException ex = Assertions.assertThrows(
+                FavoriteValidationException.class,
+                () -> service.removeFavorite(CAR_ID, OTHER_USER_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
     }
 
     @Test

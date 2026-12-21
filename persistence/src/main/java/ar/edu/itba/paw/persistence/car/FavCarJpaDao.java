@@ -74,8 +74,23 @@ public class FavCarJpaDao implements FavCarDao {
     }
 
     @Override
-    public Optional<FavCar> findFavorite(final long carId, final long userId) {
-        return Optional.ofNullable(em.find(FavCar.class, new FavCarId(carId, userId)));
+    public Optional<FavCar> findFavorite(
+            final long carId,
+            final long userId,
+            final Collection<Car.Status> allowedStatuses) {
+        if (allowedStatuses == null || allowedStatuses.isEmpty()) {
+            return Optional.empty();
+        }
+        final List<FavCar> matches = em.createQuery(
+                        "FROM FavCar fc JOIN FETCH fc.car c "
+                                + "WHERE fc.id.carId = :carId AND fc.id.userId = :userId "
+                                + "AND c.status IN :allowedStatuses AND c.owner.blocked = FALSE",
+                        FavCar.class)
+                .setParameter("carId", carId)
+                .setParameter("userId", userId)
+                .setParameter("allowedStatuses", allowedStatuses)
+                .getResultList();
+        return matches.stream().findFirst();
     }
 
     @Override
