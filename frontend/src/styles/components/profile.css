@@ -426,13 +426,29 @@
     display: block !important;
     white-space: nowrap !important;
     overflow: hidden !important;
-    text-overflow: clip;
+    text-overflow: ellipsis;
     min-width: 0;
     max-width: 100%;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
-            mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
-    -webkit-mask-repeat: no-repeat;
-            mask-repeat: no-repeat;
+}
+
+/* A scroll timeline is only active while the text overflows, so the fade shows only when it is clipped. */
+@supports (animation-timeline: scroll()) {
+    .ryden-text-fade-end,
+    .breadcrumb > .ryden-text-fade-end {
+        text-overflow: clip;
+        animation: ryden-fade-end linear both;
+        animation-timeline: scroll(self inline);
+    }
+}
+
+@keyframes ryden-fade-end {
+    from,
+    to {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
+                mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
+        -webkit-mask-repeat: no-repeat;
+                mask-repeat: no-repeat;
+    }
 }
 
 /* Multi-line user text capped at 2 lines (e.g. brand+model titles inside a card). Allows the

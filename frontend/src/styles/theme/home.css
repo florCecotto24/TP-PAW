@@ -280,8 +280,8 @@
 }
 
 .ry-home-how__step:last-child > span {
-    background: var(--color-brand);
-    border-color: var(--color-brand);
+    background: var(--color-primary);
+    border: 2px solid var(--color-brand);
 }
 
 .ry-home-how__step p {

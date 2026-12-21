@@ -122,6 +122,10 @@ textarea {
     color: var(--color-warning-text) !important;
 }
 
+.min-w-0 {
+    min-width: 0;
+}
+
 /* Reduced motion: hovers don't move. */
 @media (prefers-reduced-motion: reduce) {
     html {

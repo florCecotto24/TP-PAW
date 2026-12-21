@@ -53,12 +53,12 @@ export default function BreadcrumbTrail({
           </li>
         ) : null}
         {midLabel ? (
-          <li className="breadcrumb-item flex-shrink-0">
+          <li className="breadcrumb-item ryden-text-fade-end" title={midLabel}>
             {midHref ? <CrumbLink href={midHref} label={midLabel} /> : midLabel}
           </li>
         ) : null}
         {mid2Label ? (
-          <li className="breadcrumb-item flex-shrink-0">
+          <li className="breadcrumb-item ryden-text-fade-end" title={mid2Label}>
             {mid2Href ? <CrumbLink href={mid2Href} label={mid2Label} /> : mid2Label}
           </li>
         ) : null}
@@ -66,7 +66,7 @@ export default function BreadcrumbTrail({
           className="breadcrumb-item active fw-semibold text-body-emphasis ryden-text-fade-end"
           aria-current="page"
           title={currentLabel}
-          style={{ flex: '1 1 0', minWidth: 0 }}
+          style={{ flex: '1 1 auto', minWidth: 0 }}
         >
           {currentLabel}
         </li>

@@ -9,6 +9,17 @@
     color: var(--color-text-muted) !important;
 }
 
+.badge.bg-warning,
+.text-bg-warning {
+    background-color: var(--bs-warning-bg-subtle) !important;
+    color: var(--bs-warning-text-emphasis) !important;
+    box-shadow: inset 0 0 0 1px var(--bs-warning);
+}
+
+.text-bg-info {
+    color: var(--color-on-primary) !important;
+}
+
 /* ------------------------------------------------------------------
    15b. EMPTY STATES, BUTTONS, LOADING
    ------------------------------------------------------------------ */
@@ -147,16 +158,16 @@
 .admin-layout-band .nav-pills {
     --bs-nav-pills-link-active-bg: var(--color-primary);
     --bs-nav-pills-link-active-color: var(--color-on-primary);
+    margin-bottom: 0 !important;
 }
 
-/* Admin data tables: fixed column widths so paging does not reflow the layout. */
+/* Admin data tables: fixed column widths from 768px so paging does not reflow the layout. */
 .admin-table {
     --bs-table-bg: transparent;
     --bs-table-color: var(--color-text);
     --bs-table-border-color: var(--color-border);
     --bs-table-hover-bg: var(--color-primary-soft);
     --bs-table-hover-color: var(--color-heading);
-    table-layout: fixed;
     width: 100%;
 }
 
@@ -165,49 +176,85 @@
     --bs-table-color: var(--color-heading);
 }
 
+.admin-table th,
+.admin-table td {
+    vertical-align: middle;
+}
+
+@media (min-width: 768px) {
+    .admin-table {
+        table-layout: fixed;
+    }
+
+    .admin-table th,
+    .admin-table td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .admin-table td.admin-table__cell--wrap,
+    .admin-table th.admin-table__cell--wrap {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+    }
+
+    .admin-table--users :is(th, td):nth-child(1) { width: 16%; }
+    .admin-table--users :is(th, td):nth-child(2) { width: 20%; }
+    .admin-table--users :is(th, td):nth-child(3) { width: 10%; }
+    .admin-table--users :is(th, td):nth-child(4) { width: 9%; }
+    .admin-table--users :is(th, td):nth-child(5) { width: 22%; }
+    .admin-table--users :is(th, td):nth-child(6) { width: 23%; }
+
+    .admin-table--cars :is(th, td):nth-child(1) { width: 36%; }
+    .admin-table--cars :is(th, td):nth-child(2) { width: 14%; }
+    .admin-table--cars :is(th, td):nth-child(3) { width: 18%; }
+    .admin-table--cars :is(th, td):nth-child(4) { width: 32%; }
+
+    .admin-table--reservations :is(th, td):nth-child(1) { width: 22%; }
+    .admin-table--reservations :is(th, td):nth-child(2) { width: 22%; }
+    .admin-table--reservations :is(th, td):nth-child(3) { width: 24%; }
+    .admin-table--reservations :is(th, td):nth-child(4) { width: 12%; }
+    .admin-table--reservations :is(th, td):nth-child(5) { width: 20%; }
+
+    .admin-table--catalog :is(th, td):nth-child(1) { width: 28%; }
+    .admin-table--catalog :is(th, td):nth-child(2) { width: 28%; }
+    .admin-table--catalog :is(th, td):nth-child(3) { width: 16%; }
+    .admin-table--catalog :is(th, td):nth-child(4) { width: 28%; }
+}
+
 @media (max-width: 767.98px) {
     .admin-table {
         min-width: 40rem;
     }
+
+    .admin-table :is(th, td):last-child .d-flex {
+        flex-wrap: nowrap !important;
+    }
+
+    .admin-table .btn,
+    .admin-layout-band .nav-link {
+        white-space: nowrap;
+    }
+
+    .admin-layout-band .nav-pills {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        padding: 5px;
+        scrollbar-width: thin;
+    }
+
+    /* The white strips scroll with the content and hide the brand edge line once that end is reached. */
+    .admin-layout-band .nav-pills,
+    .table-responsive:has(> .admin-table) {
+        background:
+            linear-gradient(var(--color-surface), var(--color-surface)) left center / 2px 100% no-repeat local,
+            linear-gradient(var(--color-surface), var(--color-surface)) right center / 2px 100% no-repeat local,
+            linear-gradient(var(--color-brand), var(--color-brand)) left center / 2px 100% no-repeat scroll,
+            linear-gradient(var(--color-brand), var(--color-brand)) right center / 2px 100% no-repeat scroll;
+    }
 }
-
-.admin-table th,
-.admin-table td {
-    vertical-align: middle;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.admin-table td.admin-table__cell--wrap,
-.admin-table th.admin-table__cell--wrap {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: unset;
-}
-
-.admin-table--users :is(th, td):nth-child(1) { width: 16%; }
-.admin-table--users :is(th, td):nth-child(2) { width: 20%; }
-.admin-table--users :is(th, td):nth-child(3) { width: 10%; }
-.admin-table--users :is(th, td):nth-child(4) { width: 9%; }
-.admin-table--users :is(th, td):nth-child(5) { width: 22%; }
-.admin-table--users :is(th, td):nth-child(6) { width: 23%; }
-
-.admin-table--cars :is(th, td):nth-child(1) { width: 36%; }
-.admin-table--cars :is(th, td):nth-child(2) { width: 14%; }
-.admin-table--cars :is(th, td):nth-child(3) { width: 18%; }
-.admin-table--cars :is(th, td):nth-child(4) { width: 32%; }
-
-.admin-table--reservations :is(th, td):nth-child(1) { width: 22%; }
-.admin-table--reservations :is(th, td):nth-child(2) { width: 22%; }
-.admin-table--reservations :is(th, td):nth-child(3) { width: 24%; }
-.admin-table--reservations :is(th, td):nth-child(4) { width: 12%; }
-.admin-table--reservations :is(th, td):nth-child(5) { width: 20%; }
-
-.admin-table--catalog :is(th, td):nth-child(1) { width: 28%; }
-.admin-table--catalog :is(th, td):nth-child(2) { width: 28%; }
-.admin-table--catalog :is(th, td):nth-child(3) { width: 16%; }
-.admin-table--catalog :is(th, td):nth-child(4) { width: 28%; }
 
 /* ------------------------------------------------------------------
    28. REVIEWER AVATAR — colored initials circle

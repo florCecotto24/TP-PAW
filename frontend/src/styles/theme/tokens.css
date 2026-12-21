@@ -10,7 +10,8 @@
    --color-text-muted      5.95   4.58    6.82   6.51   5.41
    --color-link            6.14   4.73    7.04   6.73   5.59
    White on --color-primary 9.01; white at 88% on --color-primary 7.41;
-   --color-good on --color-good-bg 5.67.
+   --color-good on --color-good-bg 5.67; white on --color-warning-text 6.33; --color-warning-text on
+   its 8% tint (--bs-warning-bg-subtle) 5.64; --color-primary on --color-tint 7.44.
    UI: the focus ring (--color-link) on the ground 6.14; --color-brand on white 3.41, so it is
    for fills and icons, never text. --color-disabled (2.50 on white) only marks disabled controls,
    always with a second cue (strike-through, or the control's own disabled state).
@@ -137,7 +138,17 @@
     --bs-success:                    var(--color-good);
     --bs-success-rgb:                31, 107, 67;
     --bs-success-text-emphasis:      var(--color-good);
-    --bs-form-invalid-color:         var(--color-danger);
+    --bs-warning:                    var(--color-warning-text);
+    --bs-warning-rgb:                138, 83, 0;
+    --bs-warning-text-emphasis:      var(--color-warning-text);
+    --bs-warning-bg-subtle:          color-mix(in srgb, var(--color-warning-text) 8%, var(--color-surface));
+    --bs-warning-border-subtle:      color-mix(in srgb, var(--color-warning-text) 30%, var(--color-surface));
+    --bs-info:                       var(--color-primary);
+    --bs-info-rgb:                   44, 74, 114;
+    --bs-info-text-emphasis:         var(--color-primary);
+    --bs-info-bg-subtle:             var(--color-tint);
+    --bs-info-border-subtle:         var(--color-line);
+    --bs-form-invalid-color:        var(--color-danger);
     --bs-form-invalid-border-color:  var(--color-danger);
     --bs-form-valid-color:           var(--color-good);
     --bs-form-valid-border-color:    var(--color-good);

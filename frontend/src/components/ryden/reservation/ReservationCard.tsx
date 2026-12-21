@@ -25,9 +25,9 @@ export interface CarReservationCardProps {
 export function statusBadgeClass(statusKey: string): string {
   if (statusKey === 'accepted') return 'bg-success';
   if (statusKey.startsWith('cancelled')) return 'bg-danger';
-  if (statusKey === 'started') return 'bg-info text-dark';
-  if (statusKey === 'pending') return 'bg-warning text-dark';
-  return 'bg-secondary';
+  if (statusKey === 'started') return 'bg-info';
+  if (statusKey === 'pending') return 'text-bg-warning';
+  return 'bg-secondary-subtle text-secondary-emphasis';
 }
 
 /** Espejo del tag ryden:carReservationCard. */
