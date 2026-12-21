@@ -25,9 +25,7 @@ import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
-import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -140,14 +138,15 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (!userReadinessService.hasUploadedLicenseAndIdentity(rider)) {
             throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_DOCUMENTATION_REQUIRED);
         }
-        final String cbu;
-        try {
-            cbu = userService.getUserCbu(car.getOwner().getId());
-        } catch (final UserNotFoundException | CBUNotFoundException e) {
-            LOGGER.atWarn().setCause(e).addArgument(car.getOwner().getId())
-                    .log("Owner payment details unavailable for ownerId={}");
-            throw new RiderReservationException(e, MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE);
-        }
+        // Read from the owner already loaded: a lookup through UserService would throw inside this
+        // transaction and mark it rollback-only.
+        final String cbu = car.getOwner().getCbu()
+                .filter(value -> !value.isBlank())
+                .orElseThrow(() -> {
+                    LOGGER.atWarn().addArgument(car.getOwner().getId())
+                            .log("Owner payment details unavailable for ownerId={}");
+                    return new ReservationConflictException(MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE);
+                });
         final OffsetDateTime proofDeadline = OffsetDateTime.ofInstant(
                 Instant.now().plus(pricingService.getConfiguredPaymentProofDeadlineHours(), ChronoUnit.HOURS),
                 ZoneOffset.UTC);

@@ -297,6 +297,7 @@ class ReservationWorkflowServiceImplTest {
         final long availabilityId = 99L;
         final long createdReservationId = 555L;
         final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
+        owner.setCbu("12345678901234567890123");
         final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
         final Car car = Car.builder()
                 .id(carId).owner(owner).plate("ABC123")
@@ -329,7 +330,6 @@ class ReservationWorkflowServiceImplTest {
         Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
                 Mockito.eq(carId), Mockito.eq(availabilityId), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
-        Mockito.when(userService.getUserCbu(ownerId)).thenReturn("12345678901234567890123");
         Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.hasActiveOverlapByCar(
                 Mockito.eq(carId), Mockito.eq(INTERVAL_START), Mockito.eq(INTERVAL_END))).thenReturn(false);
@@ -615,9 +615,36 @@ class ReservationWorkflowServiceImplTest {
     // does not touch the car row, so the flags read before the lock may be stale.
     // ---------------------------------------------------------------------------------------
 
+    @Test
+    void testSubmitRiderReservationByCarIsAConflictWhenTheOwnerHasNoCbu() {
+        // 1. Arrange
+        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
+        final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
+        final Car car = Car.builder()
+                .id(1L).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .build();
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(20L)).thenReturn(Optional.of(rider));
+        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
+                Mockito.eq(1L), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
+        Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
+
+        // 2. Act
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE, thrown.getMessageCode());
+    }
+
     /** Stubs a valid submission up to the booking lock: owner and rider look unblocked when loaded. */
     private void stubSubmissionUpToTheBookingLock(final long carId, final long ownerId, final long riderId) {
         final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
+        owner.setCbu("12345678901234567890123");
         final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
         final Car car = Car.builder()
                 .id(carId).owner(owner).plate("ABC123")
@@ -629,7 +656,6 @@ class ReservationWorkflowServiceImplTest {
         Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
                 Mockito.eq(carId), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
-        Mockito.when(userService.getUserCbu(ownerId)).thenReturn("12345678901234567890123");
         Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
     }
 

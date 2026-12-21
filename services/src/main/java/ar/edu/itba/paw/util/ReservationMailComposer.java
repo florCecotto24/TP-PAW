@@ -15,8 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
-import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -163,18 +161,17 @@ public final class ReservationMailComposer {
             final User rider = riderOpt.get();
             final User owner = ownerOpt.get();
             final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);
-            final String ownerCbu;
-            try {
-                ownerCbu = userService.getUserCbu(owner.getId());
-            } catch (final UserNotFoundException | CBUNotFoundException e) {
+            // Read from the owner already loaded: a lookup through UserService would throw inside the edit's
+            // transaction and mark it rollback-only.
+            final Optional<String> ownerCbuOpt = owner.getCbu().filter(value -> !value.isBlank());
+            if (ownerCbuOpt.isEmpty()) {
                 LOGGER.atDebug()
-                        .setMessage("Skipping rider-edit confirmation email: owner CBU unavailable reservationId={} ownerId={}")
                         .addArgument(reservation.getId())
                         .addArgument(owner.getId())
-                        .setCause(e)
-                        .log();
+                        .log("Skipping rider-edit confirmation email: owner CBU unavailable reservationId={} ownerId={}");
                 return;
             }
+            final String ownerCbu = ownerCbuOpt.get();
             final ReservationMailPayload payload = ReservationMailPayload.builder()
                     .recipientEmail(rider.getEmail())
                     .riderFullName(rider.getForename() + " " + rider.getSurname())

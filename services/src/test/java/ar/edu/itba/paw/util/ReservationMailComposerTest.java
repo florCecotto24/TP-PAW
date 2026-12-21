@@ -100,6 +100,45 @@ class ReservationMailComposerTest {
                 "Av. Corrientes 1234", mails.mailedReservationRequests().get(0).getOwnerHandoverLocation());
     }
 
+    @Test
+    void testAnEditMailIsSkippedWhenTheOwnerHasNoCbu() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+
+        // 2.Act
+        editComposerMailingTo(mails).sendReservationEditedEmail(reservation, pickupAt(reservation.getCar(), "Av. Corrientes", "1234"));
+
+        // 3.Assert
+        Assertions.assertTrue(mails.mailedReservationRequests().isEmpty());
+    }
+
+    @Test
+    void testAnEditMailCarriesTheCbuOfTheLoadedOwner() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+        reservation.getCar().getOwner().setCbu("1234567890123456789012");
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getRider())).thenReturn(Locale.ENGLISH);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getCar().getOwner()))
+                .thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        editComposerMailingTo(mails).sendReservationEditedEmail(
+                reservation, pickupAt(reservation.getCar(), "Av. Corrientes", "1234"));
+
+        // 3.Assert
+        Assertions.assertEquals("1234567890123456789012", mails.mailedReservationRequests().get(0).getOwnerCbu());
+    }
+
+    /** The rider and owner of the edited reservation are already loaded, so no user is looked up. */
+    private ReservationMailComposer editComposerMailingTo(final RecordingEmailService mails) {
+        return new ReservationMailComposer(
+                userService, userLocaleService, mails, new ReservationServiceSupport(null),
+                new CarAvailabilityAddressFormatterImpl(null),
+                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)));
+    }
+
     private ReservationMailComposer composerMailingTo(
             final RecordingEmailService mails, final Reservation reservation) {
         final User rider = reservation.getRider();
