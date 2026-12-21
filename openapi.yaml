@@ -1639,8 +1639,11 @@ paths:
         (`{"seen": true}`), que marca también los anteriores.
 
         Con `after`, la respuesta es una ventana incremental (hasta el
-        `pageSize` de historial) **sin** headers `Link` ni `X-Total-Count`.
-        Sin `after`, la colección pagina con `Link` + `X-Total-Count`.
+        tamaño de historial del chat), sin `X-Total-Count`; si la ventana
+        está llena trae `Link rel="next"` con el `after` de su último mensaje.
+        Sin `after`, la colección pagina con `Link` + `X-Total-Count`; para un
+        participante el `pageSize` no pasa del tamaño de historial del chat, y
+        los links nombran el que se usó.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeMessages"
@@ -1649,17 +1652,18 @@ paths:
           schema: { type: string, format: uri }
           description: >
             URN del último mensaje que ya tiene el cliente (`links.self`): devuelve solo los
-            posteriores (poll). Ignora page/pageSize y
-            no emite headers de paginación.
+            posteriores (poll). Ignora page/pageSize. Un URN que no es un mensaje de esta
+            reserva es un `400`.
       responses:
         "200":
           description: >
             Mensajes. Sin `after`: headers `Link` + `X-Total-Count`.
-            Con `after`: array acotado **sin** esos headers (poll incremental).
+            Con `after`: array acotado, con `Link rel="next"` solo si vino lleno.
           headers:
             Link:
               description: >
-                RFC 8288 pagination links. Emitido solo cuando `after` está ausente.
+                RFC 8288. Sin `after`: first/prev/next/last. Con `after`: solo `next`, cuando
+                la ventana vino llena.
               schema: { type: string }
             X-Total-Count:
               description: >
@@ -1671,6 +1675,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/MessageDto" }
         "204": { description: Sin mensajes (nuevos). }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [reservations]

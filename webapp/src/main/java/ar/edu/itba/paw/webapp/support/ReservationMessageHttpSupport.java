@@ -153,7 +153,7 @@ public final class ReservationMessageHttpSupport {
         if (total == 0L) {
             return Response.noContent().build();
         }
-        return pagedMessages(messages, paging, (int) total, uriInfo);
+        return pagedMessages(messages, paging.getPage(), paging.getPageSize(), (int) total, uriInfo);
     }
 
     private Response listParticipant(
@@ -166,7 +166,9 @@ public final class ReservationMessageHttpSupport {
         if (page.getTotalItems() == 0L) {
             return Response.noContent().build();
         }
-        return pagedMessages(page.getContent(), paging, (int) page.getTotalItems(), uriInfo);
+        // The links name the page and size the service used, which caps them at the chat history size.
+        return pagedMessages(page.getContent(), page.getCurrentPage() + 1, page.getPageSize(),
+                (int) page.getTotalItems(), uriInfo);
     }
 
     private Response listAfter(
@@ -174,26 +176,32 @@ public final class ReservationMessageHttpSupport {
             final RydenUserDetails viewer,
             final long afterId,
             final UriInfo uriInfo) {
-        final int limit = paginationSupport.forMessages(1, null).getPageSize();
-        final List<ReservationMessageDto> messages;
-        if (reservationResourceAccess.isAdmin()) {
-            messages = adminService.getChatMessagesAfter(reservationId, afterId, limit);
-        } else {
-            messages = reservationMessageService.pollMessagesForParticipant(
-                    viewer.getUserId(), reservationId, afterId);
-        }
+        final boolean admin = reservationResourceAccess.isAdmin();
+        final int limit = admin
+                ? paginationSupport.forMessages(1, null).getPageSize()
+                : reservationMessageService.getHistoryPageSize();
+        final List<ReservationMessageDto> messages = admin
+                ? adminService.getChatMessagesAfter(reservationId, afterId, limit)
+                : reservationMessageService.pollMessagesForParticipant(viewer.getUserId(), reservationId, afterId);
         if (messages.isEmpty()) {
             return Response.noContent().build();
         }
         final List<MessageDto> dtos = messages.stream()
                 .map(message -> MessageDto.fromDto(message, uriInfo))
                 .collect(Collectors.toList());
-        return Response.ok(new GenericEntity<List<MessageDto>>(dtos) {}).build();
+        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<MessageDto>>(dtos) {});
+        if (messages.size() >= limit) {
+            // A full batch may not be the last one: next asks for the messages after the newest of this one.
+            final String newest = dtos.get(dtos.size() - 1).getLinks().getSelf();
+            builder.link(uriInfo.getRequestUriBuilder().replaceQueryParam("after", newest).build(), "next");
+        }
+        return builder.build();
     }
 
     private static Response pagedMessages(
             final List<ReservationMessageDto> messages,
-            final PaginationParams paging,
+            final int page,
+            final int pageSize,
             final int total,
             final UriInfo uriInfo) {
         final List<MessageDto> dtos = messages.stream()
@@ -201,7 +209,7 @@ public final class ReservationMessageHttpSupport {
                 .collect(Collectors.toList());
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<MessageDto>>(dtos) {})
                 .header("X-Total-Count", total);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), total);
+        PaginationLinks.add(builder, uriInfo, page, pageSize, total);
         return builder.build();
     }
 

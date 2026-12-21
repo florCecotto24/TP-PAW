@@ -39,6 +39,26 @@ public final class RestUriPaths {
         return parseIdAfterSegment(normalizePath(uri), collection);
     }
 
+    /**
+     * The message id in an optional {@code ?after=} filter of {@code reservationId}'s chat, or {@code null} when
+     * absent. A URN that is not a message of that reservation is a {@code 400}.
+     */
+    public static Long optionalMessageId(final String uri, final long reservationId) {
+        if (uri == null || uri.isBlank()) {
+            return null;
+        }
+        final String path = normalizePath(uri);
+        if (parseIdAfterSegment(path, "reservations") != reservationId) {
+            throw new javax.ws.rs.BadRequestException("Invalid URI: not a message of this reservation.");
+        }
+        final List<String> segments = segments(path);
+        final int reservationsIdx = indexOf(segments, "reservations");
+        if (reservationsIdx + 2 >= segments.size() || !"messages".equals(segments.get(reservationsIdx + 2))) {
+            throw new javax.ws.rs.BadRequestException("Invalid URI: missing messages id.");
+        }
+        return parseIdAfterSegment(path, "messages");
+    }
+
     public static CarAvailabilityIds parseAvailabilityUri(final String availabilityUri) {
         final List<String> segments = segments(normalizePath(availabilityUri));
         final int carsIdx = indexOf(segments, "cars");

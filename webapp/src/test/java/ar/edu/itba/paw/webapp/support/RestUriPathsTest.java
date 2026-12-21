@@ -61,4 +61,37 @@ class RestUriPathsTest {
         // 1.Arrange / 2.Act / 3.Assert — ?owner= with a car URN
         assertThrows(BadRequestException.class, () -> RestUriPaths.optionalId("/cars/5", "users"));
     }
+
+    @Test
+    void testOptionalMessageIdReadsAMessageOfTheReservation() {
+        // 2.Act
+        final Long id = RestUriPaths.optionalMessageId(
+                "http://localhost/paw-2026a-08/api/reservations/7/messages/33", 7L);
+
+        // 3.Assert
+        assertEquals(33L, id);
+    }
+
+    @Test
+    void testOptionalMessageIdRejectsAMessageOfAnotherReservation() {
+        // 2.Act / 3.Assert
+        assertThrows(BadRequestException.class,
+                () -> RestUriPaths.optionalMessageId("/api/reservations/8/messages/33", 7L));
+    }
+
+    @Test
+    void testOptionalMessageIdRejectsTheReservationItself() {
+        // 2.Act / 3.Assert
+        assertThrows(BadRequestException.class,
+                () -> RestUriPaths.optionalMessageId("/api/reservations/7", 7L));
+    }
+
+    @Test
+    void testOptionalMessageIdIsNullWithoutTheFilter() {
+        // 2.Act
+        final Long id = RestUriPaths.optionalMessageId(null, 7L);
+
+        // 3.Assert
+        Assertions.assertNull(id);
+    }
 }

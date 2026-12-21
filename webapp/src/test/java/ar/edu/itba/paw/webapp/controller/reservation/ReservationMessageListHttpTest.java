@@ -1,0 +1,175 @@
+package ar.edu.itba.paw.webapp.controller.reservation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.web.context.WebApplicationContext;
+
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/** {@code GET /reservations/{id}/messages} of a participant: pages of the chat history and the {@code after} poll. */
+@SpringJUnitWebConfig(WebContextSmokeConfig.class)
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long",
+        "app.reservation.chat.history-page-size=2"
+})
+class ReservationMessageListHttpTest {
+
+    private static final String OWNER = "list-owner@example.com";
+    private static final String RIDER = "list-rider@example.com";
+    private static final String PASSWORD = "secret-pass-12";
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+    private long reservationId;
+    private List<Long> messageIds;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        insertAccount(OWNER);
+        insertAccount(RIDER);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Lister', TRUE)");
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type)"
+                        + " SELECT id, 'Pager', TRUE, 'SEDAN' FROM car_brands WHERE name = 'Lister'");
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain)"
+                        + " SELECT id, 'LST001', 'MANUAL', 'GASOLINE' FROM users WHERE email = ?",
+                OWNER);
+        jdbcTemplate.update(
+                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at)"
+                        + " SELECT u.id, c.id, ?, ?, 'accepted', ?, ? FROM users u, cars c WHERE u.email = ?",
+                LocalDate.now().plusDays(5).atStartOfDay(), LocalDate.now().plusDays(8).atStartOfDay(),
+                LocalDate.of(2026, 3, 1).atStartOfDay(), LocalDate.of(2026, 3, 1).atStartOfDay(), RIDER);
+        reservationId = jdbcTemplate.queryForObject("SELECT id FROM reservations", Long.class);
+        for (int day = 2; day <= 4; day++) {
+            jdbcTemplate.update(
+                    "INSERT INTO reservation_messages (reservation_id, sender_user_id, body, created_at)"
+                            + " SELECT r.id, r.rider_id, 'Hello', ? FROM reservations r",
+                    LocalDate.of(2026, 3, day).atStartOfDay());
+        }
+        messageIds = jdbcTemplate.queryForList("SELECT id FROM reservation_messages ORDER BY id", Long.class);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(jdbcTemplate,
+                "reservation_messages", "reservations", "cars", "car_models", "car_brands", "users");
+    }
+
+    @Test
+    void testThePageLinksNameTheSizeTheChatUses() throws Exception {
+        // 1.Arrange — three messages, two per page
+
+        // 2.Act
+        final MockHttpServletResponse response = list("page=1");
+
+        // 3.Assert
+        final String last = linkWithRel(response, "last");
+        assertTrue(last.contains("page=2") && last.contains("pageSize=2"), last);
+    }
+
+    @Test
+    void testAFullBatchAfterAMessageLinksToTheNextOne() throws Exception {
+        // 1.Arrange — two messages after the first: a full batch of two
+
+        // 2.Act
+        final MockHttpServletResponse response = list("after=" + messageUrn(reservationId, messageIds.get(0)));
+
+        // 3.Assert
+        assertTrue(linkWithRel(response, "next").endsWith(messageUrn(reservationId, messageIds.get(2))),
+                linkWithRel(response, "next"));
+    }
+
+    @Test
+    void testTheLastBatchHasNoNextLink() throws Exception {
+        // 1.Arrange — only one message after the second
+
+        // 2.Act
+        final MockHttpServletResponse response = list("after=" + messageUrn(reservationId, messageIds.get(1)));
+
+        // 3.Assert
+        assertNull(linkWithRel(response, "next"));
+    }
+
+    @Test
+    void testAMessageOfAnotherReservationIsABadRequest() throws Exception {
+        // 1.Arrange — a URN that names another reservation's chat
+
+        // 2.Act
+        final MockHttpServletResponse response = list("after=" + messageUrn(reservationId + 1, messageIds.get(0)));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    private MockHttpServletResponse list(final String query) throws Exception {
+        return api.get("/reservations/" + reservationId + "/messages", VndMediaType.MESSAGE_V1_JSON,
+                ApiHttpClient.basic(RIDER, PASSWORD), request -> request.setQueryString(query));
+    }
+
+    private static String messageUrn(final long reservation, final long message) {
+        return "/paw-2026a-08/api/reservations/" + reservation + "/messages/" + message;
+    }
+
+    /** The URI of the {@code Link} header with {@code rel}, or {@code null} when there is none. */
+    private static String linkWithRel(final MockHttpServletResponse response, final String rel) {
+        for (final String header : response.getHeaders("Link")) {
+            for (final String link : header.split(",\\s*(?=<)")) {
+                if (link.contains("rel=\"" + rel + "\"")) {
+                    return java.net.URLDecoder.decode(
+                            link.substring(link.indexOf('<') + 1, link.indexOf('>')),
+                            java.nio.charset.StandardCharsets.UTF_8);
+                }
+            }
+        }
+        return null;
+    }
+
+    private void insertAccount(final String email) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', 'USER')",
+                email, passwordEncoder.encode(PASSWORD));
+    }
+}
