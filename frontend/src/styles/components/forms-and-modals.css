@@ -284,6 +284,8 @@ body.modal-open {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
+    /* Visible at once on open (opacity still fades), so Modal can move focus into the dialog. */
+    transition: opacity var(--transition-base), visibility 0s;
 }
 
 .modal__backdrop {

@@ -11,10 +11,10 @@ import {
   getCarSummary,
   getUser,
   idFromUri,
-  listCarAvailabilities,
   uploadUserDocument,
-  type AvailabilityView,
 } from '../api';
+import { useCarBookableSegments } from '../../browse/hooks';
+import { quoteReservation, toBookableSegments } from '../../browse/detailReservationFormLogic';
 import { formatPrice } from '../format';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { reservationActionError } from '../reservationError';
@@ -28,22 +28,6 @@ import {
   type NewReservationLocationState,
 } from '../../../routes/navigationState';
 
-/** Stable empty fallback so `useMemo` deps do not churn each render. */
-const EMPTY_OFFERED: AvailabilityView[] = [];
-
-function billableDays(startIso: string, endIso: string): number {
-  const a = new Date(startIso).getTime();
-  const b = new Date(endIso).getTime();
-  if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return 0;
-  return Math.max(1, Math.ceil((b - a) / (24 * 60 * 60 * 1000)));
-}
-
-/** ¿El rango [startYmd, endYmd] cae dentro del período de disponibilidad `a`? */
-function coversRange(a: AvailabilityView, startYmd: string, endYmd: string): boolean {
-  if (!startYmd || !endYmd) return false;
-  return a.startDate <= startYmd && endYmd <= a.endDate;
-}
-
 export default function NewReservationPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -51,7 +35,6 @@ export default function NewReservationPage() {
   const { carId } = useParams<{ carId: string }>();
   const location = useLocation();
   const carSelfFromNav = (location.state as NewReservationLocationState | null)?.carSelf;
-  const availabilityUriFromNav = (location.state as NewReservationLocationState | null)?.availabilityUri;
   const [searchParams] = useSearchParams();
   const { uri: myUri, isAuthenticated } = useCurrentUser();
   const userUri = useSessionStore((s) => s.currentUserUri);
@@ -69,16 +52,8 @@ export default function NewReservationPage() {
     enabled: !!carUri,
   });
 
-  const availQuery = useQuery({
-    queryKey: ['reservations', 'new', 'availabilities', carQuery.data?.links?.availabilities],
-    queryFn: async () => {
-      const link = carQuery.data?.links?.availabilities;
-      if (!link) return [];
-      const res = await listCarAvailabilities(link);
-      return (res.data ?? []).filter((a) => a.kind === 'offered' || a.kind == null);
-    },
-    enabled: !!carQuery.data?.links?.availabilities && !availabilityUriFromNav,
-  });
+  // The same bookable segments the car page prices with: the total never comes from the URL.
+  const segmentsQuery = useCarBookableSegments(carQuery.data?.links?.['bookable-segments']);
 
   const userQuery = useQuery({
     queryKey: ['reservations', 'new', 'user', userUri],
@@ -86,31 +61,13 @@ export default function NewReservationPage() {
     enabled: !!userUri,
   });
 
-  const offered: AvailabilityView[] = availQuery.data ?? EMPTY_OFFERED;
-  const initialAvailabilityId = searchParams.get('availabilityId') ?? '';
   const fromDateTimeParam =
     searchParams.get('fromDateTime') ?? searchParams.get('from') ?? '';
   const untilDateTimeParam =
     searchParams.get('untilDateTime') ?? searchParams.get('until') ?? '';
-  const carNameParam = searchParams.get('carName') ?? '';
-  const totalParam = searchParams.get('reservationTotal');
 
   const startDate = fromDateTimeParam.slice(0, 10);
   const endDate = untilDateTimeParam.slice(0, 10);
-
-  const selectedAvailability = useMemo(() => {
-    if (availabilityUriFromNav) return null;
-    if (initialAvailabilityId) {
-      return offered.find((a) => idFromUri(a.links.self) === initialAvailabilityId) ?? null;
-    }
-    if (startDate && endDate) {
-      return offered.find((a) => coversRange(a, startDate, endDate)) ?? null;
-    }
-    return offered[0] ?? null;
-  }, [offered, initialAvailabilityId, startDate, endDate, availabilityUriFromNav]);
-
-  const availabilityUri =
-    availabilityUriFromNav ?? selectedAvailability?.links.self ?? null;
 
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -123,13 +80,12 @@ export default function NewReservationPage() {
   const startIso = fromDateTimeParam.includes('T') ? fromDateTimeParam : startDate;
   const endIso = untilDateTimeParam.includes('T') ? untilDateTimeParam : endDate;
 
-  const clientTotal = totalParam != null && totalParam !== '' ? Number(totalParam) : null;
-  const estimatedTotal =
-    clientTotal != null && Number.isFinite(clientTotal)
-      ? clientTotal
-      : selectedAvailability && startIso && endIso
-        ? selectedAvailability.dayPrice * billableDays(startIso, endIso)
-        : null;
+  const quote = useMemo(
+    () => quoteReservation(startIso, endIso, toBookableSegments(segmentsQuery.data)),
+    [startIso, endIso, segmentsQuery.data],
+  );
+  const availabilityUri = quote.availabilityUri;
+  const estimatedTotal = quote.total;
 
   const licenseUploaded = userQuery.data?.licenseUploaded === true;
   const identityUploaded = userQuery.data?.identityUploaded === true;
@@ -139,7 +95,7 @@ export default function NewReservationPage() {
 
   const ownCarMessage = t('error.byCode.reservation.rider.cannotReserveOwnListing');
 
-  const carName = carNameParam || (carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '');
+  const carName = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
 
   const submitReservation = async () => {
     if (submitting) return;
@@ -222,7 +178,9 @@ export default function NewReservationPage() {
     return (
       <main className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
-        <Link to={paths.login} className="btn btn-primary">{t('res.list.login')}</Link>
+        <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
+          {t('res.list.login')}
+        </Link>
       </main>
     );
   }
@@ -236,7 +194,7 @@ export default function NewReservationPage() {
     );
   }
 
-  const loading = carQuery.isLoading || availQuery.isLoading || userQuery.isLoading;
+  const loading = carQuery.isLoading || segmentsQuery.isLoading || userQuery.isLoading;
   const carSelf = carSelfFromNav ?? carQuery.data?.links?.self;
   const carDetailLink = carId ? carDetailTo(carId, carSelf) : null;
 
@@ -252,7 +210,7 @@ export default function NewReservationPage() {
           <div className="card border-0 shadow-sm rounded-4 bg-white">
             <div className="card-body p-4 p-md-5">
               {loading ? <LoadingBlock variant="page" className="py-3" /> : null}
-              {carQuery.isError || availQuery.isError ? (
+              {carQuery.isError || segmentsQuery.isError ? (
                 <div className="alert alert-danger">{t('res.detail.error')}</div>
               ) : null}
 
@@ -270,7 +228,7 @@ export default function NewReservationPage() {
                     <div className="alert alert-danger mt-3" role="alert">{actionError}</div>
                   ) : null}
 
-                  {(!availabilityUriFromNav && (offered.length === 0 || !selectedAvailability)) ? (
+                  {!availabilityUri || estimatedTotal == null ? (
                     <div className="alert alert-warning mt-3 mb-0">{t('browse.detail.noAvailability')}</div>
                   ) : (
                     <>
@@ -283,10 +241,9 @@ export default function NewReservationPage() {
                           {' → '}
                           {endIso ? formatDateTime(endIso, i18n.language) : untilDateTimeParam}
                         </p>
-                        {selectedAvailability ? (
+                        {quote.pickupLocation ? (
                           <p className="mb-1">
-                            <strong>{t('res.new.location')}</strong> {selectedAvailability.startPointStreet}
-                            {selectedAvailability.startPointNumber ? ` ${selectedAvailability.startPointNumber}` : ''}
+                            <strong>{t('res.new.location')}</strong> {quote.pickupLocation}
                           </p>
                         ) : null}
                         {estimatedTotal != null ? (

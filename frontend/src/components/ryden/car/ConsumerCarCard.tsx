@@ -26,6 +26,7 @@ export interface ConsumerCarCardProps {
   reviewCount?: number | null;
   onToggleFavorite?: (carId: number) => void;
   favoriteBusy?: boolean;
+  favoriteError?: boolean;
   imageSlot?: CarCardProps['imageSlot'];
   overlay?: CarCardProps['overlay'];
 }
@@ -38,6 +39,7 @@ export default function ConsumerCarCard({
   reviewCount,
   onToggleFavorite,
   favoriteBusy,
+  favoriteError,
   imageSlot,
   overlay,
 }: ConsumerCarCardProps) {
@@ -60,6 +62,7 @@ export default function ConsumerCarCard({
       showFavoriteButton={card.favoritable}
       favorited={card.favorited}
       favoriteBusy={favoriteBusy}
+      favoriteError={favoriteError}
       onToggleFavorite={onToggleFavorite}
       imageSlot={imageSlot}
       overlay={overlay}

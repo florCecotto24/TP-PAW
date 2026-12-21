@@ -2,6 +2,7 @@ import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-rou
 import { appBasePath } from '../appBasePath';
 import Layout from '../components/Layout';
 import NotFoundPage from '../pages/NotFoundPage';
+import RouteErrorPage from '../pages/RouteErrorPage';
 import RequireAuth from '../components/RequireAuth';
 import { authRoutes } from '../features/auth';
 import { browseRoutes } from '../features/browse';
@@ -33,7 +34,9 @@ const router = createBrowserRouter(
     {
       path: '/',
       element: <Layout />,
-      children: featureChildren,
+      errorElement: <RouteErrorPage />,
+      // Pathless boundary: a page's error renders inside Layout, with the navbar and footer.
+      children: [{ errorElement: <RouteErrorPage />, children: featureChildren }],
     },
   ],
   { basename: appBasePath() || undefined },

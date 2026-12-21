@@ -24,6 +24,8 @@ export interface CarCardProps {
   showFavoriteButton?: boolean;
   favorited?: boolean;
   favoriteBusy?: boolean;
+  /** The last favorite toggle failed. */
+  favoriteError?: boolean;
   onToggleFavorite?: (carId: number) => void;
   imageSlot?: ReactNode;
   overlay?: ReactNode;
@@ -51,6 +53,7 @@ export default function CarCard({
   showFavoriteButton = false,
   favorited = false,
   favoriteBusy = false,
+  favoriteError = false,
   onToggleFavorite,
   imageSlot,
   overlay,
@@ -117,6 +120,11 @@ export default function CarCard({
             <i className={`bi bi-heart${favorited ? '-fill' : ''}`} aria-hidden="true"></i>
           </button>
         </form>
+      ) : null}
+      {hasFavoriteButton && favoriteError ? (
+        <p className="carcard-favorite-error small text-danger px-3 pt-2 mb-0" role="alert">
+          {t('carCard.favorite.toggleError')}
+        </p>
       ) : null}
       {overlay}
 

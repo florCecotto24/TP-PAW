@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
-import { EmptyState, LoadingBlock } from '../../../components/ryden';
+import { pageIndexFromParams, totalPagesOf, withPageIndex } from '../../../api/pageParam';
+import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { patchCarStatus } from '../api';
 import {
   ADMIN_CAR_STATUS_FILTERS,
@@ -16,7 +17,7 @@ import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
 import { idFromSelf, type CarDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
-import { usePagedList } from '../usePagedList';
+import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 import { carDetailTo } from '../../../routes/navigationState';
 
 type PendingCarAction = { car: CarDto; mode: 'pause' | 'resume' };
@@ -33,16 +34,17 @@ export default function AdminCarsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const pageIndex = pageIndexFromParams(searchParams);
   const statusFilter = parseAdminCarStatus(searchParams);
-  const goToPage = useCallback(
-    (next: number) => setSearchParams(withPageIndex(searchParams, next)),
-    [searchParams, setSearchParams],
-  );
 
   const listPath = useMemo(() => {
     return collectionQueryPath('cars', { status: statusFilter || 'all' });
   }, [statusFilter]);
 
-  const list = usePagedList<CarDto>(listPath, MediaTypes.carPrivate, pageIndex + 1, [statusFilter]);
+  const list = usePagedList<CarDto>(listPath, MediaTypes.carPrivate, pageIndex + 1, ADMIN_PAGE_SIZE, [statusFilter]);
+  useClampedPage({
+    pageIndex,
+    totalPages: totalPagesOf(list.page.total, ADMIN_PAGE_SIZE),
+    ready: !list.loading && !list.error,
+  });
 
   const onStatusFilterChange = (value: AdminCarStatusFilter) => {
     setSearchParams(withPageIndex(withAdminCarStatus(searchParams, value), 0));
@@ -51,11 +53,11 @@ export default function AdminCarsPage() {
   const confirmAction = async () => {
     if (!pending) return;
     const { car, mode } = pending;
+    setPending(null);
     setActionError(null);
     setBusyLink(car.links.self);
     try {
       await patchCarStatus(car.links.self, mode === 'pause' ? 'admin_paused' : 'active');
-      setPending(null);
       list.reload();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -65,6 +67,7 @@ export default function AdminCarsPage() {
   };
 
   const displayError = actionError ?? (list.error ? errorMessage(list.error) : null);
+  const modalKey = pending?.mode === 'resume' ? 'admin.cars.resumeModal' : 'admin.cars.pauseModal';
 
   return (
     <>
@@ -162,49 +165,26 @@ export default function AdminCarsPage() {
         </div>
       ) : null}
 
-      <AdminPagination page={list.page} currentPage={pageIndex} onPageChange={goToPage} />
+      <AdminPagination total={list.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
 
-      {pending ? (
-        <div className="modal d-block" tabIndex={-1} role="dialog" aria-modal="true">
-          <div className="modal-dialog">
-            <div className="modal-content bg-white">
-              <div className="modal-header">
-                <h2 className="modal-title h5">
-                  {t(pending.mode === 'pause' ? 'admin.cars.pauseModal.title' : 'admin.cars.resumeModal.title')}
-                </h2>
-                <button
-                  type="button"
-                  className="btn-close"
-                  aria-label={t('common.close')}
-                  onClick={() => setPending(null)}
-                />
-              </div>
-              <div className="modal-body">
-                <p className="mb-0">
-                  {t(
-                    pending.mode === 'pause' ? 'admin.cars.pauseModal.message' : 'admin.cars.resumeModal.message',
-                    { plate: pending.car.plate },
-                  )}
-                </p>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setPending(null)}>
-                  {t(pending.mode === 'pause' ? 'admin.cars.pauseModal.back' : 'admin.cars.resumeModal.back')}
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${pending.mode === 'pause' ? 'btn-danger' : 'btn-success'}`}
-                  disabled={busyLink != null}
-                  onClick={() => void confirmAction()}
-                >
-                  {t(pending.mode === 'pause' ? 'admin.cars.pauseModal.confirm' : 'admin.cars.resumeModal.confirm')}
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="modal-backdrop show" aria-hidden="true" />
-        </div>
-      ) : null}
+      <ConfirmModal
+        id="adminCarStatusModal"
+        title={t(`${modalKey}.title`)}
+        message={pending ? t(`${modalKey}.message`, { plate: pending.car.plate }) : ''}
+        action="#"
+        cancelLabel={t(`${modalKey}.back`)}
+        confirmLabel={t(`${modalKey}.confirm`)}
+        variant={pending?.mode === 'resume' ? 'default' : 'danger'}
+        confirmButtonClass={`btn ${pending?.mode === 'resume' ? 'btn-success' : 'btn-danger'}`}
+        open={pending != null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void confirmAction();
+        }}
+      />
     </>
   );
 }

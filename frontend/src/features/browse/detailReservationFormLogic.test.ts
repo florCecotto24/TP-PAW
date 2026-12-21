@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { initialDefaultDates, type BookableSegment } from './detailReservationFormLogic';
+import { initialDefaultDates, quoteReservation, type BookableSegment } from './detailReservationFormLogic';
 
 describe('detailReservationFormLogic', () => {
   const segments: BookableSegment[] = [
@@ -43,5 +43,51 @@ describe('detailReservationFormLogic', () => {
   it('testInitialDefaultDatesReturnsEmptyWhenNoSegmentMatches', () => {
     // 2.Act / 3.Assert
     expect(initialDefaultDates(segments, [99])).toEqual([]);
+  });
+
+  /** 8–10 Jan at 95.000 from one availability, 11 Jan at 99.000 from a newer one over it. */
+  const twoPrices: BookableSegment[] = [
+    {
+      from: '2027-01-08',
+      to: '2027-01-10',
+      dayPrice: 95000,
+      checkInTime: '10:00',
+      checkOutTime: '18:00',
+      location: 'Palermo',
+      availabilityUri: '/availabilities/1',
+    },
+    {
+      from: '2027-01-11',
+      to: '2027-01-15',
+      dayPrice: 99000,
+      checkInTime: '10:00',
+      checkOutTime: '18:00',
+      location: 'Palermo',
+      availabilityUri: '/availabilities/2',
+    },
+  ];
+
+  it('testTotalSumsEachDaysPriceAcrossTwoPeriods', () => {
+    // 1.Arrange
+    const from = '2027-01-08T10:00';
+    const until = '2027-01-11T18:00';
+
+    // 2.Act
+    const quote = quoteReservation(from, until, twoPrices);
+
+    // 3.Assert — 95.000 × 3 + 99.000 × 1, booked against the first day's availability
+    expect(quote).toEqual({ total: 384000, availabilityUri: '/availabilities/1', pickupLocation: 'Palermo' });
+  });
+
+  it('testTotalIsUnknownWhenADayIsNotBookable', () => {
+    // 1.Arrange
+    const from = '2027-01-14T10:00';
+    const until = '2027-01-17T18:00';
+
+    // 2.Act
+    const quote = quoteReservation(from, until, twoPrices);
+
+    // 3.Assert
+    expect(quote.total).toBeNull();
   });
 });
