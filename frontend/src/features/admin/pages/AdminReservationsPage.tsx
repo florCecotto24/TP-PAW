@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../i18n/dateFormat';
+import { formatCurrency } from '../../../api/format';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
@@ -71,7 +72,7 @@ export default function AdminReservationsPage() {
                       <td>{formatDateTime(reservation.startDate, i18n.language)}</td>
                       <td>{formatDateTime(reservation.endDate, i18n.language)}</td>
                       <td>{t(`admin.reservations.statuses.${reservation.status}`)}</td>
-                      <td>{reservation.totalPrice}</td>
+                      <td>{formatCurrency(reservation.totalPrice)}</td>
                       <td className="text-end admin-table__cell--wrap">
                         {(() => {
                           const chatLink = adminReservationChatTo(

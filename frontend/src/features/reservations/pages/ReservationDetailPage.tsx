@@ -264,7 +264,7 @@ export default function ReservationDetailPage() {
   if (!id) {
     return (
       <div className="container py-4">
-        <div className="alert alert-warning">{t('res.detail.notFound')}</div>
+        <div className="alert alert-warning" role="alert">{t('res.detail.notFound')}</div>
       </div>
     );
   }
@@ -280,7 +280,7 @@ export default function ReservationDetailPage() {
   if (reservationQuery.isError || !reservation) {
     return (
       <div className="container py-4">
-        <div className="alert alert-danger">{t('res.detail.error')}</div>
+        <div className="alert alert-danger" role="alert">{t('res.detail.error')}</div>
         <Link to={paths.myReservations} className="btn btn-link">{t('res.list.title')}</Link>
       </div>
     );
@@ -289,7 +289,7 @@ export default function ReservationDetailPage() {
   if (side === 'none') {
     return (
       <div className="container py-4">
-        <div className="alert alert-danger">{t('res.detail.actionError.forbidden')}</div>
+        <div className="alert alert-danger" role="alert">{t('res.detail.actionError.forbidden')}</div>
       </div>
     );
   }
@@ -319,7 +319,7 @@ export default function ReservationDetailPage() {
         <p className="text-secondary mb-0">{t('res.detail.subheading')}</p>
       </section>
 
-      {actionError ? <div className="alert alert-danger">{actionError}</div> : null}
+      {actionError ? <div className="alert alert-danger" role="alert">{actionError}</div> : null}
 
       <div className="row g-4 align-items-start">
         <div className="col-lg-8">
@@ -473,7 +473,7 @@ export default function ReservationDetailPage() {
                 {carQuery.isLoading ? (
                   <LoadingBlock variant="inline" />
                 ) : carQuery.isError || !carQuery.data ? (
-                  <p className="text-secondary mb-0">{t('res.detail.carLoadError')}</p>
+                  <p className="text-secondary mb-0" role="alert">{t('res.detail.carLoadError')}</p>
                 ) : (
                   <>
                     <p className="fw-semibold mb-1">

@@ -487,7 +487,8 @@ video.ry-gallery-tile__media {
     backdrop-filter: blur(14px);
 }
 
-.ry-gallery--empty {
+.ry-gallery--empty,
+.ry-gallery--loading {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -498,6 +499,10 @@ video.ry-gallery-tile__media {
     background: var(--glass-bg);
     border: var(--glass-border);
     color: var(--color-text-muted);
+}
+
+.ry-gallery--loading {
+    height: calc(2 * 230px + 0.75rem);
 }
 
 .ry-gallery--empty .bi {
@@ -777,6 +782,10 @@ video.ry-gallery-tile__media {
     justify-content: center;
 }
 
+.ry-owner-card--loading {
+    min-height: 11.5rem;
+}
+
 /* Similar vehicles */
 .ry-similar {
     display: flex;
@@ -839,6 +848,10 @@ video.ry-gallery-tile__media {
     }
 
     .ry-gallery-tile--main {
+        height: 280px;
+    }
+
+    .ry-gallery--loading {
         height: 280px;
     }
 

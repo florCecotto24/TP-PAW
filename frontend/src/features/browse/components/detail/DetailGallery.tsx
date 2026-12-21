@@ -15,7 +15,13 @@ export interface DetailGalleryProps {
 }
 
 export default function DetailGallery({ mediaItems, loading, vehicleLabel }: DetailGalleryProps) {
-  if (loading) return <LoadingBlock variant="inline" />;
+  if (loading) {
+    return (
+      <div className="ry-gallery ry-gallery--loading">
+        <LoadingBlock variant="inline" />
+      </div>
+    );
+  }
 
   return (
     <>

@@ -136,6 +136,20 @@
     background-color: rgba(255, 255, 255, 0.6);
 }
 
+.btn-outline-warning {
+    --bs-btn-color: var(--color-warning-text);
+    --bs-btn-border-color: var(--color-warning-text);
+    --bs-btn-hover-color: var(--color-on-primary);
+    --bs-btn-hover-bg: var(--color-warning-text);
+    --bs-btn-hover-border-color: var(--color-warning-text);
+    --bs-btn-active-color: var(--color-on-primary);
+    --bs-btn-active-bg: var(--color-warning-text);
+    --bs-btn-active-border-color: var(--color-warning-text);
+    --bs-btn-disabled-color: var(--color-warning-text);
+    --bs-btn-disabled-border-color: var(--color-warning-text);
+    background-color: rgba(255, 255, 255, 0.6);
+}
+
 .btn-danger {
     --bs-btn-bg: var(--color-danger);
     --bs-btn-border-color: var(--color-danger);

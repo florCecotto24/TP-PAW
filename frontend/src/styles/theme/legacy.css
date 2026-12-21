@@ -144,6 +144,11 @@
     padding-bottom: 1rem;
 }
 
+.admin-layout-band .nav-pills {
+    --bs-nav-pills-link-active-bg: var(--color-primary);
+    --bs-nav-pills-link-active-color: var(--color-on-primary);
+}
+
 /* Admin data tables: fixed column widths so paging does not reflow the layout. */
 .admin-table {
     --bs-table-bg: transparent;

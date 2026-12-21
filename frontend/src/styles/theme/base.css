@@ -4,6 +4,7 @@
 html {
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
+    scroll-padding-top: calc(var(--ryden-navbar-h) + 1rem);
 }
 
 /* The ground: soft light fields of the brand blue over --color-bg, attached to the page. */

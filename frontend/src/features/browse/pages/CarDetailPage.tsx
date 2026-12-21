@@ -219,6 +219,8 @@ export default function CarDetailPage() {
         <div className="col-lg-4 d-flex flex-column gap-4 align-self-stretch">
           {ownerQuery.data && ownerProfileLink ? (
             <OwnerCard owner={ownerQuery.data} profileLink={ownerProfileLink} />
+          ) : ownerQuery.isLoading ? (
+            <div className="ry-owner-card ry-owner-card--loading ry-glass-flat" aria-hidden="true" />
           ) : null}
           {isAdmin ? (
             <DetailAdminActions

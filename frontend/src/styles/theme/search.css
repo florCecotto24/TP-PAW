@@ -318,6 +318,11 @@
     color: var(--color-heading);
 }
 
+.ry-flexdays-input {
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
 .ry-search-bar .form-switch {
     min-height: 56px;
     margin: 0 !important;
@@ -376,7 +381,8 @@
 }
 
 .ry-search-head__placeholder {
-    height: 46px;
+    display: block;
+    height: calc(clamp(2.125rem, 3.4vw, 2.875rem) * 1.05);
 }
 
 .ry-search-muted {
@@ -503,6 +509,7 @@
 
 .ry-search-toolbar {
     gap: 12px;
+    min-height: 2.75rem;
 }
 
 .ry-search-sort {
@@ -532,6 +539,10 @@
 .ry-filter-drawer {
     --bs-offcanvas-width: min(420px, 100vw);
     --bs-offcanvas-bg: var(--color-bg);
+}
+
+.ry-filter-drawer .offcanvas-body {
+    scroll-padding-bottom: calc(52px + 1rem);
 }
 
 .ry-filter-panel__apply {

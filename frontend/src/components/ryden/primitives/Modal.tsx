@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { wrapTabTarget } from './focusTrap';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 export type ModalVariant = 'default' | 'danger' | 'warning';
@@ -68,6 +69,13 @@ export default function Modal({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && closable) onOpenChange?.(false);
+      if (e.key === 'Tab' && dialogRef.current) {
+        const target = wrapTabTarget(dialogRef.current, document.activeElement, e.shiftKey);
+        if (target) {
+          e.preventDefault();
+          target.focus();
+        }
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

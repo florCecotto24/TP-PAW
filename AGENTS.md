@@ -346,10 +346,6 @@ When adding a collection of **existing canonical resources** referenced from ano
 
 ### Background contrast rule
 
-The SPA page body uses Bootstrap's `bg-light`, which `ryden-theme.css` sets to `--color-bg` (a warm off-white). Any section or card rendered directly on this background **must** carry `bg-white` so it visually pops. Nested elements placed *inside* a `bg-white` section that need their own background should use `bg-light` (the cream tone) to keep the alternating contrast going.
-
-Quick checklist when adding a new section card:
-- Section sits on `bg-light` page → add `bg-white` to the card/container.
-- Sub-element sits on `bg-white` card → use `bg-light` for its background.
+The page sits on the blue ground (`--color-bg` with `--ground-fields`, `styles/theme/base.css`). A card or section rendered directly on it goes in `ry-glass-flat` (white glass, no blur), or in `ry-glass` only where the glass blurs what is behind it (header, filter panel, booking panel, phone booking bar, the home's panels over a photo). A surface nested inside a glass card uses `bg-light`, which the theme maps to `--color-surface-elevated`. New CSS uses the tokens of `frontend/src/styles/theme/tokens.css`, not raw colours.
 
 This applies to React components and CSS under `frontend/` (especially `styles/ryden-theme.css` and feature styles).

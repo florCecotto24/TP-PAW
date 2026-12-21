@@ -425,7 +425,6 @@
 }
 
 .ry-booking {
-    scroll-margin-top: calc(var(--ryden-navbar-h) + 1rem);
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -598,7 +597,6 @@
 }
 
 .ry-booking__total {
-    scroll-margin-top: calc(var(--ryden-navbar-h) + 1rem);
     display: flex;
     align-items: flex-end;
     justify-content: space-between;

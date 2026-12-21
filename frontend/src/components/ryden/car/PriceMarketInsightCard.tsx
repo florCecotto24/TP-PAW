@@ -27,7 +27,6 @@ export interface PriceMarketInsightCardProps {
   /** @deprecated Preferir {@link value}; se usa solo si value no viene. */
   initialUserPrice?: number | null;
   showDefaultPriceHint?: boolean;
-  currencyCode?: string;
   children?: ReactNode;
 }
 
@@ -74,19 +73,6 @@ function zoneForPct(
   return 'yellow';
 }
 
-function formatMoneyLabel(amount: number, currencyCode: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currencyCode,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return formatCurrency(amount);
-  }
-}
-
 /**
  * Espejo de {@code ryden-car:priceMarketInsightCard} + la lógica de
  * {@code price-market-insight.js}, implementada en React para que el drag
@@ -99,7 +85,6 @@ export default function PriceMarketInsightCard({
   onPriceChange,
   initialUserPrice,
   children,
-  currencyCode = 'ARS',
 }: PriceMarketInsightCardProps) {
   const { t } = useTranslation();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -128,7 +113,7 @@ export default function PriceMarketInsightCard({
   const avgFmt = insight ? formatCurrency(insight.averagePrice) : '';
   const userLabel =
     userPrice != null && userPrice > 0
-      ? formatMoneyLabel(userPrice, currencyCode)
+      ? formatCurrency(userPrice)
       : '';
 
   const setPriceFromClientX = useCallback(
