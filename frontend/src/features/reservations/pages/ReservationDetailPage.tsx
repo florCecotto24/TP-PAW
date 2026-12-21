@@ -336,9 +336,9 @@ export default function ReservationDetailPage() {
                   {t('res.detail.payment.title')}
                 </h2>
                 <p className="text-secondary mb-3">{t('res.detail.payment.intro')}</p>
-                {reservation.ownerCbu ? (
+                {counterpartyQuery.data?.cbu ? (
                   <p className="mb-3">
-                    <span className="fw-semibold">{t('res.detail.payment.cbu')}</span> {reservation.ownerCbu}
+                    <span className="fw-semibold">{t('res.detail.payment.cbu')}</span> {counterpartyQuery.data.cbu}
                   </p>
                 ) : null}
                 {reservation.paymentProofDeadlineAt ? (

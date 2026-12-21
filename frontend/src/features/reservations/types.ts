@@ -45,7 +45,6 @@ export interface ReservationDto {
   hasRefundReceipt?: boolean;
   createdAt: string;
   // CBU del dueño para que el inquilino transfiera (útil sólo en PENDING). Nullable.
-  ownerCbu?: string | null;
   // Ubicación de retiro + horarios, resueltos de la disponibilidad que cubre el inicio. Nullable.
   pickupStreet?: string | null;
   pickupNumber?: string | null;
