@@ -1444,7 +1444,7 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: Reservas sobre autos del usuario (vista owner).
+          description: Reservas sobre autos del usuario (vista owner). Junto con `rider` es un `400`.
         - name: car
           in: query
           schema: { type: string, format: uri }
@@ -1453,12 +1453,6 @@ paths:
           style: form
           explode: true
           schema: { type: array, items: { $ref: "#/components/schemas/ReservationStatus" } }
-        - name: riderStatus
-          in: query
-          style: form
-          explode: true
-          schema: { type: array, items: { $ref: "#/components/schemas/ReservationStatus" } }
-          description: Estados adicionales de la vista rider; se combinan con `status`.
         - name: q
           in: query
           schema: { type: string }
@@ -1511,7 +1505,8 @@ paths:
         "400":
           description: >
             Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
-            menor que 1 (`error.invalidPage`), un estado o una URN que no corresponde.
+            menor que 1 (`error.invalidPage`), `rider` y `owner` a la vez
+            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }

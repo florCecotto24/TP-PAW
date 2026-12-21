@@ -194,6 +194,7 @@
       "reservation.rider.availabilityPeriodRequired": "Elegí qué período de disponibilidad publicado aplica a esta reserva.",
       "reservation.rider.ownerPaymentDetailsUnavailable": "No pudimos encontrar los detalles de pago de este auto. Por favor, intentá de nuevo más tarde.",
       "reservation.rider.carNotActive": "Este auto no está disponible para reservar en este momento.",
+      "reservation.list.riderAndOwner": "Pedí las reservas de quien reserva o de quien publica, no de los dos a la vez.",
       "reservation.rider.userNotFound": "No pudimos cargar tu cuenta. Volvé a iniciar sesión.",
       "reservation.paymentReceipt.invalid": "Subí un PDF o una imagen dentro del tamaño permitido.",
       "reservation.paymentReceipt.conflict": "No se puede adjuntar el comprobante de pago en el estado actual de la reserva.",

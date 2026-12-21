@@ -42,7 +42,7 @@ public final class ApiIndexDto {
                         "until", "flexible", "flexMonth", "flexDays", "status", "sort")));
         dto.resources.put("reservations", ResourceDescriptor.of(
                 href(uriInfo, "reservations"), itemTemplate(uriInfo, "reservations"),
-                List.of("page", "pageSize", "rider", "owner", "car", "status", "riderStatus", "q",
+                List.of("page", "pageSize", "rider", "owner", "car", "status", "q",
                         "category", "transmission", "powertrain", "priceMin", "priceMax", "rating", "sort")));
         dto.resources.put("reviews", ResourceDescriptor.of(href(uriInfo, "reviews"), itemTemplate(uriInfo, "reviews"),
                 List.of("car", "recipient", "reservation", "page", "pageSize")));

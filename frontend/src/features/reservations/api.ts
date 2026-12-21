@@ -31,7 +31,6 @@ export interface ReservationListQuery {
   /** URN of the car (`links.self`); the rider or owner is already in the user's reservations link. */
   car?: string;
   status?: string | string[];
-  riderStatus?: string | string[];
   q?: string;
   category?: string | string[];
   transmission?: string | string[];
@@ -66,7 +65,6 @@ export async function listReservations(
       // The rider or owner is already in the user's link; only the other filters remain.
       car: q.car,
       status: toQueryArray(q.status),
-      riderStatus: toQueryArray(q.riderStatus),
       q: q.q,
       category: toQueryArray(q.category),
       transmission: toQueryArray(q.transmission),

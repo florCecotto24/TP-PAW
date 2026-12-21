@@ -50,7 +50,6 @@ public final class ReservationListSupport {
             final Long ownerId,
             final Long carId,
             final List<String> status,
-            final List<String> riderStatus,
             final List<String> category,
             final List<String> transmission,
             final List<String> powertrain,
@@ -60,19 +59,22 @@ public final class ReservationListSupport {
             final String q,
             final String sort,
             final UriInfo uriInfo) {
+        if (riderId != null && ownerId != null) {
+            throw new BadRequestException(MessageKeys.RESERVATION_LIST_RIDER_AND_OWNER);
+        }
         final Page<ReservationCard> resultPage;
         // Who may ask for each branch is checked by @PreAuthorize (ReservationResourceAccess#canListReservations).
         if (riderId != null) {
             resultPage = reservationService.getRiderReservationCards(buildListCriteria(
-                    null, riderId, carId, status, riderStatus, category, transmission, powertrain,
+                    null, riderId, carId, status, category, transmission, powertrain,
                     priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
         } else if (ownerId != null) {
             resultPage = reservationService.getOwnerReservationCards(buildListCriteria(
-                    ownerId, null, carId, status, riderStatus, category, transmission, powertrain,
+                    ownerId, null, carId, status, category, transmission, powertrain,
                     priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
         } else {
             resultPage = adminService.listAllReservations(buildListCriteria(
-                    null, null, carId, status, riderStatus, category, transmission, powertrain,
+                    null, null, carId, status, category, transmission, powertrain,
                     priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
         }
         return pagedReservations(resultPage, paging, uriInfo);
@@ -83,7 +85,6 @@ public final class ReservationListSupport {
             final Long riderId,
             final Long carId,
             final List<String> status,
-            final List<String> riderStatus,
             final List<String> category,
             final List<String> transmission,
             final List<String> powertrain,
@@ -103,7 +104,7 @@ public final class ReservationListSupport {
                 priceMin,
                 priceMax,
                 rating,
-                parseStatuses(status, riderStatus),
+                parseStatuses(status),
                 page,
                 pageSize,
                 toHubSort(sort),
@@ -194,12 +195,9 @@ public final class ReservationListSupport {
         return new ArrayList<>(out);
     }
 
-    private static List<Reservation.Status> parseStatuses(
-            final List<String> status,
-            final List<String> riderStatus) {
+    private static List<Reservation.Status> parseStatuses(final List<String> status) {
         final LinkedHashSet<Reservation.Status> out = new LinkedHashSet<>();
         addStatusTokens(out, status);
-        addStatusTokens(out, riderStatus);
         return new ArrayList<>(out);
     }
 
