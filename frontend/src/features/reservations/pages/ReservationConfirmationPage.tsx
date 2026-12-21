@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
@@ -107,14 +107,16 @@ export default function ReservationConfirmationPage() {
                   <div className="text-center mb-4">
                     <h1 className="h3 fw-bold mb-3">{t('res.confirmation.heading')}</h1>
                     <p className="mb-2">
-                      {t('res.confirmation.greetingBefore')}{' '}
-                      {currentUser?.forename} {currentUser?.surname}
-                      {t('res.confirmation.greetingAfter')}
+                      {t('res.confirmation.greeting', {
+                        name: [currentUser?.forename, currentUser?.surname].filter(Boolean).join(' '),
+                      })}
                     </p>
                     <p className="text-secondary mb-3">
-                      {t('res.confirmation.contactBeforeCar')} <strong>{carName}</strong>{' '}
-                      {t('res.confirmation.contactAfterCar')} <strong>{currentUser?.email}</strong>{' '}
-                      {t('res.confirmation.contactAfterEmail')}
+                      <Trans
+                        i18nKey="res.confirmation.contact"
+                        values={{ car: carName, email: currentUser?.email ?? '' }}
+                        components={{ strong: <strong /> }}
+                      />
                     </p>
                     {paymentStillOwed ? (
                       <div className="small text-secondary mx-auto" style={{ maxWidth: '32rem' }}>
