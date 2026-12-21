@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'react-bootstrap';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import flatpickr from 'flatpickr';
 import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Options } from 'flatpickr/dist/types/options';
@@ -42,6 +43,8 @@ function currentMonth(): string {
   return ymd.slice(0, 7);
 }
 
+const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 const EMPTY_FORM: AvailabilityCreateDto = {
   startDate: '',
   endDate: '',
@@ -58,7 +61,26 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   const errorMessage = useApiErrorMessage();
   const { listing: listingLimits, pickupLeadHours } = useClientConfig();
 
-  const [month, setMonth] = useState(currentMonth());
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const monthParam = searchParams.get('month');
+  const month = monthParam && MONTH_PARAM.test(monthParam) ? monthParam : currentMonth();
+  const monthRef = useRef(month);
+  monthRef.current = month;
+  const goToMonth = useCallback(
+    (next: string) => {
+      if (next === monthRef.current) return;
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.set('month', next);
+          return params;
+        },
+        { state: location.state },
+      );
+    },
+    [setSearchParams, location.state],
+  );
   const [periods, setPeriods] = useState<AvailabilityDto[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
   const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);
@@ -306,6 +328,8 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       defaultDate: `${month}-01`,
       // defaultDate is dropped when the month has no enabled day, so jump explicitly.
       onReady: (_dates, _str, fp) => fp.jumpToDate(`${month}-01`, false),
+      onMonthChange: (_dates, _str, fp) =>
+        goToMonth(`${fp.currentYear}-${String(fp.currentMonth + 1).padStart(2, '0')}`),
       onDayCreate: (_d, _s, _fp, dayElem) => {
         const date = (dayElem as HTMLElement & { dateObj?: Date }).dateObj;
         if (!date) return;
@@ -323,7 +347,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     else opts.disable = [() => true];
     return opts;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periods, month]);
+  }, [periods, month, goToMonth]);
 
   const onCalendarDayClick = useCallback((dates: Date[]) => {
     if (dates.length === 0) return;
@@ -464,7 +488,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                 type="button"
                 className="btn btn-sm btn-outline-secondary"
                 aria-label={t('owner.availability.prevMonth')}
-                onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                onClick={() => goToMonth(shiftMonth(month, -1))}
               >
                 <i className="bi bi-chevron-left" aria-hidden="true" />
               </button>
@@ -475,7 +499,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                 type="button"
                 className="btn btn-sm btn-outline-secondary"
                 aria-label={t('owner.availability.nextMonth')}
-                onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                onClick={() => goToMonth(shiftMonth(month, 1))}
               >
                 <i className="bi bi-chevron-right" aria-hidden="true" />
               </button>

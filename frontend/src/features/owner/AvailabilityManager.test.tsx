@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../i18n';
@@ -50,6 +51,16 @@ function ok<T>(data: T) {
   return { data, status: 200, page: {}, location: null, headers: new Headers() };
 }
 
+function renderManager(initialEntry = '/my-cars/7?self=/cars/7') {
+  const router = createMemoryRouter([{ path: '/my-cars/:id', element: <AvailabilityManager car={CAR} /> }], {
+    initialEntries: [initialEntry],
+  });
+  const view = render(<RouterProvider router={router} />);
+  return { ...view, router };
+}
+
+const monthHeader = () => screen.getByText(/\d{4}/, { selector: '#availMonth' }).textContent;
+
 describe('AvailabilityManager', () => {
   beforeAll(async () => {
     await i18n.changeLanguage('es');
@@ -73,23 +84,77 @@ describe('AvailabilityManager', () => {
 
   it('testNextMonthMovesTheCalendarToTheFollowingMonth', async () => {
     // 1.Arrange
-    const { container } = render(<AvailabilityManager car={CAR} />);
-    const monthLabel = await screen.findByText(/\d{4}/, { selector: '#availMonth' });
-    const before = monthLabel.textContent;
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
     const calendarMonth = () => container.querySelector<HTMLSelectElement>('select.flatpickr-monthDropdown-months')?.value;
-    const calendarBefore = calendarMonth();
+    await waitFor(() => expect(calendarMonth()).toBe('7'));
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.nextMonth') }));
 
     // 3.Assert — the header and the calendar both show the next month
-    await waitFor(() => expect(screen.getByText(/\d{4}/, { selector: '#availMonth' }).textContent).not.toBe(before));
-    await waitFor(() => expect(calendarMonth()).not.toBe(calendarBefore));
+    await waitFor(() => expect(monthHeader()).toBe('Septiembre 2030'));
+    await waitFor(() => expect(calendarMonth()).toBe('8'));
+  });
+
+  it('testMonthComesFromTheUrl', async () => {
+    // 1.Arrange / 2.Act
+    renderManager('/my-cars/7?month=2030-08');
+
+    // 3.Assert
+    await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
+  });
+
+  it('testInvalidMonthInTheUrlShowsTheCurrentMonth', async () => {
+    // 1.Arrange
+    const { unmount } = renderManager('/my-cars/7');
+    await waitFor(() => expect(monthHeader()).toMatch(/\d{4}/));
+    const current = monthHeader();
+    unmount();
+
+    // 2.Act
+    renderManager('/my-cars/7?month=2030-13');
+
+    // 3.Assert
+    await waitFor(() => expect(monthHeader()).toBe(current));
+  });
+
+  it('testChangingTheMonthWithTheCalendarKeyboardMovesTheHeader', async () => {
+    // 1.Arrange
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
+    const day = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('.flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)');
+      if (!el) throw new Error('no day yet');
+      return el;
+    });
+
+    // 2.Act
+    fireEvent.keyDown(day, { key: 'ArrowRight', keyCode: 39, ctrlKey: true });
+
+    // 3.Assert
+    await waitFor(() => expect(monthHeader()).toBe('Septiembre 2030'));
+  });
+
+  it('testBackAfterChangingTheMonthReturnsToThePreviousMonth', async () => {
+    // 1.Arrange
+    const { router } = renderManager('/my-cars/7?month=2030-08');
+    await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.nextMonth') }));
+    await waitFor(() => expect(monthHeader()).toBe('Septiembre 2030'));
+
+    // 2.Act
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    // 3.Assert
+    await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
   });
 
   it('testEditFillsTheFormWithTheStoredPeriodNotTheStretch', async () => {
     // 1.Arrange
-    render(<AvailabilityManager car={CAR} />);
+    renderManager();
 
     // 2.Act
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
@@ -102,7 +167,7 @@ describe('AvailabilityManager', () => {
 
   it('testWithdrawAsksForConfirmationBeforeRemovingTheStretchDays', async () => {
     // 1.Arrange
-    render(<AvailabilityManager car={CAR} />);
+    renderManager();
     fireEvent.click(await screen.findByRole('button', { name: 'Retirar' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -115,7 +180,7 @@ describe('AvailabilityManager', () => {
 
   it('testClosingTheConfirmationWithdrawsNothing', async () => {
     // 1.Arrange
-    render(<AvailabilityManager car={CAR} />);
+    renderManager();
     fireEvent.click(await screen.findByRole('button', { name: 'Retirar' }));
     const dialog = await screen.findByRole('dialog');
 

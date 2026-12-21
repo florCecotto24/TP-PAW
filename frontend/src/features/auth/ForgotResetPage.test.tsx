@@ -77,7 +77,7 @@ describe('ForgotResetPage', () => {
     );
   });
 
-  it('testSendingTheCodeMovesToTheResetStepInTheUrlAndBackReturnsToTheFirst', async () => {
+  it('testSendingTheCodeMovesToTheResetStepInTheUrl', async () => {
     // 1.Arrange
     vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
     render(
@@ -95,6 +95,20 @@ describe('ForgotResetPage', () => {
     // 3.Assert
     expect(screen.getByTestId('location').textContent).toBe('/forgot-password?step=reset');
     expect(screen.getByLabelText('Email')).toHaveProperty('value', 'ada@example.com');
+  });
+
+  it('testBackFromTheResetStepShowsTheRequestStep', async () => {
+    // 1.Arrange
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/forgot-password' }, { pathname: '/forgot-password', search: '?step=reset' }]}
+        initialIndex={1}
+      >
+        <ForgotResetPage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('Código de recuperación');
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'history back' }));
@@ -102,6 +116,18 @@ describe('ForgotResetPage', () => {
     // 3.Assert
     expect(await screen.findByRole('button', { name: 'Enviar código' })).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/forgot-password');
+  });
+
+  it('testIHaveACodeIsOfferedWithoutSendingOne', () => {
+    // 1.Arrange / 2.Act
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: 'Ya tengo un código' })).toBeTruthy();
   });
 
   it('testTheEmailFromTheLoginIsAlreadyFilledInToAskForTheCode', () => {

@@ -359,31 +359,31 @@ export default function PublishCarForm({
       }
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {
+        const targets: Record<string, { show: (message: string) => void; id: string }> = {
+          plate: { show: setPlateError, id: 'publishPlate' },
+          year: { show: setYearError, id: 'publishYear' },
+          description: { show: setDescriptionError, id: 'publishDescription' },
+          minimumRentalDays: { show: setMinDaysError, id: 'publishMinDays' },
+        };
         let focused = false;
+        let allShownByField = true;
         for (const fe of err.body.errors) {
+          const target = targets[fe.field];
+          if (!target) {
+            allShownByField = false;
+            continue;
+          }
           const key = normalizeValidationKey(fe.message);
           const i18nKey = VALIDATION_KEY_TO_I18N[key];
-          const message = i18nKey
+          target.show(i18nKey
             ? t(i18nKey, publishValidationI18nParams())
-            : (fe.message || t('owner.publish.errors.failed'));
-          if (fe.field === 'year') {
-            setYearError(message);
-            if (!focused) {
-              document.getElementById('publishYear')?.focus();
-              focused = true;
-            }
-          } else if (fe.field === 'plate') {
-            setPlateError(message);
-            if (!focused) {
-              document.getElementById('publishPlate')?.focus();
-              focused = true;
-            }
+            : (fe.message || t('owner.publish.errors.failed')));
+          if (!focused) {
+            document.getElementById(target.id)?.focus();
+            focused = true;
           }
         }
-        const onlyKnownFields = err.body.errors.every(
-          (fe) => fe.field === 'year' || fe.field === 'plate',
-        );
-        if (onlyKnownFields) return;
+        if (allShownByField) return;
       }
       if (err instanceof Error && err.message.startsWith('owner.')) {
         setError(t(err.message));

@@ -146,8 +146,10 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
   const [menuOpen, setMenuOpen] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
 
-  function pictureErrorMessage(err: unknown): string {
-    if (err instanceof ApiError && err.status === 400 && !err.code) return t('profile.photo.notImage');
+  function pictureErrorMessage(err: unknown, picked?: File): string {
+    if (err instanceof ApiError && err.status === 400 && picked && !picked.type.startsWith('image/')) {
+      return t('error.byCode.image.contentType.notImage');
+    }
     return apiErrorMessage(t, err);
   }
 
@@ -268,7 +270,7 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
       )}
       {(upload.isError || remove.isError) && (
         <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {pictureErrorMessage(upload.error ?? remove.error)}
+          {pictureErrorMessage(upload.error ?? remove.error, upload.error ? upload.variables : undefined)}
         </div>
       )}
     </div>

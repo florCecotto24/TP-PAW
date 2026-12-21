@@ -62,7 +62,6 @@ export const profileI18n = {
         remove: 'Quitar foto',
         none: 'Sin foto de perfil.',
         saved: 'Foto de perfil actualizada.',
-        notImage: 'El archivo tiene que ser una imagen.',
         removed: 'Foto de perfil eliminada.',
       },
       docs: {
@@ -188,7 +187,6 @@ export const profileI18n = {
         remove: 'Remove picture',
         none: 'No profile picture.',
         saved: 'Profile picture updated.',
-        notImage: 'The file must be an image.',
         removed: 'Profile picture removed.',
       },
       docs: {

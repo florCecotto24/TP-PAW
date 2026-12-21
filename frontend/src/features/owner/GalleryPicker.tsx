@@ -74,7 +74,7 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
 
   function onAdd(incoming: File[]) {
     setError(null);
-    if (inputRef.current) inputRef.current.value = ''; // permite re-elegir el mismo archivo
+    if (inputRef.current) inputRef.current.value = ''; // lets the same file be chosen again
     if (incoming.length === 0) return;
 
     // Descartamos los inválidos individualmente (avisando) en vez de abortar todo

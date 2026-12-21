@@ -121,7 +121,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
         <FileInputField
           id="galleryAdd"
           inputRef={inputRef}
-          accept="image/*,video/*"
+          accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
           multiple
           disabled={busy}
           onFiles={(files) => void onAdd(files)}

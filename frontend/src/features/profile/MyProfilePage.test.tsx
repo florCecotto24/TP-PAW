@@ -66,14 +66,32 @@ describe('MyProfilePage', () => {
     vi.resetAllMocks();
   });
 
+  const PICTURE = new File(['x'], 'me.png', { type: 'image/png' });
+
+  function answerOnlyTheExpectedCalls(freshLink: string) {
+    vi.mocked(fetchUser).mockImplementation(async (uri, options) => {
+      if (uri !== USER_URI || JSON.stringify(options) !== JSON.stringify({ private: true })) {
+        throw new Error('unexpected fetchUser');
+      }
+      return userDto(freshLink);
+    });
+  }
+
+  function answerOnlyTheUploadOf(file: File, outcome: Error | undefined) {
+    vi.mocked(uploadProfilePicture).mockImplementation(async (user, sent) => {
+      if (user.links.self !== USER_URI || sent !== file) throw new Error('unexpected upload');
+      if (outcome) throw outcome;
+    });
+  }
+
   it('testUploadingThePictureLeavesTheNewUserLinkInTheSession', async () => {
     // 1.Arrange
-    vi.mocked(fetchUser).mockResolvedValue(userDto(`${USER_URI}/profile-picture?v=2`));
-    vi.mocked(uploadProfilePicture).mockResolvedValue(undefined);
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=2`);
+    answerOnlyTheUploadOf(PICTURE, undefined);
     renderProfile();
 
     // 2.Act
-    pickFile(new File(['x'], 'me.png', { type: 'image/png' }));
+    pickFile(PICTURE);
 
     // 3.Assert
     await waitFor(() =>
@@ -82,18 +100,38 @@ describe('MyProfilePage', () => {
     expect(await screen.findByText('Foto de perfil actualizada.')).toBeTruthy();
   });
 
-  it('testARejectedPictureTypeReadsThatTheFileMustBeAnImage', async () => {
+  it('testARejectedPictureTypeReadsThatOnlyImagesAreAllowed', async () => {
     // 1.Arrange
-    vi.mocked(fetchUser).mockResolvedValue(userDto(`${USER_URI}/profile-picture?v=1`));
-    vi.mocked(uploadProfilePicture).mockRejectedValue(
-      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: '', message: 'x' }] }),
+    const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    answerOnlyTheUploadOf(
+      notes,
+      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
     );
     renderProfile();
 
     // 2.Act
-    pickFile(new File(['hello'], 'notes.txt', { type: 'text/plain' }));
+    pickFile(notes);
 
     // 3.Assert
-    expect(await screen.findByText('El archivo tiene que ser una imagen.')).toBeTruthy();
+    expect(await screen.findByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeTruthy();
+  });
+
+  it('testAnEmptyPictureDoesNotReadAsNotAnImage', async () => {
+    // 1.Arrange
+    const empty = new File([], 'empty.png', { type: 'image/png' });
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    answerOnlyTheUploadOf(
+      empty,
+      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
+    );
+    renderProfile();
+
+    // 2.Act
+    pickFile(empty);
+
+    // 3.Assert
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.queryByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeNull();
   });
 });

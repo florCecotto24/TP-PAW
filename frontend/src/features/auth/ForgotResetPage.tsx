@@ -200,19 +200,17 @@ export default function ForgotResetPage() {
                     {submitting ? t('auth.forgot.submitting') : t('auth.forgot.submit')}
                   </Button>
                 </Form>
-                {info && (
-                  <Button
-                    type="button"
-                    variant="outline-secondary"
-                    className="w-100 mt-2"
-                    onClick={() => {
-                      goToStep('reset');
-                      setInfo(null);
-                    }}
-                  >
-                    {t('auth.forgot.haveCode')}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  className="w-100 mt-2"
+                  onClick={() => {
+                    goToStep('reset');
+                    setInfo(null);
+                  }}
+                >
+                  {t('auth.forgot.haveCode')}
+                </Button>
               </>
             )}
 
