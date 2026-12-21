@@ -1451,6 +1451,13 @@ paths:
           description: Sin reservas en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400":
+          description: >
+            Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
+            menor que 1 (`error.invalidPage`), un estado o una URN que no corresponde.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: `rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.

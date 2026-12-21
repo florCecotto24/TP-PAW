@@ -5,6 +5,7 @@ import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -19,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
@@ -126,5 +128,22 @@ class ReservationListSupportTest {
         return (List<ReservationSummaryDto>) (entity instanceof GenericEntity<?> generic
                 ? generic.getEntity()
                 : entity);
+    }
+
+    @Test
+    void testTheStartDateSortListsTheEarliestPickupFirst() {
+        // 2.Act
+        final String hubSort = ReservationListSupport.toHubSort("start_date");
+
+        // 3.Assert
+        Assertions.assertEquals("date,asc", hubSort);
+    }
+
+    @Test
+    void testASortTheCollectionDoesNotDocumentIsABadRequest() {
+        // 2.Act / 3.Assert
+        final BadRequestException error = Assertions.assertThrows(
+                BadRequestException.class, () -> ReservationListSupport.toHubSort("rating,desc"));
+        Assertions.assertEquals(MessageKeys.ERROR_UNKNOWN_SORT, error.getMessage());
     }
 }
