@@ -1,36 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { sameResource } from '../../../api/uri';
 import { useTranslation } from 'react-i18next';
 import {
   ApiErrorView,
   BreadcrumbTrail,
   CarDetailGalleryGrid,
   CarDetailGalleryModal,
-  CarouselNavPair,
   ConfirmModal,
   DetailListingMeta,
   LoadingBlock,
-  Pagination,
-  ReviewCard,
-  SimilarVehiclesHeader,
   SpecCard,
-  chunk,
   displayedUser,
   type GalleryMediaItem,
 } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { pageIndexFromParams, pagelessUrl } from '../../../api/pageParam';
 import { totalPagesFromLinks } from '../../../api/pageLinksCache';
-import { apiAssetUrl, idFromUri, imageAssetUrl } from '../../../api/uri';
-import { ApiError } from '../../../api/client';
-import { formatDateLong } from '../../../i18n/dateFormat';
+import { apiAssetUrl, idFromUri, imageAssetUrl, sameResource } from '../../../api/uri';
 import { useSessionStore } from '../../../session/sessionStore';
-import { apiErrorMessage } from '../../auth/errorMessage';
 import { carDetail, paths } from '../../../routes/paths';
 import { publicProfileTo, type CarDetailLocationState } from '../../../routes/navigationState';
 import DetailReservationForm from '../components/DetailReservationForm';
-import BrowseCarCard from '../components/BrowseCarCard';
+import CarDetailReviewsSection from '../components/CarDetailReviewsSection';
+import CarDetailAdminCard from '../components/CarDetailAdminCard';
+import CarDetailSimilarSection from '../components/CarDetailSimilarSection';
 import {
   CAR_REVIEWS_PAGE_SIZE,
   useAdminSetCarStatus,
@@ -42,15 +35,13 @@ import {
   useIsFavorite,
   useSimilarCars,
   useToggleFavorite,
-  useUserBrief,
 } from '../hooks';
 import type { AvailabilityDto, PictureDto, ReviewDto } from '../types';
 
 const GALLERY_MODAL_ID = 'carDetailGalleryModal';
-const REVIEWS_CAROUSEL_ID = 'carDetailReviewsCarousel';
 const REVIEW_PAGE_PARAM = 'reviewPage';
 const PHOTO_PARAM = 'photo';
-/** Stable empty fallback so `useMemo` deps do not churn each render. */
+/** Stable empty fallback so memoized deps do not churn each render. */
 const EMPTY_REVIEW_ITEMS: ReviewDto[] = [];
 
 function parsePhotoIndex(raw: string | null, total: number): number | null {
@@ -84,27 +75,6 @@ function picturesToGalleryMedia(pictures: PictureDto[]): GalleryMediaItem[] {
   }));
 }
 
-function ReviewCardWithAuthor({ review }: { review: ReviewDto }) {
-  const { t, i18n } = useTranslation();
-  const authorQuery = useUserBrief(review.links.author);
-  const { forename, surname, avatarUrl } = displayedUser(authorQuery.data, t('browse.detail.deletedUser'));
-  const imageUrl = review.links.image ? apiAssetUrl(review.links.image) : null;
-  const imagePreviewUrl = review.links.image ? imageAssetUrl(review.links.image, 'thumb') : null;
-
-  return (
-    <ReviewCard
-      forename={forename}
-      surname={surname}
-      dateLabel={formatDateLong(review.createdAt, i18n.language)}
-      rating={review.rating ?? 0}
-      comment={review.comment}
-      imageUrl={imageUrl}
-      imagePreviewUrl={imagePreviewUrl}
-      avatarUrl={avatarUrl}
-    />
-  );
-}
-
 export default function CarDetailPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -118,7 +88,6 @@ export default function CarDetailPage() {
   const isLoggedIn = useSessionStore((s) => s.status === 'authenticated');
   const currentUser = useSessionStore((s) => s.currentUser);
   const isAdmin = currentUser?.role === 'admin';
-  // Admin pide vista privada del dueño para saber el rol (el DTO público no lo expone).
   const ownerQuery = useCarOwner(car?.links?.owner, isAdmin);
   const availQuery = useCarAvailabilities(car?.links?.availabilities);
   const similarQuery = useSimilarCars(car);
@@ -177,8 +146,6 @@ export default function CarDetailPage() {
     setSearchParams(next, { replace: true });
   }
 
-  // Preferir car.links.owner (siempre en el DTO) frente a esperar el GET del dueño;
-  // el fetch privado del admin no debe condicionar si se puede favoritar.
   const ownerUri = car?.links?.owner ?? ownerQuery.data?.links?.self;
   const isOwnerRequesting = sameResource(ownerUri, currentUser?.links?.self);
   const carIsFavoritable = isLoggedIn && !isOwnerRequesting;
@@ -190,11 +157,6 @@ export default function CarDetailPage() {
     if (untilParam) q.until = untilParam;
     return q;
   }, [src, fromParam, untilParam]);
-  const reviewSlides = useMemo(() => chunk(reviewItems, 2), [reviewItems]);
-  const [reviewSlide, setReviewSlide] = useState(0);
-  useEffect(() => {
-    setReviewSlide(0);
-  }, [resolvedId, reviewsIsListView, reviewItems.length]);
 
   function detailHref(extra: Record<string, string | number | undefined>): string | null {
     if (!resolvedId) return null;
@@ -241,7 +203,6 @@ export default function CarDetailPage() {
   const isFavorited = favoriteQuery.data ?? false;
   const favoriteAria = isFavorited ? t('carCard.favorite.remove') : t('carCard.favorite.add');
   const similarSearchHref = `${paths.search}?category=${car.type}`;
-  // The owner's id is only for the SPA route of their profile.
   const ownerRouteId = idFromUri(ownerUri);
   const ownerProfileLink =
     ownerRouteId != null
@@ -255,10 +216,6 @@ export default function CarDetailPage() {
     reviewsView: reviewsToggleView,
     ...(reviewsIsListView ? { reviewPage: 0 } : {}),
   });
-  const reviewSlideSafe =
-    reviewSlides.length === 0 ? 0 : Math.min(reviewSlide, reviewSlides.length - 1);
-  const canPrevReviewSlide = reviewSlideSafe > 0;
-  const canNextReviewSlide = reviewSlideSafe < reviewSlides.length - 1;
 
   return (
     <main className="car-detail-page container pb-4">
@@ -376,130 +333,36 @@ export default function CarDetailPage() {
             </div>
           </section>
 
-          <section className="card bg-white rounded-4 shadow-sm border-0 p-4 mt-4" id="listing-reviews">
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <h2 className="h5 fw-bold mb-0">{t('carDetail.reviews.title')}</h2>
-              <div className="d-flex align-items-center gap-2">
-                {!reviewsIsListView && reviewSlides.length > 1 ? (
-                  <div className="carouselHeader">
-                    <CarouselNavPair
-                      showPrev={canPrevReviewSlide}
-                      showNext={canNextReviewSlide}
-                      onPrev={() => setReviewSlide((s) => Math.max(0, s - 1))}
-                      onNext={() =>
-                        setReviewSlide((s) => Math.min(reviewSlides.length - 1, s + 1))
-                      }
-                      prevLabel={t('carDetail.reviews.carousel.prev')}
-                      nextLabel={t('carDetail.reviews.carousel.next')}
-                    />
-                  </div>
-                ) : null}
-                {reviewsHasMoreThanOnePage && reviewsToggleHref ? (
-                  <Link className="btn btn-sm btn-link text-decoration-none" to={reviewsToggleHref}>
-                    {reviewsIsListView
-                      ? t('carDetail.reviews.viewLess')
-                      : t('carDetail.reviews.viewAll')}
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-
-            {reviewsQuery.isLoading ? <LoadingBlock variant="inline" /> : null}
-
-            {reviewItems.length === 0 && !reviewsQuery.isLoading ? (
-              <p className="text-secondary mb-0">{t('carDetail.reviews.empty')}</p>
-            ) : null}
-
-            {reviewsIsListView && reviewItems.length > 0 ? (
-              <>
-                <div className="row row-cols-1 row-cols-md-2 g-3 mb-3">
-                  {reviewItems.map((review) => (
-                    <div className="col" key={review.links.self}>
-                      <ReviewCardWithAuthor review={review} />
-                    </div>
-                  ))}
-                </div>
-                <Pagination
-                  currentPage={reviewPage}
-                  totalPages={reviewPageCount}
-                  baseUrl={pagelessUrl(location.pathname, searchParams, REVIEW_PAGE_PARAM)}
-                  pageParam={REVIEW_PAGE_PARAM}
-                />
-              </>
-            ) : null}
-
-            {!reviewsIsListView && reviewItems.length > 0 ? (
-              <div id={REVIEWS_CAROUSEL_ID} className="carousel slide ryden-review-carousel">
-                <div className="carousel-inner">
-                  {reviewSlides.map((slideReviews, slideIndex) => (
-                    <div
-                      key={slideIndex}
-                      className={`carousel-item${slideIndex === reviewSlideSafe ? ' active' : ''}`}
-                      aria-hidden={slideIndex !== reviewSlideSafe}
-                    >
-                      <div className="row row-cols-1 row-cols-md-2 g-3 pb-2 align-items-stretch">
-                        {slideReviews.map((review) => (
-                          <div className="col d-flex" key={review.links.self}>
-                            <ReviewCardWithAuthor review={review} />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </section>
+          <CarDetailReviewsSection
+            carRouteId={resolvedId}
+            reviews={reviewItems}
+            isLoading={reviewsQuery.isLoading}
+            isListView={reviewsIsListView}
+            reviewPage={reviewPage}
+            reviewPageCount={reviewPageCount}
+            reviewPageParam={REVIEW_PAGE_PARAM}
+            baseUrl={pagelessUrl(location.pathname, searchParams, REVIEW_PAGE_PARAM)}
+            hasMoreThanOnePage={reviewsHasMoreThanOnePage}
+            toggleHref={reviewsToggleHref}
+          />
         </div>
 
         <div className="col-lg-4 order-2">
-          {isAdmin && car ? (
-            <div className="card bg-white border-0 shadow-sm rounded-4 mb-3 p-3">
-              <h6 className="fw-semibold mb-2">{t('carDetail.admin.sectionTitle')}</h6>
-              {ownerIsAdmin ? (
-                <p className="small text-secondary mb-0">{t('carDetail.admin.ownerIsAdmin')}</p>
-              ) : (
-                <>
-                  {adminSetCarStatus.isSuccess ? (
-                    <div className="alert alert-success py-2 small mb-2">
-                      {adminSetCarStatus.variables?.status === 'active'
-                        ? t('carDetail.admin.resumedSuccess')
-                        : t('carDetail.admin.pausedSuccess')}
-                    </div>
-                  ) : null}
-                  {adminSetCarStatus.isError ? (
-                    <div className="alert alert-danger py-2 small mb-2">
-                      {adminSetCarStatus.error instanceof ApiError
-                        || adminSetCarStatus.error instanceof Error
-                        ? apiErrorMessage(t, adminSetCarStatus.error)
-                        : t('carDetail.admin.error')}
-                    </div>
-                  ) : null}
-                  {car.status === 'active' || car.status === 'paused' ? (
-                    <button
-                      type="button"
-                      className="btn btn-warning btn-sm rounded-3 w-100"
-                      disabled={adminSetCarStatus.isPending || !ownerQuery.data}
-                      onClick={() => setConfirmPauseOpen(true)}
-                    >
-                      {t('carDetail.admin.pause')}
-                    </button>
-                  ) : null}
-                  {car.status === 'admin_paused' ? (
-                    <button
-                      type="button"
-                      className="btn btn-success btn-sm rounded-3 w-100"
-                      disabled={adminSetCarStatus.isPending}
-                      onClick={() =>
-                        adminSetCarStatus.mutate({ carSelfLink: car.links.self, status: 'active' })
-                      }
-                    >
-                      {t('carDetail.admin.resume')}
-                    </button>
-                  ) : null}
-                </>
-              )}
-            </div>
+          {isAdmin ? (
+            <CarDetailAdminCard
+              car={car}
+              ownerIsAdmin={ownerIsAdmin}
+              ownerLoaded={Boolean(ownerQuery.data)}
+              isPending={adminSetCarStatus.isPending}
+              isSuccess={adminSetCarStatus.isSuccess}
+              isError={adminSetCarStatus.isError}
+              error={adminSetCarStatus.error}
+              lastStatus={adminSetCarStatus.variables?.status}
+              onRequestPause={() => setConfirmPauseOpen(true)}
+              onResume={() =>
+                adminSetCarStatus.mutate({ carSelfLink: car.links.self, status: 'active' })
+              }
+            />
           ) : null}
           <div className="detail-reservation-sticky">
             {resolvedId ? (
@@ -518,29 +381,15 @@ export default function CarDetailPage() {
         </div>
       </div>
 
-      <section
-        className="similarVehiclesSection mt-5 pt-5 border-top border-secondary-subtle"
-        id="similarVehiclesSection"
-      >
-        <SimilarVehiclesHeader seeAllHref={similarSearchHref} />
-        {similarQuery.isLoading ? <LoadingBlock variant="grid" /> : null}
-        {(similarQuery.data ?? []).length === 0 && !similarQuery.isLoading ? (
-          <p className="text-secondary text-center mb-0">{t('carDetail.similarCarsWhenAvailable')}</p>
-        ) : (
-          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
-            {(similarQuery.data ?? []).map((similar) => (
-              <div className="col d-flex justify-content-center" key={similar.links.self}>
-                <BrowseCarCard car={similar} />
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <CarDetailSimilarSection
+        seeAllHref={similarSearchHref}
+        cars={similarQuery.data ?? []}
+        isLoading={similarQuery.isLoading}
+      />
 
       <ConfirmModal
         id="carDetailAdminPauseModal"
         title={t('admin.cars.pauseModal.title')}
-        // The plate is only exposed to the owner, so the admin sees the car named by its title.
         message={t('admin.cars.pauseModal.message', { plate: car.plate ?? titleWithYear })}
         action="#"
         cancelLabel={t('admin.cars.pauseModal.back')}

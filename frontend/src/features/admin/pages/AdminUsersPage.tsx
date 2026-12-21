@@ -6,7 +6,6 @@ import { MediaTypes } from '../../../api/mediaTypes';
 import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
 import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import type { UserDto } from '../../../api/types';
-import { sameResource } from '../../../api/uri';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { paths } from '../../../routes/paths';
@@ -15,12 +14,12 @@ import { openAuthenticatedBinary, patchUser, userDocumentPath } from '../api';
 import {
   parseAdminUserFilters,
   withAdminUserFilters,
-  type AdminBlockedFilter,
-  type AdminRoleFilter,
   type AdminUserListFilters,
 } from '../adminListFilters';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
+import AdminUsersFilterForm from '../components/AdminUsersFilterForm';
+import AdminUsersTable from '../components/AdminUsersTable';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 
@@ -29,72 +28,15 @@ const EMPTY_FILTERS: AdminUserListFilters = { q: '', role: '', blocked: '' };
 /** A destructive action waiting for the admin's confirmation. */
 type PendingUserAction = { user: UserDto; kind: 'block' | 'demote' };
 
-function UserDocRow({
-  type,
-  uploaded,
-  validated,
-  busy,
-  onView,
-  onToggleValidate,
-}: {
-  type: 'license' | 'identity';
-  uploaded?: boolean;
-  validated: boolean;
-  busy: boolean;
-  onView: () => void;
-  onToggleValidate: (next: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const label = t(`admin.users.docs.${type}`);
-  let statusLabel = t('admin.users.docs.missing');
-  let badgeClass = 'text-bg-secondary';
-  if (uploaded && validated) {
-    statusLabel = t('admin.users.docs.validated');
-    badgeClass = 'text-bg-success';
-  } else if (uploaded) {
-    statusLabel = t('admin.users.docs.pending');
-    badgeClass = 'text-bg-warning';
-  }
-
-  return (
-    <div className="d-flex flex-wrap align-items-center gap-1 mb-1">
-      <span className="small text-secondary">{label}:</span>
-      <span className={`badge ${badgeClass}`}>{statusLabel}</span>
-      {uploaded ? (
-        <>
-          <button
-            type="button"
-            className="btn btn-link btn-sm p-0"
-            disabled={busy}
-            onClick={onView}
-          >
-            {t('admin.users.docs.view')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-link btn-sm p-0"
-            disabled={busy}
-            onClick={() => onToggleValidate(!validated)}
-          >
-            {validated ? t('admin.users.docs.invalidate') : t('admin.users.docs.validate')}
-          </button>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
 export default function AdminUsersPage() {
   const { t } = useTranslation();
   const errorMessage = useAdminErrorMessage();
   const currentUser = useSessionStore((s) => s.currentUser);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  // Filtros aplicados viven en la URL (sanitizados); draft es solo el form editable.
   const applied = useMemo(() => parseAdminUserFilters(searchParams), [searchParams]);
   const [draft, setDraft] = useState<AdminUserListFilters>(() => parseAdminUserFilters(searchParams));
 
-  // Resync draft when applied filters change (back/forward), not on every page click.
   const appliedKey = JSON.stringify(applied);
   useEffect(() => {
     setDraft(applied);
@@ -158,7 +100,6 @@ export default function AdminUsersPage() {
       blocked: draft.blocked,
     };
     setDraft(next);
-    // Cambiar filtros vuelve a la primera página (el conteo cambia).
     setSearchParams(withPageIndex(withAdminUserFilters(searchParams, next), 0));
   };
 
@@ -188,68 +129,13 @@ export default function AdminUsersPage() {
         )}
       />
 
-      <form className="row g-2 align-items-end mb-3" onSubmit={onSubmitFilters}>
-        <div className="col-md-4">
-          <label className="form-label small mb-1" htmlFor="adminUserSearch">
-            {t('admin.users.filter.search')}
-          </label>
-          <input
-            id="adminUserSearch"
-            type="search"
-            className="form-control form-control-sm"
-            placeholder={t('admin.users.filter.searchPlaceholder')}
-            value={draft.q}
-            onChange={(e) => setDraft((prev) => ({ ...prev, q: e.target.value }))}
-            autoComplete="off"
-          />
-        </div>
-        <div className="col-md-3">
-          <label className="form-label small mb-1" htmlFor="adminUserRole">
-            {t('admin.users.filter.role')}
-          </label>
-          <select
-            id="adminUserRole"
-            className="form-select form-select-sm"
-            value={draft.role}
-            onChange={(e) => setDraft((prev) => ({ ...prev, role: e.target.value as AdminRoleFilter }))}
-          >
-            <option value="">{t('admin.users.filter.roleAll')}</option>
-            <option value="user">{t('admin.users.roles.user')}</option>
-            <option value="admin">{t('admin.users.roles.admin')}</option>
-          </select>
-        </div>
-        <div className="col-md-2">
-          <label className="form-label small mb-1" htmlFor="adminUserBlocked">
-            {t('admin.users.filter.status')}
-          </label>
-          <select
-            id="adminUserBlocked"
-            className="form-select form-select-sm"
-            value={draft.blocked}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, blocked: e.target.value as AdminBlockedFilter }))
-            }
-          >
-            <option value="">{t('admin.users.filter.statusAll')}</option>
-            <option value="false">{t('admin.users.filter.statusActive')}</option>
-            <option value="true">{t('admin.users.filter.statusBlocked')}</option>
-          </select>
-        </div>
-        <div className="col-md-3 d-flex gap-2">
-          <button type="submit" className="btn btn-primary btn-sm flex-grow-1">
-            {t('admin.users.filter.search')}
-          </button>
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm flex-grow-1"
-              onClick={onClearFilters}
-            >
-              {t('admin.users.filter.clear')}
-            </button>
-          ) : null}
-        </div>
-      </form>
+      <AdminUsersFilterForm
+        draft={draft}
+        hasActiveFilters={hasActiveFilters}
+        onDraftChange={setDraft}
+        onSubmit={onSubmitFilters}
+        onClear={onClearFilters}
+      />
 
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
       {list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
@@ -263,121 +149,24 @@ export default function AdminUsersPage() {
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white overflow-hidden">
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0 admin-table admin-table--users">
-              <thead className="table-light">
-                <tr>
-                  <th scope="col">{t('admin.users.col.name')}</th>
-                  <th scope="col">{t('admin.users.col.email')}</th>
-                  <th scope="col">{t('admin.users.col.role')}</th>
-                  <th scope="col">{t('admin.users.col.status')}</th>
-                  <th scope="col" className="admin-table__cell--wrap">{t('admin.users.col.docs')}</th>
-                  <th scope="col" className="text-end admin-table__cell--wrap">{t('admin.users.col.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((user) => {
-                  const isMe = sameResource(user.links.self, currentUser?.links?.self);
-                  const busy = busySelf === user.links.self;
-                  const roleKey = user.role === 'admin' ? 'admin' : 'user';
-                  const statusKey = user.blocked ? 'blocked' : 'active';
-                  return (
-                    <tr key={user.links.self}>
-                      <td>
-                        {user.forename} {user.surname}
-                        {isMe ? (
-                          <span className="badge text-bg-secondary ms-2">{t('admin.users.me')}</span>
-                        ) : null}
-                      </td>
-                      <td>{user.email ?? '—'}</td>
-                      <td>{t(`admin.users.roles.${roleKey}`)}</td>
-                      <td>{t(`admin.users.statuses.${statusKey}`)}</td>
-                      <td className="small admin-table__cell--wrap">
-                        <UserDocRow
-                          type="license"
-                          uploaded={user.licenseUploaded}
-                          validated={user.licenseValidated}
-                          busy={busy}
-                          onView={() => void onViewDocument(user, 'license')}
-                          onToggleValidate={(next) =>
-                            void runAction(user, () =>
-                              patchUser(user.links.self, { licenseValidated: next }),
-                            )
-                          }
-                        />
-                        <UserDocRow
-                          type="identity"
-                          uploaded={user.identityUploaded}
-                          validated={user.identityValidated}
-                          busy={busy}
-                          onView={() => void onViewDocument(user, 'identity')}
-                          onToggleValidate={(next) =>
-                            void runAction(user, () =>
-                              patchUser(user.links.self, { identityValidated: next }),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="text-end admin-table__cell--wrap">
-                        <div className="d-flex flex-wrap gap-1 justify-content-end">
-                          {user.role !== 'admin' && !isMe ? (
-                            <button
-                              type="button"
-                              className="btn btn-outline-primary btn-sm"
-                              disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { role: 'admin' }),
-                                )
-                              }
-                            >
-                              {t('admin.users.actions.promote')}
-                            </button>
-                          ) : null}
-                          {user.role === 'admin' && !isMe ? (
-                            <button
-                              type="button"
-                              className="btn btn-outline-warning btn-sm"
-                              disabled={busy}
-                              onClick={() => setPending({ user, kind: 'demote' })}
-                            >
-                              {t('admin.users.actions.demote')}
-                            </button>
-                          ) : null}
-                          {!user.blocked && !isMe ? (
-                            <button
-                              type="button"
-                              className="btn btn-outline-danger btn-sm"
-                              disabled={busy}
-                              onClick={() => setPending({ user, kind: 'block' })}
-                            >
-                              {t('admin.users.actions.block')}
-                            </button>
-                          ) : null}
-                          {user.blocked ? (
-                            <button
-                              type="button"
-                              className="btn btn-outline-success btn-sm"
-                              disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { blocked: false }),
-                                )
-                              }
-                            >
-                              {t('admin.users.actions.unblock')}
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AdminUsersTable
+          users={list.items}
+          currentUserSelf={currentUser?.links?.self}
+          busySelf={busySelf}
+          onViewDocument={(user, type) => void onViewDocument(user, type)}
+          onToggleDocumentValidation={(user, type, next) =>
+            void runAction(user, () =>
+              patchUser(
+                user.links.self,
+                type === 'license' ? { licenseValidated: next } : { identityValidated: next },
+              ),
+            )
+          }
+          onPromote={(user) => void runAction(user, () => patchUser(user.links.self, { role: 'admin' }))}
+          onRequestDemote={(user) => setPending({ user, kind: 'demote' })}
+          onRequestBlock={(user) => setPending({ user, kind: 'block' })}
+          onUnblock={(user) => void runAction(user, () => patchUser(user.links.self, { blocked: false }))}
+        />
       ) : null}
 
       <AdminPagination total={list.page.total} pageSize={effectivePageSize} currentPage={pageIndex} />
