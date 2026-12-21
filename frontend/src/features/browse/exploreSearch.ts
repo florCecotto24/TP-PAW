@@ -1,7 +1,9 @@
 import type { CarSort } from './types';
 import type { ExploreFilterOption } from '../../components/ryden';
+import { idFromUri } from '../../api/uri';
 import { paths } from '../../routes/paths';
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS } from './types';
+import type { NeighborhoodDto } from './types';
 
 export const SEARCH_PAGE_SIZE = 12;
 
@@ -33,12 +35,14 @@ export function urlSortToApiSort(urlSort: string): CarSort {
     case 'name,asc':
     case 'name,desc':
       return 'name';
-    case 'date,asc':
-    case 'rating,asc':
     case 'date,desc':
     default:
       return 'recent';
   }
+}
+
+export function neighborhoodOptions(data: NeighborhoodDto[] | undefined): Array<{ id: string; name: string }> {
+  return (data ?? []).map((n) => ({ id: idFromUri(n.links.self) ?? n.links.self, name: n.name }));
 }
 
 export function buildFilterOptions(

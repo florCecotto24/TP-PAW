@@ -3,11 +3,9 @@ import { useTranslation } from 'react-i18next';
 /** The orders of the search, with the texts of {@code SortBar}. */
 const SORT_OPTIONS = [
   ['date,desc', 'search.sort.dateDesc'],
-  ['date,asc', 'search.sort.dateAsc'],
   ['price,asc', 'search.sort.priceAsc'],
   ['price,desc', 'search.sort.priceDesc'],
   ['rating,desc', 'search.sort.ratingDesc'],
-  ['rating,asc', 'search.sort.ratingAsc'],
 ] as const;
 
 export interface SortSelectProps {

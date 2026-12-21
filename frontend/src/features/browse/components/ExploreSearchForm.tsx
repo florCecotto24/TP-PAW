@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SearchWithFilters } from '../../../components/ryden';
-import { idFromUri } from '../../../api/uri';
 import { paths } from '../../../routes/paths';
 import {
   categoryFilterOptions,
+  neighborhoodOptions,
   powertrainFilterOptions,
   priceMarketFilterOptions,
   ratingFilterOptions,
@@ -25,7 +25,7 @@ export interface ExploreSearchFormProps {
   clearFiltersHref?: string;
   /** Initial values (e.g. from URL on /search). */
   initial?: SearchFilters;
-  /** Si se define, no navega: actualiza filtros en el caller (página de búsqueda). */
+  /** If set, it does not navigate: it hands the filters to the caller (the search page). */
   onApply?: (filters: SearchFilters) => void;
   /**
    * With the filter row (the home). Without it the form is only the search bar: query, dates and
@@ -73,7 +73,7 @@ function fromMulti(
 }
 
 /**
- * Formulario de exploración con filtros.
+ * Exploration form with filters.
  */
 export default function ExploreSearchForm({
   formId,
@@ -136,14 +136,7 @@ export default function ExploreSearchForm({
     onUntilChange,
   );
 
-  const neighborhoodList = useMemo(
-    () =>
-      (neighborhoods.data ?? []).map((n) => ({
-        id: idFromUri(n.links.self) ?? n.links.self,
-        name: n.name,
-      })),
-    [neighborhoods.data],
-  );
+  const neighborhoodList = useMemo(() => neighborhoodOptions(neighborhoods.data), [neighborhoods.data]);
 
   const datePickerSlot = (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '.5rem' }}>
@@ -235,9 +228,7 @@ export default function ExploreSearchForm({
     navigate(clearFiltersHref);
   };
 
-  // Solo filtros con valor real. buildFilters() ya descarta flexMonth/
-  // flexDays cuando flexible=false (FlexibleDateControls pre-selecciona un mes en state local
-  // aunque el toggle esté apagado — no debe contar como filtro activo).
+  // Only real filters: buildFilters() drops flexMonth/flexDays when flexible is off (a month stays preselected).
   const showClear = !isEmptyFilters(buildFilters());
 
   return (

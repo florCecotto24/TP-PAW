@@ -6,8 +6,7 @@ export type SortValue =
   | 'date,asc'
   | 'price,asc'
   | 'price,desc'
-  | 'rating,desc'
-  | 'rating,asc';
+  | 'rating,desc';
 
 export interface SortBarProps {
   baseUrl: string;
@@ -25,7 +24,6 @@ const SORT_OPTIONS: SortValue[] = [
   'price,asc',
   'price,desc',
   'rating,desc',
-  'rating,asc',
 ];
 
 function sortLabelKey(sort: SortValue): string {
@@ -35,7 +33,6 @@ function sortLabelKey(sort: SortValue): string {
     'price,asc': 'search.sort.priceAsc',
     'price,desc': 'search.sort.priceDesc',
     'rating,desc': 'search.sort.ratingDesc',
-    'rating,asc': 'search.sort.ratingAsc',
   };
   return map[sort];
 }

@@ -33,7 +33,6 @@ const MY_CARS_URL_SORTS = new Set([
   'price,asc',
   'price,desc',
   'rating,desc',
-  'rating,asc',
 ]);
 
 export interface MyCarsFilters {

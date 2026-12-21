@@ -27,7 +27,6 @@ const URL_SORTS = new Set([
   'date,asc',
   'price,asc',
   'price,desc',
-  'rating,asc',
   'rating,desc',
 ]);
 

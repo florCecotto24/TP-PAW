@@ -13,6 +13,7 @@ import {
   apiSortToUrlSort,
   categoryFilterOptions,
   hasActiveSearchFilters,
+  neighborhoodOptions,
   powertrainFilterOptions,
   priceMarketFilterOptions,
   ratingChipOptions,
@@ -29,7 +30,6 @@ import { pageCount, useNeighborhoods, useSearchCarsPage } from '../hooks';
 import { filtersToSearchParams, parseFilters, type SearchFilters } from '../searchFilters';
 import { paths } from '../../../routes/paths';
 import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
-import { idFromUri } from '../../../api/uri';
 import { formatCurrency } from '../../../api/format';
 
 const RESULTS_TITLE_ID = 'search-results-title';
@@ -59,10 +59,7 @@ export default function SearchPage() {
 
   const catalogs = useMemo<ActiveFilterCatalogs>(
     () => ({
-      neighborhoods: (neighborhoods.data ?? []).map((n) => ({
-        id: idFromUri(n.links.self) ?? n.links.self,
-        name: n.name,
-      })),
+      neighborhoods: neighborhoodOptions(neighborhoods.data),
       category: categoryFilterOptions(t),
       transmission: transmissionFilterOptions(t),
       powertrain: powertrainFilterOptions(t),
