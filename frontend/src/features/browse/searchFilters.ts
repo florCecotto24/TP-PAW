@@ -1,6 +1,6 @@
 // Bidirectional mapping between URL search params and SearchFilters for /search.
 
-import { expandItemTemplate } from '../../api/apiDiscovery';
+import { idFromUri } from '../../api/uri';
 import {
   CAR_SORTS,
   CAR_TYPES,
@@ -8,6 +8,7 @@ import {
   TRANSMISSIONS,
   type CarSort,
   type CarType,
+  type NeighborhoodDto,
   type Powertrain,
   type Transmission,
 } from './types';
@@ -158,10 +159,12 @@ export function parseFilters(params: URLSearchParams): SearchFilters {
 }
 
 /**
- * Serializa filtros para la API REST (`q`, sort API, arrays → keys repetidas).
+ * Serializes filters for the REST API (`q`, API sort, arrays as repeated keys).
+ * Neighborhood IDs from the SPA URL are resolved against the loaded catalog URNs.
  */
 export function filtersToApiParams(
   filters: SearchFilters,
+  neighborhoods: readonly NeighborhoodDto[] = [],
 ): Record<string, string | string[] | number | boolean> {
   const out: Record<string, string | string[] | number | boolean> = {};
   if (filters.q?.trim()) out.q = filters.q.trim();
@@ -173,8 +176,19 @@ export function filtersToApiParams(
   if (filters.priceMarket?.length) out.priceMarket = [...filters.priceMarket];
   if (filters.rating?.length) out.rating = [...filters.rating];
   if (filters.neighborhoodIds?.length) {
-    // The SPA URL keeps the ids (deep link); the API filters by each neighborhood's URN.
-    out.neighborhood = filters.neighborhoodIds.map((id) => expandItemTemplate('neighborhoods', String(id)));
+    const urnById = new Map<number, string>();
+    for (const n of neighborhoods) {
+      const id = Number(idFromUri(n.links.self));
+      if (Number.isInteger(id) && id > 0) {
+        urnById.set(id, n.links.self);
+      }
+    }
+    const resolved = filters.neighborhoodIds
+      .map((id) => urnById.get(id))
+      .filter((urn): urn is string => urn !== undefined);
+    if (resolved.length > 0) {
+      out.neighborhood = resolved;
+    }
   }
   if (filters.flexible) {
     out.flexible = true;

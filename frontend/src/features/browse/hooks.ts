@@ -65,9 +65,13 @@ export function useRecentCars(pageIndex = 0) {
 // --- Búsqueda paginada (navega res.page.next/prev) ---------------------------
 // pageParam = URL absoluta de la página (null = primera, usa CARS_PATH+filtros).
 export function useSearchCars(filters: SearchFilters, pageSize = 12) {
+  const hasNeighborhoodFilter = Boolean(filters.neighborhoodIds?.length);
+  const neighborhoodsQuery = useNeighborhoods();
+  const apiParams = filtersToApiParams(filters, neighborhoodsQuery.data ?? []);
   return useInfiniteQuery({
-    queryKey: ['browse', 'cars', 'search', filtersToApiParams(filters), pageSize],
+    queryKey: ['browse', 'cars', 'search', apiParams, pageSize],
     initialPageParam: null as string | null,
+    enabled: !hasNeighborhoodFilter || !neighborhoodsQuery.isLoading,
     queryFn: async ({ pageParam }) => {
       if (pageParam) {
         // Página subsiguiente: navego el link tal cual lo dio la API.
@@ -76,7 +80,7 @@ export function useSearchCars(filters: SearchFilters, pageSize = 12) {
       }
       const res = await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
         accept: MediaTypes.carSummary,
-        query: { ...filtersToApiParams(filters), pageSize },
+        query: { ...apiParams, pageSize },
       });
       return { items: res.data ?? [], page: res.page };
     },
@@ -103,12 +107,16 @@ const SEARCH_PAGE_SIZE = 12;
 
 /** Búsqueda paginada (una página). */
 export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize = SEARCH_PAGE_SIZE) {
+  const hasNeighborhoodFilter = Boolean(filters.neighborhoodIds?.length);
+  const neighborhoodsQuery = useNeighborhoods();
+  const apiParams = filtersToApiParams(filters, neighborhoodsQuery.data ?? []);
   return useQuery({
-    queryKey: ['browse', 'cars', 'search-page', filtersToApiParams(filters), page, pageSize],
+    queryKey: ['browse', 'cars', 'search-page', apiParams, page, pageSize],
+    enabled: !hasNeighborhoodFilter || !neighborhoodsQuery.isLoading,
     queryFn: async () => {
       const res = await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
         accept: MediaTypes.carSummary,
-        query: { ...filtersToApiParams(filters), page, pageSize },
+        query: { ...apiParams, page, pageSize },
       });
       return { items: res.data ?? [], page: res.page };
     },
