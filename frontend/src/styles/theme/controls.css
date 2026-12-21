@@ -129,8 +129,8 @@
     --bs-btn-border-color: var(--color-danger);
     --bs-btn-hover-bg: var(--color-danger);
     --bs-btn-hover-border-color: var(--color-danger);
-    --bs-btn-active-bg: #8F1F2B;
-    --bs-btn-active-border-color: #8F1F2B;
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
     --bs-btn-disabled-color: var(--color-danger);
     --bs-btn-disabled-border-color: var(--color-danger);
     background-color: rgba(255, 255, 255, 0.6);
@@ -157,7 +157,7 @@
     --bs-btn-hover-color: var(--color-on-primary);
     --bs-btn-hover-bg: color-mix(in srgb, var(--color-warning-text) 85%, var(--color-heading));
     --bs-btn-hover-border-color: color-mix(in srgb, var(--color-warning-text) 85%, var(--color-heading));
-    --bs-btn-focus-shadow-rgb: 138, 83, 0;
+    --bs-btn-focus-shadow-rgb: var(--bs-warning-rgb);
     --bs-btn-active-color: var(--color-on-primary);
     --bs-btn-active-bg: color-mix(in srgb, var(--color-warning-text) 75%, var(--color-heading));
     --bs-btn-active-border-color: color-mix(in srgb, var(--color-warning-text) 75%, var(--color-heading));
@@ -169,10 +169,10 @@
 .btn-danger {
     --bs-btn-bg: var(--color-danger);
     --bs-btn-border-color: var(--color-danger);
-    --bs-btn-hover-bg: #8F1F2B;
-    --bs-btn-hover-border-color: #8F1F2B;
-    --bs-btn-active-bg: #7A1A25;
-    --bs-btn-active-border-color: #7A1A25;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--color-danger) 85%, var(--color-heading));
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--color-danger) 85%, var(--color-heading));
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
     --bs-btn-disabled-bg: var(--color-danger);
     --bs-btn-disabled-border-color: var(--color-danger);
 }
@@ -182,18 +182,18 @@
     --bs-btn-border-color: var(--color-good);
     --bs-btn-hover-bg: var(--color-good);
     --bs-btn-hover-border-color: var(--color-good);
-    --bs-btn-active-bg: #17543A;
-    --bs-btn-active-border-color: #17543A;
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
     background-color: rgba(255, 255, 255, 0.6);
 }
 
 .btn-success {
     --bs-btn-bg: var(--color-good);
     --bs-btn-border-color: var(--color-good);
-    --bs-btn-hover-bg: #17543A;
-    --bs-btn-hover-border-color: #17543A;
-    --bs-btn-active-bg: #124530;
-    --bs-btn-active-border-color: #124530;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--color-good) 85%, var(--color-heading));
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--color-good) 85%, var(--color-heading));
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
 }
 
 .btn-link {
@@ -294,12 +294,8 @@ input.form-control::-webkit-calendar-picker-indicator:focus-visible {
     border-color: var(--color-border) !important;
 }
 
-.modal-overlay--warning .modal__content {
-    border-top-color: var(--color-warning-text);
-}
-
 .modal-backdrop {
-    --bs-backdrop-bg: #122036;
+    --bs-backdrop-bg: color-mix(in srgb, var(--color-heading) 64%, black);
     --bs-backdrop-opacity: 0.55;
 }
 

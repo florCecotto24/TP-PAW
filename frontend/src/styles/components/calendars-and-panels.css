@@ -55,9 +55,9 @@
     background: linear-gradient(
         90deg,
         var(--color-danger) 0%,
-        #ffc107 calc(var(--avg-pct) - var(--fade-width)),
+        var(--color-star) calc(var(--avg-pct) - var(--fade-width)),
         var(--color-good) var(--avg-pct),
-        #ffc107 calc(var(--avg-pct) + var(--fade-width)),
+        var(--color-star) calc(var(--avg-pct) + var(--fade-width)),
         var(--color-danger) 100%
     );
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);

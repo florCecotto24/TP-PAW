@@ -184,7 +184,9 @@
     }
 }
 
-.dropdown-menu {
+.dropdown-menu,
+.ryden-catalog-menu {
+    --bs-dropdown-link-active-color: var(--color-on-primary);
     --bs-dropdown-bg: var(--color-surface);
     --bs-dropdown-border-radius: 20px;
     --bs-dropdown-padding-x: 8px;

@@ -41,19 +41,15 @@
     --bs-dropdown-link-color: var(--bs-body-color);
     --bs-dropdown-link-hover-color: var(--bs-body-color);
     --bs-dropdown-link-hover-bg: var(--color-tint);
-    --bs-dropdown-link-active-color: #fff;
-    --bs-dropdown-link-active-bg: var(--color-primary);
-    --bs-dropdown-item-border-radius: 12px;
     position: absolute;
     top: 100%;
     left: 0;
     z-index: 1000;
     width: 100%;
     margin-top: 0.125rem;
-    background-color: var(--color-surface);
+    background-color: var(--bs-dropdown-bg);
     border: 1px solid var(--color-border);
-    border-radius: 20px;
-    box-shadow: var(--shadow-card);
+    border-radius: var(--bs-dropdown-border-radius);
 }
 
 /* Login / register: fit viewport; scroll only on very short screens inside main */
@@ -189,15 +185,15 @@ body.modal-open {
 }
 
 .modal-overlay--success .modal__content {
-    border-top: 6px solid #22a06b;
+    border-top: 6px solid var(--color-good);
 }
 
 .modal-overlay--warning .modal__content {
-    border-top: 6px solid #f5a524;
+    border-top: 6px solid var(--color-warning-text);
 }
 
 .modal-overlay--danger .modal__content {
-    border-top: 6px solid #e5484d;
+    border-top: 6px solid var(--color-danger);
 }
 
 /* Modal: boton de cierre */

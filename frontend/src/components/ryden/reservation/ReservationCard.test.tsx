@@ -2,33 +2,24 @@ import { describe, expect, it } from 'vitest';
 import type { ReservationStatus } from '../../../features/reservations/types';
 import { statusBadgeClass } from './ReservationCard';
 
-const ALL_STATUSES = Object.keys({
-  pending: true,
-  accepted: true,
-  started: true,
-  cancelled: true,
-  cancelled_by_rider: true,
-  cancelled_by_owner: true,
-  cancelled_due_to_missing_payment_proof: true,
-  finished: true,
-} satisfies Record<ReservationStatus, true>) as ReservationStatus[];
-
-const REPOINTED_BADGE_CLASSES = new Set([
-  'bg-success',
-  'bg-danger',
-  'bg-info',
-  'text-bg-warning',
-  'bg-secondary-subtle',
-  'text-secondary-emphasis',
-]);
+const BADGE_CLASS_BY_STATUS: [ReservationStatus, string][] = [
+  ['pending', 'text-bg-warning'],
+  ['accepted', 'bg-success'],
+  ['started', 'bg-info'],
+  ['cancelled', 'bg-danger'],
+  ['cancelled_by_rider', 'bg-danger'],
+  ['cancelled_by_owner', 'bg-danger'],
+  ['cancelled_due_to_missing_payment_proof', 'bg-danger'],
+  ['finished', 'bg-secondary-subtle text-secondary-emphasis'],
+];
 
 describe('statusBadgeClass', () => {
-  it.each(ALL_STATUSES)('testStatusUsesOnlyPaletteBadgeClasses (%s)', (status) => {
+  it.each(BADGE_CLASS_BY_STATUS)('testStatusBadgeClass (%s)', (status, expected) => {
     // 2.Act
-    const classes = statusBadgeClass(status).split(' ');
+    const classes = statusBadgeClass(status);
 
     // 3.Assert
-    expect(classes.filter((c) => !REPOINTED_BADGE_CLASSES.has(c))).toEqual([]);
+    expect(classes).toBe(expected);
   });
 
   it('testEachStatusGroupGetsItsOwnPill', () => {

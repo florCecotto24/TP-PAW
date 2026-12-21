@@ -148,7 +148,7 @@
     --bs-info-text-emphasis:         var(--color-primary);
     --bs-info-bg-subtle:             var(--color-tint);
     --bs-info-border-subtle:         var(--color-line);
-    --bs-form-invalid-color:        var(--color-danger);
+    --bs-form-invalid-color:         var(--color-danger);
     --bs-form-invalid-border-color:  var(--color-danger);
     --bs-form-valid-color:           var(--color-good);
     --bs-form-valid-border-color:    var(--color-good);

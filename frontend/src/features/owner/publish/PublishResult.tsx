@@ -41,11 +41,11 @@ export default function PublishResult({
                   <div className="card-body">
                     <p className="mb-2">
                       <strong>{t('owner.pending.brandLabel')}:</strong> {car.brandName}
-                      <span className="badge bg-warning text-dark ms-2">{t('owner.pending.pendingNote')}</span>
+                      <span className="badge bg-warning ms-2">{t('owner.pending.pendingNote')}</span>
                     </p>
                     <p className="mb-0">
                       <strong>{t('owner.pending.modelLabel')}:</strong> {car.modelName}
-                      <span className="badge bg-warning text-dark ms-2">{t('owner.pending.pendingNote')}</span>
+                      <span className="badge bg-warning ms-2">{t('owner.pending.pendingNote')}</span>
                     </p>
                   </div>
                 </div>
