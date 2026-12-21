@@ -445,17 +445,14 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     private ReservationChatDigestMessageEntry toDigestMessageEntry(
             final ReservationMessage message, final Locale mailLocale) {
         final User sender = message.getSender();
-        // Avoid navigating m.attachment (would load StoredFile LOB). For body-less messages, a
-        // generic placeholder is enough for the digest preview.
+        // The file id is enough: navigating m.attachment would load the stored file.
         final String body = message.getBody();
-        final String attachmentFileName =
-                (body == null || body.isBlank()) && message.getAttachmentFileId() != null
-                        ? "attachment"
-                        : null;
+        final boolean attachmentOnly = (body == null || body.isBlank()) && message.getAttachmentFileId() != null;
         return new ReservationChatDigestMessageEntry(
                 formatDisplayName(sender),
-                truncateForEmailPreview(body, attachmentFileName),
-                WallDateTimeDisplayFormat.formatUtcAsWallLocalNoSeconds(message.getCreatedAt(), mailLocale));
+                truncateForEmailPreview(body),
+                WallDateTimeDisplayFormat.formatUtcAsWallLocalNoSeconds(message.getCreatedAt(), mailLocale),
+                attachmentOnly);
     }
 
     private void validateBodyLength(final String trimmed) {
@@ -608,17 +605,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
         return car.getBrand() + " " + car.getModel();
     }
 
-    private static String truncateForEmailPreview(final String body, final String attachmentFileName) {
-        if (attachmentFileName != null && !attachmentFileName.isBlank()) {
-            if (body == null || body.isBlank()) {
-                return attachmentFileName;
-            }
-            final String combined = body + " [" + attachmentFileName + "]";
-            if (combined.length() <= EMAIL_PREVIEW_MAX_LENGTH) {
-                return combined;
-            }
-            return combined.substring(0, EMAIL_PREVIEW_MAX_LENGTH) + "…";
-        }
+    private static String truncateForEmailPreview(final String body) {
         if (body == null || body.isBlank()) {
             return "";
         }

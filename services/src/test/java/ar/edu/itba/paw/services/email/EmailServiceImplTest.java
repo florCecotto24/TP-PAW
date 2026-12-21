@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -42,6 +44,9 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestConversationEntry;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestMessageEntry;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -389,6 +394,29 @@ public class EmailServiceImplTest {
         final List<String> bodies = bodies(sender);
         Assertions.assertTrue(bodies.get(0).contains("We received your reservation request"));
         Assertions.assertTrue(bodies.get(1).contains("You have a new reservation request"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, Sent a file", "es, Envió un archivo"})
+    public void testAMessageWithOnlyAFileIsDescribedInTheLanguageOfTheDigest(
+            final String language, final String expected) throws Exception {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+        final ReservationChatDigestEmailPayload digest = ReservationChatDigestEmailPayload.builder()
+                .messageLocale(Locale.forLanguageTag(language))
+                .recipientEmail("rider@test.com")
+                .recipientFullName("Rider Name")
+                .totalMessageCount(1)
+                .conversations(List.of(new ReservationChatDigestConversationEntry(
+                        "brandTest modelTest", 41L, "http://localhost/my-reservations/41?chat=open",
+                        List.of(new ReservationChatDigestMessageEntry("Owner Name", "", "01/05/2026 10:00", true)))))
+                .build();
+
+        // 2.Act
+        serviceRenderingTemplatesWith(sender).sendReservationChatDigestEmail(digest);
+
+        // 3.Assert
+        Assertions.assertTrue(bodies(sender).get(0).contains(expected));
     }
 
     /** Renders the real templates with the real mail bundle, as the production engine does. */
