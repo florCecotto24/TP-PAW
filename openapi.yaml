@@ -1588,8 +1588,9 @@ paths:
           "cancelled_by_owner" }. Genera obligación de reintegro si correspondía.
         - Marcar el auto devuelto (owner) → { "carReturned": true }. Puede
           pasar la reserva a FINISHED.
-        Un campo que no corresponde al rol de quien llama da `403`; una
-        transición que el estado no permite, `409`.
+        Cada `PATCH` lleva una sola de estas acciones: más de una, o
+        `carReturned: false`, es un `400`. Un campo que no corresponde al rol
+        de quien llama da `403`; una transición que el estado no permite, `409`.
       requestBody:
         required: true
         content:
@@ -3165,7 +3166,10 @@ components:
           type: string
           enum: [accepted, cancelled_by_rider, cancelled_by_owner]
           description: "`accepted` lo manda el rider para confirmar el pago; las cancelaciones, cada parte la suya."
-        carReturned: { type: boolean }
+        carReturned:
+          type: boolean
+          enum: [true]
+          description: Solo marca el auto como devuelto (owner).
         startDate: { type: string, format: date-time, description: Solo PENDING impaga (rider). }
         endDate: { type: string, format: date-time }
 
