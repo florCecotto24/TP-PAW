@@ -199,6 +199,9 @@ public final class MessageKeys {
     /** Invalid path/query/header parameter (Jersey {@code ParamException}). */
     public static final String ERROR_INVALID_REQUEST_PARAMETER = "error.invalidRequestParameter";
 
+    /** A body or parameter failed its {@code @Valid} constraints; each field carries its own message. */
+    public static final String ERROR_VALIDATION_FAILED = "error.validationFailed";
+
     /** A {@code page} query param below 1. */
     public static final String ERROR_INVALID_PAGE = "error.invalidPage";
 

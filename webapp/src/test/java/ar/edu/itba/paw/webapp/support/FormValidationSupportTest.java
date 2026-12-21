@@ -103,7 +103,7 @@ class FormValidationSupportTest {
         final ConstraintViolation<?> violation = thrownViolation();
 
         // 2.Act
-        final ValidationErrorDto dto = ValidationErrorDto.fromConstraintViolations(List.of(violation));
+        final ValidationErrorDto dto = ValidationErrorDto.fromConstraintViolations(List.of(violation), "invalid");
 
         // 3.Assert
         assertEquals(1, dto.getErrors().size());
