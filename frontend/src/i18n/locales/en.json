@@ -162,6 +162,7 @@
       "reservation.cancel.notAllowed": "The reservation can't be cancelled in this state.",
       "reservation.edit.notAllowed": "The reservation can't be edited in this state.",
       "reservation.paymentProof.deadlinePassed": "The payment deadline for this reservation has passed.",
+      "reservation.notFound": "We could not find that reservation.",
       "reservation.paymentReceipt.required": "Upload the payment receipt before confirming the reservation.",
       "reservation.accept.notPending": "Only a pending reservation can be confirmed.",
       "error.invalidPage": "The page must be 1 or greater.",

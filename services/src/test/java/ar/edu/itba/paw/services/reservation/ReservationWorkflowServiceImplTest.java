@@ -21,6 +21,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -542,6 +543,9 @@ class ReservationWorkflowServiceImplTest {
 
     @Test
     void testPatchReservationThrowsWhenStatusIsNeitherAcceptedNorAParticipantCancel() {
+        // 1.Arrange
+        Mockito.when(reservationService.getReservationById(100L)).thenReturn(Optional.of(existingReservation(100L)));
+
         // 2.Act / 3.Assert
         Assertions.assertThrows(
                 ReservationCancelNotAllowedException.class,
@@ -550,10 +554,38 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
+    void testPatchReservationOfAMissingReservationIsNotFound() {
+        // 1.Arrange
+        Mockito.when(reservationService.getReservationById(404L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        final ReservationNotFoundException thrown = Assertions.assertThrows(
+                ReservationNotFoundException.class,
+                () -> workflowService.patchReservation(20L, 404L, Reservation.Status.CANCELLED_BY_RIDER, null, null, null));
+        Assertions.assertEquals(MessageKeys.RESERVATION_NOT_FOUND, thrown.getMessageCode());
+    }
+
+    private static Reservation existingReservation(final long reservationId) {
+        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
+        final Car car = Car.builder()
+                .id(1L).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
+        final OffsetDateTime start = OffsetDateTime.parse("2030-06-01T10:00:00Z");
+        return Reservation.builder()
+                .id(reservationId).rider(User.identities(20L, "rider@test.com", "Rider", "Test")).car(car)
+                .status(Reservation.Status.PENDING).totalPrice(new BigDecimal("100.00"))
+                .startDate(start).endDate(start.plusDays(2)).createdAt(start).updatedAt(start)
+                .build();
+    }
+
+    @Test
     void testPatchReservationLetsOnlyTheRiderConfirmThePayment() {
         // 1.Arrange — the caller is not the rider of the reservation
         final long ownerId = 10L;
         final long reservationId = 100L;
+        Mockito.when(reservationService.getReservationById(reservationId))
+                .thenReturn(Optional.of(existingReservation(reservationId)));
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -599,6 +631,7 @@ class ReservationWorkflowServiceImplTest {
                 Mockito.eq("cancelled_by_rider"),
                 ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
         Mockito.when(reservationService.getReservationById(reservationId))
+                .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(cancelled));
 

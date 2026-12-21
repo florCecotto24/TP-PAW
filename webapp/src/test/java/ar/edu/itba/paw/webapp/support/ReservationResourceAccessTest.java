@@ -67,10 +67,22 @@ class ReservationResourceAccessTest {
         // 1.Arrange
         when(reservationService.getRiderReservationById(99L, 5L)).thenReturn(Optional.empty());
         when(reservationService.getOwnerReservationById(99L, 5L)).thenReturn(Optional.empty());
+        when(reservationService.getReservationById(5L)).thenReturn(Optional.of(reservation));
 
         // 2.Act / 3.Assert
         assertFalse(access.canViewReservation(5L, stranger));
         assertThrows(AccessDeniedException.class, () -> access.requireViewReservation(5L, stranger));
+    }
+
+    @Test
+    void testAMissingReservationPassesSoTheResourceAnswersNotFound() {
+        // 1.Arrange
+        when(reservationService.getRiderReservationById(99L, 6L)).thenReturn(Optional.empty());
+        when(reservationService.getOwnerReservationById(99L, 6L)).thenReturn(Optional.empty());
+        when(reservationService.getReservationById(6L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        assertTrue(access.canViewReservation(6L, stranger));
     }
 
     @Test

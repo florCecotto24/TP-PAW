@@ -14,6 +14,9 @@ public final class MessageKeys {
     // reservation
     public static final String RESERVATION_CONFLICT_OVERLAP = "reservation.conflict.overlap";
     public static final String RESERVATION_RIDER_LISTING_NOT_FOUND = "reservation.rider.listingNotFound";
+
+    /** The reservation named by the request does not exist. */
+    public static final String RESERVATION_NOT_FOUND = "reservation.notFound";
     public static final String RESERVATION_RIDER_DATES_REQUIRED = "reservation.rider.datesRequired";
     public static final String RESERVATION_RIDER_DATES_INVALID_FORMAT = "reservation.rider.datesInvalidFormat";
     public static final String RESERVATION_RIDER_END_NOT_AFTER_START = "reservation.rider.endNotAfterStart";

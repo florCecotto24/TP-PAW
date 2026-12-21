@@ -1,0 +1,129 @@
+package ar.edu.itba.paw.webapp.controller.reservation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.web.context.WebApplicationContext;
+
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/** {@code GET} and {@code PATCH /reservations/{id}}: 404 when the reservation does not exist, 403 when it is not yours. */
+@SpringJUnitWebConfig(WebContextSmokeConfig.class)
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
+})
+class ReservationItemAccessHttpTest {
+
+    private static final String OWNER = "item-owner@example.com";
+    private static final String RIDER = "item-rider@example.com";
+    private static final String STRANGER = "item-stranger@example.com";
+    private static final String PASSWORD = "secret-pass-12";
+    private static final String CANCEL_BODY = "{\"status\":\"cancelled_by_rider\"}";
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+    private long reservationId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        insertAccount(OWNER);
+        insertAccount(RIDER);
+        insertAccount(STRANGER);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, 'ITM001', 'MANUAL', 'GASOLINE')",
+                idOf(OWNER));
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        jdbcTemplate.update(
+                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at)"
+                        + " SELECT ?, id, ?, ?, 'pending', ?, ? FROM cars WHERE plate = 'ITM001'",
+                idOf(RIDER), now.plusDays(10), now.plusDays(12), now, now);
+        reservationId = jdbcTemplate.queryForObject("SELECT id FROM reservations", Long.class);
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "reservations", "cars", "users");
+    }
+
+    @Test
+    void testAMissingReservationIsNotFoundForAUser() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + (reservationId + 1000), VndMediaType.RESERVATION_V1_JSON,
+                ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testAReservationOfOthersIsForbidden() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON,
+                ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testPatchingAMissingReservationIsNotFound() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/reservations/" + (reservationId + 1000), VndMediaType.RESERVATION_V1_JSON, CANCEL_BODY,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    private long idOf(final String email) {
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private void insertAccount(final String email) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', 'USER')",
+                email, passwordEncoder.encode(PASSWORD));
+    }
+}

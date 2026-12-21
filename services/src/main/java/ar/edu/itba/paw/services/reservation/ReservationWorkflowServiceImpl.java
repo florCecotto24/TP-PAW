@@ -414,6 +414,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final Boolean carReturned,
             final String fromDateTimeWall,
             final String untilDateTimeWall) {
+        if (reservationService.getReservationById(reservationId).isEmpty()) {
+            throw new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND);
+        }
         if (status == Reservation.Status.ACCEPTED) {
             if (queryService.getRiderReservationById(viewerUserId, reservationId).isEmpty()) {
                 throw ReservationAccessDeniedException.denied();
