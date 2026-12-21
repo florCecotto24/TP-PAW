@@ -31,6 +31,7 @@ import ar.edu.itba.paw.util.ReservationMailComposer;
 import ar.edu.itba.paw.util.ReservationServiceSupport;
 
 import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.user.UserService;
 /**
  * Money side of the reservation lifecycle: rider payment receipt uploads, owner refund
@@ -57,11 +58,13 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     private final ExpiredPaymentProofRowCanceller expiredPaymentProofRowCanceller;
     private final ReservationSweepRowProcessor sweepRowProcessor;
     private final Clock clock;
+    private final ReservationBookingChecks bookingChecks;
 
     @Autowired
     public ReservationPaymentServiceImpl(
             @Lazy final ReservationService reservationService,
             final UserService userService,
+            final CarService carService,
             final StoredFileService storedFileService,
             final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
             final ReservationServiceSupport support,
@@ -80,6 +83,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         this.expiredPaymentProofRowCanceller = expiredPaymentProofRowCanceller;
         this.sweepRowProcessor = sweepRowProcessor;
         this.clock = clock;
+        this.bookingChecks = new ReservationBookingChecks(userService, carService);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -158,6 +162,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         if (r.getPaymentProofDeadlineAt().isPresent() && now.isAfter(r.getPaymentProofDeadlineAt().get())) {
             throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
+        // The same checks as booking it: no payment goes to a car or an owner that stopped being bookable.
+        bookingChecks.lockBookable(riderId, r.getCarId());
         final StoredFile file = storedFileService.create(riderId, originalFilename, contentType, data);
         // The status and the deadline are checked again on the locked row.
         final ReceiptAttachment attachment =
@@ -175,6 +181,10 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Transactional
     public Reservation acceptWithPaymentReceipt(final long riderId, final long reservationId) {
         final OffsetDateTime now = OffsetDateTime.now(clock);
+        final Reservation pending = queryService.getRiderReservationById(riderId, reservationId)
+                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+        // Locks the rider and the car before the reservation, the order every booking step takes.
+        bookingChecks.lockBookable(riderId, pending.getCarId());
         final PaymentConfirmation outcome = reservationService.acceptWithPaymentReceipt(reservationId, riderId, now);
         switch (outcome) {
             case ACCEPTED -> {
