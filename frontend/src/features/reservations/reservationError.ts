@@ -17,3 +17,12 @@ export function reservationActionError(
   }
   return t(`res.${section}.actionError.generic`);
 }
+
+/**
+ * The message of a reservation list that failed to load: what the API says when it names the problem with a
+ * translated code, else the list's own generic message.
+ */
+export function reservationListError(t: TFunction, err: unknown): string {
+  const fromBody = apiErrorMessage(t, err);
+  return fromBody !== t('error.generic') ? fromBody : t('res.list.error');
+}
