@@ -47,7 +47,7 @@ During SPA development, Vite typically serves the UI on its own port with `base:
 
 ### Data source and schema (JPA)
 
-PostgreSQL **`DataSource`** is built in **`RydenDataSourceFactory`**: idempotent baseline **`classpath:db/ryden_baseline.sql`**, then **Flyway** on **`classpath:db/migration/`** (`V2__`, `V3__`, …).
+PostgreSQL **`DataSource`** is built in **`RydenDataSourceFactory`**: it applies **`classpath:db/ryden_baseline.sql`** only on databases without Flyway history, then runs **Flyway** on **`classpath:db/migration/`** (`V2__`, `V3__`, …).
 
 At runtime, **`application.properties`** must keep `hibernate.hbm2ddl.auto=update` — **course requirement** (do not change to `none` / `validate`). `WebConfig#entityManagerFactory` reads that property. Flyway still applies versioned migrations (`V<number>__<description>.sql`) via **`RydenDataSourceFactory`**; auto-DDL does not replace shipping migrations. The dialect is `PostgreSQL10Dialect`. `unique = true` on a column that already exists creates nothing under `update`, so every one-to-one FK gets its `UNIQUE` from a migration, named `<table>_<column>_unique`. Flyway flags: `baselineOnMigrate(true)`, `baselineVersion("1")`, `failOnMissingLocations(true)`.
 
