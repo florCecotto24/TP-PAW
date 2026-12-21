@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../../../api/format';
 import { formatWallDay } from '../../../../i18n/dateFormat';
@@ -23,10 +23,42 @@ function usePanelInView(): boolean {
   return inView;
 }
 
+/** How far to scroll down so a focused element ends {@code gap} px above the bar; 0 when it is clear. */
+export function scrollToClearBar(
+  target: Pick<DOMRect, 'top' | 'bottom'>,
+  bar: Pick<DOMRect, 'top' | 'bottom'>,
+  gap = 16,
+): number {
+  if (target.bottom + gap <= bar.top) return 0;
+  return target.bottom + gap - bar.top;
+}
+
+/** Sticky elements do not move focus scrolling, so keyboard focus could land under the bar. */
+function useKeepFocusAboveBar(barRef: RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const onFocusIn = (event: FocusEvent) => {
+      const bar = barRef.current;
+      const target = event.target;
+      if (!bar || !(target instanceof HTMLElement) || bar.contains(target)) return;
+      if (getComputedStyle(bar).display === 'none') return;
+      // Measured a frame later: the browser's own focus scroll runs after focusin.
+      requestAnimationFrame(() => {
+        const delta = scrollToClearBar(target.getBoundingClientRect(), bar.getBoundingClientRect());
+        if (delta > 0) window.scrollBy({ top: delta, behavior: 'instant' });
+      });
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, [barRef, active]);
+}
+
 /** Phones only: the booking summary pinned to the bottom of the page, with a jump to {@code #reservar}. */
 export default function MobileBookingBar({ dailyPrice, priceFrom, range }: MobileBookingBarProps) {
   const { t, i18n } = useTranslation();
   const panelInView = usePanelInView();
+  const barRef = useRef<HTMLElement>(null);
+  useKeepFocusAboveBar(barRef, !panelInView);
 
   let main: ReactNode = null;
   let sub: string | null = null;
@@ -52,6 +84,7 @@ export default function MobileBookingBar({ dailyPrice, priceFrom, range }: Mobil
 
   return (
     <section
+      ref={barRef}
       className="ry-booking-bar ry-glass"
       aria-label={t('browse.detail.mobileBar.aria')}
       data-panel-in-view={panelInView ? 'true' : undefined}

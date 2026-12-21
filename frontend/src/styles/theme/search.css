@@ -542,7 +542,7 @@
 }
 
 .ry-filter-drawer .offcanvas-body {
-    scroll-padding-bottom: calc(52px + 1rem);
+    scroll-padding-bottom: calc(52px + 2.5rem);
 }
 
 .ry-filter-panel__apply {

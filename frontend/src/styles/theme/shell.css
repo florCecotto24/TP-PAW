@@ -196,6 +196,11 @@
 /* ------------------------------------------------------------------
    15. FOOTER
    ------------------------------------------------------------------ */
+/* Keeps the footer below the fold while a page loads, so arriving content does not push it. */
+main {
+    min-height: calc(100vh - var(--ryden-navbar-h));
+}
+
 .ryden-footer {
     margin: 72px max(clamp(16px, 3vw, 40px), (100% - 1280px) / 2) 0;
     padding: 28px 4px 36px;
