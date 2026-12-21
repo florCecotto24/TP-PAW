@@ -1519,10 +1519,13 @@ paths:
     post:
       tags: [reservations]
       summary: Crear una reserva (rider)
+      description: >
+        El body nombra el auto y el período por URN, que `reservation.v1` no
+        tiene; por eso tiene su propio MIME. La respuesta es la reserva creada.
       requestBody:
         required: true
         content:
-          application/vnd.paw.reservation.v1+json:
+          application/vnd.paw.reservation.create.v1+json:
             schema: { $ref: "#/components/schemas/ReservationCreateDto" }
       responses:
         "201":

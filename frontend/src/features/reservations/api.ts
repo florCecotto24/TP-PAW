@@ -175,7 +175,7 @@ export function createReservation(
 ): Promise<ApiResponse<ReservationDto>> {
   return sessionClient.post<ReservationDto>(getCollectionPath('reservations'), body, {
     accept: MediaTypes.reservation,
-    contentType: MediaTypes.reservation,
+    contentType: MediaTypes.reservationCreate,
   });
 }
 

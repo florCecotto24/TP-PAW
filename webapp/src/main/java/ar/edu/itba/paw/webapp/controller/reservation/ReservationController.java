@@ -123,7 +123,7 @@ public class ReservationController {
     }
 
     @POST
-    @Consumes(VndMediaType.RESERVATION_V1_JSON)
+    @Consumes(VndMediaType.RESERVATION_CREATE_V1_JSON)
     @Produces(VndMediaType.RESERVATION_V1_JSON)
     public Response createReservation(@NotNull @Valid final ReservationCreateForm form) {
         return reservationItemSupport.create(currentUserResolver.requireUserId(), form, uriInfo);

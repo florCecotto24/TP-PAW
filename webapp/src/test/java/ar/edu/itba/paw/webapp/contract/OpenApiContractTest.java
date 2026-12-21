@@ -477,6 +477,7 @@ class OpenApiContractTest {
                 VndMediaType.NEIGHBORHOOD_V1_JSON,
                 VndMediaType.RESERVATION_SUMMARY_V1_JSON,
                 VndMediaType.RESERVATION_V1_JSON,
+                VndMediaType.RESERVATION_CREATE_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,
                 VndMediaType.REVIEW_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,

@@ -28,7 +28,7 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
 /**
  * {@code GET} and {@code PATCH /reservations/{id}}: 404 when the reservation does not exist, 403 when it is not yours,
- * and the representation the {@code Accept} header asks for.
+ * the representation the {@code Accept} header asks for, and the body type of {@code POST /reservations}.
  */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
@@ -138,6 +138,17 @@ class ReservationItemAccessHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testCreatingWithTheReservationTypeIsUnsupported() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.post(
+                "/reservations", VndMediaType.RESERVATION_V1_JSON, "{}",
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
     }
 
     private long idOf(final String email) {
