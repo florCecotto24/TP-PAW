@@ -123,13 +123,12 @@ public class EmailServiceImplTest {
 
     @Test
     public void testSendReservationConfirmationEmail() {
-        Mockito.when(mailPublicUrls.absolutePath(Mockito.eq("/")))
+        // 1.Arrange
+        Mockito.when(mailPublicUrls.absolutePath("/"))
                 .thenReturn("http://localhost/");
-        Mockito.when(mailPublicUrls.absolutePathWithSelf(
-                        Mockito.eq("/my-reservations/1"), Mockito.eq("reservations"), Mockito.eq(1L)))
+        Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1", "reservations", 1L))
                 .thenReturn(RIDER_RESERVATION_URL);
-        Mockito.when(mailPublicUrls.absolutePathWithSelf(
-                        Mockito.eq("/my-reservations/1?role=owner"), Mockito.eq("reservations"), Mockito.eq(1L)))
+        Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1?role=owner", "reservations", 1L))
                 .thenReturn(OWNER_RESERVATION_URL);
 
         final Locale locale = Locale.ENGLISH;
@@ -169,19 +168,20 @@ public class EmailServiceImplTest {
                 .thenReturn("noreply@localhost");
         Mockito.when(environment.getProperty("mail.from.address", "noreply@localhost"))
                 .thenReturn("noreply@app.test");
-        Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_RIDER), Mockito.eq(new Object[] { vehicleLabel }), Mockito.eq(locale)))
+        Mockito.when(emailMessageSource.getMessage(SUBJECT_KEY_RIDER, new Object[] { vehicleLabel }, locale))
                 .thenReturn(subjectRider);
-        Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_OWNER), Mockito.eq(new Object[] { vehicleLabel }), Mockito.eq(locale)))
+        Mockito.when(emailMessageSource.getMessage(SUBJECT_KEY_OWNER, new Object[] { vehicleLabel }, locale))
                 .thenReturn(subjectOwner);
+        // The engine gets the Context the service builds, so only its template is fixed.
         Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_RIDER), Mockito.isA(Context.class)))
                 .thenReturn("<html>rider</html>");
         Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_OWNER), Mockito.isA(Context.class)))
                 .thenReturn("<html>owner</html>");
 
+        // 2.Act
         emailService.sendReservationConfirmationEmail(payload);
 
+        // 3.Assert
         final List<SentMail> sent = mailSender.sent().stream().map(EmailServiceImplTest::toSentMail).toList();
         Assertions.assertIterableEquals(
                 List.of(new SentMail(riderEmail, subjectRider), new SentMail(ownerEmail, subjectOwner)),
