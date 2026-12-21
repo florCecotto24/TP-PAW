@@ -138,7 +138,7 @@ export default function DetailReservationPanel({
     body = (
       <Notice icon="bi-key" title={t('detailReservationPanel.owner.title')}>
         <p className="ry-booking__notice-body">{t('detailReservationPanel.owner.body')}</p>
-        <Button variant="primary" withArrow href={myCarDetail(carId)} cssClass="ry-booking__notice-cta">
+        <Button variant="primary" withArrow href={myCarDetail(carId)}>
           {t('detailReservationPanel.owner.manage')}
         </Button>
       </Notice>
@@ -147,7 +147,7 @@ export default function DetailReservationPanel({
     body = (
       <Notice icon="bi-calendar-x" title={t('browse.detail.noAvailability')}>
         {similarHref ? (
-          <a className="btn btn-light ry-booking__notice-cta" href={similarHref}>
+          <a className="btn btn-light" href={similarHref}>
             {t('detailReservationPanel.noDates.similar')}
           </a>
         ) : null}

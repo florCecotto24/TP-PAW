@@ -238,7 +238,7 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
           {user.memberSince && (
             <p className="profile-card__member-since">
               <span className="profile-card__member-since-label">{t('profile.me.memberSince')}</span>{' '}
-              <span className="profile-card__member-since-value">
+              <span>
                 {formatMonthYear(user.memberSince, i18n.language)}
               </span>
             </p>

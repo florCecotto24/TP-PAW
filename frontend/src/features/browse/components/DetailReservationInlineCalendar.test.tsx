@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import i18n from '../../../i18n';
@@ -16,12 +16,14 @@ const SEGMENTS: BookableSegment[] = [
   },
 ];
 
-function renderCalendar(defaultMonth?: string) {
+const SEGMENT_ACROSS_MONTHS: BookableSegment = { ...SEGMENTS[0], from: '2031-01-25', to: '2031-02-05' };
+
+function renderCalendar(defaultMonth?: string, segments: BookableSegment[] = SEGMENTS) {
   return render(
     <div>
       <input id="detail_daterange" readOnly />
       <DetailReservationInlineCalendar
-        segments={SEGMENTS}
+        segments={segments}
         defaultDates={[]}
         defaultMonth={defaultMonth}
         locale="es"
@@ -74,5 +76,46 @@ describe('DetailReservationInlineCalendar', () => {
     // 3.Assert
     const day = screen.getByRole('button', { name: '15 de enero, no disponible' });
     expect(day).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('testShiftTabFromADayLeavesTheHiddenInputOut', () => {
+    // 1.Arrange
+    renderCalendar('2031-01');
+    const day = screen.getByRole('button', { name: '8 de enero, $95.000 por día' });
+    day.focus();
+
+    // 2.Act
+    const notPrevented = fireEvent.keyDown(day, { key: 'Tab', keyCode: 9, shiftKey: true });
+
+    // 3.Assert
+    expect(notPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(document.getElementById('detail_daterange'));
+  });
+
+  it('testMonthArrowsAreKeyboardButtons', () => {
+    // 1.Arrange
+    const { container } = renderCalendar('2031-01');
+    const next = screen.getByRole('button', { name: 'Mes siguiente' });
+
+    // 2.Act
+    fireEvent.keyDown(next, { key: 'Enter', keyCode: 13 });
+
+    // 3.Assert
+    expect(next).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', { name: 'Mes anterior' })).toHaveAttribute('tabindex', '0');
+    expect(container.querySelector('.cur-month')?.textContent?.trim().toLowerCase()).toBe('febrero');
+  });
+
+  it('testArrowRightFromTheLastDayGoesToTheNextMonth', () => {
+    // 1.Arrange
+    const { container } = renderCalendar('2031-01', [SEGMENT_ACROSS_MONTHS]);
+    screen.getByRole('button', { name: '31 de enero, $95.000 por día' }).focus();
+
+    // 2.Act
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowRight', keyCode: 39 });
+
+    // 3.Assert
+    expect(container.querySelector('.cur-month')?.textContent?.trim().toLowerCase()).toBe('febrero');
+    expect(document.activeElement).toHaveAttribute('aria-label', '1 de febrero, $95.000 por día');
   });
 });

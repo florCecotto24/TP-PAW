@@ -64,6 +64,25 @@ function letTabReachOneDay(instance: Instance) {
   target?.setAttribute('tabindex', '0');
 }
 
+function makeMonthNavKeyboardButtons(instance: Instance, prevLabel: string, nextLabel: string) {
+  const navs: [HTMLElement | undefined, string][] = [
+    [instance.prevMonthNav, prevLabel],
+    [instance.nextMonthNav, nextLabel],
+  ];
+  for (const [nav, label] of navs) {
+    if (!nav) continue;
+    const disabled = nav.classList.contains('flatpickr-disabled');
+    nav.setAttribute('role', 'button');
+    nav.setAttribute('aria-label', label);
+    nav.setAttribute('tabindex', disabled ? '-1' : '0');
+    if (disabled) {
+      nav.setAttribute('aria-disabled', 'true');
+    } else {
+      nav.removeAttribute('aria-disabled');
+    }
+  }
+}
+
 /** Inline range calendar bound to {@code #detail_daterange}, with each free day's price under its number. */
 export default function DetailReservationInlineCalendar({
   segments,
@@ -80,6 +99,8 @@ export default function DetailReservationInlineCalendar({
   useEffect(() => {
     const anchor = document.getElementById('detail_daterange');
     if (!anchor) return;
+    const prevLabel = t('detailReservationPanel.calendar.prevMonth');
+    const nextLabel = t('detailReservationPanel.calendar.nextMonth');
 
     const enable = segments
       .map((s) => ({
@@ -104,6 +125,8 @@ export default function DetailReservationInlineCalendar({
       onDayCreate: (selectedDates, _dateStr, _fp, dayElem) => {
         const date = dayElem.dateObj;
         if (!date || dayElem.classList.contains('prevMonthDay') || dayElem.classList.contains('nextMonthDay')) {
+          // The arrow keys skip "hidden" days and then change month instead of focusing an invisible one.
+          dayElem.classList.add('hidden');
           return;
         }
         const enabled = !dayElem.classList.contains('flatpickr-disabled');
@@ -135,10 +158,13 @@ export default function DetailReservationInlineCalendar({
         letTabReachOneDay(fp);
         onChangeRef.current(dates as Date[]);
       },
-      onMonthChange: (_dates, _dateStr, fp) => letTabReachOneDay(fp),
+      onMonthChange: (_dates, _dateStr, fp) => {
+        letTabReachOneDay(fp);
+        // Flatpickr marks the arrows disabled only after this hook returns.
+        queueMicrotask(() => makeMonthNavKeyboardButtons(fp, prevLabel, nextLabel));
+      },
       onYearChange: (_dates, _dateStr, fp) => letTabReachOneDay(fp),
     });
-    letTabReachOneDay(instance);
 
     const longPrices = segments.some(
       (s) => s.dayPrice != null && formatCompactPrice(s.dayPrice).length > SHORT_PRICE_LENGTH,
@@ -149,8 +175,39 @@ export default function DetailReservationInlineCalendar({
     if (jump) {
       instance.jumpToDate(jump, false);
     }
+    letTabReachOneDay(instance);
+    makeMonthNavKeyboardButtons(instance, prevLabel, nextLabel);
+
+    const container = instance.calendarContainer;
+    const onNavKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const nav = (e.target as Element).closest('.flatpickr-prev-month, .flatpickr-next-month');
+      if (!nav) return;
+      e.preventDefault();
+      e.stopPropagation();
+      (nav as HTMLElement).click();
+    };
+    const keepShiftTabNative = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && e.shiftKey && instance.daysContainer?.contains(e.target as Node)) {
+        e.stopPropagation();
+      }
+    };
+    const keepFocusInCalendar = () => {
+      const target =
+        container.querySelector<HTMLElement>('.flatpickr-day[tabindex="0"]') ??
+        container.querySelector<HTMLElement>(
+          '.flatpickr-next-month[tabindex="0"], .flatpickr-prev-month[tabindex="0"]',
+        );
+      target?.focus();
+    };
+    container.addEventListener('keydown', onNavKeyDown, true);
+    container.addEventListener('keydown', keepShiftTabNative, true);
+    anchor.addEventListener('focus', keepFocusInCalendar);
 
     return () => {
+      container.removeEventListener('keydown', onNavKeyDown, true);
+      container.removeEventListener('keydown', keepShiftTabNative, true);
+      anchor.removeEventListener('focus', keepFocusInCalendar);
       instance.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

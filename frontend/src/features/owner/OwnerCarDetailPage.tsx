@@ -372,7 +372,7 @@ export default function OwnerCarDetailPage() {
                   )}
                 </div>
                 <div className="flex-grow-1 min-w-0">
-                  <h2 className="h5 fw-semibold mb-2">
+                  <h2 className="h5 fw-semibold mb-2 ryden-text-break">
                     {car.brandName} {car.modelName}
                     {car.year ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                   </h2>

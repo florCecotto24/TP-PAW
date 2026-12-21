@@ -13,6 +13,7 @@ import {
 } from '../exploreSearch';
 import { useNeighborhoods } from '../hooks';
 import { useSearchDatePickers } from '../hooks/useSearchDatePickers';
+import { buildFlexMonthOptions } from '../flexibleSearch';
 import FlexibleDateControls from './FlexibleDateControls';
 import { filtersToSearchParams, isEmptyFilters, type SearchFilters } from '../searchFilters';
 import type { CarType, Powertrain, Transmission } from '../types';
@@ -85,7 +86,7 @@ export default function ExploreSearchForm({
   onApply,
   showFilters = true,
 }: ExploreSearchFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const neighborhoods = useNeighborhoods();
 
@@ -170,12 +171,14 @@ export default function ExploreSearchForm({
   );
 
   const buildFilters = (): SearchFilters => {
+    // The URL sync on mount can wipe the month FlexibleDateControls preselected: fall back to the one it shows.
+    const month = flexMonth || buildFlexMonthOptions(i18n.language)[0]?.value;
     const bar: SearchFilters = {
       q: query.trim() || undefined,
       from: flexible ? undefined : from || undefined,
       until: flexible ? undefined : until || undefined,
       flexible: flexible || undefined,
-      flexMonth: flexible && flexMonth ? flexMonth : undefined,
+      flexMonth: flexible && month ? month : undefined,
       flexDays: flexible && flexDays ? Number(flexDays) : undefined,
       sort: initial.sort,
     };

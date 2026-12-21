@@ -4,13 +4,14 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../../i18n';
 import CarCard from './CarCard';
 
-function renderCard(reviewCount: number, minimumRentalDays: number) {
+function renderCard(reviewCount: number, minimumRentalDays: number, price: number | null = 38500) {
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <CarCard
         model="Cronos"
         brand="Fiat"
-        price={38500}
+        price={price}
+        year={2021}
         pricePeriod="day"
         ratingAvg={4.8}
         reviewCount={reviewCount}
@@ -53,6 +54,25 @@ describe('CarCard', () => {
     renderCard(0, 2);
 
     // 3.Assert
-    expect(screen.getByRole('link', { name: 'Ver Fiat Cronos' })).toHaveAttribute('href', '/cars/3');
+    expect(screen.getByRole('link', { name: 'Ver Fiat Cronos (2021)' })).toHaveAttribute('href', '/cars/3');
+  });
+
+  it('testTitleIsBrandAndModelInOneLine', () => {
+    // 1.Arrange / 2.Act
+    renderCard(0, 2);
+
+    // 3.Assert
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Fiat Cronos$/);
+    expect(screen.getByText('2021')).toBeInTheDocument();
+  });
+
+  it('testCarWithoutPriceShowsNoPrice', () => {
+    // 1.Arrange / 2.Act
+    renderCard(0, 2, null);
+
+    // 3.Assert
+    expect(screen.queryByText(/desde/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver Fiat Cronos (2021)' })).toBeInTheDocument();
   });
 });

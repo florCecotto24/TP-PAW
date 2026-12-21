@@ -80,8 +80,9 @@ textarea {
     box-shadow: none !important;
 }
 
-/* Glass panel: the header, the filter panel, the booking panel and the phone booking bar blur
-   what is behind them; everything else uses .ry-glass-flat (same colours, no blur). */
+/* Glass panel: the header, the filter panel, the booking panel, the phone booking bar and the
+   home's panels over a photo blur what is behind them; everything else uses .ry-glass-flat
+   (same colours, no blur). */
 .ry-glass,
 .ry-glass-flat {
     background: var(--glass-bg);

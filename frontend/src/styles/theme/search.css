@@ -243,11 +243,121 @@
     margin-bottom: 0;
 }
 
-.ry-search-bar .bg-white {
+/* SearchWithFilters is shared and keeps its markup: its wrappers are reached by position. */
+.search-menu.ry-search-bar .bg-white {
+    padding: 10px !important;
     border-radius: var(--radius-panel) !important;
-    background: var(--glass-bg) !important;
+    background: var(--glass-bar-bg) !important;
     border: var(--glass-border) !important;
     box-shadow: var(--shadow-glass) !important;
+}
+
+.ry-search-bar .bg-white > .d-flex,
+.ry-search-bar .js-exact-date-range > div {
+    gap: 6px !important;
+}
+
+.ry-search-bar .vr {
+    display: none !important;
+}
+
+.ry-search-bar .bg-white > .d-flex > :first-child {
+    flex: 2 1 280px !important;
+}
+
+.ry-search-bar .bg-white > .d-flex > :first-child,
+.ry-search-bar .js-exact-date-range > div > div,
+.ry-search-bar .js-flexible-controls > .js-flexible-controls > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 60px;
+    padding: 10px 20px;
+    border-radius: var(--radius-tile);
+    background: var(--glass-control-bg);
+}
+
+.ry-search-bar .bg-white > .d-flex > :first-child:focus-within,
+.ry-search-bar .js-exact-date-range > div > div:focus-within,
+.ry-search-bar .js-flexible-controls > .js-flexible-controls > div:focus-within {
+    box-shadow: var(--focus-ring);
+}
+
+/* The field's pill draws the focus ring; the input's own outline would double it. */
+.search-menu.ry-search-bar .form-control.border-0:focus-visible {
+    outline: 0 !important;
+}
+
+.ry-search-bar .bg-white > .d-flex > :nth-child(3) {
+    display: flex;
+    flex: 3 1 420px !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.ry-search-bar .ryden-date-stack {
+    flex: 2 1 340px;
+}
+
+.search-menu.ry-search-bar .form-label.small {
+    margin: 0;
+    font-size: 13px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+}
+
+.search-menu.ry-search-bar .form-control.border-0 {
+    padding: 0;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-heading);
+}
+
+.ry-search-bar .form-switch {
+    min-height: 56px;
+    margin: 0 !important;
+    padding: 0 18px !important;
+}
+
+.ry-search-bar .form-switch label {
+    font-size: 15px !important;
+    font-weight: 500;
+    color: var(--color-text) !important;
+}
+
+.ry-search-bar .ryden-search-submit {
+    align-self: stretch !important;
+}
+
+.ry-search-bar .ryden-search-submit .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    min-height: 60px;
+    padding: 0 10px 0 28px !important;
+    border-radius: var(--radius-tile) !important;
+    font-weight: 600;
+    font-size: 17px;
+}
+
+/* The visible word is the button's own translated aria-label. */
+.ry-search-bar .ryden-search-submit .btn::before {
+    content: attr(aria-label);
+}
+
+.ry-search-bar .search-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-pill);
+    background: var(--on-primary-badge-bg);
 }
 
 .ry-search-head {
@@ -435,6 +545,10 @@
 }
 
 @media (max-width: 760px) {
+    .ry-search-bar .ryden-search-submit {
+        flex: 1 1 100%;
+    }
+
     .ry-search-layout__panel,
     .ry-search-sort label {
         display: none;

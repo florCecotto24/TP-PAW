@@ -7,7 +7,7 @@ export interface ConsumerCarCardData {
   carId: number;
   model: string;
   brand: string;
-  price: number;
+  price: number | null;
   year?: number | null;
   ratingAvg?: number | null;
   reviewCount?: number | null;

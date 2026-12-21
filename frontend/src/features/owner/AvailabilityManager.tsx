@@ -7,6 +7,7 @@ import type { Options } from 'flatpickr/dist/types/options';
 import FlatpickrCalendar, { compactPrice, dayStartFromYmd, dayEndFromYmd, ymd } from '../../components/FlatpickrCalendar';
 import { ConfirmModal, NeighborhoodPicker } from '../../components/ryden';
 import PriceMarketInsightCard from '../../components/ryden/car/PriceMarketInsightCard';
+import { formatCurrency } from '../../api/format';
 import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
 import { useClientConfig } from '../../api/clientConfig';
 import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
@@ -509,7 +510,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                   <div className="min-w-0">
                     <span className="fw-medium d-block">{formatDateRange(p.startDate, p.endDate, i18n.language)}</span>
                     <span className="small text-secondary">
-                      ${p.dayPrice}/{t('owner.availability.perDay')} · {p.startPointStreet} {p.startPointNumber ?? ''} · {p.checkInTime}&ndash;{p.checkOutTime}
+                      {formatCurrency(p.dayPrice)}/{t('owner.availability.perDay')} · {p.startPointStreet} {p.startPointNumber ?? ''} · {p.checkInTime}&ndash;{p.checkOutTime}
                     </span>
                   </div>
                 </div>

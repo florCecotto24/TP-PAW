@@ -24,7 +24,7 @@ export function carDtoToConsumerCard(car: CarSummaryDto) {
     model: car.modelName ?? '',
     brand: car.brandName ?? '',
     year: car.year ?? null,
-    price: car.dayPrice ?? 0,
+    price: car.dayPrice ?? null,
     ratingAvg: car.ratingAvg,
     minimumRentalDays: car.minimumRentalDays,
     priceMarketPositionModifier: car.priceMarketPositionModifier ?? undefined,

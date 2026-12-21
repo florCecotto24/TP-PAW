@@ -223,6 +223,16 @@ input.form-control:not([type='file']),
     border-color: var(--color-danger) !important;
 }
 
+.ryden-pw-wrap .form-control.is-invalid {
+    background-image: none;
+}
+
+input.form-control::-webkit-calendar-picker-indicator:focus-visible {
+    outline: 3px solid var(--color-link);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
 .form-check-input {
     border-color: var(--color-line);
 }
@@ -269,7 +279,7 @@ input.form-control:not([type='file']),
 .modal-content {
     background-color: var(--color-surface) !important;
     color: var(--color-text) !important;
-    border: 1px solid rgba(255, 255, 255, 0.9) !important;
+    border: var(--glass-border) !important;
     border-radius: var(--radius-modal) !important;
     box-shadow: 0 40px 80px -40px rgba(28, 51, 84, 0.6) !important;
 }

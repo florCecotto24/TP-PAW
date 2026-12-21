@@ -4,7 +4,7 @@
 .ryden-price-insight {
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     border: 2px solid transparent !important;
-    background: linear-gradient(135deg, rgba(255, 193, 7, 0.08) 0%, var(--color-surface) 55%);
+    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.08) 0%, var(--color-surface) 55%);
 }
 
 .ryden-price-insight--zone-red {
@@ -13,8 +13,8 @@
 }
 
 .ryden-price-insight--zone-yellow {
-    border-color: rgba(255, 193, 7, 0.55) !important;
-    background: linear-gradient(135deg, rgba(255, 193, 7, 0.16) 0%, var(--color-surface) 60%);
+    border-color: rgba(var(--bs-warning-rgb), 0.55) !important;
+    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.16) 0%, var(--color-surface) 60%);
 }
 
 .ryden-price-insight--zone-green {

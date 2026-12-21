@@ -131,31 +131,29 @@ function FavoritesList({ user }: { user: UserDto }) {
         />
       ) : (
         <>
-          <div className="text-center">
-            <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 pt-2 g-3">
-              {cars.map((car) => {
-                const card = {
-                  ...carDtoToConsumerCard(car),
-                  favoritable: true,
-                  favorited: true,
-                };
-                const href = carDetailHref(car, { src: 'my-favorites' });
-                return (
-                  <div key={car.links.self} className="col d-flex justify-content-center">
-                    <ConsumerCarCard
-                      card={card}
-                      href={href}
-                      favoriteBusy={remove.isPending}
-                      onToggleFavorite={() => {
-                        if (remove.isPending) return;
-                        remove.mutate(car.links.self);
-                      }}
-                      imageSlot={<CarCardImage coverUri={car.links.cover} authenticated />}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 pt-2 g-3">
+            {cars.map((car) => {
+              const card = {
+                ...carDtoToConsumerCard(car),
+                favoritable: true,
+                favorited: true,
+              };
+              const href = carDetailHref(car, { src: 'my-favorites' });
+              return (
+                <div key={car.links.self} className="col">
+                  <ConsumerCarCard
+                    card={card}
+                    href={href}
+                    favoriteBusy={remove.isPending}
+                    onToggleFavorite={() => {
+                      if (remove.isPending) return;
+                      remove.mutate(car.links.self);
+                    }}
+                    imageSlot={<CarCardImage coverUri={car.links.cover} authenticated />}
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {totalPages > 1 ? (

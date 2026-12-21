@@ -77,8 +77,12 @@ export default function BrowseHomePage() {
             height={360}
             loading="lazy"
           />
-          {heroCar ? <HomeHeroCarCard car={heroCar} /> : null}
-          <div className="ry-glass-flat ry-home-hero__bubble" aria-hidden="true">
+          {heroCar ? (
+            <HomeHeroCarCard car={heroCar} />
+          ) : cheapestFirstPage.isLoading ? (
+            <div className="ry-home-hero__card-slot" aria-hidden="true" />
+          ) : null}
+          <div className="ry-glass ry-home-hero__bubble" aria-hidden="true">
             <span>{t('home.hero.bubble.author')}</span>
             {t('home.hero.bubble.text')}
           </div>
@@ -160,7 +164,7 @@ export default function BrowseHomePage() {
         <div className="ry-home-why">
           <div className="ry-home-why__tile ry-home-why__tile--photo">
             <img src={heroCorvetteUrl} alt="" width={1200} height={675} loading="lazy" />
-            <div className="ry-glass-flat ry-home-why__glass">
+            <div className="ry-glass ry-home-why__glass">
               <span className="ry-home-why__icon" aria-hidden="true">
                 <i className="bi bi-shield-check"></i>
               </span>
@@ -187,21 +191,39 @@ export default function BrowseHomePage() {
             </div>
           </div>
           <div className="ry-glass-flat ry-home-why__tile ry-home-why__tile--wide">
-            <span className="ry-home-why__stars" aria-hidden="true">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <i key={n} className="bi bi-star-fill"></i>
-              ))}
-            </span>
-            <div>
-              <h3>{t('home.features.premium.title')}</h3>
-              <p>{t('home.features.premium.desc')}</p>
+            <div className="ry-home-why__wide-body">
+              <span className="ry-home-why__stars" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} className="bi bi-star-fill"></i>
+                ))}
+              </span>
+              <div>
+                <h3>{t('home.features.premium.title')}</h3>
+                <p>{t('home.features.premium.desc')}</p>
+              </div>
             </div>
+            <img
+              className="ry-home-why__wide-photo"
+              src={heroGr86Url}
+              alt=""
+              width={640}
+              height={360}
+              loading="lazy"
+            />
           </div>
         </div>
       </section>
 
       <section className="ry-home-cta" aria-labelledby="ownerCtaTitle">
-        <div className="ry-glass-flat ry-home-cta__panel">
+        <img
+          className="ry-home-cta__photo"
+          src={heroCorvetteUrl}
+          alt=""
+          width={1200}
+          height={675}
+          loading="lazy"
+        />
+        <div className="ry-glass ry-home-cta__panel">
           <h2 id="ownerCtaTitle" className="ry-home-cta__title">
             {t('home.cta.title')}
           </h2>

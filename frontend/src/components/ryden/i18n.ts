@@ -243,6 +243,8 @@ export const rydenI18n = {
     'detailReservationPanel.calendar.dayStartEnd': '{{date}}, retiro y devolución, {{price}} por día',
     'detailReservationPanel.calendar.dayInRange': '{{date}}, {{price}} por día, dentro de tu selección',
     'detailReservationPanel.calendar.dayUnavailable': '{{date}}, no disponible',
+    'detailReservationPanel.calendar.prevMonth': 'Mes anterior',
+    'detailReservationPanel.calendar.nextMonth': 'Mes siguiente',
     'validation.reservationForm.maxBillableDays': 'El alquiler puede ser de como máximo {{days}} días facturables.',
     'validation.reservationForm.minRentalDays': 'El alquiler mínimo es de {{count}} días.',
     'reviewCard.noComment': 'Sin comentario',
@@ -521,6 +523,8 @@ export const rydenI18n = {
     'detailReservationPanel.calendar.dayStartEnd': '{{date}}, pickup and return, {{price}} per day',
     'detailReservationPanel.calendar.dayInRange': '{{date}}, {{price}} per day, in your selection',
     'detailReservationPanel.calendar.dayUnavailable': '{{date}}, unavailable',
+    'detailReservationPanel.calendar.prevMonth': 'Previous month',
+    'detailReservationPanel.calendar.nextMonth': 'Next month',
     'validation.reservationForm.maxBillableDays':
       'The rental can be at most {{days}} billable days (inclusive) from pickup to return.',
     'validation.reservationForm.minRentalDays': 'The minimum rental length is {{count}} days.',

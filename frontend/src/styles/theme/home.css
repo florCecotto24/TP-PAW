@@ -112,6 +112,10 @@
     background: var(--glass-bg);
 }
 
+.ry-home-hero__card-slot {
+    visibility: hidden;
+}
+
 .ry-home-hero__card-top {
     display: flex;
     gap: 12px;
@@ -123,7 +127,7 @@
     width: 92px;
     height: 74px;
     object-fit: cover;
-    border-radius: 18px;
+    border-radius: var(--radius-sm);
 }
 
 .ry-home-hero__card-img.no-image-badge {
@@ -152,7 +156,7 @@
     bottom: 26px;
     max-width: 250px;
     padding: 12px 16px;
-    border-radius: 22px 22px 22px 6px;
+    border-radius: var(--radius-card) var(--radius-card) var(--radius-card) 6px;
     font-size: 14px;
     line-height: 1.4;
     color: var(--color-heading);
@@ -166,117 +170,10 @@
     font-size: 13px;
 }
 
-/* Search bar: the markup is shared with /search, so the look hangs on .ry-home-search. */
+/* Search bar: its look is .ry-search-bar's (search.css); on the home it spans the hero's width. */
 .ry-home-search > .container {
     max-width: none;
     padding: 0;
-}
-
-.search-menu.ry-home-search .bg-white {
-    padding: 10px !important;
-    border-radius: 36px !important;
-    background: var(--glass-bar-bg) !important;
-}
-
-.ry-home-search .bg-white > .d-flex,
-.ry-home-search .js-exact-date-range > div {
-    gap: 6px !important;
-}
-
-.ry-home-search .vr {
-    display: none !important;
-}
-
-.ry-home-search .bg-white > .d-flex > :first-child {
-    flex: 2 1 280px !important;
-}
-
-.ry-home-search .bg-white > .d-flex > :first-child,
-.ry-home-search .js-exact-date-range > div > div {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    min-height: 60px;
-    padding: 10px 20px;
-    border-radius: var(--radius-tile);
-    background: var(--glass-control-bg);
-}
-
-.ry-home-search .bg-white > .d-flex > :first-child:focus-within,
-.ry-home-search .js-exact-date-range > div > div:focus-within {
-    box-shadow: var(--focus-ring);
-}
-
-.ry-home-search .bg-white > .d-flex > :nth-child(3) {
-    display: flex;
-    flex: 3 1 420px !important;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
-.ry-home-search .ryden-date-stack {
-    flex: 2 1 340px;
-}
-
-.search-menu.ry-home-search .form-label.small {
-    margin: 0;
-    font-size: 13px !important;
-    letter-spacing: 0 !important;
-    text-transform: none !important;
-}
-
-.search-menu.ry-home-search .form-control.border-0 {
-    padding: 0;
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--color-heading);
-}
-
-.ry-home-search .form-switch {
-    min-height: 56px;
-    margin: 0 !important;
-    padding: 0 18px !important;
-}
-
-.ry-home-search .form-switch label {
-    font-size: 15px !important;
-    font-weight: 500;
-    color: var(--color-text) !important;
-}
-
-.ry-home-search .ryden-search-submit {
-    align-self: stretch !important;
-}
-
-.ry-home-search .ryden-search-submit .btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    width: 100%;
-    height: 100%;
-    min-height: 60px;
-    padding: 0 10px 0 28px !important;
-    border-radius: var(--radius-tile) !important;
-    font-weight: 600;
-    font-size: 17px;
-}
-
-/* The visible word is the button's own translated aria-label. */
-.ry-home-search .ryden-search-submit .btn::before {
-    content: attr(aria-label);
-}
-
-.ry-home-search .search-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-pill);
-    background: var(--on-primary-badge-bg);
 }
 
 /* Sections of cars */
@@ -430,7 +327,7 @@
     gap: 24px;
     padding: 28px;
     overflow: hidden;
-    border-radius: 36px;
+    border-radius: var(--radius-panel);
 }
 
 .ry-home-why__tile--tint {
@@ -447,7 +344,7 @@
 .ry-home-why__glass {
     position: relative;
     padding: 22px;
-    border-radius: 26px;
+    border-radius: var(--radius-tile);
     background: var(--glass-tile-bg);
 }
 
@@ -470,6 +367,7 @@
 
 .ry-home-why h3 {
     margin: 0 0 6px;
+    font-weight: 700;
     font-size: 22px;
     letter-spacing: -0.02em;
 }
@@ -483,6 +381,28 @@
 .ry-home-why__tile--tint p,
 .ry-home-why__glass p {
     color: var(--color-heading);
+}
+
+.ry-home-why__tile--wide {
+    flex-flow: row wrap;
+    gap: 0;
+    padding: 0;
+}
+
+.ry-home-why__wide-body {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 28px;
+}
+
+.ry-home-why__wide-photo {
+    flex: 1 1 240px;
+    min-width: 0;
+    height: 240px;
+    object-fit: cover;
 }
 
 .ry-home-why__stars {
@@ -518,18 +438,26 @@
 
 /* Owner CTA */
 .ry-home-cta {
+    position: relative;
     display: flex;
     align-items: center;
     min-height: 380px;
     margin-top: clamp(64px, 8vw, 104px);
+    overflow: hidden;
     border-radius: var(--radius-section);
-    background:
-        radial-gradient(640px 420px at 92% 10%, var(--color-primary-glow), transparent 70%),
-        radial-gradient(560px 420px at 70% 100%, var(--color-surface), transparent 70%),
-        var(--color-line);
+    background: var(--color-line);
+}
+
+.ry-home-cta__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .ry-home-cta__panel {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -571,31 +499,20 @@
         grid-row: auto;
     }
 
-    .ry-home-hero__card {
+    .ry-home-hero__card,
+    .ry-home-hero__card-slot {
         grid-column: 1 / -1;
     }
 
+    .ry-home-hero__card-slot {
+        min-height: 154px;
+    }
+
+    /* Anchored to the photo row's bottom (180px), clear of the car card below it. */
     .ry-home-hero__bubble {
-        display: none;
-    }
-
-    .ry-home-search .ryden-search-submit {
-        flex: 1 1 100%;
-    }
-
-    .ry-home-cars__list {
-        display: flex;
-        gap: 16px;
-        margin: -12px calc(-1 * clamp(16px, 3vw, 40px)) 0;
-        padding: 12px clamp(16px, 3vw, 40px) 28px;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scroll-snap-type: x mandatory;
-        scroll-padding-inline: clamp(16px, 3vw, 40px);
-    }
-
-    .ry-home-cars__item {
-        flex: 0 0 min(82%, 320px);
-        scroll-snap-align: start;
+        top: 180px;
+        bottom: auto;
+        left: 10px;
+        transform: translateY(calc(-100% - 12px));
     }
 }

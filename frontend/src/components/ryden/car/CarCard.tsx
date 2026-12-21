@@ -5,12 +5,15 @@ import { formatCurrency } from '../../../api/format';
 import { formatDecimal } from '../../../i18n/numberFormat';
 import { isAppLinkTarget, type AppLinkTarget } from '../../../routes/navigationState';
 
+/** From "$1.234.567" on, the price and the "Ver" label no longer share the footer of a narrow card. */
+const LONG_PRICE_LENGTH = 10;
+
 export type PriceMarketPosition = 'below_market' | 'at_market' | 'above_market';
 
 export interface CarCardProps {
   model: string;
   brand: string;
-  price: number;
+  price: number | null;
   image?: string | null;
   pricePeriod?: 'hour' | 'day';
   href?: To | AppLinkTarget | null;
@@ -33,8 +36,8 @@ export interface CarCardProps {
 }
 
 /**
- * Mirror of {@code ryden-car:carCard}: glass card with photo, model and year, brand, rating, minimum
- * days, price, optional market badge and the "Ver" arrow pill, whose link covers the whole card.
+ * Mirror of {@code ryden-car:carCard}: glass card with photo, brand and model with the year, rating,
+ * minimum days, price (none without a period), optional market badge and the "Ver" arrow pill, whose link covers the whole card.
  * {@code imageSlot} injects {@link CarCardImage}.
  */
 export default function CarCard({
@@ -65,6 +68,8 @@ export default function CarCard({
   const trimmedBrand = collapseCardLabel(brand);
   const yearLabel = year != null && Number.isFinite(year) ? String(year) : null;
   const modelWithYear = yearLabel ? `${trimmedModel} (${yearLabel})` : trimmedModel;
+  const brandAndModel = [trimmedBrand, trimmedModel].filter(Boolean).join(' ');
+  const priceLabel = price != null ? formatCurrency(price) : null;
   const hasFavoriteButton = showFavoriteButton && carId != null;
   const pricePeriodLabel = pricePeriod === 'day' ? t('common.day') : t('common.hour');
   const hasReviews = reviewCount != null && reviewCount > 0;
@@ -131,13 +136,10 @@ export default function CarCard({
       <div className="carcard-body">
         <div className="carcard-title-row">
           <h3 className="carcard-model" title={`${trimmedBrand} ${modelWithYear}`}>
-            {trimmedModel}
+            {brandAndModel}
           </h3>
           {yearLabel ? <span className="carcard-year">{yearLabel}</span> : null}
         </div>
-        <p className="carcard-brand" title={trimmedBrand}>
-          {trimmedBrand}
-        </p>
         <p className="carcard-meta">
           {ratingAvg != null ? (
             <span className="carcard-rating">
@@ -154,14 +156,16 @@ export default function CarCard({
         </p>
       </div>
 
-      <div className="carcard-footer">
-        <p className="carcard-price">
-          <span className="carcard-price-from">{t('carCard.priceFrom')} </span>
-          <span className="carcard-price-value">
-            <span className="carcard-price-amount">{formatCurrency(price)}</span>
-            <span className="carcard-price-period"> / {pricePeriodLabel}</span>
-          </span>
-        </p>
+      <div className={`carcard-footer${priceLabel && priceLabel.length >= LONG_PRICE_LENGTH ? ' carcard-footer--long-price' : ''}`}>
+        {priceLabel ? (
+          <p className="carcard-price">
+            <span className="carcard-price-from">{t('carCard.priceFrom')} </span>
+            <span className="carcard-price-value">
+              <span className="carcard-price-amount">{priceLabel}</span>
+              <span> / {pricePeriodLabel}</span>
+            </span>
+          </p>
+        ) : null}
         {href ? (
           <Link
             to={isAppLinkTarget(href) ? href.pathname : href}
@@ -169,7 +173,7 @@ export default function CarCard({
             className="btn btn-primary ry-btn-arrow carcard-view stretched-link"
             aria-label={t('carCard.viewAriaLabel', { brand: trimmedBrand, model: modelWithYear })}
           >
-            <span>{t('carCard.view')}</span>
+            <span className="carcard-view__label">{t('carCard.view')}</span>
             <span className="ry-btn-arrow__badge" aria-hidden="true">
               <i className="bi bi-arrow-right"></i>
             </span>
