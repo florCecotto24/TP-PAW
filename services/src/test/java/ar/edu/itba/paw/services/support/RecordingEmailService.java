@@ -52,6 +52,10 @@ public final class RecordingEmailService implements EmailService {
     }
 
     @Override
+    public void sendReservationEditedEmail(final ReservationMailPayload payload) {
+    }
+
+    @Override
     public void sendRiderReservationConfirmedAfterPaymentProof(final ReservationMailPayload payload) {
     }
 

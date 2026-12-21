@@ -180,7 +180,7 @@ public final class ReservationMailComposer {
                     .ownerMailLocale(userLocaleService.resolveMailLocaleFor(owner))
                     .ownerCbu(ownerCbu)
                     .build();
-            emailService.sendReservationConfirmationEmail(payload);
+            emailService.sendReservationEditedEmail(payload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservation.getId())
                     .log("Could not enqueue rider-edit confirmation email for reservation id={}");
