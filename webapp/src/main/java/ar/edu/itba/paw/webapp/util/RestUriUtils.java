@@ -234,6 +234,13 @@ public final class RestUriUtils {
                 .build();
     }
 
+    public static URI carEarningsUri(final UriInfo uriInfo, final long carId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("cars").path(String.valueOf(carId))
+                .path("earnings")
+                .build();
+    }
+
     public static URI carReviewsUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reviews")

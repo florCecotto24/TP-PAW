@@ -1358,6 +1358,24 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /cars/{id}/earnings:
+    parameters:
+      - $ref: "#/components/parameters/idPath"
+    get:
+      tags: [cars]
+      summary: Resumen de ganancias y reservas del auto (owner/admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Métricas agregadas de ganancias y reservas del auto.
+          content:
+            application/vnd.paw.car.earnings.v1+json:
+              schema: { $ref: "#/components/schemas/CarEarningsDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   #############################################################################
   # RESERVATIONS
   #############################################################################
@@ -2295,6 +2313,46 @@ components:
         self: { type: string, format: uri }
       required: [self]
 
+    CarEarningsLinks:
+      type: object
+      description: Links of a car earnings summary (car.earnings.v1).
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        car: { type: string, format: uri }
+      required: [self, car]
+
+    CarEarningsStatusCounts:
+      type: object
+      properties:
+        pending: { type: integer, format: int64 }
+        accepted: { type: integer, format: int64 }
+        started: { type: integer, format: int64 }
+        finished: { type: integer, format: int64 }
+        cancelled: { type: integer, format: int64 }
+      required: [pending, accepted, started, finished, cancelled]
+
+    CarEarningsDto:
+      type: object
+      description: Aggregated earnings and reservation counts for a single car.
+      properties:
+        totalEarnings: { type: number }
+        pendingEarnings: { type: number }
+        totalDaysRented: { type: integer, format: int64 }
+        reservationsThisMonth: { type: integer, format: int64 }
+        totalReservations: { type: integer, format: int64 }
+        nextReservationDate: { type: string, format: date-time, nullable: true }
+        reservationsByStatus: { $ref: "#/components/schemas/CarEarningsStatusCounts" }
+        links: { $ref: "#/components/schemas/CarEarningsLinks" }
+      required:
+        - totalEarnings
+        - pendingEarnings
+        - totalDaysRented
+        - reservationsThisMonth
+        - totalReservations
+        - reservationsByStatus
+        - links
+
     CarLinks:
       type: object
       description: Links of a car (car, car.summary, car.private). Each representation announces only the relations it has.
@@ -2309,6 +2367,7 @@ components:
         availabilities: { type: string, format: uri }
         bookable-segments: { type: string, format: uri }
         insurance: { type: string, format: uri }
+        earnings: { type: string, format: uri }
         reviews: { type: string, format: uri }
         similar: { type: string, format: uri }
         cover: { type: string, format: uri }

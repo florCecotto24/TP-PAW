@@ -152,6 +152,16 @@ public final class CarResourceAccess {
     }
 
     /**
+     * Owner-or-admin gate for car earnings. Missing cars return {@code true} so the resource body
+     * can 404; existing cars owned by someone else return {@code false} so the caller gets 403.
+     */
+    public boolean canViewEarningsById(final long carId, final RydenUserDetails viewer) {
+        return carService.getCarById(carId)
+                .map(car -> isOwnerOrAdmin(car, viewer))
+                .orElse(true);
+    }
+
+    /**
      * Owner-or-admin gate. Same 404-masking policy as {@link #isOwnerById} when the car exists
      * but the viewer is neither owner nor admin.
      */

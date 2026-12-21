@@ -22,6 +22,8 @@ public final class VndMediaType {
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */
     public static final String CAR_PRIVATE_V1_JSON = "application/vnd.paw.car.private.v1+json";
+    /** Owner/admin earnings and reservation metrics for a single car. */
+    public static final String CAR_EARNINGS_V1_JSON = "application/vnd.paw.car.earnings.v1+json";
     public static final String AVAILABILITY_V1_JSON = "application/vnd.paw.availability.v1+json";
     /** A stored period with the street number of its pickup point: owner and admins only. */
     public static final String AVAILABILITY_PRIVATE_V1_JSON = "application/vnd.paw.availability.private.v1+json";
