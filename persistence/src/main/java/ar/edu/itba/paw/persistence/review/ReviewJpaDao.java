@@ -84,6 +84,46 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public Page<Review> findReviewsForReservation(
+            final long reservationId, final int page, final int pageSize) {
+        final Long total = em.createQuery(
+                        "SELECT COUNT(r) FROM Review r WHERE r.reservation.id = :reservationId",
+                        Long.class)
+                .setParameter("reservationId", reservationId)
+                .getSingleResult();
+
+        final List<Number> idRows = em.createNativeQuery(
+                        "SELECT r.id "
+                                + "FROM reviews r "
+                                + "WHERE r.reservation_id = :reservationId "
+                                + "ORDER BY r.created_at DESC, r.id DESC "
+                                + "LIMIT :limit OFFSET :offset")
+                .setParameter("reservationId", reservationId)
+                .setParameter("limit", pageSize)
+                .setParameter("offset", page * pageSize)
+                .getResultList();
+
+        if (idRows.isEmpty()) {
+            return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
+        }
+
+        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
+        final List<Review> reviews = hydrateInOrder(ids, em.createQuery(
+                        "FROM Review r "
+                                + "JOIN FETCH r.reservation res "
+                                + "JOIN FETCH res.rider rider "
+                                + "JOIN FETCH res.car c "
+                                + "JOIN FETCH c.owner owner "
+                                + "LEFT JOIN FETCH r.image img "
+                                + "WHERE r.id IN :ids",
+                        Review.class)
+                .setParameter("ids", ids)
+                .getResultList());
+        return new Page<>(reviews, page, pageSize, total != null ? total : 0L);
+    }
+
+    @Override
     @Transactional
     public void insertReview(
             final long reservationId,

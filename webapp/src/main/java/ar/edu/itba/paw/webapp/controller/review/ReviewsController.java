@@ -19,6 +19,8 @@ import javax.ws.rs.core.UriInfo;
 import org.glassfish.jersey.media.multipart.FormDataBodyPart;
 import org.glassfish.jersey.media.multipart.FormDataParam;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.method.P;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
@@ -35,7 +37,7 @@ import ar.edu.itba.paw.webapp.support.ReviewSubmitSupport;
  */
 @Path("/reviews")
 @Component
-public final class ReviewsController {
+public class ReviewsController {
 
     private final CurrentUserResolver currentUserResolver;
     private final ReviewRepresentationSupport reviewRepresentationSupport;
@@ -56,10 +58,12 @@ public final class ReviewsController {
 
     @GET
     @Produces(VndMediaType.REVIEW_V1_JSON)
+    @PreAuthorize("@reviewResourceAccess.canListReservationReviews("
+            + "#reservation, @currentUserResolver.currentPrincipalOrNull())")
     public Response listReviews(
             @QueryParam("car") final String car,
             @QueryParam("recipient") final String recipient,
-            @QueryParam("reservation") final String reservation,
+            @P("reservation") @QueryParam("reservation") final String reservation,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return reviewRepresentationSupport.listReviews(
@@ -68,8 +72,7 @@ public final class ReviewsController {
                 RestUriPaths.optionalId(reservation, "reservations"),
                 page,
                 pageSizeParam,
-                uriInfo,
-                currentUserResolver.currentPrincipalOrNull());
+                uriInfo);
     }
 
     /**

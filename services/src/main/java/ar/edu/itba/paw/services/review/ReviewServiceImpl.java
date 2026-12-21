@@ -84,6 +84,13 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<Review> getReservationReviewEntities(
+            final long reservationId, final int page, final int pageSize) {
+        return reviewDao.findReviewsForReservation(reservationId, page, pageSize);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Review> getReviewById(final long reviewId) {
         return reviewDao.findById(reviewId);
     }

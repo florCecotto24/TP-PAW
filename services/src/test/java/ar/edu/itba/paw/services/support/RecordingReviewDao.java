@@ -99,6 +99,12 @@ public class RecordingReviewDao implements ReviewDao {
     }
 
     @Override
+    public Page<Review> findReviewsForReservation(
+            final long reservationId, final int page, final int pageSize) {
+        return pageOf(findReviewsForReservation(reservationId), page, pageSize);
+    }
+
+    @Override
     public Optional<Review> findById(final long reviewId) {
         return Optional.ofNullable(reviewsById.get(reviewId));
     }
