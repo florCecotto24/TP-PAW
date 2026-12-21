@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LoadingBlock, SimilarVehiclesHeader, type GalleryMediaItem } from '../../../components/ryden';
+import { LoadingBlock, SimilarVehiclesHeader } from '../../../components/ryden';
+import { ApiError } from '../../../api/client';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { pageIndexFromParams, pagelessUrl, totalPagesOf } from '../../../api/pageParam';
-import { apiAssetUrl, idFromUri, imageAssetUrl, sameResource } from '../../../api/uri';
+import { idFromUri, sameResource } from '../../../api/uri';
 import { useSessionStore } from '../../../session/sessionStore';
 import { carDetail, paths } from '../../../routes/paths';
 import { publicProfileTo, type CarDetailLocationState } from '../../../routes/navigationState';
 import DetailReservationForm, { type BookingRangeSummary } from '../components/DetailReservationForm';
 import BrowseCarCard from '../components/BrowseCarCard';
 import DetailHeader, { type DetailSaveAction } from '../components/detail/DetailHeader';
+import CarUnavailable from '../components/detail/CarUnavailable';
 import DetailGallery from '../components/detail/DetailGallery';
 import DetailSpecs from '../components/detail/DetailSpecs';
 import DetailAvailabilityList from '../components/detail/DetailAvailabilityList';
@@ -31,21 +33,13 @@ import {
   useSimilarCars,
   useToggleFavorite,
 } from '../hooks';
-import type { PictureDto, ReviewDto } from '../types';
+import { picturesToGalleryMedia } from '../galleryMedia';
+import type { ReviewDto } from '../types';
 
 const REVIEW_PAGE_PARAM = 'reviewPage';
 const REVIEWS_ANCHOR = 'listing-reviews';
 /** Stable empty fallback so `useMemo` deps do not churn each render. */
 const EMPTY_REVIEW_ITEMS: ReviewDto[] = [];
-
-function picturesToGalleryMedia(pictures: PictureDto[]): GalleryMediaItem[] {
-  return pictures.map((pic) => ({
-    url: apiAssetUrl(pic.links.self),
-    previewUrl: pic.kind === 'video' ? undefined : imageAssetUrl(pic.links.self, 'medium'),
-    video: pic.kind === 'video',
-    contentType: pic.contentType,
-  }));
-}
 
 /** The search query string the card link carried, only if it looks like one. */
 function fromSearchOf(state: CarDetailLocationState | null): string | undefined {
@@ -90,9 +84,10 @@ export default function CarDetailPage() {
     pageParam: REVIEW_PAGE_PARAM,
   });
 
+  const picturesNeedToken = car != null && car.status !== 'active';
   const galleryMedia = useMemo(
-    () => picturesToGalleryMedia(picturesQuery.data ?? []),
-    [picturesQuery.data],
+    () => picturesToGalleryMedia(picturesQuery.data ?? [], picturesNeedToken),
+    [picturesQuery.data, picturesNeedToken],
   );
 
   // car.links.owner is always present: the admin's private owner GET must not gate favoriting.
@@ -120,6 +115,10 @@ export default function CarDetailPage() {
         <LoadingBlock variant="page" className="py-4" />
       </div>
     );
+  }
+
+  if (carQuery.error instanceof ApiError && carQuery.error.status === 404) {
+    return <CarUnavailable />;
   }
 
   if (carQuery.isError || !car) {

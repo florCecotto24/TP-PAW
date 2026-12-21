@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
@@ -6,7 +7,8 @@ import { MediaTypes } from '../../../api/mediaTypes';
 import { pageIndexFromParams, totalPagesOf, withPageIndex } from '../../../api/pageParam';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
-import { patchCarStatus } from '../api';
+import { sameResource } from '../../../api/uri';
+import { fetchAdminUserLinks, patchCarStatus } from '../api';
 import {
   ADMIN_CAR_STATUS_FILTERS,
   parseAdminCarStatus,
@@ -46,6 +48,8 @@ export default function AdminCarsPage() {
     ready: !list.loading && !list.error,
   });
 
+  const adminLinks = useQuery({ queryKey: ['admin', 'admin-user-links'], queryFn: fetchAdminUserLinks });
+
   const onStatusFilterChange = (value: AdminCarStatusFilter) => {
     setSearchParams(withPageIndex(withAdminCarStatus(searchParams, value), 0));
   };
@@ -66,7 +70,8 @@ export default function AdminCarsPage() {
     }
   };
 
-  const displayError = actionError ?? (list.error ? errorMessage(list.error) : null);
+  const loadError = list.error ?? adminLinks.error;
+  const displayError = actionError ?? (loadError ? errorMessage(loadError) : null);
   const modalKey = pending?.mode === 'resume' ? 'admin.cars.resumeModal' : 'admin.cars.pauseModal';
 
   return (
@@ -115,7 +120,9 @@ export default function AdminCarsPage() {
                   const carId = idFromSelf(car.links);
                   const carDetailLink = carDetailTo(carId, car.links.self);
                   const busy = busyLink === car.links.self;
-                  const canPause = car.status === 'active' || car.status === 'paused';
+                  const ownerIsAdmin = (adminLinks.data ?? []).some((link) => sameResource(link, car.links.owner));
+                  const canPause =
+                    adminLinks.isSuccess && !ownerIsAdmin && (car.status === 'active' || car.status === 'paused');
                   const canUnpause = car.status === 'admin_paused';
                   return (
                     <tr key={car.links.self}>

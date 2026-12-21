@@ -1,6 +1,77 @@
 import { useTranslation } from 'react-i18next';
+import AuthenticatedImg from '../media/AuthenticatedImg';
+import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 import type { GalleryMediaItem } from './CarDetailGalleryGrid';
+
+function CarouselMedia({ item, index, label }: { item: GalleryMediaItem; index: number; label: string }) {
+  const { t } = useTranslation();
+  const videoAlt = t('carDetailGalleryModal.videoAlt', { vehicle: label, index: index + 1 });
+  const photoAlt = t('carDetailGalleryModal.photoAlt', { vehicle: label, index: index + 1 });
+
+  if (item.video && item.withToken) {
+    return <AuthenticatedVideo src={item.url} className="car-detail-carousel-video" controls aria-label={videoAlt} />;
+  }
+  if (item.withToken) {
+    return (
+      <>
+        <AuthenticatedImg
+          src={item.url}
+          size="medium"
+          className="car-detail-carousel-backdrop"
+          alt=""
+          aria-hidden="true"
+        />
+        <AuthenticatedImg src={item.url} className="car-detail-carousel-img" alt={photoAlt} />
+      </>
+    );
+  }
+  return (
+    <>
+      {item.video ? (
+        <>
+          <video
+            src={videoPreviewSrc(item.url)}
+            className="car-detail-carousel-backdrop"
+            muted
+            playsInline
+            preload="metadata"
+            tabIndex={-1}
+            aria-hidden="true"
+            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+          />
+          <video
+            src={videoPreviewSrc(item.url)}
+            className="car-detail-carousel-video"
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={videoAlt}
+            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+          >
+            {item.contentType ? <source src={videoPreviewSrc(item.url)} type={item.contentType} /> : null}
+          </video>
+        </>
+      ) : (
+        <>
+          {/* The modal is always mounted: lazy keeps hidden slides from downloading
+              their originals until the gallery is opened. The blurred backdrop only
+              needs the reduced copy. */}
+          <img
+            src={item.previewUrl ?? item.url}
+            loading="lazy"
+            className="car-detail-carousel-backdrop"
+            alt=""
+            aria-hidden="true"
+          />
+          <img src={item.url} loading="lazy" className="car-detail-carousel-img" alt={photoAlt} />
+        </>
+      )}
+    </>
+  );
+}
 
 export interface CarDetailGalleryModalProps {
   modalId: string;
@@ -47,60 +118,7 @@ export default function CarDetailGalleryModal({
                 {mediaItems.map((item, index) => (
                   <div key={index} className={`carousel-item${index === 0 ? ' active' : ''}`}>
                     <div className="car-detail-carousel-frame">
-                      {item.video ? (
-                        <>
-                          <video
-                            src={videoPreviewSrc(item.url)}
-                            className="car-detail-carousel-backdrop"
-                            muted
-                            playsInline
-                            preload="metadata"
-                            tabIndex={-1}
-                            aria-hidden="true"
-                            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-                            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-                          />
-                          <video
-                            src={videoPreviewSrc(item.url)}
-                            className="car-detail-carousel-video"
-                            controls
-                            playsInline
-                            preload="metadata"
-                            aria-label={t('carDetailGalleryModal.videoAlt', {
-                              vehicle: label,
-                              index: index + 1,
-                            })}
-                            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-                            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-                          >
-                            {item.contentType ? (
-                              <source src={videoPreviewSrc(item.url)} type={item.contentType} />
-                            ) : null}
-                          </video>
-                        </>
-                      ) : (
-                        <>
-                          {/* The modal is always mounted: lazy keeps hidden slides from downloading
-                              their originals until the gallery is opened. The blurred backdrop only
-                              needs the reduced copy. */}
-                          <img
-                            src={item.previewUrl ?? item.url}
-                            loading="lazy"
-                            className="car-detail-carousel-backdrop"
-                            alt=""
-                            aria-hidden="true"
-                          />
-                          <img
-                            src={item.url}
-                            loading="lazy"
-                            className="car-detail-carousel-img"
-                            alt={t('carDetailGalleryModal.photoAlt', {
-                              vehicle: label,
-                              index: index + 1,
-                            })}
-                          />
-                        </>
-                      )}
+                      <CarouselMedia item={item} index={index} label={label} />
                     </div>
                   </div>
                 ))}

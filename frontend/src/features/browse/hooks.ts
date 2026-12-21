@@ -22,6 +22,7 @@ import type { UserDto } from '../../api/types';
 import { lastPathSegment } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
+import { patchCarStatus } from '../admin/api';
 import { fetchPriceMarketInsight } from './api';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
 import { isCarFavoritable } from './carCardAdapter';
@@ -352,18 +353,13 @@ export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 
 export function useAdminSetCarStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       carSelfLink,
       status,
     }: {
       carSelfLink: string;
       status: 'active' | 'admin_paused';
-    }) =>
-      sessionClient.patch<CarDto>(
-        carSelfLink,
-        { status },
-        { accept: MediaTypes.car, contentType: MediaTypes.car },
-      ),
+    }) => patchCarStatus(carSelfLink, status),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['browse', 'car'] });
     },

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import AuthenticatedImg from '../media/AuthenticatedImg';
+import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 
 export interface GalleryMediaItem {
@@ -8,6 +10,8 @@ export interface GalleryMediaItem {
   previewUrl?: string;
   video?: boolean;
   contentType?: string;
+  /** The bytes need the session token (a car that is not active): fetched, not linked. */
+  withToken?: boolean;
 }
 
 export interface CarDetailGalleryGridProps {
@@ -46,17 +50,26 @@ function GalleryTile({
     >
       {item.video ? (
         <>
-          <video
-            src={videoPreviewSrc(item.url)}
-            className="ry-gallery-tile__media"
-            muted
-            playsInline
-            preload="metadata"
-            tabIndex={-1}
-            aria-hidden="true"
-            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-          />
+          {item.withToken ? (
+            <AuthenticatedVideo
+              src={item.url}
+              className="ry-gallery-tile__media"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          ) : (
+            <video
+              src={videoPreviewSrc(item.url)}
+              className="ry-gallery-tile__media"
+              muted
+              playsInline
+              preload="metadata"
+              tabIndex={-1}
+              aria-hidden="true"
+              onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+              onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+            />
+          )}
           <span className="ry-gallery-tile__play" aria-hidden="true">
             <i className="bi bi-play-fill"></i>
           </span>
@@ -64,6 +77,8 @@ function GalleryTile({
             {t('carDetailGallery.videoBadge')}
           </span>
         </>
+      ) : item.withToken ? (
+        <AuthenticatedImg src={item.url} size="medium" className="ry-gallery-tile__media" alt="" />
       ) : (
         <img src={item.previewUrl ?? item.url} className="ry-gallery-tile__media" alt="" />
       )}
