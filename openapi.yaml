@@ -437,21 +437,34 @@ paths:
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
-        "200": { $ref: "#/components/responses/BinaryImage" }
+        "200": { $ref: "#/components/responses/ProfilePictureImage" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [users, files]
       summary: Subir/reemplazar foto de perfil (self)
       requestBody:
         required: true
+        description: La imagen misma, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          image/*:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Subida. }
+        "201":
+          description: El usuario no tenía foto y quedó guardada.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN de la foto de perfil. }
+        "204": { description: Foto reemplazada. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [users, files]
       summary: Borrar foto de perfil (self)
@@ -471,28 +484,39 @@ paths:
       tags: [users, files]
       summary: Descargar documento de perfil (self/admin)
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ProfileDocumentFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [users, files]
       summary: Subir/reemplazar un documento (self)
       requestBody:
         required: true
+        description: >
+          El archivo mismo (imagen o PDF), con su tipo en `Content-Type`. Otro tipo, `application/octet-stream`
+          o un `multipart/form-data` son un `415`.
         content:
-          image/*:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
             schema: { type: string, format: binary }
           application/pdf:
             schema: { type: string, format: binary }
-          application/octet-stream:
-            schema: { type: string, format: binary }
       responses:
-        "204": { description: Subido. }
+        "201":
+          description: El documento no estaba cargado y quedó guardado.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del documento. }
+        "204": { description: Documento reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
-        "415":
-          description: El body es el archivo mismo (imagen o PDF); un `multipart/form-data` no se acepta.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [users, files]
       summary: Borrar un documento (self)
@@ -2341,6 +2365,30 @@ components:
       description: Bytes de una imagen (content-type detectado).
       content:
         image/*:
+          schema: { type: string, format: binary }
+    ProfilePictureImage:
+      description: Bytes de una foto de perfil, con su tipo de imagen.
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/gif:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+    ProfileDocumentFile:
+      description: Bytes de un documento de perfil (imagen o PDF).
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/gif:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+        application/pdf:
           schema: { type: string, format: binary }
     ReceiptFile:
       description: Bytes de un comprobante (imagen o PDF), bajado con la extensión de su tipo.

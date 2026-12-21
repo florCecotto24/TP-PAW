@@ -8,6 +8,7 @@ import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.services.user.UserService;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * HTTP binding for {@code /users/{id}/documents/{documentType}}: download, upload, clear.
@@ -44,17 +46,22 @@ public final class UserDocumentHttpSupport {
                 .orElseThrow(NotFoundException::new);
     }
 
-    public Response upload(final long userId, final String documentType, final InputStream body, final HttpHeaders httpHeaders)
-            throws IOException {
+    /** {@code 201} when the slot was empty, {@code 204} when it replaced a document. */
+    public Response upload(
+            final long userId,
+            final String documentType,
+            final InputStream body,
+            final HttpHeaders httpHeaders,
+            final UriInfo uriInfo) throws IOException {
         requireUser(userId);
         final UserDocumentType type = parseDocumentType(documentType);
         final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.profileDocument());
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        userService.uploadProfileDocument(
-                userId, type, type.name().toLowerCase(Locale.ROOT), contentType, bytes);
-        return Response.noContent().build();
+        final String slot = type.name().toLowerCase(Locale.ROOT);
+        final boolean created = userService.uploadProfileDocument(userId, type, slot, contentType, bytes);
+        return BinaryContentResponses.stored(created, RestUriUtils.userDocumentUri(uriInfo, userId, slot));
     }
 
     public Response delete(final long userId, final String documentType) {

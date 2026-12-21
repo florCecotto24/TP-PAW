@@ -71,7 +71,10 @@ class AnonymousRoutesHttpTest {
             "GET /reviews/{reviewId} " + VndMediaType.REVIEW_V1_JSON,
             "GET /reviews/{reviewId}/image",
             "GET /users/{id} " + VndMediaType.USER_V1_JSON,
-            "GET /users/{id}/profile-picture",
+            "GET /users/{id}/profile-picture image/gif",
+            "GET /users/{id}/profile-picture image/jpeg",
+            "GET /users/{id}/profile-picture image/png",
+            "GET /users/{id}/profile-picture image/webp",
             "POST /users");
 
     @Autowired
