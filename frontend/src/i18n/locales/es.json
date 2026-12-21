@@ -151,6 +151,8 @@
       "reservation.cancel.notAllowed": "No se puede cancelar la reserva en este estado.",
       "reservation.edit.notAllowed": "No se puede editar la reserva en este estado.",
       "reservation.paymentProof.deadlinePassed": "Ya venció el plazo para pagar esta reserva.",
+      "reservation.paymentReceipt.required": "Subí el comprobante de pago antes de confirmar la reserva.",
+      "reservation.accept.notPending": "Solo se puede confirmar una reserva pendiente.",
       "reservation.carReturned.notAllowed": "No se puede marcar como devuelto en este estado.",
       "reservation.rider.cannotReserveOwnListing": "No podés reservar tu propio auto.",
       "reservation.rider.documentationRequired": "Necesitás validar tus documentos para reservar.",
