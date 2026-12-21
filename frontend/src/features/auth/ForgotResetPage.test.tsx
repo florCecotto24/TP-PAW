@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CLIENT_CONFIG_FALLBACK, useClientConfigStore } from '../../api/clientConfig';
@@ -10,6 +10,19 @@ vi.mock('../../api/apiDiscovery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/apiDiscovery')>()),
   getCollectionPath: (name: string) => `/${name}`,
 }));
+
+function LocationProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="location">{location.pathname + location.search}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        history back
+      </button>
+    </>
+  );
+}
 
 describe('ForgotResetPage', () => {
   beforeAll(async () => {
@@ -41,7 +54,7 @@ describe('ForgotResetPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
 
     // 3.Assert
-    expect(await screen.findByText(/el código vale 7 min desde que salió\. Si ya habías pedido uno y sigue vigente, usá ése\./)).toBeTruthy();
+    expect(await screen.findByText(/el código vale 7 min\./)).toBeTruthy();
   });
 
   it('testTheConfirmationOfTheSentCodeLinksToTheEmailVerification', async () => {
@@ -62,6 +75,33 @@ describe('ForgotResetPage', () => {
       'href',
       expect.stringMatching(/\/verify-email$/),
     );
+  });
+
+  it('testSendingTheCodeMovesToTheResetStepInTheUrlAndBackReturnsToTheFirst', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <ForgotResetPage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+    await screen.findByLabelText('Código de recuperación');
+
+    // 3.Assert
+    expect(screen.getByTestId('location').textContent).toBe('/forgot-password?step=reset');
+    expect(screen.getByLabelText('Email')).toHaveProperty('value', 'ada@example.com');
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'history back' }));
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Enviar código' })).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe('/forgot-password');
   });
 
   it('testTheEmailFromTheLoginIsAlreadyFilledInToAskForTheCode', () => {

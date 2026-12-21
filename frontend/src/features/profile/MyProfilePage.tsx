@@ -111,6 +111,15 @@ export default function MyProfilePage() {
 
   const user = userQuery.data;
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['profile', 'me', myUri] });
+  const refreshUser = async () => {
+    try {
+      const fresh = await fetchUser(myUri, { private: true });
+      useSessionStore.setState({ currentUser: fresh as unknown as SessionUserDto });
+      queryClient.setQueryData(['profile', 'me', myUri], fresh);
+    } catch {
+      await invalidate();
+    }
+  };
 
   return (
     <div className="container profile-container">
@@ -119,7 +128,7 @@ export default function MyProfilePage() {
         <h1 className="profile-header__title">{t('profile.me.title')}</h1>
       </div>
 
-      <ProfilePictureCard user={user} onChanged={invalidate} />
+      <ProfilePictureCard user={user} onChanged={refreshUser} />
       <ProfileDataCard user={user} userUri={myUri} onSaved={invalidate} />
       <DocumentsCard user={user} onChanged={invalidate} />
       <PasswordCard userUri={myUri} />
@@ -128,7 +137,7 @@ export default function MyProfilePage() {
 }
 
 // --- Card de avatar + nombre + email ----------------------------------------
-function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () => void }) {
+function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () => Promise<void> }) {
   const { t, i18n } = useTranslation();
   // links.profilePicture se anuncia siempre; hasProfilePicture indica si hay bytes.
   const hasPicture = user.hasProfilePicture === true;
@@ -136,6 +145,11 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
   const fileRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
+
+  function pictureErrorMessage(err: unknown): string {
+    if (err instanceof ApiError && err.status === 400 && !err.code) return t('profile.photo.notImage');
+    return apiErrorMessage(t, err);
+  }
 
   // Cierra el menú al clickear fuera.
   useEffect(() => {
@@ -147,16 +161,16 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
 
   const upload = useMutation({
     mutationFn: (file: File) => uploadProfilePicture(user, file),
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner('saved');
-      onChanged();
+      await onChanged();
     },
   });
   const remove = useMutation({
     mutationFn: () => deleteProfilePicture(user),
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner('removed');
-      onChanged();
+      await onChanged();
     },
   });
 
@@ -254,7 +268,7 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
       )}
       {(upload.isError || remove.isError) && (
         <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {t('profile.common.error')}
+          {pictureErrorMessage(upload.error ?? remove.error)}
         </div>
       )}
     </div>
