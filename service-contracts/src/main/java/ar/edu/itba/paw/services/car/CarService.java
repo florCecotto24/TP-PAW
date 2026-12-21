@@ -328,4 +328,8 @@ public interface CarService {
 
     /** Admin-only: orphans the car from its catalog model (used when the catalog model is rejected and removed). */
     void clearCarModel(long carId);
+
+    /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
+     *  conditional GET no longer answers 304; returns those cars. */
+    List<Car> markModelValidated(long modelId);
 }

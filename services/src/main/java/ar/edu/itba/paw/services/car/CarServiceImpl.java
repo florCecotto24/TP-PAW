@@ -781,6 +781,15 @@ public class CarServiceImpl implements CarService {
         });
     }
 
+    @Override
+    @Transactional
+    public List<Car> markModelValidated(final long modelId) {
+        final List<Car> cars = carDao.findCarsByModelId(modelId);
+        final OffsetDateTime now = OffsetDateTime.now();
+        cars.forEach(car -> car.setUpdatedAt(now));
+        return cars;
+    }
+
     private static String carLabel(final Car car) {
         final String brand = car.getBrand() != null ? car.getBrand() : "";
         final String model = car.getModel() != null ? car.getModel() : "";

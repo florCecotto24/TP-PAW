@@ -266,7 +266,7 @@ public class AdminServiceImpl implements AdminService {
         final boolean brandWillBeValidated = !brand.isValidated();
         final String brandName = brand.getName();
         final String modelName = model.getName();
-        final List<Car> affectedCars = carService.findCarsByModelId(modelId);
+        final List<Car> affectedCars = carService.markModelValidated(modelId);
         // Approving a pending model also validates its brand when that brand is still pending
         // (admin catalog: one click on the model should clear both pending rows).
         if (brandWillBeValidated) {

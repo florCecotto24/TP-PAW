@@ -797,6 +797,23 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testMarkModelValidatedMovesUpdatedAtOfEveryCarOfTheModel() {
+        // 1.Arrange
+        final Car first = carLastChangedIn2020(2L);
+        final Car second = carLastChangedIn2020(3L);
+        final OffsetDateTime lastChange = first.getUpdatedAt();
+        Mockito.when(carDao.findCarsByModelId(7L)).thenReturn(List.of(first, second));
+
+        // 2.Act
+        final List<Car> cars = carService.markModelValidated(7L);
+
+        // 3.Assert
+        Assertions.assertEquals(2, cars.size());
+        Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
     public void testLockForGalleryWriteMovesUpdatedAtForward() {
         // 1.Arrange
         final Car car = carLastChangedIn2020(2L);

@@ -321,7 +321,7 @@ public class AdminServiceImplTest {
                 .type(Car.Type.CONVERTIBLE)
                 .build();
         Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
-        Mockito.when(carService.findCarsByModelId(modelId)).thenReturn(List.of());
+        Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
@@ -346,7 +346,7 @@ public class AdminServiceImplTest {
                 .type(Car.Type.SEDAN)
                 .build();
         Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
-        Mockito.when(carService.findCarsByModelId(modelId)).thenReturn(List.of());
+        Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act

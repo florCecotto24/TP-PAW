@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 
 import javax.imageio.ImageIO;
 import javax.servlet.Filter;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -221,15 +223,24 @@ class UserProfilePictureHttpTest {
                 "SELECT profile_picture_id FROM users WHERE email = ?", Long.class, WITHOUT_PICTURE));
     }
 
-    @Test
-    void testAnEmptyBodyIsRejected() throws Exception {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "es|El archivo que subiste está vacío.",
+        "en|The uploaded file is empty."
+    })
+    void testAnEmptyBodyIsRejectedWithTheEmptyFileMessage(final String language, final String message)
+            throws Exception {
         // 1.Arrange — an image type with no bytes
 
         // 2.Act
-        final MockHttpServletResponse response = put(WITHOUT_PICTURE, basic(WITHOUT_PICTURE), "image/png", new byte[0]);
+        final MockHttpServletResponse response = api.put(
+                picture(WITHOUT_PICTURE), "image/png", new byte[0], null, basic(WITHOUT_PICTURE),
+                request -> request.addHeader("Accept-Language", language));
 
         // 3.Assert
+        final String answer = response.getContentAsString(StandardCharsets.UTF_8);
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(answer.contains(message), answer);
     }
 
     @Test
