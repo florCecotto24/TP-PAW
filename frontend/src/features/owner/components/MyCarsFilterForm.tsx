@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { Dropdown } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ExploreFilterDropdown } from '../../../components/ryden';
@@ -133,12 +134,11 @@ export default function MyCarsFilterForm({ initial, showClear, onSubmit }: MyCar
             selectedKeys={selectedFilters.powertrain ?? []}
             onChange={(param, values) => setSelectedFilters((prev) => ({ ...prev, [param]: values }))}
           />
-          <div className="dropdown explore-filter-dropdown mx-1 my-1">
-            <button
-              className="btn btn-light border dropdown-toggle rounded-4 d-inline-flex align-items-center gap-1"
+          <Dropdown autoClose="outside" className="explore-filter-dropdown mx-1 my-1">
+            <Dropdown.Toggle
+              as="button"
               type="button"
-              data-bs-toggle="dropdown"
-              data-bs-auto-close="outside"
+              className="btn btn-light border dropdown-toggle rounded-4 d-inline-flex align-items-center gap-1"
             >
               <span className="explore-filter-dropdown__label">{t('search.filter.price.label')}</span>
               <span
@@ -147,8 +147,8 @@ export default function MyCarsFilterForm({ initial, showClear, onSubmit }: MyCar
               >
                 1
               </span>
-            </button>
-            <div className="dropdown-menu p-3" style={{ minWidth: 200 }}>
+            </Dropdown.Toggle>
+            <Dropdown.Menu renderOnMount className="dropdown-menu p-3" style={{ minWidth: 200 }}>
               <div className="mb-2">
                 <label className="form-label small mb-1" htmlFor="myListings_priceMin">
                   {t('search.filter.price.min')}
@@ -179,8 +179,8 @@ export default function MyCarsFilterForm({ initial, showClear, onSubmit }: MyCar
                   onChange={(e) => setPriceMax(e.target.value)}
                 />
               </div>
-            </div>
-          </div>
+            </Dropdown.Menu>
+          </Dropdown>
           <ExploreFilterDropdown
             filterLabel={t('search.filter.rating')}
             paramName="rating"

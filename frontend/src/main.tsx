@@ -7,7 +7,6 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 // Flatpickr base styles ANTES de styles/components/*.css, que trae los overrides del tema
 // Ryden para los calendarios inline (galería de precios por día, días reservados…).
 import 'flatpickr/dist/flatpickr.css';
-import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import '@fontsource/plus-jakarta-sans/400.css';
 import '@fontsource/plus-jakarta-sans/500.css';
 import '@fontsource/plus-jakarta-sans/600.css';
