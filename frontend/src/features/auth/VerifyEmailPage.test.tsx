@@ -1,15 +1,19 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CLIENT_CONFIG_FALLBACK, useClientConfigStore } from '../../api/clientConfig';
 import i18n from '../../i18n';
+import { useSessionStore } from '../../session/sessionStore';
+import { rememberReturnTo } from './returnTo';
 import VerifyEmailPage from './VerifyEmailPage';
 
 vi.mock('../../api/apiDiscovery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/apiDiscovery')>()),
   getCollectionPath: (name: string) => `/${name}`,
 }));
+
+const realLogin = useSessionStore.getState().login;
 
 describe('VerifyEmailPage', () => {
   beforeAll(async () => {
@@ -21,6 +25,8 @@ describe('VerifyEmailPage', () => {
     await i18n.changeLanguage('es');
     vi.unstubAllGlobals();
     useClientConfigStore.setState({ config: null, ready: false });
+    useSessionStore.setState({ login: realLogin });
+    localStorage.clear();
   });
 
   it.each([
@@ -42,7 +48,7 @@ describe('VerifyEmailPage', () => {
     );
 
     // 3.Assert
-    expect(screen.getByText(new RegExp(expected.replace('.', '\.')))).toBeTruthy();
+    expect(screen.getByText(new RegExp(expected.replace('.', '\\.')))).toBeTruthy();
   });
 
   it.each([
@@ -144,5 +150,42 @@ describe('VerifyEmailPage', () => {
 
     // 3.Assert
     expect(screen.getByText(/vence a los 7 min\./)).toBeTruthy();
+  });
+
+  function verifyWithCode(initialState?: { from: string }) {
+    useSessionStore.setState({ login: async () => undefined });
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/verify-email', search: '?email=ada@example.com', state: initialState }]}>
+        <Routes>
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/cars/:id" element={<p>car screen</p>} />
+          <Route path="/" element={<p>home screen</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Código de verificación'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verificar' }));
+  }
+
+  it('testVerifyGoesBackToRememberedPath', async () => {
+    // 1.Arrange — signed up from the car, then opened the mail's link in a new tab (no router state)
+    rememberReturnTo('/cars/3?from=2027-01-08');
+
+    // 2.Act
+    verifyWithCode();
+
+    // 3.Assert
+    expect(await screen.findByText('car screen')).toBeTruthy();
+  });
+
+  it('testVerifyGoesHomeWithoutReturnPath', async () => {
+    // 1.Arrange
+    localStorage.clear();
+
+    // 2.Act
+    verifyWithCode();
+
+    // 3.Assert
+    expect(await screen.findByText('home screen')).toBeTruthy();
   });
 });

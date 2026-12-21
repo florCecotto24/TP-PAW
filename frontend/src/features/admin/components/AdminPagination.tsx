@@ -1,61 +1,34 @@
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { PageLinks } from '../../../api/types';
+import { PAGE_PARAM, pagelessUrl, totalPagesOf } from '../../../api/pageParam';
+import { Pagination } from '../../../components/ryden';
 
 interface AdminPaginationProps {
-  page: PageLinks;
-  /** Página actual (0-based, como SearchPage): leída de la URL por la pantalla. */
+  /** `X-Total-Count` of the list; nothing is shown while it is unknown. */
+  total: number | undefined;
+  pageSize: number;
+  /** Page in the URL, 0-based. */
   currentPage: number;
-  /** Navega a la página `pageIndex` (0-based); la pantalla la persiste en `?page=N`. */
-  onPageChange: (pageIndex: number) => void;
+  pageParam?: string;
 }
 
-/**
- * Controles de paginación URL-driven. La disponibilidad de prev/next se decide
- * por los rels del header `Link` (RFC 5988) que vinieron en la respuesta; al
- * clickear se navega por número de página (la pantalla lo persiste en `?page=N`).
- * Como en el carousel: solo se renderiza el botón del lado hacia el que se puede avanzar.
- */
-export default function AdminPagination({ page, currentPage, onPageChange }: AdminPaginationProps) {
+/** Total of an admin list plus the shared pagination: each page is a link, so a history entry. */
+export default function AdminPagination({ total, pageSize, currentPage, pageParam = PAGE_PARAM }: AdminPaginationProps) {
   const { t } = useTranslation();
-  const showPrev = Boolean(page.prev);
-  const showNext = Boolean(page.next);
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
 
-  if (!showPrev && !showNext && page.total == null) {
-    return null;
-  }
+  if (total == null) return null;
 
   return (
-    <nav
-      className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3"
-      aria-label={t('admin.common.pagination')}
-    >
-      {page.total != null ? (
-        <span className="text-secondary small">{t('admin.common.total', { count: page.total })}</span>
-      ) : (
-        <span />
-      )}
-      {(showPrev || showNext) && (
-        <div className="d-flex align-items-center gap-2">
-          {showPrev && (
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              onClick={() => onPageChange(Math.max(0, currentPage - 1))}
-            >
-              {t('admin.common.prev')}
-            </button>
-          )}
-          {showNext && (
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              onClick={() => onPageChange(currentPage + 1)}
-            >
-              {t('admin.common.next')}
-            </button>
-          )}
-        </div>
-      )}
-    </nav>
+    <div className="mt-3">
+      <p className="text-secondary small mb-0">{t('admin.common.total', { count: total })}</p>
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPagesOf(total, pageSize)}
+        baseUrl={pagelessUrl(pathname, searchParams, pageParam)}
+        pageParam={pageParam}
+      />
+    </div>
   );
 }

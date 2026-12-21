@@ -19,7 +19,7 @@ export default function BrowseCarCard({
 }) {
   const { t } = useTranslation();
   const card = carDtoToConsumerCard(car);
-  const { favoritable, favorited, favoriteBusy, onToggleFavorite } = useBrowseCarFavorite(car);
+  const { favoritable, favorited, favoriteBusy, favoriteError, onToggleFavorite } = useBrowseCarFavorite(car);
   const resolvedHref = href ?? carDetailHref(car, searchQuery ? { ...searchQuery, src: 'search' } : undefined);
   const imageUrl = car.links.cover ? imageAssetUrl(car.links.cover, 'thumb') : null;
 
@@ -32,6 +32,7 @@ export default function BrowseCarCard({
       }}
       href={resolvedHref}
       favoriteBusy={favoriteBusy}
+      favoriteError={favoriteError}
       onToggleFavorite={
         favoritable
           ? () => {

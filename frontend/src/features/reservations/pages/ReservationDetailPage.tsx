@@ -254,7 +254,9 @@ export default function ReservationDetailPage() {
     return (
       <main className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
-        <Link to={paths.login} className="btn btn-primary">{t('res.list.login')}</Link>
+        <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
+          {t('res.list.login')}
+        </Link>
       </main>
     );
   }
@@ -317,7 +319,6 @@ export default function ReservationDetailPage() {
         <p className="text-secondary mb-0">{t('res.detail.subheading')}</p>
       </section>
 
-      {notice ? <div className="alert alert-success">{notice}</div> : null}
       {actionError ? <div className="alert alert-danger">{actionError}</div> : null}
 
       <div className="row g-4 align-items-start">
@@ -682,6 +683,11 @@ export default function ReservationDetailPage() {
                   </div>
                 </section>
               ) : null}
+
+              {/* Success next to the actions that caused it; a live region so it is announced. */}
+              <div role="status">
+                {notice ? <div className="alert alert-success py-2 small mb-3">{notice}</div> : null}
+              </div>
 
               <div className="d-flex flex-column gap-2">
               {carDetailLink ? (

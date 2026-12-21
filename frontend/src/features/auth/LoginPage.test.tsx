@@ -6,6 +6,10 @@ import i18n from '../../i18n';
 import LoginPage from './LoginPage';
 import { useSessionStore } from '../../session/sessionStore';
 
+function StateProbe() {
+  return <p>{`state ${JSON.stringify(useLocation().state)}`}</p>;
+}
+
 function ForgotPasswordProbe() {
   return <p>{`forgot ${JSON.stringify(useLocation().state)}`}</p>;
 }
@@ -84,5 +88,24 @@ describe('LoginPage', () => {
 
     // 3.Assert
     expect(await screen.findByText('forgot {"email":"ada@example.com"}')).toBeTruthy();
+  });
+
+  it('testRegisterLinkCarriesFrom', async () => {
+    // 1.Arrange
+    await i18n.changeLanguage('es');
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/cars/3/reservation/new?fromDateTime=x' } }]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<StateProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('link', { name: 'Registrarse' }));
+
+    // 3.Assert
+    expect(await screen.findByText('state {"from":"/cars/3/reservation/new?fromDateTime=x"}')).toBeTruthy();
   });
 });

@@ -15,6 +15,9 @@ import { LogoutConfirmModal, Avatar } from './ryden';
 import { useNavActivePill } from './useNavActivePill';
 import logoUrl from '../assets/images/Ryden_logo.ico';
 
+/** On these the login link keeps no return path: it would point back at an auth screen. */
+const AUTH_PATHS = [paths.login, paths.register, paths.verifyEmail, paths.forgotPassword];
+
 export default function NavBar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -46,6 +49,8 @@ export default function NavBar() {
 
   const avatarUrl = resolveProfilePictureAssetUrl(currentUser?.links, currentUserUri);
 
+  const onAuthPage = AUTH_PATHS.some((p) => location.pathname.startsWith(p));
+  const loginState = onAuthPage ? undefined : { from: location.pathname + location.search };
   const riderReservationsActive = isRiderReservationsNavActive(location.pathname, location.search);
   const myCarsActive = isMyCarsNavActive(location.pathname, location.search);
   const ownerReservationsActive = isOwnerReservationsNavActive(location.pathname, location.search);
@@ -67,7 +72,7 @@ export default function NavBar() {
           <Navbar.Brand as={Link} to={paths.home} className="ms-3 fw-semibold">
             <img
               src={logoUrl}
-              alt="Logo"
+              alt=""
               width={30}
               height={24}
               className="d-inline-block align-text-top me-1"
@@ -111,7 +116,7 @@ export default function NavBar() {
               </div>
 
               {!isAuthenticated && (
-                <Nav.Link as={NavLink} to={paths.login} className="px-1">
+                <Nav.Link as={NavLink} to={paths.login} state={loginState} className="px-1">
                   {t('nav.login')}
                 </Nav.Link>
               )}

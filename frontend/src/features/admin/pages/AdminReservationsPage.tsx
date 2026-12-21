@@ -1,36 +1,38 @@
-import { useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
 import { EmptyState, LoadingBlock } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
 import { idFromSelf, type ReservationSummaryDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { useAdminGuard } from '../useAdminGuard';
-import { usePagedList } from '../usePagedList';
+import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 import { adminReservationChatTo } from '../../../routes/navigationState';
 
 export default function AdminReservationsPage() {
   const { t, i18n } = useTranslation();
   const errorMessage = useAdminErrorMessage();
   const { isAdmin, loading: guardLoading } = useAdminGuard();
-  // La página vive en la URL (?page=N, 0-based como SearchPage) -> bookmarkeable y resiste refresh.
-  const [searchParams, setSearchParams] = useSearchParams();
+  // The page lives in the URL (?page=N, 0-based).
+  const [searchParams] = useSearchParams();
   const pageIndex = pageIndexFromParams(searchParams);
-  const goToPage = useCallback(
-    (next: number) => setSearchParams(withPageIndex(searchParams, next)),
-    [searchParams, setSearchParams],
-  );
+  const listPath = guardLoading || !isAdmin ? '' : collectionQueryPath('reservations');
   const list = usePagedList<ReservationSummaryDto>(
-    guardLoading || !isAdmin ? '' : collectionQueryPath('reservations'),
+    listPath,
     MediaTypes.reservationSummary,
     pageIndex + 1,
-    [],
+    ADMIN_PAGE_SIZE,
   );
+  useClampedPage({
+    pageIndex,
+    totalPages: totalPagesOf(list.page.total, ADMIN_PAGE_SIZE),
+    ready: Boolean(listPath) && !list.loading && !list.error,
+  });
 
   const displayError = list.error ? errorMessage(list.error) : null;
 
@@ -97,7 +99,7 @@ export default function AdminReservationsPage() {
         </div>
       ) : null}
 
-      <AdminPagination page={list.page} currentPage={pageIndex} onPageChange={goToPage} />
+      <AdminPagination total={list.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
     </>
   );
 }

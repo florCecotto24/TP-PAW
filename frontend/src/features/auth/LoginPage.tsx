@@ -7,6 +7,7 @@ import { useSessionStore } from '../../session/sessionStore';
 import { apiErrorMessage } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { PasswordField } from '../../components/ryden';
+import { readFromState } from './returnTo';
 
 // /ingresar — autentica con email+password vía useSessionStore.login (que hace
 // Basic → tokens, sin /login). Al autenticar navega a la ruta de origen (o "/").
@@ -23,7 +24,10 @@ export default function LoginPage() {
   const [resetEmail, setResetEmail] = useState<string | null>(null);
 
   const submitting = status === 'authenticating';
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/';
+  const from = readFromState(location.state);
+  const redirectTo = from ?? '/';
+  // Signing up or verifying from here still ends where the user was.
+  const fromState = from ? { from } : undefined;
 
   // `body.auth-page`: encaja el formulario en el viewport
   // (scroll solo adentro de `.auth-page__main` en pantallas muy chicas).
@@ -112,10 +116,10 @@ export default function LoginPage() {
 
             <p className="text-center text-muted small mt-4 mb-0">
               {t('auth.login.noAccount')}{' '}
-              <Link to={paths.register}>{t('auth.register.submit')}</Link>
+              <Link to={paths.register} state={fromState}>{t('auth.register.submit')}</Link>
             </p>
             <p className="text-center mt-2">
-              <Link to={paths.verifyEmail} className="text-muted small">
+              <Link to={paths.verifyEmail} state={fromState} className="text-muted small">
                 {t('auth.login.verifyEmailLink')}
               </Link>
             </p>

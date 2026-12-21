@@ -7,8 +7,10 @@ import {
   CarDetailGalleryGrid,
   CarDetailGalleryModal,
   CarouselNavPair,
+  ConfirmModal,
   DetailListingMeta,
   LoadingBlock,
+  Pagination,
   ReviewCard,
   SimilarVehiclesHeader,
   SpecCard,
@@ -16,6 +18,8 @@ import {
   displayedUser,
   type GalleryMediaItem,
 } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
+import { pageIndexFromParams, pagelessUrl, totalPagesOf } from '../../../api/pageParam';
 import { apiAssetUrl, idFromUri, imageAssetUrl } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { formatDateLong } from '../../../i18n/dateFormat';
@@ -43,6 +47,7 @@ import type { AvailabilityDto, PictureDto, ReviewDto } from '../types';
 const GALLERY_MODAL_ID = 'carDetailGalleryModal';
 const GALLERY_CAROUSEL_ID = 'carDetailCarousel';
 const REVIEWS_CAROUSEL_ID = 'carDetailReviewsCarousel';
+const REVIEW_PAGE_PARAM = 'reviewPage';
 /** Stable empty fallback so `useMemo` deps do not churn each render. */
 const EMPTY_REVIEW_ITEMS: ReviewDto[] = [];
 
@@ -117,15 +122,21 @@ export default function CarDetailPage() {
   const fromParam = searchParams.get('from') ?? undefined;
   const untilParam = searchParams.get('until') ?? undefined;
   const reviewsView = searchParams.get('reviewsView');
-  const reviewPage = Math.max(0, Number(searchParams.get('reviewPage') ?? '0') || 0);
+  const reviewPage = pageIndexFromParams(searchParams, REVIEW_PAGE_PARAM);
   const reviewsIsListView = reviewsView === 'list';
 
   const reviewsQuery = useCarReviewsPage(car?.links?.reviews, reviewPage, CAR_REVIEWS_PAGE_SIZE);
   const reviewItems = reviewsQuery.data?.items ?? EMPTY_REVIEW_ITEMS;
   const reviewTotal = reviewsQuery.data?.page.total;
-  const reviewPageCount =
-    reviewTotal != null ? Math.max(1, Math.ceil(reviewTotal / CAR_REVIEWS_PAGE_SIZE)) : 1;
+  const reviewPageCount = totalPagesOf(reviewTotal, CAR_REVIEWS_PAGE_SIZE);
   const reviewsHasMoreThanOnePage = reviewPageCount > 1;
+  useClampedPage({
+    pageIndex: reviewPage,
+    totalPages: reviewPageCount,
+    ready: reviewsQuery.isSuccess && !reviewsQuery.isFetching,
+    pageParam: REVIEW_PAGE_PARAM,
+  });
+  const [confirmPauseOpen, setConfirmPauseOpen] = useState(false);
 
   const offeredAvailabilities = useMemo(
     () => (availQuery.data ?? []).filter((a) => a.kind === 'offered'),
@@ -258,6 +269,11 @@ export default function CarDetailPage() {
                 </button>
               </form>
             ) : null}
+            {carIsFavoritable && toggleFavorite.isError ? (
+              <p className="small text-danger mb-0" role="alert">
+                {t('carCard.favorite.toggleError')}
+              </p>
+            ) : null}
           </div>
           <DetailListingMeta rating={ratingLabel} reviewCount={reviewCountLabel} />
         </div>
@@ -376,42 +392,12 @@ export default function CarDetailPage() {
                     </div>
                   ))}
                 </div>
-                {reviewsHasMoreThanOnePage ? (
-                  <div className="d-flex justify-content-between align-items-center gap-2 mt-3">
-                    {detailHref({ reviewsView: 'list', reviewPage: reviewPage - 1 }) ? (
-                      <Link
-                        to={detailHref({ reviewsView: 'list', reviewPage: reviewPage - 1 })!}
-                        className={`btn btn-outline-secondary btn-sm${reviewPage > 0 ? '' : ' disabled'}`}
-                        aria-disabled={reviewPage <= 0}
-                        onClick={(e) => reviewPage <= 0 && e.preventDefault()}
-                      >
-                        {t('carDetail.reviews.prev')}
-                      </Link>
-                    ) : (
-                      <span />
-                    )}
-                    <span className="text-secondary small">
-                      {t('carDetail.reviews.pageIndicator', {
-                        current: reviewPage + 1,
-                        total: reviewPageCount,
-                      })}
-                    </span>
-                    {detailHref({ reviewsView: 'list', reviewPage: reviewPage + 1 }) ? (
-                      <Link
-                        to={detailHref({ reviewsView: 'list', reviewPage: reviewPage + 1 })!}
-                        className={`btn btn-outline-secondary btn-sm${
-                          reviewPage + 1 < reviewPageCount ? '' : ' disabled'
-                        }`}
-                        aria-disabled={reviewPage + 1 >= reviewPageCount}
-                        onClick={(e) => reviewPage + 1 >= reviewPageCount && e.preventDefault()}
-                      >
-                        {t('carDetail.reviews.next')}
-                      </Link>
-                    ) : (
-                      <span />
-                    )}
-                  </div>
-                ) : null}
+                <Pagination
+                  currentPage={reviewPage}
+                  totalPages={reviewPageCount}
+                  baseUrl={pagelessUrl(location.pathname, searchParams, REVIEW_PAGE_PARAM)}
+                  pageParam={REVIEW_PAGE_PARAM}
+                />
               </>
             ) : null}
 
@@ -467,9 +453,7 @@ export default function CarDetailPage() {
                       type="button"
                       className="btn btn-warning btn-sm rounded-3 w-100"
                       disabled={adminSetCarStatus.isPending || !ownerQuery.data}
-                      onClick={() =>
-                        adminSetCarStatus.mutate({ carSelfLink: car.links.self, status: 'admin_paused' })
-                      }
+                      onClick={() => setConfirmPauseOpen(true)}
                     >
                       {t('carDetail.admin.pause')}
                     </button>
@@ -525,6 +509,25 @@ export default function CarDetailPage() {
           </div>
         )}
       </section>
+
+      <ConfirmModal
+        id="carDetailAdminPauseModal"
+        title={t('admin.cars.pauseModal.title')}
+        // The plate is only exposed to the owner, so the admin sees the car named by its title.
+        message={t('admin.cars.pauseModal.message', { plate: car.plate ?? titleWithYear })}
+        action="#"
+        cancelLabel={t('admin.cars.pauseModal.back')}
+        confirmLabel={t('admin.cars.pauseModal.confirm')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        open={confirmPauseOpen}
+        onOpenChange={setConfirmPauseOpen}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setConfirmPauseOpen(false);
+          adminSetCarStatus.mutate({ carSelfLink: car.links.self, status: 'admin_paused' });
+        }}
+      />
 
       {galleryMedia.length > 0 ? (
         <CarDetailGalleryModal

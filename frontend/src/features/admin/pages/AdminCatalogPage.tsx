@@ -1,53 +1,68 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
-import { EmptyState, LoadingBlock } from '../../../components/ryden';
+import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
+import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { approveBrand, approveModel, rejectBrand, rejectModel } from '../api';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
 import type { BrandDto, ModelDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
-import { usePagedList } from '../usePagedList';
+import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
+
+const MODELS_PAGE_PARAM = 'modelsPage';
+
+/** A rejection waiting for the admin's confirmation. */
+type PendingReject = { kind: 'brand' | 'model'; link: string; name: string };
 
 export default function AdminCatalogPage() {
   const { t } = useTranslation();
   const errorMessage = useAdminErrorMessage();
 
-  // La página (de marcas pendientes) vive en la URL (?page=N, 0-based como SearchPage)
-  // -> bookmarkeable y resiste refresh.
-  const [searchParams, setSearchParams] = useSearchParams();
+  // Each list's page lives in the URL (?page=N and ?modelsPage=N, 0-based).
+  const [searchParams] = useSearchParams();
   const pageIndex = pageIndexFromParams(searchParams);
-  const goToPage = useCallback(
-    (next: number) => setSearchParams(withPageIndex(searchParams, next)),
-    [searchParams, setSearchParams],
-  );
-  const modelPageIndex = pageIndexFromParams(searchParams, 'modelsPage');
-  const goToModelPage = useCallback(
-    (next: number) => setSearchParams(withPageIndex(searchParams, next, 'modelsPage')),
-    [searchParams, setSearchParams],
-  );
+  const modelPageIndex = pageIndexFromParams(searchParams, MODELS_PAGE_PARAM);
 
   const brands = usePagedList<BrandDto>(
     collectionQueryPath('brands', { validated: 'false' }),
     MediaTypes.brand,
     pageIndex + 1,
+    ADMIN_PAGE_SIZE,
   );
   const models = usePagedList<ModelDto>(
     collectionQueryPath('models', { validated: 'false' }),
     MediaTypes.model,
     modelPageIndex + 1,
+    ADMIN_PAGE_SIZE,
   );
+  useClampedPage({
+    pageIndex,
+    totalPages: totalPagesOf(brands.page.total, ADMIN_PAGE_SIZE),
+    ready: !brands.loading && !brands.error,
+  });
+  useClampedPage({
+    pageIndex: modelPageIndex,
+    totalPages: totalPagesOf(models.page.total, ADMIN_PAGE_SIZE),
+    ready: !models.loading && !models.error,
+    pageParam: MODELS_PAGE_PARAM,
+  });
   const [busyLink, setBusyLink] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [pendingReject, setPendingReject] = useState<PendingReject | null>(null);
 
-  const runBrandAction = async (link: string, action: () => Promise<unknown>) => {
+  /** Approving or rejecting either one can change both lists (a model's brand, a brand's models). */
+  const runAction = async (link: string, action: () => Promise<unknown>, successMessage: string) => {
     setActionError(null);
+    setActionSuccess(null);
     setBusyLink(link);
     try {
       await action();
+      setActionSuccess(successMessage);
       brands.reload();
       models.reload();
     } catch (err) {
@@ -57,20 +72,18 @@ export default function AdminCatalogPage() {
     }
   };
 
-  const runModelAction = async (link: string, action: () => Promise<unknown>) => {
-    setActionError(null);
-    setBusyLink(link);
-    try {
-      await action();
-      models.reload();
-      brands.reload();
-    } catch (err) {
-      setActionError(errorMessage(err));
-    } finally {
-      setBusyLink(null);
-    }
+  const confirmReject = () => {
+    if (!pendingReject) return;
+    const { kind, link, name } = pendingReject;
+    setPendingReject(null);
+    void runAction(
+      link,
+      () => (kind === 'brand' ? rejectBrand(link) : rejectModel(link)),
+      t('admin.catalog.rejected', { name }),
+    );
   };
 
+  const rejectKey = `admin.catalog.${pendingReject?.kind === 'model' ? 'confirmRejectModel' : 'confirmRejectBrand'}`;
   const displayError =
     actionError
     ?? (brands.error ? errorMessage(brands.error) : null)
@@ -81,6 +94,9 @@ export default function AdminCatalogPage() {
       <AdminPageHeader title={t('admin.catalog.title')} subtitle={t('admin.catalog.subtitle')} />
 
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
+      <div role="status">
+        {actionSuccess && !displayError ? <div className="alert alert-success">{actionSuccess}</div> : null}
+      </div>
 
       <section className="mb-5">
         <h2 className="h5 fw-semibold mb-3">{t('admin.catalog.pendingBrandsTitle')}</h2>
@@ -104,7 +120,13 @@ export default function AdminCatalogPage() {
                         type="button"
                         className="btn btn-success btn-sm"
                         disabled={busy}
-                        onClick={() => void runBrandAction(brand.links.self, () => approveBrand(brand.links.self))}
+                        onClick={() =>
+                          void runAction(
+                            brand.links.self,
+                            () => approveBrand(brand.links.self),
+                            t('admin.catalog.approved', { name: brand.name }),
+                          )
+                        }
                       >
                         {t('admin.catalog.actions.approveBrand')}
                       </button>
@@ -112,7 +134,7 @@ export default function AdminCatalogPage() {
                         type="button"
                         className="btn btn-outline-danger btn-sm"
                         disabled={busy}
-                        onClick={() => void runBrandAction(brand.links.self, () => rejectBrand(brand.links.self))}
+                        onClick={() => setPendingReject({ kind: 'brand', link: brand.links.self, name: brand.name })}
                       >
                         {t('admin.catalog.actions.rejectBrand')}
                       </button>
@@ -123,7 +145,7 @@ export default function AdminCatalogPage() {
             </ul>
           </div>
         ) : null}
-        <AdminPagination page={brands.page} currentPage={pageIndex} onPageChange={goToPage} />
+        <AdminPagination total={brands.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
       </section>
 
       <section>
@@ -160,7 +182,11 @@ export default function AdminCatalogPage() {
                               className="btn btn-success btn-sm"
                               disabled={busy}
                               onClick={() =>
-                                void runModelAction(model.links.self, () => approveModel(model.links.self))
+                                void runAction(
+                                  model.links.self,
+                                  () => approveModel(model.links.self),
+                                  t('admin.catalog.approved', { name: model.name }),
+                                )
                               }
                             >
                               {t('admin.catalog.actions.approveModel')}
@@ -170,7 +196,7 @@ export default function AdminCatalogPage() {
                               className="btn btn-outline-danger btn-sm"
                               disabled={busy}
                               onClick={() =>
-                                void runModelAction(model.links.self, () => rejectModel(model.links.self))
+                                setPendingReject({ kind: 'model', link: model.links.self, name: model.name })
                               }
                             >
                               {t('admin.catalog.actions.rejectModel')}
@@ -185,8 +211,38 @@ export default function AdminCatalogPage() {
             </div>
           </div>
         ) : null}
-        <AdminPagination page={models.page} currentPage={modelPageIndex} onPageChange={goToModelPage} />
+        <AdminPagination
+          total={models.page.total}
+          pageSize={ADMIN_PAGE_SIZE}
+          currentPage={modelPageIndex}
+          pageParam={MODELS_PAGE_PARAM}
+        />
       </section>
+
+      <ConfirmModal
+        id="adminCatalogRejectModal"
+        title={t(`${rejectKey}.title`)}
+        message={
+          pendingReject
+            ? t(`${rejectKey}.message`, {
+              name: pendingReject.name,
+            })
+            : ''
+        }
+        action="#"
+        cancelLabel={t('admin.catalog.confirmBack')}
+        confirmLabel={t(`${rejectKey}.confirm`)}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        open={pendingReject != null}
+        onOpenChange={(open) => {
+          if (!open) setPendingReject(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          confirmReject();
+        }}
+      />
     </>
   );
 }

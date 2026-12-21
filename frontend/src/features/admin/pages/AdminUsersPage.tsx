@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageIndexFromParams, totalPagesOf, withPageIndex } from '../../../api/pageParam';
 import type { UserDto } from '../../../api/types';
-import { EmptyState, LoadingBlock } from '../../../components/ryden';
+import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { paths } from '../../../routes/paths';
 import { useSessionStore } from '../../../session/sessionStore';
 import { openAuthenticatedBinary, patchUser, userDocumentPath } from '../api';
@@ -20,9 +21,12 @@ import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
 import { idFromSelf } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
-import { usePagedList } from '../usePagedList';
+import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 
 const EMPTY_FILTERS: AdminUserListFilters = { q: '', role: '', blocked: '' };
+
+/** A destructive action waiting for the admin's confirmation. */
+type PendingUserAction = { user: UserDto; kind: 'block' | 'demote' };
 
 function UserDocRow({
   type,
@@ -99,12 +103,9 @@ export default function AdminUsersPage() {
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [busySelf, setBusySelf] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingUserAction | null>(null);
 
   const pageIndex = pageIndexFromParams(searchParams);
-  const goToPage = useCallback(
-    (next: number) => setSearchParams(withPageIndex(searchParams, next)),
-    [searchParams, setSearchParams],
-  );
 
   const listPath = useMemo(() => {
     return collectionQueryPath('users', {
@@ -114,7 +115,12 @@ export default function AdminUsersPage() {
     });
   }, [applied]);
 
-  const list = usePagedList<UserDto>(listPath, MediaTypes.userPrivate, pageIndex + 1, [applied]);
+  const list = usePagedList<UserDto>(listPath, MediaTypes.userPrivate, pageIndex + 1, ADMIN_PAGE_SIZE, [applied]);
+  useClampedPage({
+    pageIndex,
+    totalPages: totalPagesOf(list.page.total, ADMIN_PAGE_SIZE),
+    ready: !list.loading && !list.error,
+  });
 
   const hasActiveFilters = Boolean(applied.q || applied.role || applied.blocked);
 
@@ -133,6 +139,15 @@ export default function AdminUsersPage() {
     },
     [errorMessage, list],
   );
+
+  const confirmPending = () => {
+    if (!pending) return;
+    const { user, kind } = pending;
+    setPending(null);
+    void runAction(user, () =>
+      patchUser(user.links.self, kind === 'block' ? { blocked: true } : { role: 'user' }),
+    );
+  };
 
   const onSubmitFilters = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,6 +172,7 @@ export default function AdminUsersPage() {
   };
 
   const displayError = actionError ?? (list.error ? errorMessage(list.error) : null);
+  const confirmKey = `admin.users.${pending?.kind === 'block' ? 'confirmBlock' : 'confirmDemote'}`;
 
   return (
     <>
@@ -324,11 +340,7 @@ export default function AdminUsersPage() {
                               type="button"
                               className="btn btn-outline-warning btn-sm"
                               disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { role: 'user' }),
-                                )
-                              }
+                              onClick={() => setPending({ user, kind: 'demote' })}
                             >
                               {t('admin.users.actions.demote')}
                             </button>
@@ -338,11 +350,7 @@ export default function AdminUsersPage() {
                               type="button"
                               className="btn btn-outline-danger btn-sm"
                               disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { blocked: true }),
-                                )
-                              }
+                              onClick={() => setPending({ user, kind: 'block' })}
                             >
                               {t('admin.users.actions.block')}
                             </button>
@@ -372,7 +380,33 @@ export default function AdminUsersPage() {
         </div>
       ) : null}
 
-      <AdminPagination page={list.page} currentPage={pageIndex} onPageChange={goToPage} />
+      <AdminPagination total={list.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
+
+      <ConfirmModal
+        id="adminUserConfirmModal"
+        title={t(`${confirmKey}.title`)}
+        message={
+          pending
+            ? t(`${confirmKey}.message`, {
+              name: `${pending.user.forename} ${pending.user.surname}`,
+              email: pending.user.email ?? '—',
+            })
+            : ''
+        }
+        action="#"
+        cancelLabel={t('admin.users.confirmBack')}
+        confirmLabel={t(`${confirmKey}.confirm`)}
+        variant={pending?.kind === 'block' ? 'danger' : 'warning'}
+        confirmButtonClass={pending?.kind === 'block' ? 'btn btn-danger' : 'btn btn-warning'}
+        open={pending != null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          confirmPending();
+        }}
+      />
     </>
   );
 }

@@ -96,6 +96,8 @@ export const reservationsI18n = {
         ownerEmpty: {
           title: 'Todavía no tenés reservas como dueño',
           description: 'Cuando alguien reserve uno de tus autos, aparecerá acá.',
+          publish: 'Publicar un auto',
+          myCars: 'Mis autos',
         },
         ownerCarEmpty: {
           title: 'Este auto no tiene reservas',
@@ -368,6 +370,8 @@ export const reservationsI18n = {
         ownerEmpty: {
           title: 'You do not have owner reservations yet',
           description: 'When someone books one of your cars, it will appear here.',
+          publish: 'Publish a car',
+          myCars: 'My cars',
         },
         ownerCarEmpty: {
           title: 'This car has no reservations',
