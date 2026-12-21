@@ -776,6 +776,9 @@ class OpenApiContractTest {
         listing.setPricePerDayIntegerDigits(8);
         listing.setPricePerDayFractionDigits(2);
 
+        final ClientConfigDto.PaginationLimits pagination = new ClientConfigDto.PaginationLimits();
+        pagination.setDefaultPageSize(8);
+
         final ClientConfigDto dto = new ClientConfigDto();
         dto.setCbuRequiredDigits(22);
         dto.setMaxBillableDays(30);
@@ -786,6 +789,7 @@ class OpenApiContractTest {
         dto.setChat(chat);
         dto.setReview(review);
         dto.setListing(listing);
+        dto.setPagination(pagination);
         return dto;
     }
 

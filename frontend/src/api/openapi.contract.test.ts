@@ -463,6 +463,8 @@ describe('openapi.yaml contract (frontend)', () => {
       'pricePerDayFractionDigits',
     ];
 
+    const paginationKeys = ['defaultPageSize'];
+
     // 2.Act / 3.Assert
     expect(Object.keys(CLIENT_CONFIG_FALLBACK).sort()).toEqual(policyTopLevel.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.car).sort()).toEqual(carKeys.sort());
@@ -472,6 +474,7 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.chat).sort()).toEqual(chatKeys.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.review).sort()).toEqual(reviewKeys.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.listing).sort()).toEqual(listingKeys.sort());
+    expect(Object.keys(CLIENT_CONFIG_FALLBACK.pagination).sort()).toEqual(paginationKeys);
   });
 
   it('testApiIndexSchemaPropertiesMatchFrontendDiscoveryDto', () => {

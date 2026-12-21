@@ -10,8 +10,6 @@ import type { ReservationStatus } from './types';
 import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
 import { RESERVATION_FILTER_STATUSES, reservationStatusFilterOptions } from './riderReservationFilters';
 
-export const OWNER_RESERVATIONS_PAGE_SIZE = 8;
-
 const URL_SORTS = new Set<string>(RESERVATION_SORT_OPTIONS);
 
 export interface OwnerReservationFilters {

@@ -23,4 +23,15 @@ describe('riderFiltersToApiQuery', () => {
     // 3.Assert
     expect(query.page).toBe(3);
   });
+
+  it('testNoPageSizeIsSentSoTheApiDefaultApplies', () => {
+    // 1.Arrange
+    const filters = {};
+
+    // 2.Act
+    const query = riderFiltersToApiQuery(filters, 0);
+
+    // 3.Assert
+    expect(query.pageSize).toBeUndefined();
+  });
 });

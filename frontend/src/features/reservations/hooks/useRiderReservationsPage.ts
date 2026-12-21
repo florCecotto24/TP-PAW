@@ -3,10 +3,7 @@ import { useSessionStore } from '../../../session/sessionStore';
 import { pageCount } from '../../browse/hooks';
 import { listReservations, type ReservationListQuery } from '../api';
 import { urlReservationSortToApi } from '../reservationListSort';
-import {
-  RIDER_RESERVATIONS_PAGE_SIZE,
-  type RiderReservationFilters,
-} from '../riderReservationFilters';
+import { reservationsPageSize, type RiderReservationFilters } from '../riderReservationFilters';
 import type { ReservationSummaryDto } from '../types';
 
 /** The API query for one page of the rider list: the statuses picked go in `status`. */
@@ -16,7 +13,6 @@ export function riderFiltersToApiQuery(
 ): ReservationListQuery {
   return {
     page: pageIndex + 1,
-    pageSize: RIDER_RESERVATIONS_PAGE_SIZE,
     q: filters.q,
     status: filters.riderStatus,
     category: filters.category,
@@ -51,5 +47,5 @@ export function useRiderReservationsPage(
 }
 
 export function riderReservationsPageCount(total: number | undefined): number {
-  return pageCount(total, RIDER_RESERVATIONS_PAGE_SIZE);
+  return pageCount(total, reservationsPageSize());
 }

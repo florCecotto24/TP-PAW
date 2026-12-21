@@ -8,6 +8,7 @@ import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
 import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
+import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 
 /**
@@ -28,6 +29,7 @@ public final class ClientConfigDto {
     private ChatLimits chat;
     private ReviewLimits review;
     private ListingLimits listing;
+    private PaginationLimits pagination;
 
     public ClientConfigDto() {
     }
@@ -39,6 +41,7 @@ public final class ClientConfigDto {
             final CarGalleryUploadPolicy galleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
             final ReservationChatPolicy chatPolicy,
+            final AppPaginationProperties paginationProps,
             final Environment environment,
             final String selfUri) {
         final ClientConfigDto dto = new ClientConfigDto();
@@ -54,6 +57,7 @@ public final class ClientConfigDto {
         dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, chatPolicy);
         dto.review = ReviewLimits.from(validation, reservationTiming);
         dto.listing = ListingLimits.from(validation);
+        dto.pagination = PaginationLimits.from(paginationProps);
         return dto;
     }
 
@@ -152,6 +156,14 @@ public final class ClientConfigDto {
 
     public void setListing(final ListingLimits listing) {
         this.listing = listing;
+    }
+
+    public PaginationLimits getPagination() {
+        return pagination;
+    }
+
+    public void setPagination(final PaginationLimits pagination) {
+        this.pagination = pagination;
     }
 
     public static final class CarLimits {
@@ -507,6 +519,28 @@ public final class ClientConfigDto {
 
         public void setCommentMaxLength(final int commentMaxLength) {
             this.commentMaxLength = commentMaxLength;
+        }
+    }
+
+    /** The page size a collection uses when the request sends none, so the SPA can number its rows. */
+    public static final class PaginationLimits {
+        private int defaultPageSize;
+
+        public PaginationLimits() {
+        }
+
+        private static PaginationLimits from(final AppPaginationProperties pagination) {
+            final PaginationLimits limits = new PaginationLimits();
+            limits.defaultPageSize = pagination.getDefaultPageSize();
+            return limits;
+        }
+
+        public int getDefaultPageSize() {
+            return defaultPageSize;
+        }
+
+        public void setDefaultPageSize(final int defaultPageSize) {
+            this.defaultPageSize = defaultPageSize;
         }
     }
 

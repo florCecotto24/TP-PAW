@@ -17,6 +17,7 @@ import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
+import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
 
@@ -31,6 +32,7 @@ public final class ClientConfigController {
     private final CarGalleryUploadPolicy carGalleryUploadPolicy;
     private final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy;
     private final ReservationChatPolicy reservationChatPolicy;
+    private final AppPaginationProperties appPaginationProperties;
     private final Environment environment;
 
     @Context
@@ -44,6 +46,7 @@ public final class ClientConfigController {
             final CarGalleryUploadPolicy carGalleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
             final ReservationChatPolicy reservationChatPolicy,
+            final AppPaginationProperties appPaginationProperties,
             final Environment environment) {
         this.appValidationProperties = appValidationProperties;
         this.appMoneyProperties = appMoneyProperties;
@@ -51,6 +54,7 @@ public final class ClientConfigController {
         this.carGalleryUploadPolicy = carGalleryUploadPolicy;
         this.chatAttachmentUploadPolicy = chatAttachmentUploadPolicy;
         this.reservationChatPolicy = reservationChatPolicy;
+        this.appPaginationProperties = appPaginationProperties;
         this.environment = environment;
     }
 
@@ -65,6 +69,7 @@ public final class ClientConfigController {
                 carGalleryUploadPolicy,
                 chatAttachmentUploadPolicy,
                 reservationChatPolicy,
+                appPaginationProperties,
                 environment,
                 selfUri)).build();
     }

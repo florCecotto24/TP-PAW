@@ -63,6 +63,11 @@ export interface ClientConfigListingLimits {
   pricePerDayFractionDigits: number;
 }
 
+export interface ClientConfigPaginationLimits {
+  /** The page size of a collection asked for without `pageSize` (`app.pagination.default-page-size`). */
+  defaultPageSize: number;
+}
+
 export interface ClientConfigDto {
   cbuRequiredDigits: number;
   maxBillableDays: number;
@@ -76,6 +81,7 @@ export interface ClientConfigDto {
   chat: ClientConfigChatLimits;
   review: ClientConfigReviewLimits;
   listing: ClientConfigListingLimits;
+  pagination: ClientConfigPaginationLimits;
 }
 
 /** Documented JVM fallbacks aligned with application.properties defaults. */
@@ -129,6 +135,9 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
     addressNumberMaxLength: 10,
     pricePerDayIntegerDigits: 8,
     pricePerDayFractionDigits: 2,
+  },
+  pagination: {
+    defaultPageSize: 8,
   },
 };
 

@@ -2745,7 +2745,16 @@ components:
             - addressNumberMaxLength
             - pricePerDayIntegerDigits
             - pricePerDayFractionDigits
-      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, supportEmail, car, upload, money, user, chat, review, listing]
+        pagination:
+          type: object
+          description: >
+            El tamaño de página que usa una colección cuando el pedido no manda
+            `pageSize` (app.pagination.default-page-size); la SPA lo usa para
+            numerar las filas sin mandarlo.
+          properties:
+            defaultPageSize: { type: integer, minimum: 1 }
+          required: [defaultPageSize]
+      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, supportEmail, car, upload, money, user, chat, review, listing, pagination]
 
     # ----- USER -----
     UserDto:
