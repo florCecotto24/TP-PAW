@@ -8,7 +8,7 @@ import java.util.Objects;
  * Returned by the file-byte service helpers so controllers can build the {@code ResponseEntity}
  * from a detached value object. Keeps the JPA entity ({@link ar.edu.itba.paw.models.domain.file.Image}
  * / {@link ar.edu.itba.paw.models.domain.file.StoredFile}) inside the persistence + service layers,
- * where the {@code byte_array} access lives, instead of leaking it across HTTP code (issue #16).
+ * where the {@code byte_array} access lives, instead of leaking it across HTTP code.
  *
  * Filename is optional — only {@link ar.edu.itba.paw.models.domain.file.StoredFile} rows carry one;
  * legacy {@link ar.edu.itba.paw.models.domain.file.Image} rows expose only {@code name} which is not

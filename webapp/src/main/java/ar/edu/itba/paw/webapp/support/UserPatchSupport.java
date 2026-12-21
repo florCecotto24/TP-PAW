@@ -8,6 +8,7 @@ import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -45,6 +46,7 @@ public final class UserPatchSupport {
     private final FormValidationSupport formValidationSupport;
     private final UserRepresentationSupport userRepresentationSupport;
 
+    @Autowired
     public UserPatchSupport(
             final UserService userService,
             final PasswordResetService passwordResetService,

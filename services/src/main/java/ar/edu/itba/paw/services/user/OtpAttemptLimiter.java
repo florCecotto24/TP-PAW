@@ -67,7 +67,7 @@ public class OtpAttemptLimiter {
     /**
      * Counts one attempt and rejects it when it is past the limit. Call it before looking at the code.
      *
-     * <p>Deliberately NOT {@code @Transactional}: each try commits on its own, on the connection the request
+     * Deliberately NOT {@code @Transactional}: each try commits on its own, on the connection the request
      * already holds. Inside a caller's transaction the count is part of it, so a rollback discards it.
      *
      * @throws OtpAttemptsExceededException when the window already had the maximum number of attempts

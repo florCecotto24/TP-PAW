@@ -3,6 +3,7 @@ package ar.edu.itba.paw.util.format;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.policy.MoneyFormatPolicy;
@@ -18,6 +19,7 @@ public final class MoneyFormat {
 
     private final MoneyFormatPolicy policy;
 
+    @Autowired
     public MoneyFormat(final MoneyFormatPolicy policy) {
         this.policy = policy;
     }

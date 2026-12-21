@@ -9,6 +9,7 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -34,6 +35,7 @@ public final class UserFavoritesHttpSupport {
     private final UserService userService;
     private final FavCarService favCarService;
 
+    @Autowired
     public UserFavoritesHttpSupport(final UserService userService, final FavCarService favCarService) {
         this.userService = userService;
         this.favCarService = favCarService;

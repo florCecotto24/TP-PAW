@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.validation.reservation;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.policy.ReviewValidationPolicy;
@@ -13,6 +14,7 @@ public final class ValidReviewCommentValidator implements ConstraintValidator<Va
 
     private final ReviewValidationPolicy reviewValidationPolicy;
 
+    @Autowired
     public ValidReviewCommentValidator(final ReviewValidationPolicy reviewValidationPolicy) {
         this.reviewValidationPolicy = reviewValidationPolicy;
     }

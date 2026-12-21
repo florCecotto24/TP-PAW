@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import org.glassfish.jersey.media.multipart.FormDataBodyPart;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -28,6 +29,7 @@ public final class UploadLimits {
     private final ProfileDocumentUploadPolicy profileDocumentUploadPolicy;
     private final ImageService imageService;
 
+    @Autowired
     public UploadLimits(
             final CarGalleryUploadPolicy carGalleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,

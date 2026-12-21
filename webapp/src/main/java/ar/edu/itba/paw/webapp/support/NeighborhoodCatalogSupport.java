@@ -8,6 +8,7 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
@@ -22,6 +23,7 @@ public final class NeighborhoodCatalogSupport {
 
     private final LocationService locationService;
 
+    @Autowired
     public NeighborhoodCatalogSupport(final LocationService locationService) {
         this.locationService = locationService;
     }

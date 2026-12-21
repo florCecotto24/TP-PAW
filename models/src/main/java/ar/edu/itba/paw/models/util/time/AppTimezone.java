@@ -5,13 +5,13 @@ import java.time.ZoneId;
 /**
  * Single source of truth for the application's business / wall-clock timezone.
  *
- * <p>All Java code that needs to reason about "what day / hour is it for our users" — listing
+ * All Java code that needs to reason about "what day / hour is it for our users" — listing
  * availabilities, reservation windows, scheduled jobs, mail rendering, search criteria, etc. —
  * MUST read the zone from {@link #WALL_ZONE} (or {@link #ID} when a {@code String} is required,
  * such as the {@code zone} attribute of Spring's {@code @Scheduled} placeholders) instead of
- * hard-coding the IANA tag again.</p>
+ * hard-coding the IANA tag again.
  *
- * <p>Argentina does not observe DST, so a fixed {@link ZoneId} is safe and unambiguous.</p>
+ * Argentina does not observe DST, so a fixed {@link ZoneId} is safe and unambiguous.
  *
  * <h2>Known duplications kept on purpose</h2>
  * The literal {@code "America/Argentina/Buenos_Aires"} still appears in two non-Java places that

@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,7 @@ public class ReviewJpaDao implements ReviewDao {
 
     private final Clock clock;
 
+    @Autowired
     public ReviewJpaDao(final Clock clock) {
         this.clock = clock;
     }

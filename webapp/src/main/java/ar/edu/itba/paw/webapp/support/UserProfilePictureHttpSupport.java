@@ -9,6 +9,7 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -31,6 +32,7 @@ public final class UserProfilePictureHttpSupport {
     private final UploadLimits uploadLimits;
     private final FormValidationSupport formValidationSupport;
 
+    @Autowired
     public UserProfilePictureHttpSupport(
             final UserService userService,
             final ImageService imageService,

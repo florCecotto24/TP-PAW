@@ -467,9 +467,9 @@ public class User {
      * {@link DeletedAccountEmails#forUserId} address, so the original one can be registered again, and the
      * credentials epoch moves forward so every token issued before is rejected.
      *
-     * <p>{@code unusableHash} must be the hash of a secret nobody knows, never {@code null} or blank:
+     * {@code unusableHash} must be the hash of a secret nobody knows, never {@code null} or blank:
      * an account without a hash is treated as a legacy one and can only sign in after a password reset.
-     * Profile picture and documents are files: the caller deletes them before calling this.</p>
+     * Profile picture and documents are files: the caller deletes them before calling this.
      */
     public void anonymize(final OffsetDateTime deletedAt, final String unusableHash) {
         Objects.requireNonNull(deletedAt, "deletedAt");

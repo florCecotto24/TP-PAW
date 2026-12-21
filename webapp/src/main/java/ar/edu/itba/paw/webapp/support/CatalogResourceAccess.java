@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -26,6 +27,7 @@ public final class CatalogResourceAccess {
     private final CarBrandService carBrandService;
     private final CarModelService carModelService;
 
+    @Autowired
     public CatalogResourceAccess(final CarBrandService carBrandService, final CarModelService carModelService) {
         this.carBrandService = carBrandService;
         this.carModelService = carModelService;
