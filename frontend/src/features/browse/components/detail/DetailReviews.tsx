@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LoadingBlock, Pagination, ReviewCard, displayedUser } from '../../../../components/ryden';
+import { Button, LoadingBlock, Pagination, ReviewCard, displayedUser } from '../../../../components/ryden';
 import { apiAssetUrl, imageAssetUrl } from '../../../../api/uri';
 import { formatDateLong } from '../../../../i18n/dateFormat';
 import { formatDecimal } from '../../../../i18n/numberFormat';
@@ -79,12 +78,15 @@ export default function DetailReviews({
           ) : null}
         </div>
         {showToggle ? (
-          <Link className="btn btn-secondary ry-btn-arrow ry-detail-pill" to={toggleHref}>
-            <span>{listView ? t('carDetail.reviews.viewLess') : t('carDetail.reviews.viewAll')}</span>
-            <span className="ry-btn-arrow__badge" aria-hidden="true">
-              <i className={`bi bi-arrow-${listView ? 'up' : 'right'}`}></i>
-            </span>
-          </Link>
+          <Button
+            withArrow
+            variant="secondary"
+            to={toggleHref}
+            icon={listView ? 'bi-arrow-up' : 'bi-arrow-right'}
+            cssClass="ry-detail-pill"
+          >
+            {listView ? t('carDetail.reviews.viewLess') : t('carDetail.reviews.viewAll')}
+          </Button>
         ) : null}
       </div>
 

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import Button from '../../../components/ryden/primitives/Button';
 import HomeCarouselBlock from '../components/HomeCarouselBlock';
 import ExploreSearchForm from '../components/ExploreSearchForm';
 import HomeHeroCarCard from '../components/home/HomeHeroCarCard';
@@ -228,12 +229,9 @@ export default function BrowseHomePage() {
             {t('home.cta.title')}
           </h2>
           <p>{t('home.cta.desc')}</p>
-          <Link to={paths.publishCar} className="btn btn-primary btn-lg ry-btn-arrow">
-            <span>{t('home.cta.button')}</span>
-            <span className="ry-btn-arrow__badge" aria-hidden="true">
-              <i className="bi bi-arrow-right"></i>
-            </span>
-          </Link>
+          <Button withArrow variant="primary" size="lg" to={paths.publishCar}>
+            {t('home.cta.button')}
+          </Button>
         </div>
       </section>
     </div>

@@ -274,17 +274,17 @@ export default function DetailReservationPanel({
           </Notice>
         ) : (
           <>
-            <button
+            <Button
+              withArrow
               type="submit"
-              className="btn btn-lg btn-primary ry-btn-arrow ry-booking__cta"
+              variant="primary"
+              size="lg"
+              cssClass="ry-booking__cta"
               id="detailReservationSubmitBtn"
               disabled={submitDisabled}
             >
-              <span>{t('detailReservationPanel.startReservation')}</span>
-              <span className="ry-btn-arrow__badge" aria-hidden="true">
-                <i className="bi bi-arrow-right"></i>
-              </span>
-            </button>
+              {t('detailReservationPanel.startReservation')}
+            </Button>
             <div className="ry-booking__notes">
               <p>
                 <i className="bi bi-info-circle" aria-hidden="true"></i>

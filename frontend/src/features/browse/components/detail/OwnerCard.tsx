@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ReviewerAvatar, displayedUser } from '../../../../components/ryden';
+import { Button, ReviewerAvatar, displayedUser } from '../../../../components/ryden';
 import { formatMonthYear } from '../../../../i18n/dateFormat';
 import { formatDecimal } from '../../../../i18n/numberFormat';
 import type { AppLinkTarget } from '../../../../routes/navigationState';
@@ -45,16 +44,15 @@ export default function OwnerCard({ owner, profileLink }: OwnerCardProps) {
           ) : null}
         </span>
       </div>
-      <Link
+      <Button
+        withArrow
+        variant="secondary"
         to={profileLink.pathname}
         state={profileLink.state}
-        className="btn btn-secondary ry-btn-arrow ry-detail-pill ry-owner-card__link"
+        cssClass="ry-detail-pill ry-owner-card__link"
       >
-        <span>{t('browse.detail.owner')}</span>
-        <span className="ry-btn-arrow__badge" aria-hidden="true">
-          <i className="bi bi-arrow-right"></i>
-        </span>
-      </Link>
+        {t('browse.detail.owner')}
+      </Button>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Link, type To } from 'react-router-dom';
+import type { To } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import Button from '../primitives/Button';
 import { formatCurrency } from '../../../api/format';
 import { formatDecimal } from '../../../i18n/numberFormat';
 import { isAppLinkTarget, type AppLinkTarget } from '../../../routes/navigationState';
@@ -167,17 +168,17 @@ export default function CarCard({
           </p>
         ) : null}
         {href ? (
-          <Link
+          <Button
+            withArrow
+            variant="primary"
             to={isAppLinkTarget(href) ? href.pathname : href}
             state={isAppLinkTarget(href) ? href.state : undefined}
-            className="btn btn-primary ry-btn-arrow carcard-view stretched-link"
-            aria-label={t('carCard.viewAriaLabel', { brand: trimmedBrand, model: modelWithYear })}
+            cssClass="carcard-view stretched-link"
+            labelClass="carcard-view__label"
+            ariaLabel={t('carCard.viewAriaLabel', { brand: trimmedBrand, model: modelWithYear })}
           >
-            <span className="carcard-view__label">{t('carCard.view')}</span>
-            <span className="ry-btn-arrow__badge" aria-hidden="true">
-              <i className="bi bi-arrow-right"></i>
-            </span>
-          </Link>
+            {t('carCard.view')}
+          </Button>
         ) : null}
       </div>
     </article>
