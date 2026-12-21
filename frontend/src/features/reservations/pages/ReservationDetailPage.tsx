@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiErrorView, BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { ApiErrorView, BreadcrumbTrail, ConfirmModal, FlatpickrDateInput, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { wallTodayYmd } from '../../../i18n/dateFormat';
 import {
   getUserContact,
   idFromUri,
@@ -127,9 +128,28 @@ export default function ReservationDetailPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [editDatesOpen, setEditDatesOpen] = useState(false);
-  const [editStart, setEditStart] = useState('');
-  const [editEnd, setEditEnd] = useState('');
+  // The date edit lives in the URL (?edit=dates), so a reload keeps it open. Until a day is picked,
+  // each field shows the reservation's own day in the business zone.
+  const editDatesOpen = searchParams.get('edit') === 'dates';
+  const setEditDatesOpen = useCallback(
+    (open: boolean) => {
+      // Keeps the navigation state, so the page still follows the reservation link it came with.
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (open) next.set('edit', 'dates');
+          else next.delete('edit');
+          return next;
+        },
+        { state: location.state },
+      );
+    },
+    [setSearchParams, location.state],
+  );
+  const [pickedStart, setPickedStart] = useState('');
+  const [pickedEnd, setPickedEnd] = useState('');
+  const editStart = pickedStart || (reservation ? wallTodayYmd(new Date(reservation.startDate)) : '');
+  const editEnd = pickedEnd || (reservation ? wallTodayYmd(new Date(reservation.endDate)) : '');
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -668,8 +688,8 @@ export default function ReservationDetailPage() {
                       className="btn btn-outline-primary w-100"
                       disabled={busy}
                       onClick={() => {
-                        setEditStart(reservation.startDate.slice(0, 10));
-                        setEditEnd(reservation.endDate.slice(0, 10));
+                        setPickedStart('');
+                        setPickedEnd('');
                         setEditDatesOpen(true);
                       }}
                     >
@@ -679,20 +699,20 @@ export default function ReservationDetailPage() {
                     <div className="border rounded-3 p-3 bg-light">
                       <p className="small fw-semibold mb-2">{t('res.detail.editDatesTitle')}</p>
                       <label className="form-label small" htmlFor="editStart">{t('res.detail.newStart')}</label>
-                      <input
+                      <FlatpickrDateInput
                         id="editStart"
-                        type="date"
                         className="form-control mb-2"
                         value={editStart}
-                        onChange={(e) => setEditStart(e.target.value)}
+                        minDate="today"
+                        onChange={setPickedStart}
                       />
                       <label className="form-label small" htmlFor="editEnd">{t('res.detail.newEnd')}</label>
-                      <input
+                      <FlatpickrDateInput
                         id="editEnd"
-                        type="date"
                         className="form-control mb-3"
                         value={editEnd}
-                        onChange={(e) => setEditEnd(e.target.value)}
+                        minDate={editStart || 'today'}
+                        onChange={setPickedEnd}
                       />
                       <div className="d-flex flex-wrap gap-2">
                         <button
