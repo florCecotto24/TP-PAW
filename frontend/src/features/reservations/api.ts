@@ -199,6 +199,17 @@ export function uploadReceipt(receiptUri: string, file: File): Promise<ApiRespon
   });
 }
 
+/** Stores the payment receipt and then confirms the payment, which accepts the pending reservation. */
+export async function submitPaymentReceipt(
+  links: { self: string; 'payment-receipt'?: string },
+  file: File,
+): Promise<ApiResponse<ReservationDto>> {
+  const receiptUri = links['payment-receipt'];
+  if (!receiptUri) throw new Error('missing payment-receipt link');
+  await uploadReceipt(receiptUri, file);
+  return patchReservation(links.self, { status: 'accepted' });
+}
+
 function receiptContentType(file: File): string {
   const declared = (file.type || '').trim().toLowerCase();
   if (declared.startsWith('image/') || declared === 'application/pdf') {

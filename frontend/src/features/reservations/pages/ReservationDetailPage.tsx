@@ -12,6 +12,7 @@ import {
   openBinaryLink,
   patchReservation,
   postReview,
+  submitPaymentReceipt,
   uploadReceipt,
 } from '../api';
 import ReservationChatPanel from '../components/ReservationChatPanel';
@@ -211,11 +212,15 @@ export default function ReservationDetailPage() {
 
   const onUploadReceipt = async (kind: 'payment' | 'refund', file: File) => {
     if (!reservation) throw new Error('missing reservation');
-    const uri =
-      kind === 'payment'
-        ? reservation.links['payment-receipt']
-        : reservation.links['refund-receipt'];
-    if (!uri) throw new Error(`missing ${kind}-receipt link`);
+    if (kind === 'payment') {
+      await runAction(
+        () => submitPaymentReceipt(reservation.links, file).then(() => undefined),
+        t('res.confirmation.uploadSuccess'),
+      );
+      return;
+    }
+    const uri = reservation.links['refund-receipt'];
+    if (!uri) throw new Error('missing refund-receipt link');
     await runAction(
       () => uploadReceipt(uri, file).then(() => undefined),
       t('res.confirmation.uploadSuccess'),

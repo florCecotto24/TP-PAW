@@ -4,7 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
 import { LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
-import { getCar, getReservation, idFromUri, uploadReceipt } from '../api';
+import { getCar, getReservation, idFromUri, submitPaymentReceipt } from '../api';
 import { formatDateTime, formatPrice } from '../format';
 import { paths } from '../../../routes/paths';
 import { carDetailTo, myReservationDetailTo, type ReservationConfirmationLocationState } from '../../../routes/navigationState';
@@ -66,11 +66,9 @@ export default function ReservationConfirmationPage() {
 
   const onConfirmUpload = async (file: File) => {
     if (!reservation) throw new Error('missing reservation');
-    const uri = reservation.links['payment-receipt'];
-    if (!uri) throw new Error('missing payment-receipt link');
     setUploading(true);
     try {
-      await uploadReceipt(uri, file);
+      await submitPaymentReceipt(reservation.links, file);
       setUploadDone(true);
       await queryClient.invalidateQueries({ queryKey: ['reservations'] });
     } finally {
@@ -79,7 +77,7 @@ export default function ReservationConfirmationPage() {
   };
 
   const heading = t('res.confirmation.title');
-  const receiptLocked = Boolean(reservation?.hasPaymentReceipt || uploadDone);
+  const receiptLocked = uploadDone || Boolean(reservation && reservation.status !== 'pending');
   const ownerCbuLabel = reservation?.ownerCbu ?? lastOwnerCbu ?? '—';
   const carDetailLink = reservation?.links?.car
     ? carDetailTo(idFromUri(reservation.links.car) ?? '', reservation.links.car)

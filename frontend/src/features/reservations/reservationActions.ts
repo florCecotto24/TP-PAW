@@ -102,11 +102,11 @@ export function availableActions(
   const isFinished = status === 'finished';
   const periodEnded = reservationPeriodEnded(reservation, now);
   // Comprobante ya subido (flags del server; los links de descarga son condicionales).
-  const hasPaymentReceipt = reservation.hasPaymentReceipt === true;
   const hasRefundReceipt = reservation.hasRefundReceipt === true;
 
   return {
-    canUploadPayment: side === 'rider' && isPending && !hasPaymentReceipt,
+    // A pending reservation with a receipt is one whose confirmation failed: the rider uploads again.
+    canUploadPayment: side === 'rider' && isPending,
     // El reintegro solo aplica si: el server marcó la obligación, la reserva
     // fue cancelada (no por falta de pago) y todavía no se subió el comprobante.
     // Mismo guard que el detalle de reserva.
