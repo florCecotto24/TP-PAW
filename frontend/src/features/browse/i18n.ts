@@ -6,37 +6,7 @@ export const browseI18n = {
   es: {
     browse: {
       home: {
-        title: 'Encontrá tu próximo auto',
-        searchCta: 'Buscar autos',
-        cheapest: 'Los más económicos',
-        cheapestSubtitle: 'Las mejores opciones al mejor precio',
-        recent: 'Agregados recientemente',
-        recentSubtitle: 'Descubrí los últimos autos publicados',
-        empty: 'No hay autos para mostrar.',
         loadError: 'No se pudieron cargar los autos.',
-        hero: {
-          title: 'Evitá la fila del mostrador',
-          subtitle: 'Alquilá casi cualquier auto, casi en cualquier lugar',
-          note: 'Disponible en Ciudad Autónoma de Buenos Aires (CABA), Argentina',
-        },
-        howItWorks: {
-          title: 'Cómo funciona',
-          subtitle: 'Alquilar un auto nunca fue tan simple',
-          step1: { label: 'Paso 1', title: 'Buscá', desc: 'Encontrá el auto ideal filtrando por fecha, ubicación y categoría.' },
-          step2: { label: 'Paso 2', title: 'Reservá', desc: 'Elegí las fechas y confirmá tu reserva en minutos.' },
-          step3: { label: 'Paso 3', title: 'Manejá', desc: 'Retirá el auto y disfrutá de tu viaje.' },
-        },
-        features: {
-          title: '¿Por qué elegirnos?',
-          f1: { title: 'Seguro y confiable', desc: 'Todos los autos y usuarios están verificados.' },
-          f2: { title: 'Mejor precio', desc: 'Precios competitivos sin costos ocultos.' },
-          f3: { title: 'Disponible 24/7', desc: 'Reservá cuando quieras, donde quieras.' },
-          f4: { title: 'Calidad premium', desc: 'Autos calificados por la comunidad.' },
-        },
-        cta: {
-          title: '¿Tenés un auto? Empezá a ganar',
-          desc: 'Publicá tu auto y generá ingresos extra alquilándolo.',
-        },
       },
       carCard: {
         view: 'Ver',
@@ -159,37 +129,7 @@ export const browseI18n = {
   en: {
     browse: {
       home: {
-        title: 'Find your next car',
-        searchCta: 'Search cars',
-        cheapest: 'Cheapest',
-        cheapestSubtitle: 'The best options at the best price',
-        recent: 'Recently added',
-        recentSubtitle: 'Discover the latest published cars',
-        empty: 'No cars to show.',
         loadError: 'Could not load cars.',
-        hero: {
-          title: 'Skip the rental car counter',
-          subtitle: 'Rent just about any car, just about anywhere',
-          note: 'Available in Ciudad Autónoma de Buenos Aires (CABA), Argentina',
-        },
-        howItWorks: {
-          title: 'How it works',
-          subtitle: 'Renting a car has never been easier',
-          step1: { label: 'Step 1', title: 'Search', desc: 'Find the ideal car by filtering by date, location and category.' },
-          step2: { label: 'Step 2', title: 'Book', desc: 'Pick your dates and confirm your booking in minutes.' },
-          step3: { label: 'Step 3', title: 'Drive', desc: 'Pick up the car and enjoy your trip.' },
-        },
-        features: {
-          title: 'Why choose us?',
-          f1: { title: 'Safe and reliable', desc: 'All cars and users are verified.' },
-          f2: { title: 'Best price', desc: 'Competitive prices with no hidden fees.' },
-          f3: { title: 'Available 24/7', desc: 'Book whenever and wherever you want.' },
-          f4: { title: 'Premium quality', desc: 'Cars rated by the community.' },
-        },
-        cta: {
-          title: 'Got a car? Start earning',
-          desc: 'List your car and make extra income by renting it out.',
-        },
       },
       carCard: {
         view: 'View',

@@ -44,6 +44,11 @@
     --glass-field-bg:         rgba(255, 255, 255, 0.8);
     --glass-card-bg:          rgba(255, 255, 255, 0.82);
     --glass-raised-bg:        rgba(255, 255, 255, 0.92);
+    --glass-bar-bg:           rgba(255, 255, 255, 0.62);
+    --glass-tile-bg:          rgba(255, 255, 255, 0.7);
+    --on-dark-disc-bg:        rgba(255, 255, 255, 0.12);
+    --on-dark-disc-border:    1px solid rgba(255, 255, 255, 0.22);
+    --on-primary-badge-bg:    rgba(255, 255, 255, 0.18);
     --color-on-primary:       #FFFFFF;
     --glass-blur:             blur(20px) saturate(160%);
     --glass-border:           1px solid rgba(255, 255, 255, 0.85);
@@ -68,6 +73,8 @@
     --shadow-card:            0 22px 48px -32px rgba(28, 51, 84, 0.5);
     --shadow-card-hover:      0 30px 60px -28px rgba(28, 51, 84, 0.5);
     --shadow-booking:         0 30px 60px -34px rgba(28, 51, 84, 0.55);
+    --shadow-photo:           0 24px 50px -30px rgba(28, 51, 84, 0.6);
+    --shadow-section:         0 40px 80px -48px rgba(28, 51, 84, 0.9);
     --focus-ring:             0 0 0 3px var(--color-link);
 
     /* Layout: height of the sticky header, for the sticky offsets below it. */

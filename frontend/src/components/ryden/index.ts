@@ -26,10 +26,6 @@ export { BlockedUserBanner, LogoutConfirmModal } from './layout/NavBarExtras';
 export type { BlockedUserBannerProps, LogoutConfirmModalProps } from './layout/NavBarExtras';
 
 // Carousel
-export { default as CarouselHeader } from './carousel/CarouselHeader';
-export type { CarouselHeaderProps } from './carousel/CarouselHeader';
-export { default as CarouselSection } from './carousel/CarouselSection';
-export type { CarouselSectionProps } from './carousel/CarouselSection';
 export { default as CarouselNavPair } from './carousel/CarouselNavPair';
 export type { CarouselNavPairProps } from './carousel/CarouselNavPair';
 
@@ -117,5 +113,3 @@ export { default as ChatAttachmentPreview } from './reservation/ChatAttachmentPr
 export { default as DetailReservationPanel } from './reservation/DetailReservationPanel';
 export type { DetailReservationPanelProps } from './reservation/DetailReservationPanel';
 
-// Utils
-export { chunk } from './utils/chunk';

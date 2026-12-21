@@ -1,68 +1,5 @@
 /* Form controls, the blocked-account banner, auth layout and modals. Imported in order from main.tsx: the cascade depends on it. */
 
-/* Font family is handled by the theme tokens (--font-ui / --font-display) */
-
-.js-no-number-wheel-step::-webkit-outer-spin-button,
-.js-no-number-wheel-step::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-.js-no-number-wheel-step {
-    -moz-appearance: textfield;
-}
-
-/* Custom Input Styles */
-.custom-label {
-    font-weight: 500;
-    color: var(--color-text);
-    margin-bottom: 0.5rem;
-}
-
-.custom-input {
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: var(--radius-btn, 10px);
-    padding: 0.625rem 0.875rem;
-    font-size: 1rem;
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
-}
-
-.custom-input:focus {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--color-primary-glow);
-}
-
-.custom-input:disabled {
-    background-color: var(--color-surface-elevated);
-    color: var(--color-text-muted);
-    cursor: not-allowed;
-}
-
-.custom-input[readonly] {
-    background-color: var(--color-surface-elevated);
-    color: var(--color-text-muted);
-}
-
-.custom-input::placeholder {
-    color: var(--color-text-muted);
-}
-
-.form-control.form-control-verify-email-locked {
-    background-color: #e9ecef;
-    color: #495057;
-    cursor: not-allowed;
-    border-color: #ced4da;
-}
-
-.form-control.form-control-verify-email-locked:focus {
-    background-color: #e9ecef;
-    color: #495057;
-    border-color: #adb5bd;
-    box-shadow: 0 0 0 0.25rem rgba(108, 117, 125, 0.15);
-}
-
 /* Readonly form controls */
 .form-control[readonly] {
     background-color: #ffffff;
@@ -350,16 +287,11 @@ body.modal-open {
     text-align: center;
 }
 
-.modal__message,
-.modal__supporting-text {
+.modal__message {
     margin: 0;
     color: var(--color-text-muted);
     font-size: 1.02rem;
     line-height: 1.65;
-}
-
-.modal__supporting-text {
-    margin-top: 0.9rem;
 }
 
 /* Modal: acciones disponibles */

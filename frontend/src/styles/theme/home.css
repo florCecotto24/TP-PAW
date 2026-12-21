@@ -1,209 +1,601 @@
 /* ------------------------------------------------------------------
-   4. HERO — cinematográfico, texto izquierda (foto + overlay oscuro)
+   4. HOME — hero with the photo collage, the glass search bar, the two sections of cars,
+   "Cómo funciona", "¿Por qué elegirnos?" and the owner CTA. Phone cut at 760px.
    ------------------------------------------------------------------ */
-.hero-section {
-    min-height: 580px;
-    display: flex;
-    align-items: stretch;
-    background-position: center calc(50% + var(--parallax-y, 0px));
-    will-change: background-position;
+.ry-home {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 3vw, 40px);
 }
 
-.hero-overlay {
-    flex: 1;
-    background: linear-gradient(
-        135deg,
-        rgba(0, 0, 0, 0.88) 0%,
-        rgba(0, 0, 0, 0.60) 45%,
-        rgba(0, 0, 0, 0.25) 100%
-    ) !important;
-    width: 100%;
-    display: flex !important;
-    flex-direction: column;
-    align-items: flex-start !important;
-    justify-content: center;
-    padding: 5rem clamp(1.5rem, 6vw, 5rem) !important;
-    min-height: 580px;
-    position: relative;
-    overflow: hidden;
-}
-
-/* Ambient glow */
-.hero-overlay::after {
-    content: '';
-    position: absolute;
-    bottom: -25%;
-    left: -5%;
-    width: 55%;
-    height: 80%;
-    background: radial-gradient(ellipse, rgba(110, 141, 184, 0.08) 0%, transparent 65%);
-    pointer-events: none;
-    animation: hero-ambient 10s ease-in-out infinite;
-}
-
-@keyframes hero-ambient {
-    0%, 100% { opacity: 0.5; transform: scale(1); }
-    50%       { opacity: 1;   transform: scale(1.1); }
-}
-
-.hero-text {
-    text-align: left !important;
-    max-width: 700px;
-    margin-top: 0 !important;
-    position: relative;
-    z-index: 1;
-}
-
-.hero-text h1 {
-    font-size: clamp(2.2rem, 4.5vw, 4rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.05;
-    color: #FFFFFF;
-    animation: hero-fade-up 0.9s ease-out both;
-}
-
-.hero-text .lead {
-    font-size: clamp(1rem, 1.4vw, 1.15rem);
-    color: rgba(255, 255, 255, 0.75);
-    margin-top: 1rem;
-    max-width: 520px;
-    line-height: 1.65;
-    animation: hero-fade-up 0.9s 0.2s ease-out both;
-}
-
-.hero-text .small {
-    color: rgba(255, 255, 255, 0.48);
-    animation: hero-fade-up 0.9s 0.38s ease-out both;
-}
-
-@keyframes hero-fade-up {
-    from { opacity: 0; transform: translateY(22px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-/* ------------------------------------------------------------------
-   13. FEATURES SECTION — heading underline + icon hover
-   ------------------------------------------------------------------ */
-.features-section h2 {
-    position: relative;
-    display: inline-block;
-}
-
-.features-section h2::after {
-    content: '';
-    display: block;
-    width: 0;
-    height: 2px;
-    background: var(--color-primary);
-    margin: 0.65rem auto 0;
-    border-radius: 2px;
-    transition: width 0.85s ease-out;
-}
-
-.features-section.is-visible h2::after {
-    width: 52px;
-}
-
-.feature-icon-wrap {
-    cursor: default;
-}
-
-/* ------------------------------------------------------------------
-   14. CTA BANNER — sección oscura contrastante
-   ------------------------------------------------------------------ */
-.cta-banner {
-    background: linear-gradient(135deg, #1a2535 0%, #1e2f48 60%, #1a2535 100%) !important;
-    position: relative;
-    overflow: hidden;
-}
-
-.cta-banner::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at 35% 50%, rgba(110, 141, 184, 0.13) 0%, transparent 60%);
-    pointer-events: none;
-}
-
-@keyframes cta-pulse {
-    0%, 100% { box-shadow: 0 0 0 0   rgba(110, 141, 184, 0); }
-    50%       { box-shadow: 0 0 0 10px rgba(110, 141, 184, 0.11); }
-}
-
-.cta-banner .btn {
-    animation: cta-pulse 3.2s ease-in-out infinite;
-    border-radius: var(--radius-btn) !important;
-}
-
-/* ------------------------------------------------------------------
-   26. HOW IT WORKS SECTION
-   ------------------------------------------------------------------ */
-.how-it-works-step {
-    position: relative;
-    padding: 2rem 1.75rem;
-    border-radius: 14px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-card);
-    cursor: default;
-}
-
-.how-it-works-step__number {
-    font-size: 0.68rem;
+.ry-home-h2,
+.ry-home-cta__title {
+    margin: 0;
     font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--color-primary);
-    margin-bottom: 1rem;
-    display: block;
-    opacity: 0.8;
+    font-size: clamp(30px, 3vw, 40px);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
 }
 
-.how-it-works-step__icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 14px;
-    background: var(--color-primary-soft);
-    color: var(--color-primary);
-    display: inline-flex;
+.ry-home-sub {
+    margin: 0;
+    font-size: 17px;
+    color: var(--color-text-muted);
+}
+
+.ry-home-heading,
+.ry-home-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ry-home-section {
+    gap: 28px;
+    padding-top: clamp(64px, 8vw, 104px);
+}
+
+/* Hero */
+.ry-home-hero {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+    gap: clamp(28px, 4vw, 56px);
+    align-items: center;
+    padding: clamp(40px, 6vw, 72px) 0 36px;
+}
+
+.ry-home-hero__text {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding-left: clamp(0px, 2vw, 24px);
+}
+
+.ry-home-hero__text > * {
+    margin: 0;
+}
+
+.ry-home-hero__title {
+    font-weight: 800;
+    font-size: clamp(44px, 5.6vw, 76px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+}
+
+.ry-home-hero__lead {
+    max-width: 34ch;
+    font-size: clamp(18px, 1.6vw, 21px);
+    line-height: 1.5;
+}
+
+.ry-home-hero__place {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    color: var(--color-text-muted);
+}
+
+.ry-home-hero__collage {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 210px 210px;
+    gap: 14px;
+}
+
+.ry-home-hero__photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-photo);
+}
+
+.ry-home-hero__photo--main {
+    grid-row: span 2;
+}
+
+/* The GR86 file is 640px wide: its slot never gets wider. */
+.ry-home-hero__photo--side {
+    max-width: 640px;
+}
+
+.ry-home-hero__card {
+    gap: 10px;
+    padding: 12px;
+    border-radius: var(--radius-tile);
+    color: var(--color-text);
+    text-decoration: none;
+    background: var(--glass-bg);
+}
+
+.ry-home-hero__card-top {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.ry-home-hero__card-img {
+    flex: none;
+    width: 92px;
+    height: 74px;
+    object-fit: cover;
+    border-radius: 18px;
+}
+
+.ry-home-hero__card-img.no-image-badge {
+    display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 1.25rem;
-    font-size: 1.5rem;
-}
-
-@keyframes how-it-works-icon-pop {
-    0%   { transform: scale(0.55) rotate(-10deg); opacity: 0; }
-    65%  { transform: scale(1.15) rotate(4deg);  opacity: 1; }
-    82%  { transform: scale(0.94) rotate(-1deg); }
-    100% { transform: scale(1)    rotate(0deg);  }
-}
-
-@keyframes how-it-works-card-rise {
-    0%   { transform: translateY(8px); box-shadow: var(--shadow-card); }
-    100% { transform: translateY(-6px); box-shadow: 0 20px 48px rgba(110, 141, 184, 0.18); border-color: rgba(110, 141, 184, 0.35); }
-}
-
-.animate-stagger-child.is-visible .how-it-works-step {
-    animation: how-it-works-card-rise 0.55s cubic-bezier(0.34, 1.3, 0.64, 1) 0.25s both;
-}
-
-.animate-stagger-child.is-visible .how-it-works-step__icon {
-    animation: how-it-works-icon-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s both;
-}
-
-.how-it-works-step__title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    margin-bottom: 0.6rem;
-    color: var(--color-text);
-}
-
-.how-it-works-step__desc {
-    font-size: 0.875rem;
+    font-size: 28px;
     color: var(--color-text-muted);
-    line-height: 1.65;
+    background: var(--color-tint);
+}
+
+.ry-home-hero__card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.ry-home-hero__card .carcard-model {
+    font-size: 16px;
+}
+
+.ry-home-hero__bubble {
+    position: absolute;
+    left: -22px;
+    bottom: 26px;
+    max-width: 250px;
+    padding: 12px 16px;
+    border-radius: 22px 22px 22px 6px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--color-heading);
+    background: var(--glass-bg-strong);
+}
+
+.ry-home-hero__bubble span {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* Search bar: the markup is shared with /search, so the look hangs on .ry-home-search. */
+.ry-home-search > .container {
+    max-width: none;
+    padding: 0;
+}
+
+.search-menu.ry-home-search .bg-white {
+    padding: 10px !important;
+    border-radius: 36px !important;
+    background: var(--glass-bar-bg) !important;
+}
+
+.ry-home-search .bg-white > .d-flex,
+.ry-home-search .js-exact-date-range > div {
+    gap: 6px !important;
+}
+
+.ry-home-search .vr {
+    display: none !important;
+}
+
+.ry-home-search .bg-white > .d-flex > :first-child {
+    flex: 2 1 280px !important;
+}
+
+.ry-home-search .bg-white > .d-flex > :first-child,
+.ry-home-search .js-exact-date-range > div > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 60px;
+    padding: 10px 20px;
+    border-radius: var(--radius-tile);
+    background: var(--glass-control-bg);
+}
+
+.ry-home-search .bg-white > .d-flex > :first-child:focus-within,
+.ry-home-search .js-exact-date-range > div > div:focus-within {
+    box-shadow: var(--focus-ring);
+}
+
+.ry-home-search .bg-white > .d-flex > :nth-child(3) {
+    display: flex;
+    flex: 3 1 420px !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.ry-home-search .ryden-date-stack {
+    flex: 2 1 340px;
+}
+
+.search-menu.ry-home-search .form-label.small {
     margin: 0;
+    font-size: 13px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+}
+
+.search-menu.ry-home-search .form-control.border-0 {
+    padding: 0;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-heading);
+}
+
+.ry-home-search .form-switch {
+    min-height: 56px;
+    margin: 0 !important;
+    padding: 0 18px !important;
+}
+
+.ry-home-search .form-switch label {
+    font-size: 15px !important;
+    font-weight: 500;
+    color: var(--color-text) !important;
+}
+
+.ry-home-search .ryden-search-submit {
+    align-self: stretch !important;
+}
+
+.ry-home-search .ryden-search-submit .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    min-height: 60px;
+    padding: 0 10px 0 28px !important;
+    border-radius: var(--radius-tile) !important;
+    font-weight: 600;
+    font-size: 17px;
+}
+
+/* The visible word is the button's own translated aria-label. */
+.ry-home-search .ryden-search-submit .btn::before {
+    content: attr(aria-label);
+}
+
+.ry-home-search .search-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-pill);
+    background: var(--on-primary-badge-bg);
+}
+
+/* Sections of cars */
+.ry-home-cars__head,
+.ry-home-cars__nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ry-home-cars__nav {
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    color: var(--color-text-muted);
+}
+
+.ry-home-cars__nav .carouselHeader__nav-slot,
+.ry-home-cars__nav .carouselHeader__nav-slot-placeholder,
+.ry-home-cars__nav .carouselHeader__nav .btn {
+    flex-basis: 48px;
+    width: 48px !important;
+    height: 48px !important;
+}
+
+.ry-home-cars__nav .carouselHeader__nav .btn {
+    font-size: 1rem !important;
+}
+
+.ry-home-cars__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ry-home-cars__item {
+    display: flex;
+    min-width: 0;
+}
+
+/* "Cómo funciona" */
+.ry-home-how {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+    margin-top: clamp(64px, 8vw, 104px);
+    overflow: hidden;
+    border-radius: var(--radius-section);
+    color: var(--color-line);
+    background: var(--color-primary-dark);
+    box-shadow: var(--shadow-section);
+}
+
+.ry-home-how__body {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: clamp(32px, 4.5vw, 64px);
+}
+
+.ry-home-how .ry-home-h2,
+.ry-home-how__step strong {
+    color: var(--color-on-primary);
+}
+
+.ry-home-how .ry-home-sub {
+    color: inherit;
+}
+
+.ry-home-how__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ry-home-how__step {
+    display: flex;
+    gap: 18px;
+}
+
+.ry-home-how__step > span,
+.ry-home-why__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-pill);
+}
+
+.ry-home-how__step > span {
+    font: 700 18px var(--font-display);
+    color: var(--color-on-primary);
+    background: var(--on-dark-disc-bg);
+    border: var(--on-dark-disc-border);
+}
+
+.ry-home-how__step:last-child > span {
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+}
+
+.ry-home-how__step p {
+    max-width: 40ch;
+    margin: 0;
+    padding-top: 2px;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.ry-home-how__step strong {
+    display: block;
+    margin-bottom: 4px;
+    font: 700 20px var(--font-display);
+}
+
+.ry-home-how__media {
+    position: relative;
+    min-height: 360px;
+}
+
+.ry-home-how__media img,
+.ry-home-why__tile--photo > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Why choose us */
+.ry-home-why {
+    display: grid;
+    grid-auto-rows: minmax(220px, auto);
+    gap: 20px;
+}
+
+.ry-home-why__tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 28px;
+    overflow: hidden;
+    border-radius: 36px;
+}
+
+.ry-home-why__tile--tint {
+    background: var(--color-line);
+    box-shadow: var(--shadow-glass);
+}
+
+.ry-home-why__tile--photo {
+    justify-content: flex-end;
+    min-height: 460px;
+    padding: 16px;
+}
+
+.ry-home-why__glass {
+    position: relative;
+    padding: 22px;
+    border-radius: 26px;
+    background: var(--glass-tile-bg);
+}
+
+.ry-home-why__icon {
+    font-size: 22px;
+    color: var(--color-text);
+    background: var(--color-tint);
+}
+
+.ry-home-why__glass .ry-home-why__icon {
+    margin-bottom: 12px;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+}
+
+.ry-home-why__tile--tint .ry-home-why__icon {
+    color: var(--color-heading);
+    background: var(--glass-tile-bg);
+}
+
+.ry-home-why h3 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+}
+
+.ry-home-why p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.ry-home-why__tile--tint p,
+.ry-home-why__glass p {
+    color: var(--color-heading);
+}
+
+.ry-home-why__stars {
+    display: flex;
+    gap: 4px;
+    font-size: 22px;
+    color: var(--color-star);
+}
+
+@media (min-width: 761px) {
+    .ry-home-why {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ry-home-why__tile--photo {
+        grid-row: span 2;
+    }
+
+    .ry-home-why__tile--wide {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 992px) {
+    .ry-home-why {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ry-home-why__tile--wide {
+        grid-column: span 2;
+    }
+}
+
+/* Owner CTA */
+.ry-home-cta {
+    display: flex;
+    align-items: center;
+    min-height: 380px;
+    margin-top: clamp(64px, 8vw, 104px);
+    border-radius: var(--radius-section);
+    background:
+        radial-gradient(640px 420px at 92% 10%, var(--color-primary-glow), transparent 70%),
+        radial-gradient(560px 420px at 70% 100%, var(--color-surface), transparent 70%),
+        var(--color-line);
+}
+
+.ry-home-cta__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    max-width: 540px;
+    margin: clamp(16px, 3vw, 40px);
+    padding: clamp(26px, 3.5vw, 44px);
+    border-radius: var(--radius-panel);
+    background: var(--glass-bg-strong);
+}
+
+.ry-home-cta__title {
+    font-weight: 800;
+    font-size: clamp(30px, 3.2vw, 44px);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+}
+
+.ry-home-cta__panel p {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+.ry-home-cta__panel .btn {
+    min-height: 56px;
+    margin-top: 6px;
+    padding: 0 8px 0 26px;
+    font-size: 17px;
+}
+
+/* Phone */
+@media (max-width: 760px) {
+    .ry-home-hero__collage {
+        grid-template-rows: 180px auto;
+    }
+
+    .ry-home-hero__photo--main {
+        grid-row: auto;
+    }
+
+    .ry-home-hero__card {
+        grid-column: 1 / -1;
+    }
+
+    .ry-home-hero__bubble {
+        display: none;
+    }
+
+    .ry-home-search .ryden-search-submit {
+        flex: 1 1 100%;
+    }
+
+    .ry-home-cars__list {
+        display: flex;
+        gap: 16px;
+        margin: -12px calc(-1 * clamp(16px, 3vw, 40px)) 0;
+        padding: 12px clamp(16px, 3vw, 40px) 28px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: clamp(16px, 3vw, 40px);
+    }
+
+    .ry-home-cars__item {
+        flex: 0 0 min(82%, 320px);
+        scroll-snap-align: start;
+    }
 }

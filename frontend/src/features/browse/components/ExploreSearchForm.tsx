@@ -77,7 +77,7 @@ function fromMulti(
  */
 export default function ExploreSearchForm({
   formId,
-  formClass = 'search-menu sticky-top w-100',
+  formClass = 'search-menu w-100',
   actionPath = paths.search,
   allowFlexibleSearch = true,
   clearFiltersHref = paths.search,

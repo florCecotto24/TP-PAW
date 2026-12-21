@@ -124,23 +124,6 @@
     background-color: var(--glass-control-bg-disabled) !important;
 }
 
-.btn-pause {
-    background-color: var(--glass-control-bg);
-    border-color: #C77D0A;
-    color: var(--color-warning-text);
-    border-radius: var(--radius-btn);
-}
-.btn-pause:hover {
-    background-color: rgba(228, 150, 11, 0.1);
-    border-color: #A86A08;
-    color: var(--color-warning-text);
-}
-.btn-pause:active {
-    background-color: rgba(228, 150, 11, 0.18);
-    border-color: #A86A08;
-    color: var(--color-warning-text);
-}
-
 .btn-outline-danger {
     --bs-btn-color: var(--color-danger);
     --bs-btn-border-color: var(--color-danger);
@@ -255,22 +238,6 @@ input.form-control:not([type='file']),
     color: var(--color-text-muted) !important;
 }
 
-.custom-input {
-    background-color: var(--color-surface) !important;
-    border-color: var(--color-line) !important;
-    color: var(--color-heading) !important;
-}
-
-.custom-input:focus {
-    border-color: var(--color-primary) !important;
-    box-shadow: none !important;
-}
-
-.custom-input::placeholder {
-    color: var(--color-text-muted) !important;
-}
-
-.custom-label,
 .form-label {
     color: var(--color-heading) !important;
     font-weight: 600 !important;
@@ -300,8 +267,7 @@ input.form-control:not([type='file']),
     color: var(--color-heading) !important;
 }
 
-.modal__message,
-.modal__supporting-text {
+.modal__message {
     color: var(--color-text-muted) !important;
 }
 

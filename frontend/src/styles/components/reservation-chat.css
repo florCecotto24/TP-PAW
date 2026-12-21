@@ -1,33 +1,5 @@
 /* Reservation chat (embedded panel and floating widget). Imported in order from main.tsx: the cascade depends on it. */
 
-/* Chat embebido en detalle de reserva (legacy; sustituido por widget flotante). */
-.reservation-chat-card--embedded {
-    height: auto;
-    overflow: visible;
-}
-
-.reservation-chat-card--embedded .reservation-chat-card__body,
-.reservation-chat-card--embedded .reservation-chat-shell,
-.reservation-chat-card--embedded .reservation-chat__drop-zone,
-.reservation-chat-card--embedded .reservation-chat__history-nav,
-.reservation-chat-card--embedded .reservation-chat__messages-stage {
-    height: auto;
-    flex: none;
-    min-height: 0;
-    overflow: visible;
-}
-
-.reservation-chat-card--embedded .reservation-chat__messages-stage {
-    min-height: 20rem;
-}
-
-.reservation-chat-card--embedded .reservation-chat-page__messages {
-    flex: none;
-    height: 20rem;
-    min-height: 20rem;
-    max-height: 20rem;
-}
-
 /* Widget flotante estilo Messenger (desktop) */
 .reservation-chat-widget {
     position: fixed;
@@ -201,10 +173,6 @@
     border-bottom: 1px solid var(--color-border);
 }
 
-.reservation-chat-header__link:hover .reservation-chat-header__name {
-    color: #0f172a;
-}
-
 .reservation-chat-header__avatar {
     width: 2.5rem;
     height: 2.5rem;
@@ -218,13 +186,6 @@
 
 .reservation-chat-header__avatar--placeholder .bi {
     font-size: 1.25rem;
-}
-
-.reservation-chat-header__name {
-    font-weight: 600;
-    font-size: 1rem;
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
 }
 
 .reservation-chat-page__messages {
@@ -383,7 +344,6 @@
     justify-content: center;
     margin: 0.75rem 0 0.5rem;
 }
-
 
 .reservation-chat__day-group {
     display: flex;
@@ -739,14 +699,6 @@
     font-size: 1.75rem;
     line-height: 1;
     color: #64748b;
-}
-
-.reservation-chat__file-card-icon--pdf {
-    color: #dc2626;
-}
-
-.reservation-chat__file-card-icon--document {
-    color: #2563eb;
 }
 
 .reservation-chat__file-card-body {

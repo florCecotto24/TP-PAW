@@ -121,42 +121,10 @@ textarea {
     white-space: nowrap;
 }
 
-/* ------------------------------------------------------------------
-   16. SCROLL ANIMATION UTILITIES
-   ------------------------------------------------------------------ */
-.animate-on-scroll {
-    opacity: 0;
-    transform: translateY(30px);
-    transition: opacity 0.75s ease-out, transform 0.75s ease-out;
-}
-
-.animate-on-scroll.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.animate-stagger-child {
-    opacity: 0;
-    transform: translateY(24px);
-    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-}
-
-.animate-stagger-child.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-/* Reduced motion: reveals show at once and hovers don't move. */
+/* Reduced motion: hovers don't move. */
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
-    }
-
-    .animate-on-scroll,
-    .animate-stagger-child {
-        opacity: 1 !important;
-        transform: none !important;
-        transition: none !important;
     }
 
     *,

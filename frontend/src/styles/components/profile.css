@@ -26,11 +26,6 @@
     flex: 1;
 }
 
-.profile-header__actions {
-    display: flex;
-    gap: 0.75rem;
-}
-
 #editingActions {
     display: flex;
     gap: 0.75rem;
@@ -82,13 +77,6 @@
 
 .profile-card__section > form:not(:first-of-type) {
     margin-left: 0.75rem;
-}
-
-.profile-card__section-title {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-text);
-    margin: 0 0 1rem 0;
 }
 
 .profile-card__avatar {
@@ -156,22 +144,6 @@
     color: var(--color-text-muted);
 }
 
-.profile-card__badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: rgba(34, 160, 107, 0.1);
-    color: #15803d;
-    padding: 0.4rem 0.8rem;
-    border-radius: 0.375rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-}
-
-.profile-card__badge i {
-    font-size: 0.9rem;
-}
-
 .profile-section-label {
     display: block;
     font-size: 0.875rem;
@@ -185,21 +157,6 @@
     font-weight: 600;
     color: var(--color-text);
     margin-bottom: 1rem;
-    margin-top: 0;
-}
-
-.profile-email-display {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-text);
-    margin-bottom: 0.5rem;
-    margin-top: 0;
-}
-
-.profile-email-hint {
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-    margin-bottom: 2rem;
     margin-top: 0;
 }
 
@@ -223,15 +180,6 @@
     .profile-header {
         flex-direction: column;
         align-items: flex-start;
-    }
-
-    .profile-header__actions {
-        width: 100%;
-        flex-direction: column;
-    }
-
-    .profile-header__actions .btn {
-        width: 100%;
     }
 
     .profile-container {
@@ -488,10 +436,6 @@
 }
 
 .ryden-star-rating .ryden-star.ryden-star--selected {
-    color: #fbbc04;
-}
-
-.ryden-star-rating .ryden-star.ryden-star--hover {
     color: #fbbc04;
 }
 

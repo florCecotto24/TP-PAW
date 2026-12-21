@@ -35,9 +35,9 @@ import type {
 
 const CARS_PATH = () => getCollectionPath('cars');
 
-export const HOME_CAROUSEL_PAGE_SIZE = 8;
+export const HOME_CAROUSEL_PAGE_SIZE = 4;
 
-// --- Home: two carousels (8 cars each, 0-based page index in URL) ----------------
+// --- Home: two sections of cars (4 each, 0-based page index in URL) ---------------
 function useCarCarousel(sort: string, pageIndex: number) {
   return useQuery({
     queryKey: ['browse', 'cars', 'carousel', sort, pageIndex],

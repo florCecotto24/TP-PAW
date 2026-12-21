@@ -244,14 +244,6 @@
     pointer-events: none;
 }
 
-/* Hero photo: imported in HomePage.tsx, so Vite serves it hashed under /public/. */
-.hero-section {
-    background-size: cover;
-    background-repeat: no-repeat;
-    background-position: center;
-    width: 100%;
-}
-
 .alert-project {
     background-color: var(--color-primary-soft);
     border: 2px solid var(--color-primary);
