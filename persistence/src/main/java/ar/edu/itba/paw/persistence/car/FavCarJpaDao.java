@@ -39,21 +39,13 @@ public class FavCarJpaDao implements FavCarDao {
     private EntityManager em;
 
     /**
-     * Cross-aggregate DAOs intentionally injected to assemble the favourites {@code CarCard}
-     * page in three batched queries (favourite id-pagination, JPQL {@code JOIN FETCH} for catalog
-     * data, plus the cover-image and min-price batch lookups). Avoiding N+1 reads
-     * (as {@code loadReservationCardsByIdNativeQuery} does) takes priority
-     * over the service-layer aggregation rule for these card composers; the equivalent injections
-     * exist in {@link CarJpaDao} and
-     * {@link ar.edu.itba.paw.persistence.reservation.ReservationJpaDao}.
+     * Gives the minimum day price of the favourites page in one batch lookup, so the {@code CarCard} page
+     * costs a fixed number of queries; the covers come from {@link CarCoverPictures}.
      */
-    private final CarPictureDao carPictureDao;
     private final CarAvailabilityDao carAvailabilityDao;
 
     @Autowired
-    public FavCarJpaDao(final CarPictureDao carPictureDao,
-                        final CarAvailabilityDao carAvailabilityDao) {
-        this.carPictureDao = carPictureDao;
+    public FavCarJpaDao(final CarAvailabilityDao carAvailabilityDao) {
         this.carAvailabilityDao = carAvailabilityDao;
     }
 
@@ -235,7 +227,7 @@ public class FavCarJpaDao implements FavCarDao {
             byId.put(c.getId(), c);
         }
         final Set<Long> carIdSet = new LinkedHashSet<>(orderedIds);
-        final Map<Long, Long> coverByCar = carPictureDao.findCoverPictureIdsByCarIds(carIdSet);
+        final Map<Long, Long> coverByCar = CarCoverPictures.byCarIds(em, carIdSet);
         final Map<Long, BigDecimal> priceByCar = carAvailabilityDao.findMinOfferedDayPriceByCarIds(carIdSet);
 
         final List<CarCard> result = new ArrayList<>(orderedIds.size());
