@@ -838,7 +838,6 @@ class OpenApiContractTest {
         dto.setPaymentRefundRequired(false);
         dto.setHasPaymentReceipt(false);
         dto.setHasRefundReceipt(false);
-        dto.setOwnerCbu("0000003100010000000001");
         dto.setPickupStreet("Av. Siempre Viva");
         dto.setPickupNumber("742");
         dto.setPickupNeighborhood("Palermo");

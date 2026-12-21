@@ -9,43 +9,27 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.location.LocationService;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
-import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationDto;
 
 @Component
 public final class ReservationDtoEnricher {
 
     private final ReservationAvailabilityService reservationAvailabilityService;
-    private final UserService userService;
     private final LocationService locationService;
 
     @Autowired
     public ReservationDtoEnricher(
             final ReservationAvailabilityService reservationAvailabilityService,
-            final UserService userService,
             final LocationService locationService) {
         this.reservationAvailabilityService = reservationAvailabilityService;
-        this.userService = userService;
         this.locationService = locationService;
     }
 
     public ReservationDto toDto(final Reservation reservation, final long ownerId, final UriInfo uriInfo) {
         final boolean hasPaymentReceipt = reservation.getPaymentReceiptFileId().isPresent();
         final boolean hasRefundReceipt = reservation.getPaymentRefundReceiptFileId().isPresent();
-
-        // The owner's CBU is a sensitive bank identifier; expose it only while the reservation is PENDING,
-        // the single state where the rider needs it to transfer the payment. Once accepted/finished/
-        // cancelled there is no reason to keep serving it to any participant.
-        String ownerCbu = null;
-        if (reservation.getStatus() == Reservation.Status.PENDING) {
-            final Optional<User> ownerOpt = userService.getUserById(ownerId);
-            if (ownerOpt.isPresent()) {
-                ownerCbu = ownerOpt.get().getCbu().orElse(null);
-            }
-        }
 
         String pickupStreet = null;
         String pickupNumber = null;
@@ -70,7 +54,6 @@ public final class ReservationDtoEnricher {
         return ReservationDto.builder(reservation, ownerId, uriInfo)
                 .hasPaymentReceipt(hasPaymentReceipt)
                 .hasRefundReceipt(hasRefundReceipt)
-                .ownerCbu(ownerCbu)
                 .pickupStreet(pickupStreet)
                 .pickupNumber(pickupNumber)
                 .pickupNeighborhood(pickupNeighborhood)

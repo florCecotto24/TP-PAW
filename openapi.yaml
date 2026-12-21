@@ -2950,10 +2950,6 @@ components:
         paymentRefundRequired: { type: boolean }
         hasPaymentReceipt: { type: boolean }
         hasRefundReceipt: { type: boolean }
-        ownerCbu:
-          type: string
-          nullable: true
-          description: CBU del dueño del auto, para que el rider transfiera el pago.
         pickupStreet: { type: string, nullable: true, description: Calle de entrega/devolución. }
         pickupNumber: { type: string, nullable: true }
         pickupNeighborhood: { type: string, nullable: true }
