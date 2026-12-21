@@ -237,7 +237,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/UserPrivateDto" }
-        "204": { description: Colección vacía (o ninguna cuenta con ese email). }
+        "204":
+          description: >
+            Ninguna cuenta con ese email, o ninguna cuenta en esta página del roster; pasada del final, con
+            los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
