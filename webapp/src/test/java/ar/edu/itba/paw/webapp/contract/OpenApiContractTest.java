@@ -766,6 +766,7 @@ class OpenApiContractTest {
 
         final ClientConfigDto.ReviewLimits review = new ClientConfigDto.ReviewLimits();
         review.setCommentMaxLength(200);
+        review.setAutoSkipDays(15);
 
         final ClientConfigDto.ListingLimits listing = new ClientConfigDto.ListingLimits();
         listing.setPricePerDayMin(0.01);

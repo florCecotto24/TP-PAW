@@ -49,6 +49,8 @@ export interface ClientConfigChatLimits {
 
 export interface ClientConfigReviewLimits {
   commentMaxLength: number;
+  /** Days after the end (or the return) during which a reservation can be reviewed. */
+  autoSkipDays: number;
 }
 
 export interface ClientConfigListingLimits {
@@ -116,6 +118,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
   },
   review: {
     commentMaxLength: 200,
+    autoSkipDays: 15,
   },
   listing: {
     pricePerDayMin: 0.01,

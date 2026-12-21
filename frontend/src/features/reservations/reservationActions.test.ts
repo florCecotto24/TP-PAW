@@ -11,6 +11,7 @@ import {
 import type { ReservationDto, ReservationStatus } from './types';
 
 const NOW = new Date('2026-04-05T12:00:00Z');
+const REVIEW_DAYS = 15;
 
 function endedReservation(status: ReservationStatus, carReturned = false): ReservationDto {
   return {
@@ -38,7 +39,7 @@ describe('availableActions', () => {
     const reservation = endedReservation(status);
 
     // 2.Act
-    const actions = availableActions(reservation, 'rider', NOW);
+    const actions = availableActions(reservation, 'rider', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canReview).toBe(expected);
@@ -52,7 +53,7 @@ describe('availableActions', () => {
     const reservation = endedReservation(status, true);
 
     // 2.Act
-    const actions = availableActions(reservation, 'owner', NOW);
+    const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canReview).toBe(expected);
@@ -82,7 +83,7 @@ describe('availableActions cancel and edit rules', () => {
       const reservation = upcomingReservation(status, hasPaymentReceipt);
 
       // 2.Act
-      const actions = availableActions(reservation, 'rider', NOW);
+      const actions = availableActions(reservation, 'rider', NOW, REVIEW_DAYS);
 
       // 3.Assert
       expect(actions.canCancel).toBe(expected);
@@ -94,7 +95,7 @@ describe('availableActions cancel and edit rules', () => {
     const reservation = endedReservation('accepted');
 
     // 2.Act
-    const actions = availableActions(reservation, 'owner', NOW);
+    const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canCancel).toBe(false);
@@ -105,7 +106,7 @@ describe('availableActions cancel and edit rules', () => {
     const reservation = upcomingReservation('pending');
 
     // 2.Act
-    const actions = availableActions(reservation, 'none', NOW);
+    const actions = availableActions(reservation, 'none', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canCancel).toBe(false);
@@ -119,7 +120,7 @@ describe('availableActions cancel and edit rules', () => {
     const reservation = upcomingReservation('pending', hasPaymentReceipt);
 
     // 2.Act
-    const actions = availableActions(reservation, 'rider', NOW);
+    const actions = availableActions(reservation, 'rider', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canEditDates).toBe(expected);
@@ -130,7 +131,7 @@ describe('availableActions cancel and edit rules', () => {
     const reservation = upcomingReservation('pending');
 
     // 2.Act
-    const actions = availableActions(reservation, 'owner', NOW);
+    const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canEditDates).toBe(false);
@@ -146,7 +147,7 @@ describe('availableActions receipt rules', () => {
     const reservation = upcomingReservation(status);
 
     // 2.Act
-    const actions = availableActions(reservation, 'rider', NOW);
+    const actions = availableActions(reservation, 'rider', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canUploadPayment).toBe(expected);
@@ -157,7 +158,7 @@ describe('availableActions receipt rules', () => {
     const reservation = upcomingReservation('pending', true);
 
     // 2.Act
-    const actions = availableActions(reservation, 'rider', NOW);
+    const actions = availableActions(reservation, 'rider', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canUploadPayment).toBe(true);
@@ -176,7 +177,7 @@ describe('availableActions receipt rules', () => {
       const reservation = { ...endedReservation(status), paymentRefundRequired: refundRequired, hasRefundReceipt };
 
       // 2.Act
-      const actions = availableActions(reservation, 'owner', NOW);
+      const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
       // 3.Assert
       expect(actions.canUploadRefund).toBe(expected);
@@ -195,7 +196,7 @@ describe('availableActions return rule', () => {
     const reservation = endedReservation(status);
 
     // 2.Act
-    const actions = availableActions(reservation, 'owner', NOW);
+    const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canMarkReturned).toBe(expected);
@@ -206,7 +207,7 @@ describe('availableActions return rule', () => {
     const reservation = upcomingReservation('started');
 
     // 2.Act
-    const actions = availableActions(reservation, 'owner', NOW);
+    const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canMarkReturned).toBe(false);
@@ -217,7 +218,7 @@ describe('availableActions return rule', () => {
     const reservation = endedReservation('finished', true);
 
     // 2.Act
-    const actions = availableActions(reservation, 'owner', NOW);
+    const actions = availableActions(reservation, 'owner', NOW, REVIEW_DAYS);
 
     // 3.Assert
     expect(actions.canMarkReturned).toBe(false);
@@ -243,11 +244,11 @@ describe('review windows', () => {
     { now: '2026-04-18T17:59:59Z', expected: true },
     { now: '2026-04-18T18:00:00Z', expected: false },
   ])('testTheRiderWindowAt $now is $expected', ({ now, expected }) => {
-    // 1.Arrange — 15 days after the end
+    // 1.Arrange — REVIEW_DAYS after the end
     const reservation = { endDate: '2026-04-03T18:00:00Z' };
 
     // 2.Act
-    const open = isRiderReviewWindowOpen(reservation, new Date(now), 15);
+    const open = isRiderReviewWindowOpen(reservation, new Date(now), REVIEW_DAYS);
 
     // 3.Assert
     expect(open).toBe(expected);
@@ -258,7 +259,7 @@ describe('review windows', () => {
     const reservation = { endDate: '2026-04-03T18:00:00Z', carReturnedAt: '2026-04-05T18:00:00Z' };
 
     // 2.Act
-    const open = isOwnerReviewWindowOpen(reservation, new Date('2026-04-19T18:00:00Z'), 15);
+    const open = isOwnerReviewWindowOpen(reservation, new Date('2026-04-19T18:00:00Z'), REVIEW_DAYS);
 
     // 3.Assert
     expect(open).toBe(true);
@@ -269,7 +270,7 @@ describe('review windows', () => {
     const reservation = { endDate: '2026-04-03T18:00:00Z', carReturnedAt: null };
 
     // 2.Act
-    const open = isOwnerReviewWindowOpen(reservation, new Date('2026-04-19T18:00:00Z'), 15);
+    const open = isOwnerReviewWindowOpen(reservation, new Date('2026-04-19T18:00:00Z'), REVIEW_DAYS);
 
     // 3.Assert
     expect(open).toBe(false);

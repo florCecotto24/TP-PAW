@@ -62,7 +62,7 @@ function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
 
 export default function ReservationDetailPage() {
   const { t } = useTranslation();
-  const reviewCommentMaxLength = useClientConfig().review.commentMaxLength;
+  const { commentMaxLength: reviewCommentMaxLength, autoSkipDays: reviewWindowDays } = useClientConfig().review;
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const reservationSelfFromNav = (location.state as ReservationDetailLocationState | null)?.reservationSelf;
@@ -86,7 +86,7 @@ export default function ReservationDetailPage() {
 
   const reservation = reservationQuery.data;
   const side: Side = reservation && myUri ? sideOf(reservation, myUri) : 'none';
-  const actions = reservation ? availableActions(reservation, side) : null;
+  const actions = reservation ? availableActions(reservation, side, new Date(), reviewWindowDays) : null;
   const chatAvailable = reservation ? isChatAvailable(reservation) : false;
 
   const reservationInfoAlert = useMemo(() => {

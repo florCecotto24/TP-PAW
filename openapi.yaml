@@ -2561,7 +2561,13 @@ components:
           type: object
           properties:
             commentMaxLength: { type: integer }
-          required: [commentMaxLength]
+            autoSkipDays:
+              type: integer
+              minimum: 0
+              description: >
+                Days after the end (the return, for the owner) during which a reservation can be reviewed
+                (app.reservation.review-auto-skip-days); 0 keeps the window open.
+          required: [commentMaxLength, autoSkipDays]
         listing:
           type: object
           properties:

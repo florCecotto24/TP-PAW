@@ -40,9 +40,6 @@ export interface ReservationActions {
 
 const REVIEWABLE = new Set(['accepted', 'started', 'finished']);
 
-/** Días de gracia para reseñar (espejo de {@code app.reservation.review-auto-skip-days}). */
-export const REVIEW_AUTO_SKIP_DAYS = 15;
-
 /** Estados cancelados en los que aplica la obligación de reintegro (espeja el MVC). */
 const REFUNDABLE_CANCELLED = new Set(['cancelled_by_rider', 'cancelled_by_owner']);
 
@@ -55,11 +52,11 @@ export function reservationPeriodEnded(
   return Number.isFinite(end) && now.getTime() > end;
 }
 
-/** Rider: ventana abierta desde endDate hasta endDate + REVIEW_AUTO_SKIP_DAYS. */
+/** Rider: the window runs from endDate for {@code windowDays} ({@code review.autoSkipDays} of the client config). */
 export function isRiderReviewWindowOpen(
   reservation: Pick<ReservationDto, 'endDate'>,
-  now: Date = new Date(),
-  windowDays: number = REVIEW_AUTO_SKIP_DAYS,
+  now: Date,
+  windowDays: number,
 ): boolean {
   if (windowDays < 1) return true;
   const end = Date.parse(reservation.endDate);
@@ -68,13 +65,11 @@ export function isRiderReviewWindowOpen(
   return now.getTime() < deadline;
 }
 
-/**
- * Owner: ventana desde carReturnedAt (o endDate si falta) hasta + REVIEW_AUTO_SKIP_DAYS.
- */
+/** Owner: the window runs from carReturnedAt (endDate when missing) for {@code windowDays}. */
 export function isOwnerReviewWindowOpen(
   reservation: Pick<ReservationDto, 'endDate' | 'carReturnedAt'>,
-  now: Date = new Date(),
-  windowDays: number = REVIEW_AUTO_SKIP_DAYS,
+  now: Date,
+  windowDays: number,
 ): boolean {
   if (windowDays < 1) return true;
   const startMs = Date.parse(reservation.carReturnedAt ?? reservation.endDate);
@@ -83,10 +78,12 @@ export function isOwnerReviewWindowOpen(
   return now.getTime() < deadline;
 }
 
+/** {@code reviewWindowDays} is {@code review.autoSkipDays} of the client config. */
 export function availableActions(
   reservation: ReservationDto,
   side: Side,
-  now: Date = new Date(),
+  now: Date,
+  reviewWindowDays: number,
 ): ReservationActions {
   const status = reservation.status;
   const isPending = status === 'pending';
@@ -123,10 +120,10 @@ export function availableActions(
     // Mirrors ReviewServiceImpl, including the review-auto-skip-days window.
     canReview:
       REVIEWABLE.has(status) &&
-      ((side === 'rider' && periodEnded && isRiderReviewWindowOpen(reservation, now)) ||
+      ((side === 'rider' && periodEnded && isRiderReviewWindowOpen(reservation, now, reviewWindowDays)) ||
         (side === 'owner' &&
           reservation.carReturned === true &&
-          isOwnerReviewWindowOpen(reservation, now))),
+          isOwnerReviewWindowOpen(reservation, now, reviewWindowDays))),
   };
 }
 
