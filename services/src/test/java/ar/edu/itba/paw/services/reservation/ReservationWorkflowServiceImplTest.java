@@ -743,4 +743,32 @@ class ReservationWorkflowServiceImplTest {
         // 3. Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_BLOCKED, thrown.getMessageCode());
     }
+
+    @Test
+    void testEditPendingReservationByRiderForbidsTheOwnerOfTheReservation() {
+        // 1. Arrange — reservation 79 is not one the caller rides: the caller is its owner
+        Mockito.when(queryService.getRiderReservationById(10L, 79L)).thenReturn(Optional.empty());
+
+        // 2. Act
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
+                () -> workflowService.editPendingReservationByRider(10L, 79L, "2030-06-03T10:00", "2030-06-04T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED, thrown.getMessageCode());
+    }
+
+    @Test
+    void testMarkCarReturnedByOwnerForbidsTheRiderOfTheReservation() {
+        // 1. Arrange — reservation 104 is not of a car the caller owns: the caller is its rider
+        Mockito.when(queryService.getOwnerReservationById(20L, 104L)).thenReturn(Optional.empty());
+
+        // 2. Act
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
+                () -> workflowService.markCarReturnedByOwner(20L, 104L));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED, thrown.getMessageCode());
+    }
 }

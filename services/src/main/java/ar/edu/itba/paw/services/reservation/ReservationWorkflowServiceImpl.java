@@ -166,8 +166,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         // Defense in depth: the security filter chain enforces that only the rider on a
         // still-unpaid PENDING reservation can reach this endpoint, but we re-check here so
         // a programmatic caller cannot bypass the same invariants.
+        // Only the rider changes the dates: the owner asking for it may not, whatever the state.
         final Reservation reservation = queryService.getRiderReservationById(riderId, reservationId)
-                .orElseThrow(() -> new ReservationConflictException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
         if (reservation.getStatus() != Reservation.Status.PENDING
                 || reservation.getPaymentReceiptFileId().isPresent()) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
@@ -452,8 +453,10 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     @Override
     @Transactional
     public void markCarReturnedByOwner(final long ownerUserId, final long reservationId) {
+        // Only the owner marks the return: the rider asking for it may not, whatever the state.
         final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
-                .orElseThrow(() -> new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(
+                        MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
         if (!OffsetDateTime.now(ZoneOffset.UTC).isAfter(r.getEndDate())) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
