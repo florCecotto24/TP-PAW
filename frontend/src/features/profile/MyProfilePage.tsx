@@ -70,7 +70,7 @@ export default function MyProfilePage() {
     const next = new URLSearchParams(searchParams);
     if (mode) next.set('edit', mode);
     else next.delete('edit');
-    setSearchParams(next, { replace: true });
+    setSearchParams(next);
   };
 
   const userQuery = useQuery({

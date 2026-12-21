@@ -39,14 +39,19 @@ describe('CarDetailGalleryModal', () => {
     );
   });
 
-  it('testPreviousAndNextButtonsSelectAdjacentPhotos', () => {
+  it.each([
+    ['Previous', 0],
+    ['Next', 2],
+  ])('testNavigationButton_%sSelectsAdjacentPhoto', (label, expectedIndex) => {
     // 1.Arrange
-    const selected: number[] = [];
+    let selected: number | null = null;
     render(
       <CarDetailGalleryModal
         open
         activeIndex={1}
-        onSelectIndex={(idx) => selected.push(idx)}
+        onSelectIndex={(idx) => {
+          selected = idx;
+        }}
         onClose={vi.fn()}
         mediaItems={ITEMS}
         vehicleLabel="Toyota Corolla"
@@ -54,21 +59,25 @@ describe('CarDetailGalleryModal', () => {
     );
 
     // 2.Act
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
 
     // 3.Assert
-    expect(selected).toEqual([0, 2]);
+    expect(selected).toBe(expectedIndex);
   });
 
-  it('testArrowKeysStepThroughPhotos', () => {
+  it.each([
+    ['ArrowLeft', 0],
+    ['ArrowRight', 2],
+  ])('testArrowKey_%sStepsToAdjacentPhoto', (key, expectedIndex) => {
     // 1.Arrange
-    const selected: number[] = [];
+    let selected: number | null = null;
     render(
       <CarDetailGalleryModal
         open
         activeIndex={1}
-        onSelectIndex={(idx) => selected.push(idx)}
+        onSelectIndex={(idx) => {
+          selected = idx;
+        }}
         onClose={vi.fn()}
         mediaItems={ITEMS}
         vehicleLabel="Toyota Corolla"
@@ -76,11 +85,10 @@ describe('CarDetailGalleryModal', () => {
     );
 
     // 2.Act
-    fireEvent.keyDown(window, { key: 'ArrowRight' });
-    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    fireEvent.keyDown(window, { key });
 
     // 3.Assert
-    expect(selected).toEqual([2, 0]);
+    expect(selected).toBe(expectedIndex);
   });
 
   it('testCloseButtonCallsOnClose', () => {
