@@ -28,11 +28,12 @@ export function formatDecimal(value: number, digits = 1): string {
   return decimalFormatter(activeLocale(), digits, true).format(value);
 }
 
-/** Compact price of the calendar labels: "$95k", "$12,3k", "$1,2M" (es) / "$12.3k" (en). */
+/** Compact price of the calendar labels: "$95k", "$12,3k", "$1,2M", in the money locale whatever the language. */
 export function formatCompactPrice(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return '';
-  const prefix = currencyPrefix(getClientConfig().money.currency);
-  const formatter = decimalFormatter(activeLocale(), 1);
+  const { currency, formatLocale } = getClientConfig().money;
+  const prefix = currencyPrefix(currency);
+  const formatter = decimalFormatter(formatLocale, 1);
   const n = Math.round(value);
   const thousands = Math.round(n / 100) / 10;
   if (thousands >= 1000) return `${prefix}${formatter.format(Math.round(n / 100_000) / 10)}M`;

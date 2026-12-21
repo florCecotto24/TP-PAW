@@ -28,7 +28,7 @@ export interface ReservationActions {
   canUploadPayment: boolean;
   /** Owner puede subir comprobante de reintegro. */
   canUploadRefund: boolean;
-  /** Rider edita fechas: solo PENDING (impaga). */
+  /** Rider: pending without a receipt and before its payment deadline (as the server allows). */
   canEditDates: boolean;
   /** Owner marca el auto como devuelto. */
   canMarkReturned: boolean;
@@ -97,6 +97,8 @@ export function availableActions(
   // Comprobante ya subido (flags del server; los links de descarga son condicionales).
   const hasPaymentReceipt = reservation.hasPaymentReceipt === true;
   const hasRefundReceipt = reservation.hasRefundReceipt === true;
+  const paymentDeadline = Date.parse(reservation.paymentProofDeadlineAt ?? '');
+  const paymentDeadlinePassed = Number.isFinite(paymentDeadline) && now.getTime() > paymentDeadline;
 
   return {
     canUploadPayment: side === 'rider' && isPending && !hasPaymentReceipt,
@@ -108,7 +110,7 @@ export function availableActions(
       reservation.paymentRefundRequired &&
       REFUNDABLE_CANCELLED.has(status) &&
       !hasRefundReceipt,
-    canEditDates: side === 'rider' && isPending,
+    canEditDates: side === 'rider' && isPending && !hasPaymentReceipt && !paymentDeadlinePassed,
     // owner && periodEnded && !carReturned. Server también exige
     // ACCEPTED|STARTED|FINISHED (incluye finished sin return para destrabar reseña).
     canMarkReturned:

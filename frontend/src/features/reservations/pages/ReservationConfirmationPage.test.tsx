@@ -15,6 +15,7 @@ vi.mock('../api', async (importOriginal) => ({
 }));
 
 const RESERVATION_URI = '/paw-2026a-08/api/reservations/42';
+const CAR_URI = '/paw-2026a-08/api/cars/9';
 
 const PENDING: ReservationDto = {
   startDate: '2099-04-01T13:00:00Z',
@@ -28,7 +29,7 @@ const PENDING: ReservationDto = {
   createdAt: '2099-03-01T13:00:00Z',
   links: {
     self: RESERVATION_URI,
-    car: '/paw-2026a-08/api/cars/9',
+    car: CAR_URI,
     rider: '/paw-2026a-08/api/users/5',
     owner: '/paw-2026a-08/api/users/7',
   },
@@ -36,6 +37,17 @@ const PENDING: ReservationDto = {
 
 function ok<T>(data: T): ApiResponse<T> {
   return { data, status: 200, page: {}, location: null, headers: new Headers() } as ApiResponse<T>;
+}
+
+function unexpected(uri: string): never {
+  throw new Error(`unexpected ${uri}`);
+}
+
+function serveReservation(reservation: ReservationDto) {
+  vi.mocked(getReservation).mockImplementation(async (uri) => {
+    if (uri !== RESERVATION_URI) unexpected(uri);
+    return ok(reservation);
+  });
 }
 
 function renderConfirmation() {
@@ -62,9 +74,10 @@ describe('ReservationConfirmationPage payment reminder', () => {
   });
 
   beforeEach(() => {
-    vi.mocked(getCar).mockResolvedValue(
-      ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: '/paw-2026a-08/api/cars/9' } }),
-    );
+    vi.mocked(getCar).mockImplementation(async (uri) => {
+      if (uri !== CAR_URI) unexpected(uri);
+      return ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI } });
+    });
   });
 
   afterEach(() => {
@@ -73,7 +86,7 @@ describe('ReservationConfirmationPage payment reminder', () => {
 
   it('testAnUnpaidReservationRemindsToUploadTheReceipt', async () => {
     // 1.Arrange
-    vi.mocked(getReservation).mockResolvedValue(ok(PENDING));
+    serveReservation(PENDING);
 
     // 2.Act
     renderConfirmation();
@@ -84,7 +97,7 @@ describe('ReservationConfirmationPage payment reminder', () => {
 
   it('testAReservationWithItsReceiptNoLongerRemindsToUploadIt', async () => {
     // 1.Arrange — the receipt accepts the reservation; the old deadline stays in the DTO
-    vi.mocked(getReservation).mockResolvedValue(ok({ ...PENDING, status: 'accepted', hasPaymentReceipt: true }));
+    serveReservation({ ...PENDING, status: 'accepted', hasPaymentReceipt: true });
 
     // 2.Act
     renderConfirmation();

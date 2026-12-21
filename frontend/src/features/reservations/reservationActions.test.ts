@@ -76,6 +76,39 @@ describe('availableActions canCancel', () => {
   );
 });
 
+describe('availableActions canEditDates', () => {
+  it.each<{ status: ReservationStatus; hasPaymentReceipt: boolean; paymentProofDeadlineAt: string | null; expected: boolean }>([
+    { status: 'pending', hasPaymentReceipt: false, paymentProofDeadlineAt: '2026-04-06T12:00:00Z', expected: true },
+    { status: 'pending', hasPaymentReceipt: false, paymentProofDeadlineAt: null, expected: true },
+    { status: 'pending', hasPaymentReceipt: true, paymentProofDeadlineAt: '2026-04-06T12:00:00Z', expected: false },
+    { status: 'pending', hasPaymentReceipt: false, paymentProofDeadlineAt: '2026-04-05T11:00:00Z', expected: false },
+    { status: 'accepted', hasPaymentReceipt: true, paymentProofDeadlineAt: '2026-04-06T12:00:00Z', expected: false },
+  ])(
+    'testTheRiderCanEditTheDatesOfA $status Reservation WithReceipt $hasPaymentReceipt AndDeadline $paymentProofDeadlineAt Is $expected',
+    ({ status, hasPaymentReceipt, paymentProofDeadlineAt, expected }) => {
+      // 1.Arrange
+      const reservation = { ...endedReservation(status), hasPaymentReceipt, paymentProofDeadlineAt };
+
+      // 2.Act
+      const actions = availableActions(reservation, 'rider', NOW);
+
+      // 3.Assert
+      expect(actions.canEditDates).toBe(expected);
+    },
+  );
+
+  it('testTheOwnerCannotEditTheDates', () => {
+    // 1.Arrange
+    const reservation = { ...endedReservation('pending'), hasPaymentReceipt: false };
+
+    // 2.Act
+    const actions = availableActions(reservation, 'owner', NOW);
+
+    // 3.Assert
+    expect(actions.canEditDates).toBe(false);
+  });
+});
+
 describe('visibleDeadlines', () => {
   const DEADLINES = {
     paymentProofDeadlineAt: '2026-04-02T10:00:00Z',

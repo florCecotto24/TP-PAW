@@ -112,6 +112,11 @@
     "byCode": {
       "password_reset_required": "This account has no password yet.",
       "bad_request": "The form could not be sent. Check the photos (size/format) and try again.",
+      "invalid_credentials": "The sign-in details are not correct.",
+      "invalid_token": "Your session is no longer valid. Log in again.",
+      "token_expired": "Your session expired. Log in again.",
+      "login_rate_limited": "Too many sign-in attempts. Try again in a few minutes.",
+      "otp_rate_limited": "Too many attempts with the code. Try again in a few minutes.",
       "user.email.alreadyExists": "That email is already registered.",
       "user.account.notFound": "User not found.",
       "user.verification.codeInvalid": "The verification code is invalid or expired.",

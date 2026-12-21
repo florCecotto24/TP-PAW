@@ -4,9 +4,11 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
 import { LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
-import { getCar, getReservation, idFromUri, uploadReceipt } from '../api';
+import { idFromUri, uploadReceipt } from '../api';
+import { reservationQueries } from '../queryKeys';
 import { formatDateTime, formatPrice } from '../format';
 import { visibleDeadlines } from '../reservationActions';
+import { receiptUploadError } from '../reservationError';
 import { paths } from '../../../routes/paths';
 import { carDetailTo, myReservationDetailTo, type ReservationConfirmationLocationState } from '../../../routes/navigationState';
 import { resolveResourceUri } from '../../../api/resourceUri';
@@ -28,18 +30,10 @@ export default function ReservationConfirmationPage() {
     routeId: id,
     collection: 'reservations',
   });
-  const reservationQuery = useQuery({
-    queryKey: ['reservations', 'confirmation', reservationUri],
-    queryFn: () => getReservation(reservationUri as string).then((r) => r.data),
-    enabled: Boolean(reservationUri),
-  });
+  const reservationQuery = useQuery(reservationQueries.detail(reservationUri));
   const reservation = reservationQuery.data;
 
-  const carQuery = useQuery({
-    queryKey: ['reservations', 'confirmation', 'car', reservation?.links.car],
-    queryFn: () => getCar(reservation!.links.car).then((r) => r.data),
-    enabled: Boolean(reservation?.links.car),
-  });
+  const carQuery = useQuery(reservationQueries.car(reservation?.links.car));
   const car = carQuery.data;
   const carName = car ? `${car.brandName} ${car.modelName}` : '';
 
@@ -156,6 +150,7 @@ export default function ReservationConfirmationPage() {
                       <ReceiptUploadPicker
                         busy={uploading}
                         onConfirm={onConfirmUpload}
+                        describeUploadError={(err) => receiptUploadError(t, err)}
                       />
                     )}
                   </section>

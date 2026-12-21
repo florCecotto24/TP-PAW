@@ -5,45 +5,86 @@ import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import es from './locales/es.json';
 
-const BUNDLE_PATH = resolve(
+const BUNDLE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  '../../../webapp/src/main/resources/messages/exception/exception-messages_es.properties',
+  '../../../webapp/src/main/resources/messages/exception',
 );
 
-const NOT_ERROR_CODES = new Set([
-  'reservation.rider.carNotFound',
-  'reservation.rider.cannotReserveOwnCar',
-  'reservation.form.carNameTooLong',
-  'reservation.form.deliveryLocationTooLong',
-  'reservation.form.datetimeTooLong',
-  'publish.availabilityRow.from.notNull',
-  'publish.availabilityRow.until.notNull',
-  'publish.availabilityRows.size.range',
-  'publish.availabilityRows.size',
-  'publish.description.size',
-  'publish.startPointStreet.notBlank',
-]);
+const BUNDLES = ['exception-messages.properties', 'exception-messages_es.properties'];
+
+const CODES_OUTSIDE_THE_BUNDLE = [
+  'invalid_credentials',
+  'invalid_token',
+  'token_expired',
+  'password_reset_required',
+  'login_rate_limited',
+  'otp_rate_limited',
+  'bad_request',
+];
+
+// Generic status slugs of WebApplicationExceptionMapper: each screen words them by status.
+const STATUS_SLUGS = [
+  'forbidden',
+  'method_not_allowed',
+  'not_acceptable',
+  'unsupported_media_type',
+  'internal_server_error',
+];
 
 function bundleCodes(): string[] {
-  return readFileSync(BUNDLE_PATH, 'utf8')
-    .split('\n')
-    .filter((line) => line.includes('=') && !line.startsWith('#'))
-    .map((line) => line.slice(0, line.indexOf('=')).trim())
-    .filter((code) => !NOT_ERROR_CODES.has(code));
+  const codes = BUNDLES.flatMap((bundle) =>
+    readFileSync(resolve(BUNDLE_DIR, bundle), 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('=') && !line.startsWith('#'))
+      .map((line) => line.slice(0, line.indexOf('=')).trim()),
+  );
+  return [...new Set(codes)];
 }
 
-describe('error codes of the exception bundle', () => {
+function byCodeOf(catalog: unknown): Record<string, string> {
+  return (catalog as { error: { byCode: Record<string, string> } }).error.byCode;
+}
+
+describe('error codes the API sends', () => {
   it.each([
     ['es', es],
     ['en', en],
   ])('testEveryBundleCodeHasItsTextInTheSpa%s', (_lang, catalog) => {
     // 1.Arrange
-    const byCode = (catalog as { error: { byCode: Record<string, string> } }).error.byCode;
+    const byCode = byCodeOf(catalog);
 
     // 2.Act
     const missing = bundleCodes().filter((code) => !byCode[code]);
 
     // 3.Assert
     expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['es', es],
+    ['en', en],
+  ])('testEveryCodeOutsideTheBundleHasItsTextInTheSpa%s', (_lang, catalog) => {
+    // 1.Arrange
+    const byCode = byCodeOf(catalog);
+
+    // 2.Act
+    const missing = CODES_OUTSIDE_THE_BUNDLE.filter((code) => !byCode[code]);
+
+    // 3.Assert
+    expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['es', es],
+    ['en', en],
+  ])('testStatusSlugsKeepTheTextOfTheirScreen%s', (_lang, catalog) => {
+    // 1.Arrange
+    const byCode = byCodeOf(catalog);
+
+    // 2.Act
+    const worded = STATUS_SLUGS.filter((code) => byCode[code]);
+
+    // 3.Assert
+    expect(worded).toEqual([]);
   });
 });

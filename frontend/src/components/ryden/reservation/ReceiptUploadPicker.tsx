@@ -56,6 +56,7 @@ export interface ReceiptUploadPickerProps {
   labels?: ConfirmedUploadPickerLabels;
   accept?: string;
   maxBytes?: number;
+  describeUploadError?: (err: unknown) => string;
 }
 
 /**
@@ -71,6 +72,7 @@ export default function ReceiptUploadPicker({
   labels,
   accept = 'image/*,application/pdf',
   maxBytes: maxBytesProp,
+  describeUploadError,
 }: ReceiptUploadPickerProps) {
   const { t } = useTranslation();
   const maxReceiptBytes = megabytesToBytes(useClientConfig().upload.maxPaymentReceiptMegabytes);
@@ -155,8 +157,8 @@ export default function ReceiptUploadPicker({
     try {
       await onConfirm(file);
       clearSelection();
-    } catch {
-      setError(copy.uploadError);
+    } catch (err) {
+      setError(describeUploadError ? describeUploadError(err) : copy.uploadError);
     } finally {
       setConfirming(false);
     }

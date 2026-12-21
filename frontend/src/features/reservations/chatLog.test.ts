@@ -67,6 +67,10 @@ describe('chatLog', () => {
 
     // 2.Act / 3.Assert
     expect(awaitsSeenReceipt(messages, '/users/7')).toBe(false);
+  });
+
+  it('testAnEmptyThreadAwaitsNoReceipt', () => {
+    // 1.Arrange / 2.Act / 3.Assert
     expect(awaitsSeenReceipt([], '/users/7')).toBe(false);
   });
 });

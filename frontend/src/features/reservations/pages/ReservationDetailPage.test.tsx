@@ -11,6 +11,7 @@ import {
   getUserContact,
   listReviews,
   patchReservation,
+  uploadReceipt,
   type UserContactView,
 } from '../api';
 import type { ReservationDto } from '../types';
@@ -23,9 +24,13 @@ vi.mock('../api', async (importOriginal) => ({
   getUserContact: vi.fn(),
   listReviews: vi.fn(),
   patchReservation: vi.fn(),
+  uploadReceipt: vi.fn(),
 }));
 
 const RESERVATION_URI = '/paw-2026a-08/api/reservations/42';
+const CAR_URI = '/paw-2026a-08/api/cars/9';
+const REVIEWS_URI = '/paw-2026a-08/api/reviews?reservationId=42';
+const PAYMENT_RECEIPT_URI = '/paw-2026a-08/api/reservations/42/payment-receipt';
 const RIDER_URI = '/paw-2026a-08/api/users/5';
 const OWNER_URI = '/paw-2026a-08/api/users/7';
 
@@ -39,10 +44,10 @@ const RESERVATION: ReservationDto = {
   createdAt: '2026-03-01T10:00:00Z',
   links: {
     self: RESERVATION_URI,
-    car: '/paw-2026a-08/api/cars/9',
+    car: CAR_URI,
     rider: RIDER_URI,
     owner: OWNER_URI,
-    reviews: '/paw-2026a-08/api/reviews?reservationId=42',
+    reviews: REVIEWS_URI,
   },
 };
 
@@ -79,6 +84,35 @@ function ok<T>(data: T): ApiResponse<T> {
   return { data, status: 200, page: {}, location: null, headers: new Headers() } as ApiResponse<T>;
 }
 
+function unexpected(uri: string): never {
+  throw new Error(`unexpected ${uri}`);
+}
+
+function serveReservation(reservation: ReservationDto) {
+  vi.mocked(getReservation).mockImplementation(async (uri) => {
+    if (uri !== RESERVATION_URI) unexpected(uri);
+    return ok(reservation);
+  });
+}
+
+function serveContacts(contacts: Record<string, UserContactView>) {
+  vi.mocked(getUserContact).mockImplementation(async (uri) => {
+    if (!contacts[uri]) unexpected(uri);
+    return ok(contacts[uri]);
+  });
+}
+
+function serveCarAndReviews() {
+  vi.mocked(getCar).mockImplementation(async (uri) => {
+    if (uri !== CAR_URI) unexpected(uri);
+    return ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI } });
+  });
+  vi.mocked(listReviews).mockImplementation(async (uri) => {
+    if (uri !== REVIEWS_URI) unexpected(uri);
+    return ok([]);
+  });
+}
+
 function renderAs(userUri: string) {
   useSessionStore.setState({ currentUserUri: userUri });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -102,12 +136,9 @@ describe('ReservationDetailPage contact panel', () => {
   });
 
   beforeEach(() => {
-    vi.mocked(getReservation).mockResolvedValue(ok(RESERVATION));
-    vi.mocked(getCar).mockResolvedValue(
-      ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: '/paw-2026a-08/api/cars/9' } }),
-    );
-    vi.mocked(listReviews).mockResolvedValue(ok([]));
-    vi.mocked(getUserContact).mockImplementation(async (uri) => ok(CONTACTS[uri]));
+    serveReservation(RESERVATION);
+    serveCarAndReviews();
+    serveContacts(CONTACTS);
   });
 
   afterEach(() => {
@@ -132,9 +163,7 @@ describe('ReservationDetailPage contact panel', () => {
 
   it('testADeletedOtherParticipantIsShownWithoutContactDetails', async () => {
     // 1.Arrange
-    vi.mocked(getUserContact).mockResolvedValue(
-      ok({ ...CONTACTS[OWNER_URI], email: null, phoneNumber: null, deleted: true }),
-    );
+    serveContacts({ [OWNER_URI]: { ...CONTACTS[OWNER_URI], email: null, phoneNumber: null, deleted: true } });
 
     // 2.Act
     renderAs(RIDER_URI);
@@ -147,7 +176,10 @@ describe('ReservationDetailPage contact panel', () => {
 
   it('testARejectedContactLeavesTheRestOfTheDetail', async () => {
     // 1.Arrange
-    vi.mocked(getUserContact).mockRejectedValue(new ApiError(403));
+    vi.mocked(getUserContact).mockImplementation(async (uri) => {
+      if (uri !== OWNER_URI) unexpected(uri);
+      throw new ApiError(403);
+    });
 
     // 2.Act
     renderAs(RIDER_URI);
@@ -176,12 +208,9 @@ describe('ReservationDetailPage actions', () => {
   });
 
   beforeEach(() => {
-    vi.mocked(getReservation).mockResolvedValue(ok(PENDING_RESERVATION));
-    vi.mocked(getCar).mockResolvedValue(
-      ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: '/paw-2026a-08/api/cars/9' } }),
-    );
-    vi.mocked(listReviews).mockResolvedValue(ok([]));
-    vi.mocked(getUserContact).mockImplementation(async (uri) => ok(CONTACTS[uri]));
+    serveReservation(PENDING_RESERVATION);
+    serveCarAndReviews();
+    serveContacts(CONTACTS);
   });
 
   afterEach(() => {
@@ -190,16 +219,16 @@ describe('ReservationDetailPage actions', () => {
   });
 
   it('testAFailedDateEditShowsItsErrorBesideTheActions', async () => {
-    // 1.Arrange — the server rejects these exact dates; a rejection left unhandled fails the run
+    // 1.Arrange — the server rejects these exact dates
     vi.mocked(patchReservation).mockImplementation(async (uri, body) => {
       if (
-        uri === RESERVATION_URI
-        && body.startDate === '2099-04-01T10:00:00'
-        && body.endDate === '2099-04-05T10:00:00'
+        uri !== RESERVATION_URI
+        || body.startDate !== '2099-04-01T10:00:00'
+        || body.endDate !== '2099-04-05T10:00:00'
       ) {
-        throw new ApiError(400);
+        unexpected(`${uri} ${JSON.stringify(body)}`);
       }
-      return ok(PENDING_RESERVATION);
+      throw new ApiError(400);
     });
     renderAs(RIDER_URI);
     fireEvent.click(await screen.findByRole('button', { name: i18n.t('res.detail.editDates') }));
@@ -209,6 +238,31 @@ describe('ReservationDetailPage actions', () => {
 
     // 3.Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('res.detail.actionError.validation'));
+  });
+
+  it('testAFailedReceiptUploadShowsItsErrorOnceBesideThePicker', async () => {
+    // 1.Arrange
+    serveReservation({
+      ...PENDING_RESERVATION,
+      links: { ...PENDING_RESERVATION.links, 'payment-receipt': PAYMENT_RECEIPT_URI },
+    });
+    const receipt = new File(['%PDF'], 'comprobante.pdf', { type: 'application/pdf' });
+    vi.mocked(uploadReceipt).mockImplementation(async (uri, file) => {
+      if (uri !== PAYMENT_RECEIPT_URI || file !== receipt) unexpected(uri);
+      throw new ApiError(409, { status: 409, code: 'reservation.paymentReceipt.conflict', message: 'x' });
+    });
+    renderAs(RIDER_URI);
+    const upload = await screen.findByRole('button', { name: i18n.t('res.confirmation.uploadAria') });
+    fireEvent.change(document.getElementById('paymentFile') as HTMLInputElement, { target: { files: [receipt] } });
+
+    // 2.Act
+    fireEvent.click(upload);
+
+    // 3.Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      i18n.t('error.byCode.reservation.paymentReceipt.conflict'),
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('testTheOwnerOfAPendingReservationSeesWhatIsAwaitedAndCanCancel', async () => {
@@ -224,9 +278,7 @@ describe('ReservationDetailPage actions', () => {
 
   it('testTheCancelDialogOfAPaidReservationTellsTheOwnerAboutTheRefund', async () => {
     // 1.Arrange
-    vi.mocked(getReservation).mockResolvedValue(
-      ok({ ...PENDING_RESERVATION, status: 'accepted', hasPaymentReceipt: true }),
-    );
+    serveReservation({ ...PENDING_RESERVATION, status: 'accepted', hasPaymentReceipt: true });
     renderAs(OWNER_URI);
 
     // 2.Act

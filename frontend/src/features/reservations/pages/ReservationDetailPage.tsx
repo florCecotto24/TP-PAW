@@ -4,8 +4,6 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
 import {
-  getCar,
-  getReservation,
   getUserContact,
   idFromUri,
   listReviews,
@@ -17,12 +15,13 @@ import ReservationChatPanel from '../components/ReservationChatPanel';
 import ReservationDetailsList from '../components/ReservationDetailsList';
 import ReservationReceiptCard from '../components/ReservationReceiptCard';
 import ReservationReviewItem from '../components/ReservationReviewItem';
+import { reservationQueries } from '../queryKeys';
 import { formatDateTime, formatPrice } from '../format';
 import { isChatAvailable } from '../reservationChat';
 import { paths, ownerReservationsCar } from '../../../routes/paths';
 import { carDetailTo, publicProfileTo, type ReservationDetailLocationState } from '../../../routes/navigationState';
 import { resolveResourceUri } from '../../../api/resourceUri';
-import { reservationActionError } from '../reservationError';
+import { receiptUploadError, reservationActionError } from '../reservationError';
 import {
   availableActions,
   cancelRefundNotice,
@@ -45,7 +44,7 @@ function normalizeHandoverTime(hhmm: string | null | undefined): string {
   return '00:00:00';
 }
 
-type ActionErrorArea = 'actions' | 'review' | 'page';
+type ActionErrorArea = 'actions' | 'review';
 
 function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
   if (side === 'none') return true;
@@ -72,8 +71,7 @@ export default function ReservationDetailPage() {
   });
 
   const reservationQuery = useQuery({
-    queryKey: ['reservations', 'detail', reservationUri],
-    queryFn: () => getReservation(reservationUri as string).then((r) => r.data),
+    ...reservationQueries.detail(reservationUri),
     enabled: Boolean(reservationUri && isAuthenticated),
   });
 
@@ -92,11 +90,7 @@ export default function ReservationDetailPage() {
     return null;
   }, [reservation, side, t]);
 
-  const carQuery = useQuery({
-    queryKey: ['reservations', 'detail', 'car', reservation?.links?.car],
-    queryFn: () => getCar(reservation!.links.car).then((r) => r.data),
-    enabled: Boolean(reservation?.links?.car),
-  });
+  const carQuery = useQuery(reservationQueries.car(reservation?.links?.car));
 
   const counterpartyUri = reservation ? otherParticipantUri(reservation, side) : null;
 
@@ -157,22 +151,15 @@ export default function ReservationDetailPage() {
     await queryClient.invalidateQueries({ queryKey: ['reservations'] });
   };
 
-  const runAction = async (
-    area: ActionErrorArea,
-    fn: () => Promise<void>,
-    successMsg?: string,
-  ): Promise<boolean> => {
+  const runAction = async (area: ActionErrorArea, fn: () => Promise<void>) => {
     setBusy(true);
     setActionError(null);
     setNotice(null);
     try {
       await fn();
       await invalidate();
-      if (successMsg) setNotice(successMsg);
-      return true;
     } catch (err) {
       setActionError({ area, message: reservationActionError(t, err, 'detail') });
-      return false;
     } finally {
       setBusy(false);
     }
@@ -217,14 +204,19 @@ export default function ReservationDetailPage() {
         ? reservation.links['payment-receipt']
         : reservation.links['refund-receipt'];
     if (!uri) throw new Error(`missing ${kind}-receipt link`);
-    const uploaded = await runAction(
-      'page',
-      () => uploadReceipt(uri, file).then(() => undefined),
-      t('res.confirmation.uploadSuccess'),
-    );
-    // ReceiptUploadPicker keeps the chosen file and shows its own error only when this rejects.
-    if (!uploaded) throw new Error(`${kind} receipt upload failed`);
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await uploadReceipt(uri, file);
+      await invalidate();
+      setNotice(t('res.confirmation.uploadSuccess'));
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const describeUploadError = (err: unknown) => receiptUploadError(t, err);
 
   const onSubmitReview = () => {
     if (!reviewsUri || !reservation?.links?.self) return;
@@ -328,8 +320,6 @@ export default function ReservationDetailPage() {
         <p className="text-secondary mb-0">{t('res.detail.subheading')}</p>
       </section>
 
-      {actionErrorIn('page', 'mb-4')}
-
       <div className="row g-4 align-items-start">
         <div className="col-lg-8">
           {side === 'rider' && actions?.canUploadPayment ? (
@@ -358,6 +348,7 @@ export default function ReservationDetailPage() {
                   id="paymentFile"
                   busy={busy}
                   onConfirm={(file) => onUploadReceipt('payment', file)}
+                  describeUploadError={describeUploadError}
                 />
               </div>
             </section>
@@ -397,6 +388,7 @@ export default function ReservationDetailPage() {
                   id="refundFile"
                   busy={busy}
                   onConfirm={(file) => onUploadReceipt('refund', file)}
+                  describeUploadError={describeUploadError}
                 />
               </div>
             </section>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { getCar, getReservation } from '../api';
+import { reservationQueries } from '../queryKeys';
 
 export interface OverdueRefundReservationSummary {
   carName: string;
@@ -16,17 +16,8 @@ export interface OverdueRefundReservationSummary {
 export function useOverdueRefundReservation(
   reservationUri: string | null | undefined,
 ): OverdueRefundReservationSummary | null {
-  const reservationQuery = useQuery({
-    queryKey: ['reservations', 'detail', reservationUri],
-    queryFn: () => getReservation(reservationUri as string).then((r) => r.data),
-    enabled: Boolean(reservationUri),
-  });
-  const carUri = reservationQuery.data?.links?.car;
-  const carQuery = useQuery({
-    queryKey: ['reservations', 'detail', 'car', carUri],
-    queryFn: () => getCar(carUri as string).then((r) => r.data),
-    enabled: Boolean(carUri),
-  });
+  const reservationQuery = useQuery(reservationQueries.detail(reservationUri));
+  const carQuery = useQuery(reservationQueries.car(reservationQuery.data?.links?.car));
 
   const reservation = reservationQuery.data;
   const car = carQuery.data;

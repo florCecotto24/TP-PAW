@@ -1,20 +1,33 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
-import type { ApiResponse } from '../../../api/client';
-import { getCar, listMessagesLatestPage, type CarDetailView } from '../api';
+import { ApiError, type ApiResponse } from '../../../api/client';
+import {
+  getCar,
+  getReservation,
+  listMessages,
+  listMessagesLatestPage,
+  markMessageSeen,
+  type CarDetailView,
+} from '../api';
+import { useSessionStore } from '../../../session/sessionStore';
+import { useOverdueRefundReservation } from '../hooks/useOverdueRefundReservation';
 import type { MessageDto, ReservationDto } from '../types';
 import ReservationChatPanel from './ReservationChatPanel';
 
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   getCar: vi.fn(),
+  getReservation: vi.fn(),
+  listMessages: vi.fn(),
   listMessagesLatestPage: vi.fn(),
+  markMessageSeen: vi.fn(),
 }));
 
 const CAR_URI = '/paw-2026a-08/api/cars/9';
+const RESERVATION_URI = '/paw-2026a-08/api/reservations/96';
 const MESSAGES_URI = '/paw-2026a-08/api/reservations/96/messages';
 
 const RESERVATION: ReservationDto = {
@@ -26,7 +39,7 @@ const RESERVATION: ReservationDto = {
   paymentRefundRequired: false,
   createdAt: '2099-03-01T10:00:00Z',
   links: {
-    self: '/paw-2026a-08/api/reservations/96',
+    self: RESERVATION_URI,
     car: CAR_URI,
     rider: '/paw-2026a-08/api/users/5',
     owner: '/paw-2026a-08/api/users/7',
@@ -52,6 +65,27 @@ function stubViewport(phone: boolean) {
   }));
 }
 
+function stubViewportThatWidens(): () => void {
+  let phone = true;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return phone;
+    },
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    dispatchEvent: () => false,
+  }));
+  return () => {
+    phone = false;
+    listeners.forEach((listener) => listener());
+  };
+}
+
 function ChatOnPage() {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -64,8 +98,11 @@ function ChatOnPage() {
   );
 }
 
-async function renderChat() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+async function renderChat(queryClient = newQueryClient()) {
   render(
     <QueryClientProvider client={queryClient}>
       <ChatOnPage />
@@ -139,6 +176,66 @@ describe('ReservationChatPanel on a phone', () => {
     expect(screen.getByRole('button', { name: 'Ana Pérez' })).toHaveFocus();
   });
 
+  it('testTheSheetNamesTheCarAlreadyLoadedForTheReservation', async () => {
+    // 1.Arrange — the overdue banner loads the car first; afterwards the car no longer answers
+    const queryClient = newQueryClient();
+    vi.mocked(getReservation).mockImplementation(async (uri) => {
+      if (uri !== RESERVATION_URI) throw new Error(`unexpected ${uri}`);
+      return ok(RESERVATION);
+    });
+    const banner = renderHook(() => useOverdueRefundReservation(RESERVATION_URI), {
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(banner.result.current).not.toBeNull());
+    vi.mocked(getCar).mockRejectedValue(new ApiError(503));
+    await renderChat(queryClient);
+
+    // 2.Act
+    await openWithLauncher();
+
+    // 3.Assert
+    expect(screen.getByText('Reserva #96 · Toyota Corolla')).toBeInTheDocument();
+  });
+
+  it('testTabOnTheLastControlOfTheSheetGoesBackToClose', async () => {
+    // 1.Arrange
+    await renderChat();
+    await openWithLauncher();
+    screen.getByRole('button', { name: i18n.t('res.chat.send') }).focus();
+
+    // 2.Act
+    fireEvent.keyDown(document, { key: 'Tab' });
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: i18n.t('common.close') })).toHaveFocus();
+  });
+
+  it('testShiftTabOnCloseGoesToTheLastControlOfTheSheet', async () => {
+    // 1.Arrange
+    await renderChat();
+    await openWithLauncher();
+    screen.getByRole('button', { name: i18n.t('common.close') }).focus();
+
+    // 2.Act
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: i18n.t('res.chat.send') })).toHaveFocus();
+  });
+
+  it('testWideningPastThePhoneMovesFocusIntoTheFloatingChat', async () => {
+    // 1.Arrange
+    const widen = stubViewportThatWidens();
+    await renderChat();
+    await openWithLauncher();
+
+    // 2.Act
+    act(() => widen());
+
+    // 3.Assert
+    expect(screen.getByRole('textbox', { name: i18n.t('res.chat.message') })).toHaveFocus();
+  });
+
   it('testEscapeClosesTheSheet', async () => {
     // 1.Arrange
     await renderChat();
@@ -190,5 +287,80 @@ describe('ReservationChatPanel from 576px', () => {
 
     // 3.Assert
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('ReservationChatPanel polling', () => {
+  const ME = '/paw-2026a-08/api/users/7';
+  const OTHER = '/paw-2026a-08/api/users/5';
+  let thread: MessageDto[];
+  let holdLatestPage: Promise<void> | null;
+
+  function message(id: number, sender: string, seen: boolean): MessageDto {
+    return {
+      body: `mensaje ${id}`,
+      seen,
+      createdAt: '2099-03-02T10:00:00Z',
+      links: { self: `${MESSAGES_URI}/${id}`, sender },
+    } as unknown as MessageDto;
+  }
+
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubViewport(false);
+    useSessionStore.setState({ currentUserUri: ME });
+    thread = [message(1, ME, false)];
+    holdLatestPage = null;
+    vi.mocked(listMessagesLatestPage).mockImplementation(async (uri) => {
+      if (uri !== MESSAGES_URI) throw new Error(`unexpected ${uri}`);
+      if (holdLatestPage) await holdLatestPage;
+      return ok(thread.map((m) => ({ ...m })));
+    });
+    vi.mocked(listMessages).mockImplementation(async (uri, opts) => {
+      const cursor = thread.findIndex((m) => m.links.self === opts?.after);
+      if (uri !== MESSAGES_URI || cursor < 0) throw new Error(`unexpected ${uri} ${opts?.after}`);
+      return ok(thread.slice(cursor + 1).map((m) => ({ ...m })));
+    });
+    vi.mocked(markMessageSeen).mockImplementation(async (self) => {
+      const target = thread.find((m) => m.links.self === self && m.links.sender === OTHER);
+      if (!target) throw new Error(`unexpected ${self}`);
+      target.seen = true;
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testAMessageThatArrivesWithTheSeenTicksIsMarkedSeen', async () => {
+    // 1.Arrange — the reply lands between the two reads of one poll: after the "after" read, before the latest page
+    await renderChat();
+    let releaseLatestPage = () => {};
+    holdLatestPage = new Promise((resolve) => {
+      releaseLatestPage = resolve;
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    thread[0].seen = true;
+    thread.push(message(2, OTHER, false));
+    await act(async () => {
+      releaseLatestPage();
+    });
+
+    // 2.Act
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    // 3.Assert
+    expect(thread[1].seen).toBe(true);
   });
 });

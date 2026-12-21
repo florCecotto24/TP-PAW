@@ -17,3 +17,8 @@ export function reservationActionError(
   }
   return t(`res.${section}.actionError.generic`);
 }
+
+export function receiptUploadError(t: TFunction, err: unknown): string {
+  const fromBody = apiErrorMessage(t, err);
+  return fromBody !== t('error.generic') ? fromBody : t('res.confirmation.uploadError');
+}

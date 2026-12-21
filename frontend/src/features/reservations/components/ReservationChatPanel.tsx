@@ -7,7 +7,7 @@ import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
 import { sessionClient } from '../../../session/sessionStore';
 import { useClientConfig } from '../../../api/clientConfig';
-import { getCar, idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
+import { idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
 import {
   CHAT_FILE_ACCEPT,
   chatLimits,
@@ -22,6 +22,7 @@ import {
   mergeMessages,
 } from '../chatLog';
 import { sendChatMessage } from '../chatUpload';
+import { reservationQueries } from '../queryKeys';
 import { isChatAvailable } from '../reservationChat';
 import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
 import { useCurrentUser } from '../useCurrentUser';
@@ -260,7 +261,10 @@ export default function ReservationChatPanel({
       if (awaitsSeenReceipt(shown, myUri)) {
         void listMessagesLatestPage(messagesUri)
           .then((res) => {
-            if (res.data?.length) setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
+            if (res.data?.length) {
+              setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
+              acknowledgeReceipts(res.data as MessageDto[]);
+            }
           })
           .catch(() => {
             /* polling en segundo plano */
@@ -288,11 +292,12 @@ export default function ReservationChatPanel({
   const sheetOpen = expanded && phoneWidth;
   const sheetRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const sheetWasOpenRef = useRef(false);
   const sheetTitleId = useId();
   const carUri = reservation.links.car;
   const carQuery = useQuery({
-    queryKey: ['reservations', 'detail', 'car', carUri],
-    queryFn: () => getCar(carUri).then((r) => r.data),
+    ...reservationQueries.car(carUri),
     enabled: sheetOpen && Boolean(carUri),
   });
 
@@ -312,6 +317,12 @@ export default function ReservationChatPanel({
       target?.focus({ preventScroll: true });
     };
   }, [sheetOpen]);
+
+  useEffect(() => {
+    // Still expanded after the sheet closed means the viewport widened: the chat is now the floating window.
+    if (!sheetOpen && sheetWasOpenRef.current && expanded) composerRef.current?.focus({ preventScroll: true });
+    sheetWasOpenRef.current = sheetOpen;
+  }, [sheetOpen, expanded]);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -629,6 +640,7 @@ export default function ReservationChatPanel({
               {t('res.chat.message')}
             </label>
             <textarea
+              ref={composerRef}
               id="chatBody"
               className="form-control reservation-chat-page__input"
               rows={1}
