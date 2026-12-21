@@ -84,19 +84,20 @@ export function hasActiveOwnerReservationFilters(
   params: URLSearchParams,
   scopedToCar: boolean,
 ): boolean {
-  const keys = scopedToCar
-    ? ['ownerStatus', 'ownerPriceMin', 'ownerPriceMax', 'ownerRating']
-    : [
-        'ownerQ',
-        'ownerStatus',
-        'ownerCategory',
-        'ownerTransmission',
-        'ownerPowertrain',
-        'ownerPriceMin',
-        'ownerPriceMax',
-        'ownerRating',
-      ];
-  return keys.some((k) => params.has(k));
+  const f = parseOwnerReservationFilters(params);
+  const scoped =
+    f.ownerStatus?.length ||
+    f.ownerPriceMin !== undefined ||
+    f.ownerPriceMax !== undefined ||
+    f.ownerRating?.length;
+  if (scopedToCar) return Boolean(scoped);
+  return Boolean(
+    scoped ||
+      f.ownerQ ||
+      f.ownerCategory?.length ||
+      f.ownerTransmission?.length ||
+      f.ownerPowertrain?.length,
+  );
 }
 
 export function ownerReservationsBasePath(params: URLSearchParams, carId?: string | null): string {

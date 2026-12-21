@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { ownerCarFilterOptions, parseOwnerReservationFilters } from './ownerReservationFilters';
+import {
+  hasActiveOwnerReservationFilters,
+  ownerCarFilterOptions,
+  parseOwnerReservationFilters,
+} from './ownerReservationFilters';
 
 const identity = (key: string) => key;
 
@@ -30,5 +34,32 @@ describe('ownerReservationFilters', () => {
 
     // 3.Assert
     expect(filters.ownerStatus).toEqual(['cancelled_by_rider']);
+  });
+
+  it('testInvalidValuesAreNotActiveFilters', () => {
+    // 1.Arrange
+    const params = new URLSearchParams('ownerStatus=cancelled&ownerRating=9&ownerPriceMin=abc');
+
+    // 2.Act / 3.Assert
+    expect(hasActiveOwnerReservationFilters(params, false)).toBe(false);
+  });
+
+  it('testReversedPriceRangeIsNotAnActiveFilter', () => {
+    // 1.Arrange
+    const params = new URLSearchParams('ownerPriceMin=900&ownerPriceMax=100');
+
+    // 2.Act / 3.Assert
+    expect(hasActiveOwnerReservationFilters(params, false)).toBe(false);
+  });
+
+  it('testCategoryDoesNotCountWhenScopedToACar', () => {
+    // 1.Arrange
+    const params = new URLSearchParams('ownerCategory=suv');
+
+    // 2.Act
+    const active = [hasActiveOwnerReservationFilters(params, false), hasActiveOwnerReservationFilters(params, true)];
+
+    // 3.Assert
+    expect(active).toEqual([true, false]);
   });
 });

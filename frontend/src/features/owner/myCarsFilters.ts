@@ -105,16 +105,17 @@ export function myCarsPageIndex(params: URLSearchParams): number {
 }
 
 export function hasActiveMyCarsFilters(params: URLSearchParams): boolean {
-  return [
-    'q',
-    'listingStatus',
-    'category',
-    'transmission',
-    'powertrain',
-    'priceMin',
-    'priceMax',
-    'rating',
-  ].some((k) => params.has(k));
+  const f = parseMyCarsFilters(params);
+  return Boolean(
+    f.q ||
+      f.status?.length ||
+      f.category?.length ||
+      f.transmission?.length ||
+      f.powertrain?.length ||
+      f.priceMin !== undefined ||
+      f.priceMax !== undefined ||
+      f.rating?.length,
+  );
 }
 
 export function myCarsBasePath(params: URLSearchParams): string {

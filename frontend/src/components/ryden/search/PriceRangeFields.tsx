@@ -32,10 +32,7 @@ const digits = (value: string) => value.replace(/\D/g, '');
 export default function PriceRangeFields({ idPrefix, priceMin, priceMax, onApply }: PriceRangeFieldsProps) {
   const { t } = useTranslation();
   const prefix = currencyPrefix(useClientConfig().money.currency);
-  const [draft, edit] = useUrlDraft<PriceDraft>(
-    { min: toText(priceMin), max: toText(priceMax), rejected: false },
-    `${toText(priceMin)}|${toText(priceMax)}`,
-  );
+  const [draft, edit] = useUrlDraft<PriceDraft>({ min: toText(priceMin), max: toText(priceMax), rejected: false });
 
   const apply = () => {
     const min = toValue(draft.min);

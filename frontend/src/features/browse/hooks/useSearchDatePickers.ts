@@ -13,8 +13,8 @@ function formatYmd(d: Date): string {
 }
 
 /**
- * Par de pickers from/until como en components.js (search_from_picker_*).
- * Devuelve {@code clearPickers} para vaciar los inputs visibles al resetear la barra.
+ * From/until picker pair, as in components.js (search_from_picker_*).
+ * Returns {@code clearPickers} to empty the visible inputs when the bar is reset.
  */
 export function useSearchDatePickers(
   formId: string,

@@ -91,17 +91,17 @@ export function riderPageIndex(params: URLSearchParams): number {
 }
 
 export function hasActiveRiderReservationFilters(params: URLSearchParams): boolean {
-  const keys = [
-    'q',
-    'riderStatus',
-    'category',
-    'transmission',
-    'powertrain',
-    'priceMin',
-    'priceMax',
-    'rating',
-  ];
-  return keys.some((k) => params.has(k));
+  const f = parseRiderReservationFilters(params);
+  return Boolean(
+    f.q ||
+      f.riderStatus?.length ||
+      f.category?.length ||
+      f.transmission?.length ||
+      f.powertrain?.length ||
+      f.priceMin !== undefined ||
+      f.priceMax !== undefined ||
+      f.rating?.length,
+  );
 }
 
 export function riderReservationsBasePath(params: URLSearchParams): string {

@@ -1,8 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ExploreFilterDropdown } from '../../../components/ryden';
-import PriceFilterDropdown from '../../../components/ryden/search/PriceFilterDropdown';
+import { ExploreFilterDropdown, PriceFilterDropdown } from '../../../components/ryden';
 import { useUrlDraft } from '../../../components/ryden/search/useUrlDraft';
 import { ownerReservationsCar, paths } from '../../../routes/paths';
 import {

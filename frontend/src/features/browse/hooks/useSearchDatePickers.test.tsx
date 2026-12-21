@@ -1,6 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { act, useState } from 'react';
-import type { Instance } from 'flatpickr/dist/types/instance';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import i18n from '../../../i18n';
@@ -18,8 +17,21 @@ function Harness({ initialUntil }: { initialUntil: string }) {
   );
 }
 
-function picker(label: string): Instance {
-  return (screen.getByLabelText(label) as HTMLInputElement & { _flatpickr: Instance })._flatpickr;
+/** flatpickr hides the labelled input and shows a sibling text input. */
+function visibleInput(label: string): Element {
+  return screen.getByLabelText(label).nextElementSibling as Element;
+}
+
+function chooseFromDay() {
+  fireEvent.focus(visibleInput('from'));
+  const days = document.querySelectorAll(
+    '.flatpickr-calendar.open .flatpickr-day:not(.flatpickr-disabled):not(.prevMonthDay):not(.nextMonthDay)',
+  );
+  fireEvent.click(days[days.length - 1]);
+}
+
+function isOpen(label: string): boolean {
+  return visibleInput(label).classList.contains('active');
 }
 
 describe('useSearchDatePickers', () => {
@@ -36,12 +48,10 @@ describe('useSearchDatePickers', () => {
     render(<Harness initialUntil="" />);
 
     // 2.Act
-    act(() => {
-      picker('from').setDate(new Date(2099, 0, 10), true);
-    });
+    chooseFromDay();
 
     // 3.Assert
-    expect(picker('until').isOpen).toBe(true);
+    expect(isOpen('until')).toBe(true);
   });
 
   it('testChoosingFromKeepsAChosenUntilClosed', () => {
@@ -49,11 +59,9 @@ describe('useSearchDatePickers', () => {
     render(<Harness initialUntil="2099-01-20" />);
 
     // 2.Act
-    act(() => {
-      picker('from').setDate(new Date(2099, 0, 10), true);
-    });
+    chooseFromDay();
 
     // 3.Assert
-    expect(picker('until').isOpen).toBe(false);
+    expect(isOpen('until')).toBe(false);
   });
 });

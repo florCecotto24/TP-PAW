@@ -18,6 +18,9 @@ function Harness() {
     <>
       <output aria-label="url">{location.search}</output>
       <button type="button" onClick={() => navigate(-1)}>back</button>
+      <button type="button" onClick={() => navigate({ search: `${location.search}${location.search ? '&' : '?'}other=1` })}>
+        other
+      </button>
       <PriceRangeFields
         idPrefix="test"
         priceMin={toNumber(params.get('priceMin'))}
@@ -108,6 +111,18 @@ describe('PriceRangeFields', () => {
     fireEvent.click(screen.getByRole('button', { name: 'back' }));
 
     // 3.Assert — the field follows the URL, not what was typed
+    expect(minimum.value).toBe('100');
+  });
+
+  it('testAnotherUrlChangeDropsTheUnappliedRange', () => {
+    // 1.Arrange
+    const { minimum } = renderAt('/list?priceMin=100');
+    fireEvent.change(minimum, { target: { value: '500' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'other' }));
+
+    // 3.Assert — the typed text lived only until the URL changed
     expect(minimum.value).toBe('100');
   });
 });
