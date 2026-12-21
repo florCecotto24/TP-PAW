@@ -1508,14 +1508,21 @@ paths:
           content:
             application/vnd.paw.reservation.v1+json:
               schema: { $ref: "#/components/schemas/ReservationDto" }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: >
+            Body inválido, fechas fuera de la disponibilidad, o `carUri` nombra un auto que no existe
+            (es un dato del body, no el recurso pedido).
+          content:
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "403":
-          description: Rider sin documentos, owner sin cbu, o reserva sobre auto propio.
-        "404": { $ref: "#/components/responses/NotFound" }
+          description: Rider sin documentos o bloqueado, dueño bloqueado, o reserva sobre auto propio.
         "409":
           description: >
-            Conflicto de fechas (ReservationConflictException), o el rider borró su cuenta mientras
-            el pedido estaba en curso (UserDeletedException).
+            Conflicto de fechas, auto no activo (ReservationConflictException), o el rider borró su cuenta
+            mientras el pedido estaba en curso (UserDeletedException).
 
   /reservations/{id}:
     parameters:

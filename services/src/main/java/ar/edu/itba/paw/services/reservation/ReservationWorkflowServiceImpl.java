@@ -105,8 +105,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final Long availabilityId,
             final String fromDateTime,
             final String untilDateTime) {
+        // The car comes from the request body, so a car that does not exist is a bad request, not a missing resource.
         final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Defense in depth: the catalog already hides blocked-owner cars, but a direct POST should also fail.
         if (car.getOwner() != null && car.getOwner().isBlocked()) {
             throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_OWNER_BLOCKED);

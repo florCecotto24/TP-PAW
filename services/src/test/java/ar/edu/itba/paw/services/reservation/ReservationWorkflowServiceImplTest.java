@@ -196,6 +196,22 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
+    void testSubmitRiderReservationByCarRejectsACarThatDoesNotExistAsInvalidInput() {
+        // 1.Arrange
+        final long missingCarId = 404L;
+        Mockito.when(carService.getCarById(missingCarId)).thenReturn(Optional.empty());
+
+        // 2.Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        20L, missingCarId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND, thrown.getMessageCode());
+    }
+
+    @Test
     void testSubmitRiderReservationByCarWhenBillableDaysBelowMinimumThrowsException() {
         // 2 wall days (June 1–2, 2030) < minimumRentalDays = 5
         final long carId = 1L;
