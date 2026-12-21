@@ -19,7 +19,7 @@ import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
 import { ApiError, followAllPages } from '../../api/client';
 import type { UserDto } from '../../api/types';
-import { lastPathSegment } from '../../api/uri';
+import { hrefToRelativeApiPath, lastPathSegment } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
@@ -159,16 +159,19 @@ export function useCarPictures(picturesLink: string | undefined) {
   });
 }
 
+const USER_BRIEF_STALE_TIME_MS = 10 * 60 * 1000;
+
 /**
- * Dueño del auto: navega car.links.owner.
- * Con {@code privateView} (solo admin) pide UserPrivateDto para leer rol/blocked
- * y poder ocultar acciones de moderación sobre autos de otros admins.
+ * Car owner fetched from car.links.owner.
+ * With privateView (admin only), requests UserPrivateDto to read role and blocked status.
  */
 export function useCarOwner(ownerLink: string | undefined, privateView = false) {
+  const canonicalPath = ownerLink ? hrefToRelativeApiPath(ownerLink) : undefined;
   const accept = privateView ? MediaTypes.userPrivate : MediaTypes.user;
   return useQuery({
-    queryKey: ['browse', 'owner', ownerLink, privateView ? 'private' : 'public'],
-    enabled: !!ownerLink,
+    queryKey: privateView ? ['user', canonicalPath, 'private'] : ['user', canonicalPath],
+    enabled: !!canonicalPath,
+    staleTime: USER_BRIEF_STALE_TIME_MS,
     queryFn: async () => {
       const res = await sessionClient.follow<UserDto>(ownerLink as string, { accept });
       return res.data;
@@ -384,11 +387,13 @@ export function useAdminSetCarStatus() {
   });
 }
 
-/** Minimal user fetch for review author names and owner avatar on car detail. */
+/** Shared cached user fetch keyed by canonical URN for review authors and car owners. */
 export function useUserBrief(userLink: string | undefined) {
+  const canonicalPath = userLink ? hrefToRelativeApiPath(userLink) : undefined;
   return useQuery({
-    queryKey: ['browse', 'user-brief', userLink],
-    enabled: !!userLink,
+    queryKey: ['user', canonicalPath],
+    enabled: !!canonicalPath,
+    staleTime: USER_BRIEF_STALE_TIME_MS,
     queryFn: async () => {
       const res = await sessionClient.follow<UserDto>(userLink!, { accept: MediaTypes.user });
       return res.data;
