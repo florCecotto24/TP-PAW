@@ -1,0 +1,577 @@
+/* ------------------------------------------------------------------
+   11. RESERVATION CARDS & BADGES
+   ------------------------------------------------------------------ */
+.reservation-card__surface {
+    border: 1px solid var(--color-border) !important;
+    background: var(--color-surface) !important;
+    border-radius: 1rem !important;
+    box-shadow: var(--shadow-card) !important;
+}
+
+.reservation-card__media--placeholder {
+    background: var(--color-surface-elevated) !important;
+}
+
+.reservation-card__meta-label {
+    color: var(--color-text-tertiary) !important;
+}
+
+.reservation-status-badge--pending {
+    background: rgba(202, 138, 4, 0.1) !important;
+    color: #92400e !important;
+}
+
+.reservation-status-badge--accepted {
+    background: rgba(22, 163, 74, 0.1) !important;
+    color: #166534 !important;
+}
+
+.reservation-status-badge--started {
+    background: rgba(110, 141, 184, 0.1) !important;
+    color: #3A5580 !important;
+}
+
+.reservation-status-badge--cancelled {
+    background: rgba(220, 38, 38, 0.1) !important;
+    color: #991b1b !important;
+}
+
+.reservation-status-badge--finished {
+    background: rgba(107, 107, 107, 0.1) !important;
+    color: #4B5563 !important;
+}
+
+/* ------------------------------------------------------------------
+   12. PROFILE PAGE
+   ------------------------------------------------------------------ */
+.profile-card {
+    background: var(--color-surface) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-card) !important;
+}
+
+.profile-card__divider {
+    border-color: var(--color-border) !important;
+}
+
+.profile-card__avatar-placeholder {
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%) !important;
+    border-color: transparent !important;
+}
+
+.profile-card__avatar-edit-btn {
+    background: var(--color-surface) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-primary) !important;
+}
+
+.profile-card__avatar-edit-btn:hover {
+    background: var(--color-primary) !important;
+    color: #FFFFFF !important;
+}
+
+.profile-avatar-menu {
+    background: var(--color-surface) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12) !important;
+}
+
+.profile-avatar-menu__item:hover {
+    background: rgba(110, 141, 184, 0.08) !important;
+}
+
+.profile-card__badge {
+    background: rgba(22, 163, 74, 0.1) !important;
+    color: #166534 !important;
+}
+
+/* ------------------------------------------------------------------
+   15b. EMPTY STATES, BUTTONS, LOADING
+   ------------------------------------------------------------------ */
+.search-empty-state {
+    padding: 3rem 1.5rem;
+    max-width: 32rem;
+    margin: 0 auto;
+}
+
+.search-empty-state__icon {
+    width: 4rem;
+    height: 4rem;
+    margin: 0 auto 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 1.75rem;
+}
+
+.search-empty-state__text {
+    max-width: 24rem;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.search-empty-state__actions {
+    margin-top: 1.5rem;
+}
+
+.btn-action {
+    padding: 0.5rem 1.25rem;
+    border-radius: var(--radius-btn);
+    font-weight: 600;
+}
+
+.btn-action-md {
+    padding: 0.55rem 1.35rem;
+    font-size: 0.95rem;
+}
+
+.ryden-loading-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1rem;
+    text-align: center;
+}
+
+.ryden-loading-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 1rem 0;
+}
+
+.ryden-loading-grid__card {
+    height: 280px;
+    border-radius: var(--radius-card);
+    background: linear-gradient(
+        90deg,
+        var(--color-surface-elevated) 0%,
+        var(--color-surface) 50%,
+        var(--color-surface-elevated) 100%
+    );
+    background-size: 200% 100%;
+    animation: ryden-shimmer 1.4s ease-in-out infinite;
+}
+
+.ryden-loading-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+@keyframes ryden-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+
+.ryden-not-found {
+    max-width: 28rem;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.ryden-not-found__icon {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0 auto 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 2rem;
+}
+
+.admin-layout-band {
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    margin-top: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.admin-layout-band .container {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* Admin data tables: fixed column widths so paging does not reflow the layout. */
+.admin-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.admin-table th,
+.admin-table td {
+    vertical-align: middle;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-table td.admin-table__cell--wrap,
+.admin-table th.admin-table__cell--wrap {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+}
+
+.admin-table--users th:nth-child(1),
+.admin-table--users td:nth-child(1) { width: 16%; }
+.admin-table--users th:nth-child(2),
+.admin-table--users td:nth-child(2) { width: 20%; }
+.admin-table--users th:nth-child(3),
+.admin-table--users td:nth-child(3) { width: 10%; }
+.admin-table--users th:nth-child(4),
+.admin-table--users td:nth-child(4) { width: 9%; }
+.admin-table--users th:nth-child(5),
+.admin-table--users td:nth-child(5) { width: 22%; }
+.admin-table--users th:nth-child(6),
+.admin-table--users td:nth-child(6) { width: 23%; }
+
+.admin-table--cars th:nth-child(1),
+.admin-table--cars td:nth-child(1) { width: 36%; }
+.admin-table--cars th:nth-child(2),
+.admin-table--cars td:nth-child(2) { width: 14%; }
+.admin-table--cars th:nth-child(3),
+.admin-table--cars td:nth-child(3) { width: 18%; }
+.admin-table--cars th:nth-child(4),
+.admin-table--cars td:nth-child(4) { width: 32%; }
+
+.admin-table--reservations th:nth-child(1),
+.admin-table--reservations td:nth-child(1) { width: 22%; }
+.admin-table--reservations th:nth-child(2),
+.admin-table--reservations td:nth-child(2) { width: 22%; }
+.admin-table--reservations th:nth-child(3),
+.admin-table--reservations td:nth-child(3) { width: 24%; }
+.admin-table--reservations th:nth-child(4),
+.admin-table--reservations td:nth-child(4) { width: 12%; }
+.admin-table--reservations th:nth-child(5),
+.admin-table--reservations td:nth-child(5) { width: 20%; }
+
+.admin-table--catalog th:nth-child(1),
+.admin-table--catalog td:nth-child(1) { width: 28%; }
+.admin-table--catalog th:nth-child(2),
+.admin-table--catalog td:nth-child(2) { width: 28%; }
+.admin-table--catalog th:nth-child(3),
+.admin-table--catalog td:nth-child(3) { width: 16%; }
+.admin-table--catalog th:nth-child(4),
+.admin-table--catalog td:nth-child(4) { width: 28%; }
+
+/* ------------------------------------------------------------------
+   18. COUNTERPARTY PROFILE PAGE
+   ------------------------------------------------------------------ */
+.counterparty-header-card,
+.counterparty-reviews-card {
+    border-color: var(--color-border) !important;
+    background: var(--color-surface) !important;
+    box-shadow: var(--shadow-card) !important;
+}
+
+.counterparty-badge {
+    background: rgba(110, 141, 184, 0.1) !important;
+    color: var(--color-primary-dark) !important;
+}
+
+.counterparty-rating-progress {
+    background: rgba(0, 0, 0, 0.08) !important;
+}
+
+.counterparty-link {
+    color: var(--color-primary) !important;
+}
+
+.counterparty-link:hover {
+    color: var(--color-primary-dark) !important;
+}
+
+.counterparty-context-card {
+    border-color: var(--color-border) !important;
+    background: var(--color-surface) !important;
+    box-shadow: var(--shadow-card) !important;
+}
+
+.counterparty-tag {
+    border-color: rgba(0, 0, 0, 0.1) !important;
+    background: var(--color-surface-elevated) !important;
+}
+
+.counterparty-price-chip {
+    background: rgba(110, 141, 184, 0.1) !important;
+    color: var(--color-primary-dark) !important;
+}
+
+.counterparty-profile-page .btn-primary {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+}
+
+.counterparty-profile-page .btn-primary:hover {
+    background-color: var(--color-primary-dark) !important;
+    border-color: var(--color-primary-dark) !important;
+}
+
+/* ------------------------------------------------------------------
+   28. REVIEWER AVATAR — colored initials circle
+   ------------------------------------------------------------------ */
+.reviewer-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #ffffff;
+    flex-shrink: 0;
+    background-color: var(--color-primary);
+    letter-spacing: 0.02em;
+    user-select: none;
+    object-fit: cover;
+}
+
+/* ------------------------------------------------------------------
+   29. ANIMATED SEARCH PLACEHOLDER
+   ------------------------------------------------------------------ */
+/* Float the label up and shift input padding so animated text doesn't overlap */
+.form-floating.placeholder-anim > .form-control ~ label {
+    opacity: 0.65 !important;
+    transform: scale(0.85) translateY(-0.5rem) translateX(0.15rem) !important;
+}
+.form-floating.placeholder-anim > .form-control {
+    padding-top: 1.625rem !important;
+    padding-bottom: 0.625rem !important;
+}
+
+/* ------------------------------------------------------------------
+   30. NAVBAR SLIDING ACTIVE INDICATOR — replaces pill bg
+   Also neutralize Bootstrap's .nav-pills .show > .nav-link (open dropdown
+   toggle) so the avatar menu stays grey instead of primary blue.
+   ------------------------------------------------------------------ */
+.navbar-nav .nav-link.active,
+.navbar-nav.nav-pills .show > .nav-link,
+.nav-pills .show > .nav-link {
+    --bs-nav-pills-link-active-bg: transparent !important;
+    --bs-nav-pills-link-active-color: inherit !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: inherit !important;
+}
+
+.nav-active-pill {
+    position: absolute;
+    bottom: -1px;
+    height: 2px;
+    background: var(--color-primary);
+    border-radius: 2px;
+    transition: left 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+                width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.2s ease;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* ------------------------------------------------------------------
+   31. SKELETON SHIMMER — image loading state
+   ------------------------------------------------------------------ */
+@keyframes shimmer {
+    0%   { background-position: -200% center; }
+    100% { background-position:  200% center; }
+}
+
+.carcard-image.img-loading,
+.carcard-thumb.img-loading {
+    background: linear-gradient(
+        90deg,
+        var(--color-surface-elevated) 25%,
+        rgba(255, 255, 255, 0.65)     50%,
+        var(--color-surface-elevated) 75%
+    ) !important;
+    background-size: 200% 100% !important;
+    animation: shimmer 1.4s ease-in-out infinite !important;
+}
+
+.carcard-thumb {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.carcard-image img.img-loading-state,
+.carcard-thumb img.img-loading-state {
+    opacity: 0;
+    transition: opacity 0.4s ease !important;
+}
+
+.carcard-image img.img-loaded,
+.carcard-thumb img.img-loaded {
+    opacity: 1;
+}
+
+/* ------------------------------------------------------------------
+   32. PUBLISH WIZARD BAR
+   ------------------------------------------------------------------ */
+.wizard-step-title {
+    color: var(--color-text);
+    font-size: 1.05rem;
+}
+
+.wizard-steps-track {
+    display: flex;
+    align-items: flex-start;
+}
+
+.wizard-step-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.wizard-node-circle {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--color-border);
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.35s ease, background 0.35s ease;
+}
+
+.wizard-node-num {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--color-text-tertiary);
+    line-height: 1;
+    transition: color 0.2s ease;
+}
+
+.wizard-node-check {
+    display: none;
+    font-size: 0.75rem;
+    color: #fff;
+}
+
+.wizard-step-node--active .wizard-node-circle {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+}
+
+.wizard-step-node--active .wizard-node-num {
+    color: #fff;
+}
+
+.wizard-step-node--done .wizard-node-circle {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+}
+
+.wizard-step-node--done .wizard-node-num {
+    display: none;
+}
+
+.wizard-step-node--done .wizard-node-check {
+    display: inline-block;
+}
+
+.wizard-node-label {
+    font-size: 0.68rem;
+    color: var(--color-text-tertiary);
+    font-weight: 500;
+    margin-top: 6px;
+    text-align: center;
+    white-space: nowrap;
+    transition: color 0.3s ease, font-weight 0.3s ease;
+}
+
+.wizard-step-node--active .wizard-node-label {
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+.wizard-step-node--done .wizard-node-label {
+    color: var(--color-primary);
+}
+
+.wizard-connector {
+    flex: 1;
+    height: 2px;
+    background: var(--color-border);
+    margin-top: 13px;
+    min-width: 0;
+    transition: background 0.4s ease;
+}
+
+.wizard-connector--done {
+    background: var(--color-primary);
+}
+
+/* ------------------------------------------------------------------
+   33. CUSTOM SELECT DROPDOWNS — themed alternatives to native <select>
+   ------------------------------------------------------------------ */
+.ryden-select-btn.dropdown-toggle::after {
+    display: none; /* form-select background-image provides the caret */
+}
+
+.ryden-select-menu {
+    border-radius: 12px !important;
+    border-color: var(--color-border) !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12) !important;
+    overflow: hidden;
+}
+
+/* Flexible search toggle switch */
+.js-flexible-toggle.form-check-input {
+    width: 2.5rem;
+    height: 1.25rem;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.js-flexible-toggle.form-check-input:checked {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+.js-flexible-toggle.form-check-input:focus {
+    box-shadow: 0 0 0 0.2rem var(--color-primary-glow);
+    border-color: var(--color-primary);
+}
+
+.ryden-select-item {
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 8px !important;
+    font-size: 0.875rem;
+    padding: 0.5rem 0.625rem !important;
+    cursor: pointer;
+    color: var(--color-text) !important;
+    transition: background var(--transition-base);
+    background: none;
+    border: none;
+    text-align: left;
+    width: 100%;
+}
+
+.ryden-select-item:hover,
+.ryden-select-item:focus {
+    background-color: var(--color-primary-soft) !important;
+    color: var(--color-text) !important;
+}
+
+.ryden-select-item--active {
+    color: var(--color-primary) !important;
+    font-weight: 600;
+}
+
+.ryden-select-item--active:hover,
+.ryden-select-item--active:focus {
+    background-color: rgba(110, 141, 184, 0.12) !important;
+    color: var(--color-primary) !important;
+}

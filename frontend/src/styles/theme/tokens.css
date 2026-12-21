@@ -1,0 +1,76 @@
+/* ------------------------------------------------------------------
+   1. CSS VARIABLES
+   ------------------------------------------------------------------ */
+:root {
+    /* Brand */
+    --color-primary:          #6E8DB8;   /* azul grisáceo */
+    --color-primary-dark:     #4E6F99;
+    --color-primary-soft:     rgba(110, 141, 184, 0.09);
+    --color-primary-glow:     rgba(110, 141, 184, 0.18);
+
+    /* Backgrounds */
+    --color-bg:               #FAF9F7;   /* crema cálido */
+    --color-surface:          #FFFFFF;
+    --color-surface-elevated: #F5F4F0;
+
+    /* Text */
+    --color-text:             #1C1B1A;
+    --color-text-muted:       #6B6B6B;
+    --color-text-tertiary:    #9B9B9B;
+
+    /* Borders & shadows */
+    --color-border:           rgba(0, 0, 0, 0.07);
+    --color-overlay:          rgba(0, 0, 0, 0.75);
+    --shadow-soft:            0 8px 32px rgba(0, 0, 0, 0.08);
+    --shadow-button:          0 6px 20px rgba(110, 141, 184, 0.28);
+    --shadow-card:            0 2px 12px rgba(0, 0, 0, 0.055);
+
+    /* Layout — altura de la navbar fija (SPA). */
+    --ryden-navbar-h: 65px;
+
+    /* Radii */
+    --radius-card:  12px;
+    --radius-btn:   10px;
+    --radius-modal: 16px;
+    --radius-pill:  999px;
+
+    /* Transitions */
+    --transition-base: 0.3s ease-out;
+    --transition-slow: 0.6s ease-out;
+
+    /* ── Bootstrap token overrides ─────────────────────────────── */
+    --bs-body-bg:                    #FAF9F7;
+    --bs-body-color:                 #1C1B1A;
+    --bs-body-color-rgb:             28, 27, 26;
+    --bs-emphasis-color:             #0A0A0A;
+    --bs-secondary-color:            rgba(107, 107, 107, 0.9);
+    --bs-secondary-color-rgb:        107, 107, 107;
+    --bs-tertiary-color:             rgba(155, 155, 155, 0.85);
+    --bs-secondary-bg:               #F5F4F0;
+    --bs-tertiary-bg:                #EEEDE8;
+    --bs-border-color:               rgba(0, 0, 0, 0.08);
+    --bs-border-color-translucent:   rgba(0, 0, 0, 0.05);
+    --bs-secondary-border-subtle:    rgba(0, 0, 0, 0.1);
+    --bs-primary-border-subtle:      rgba(110, 141, 184, 0.3);
+    --bs-link-color:                 #4E6F99;
+    --bs-link-hover-color:           #3A5580;
+    --bs-link-color-rgb:             78, 111, 153;
+    --bs-link-hover-color-rgb:       58, 85, 128;
+    --bs-primary:                    #6E8DB8;
+    --bs-primary-rgb:                110, 141, 184;
+    --bs-primary-text-emphasis:      #3A5580;
+    --bs-primary-bg-subtle:          rgba(110, 141, 184, 0.09);
+    --bs-card-bg:                    #FFFFFF;
+    --bs-card-cap-bg:                rgba(0, 0, 0, 0.02);
+    --bs-card-border-color:          rgba(0, 0, 0, 0.07);
+    --bs-dropdown-bg:                #FFFFFF;
+    --bs-dropdown-border-color:      rgba(0, 0, 0, 0.08);
+    --bs-dropdown-link-color:        #1C1B1A;
+    --bs-dropdown-link-hover-color:  #0A0A0A;
+    --bs-dropdown-link-hover-bg:     rgba(110, 141, 184, 0.08);
+    --bs-dropdown-divider-bg:        rgba(0, 0, 0, 0.07);
+    --bs-modal-bg:                   #FFFFFF;
+    --bs-modal-content-bg:           #FFFFFF;
+    --bs-modal-header-border-color:  rgba(0, 0, 0, 0.07);
+    --bs-modal-footer-border-color:  rgba(0, 0, 0, 0.07);
+}

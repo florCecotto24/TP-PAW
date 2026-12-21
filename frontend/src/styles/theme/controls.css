@@ -1,0 +1,216 @@
+/* ------------------------------------------------------------------
+   7. BUTTONS
+   ------------------------------------------------------------------ */
+.btn-primary {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    border-radius: var(--radius-btn) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    transition: background-color var(--transition-base),
+                border-color var(--transition-base),
+                transform var(--transition-base),
+                box-shadow var(--transition-base) !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+    background-color: var(--color-primary-dark) !important;
+    border-color: var(--color-primary-dark) !important;
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-button) !important;
+    color: #FFFFFF !important;
+}
+
+.btn-primary:disabled {
+    opacity: 0.5 !important;
+    transform: none !important;
+}
+
+.btn-outline-primary {
+    color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    border-radius: var(--radius-btn) !important;
+    background: transparent !important;
+    font-weight: 600 !important;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus-visible {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    color: #FFFFFF !important;
+    transform: translateY(-1px);
+}
+
+.btn-light,
+.btn-light.border {
+    background-color: var(--color-surface-elevated) !important;
+    border-color: rgba(0, 0, 0, 0.1) !important;
+    color: var(--color-text) !important;
+    border-radius: var(--radius-btn) !important;
+}
+
+.btn-light:hover,
+.btn-light.border:hover {
+    background-color: #ECEAE4 !important;
+    border-color: rgba(0, 0, 0, 0.14) !important;
+}
+
+.btn-outline-warm {
+    background-color: #fff !important;
+    border-color: #ECEAE4 !important;
+    color: var(--color-text) !important;
+    border-radius: var(--radius-btn) !important;
+}
+.btn-outline-warm:hover,
+.btn-outline-warm:focus-visible {
+    background-color: var(--color-surface-elevated) !important;
+    border-color: #ECEAE4 !important;
+}
+
+.btn-secondary {
+    background-color: var(--color-surface-elevated) !important;
+    border-color: rgba(0, 0, 0, 0.1) !important;
+    color: var(--color-text) !important;
+    border-radius: var(--radius-btn) !important;
+}
+
+.btn-secondary:hover {
+    background-color: #ECEAE4 !important;
+}
+
+.btn-pause {
+    background-color: transparent;
+    border-color: #e4960b;
+    color: #e4960b;
+    border-radius: var(--radius-btn);
+}
+.btn-pause:hover,
+.btn-pause:focus-visible {
+    background-color: rgba(228, 150, 11, 0.08);
+    border-color: #c97f09;
+    color: #c97f09;
+}
+.btn-pause:active {
+    background-color: rgba(228, 150, 11, 0.15);
+    border-color: #b57108;
+    color: #b57108;
+}
+
+.btn-outline-secondary {
+    color: var(--color-text-muted) !important;
+    border-color: rgba(0, 0, 0, 0.15) !important;
+    border-radius: var(--radius-btn) !important;
+}
+
+.btn-outline-secondary:hover {
+    background-color: rgba(0, 0, 0, 0.05) !important;
+    color: var(--color-text) !important;
+}
+
+.btn-danger,
+.btn-outline-danger,
+.btn-success,
+.btn-outline-success {
+    border-radius: var(--radius-btn) !important;
+}
+
+/* ------------------------------------------------------------------
+   8. FORM CONTROLS
+   ------------------------------------------------------------------ */
+.form-control,
+.form-select {
+    background-color: var(--color-surface) !important;
+    border-color: rgba(0, 0, 0, 0.12) !important;
+    color: var(--color-text) !important;
+    border-radius: 8px !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--color-surface) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-text) !important;
+    box-shadow: 0 0 0 3px rgba(110, 141, 184, 0.15) !important;
+}
+
+.form-control::placeholder {
+    color: var(--color-text-tertiary) !important;
+}
+
+.form-control:disabled {
+    background-color: var(--color-surface-elevated) !important;
+    color: var(--color-text-muted) !important;
+    border-color: rgba(0, 0, 0, 0.07) !important;
+}
+
+.input-group-text {
+    background-color: var(--color-surface-elevated) !important;
+    border-color: rgba(0, 0, 0, 0.12) !important;
+    color: var(--color-text-muted) !important;
+}
+
+.custom-input {
+    background-color: var(--color-surface) !important;
+    border-color: rgba(0, 0, 0, 0.12) !important;
+    color: var(--color-text) !important;
+}
+
+.custom-input:focus {
+    border-color: var(--color-primary) !important;
+    box-shadow: 0 0 0 3px rgba(110, 141, 184, 0.15) !important;
+}
+
+.custom-input::placeholder {
+    color: var(--color-text-tertiary) !important;
+}
+
+.custom-label,
+.form-label {
+    color: var(--color-text) !important;
+    font-weight: 500 !important;
+}
+
+/* ------------------------------------------------------------------
+   9. MODALS (custom .modal-overlay + Bootstrap .modal)
+   ------------------------------------------------------------------ */
+.modal__content {
+    background: var(--color-surface) !important;
+    color: var(--color-text);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.14) !important;
+    border-radius: var(--radius-modal) !important;
+}
+
+.modal__close {
+    background: rgba(0, 0, 0, 0.06) !important;
+    color: var(--color-text-muted) !important;
+}
+
+.modal__close:hover {
+    background: rgba(0, 0, 0, 0.1) !important;
+    color: var(--color-text) !important;
+}
+
+.modal__title {
+    color: var(--color-text) !important;
+}
+
+.modal__message,
+.modal__supporting-text {
+    color: var(--color-text-muted) !important;
+}
+
+/* Bootstrap native modal */
+.modal-content {
+    background-color: var(--color-surface) !important;
+    color: var(--color-text) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-modal) !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.14) !important;
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--color-border) !important;
+}

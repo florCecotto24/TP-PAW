@@ -1,0 +1,113 @@
+/* ------------------------------------------------------------------
+   2. GLOBAL / TYPOGRAPHY
+   ------------------------------------------------------------------ */
+html {
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+}
+
+body {
+    background: var(--color-bg) !important;
+    color: var(--color-text) !important;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.bg-cream { background-color: var(--color-bg) !important; }
+
+/* Override Bootstrap's bg-light on body so every page uses the cream */
+body.bg-light {
+    background-color: var(--color-bg) !important;
+}
+
+/* Internal elements with bg-light get the warm elevated surface instead of Bootstrap grey */
+:not(body).bg-light {
+    background-color: var(--color-surface-elevated) !important;
+}
+
+h1, h2, h3, h4, h5, h6, .navbar-brand {
+    font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, sans-serif;
+}
+
+h1 { letter-spacing: -0.03em; }
+h2 { letter-spacing: -0.02em; }
+h3 { letter-spacing: -0.015em; }
+
+/* Scrollbar cálido */
+::-webkit-scrollbar              { width: 8px; height: 8px; }
+::-webkit-scrollbar-track        { background: #F0EFE9; }
+::-webkit-scrollbar-thumb        { background: rgba(0,0,0,0.18); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover  { background: rgba(0,0,0,0.3); }
+
+/* ------------------------------------------------------------------
+   16. SCROLL ANIMATION UTILITIES
+   ------------------------------------------------------------------ */
+.animate-on-scroll {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.75s ease-out, transform 0.75s ease-out;
+}
+
+.animate-on-scroll.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.animate-stagger-child {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.animate-stagger-child.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* ------------------------------------------------------------------
+   17. BOOTSTRAP COMPONENT OVERRIDES
+   ------------------------------------------------------------------ */
+.alert-project {
+    background-color: rgba(110, 141, 184, 0.08) !important;
+    border-color: rgba(110, 141, 184, 0.28) !important;
+    color: var(--color-text) !important;
+}
+
+hr {
+    border-color: var(--color-border) !important;
+    opacity: 1 !important;
+}
+
+.page-link {
+    background-color: var(--color-surface) !important;
+    border-color: var(--color-border) !important;
+    color: var(--color-text-muted) !important;
+}
+
+.page-link:hover {
+    background-color: var(--color-surface-elevated) !important;
+    color: var(--color-text) !important;
+}
+
+.page-item.active .page-link {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    color: #FFFFFF !important;
+}
+
+.page-item.disabled .page-link {
+    background-color: var(--color-surface) !important;
+    color: var(--color-text-tertiary) !important;
+}
+
+.counterparty-summary-card {
+    border-color: var(--color-border) !important;
+    background: var(--color-surface-elevated) !important;
+}
+
+.neighborhood-picker__menu .dropdown-item:hover,
+.neighborhood-picker__menu .dropdown-item:focus {
+    background-color: var(--color-primary) !important;
+    color: #FFFFFF !important;
+}
