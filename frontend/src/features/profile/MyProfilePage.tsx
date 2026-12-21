@@ -25,6 +25,13 @@ import {
   validatePasswordConfirm,
 } from '../auth/passwordValidation';
 import { formatDate, formatMonthYear, wallTodayYmd } from '../../i18n/dateFormat';
+import {
+  diffProfilePatch,
+  sanitizePhone as sanitizeProfilePhone,
+  validateBirthDate,
+  validateCbu,
+  validatePhone,
+} from './profileValidation';
 
 // =============================================================================
 // MyProfilePage — perfil propio editable.
@@ -44,18 +51,6 @@ function toForm(u: UserDto): ProfileFormValues {
     about: u.about ?? '',
     cbu: u.cbu ?? '',
   };
-}
-
-/** Construye el patch con SOLO los campos que cambiaron respecto al original. */
-function diffPatch(original: UserDto, form: ProfileFormValues): UserPatchDto {
-  const patch: UserPatchDto = {};
-  if (form.forename !== (original.forename ?? '')) patch.forename = form.forename;
-  if (form.surname !== (original.surname ?? '')) patch.surname = form.surname;
-  if (form.phoneNumber !== (original.phoneNumber ?? '')) patch.phoneNumber = form.phoneNumber;
-  if (form.birthDate !== (original.birthDate ?? '')) patch.birthDate = form.birthDate;
-  if (form.about !== (original.about ?? '')) patch.about = form.about;
-  if (form.cbu !== (original.cbu ?? '')) patch.cbu = form.cbu;
-  return patch;
 }
 
 export default function MyProfilePage() {
@@ -304,33 +299,22 @@ function ProfileDataCard({
     },
   });
 
-  /** Mirror of {@code app.validation.profile-phone-pattern}: digits and + only. */
   function sanitizePhone(raw: string): string {
-    return raw.replace(/[^0-9+]/g, '').slice(0, userLimits.profilePhoneMaxLength);
+    return sanitizeProfilePhone(raw, userLimits.profilePhoneMaxLength);
   }
 
   function phoneError(raw: string): string | null {
-    const phone = raw.trim();
-    if (phone && !/^[0-9+]+$/.test(phone)) {
-      return t('profile.me.phoneInvalid', { max: userLimits.profilePhoneMaxLength });
-    }
-    if (phone.length > userLimits.profilePhoneMaxLength) {
-      return t('profile.me.phoneInvalid', { max: userLimits.profilePhoneMaxLength });
-    }
-    return null;
+    return validatePhone(raw, userLimits.profilePhoneMaxLength)
+      ? t('profile.me.phoneInvalid', { max: userLimits.profilePhoneMaxLength })
+      : null;
   }
 
   function birthDateError(raw: string): string | null {
-    if (raw && raw > wallTodayYmd()) return t('profile.me.birthDateFuture');
-    return null;
+    return validateBirthDate(raw, wallTodayYmd()) ? t('profile.me.birthDateFuture') : null;
   }
 
   function cbuError(raw: string): string | null {
-    const cbu = raw.trim();
-    if (cbu && !new RegExp(`^\\d{${cbuDigits}}$`).test(cbu)) {
-      return t('profile.me.cbuInvalid', { digits: cbuDigits });
-    }
-    return null;
+    return validateCbu(raw, cbuDigits) ? t('profile.me.cbuInvalid', { digits: cbuDigits }) : null;
   }
 
   function update<K extends keyof ProfileFormValues>(key: K, value: string) {
@@ -385,7 +369,7 @@ function ProfileDataCard({
       document.getElementById('cbu')?.focus();
       return;
     }
-    const patch = diffPatch(user, form);
+    const patch = diffProfilePatch(user, form);
     if (Object.keys(patch).length === 0) {
       setEditing(false);
       return;

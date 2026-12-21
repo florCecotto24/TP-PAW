@@ -3,7 +3,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserDto } from '../../../api/types';
+import { apiBasePath } from '../../../api/uri';
 import i18n from '../../../i18n';
+import { useSessionStore } from '../../../session/sessionStore';
 import AdminUsersPage from './AdminUsersPage';
 
 type PatchCall = { self: string; body: unknown };
@@ -58,6 +60,7 @@ describe('AdminUsersPage', () => {
 
   afterEach(() => {
     cleanup();
+    useSessionStore.setState({ status: 'anonymous', currentUserUri: null, currentUser: null });
   });
 
   it('testBlockAsksForConfirmationNamingTheUser', () => {
@@ -96,5 +99,39 @@ describe('AdminUsersPage', () => {
     // 3.Assert
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(patchCalls).toEqual([]);
+  });
+
+  it('testSelfBadgeMatchesCurrentUserAcrossAbsoluteAndRelativeUris', () => {
+    // 1.Arrange
+    useSessionStore.setState({
+      status: 'authenticated',
+      currentUser: {
+        role: 'admin',
+        links: { self: `http://localhost${apiBasePath()}/users/5` },
+      } as unknown as UserDto,
+    });
+
+    // 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(screen.getByText('Vos')).toBeInTheDocument();
+  });
+
+  it('testSelfBadgeDoesNotMatchDifferentCollectionWithSameTrailingId', () => {
+    // 1.Arrange
+    useSessionStore.setState({
+      status: 'authenticated',
+      currentUser: {
+        role: 'admin',
+        links: { self: '/cars/5' },
+      } as unknown as UserDto,
+    });
+
+    // 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(screen.queryByText('Vos')).not.toBeInTheDocument();
   });
 });

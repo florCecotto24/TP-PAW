@@ -1,10 +1,9 @@
-import { idFromUri, lastPathSegment } from '../../api/uri';
+import { idFromUri, sameResource } from '../../api/uri';
 import { carDetailTo, type AppLinkTarget } from '../../routes/navigationState';
 import type { CarSummaryDto } from './types';
 
 export function isCarOwnedByUser(car: CarSummaryDto, userSelf: string | null | undefined): boolean {
-  if (!userSelf || !car.links?.owner) return false;
-  return lastPathSegment(car.links.owner) === lastPathSegment(userSelf);
+  return sameResource(car.links?.owner, userSelf);
 }
 
 export function isCarFavoritable(

@@ -34,6 +34,9 @@ public interface ReviewService {
     /** Reviews attached to a single reservation (participants/admin). */
     List<Review> getReviewsForReservation(long reservationId);
 
+    /** SQL-paginated reviews attached to a single reservation (participants/admin). */
+    Page<Review> getReservationReviewEntities(long reservationId, int page, int pageSize);
+
     /** Single review by its own surrogate id, backing {@code GET /reviews/{id}}. */
     Optional<Review> getReviewById(long reviewId);
 

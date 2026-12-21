@@ -23,6 +23,7 @@
     "publicProfile": "Perfil de usuario",
     "admin": "Administración",
     "notFound": "Página no encontrada",
+    "forbidden": "Acceso denegado",
     "error": "Algo salió mal"
   },
   "nav": {
@@ -169,6 +170,15 @@
     "title": "Página no encontrada",
     "message": "La página que buscás no existe.",
     "back": "Volver al inicio"
+  },
+  "forbidden": {
+    "title": "No tenés permiso para ver esta página",
+    "message": "Tu cuenta no tiene acceso a este contenido.",
+    "back": "Volver al inicio"
+  },
+  "apiError": {
+    "title": "No pudimos cargar esta página",
+    "retry": "Reintentar"
   },
   "routeError": {
     "title": "Algo salió mal",

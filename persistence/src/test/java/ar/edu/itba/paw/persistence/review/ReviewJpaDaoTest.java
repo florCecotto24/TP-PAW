@@ -253,4 +253,55 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertNotEquals(riderReviewId, ownerReviewId,
                 "Reviews on the same reservation must not share a surrogate id");
     }
+
+    @Test
+    void testFindReviewsForReservationPaginatedIncludesRatedAndOmittedNewestFirst() {
+        // 1.Arrange
+        final long carId = insertCar("RSV001");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-02T10:00:00Z");
+        insertRiderReview(reservationId, carId, 4, "rated", t);
+        insertOwnerReview(reservationId, carId, null, null, t.plusHours(1));
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsForReservation(reservationId, 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(reservationId, false), reviewIdFor(reservationId, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindReviewsForReservationPaginatedRespectsPageOffsetAndTotal() {
+        // 1.Arrange
+        final long carId = insertCar("RSV002");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-02T12:00:00Z");
+        insertRiderReview(reservationId, carId, 5, "older", t);
+        insertOwnerReview(reservationId, carId, null, null, t.plusHours(1));
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsForReservation(reservationId, 1, 1);
+
+        // 3.Assert
+        Assertions.assertEquals(2L, page.getTotalItems());
+        Assertions.assertEquals(
+                List.of(reviewIdFor(reservationId, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindReviewsForReservationPaginatedReturnsEmptyWhenReservationHasNoReviews() {
+        // 1.Arrange
+        final long carId = insertCar("RSV003");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsForReservation(reservationId, 0, 10);
+
+        // 3.Assert
+        Assertions.assertTrue(page.getContent().isEmpty());
+        Assertions.assertEquals(0L, page.getTotalItems());
+    }
 }

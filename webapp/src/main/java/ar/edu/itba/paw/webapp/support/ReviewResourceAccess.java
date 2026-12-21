@@ -11,8 +11,10 @@ import javax.ws.rs.ForbiddenException;
 /**
  * Visibility rules for canonical review resources ({@code GET /reviews}, {@code GET /reviews/{id}}).
  *
- * API rule: a single-resource GET that the caller may not see yields {@code 403}. A collection
- * GET never fails for per-item visibility — invisible items are omitted from the payload.
+ * Collection access for {@code ?reservation=} is enforced via {@code @PreAuthorize}
+ * ({@link #canListReservationReviews}); public collection branches query only rated reviews so every
+ * caller receives the same representation and total count. A single-resource GET that the caller
+ * may not see yields {@code 403}.
  */
 @Component
 public final class ReviewResourceAccess {
@@ -22,6 +24,15 @@ public final class ReviewResourceAccess {
     @Autowired
     public ReviewResourceAccess(final ReservationResourceAccess reservationResourceAccess) {
         this.reservationResourceAccess = reservationResourceAccess;
+    }
+
+    /**
+     * {@code GET /reviews} ({@code @PreAuthorize}): public unless filtered by {@code reservation},
+     * which is restricted to the reservation's participants and admins.
+     */
+    public boolean canListReservationReviews(final String reservation, final RydenUserDetails viewer) {
+        final Long reservationId = RestUriPaths.optionalId(reservation, "reservations");
+        return reservationId == null || reservationResourceAccess.canViewReservation(reservationId, viewer);
     }
 
     /**

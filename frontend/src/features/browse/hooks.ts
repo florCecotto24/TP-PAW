@@ -19,7 +19,7 @@ import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
 import { ApiError, followAllPages } from '../../api/client';
 import type { UserDto } from '../../api/types';
-import { lastPathSegment } from '../../api/uri';
+import { hrefToRelativeApiPath } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
@@ -159,16 +159,19 @@ export function useCarPictures(picturesLink: string | undefined) {
   });
 }
 
+const USER_BRIEF_STALE_TIME_MS = 10 * 60 * 1000;
+
 /**
- * Dueño del auto: navega car.links.owner.
- * Con {@code privateView} (solo admin) pide UserPrivateDto para leer rol/blocked
- * y poder ocultar acciones de moderación sobre autos de otros admins.
+ * Car owner fetched from car.links.owner.
+ * With privateView (admin only), requests UserPrivateDto to read role and blocked status.
  */
 export function useCarOwner(ownerLink: string | undefined, privateView = false) {
+  const canonicalPath = ownerLink ? hrefToRelativeApiPath(ownerLink) : undefined;
   const accept = privateView ? MediaTypes.userPrivate : MediaTypes.user;
   return useQuery({
-    queryKey: ['browse', 'owner', ownerLink, privateView ? 'private' : 'public'],
-    enabled: !!ownerLink,
+    queryKey: privateView ? ['user', canonicalPath, 'private'] : ['user', canonicalPath],
+    enabled: !!canonicalPath,
+    staleTime: USER_BRIEF_STALE_TIME_MS,
     queryFn: async () => {
       const res = await sessionClient.follow<UserDto>(ownerLink as string, { accept });
       return res.data;
@@ -230,27 +233,26 @@ export function useNeighborhoods() {
 // --- Favorites: resources under currentUser.links.favorites ----------------
 // POST adds (car URN in the body), DELETE on the favorite's self removes it.
 
-async function loadFavoritedCarIds(favoritesLink: string): Promise<Set<string>> {
-  const ids = new Set<string>();
+async function loadFavoritedCarPaths(favoritesLink: string): Promise<Set<string>> {
+  const paths = new Set<string>();
   for (const favorite of await listAllFavorites(favoritesLink)) {
-    const id = lastPathSegment(favorite.car);
-    if (id) ids.add(id);
+    const carUri = favorite.links?.car ?? favorite.car;
+    if (carUri) paths.add(hrefToRelativeApiPath(carUri));
   }
-  return ids;
+  return paths;
 }
 
-/** IDs de autos favoritos del usuario logueado (para grids de browse). */
+/** Canonical car paths favorited by the signed-in user (for browse grids). */
 export function useFavoritedCarIds() {
   const favoritesLink = useSessionStore((s) => s.currentUser?.links?.favorites);
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
   return useQuery({
-    queryKey: ['browse', 'favorites', 'ids', userSelf],
+    queryKey: ['browse', 'favorites', 'paths', userSelf],
     enabled: !!favoritesLink && !!userSelf,
     queryFn: async () => {
       try {
-        return await loadFavoritedCarIds(favoritesLink as string);
+        return await loadFavoritedCarPaths(favoritesLink as string);
       } catch (err) {
-        // Sesión vencida sin refresh válido: no romper la grilla ni spamear la consola.
         if (err instanceof ApiError && err.status === 401) {
           return new Set<string>();
         }
@@ -279,10 +281,10 @@ export function useBrowseCarFavorite(car: CarSummaryDto) {
   const isLoggedIn = useSessionStore((s) => s.status === 'authenticated');
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
   const favoritable = isCarFavoritable(car, isLoggedIn, userSelf);
-  const carId = lastPathSegment(car.links?.self ?? '');
+  const carPath = car.links?.self ? hrefToRelativeApiPath(car.links.self) : '';
   const favIdsQuery = useFavoritedCarIds();
   const favorited =
-    favoritable && carId !== '' && (favIdsQuery.data?.has(carId) ?? false);
+    favoritable && carPath !== '' && (favIdsQuery.data?.has(carPath) ?? false);
   const toggleFavorite = useToggleFavorite();
 
   return {
@@ -384,11 +386,13 @@ export function useAdminSetCarStatus() {
   });
 }
 
-/** Minimal user fetch for review author names and owner avatar on car detail. */
+/** Shared cached user fetch keyed by canonical URN for review authors and car owners. */
 export function useUserBrief(userLink: string | undefined) {
+  const canonicalPath = userLink ? hrefToRelativeApiPath(userLink) : undefined;
   return useQuery({
-    queryKey: ['browse', 'user-brief', userLink],
-    enabled: !!userLink,
+    queryKey: ['user', canonicalPath],
+    enabled: !!canonicalPath,
+    staleTime: USER_BRIEF_STALE_TIME_MS,
     queryFn: async () => {
       const res = await sessionClient.follow<UserDto>(userLink!, { accept: MediaTypes.user });
       return res.data;

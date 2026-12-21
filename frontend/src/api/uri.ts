@@ -121,34 +121,38 @@ export function sameResource(a: string | null | undefined, b: string | null | un
   return hrefToRelativeApiPath(a) === hrefToRelativeApiPath(b);
 }
 
-/** Converts an absolute API index {@code href} to a JAX-RS-relative path (e.g. {@code /cars}). */
+function normalizeCanonicalPath(pathname: string): string {
+  const collapsed = collapseDuplicateSlashes(pathname).replace(/\/+$/, '');
+  return collapsed || '/';
+}
+
+/** Converts an absolute or relative API URI to a canonical JAX-RS-relative path (e.g. `/cars`). */
 export function hrefToRelativeApiPath(href: string): string {
   const resolved = resolveApiUrl(href);
   const apiRoot = apiBasePath();
   if (resolved.startsWith('http://') || resolved.startsWith('https://')) {
     try {
-      let pathname = new URL(resolved).pathname;
-      pathname = collapseDuplicateSlashes(pathname);
+      const pathname = collapseDuplicateSlashes(new URL(resolved).pathname);
       if (pathname === apiRoot) {
         return '/';
       }
       if (pathname.startsWith(`${apiRoot}/`)) {
-        const relative = pathname.slice(apiRoot.length);
-        return relative || '/';
+        return normalizeCanonicalPath(pathname.slice(apiRoot.length));
       }
-      return pathname;
+      return normalizeCanonicalPath(pathname);
     } catch {
       return href;
     }
   }
-  if (resolved === apiRoot) {
+  const withoutQueryOrHash = resolved.split(/[?#]/, 1)[0];
+  if (withoutQueryOrHash === apiRoot) {
     return '/';
   }
-  if (resolved.startsWith(`${apiRoot}/`)) {
-    const relative = resolved.slice(apiRoot.length);
-    return relative || '/';
+  if (withoutQueryOrHash.startsWith(`${apiRoot}/`)) {
+    return normalizeCanonicalPath(withoutQueryOrHash.slice(apiRoot.length));
   }
-  return resolved.startsWith('/') ? resolved : `/${resolved}`;
+  const relative = withoutQueryOrHash.startsWith('/') ? withoutQueryOrHash : `/${withoutQueryOrHash}`;
+  return normalizeCanonicalPath(relative);
 }
 
 /** Resuelve una URN relativa de la API (p.ej. `/cars/3/pictures/7`) a URL absoluta para `<img src>`. */

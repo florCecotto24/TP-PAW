@@ -583,15 +583,16 @@ paths:
       description: >
         Admite a lo sumo un filtro de ámbito: `car` (URN del auto: sus reseñas públicas),
         `recipient` (URN del usuario: las que recibió, para su perfil) o
-        `reservation` (URN de la reserva: sus reseñas; 0–2 ítems, sin paginación).
+        `reservation` (URN de la reserva: sus reseñas paginadas, incluyendo omitidas,
+        solo para participantes y admins; `401` sin sesión, `403` para terceros).
         Sin filtros devuelve todas las reseñas públicas (con calificación),
         de la más nueva a la más vieja. Más de un filtro a la vez → `400`.
         Esos filtros de colección se publican ya completos en `links.reviews`
         del auto, usuario o reserva padre; el cliente sigue el link y no extrae
         ids de una URN para reconstruir la query. Cada filtro recibe la URN del recurso (`?car=/cars/5`); una URN de otra colección → `400`.
-        Visibilidad por ítem: las reseñas que el llamante no puede ver se omiten
-        de la colección (no se responde 403). Un GET a `/reviews/{id}` sí responde
-        403 si el ítem no es visible.
+        Las ramas públicas (`car`, `recipient`, sin filtro) devuelven únicamente
+        reseñas con calificación y producen el mismo resultado y `X-Total-Count`
+        sin importar quién consulta.
 
         **Patrón B (embebido):** la colección devuelve las reseñas con su
         contenido (`ReviewDto`) y cada una trae `links.self` a su URN canónica
@@ -612,7 +613,7 @@ paths:
       security: []
       responses:
         "200":
-          description: Reseñas visibles para el llamante.
+          description: Reseñas de la colección solicitada.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
@@ -621,8 +622,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReviewDto" }
-        "204": { description: Colección vacía (o sin ítems visibles para el llamante). }
+        "204": { description: Colección vacía. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [reviews, reservations]

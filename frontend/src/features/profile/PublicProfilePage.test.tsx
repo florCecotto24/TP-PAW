@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/client';
 import i18n from '../../i18n';
 import PublicProfilePage from './PublicProfilePage';
 import { fetchUser, fetchUserCars, getUserReviews } from './api';
@@ -107,5 +108,40 @@ describe('PublicProfilePage', () => {
     // 3.Assert
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace');
     expect(screen.queryByText('Esta cuenta fue eliminada.')).not.toBeInTheDocument();
+  });
+
+  it('testNotFoundApiErrorShowsNotFoundPage', async () => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockRejectedValue(new ApiError(404));
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
+  });
+
+  it('testForbiddenApiErrorShowsForbiddenPage', async () => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockRejectedValue(new ApiError(403));
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'No tenés permiso para ver esta página' })).toBeInTheDocument();
+  });
+
+  it('testNetworkErrorShowsRetryableErrorInsteadOfNotFound', async () => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockRejectedValue(new TypeError('Failed to fetch'));
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByText('No se pudo conectar con el servidor.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(screen.queryByText('Usuario no encontrado.')).not.toBeInTheDocument();
   });
 });

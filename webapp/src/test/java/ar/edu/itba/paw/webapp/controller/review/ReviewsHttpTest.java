@@ -1,0 +1,281 @@
+package ar.edu.itba.paw.webapp.controller.review;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.sql.Timestamp;
+import java.time.OffsetDateTime;
+
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/**
+ * {@code GET /reviews} through the real servlet and security filters: public branches return only
+ * rated reviews identically for every caller, while {@code ?reservation=} is restricted to
+ * participants and admins and paginated with {@code Link} and {@code X-Total-Count}.
+ */
+@SpringJUnitWebConfig(WebContextSmokeConfig.class)
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
+})
+class ReviewsHttpTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final String OWNER = "reviews-owner@example.com";
+    private static final String RIDER = "reviews-rider@example.com";
+    private static final String STRANGER = "reviews-stranger@example.com";
+    private static final String ADMIN = "reviews-admin@example.com";
+    private static final String PASSWORD = "secret-pass-12";
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+    private long ownerId;
+    private long carId;
+    private long firstReservationId;
+    private long secondReservationId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        ownerId = insertAccount(OWNER, "USER");
+        final long riderId = insertAccount(RIDER, "USER");
+        insertAccount(STRANGER, "USER");
+        insertAccount(ADMIN, "ADMIN");
+        carId = insertCar(ownerId, "REVHTTP1");
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T12:00:00Z");
+        firstReservationId = insertFinishedReservation(carId, riderId, t.minusDays(5));
+        secondReservationId = insertFinishedReservation(carId, riderId, t.minusDays(10));
+        // Rated rider review + omitted owner review on reservation 1; omitted rider review on reservation 2.
+        insertReview(firstReservationId, true, carId, 5, "Great car", t);
+        insertReview(firstReservationId, false, carId, null, null, t.plusHours(1));
+        insertReview(secondReservationId, true, carId, null, null, t.plusHours(2));
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "reviews", "reservations", "cars", "car_models", "car_brands", "users");
+    }
+
+    @Test
+    void testCarReviewsReturnIdenticalListAndCountForAnonymousAndParticipants() throws Exception {
+        // 1.Arrange
+        final String query = "car=/api/cars/" + carId;
+
+        // 2.Act
+        final MockHttpServletResponse anon = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null,
+                request -> request.setQueryString(query));
+        final MockHttpServletResponse rider = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(RIDER),
+                request -> request.setQueryString(query));
+        final MockHttpServletResponse owner = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(OWNER),
+                request -> request.setQueryString(query));
+        final MockHttpServletResponse stranger = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(STRANGER),
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, anon.getStatus());
+        assertEquals("1", anon.getHeader("X-Total-Count"));
+        assertEquals("1", rider.getHeader("X-Total-Count"));
+        assertEquals("1", owner.getHeader("X-Total-Count"));
+        assertEquals("1", stranger.getHeader("X-Total-Count"));
+        final String expectedBody = anon.getContentAsString();
+        assertEquals(expectedBody, rider.getContentAsString());
+        assertEquals(expectedBody, owner.getContentAsString());
+        assertEquals(expectedBody, stranger.getContentAsString());
+        assertEquals(1, json(anon).size());
+    }
+
+    @Test
+    void testPublicReviewsExcludeOmittedReviewsAndMatchTotalCount() throws Exception {
+        // 1.Arrange — 1 rated review and 2 omitted reviews
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("1", response.getHeader("X-Total-Count"));
+        final JsonNode items = json(response);
+        assertEquals(1, items.size());
+        assertEquals(5, items.get(0).path("rating").asInt());
+    }
+
+    @Test
+    void testRecipientReviewsExcludeOmittedReviewsAndMatchTotalCount() throws Exception {
+        // 1.Arrange
+        final String query = "recipient=/api/users/" + ownerId;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("1", response.getHeader("X-Total-Count"));
+        assertEquals(1, json(response).size());
+    }
+
+    @Test
+    void testReservationReviewsAreUnauthorizedWithoutSession() throws Exception {
+        // 1.Arrange
+        final String query = "reservation=/api/reservations/" + firstReservationId;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertNotNull(response.getHeader("WWW-Authenticate"));
+    }
+
+    @Test
+    void testReservationReviewsAreForbiddenToNonParticipants() throws Exception {
+        // 1.Arrange
+        final String query = "reservation=/api/reservations/" + firstReservationId;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(STRANGER),
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testReservationReviewsReturnIdenticalItemsAndCountToParticipantsAndAdmin() throws Exception {
+        // 1.Arrange
+        final String query = "reservation=/api/reservations/" + firstReservationId;
+
+        // 2.Act
+        final MockHttpServletResponse rider = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(RIDER),
+                request -> request.setQueryString(query));
+        final MockHttpServletResponse owner = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(OWNER),
+                request -> request.setQueryString(query));
+        final MockHttpServletResponse admin = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(ADMIN),
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, rider.getStatus());
+        assertEquals("2", rider.getHeader("X-Total-Count"));
+        assertEquals("2", owner.getHeader("X-Total-Count"));
+        assertEquals("2", admin.getHeader("X-Total-Count"));
+        assertEquals(rider.getContentAsString(), owner.getContentAsString());
+        assertEquals(rider.getContentAsString(), admin.getContentAsString());
+        assertEquals(2, json(rider).size());
+        assertNotNull(rider.getHeader("Link"));
+    }
+
+    @Test
+    void testReservationReviewsPaginateWithLimitAndNextLink() throws Exception {
+        // 1.Arrange
+        final String query = "reservation=/api/reservations/" + firstReservationId + "&page=1&pageSize=1";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(RIDER),
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("2", response.getHeader("X-Total-Count"));
+        assertEquals(1, json(response).size());
+        final String linkHeaders = String.join(", ", response.getHeaders("Link"));
+        assertTrue(linkHeaders.contains("rel=\"next\""), linkHeaders);
+    }
+
+    private long insertAccount(final String email, final String role) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', ?)",
+                email, passwordEncoder.encode(PASSWORD), role);
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private long insertCar(final long ownerId, final String plate) {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('ReviewBrand', TRUE)");
+        final long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = 'ReviewBrand'", Long.class);
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, 'ReviewModel', TRUE, 'SEDAN')",
+                brandId);
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = 'ReviewModel'", Long.class);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, model_id, plate, transmission, powertrain, status, minimum_rental_days)"
+                        + " VALUES (?, ?, ?, 'MANUAL', 'GASOLINE', 'active', 1)",
+                ownerId, modelId, plate);
+        return jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = ?", Long.class, plate);
+    }
+
+    private long insertFinishedReservation(final long carId, final long riderId, final OffsetDateTime endDate) {
+        jdbcTemplate.update(
+                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, total_price, created_at, updated_at, car_returned)"
+                        + " VALUES (?, ?, ?, ?, 'finished', 100.00, ?, ?, TRUE)",
+                riderId, carId,
+                Timestamp.from(endDate.minusDays(2).toInstant()),
+                Timestamp.from(endDate.toInstant()),
+                Timestamp.from(endDate.minusDays(3).toInstant()),
+                Timestamp.from(endDate.toInstant()));
+        return jdbcTemplate.queryForObject("SELECT MAX(id) FROM reservations", Long.class);
+    }
+
+    private void insertReview(
+            final long reservationId,
+            final boolean madeByRider,
+            final long carId,
+            final Integer rating,
+            final String comment,
+            final OffsetDateTime createdAt) {
+        jdbcTemplate.update(
+                "INSERT INTO reviews (reservation_id, made_by_rider, car_id, created_at, rating, comment)"
+                        + " VALUES (?, ?, ?, ?, ?, ?)",
+                reservationId, madeByRider, carId, Timestamp.from(createdAt.toInstant()), rating, comment);
+    }
+
+    private static String basic(final String email) {
+        return ApiHttpClient.basic(email, PASSWORD);
+    }
+
+    private static JsonNode json(final MockHttpServletResponse response) throws Exception {
+        return MAPPER.readTree(response.getContentAsByteArray());
+    }
+}
