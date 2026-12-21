@@ -774,7 +774,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending", now.plusDays(10), now.plusDays(12), now.plusDays(1), null);
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         return reservationId;
     }
 
@@ -846,7 +846,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), null);
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         jdbcTemplate.update("UPDATE reservations SET status = 'accepted' WHERE id = ?", reservationId);
 
         // 2. Act
@@ -1200,14 +1200,14 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
     private long loadedReservation(final String statusLower) {
         final long reservationId = insertReservation(statusLower, false, null, null);
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         return reservationId;
     }
 
     private long loadedRefundDebt() {
         final long reservationId = insertReservation(
                 "cancelled_by_owner", true, null, OffsetDateTime.parse("2026-04-10T12:00:00Z"));
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         return reservationId;
     }
 
@@ -1431,7 +1431,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     void testLockReservationRereadsAStatusChangedAfterLoading() {
         // 1. Arrange
         final long reservationId = insertReservation("started", false, null, null);
-        final Reservation loaded = dao.getReservationById(reservationId).orElseThrow();
+        final Reservation loaded = em.find(Reservation.class, reservationId);
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
 
         // 2. Act
