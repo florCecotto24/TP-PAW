@@ -87,9 +87,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         final List<Reservation> candidates = reservationService.findReminderReservations(from, to);
         LOGGER.atInfo().addArgument(candidates.size()).addArgument(tomorrow)
                 .log("Reservation reminder run: {} candidate reservation(s) picking up on {}");
-        final Map<Long, CarAvailability> pickupSnapshots =
-                reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
-                        candidates.stream().map(Reservation::getId).toList());
+        final Map<Long, CarAvailability> pickupSnapshots = pickupSnapshotsOf(candidates);
         int queued = 0;
         for (final Reservation reservation : candidates) {
             try {
@@ -114,6 +112,12 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         return queued;
     }
 
+    /** The pickup place of every candidate in one query, so the mails issue none per row. */
+    private Map<Long, CarAvailability> pickupSnapshotsOf(final List<Reservation> candidates) {
+        return reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
+                candidates.stream().map(Reservation::getId).toList());
+    }
+
     /**
      * Deliberately NOT {@code @Transactional}: each claim commits in {@code REQUIRES_NEW} before
      * {@code @Async} mail is queued, so a rolled-back batch cannot leave emails for unclaimed rows.
@@ -125,10 +129,12 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         final List<Reservation> candidates = reservationService.findReservationsForReturnReminderEmail(now, hours);
         LOGGER.atInfo().addArgument(candidates.size()).addArgument(hours)
                 .log("Return reminder run: {} candidate reservation(s) (within {} h before checkout)");
+        final Map<Long, CarAvailability> pickupSnapshots = pickupSnapshotsOf(candidates);
         int queued = 0;
         for (final Reservation reservation : candidates) {
             try {
-                final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(reservation);
+                final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(
+                        reservation, pickupSnapshots.get(reservation.getId()));
                 if (payload.isEmpty()) {
                     LOGGER.atWarn().addArgument(reservation.getId())
                             .log("Skipping return reminder: missing data (reservation id={})");
@@ -157,10 +163,12 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         final OffsetDateTime now = OffsetDateTime.now(clock);
         final List<Reservation> candidates = reservationService.findReservationsForReturnCheckoutEmail(now);
         LOGGER.atInfo().addArgument(candidates.size()).log("Return checkout email run: {} candidate reservation(s)");
+        final Map<Long, CarAvailability> pickupSnapshots = pickupSnapshotsOf(candidates);
         int queued = 0;
         for (final Reservation reservation : candidates) {
             try {
-                final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(reservation);
+                final Optional<RiderCarReturnEmailPayload> payload = mailComposer.buildRiderCarReturnPayload(
+                        reservation, pickupSnapshots.get(reservation.getId()));
                 if (payload.isEmpty()) {
                     LOGGER.atWarn().addArgument(reservation.getId())
                             .log("Skipping return checkout mail: missing data (reservation id={})");

@@ -8,7 +8,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -28,9 +30,9 @@ import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.util.time.WallDateTimeParsing;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
@@ -321,32 +323,26 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     @Transactional
     public void cancelBlockingReservationsForAdminCarPause(final long carId) {
         final OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
-        for (final BlockingReservationProjection projection :
-                reservationService.findBlockingReservationsByCarId(carId)) {
-            reservationService.getReservationById(projection.getId())
-                    .ifPresent(reservation -> cancelReservationForAdminCarPause(reservation, nowUtc));
+        // One query for the rows and their mail data, one for their pickup places; a STARTED
+        // reservation is not among them: the car is already with the rider.
+        final List<Reservation> reservations = reservationService.findReservationsCancelledByAdminPause(carId);
+        final Map<Long, CarAvailability> pickups = reservationAvailabilityService
+                .findEffectivePickupAvailabilitiesForReservations(
+                        reservations.stream().map(Reservation::getId).toList());
+        for (final Reservation reservation : reservations) {
+            cancelForAdminPause(reservation, pickups.get(reservation.getId()), nowUtc);
         }
     }
 
-    private void cancelReservationForAdminCarPause(final Reservation r, final OffsetDateTime nowUtc) {
-        final long reservationId = r.getId();
-        switch (r.getStatus()) {
-            case PENDING, ACCEPTED -> cancelConfirmedForAdminPause(reservationId, nowUtc);
-            default -> {
-                // A STARTED reservation keeps going: the car is already with the rider.
-            }
-        }
-    }
-
-    private void cancelConfirmedForAdminPause(final long reservationId, final OffsetDateTime nowUtc) {
+    private void cancelForAdminPause(
+            final Reservation reservation, final CarAvailability pickup, final OffsetDateTime nowUtc) {
+        final long reservationId = reservation.getId();
         if (reservationService.applyAdminCarPauseCancellation(reservationId, refundDeadlineIfPaid(nowUtc)) == 0) {
             return;
         }
-        reservationService.getReservationById(reservationId).ifPresent(res -> {
-            sendCancellationEmails(res);
-            LOGGER.atInfo().addArgument(reservationId)
-                    .log("Admin car pause cancelled reservation id={}");
-        });
+        // The locked write refreshed this same managed row, so it carries the state it stored.
+        sendCancellationEmails(reservation, pickup);
+        LOGGER.atInfo().addArgument(reservationId).log("Admin car pause cancelled reservation id={}");
     }
 
     /** Candidate refund-proof deadline; the locked write keeps it only if the rider had paid. */
@@ -359,8 +355,13 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
      * a payment accepted in between must still trigger the owner's refund obligation.
      */
     private void sendCancellationEmails(final Reservation cancelled) {
+        sendCancellationEmails(cancelled, reservationAvailabilityService
+                .findEffectivePickupAvailabilityForReservation(cancelled.getId()).orElse(null));
+    }
+
+    private void sendCancellationEmails(final Reservation cancelled, final CarAvailability pickup) {
         final boolean refundRequired = cancelled.isPaymentRefundRequired();
-        mailComposer.sendCancellationEmail(cancelled, !refundRequired);
+        mailComposer.sendCancellationEmail(cancelled, pickup, !refundRequired);
         if (refundRequired) {
             reservationPaymentService.sendOwnerRefundProofObligationEmail(cancelled, false);
         }

@@ -698,6 +698,19 @@ public class ReservationJpaDao implements ReservationDao {
         return 1;
     }
 
+    @Override
+    public List<Reservation> findReservationsCancelledByAdminPause(final long carId) {
+        return em.createQuery(
+                        "FROM Reservation r "
+                                + ReservationQueries.FETCH_RESERVATION_CAR_CATALOG_FOR_MAIL
+                                + "WHERE c.id = :carId AND r.status IN :statuses "
+                                + "ORDER BY r.id ASC",
+                        Reservation.class)
+                .setParameter("carId", carId)
+                .setParameter("statuses", List.of(Reservation.Status.PENDING, Reservation.Status.ACCEPTED))
+                .getResultList();
+    }
+
     private static int applyConfirmedAdminPauseCancellation(
             final Reservation r, final OffsetDateTime refundProofDeadlineIfPaid) {
         // Decided on the locked, re-read row: the rider paid iff a receipt is attached.

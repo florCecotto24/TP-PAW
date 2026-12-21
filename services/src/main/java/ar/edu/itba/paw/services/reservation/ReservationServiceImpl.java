@@ -597,6 +597,12 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Reservation> findReservationsCancelledByAdminPause(final long carId) {
+        return reservationDao.findReservationsCancelledByAdminPause(carId);
+    }
+
+    @Override
     @Transactional
     public int markCarReturned(final long reservationId, final long ownerUserId) {
         return reservationDao.markCarReturned(reservationId, ownerUserId);

@@ -204,10 +204,18 @@ public final class ReservationMailComposer {
     // ---------------------------------------------------------------------------------------
 
     public void sendCancellationEmail(final Reservation reservation, final boolean notifyOwnerCancellation) {
+        sendCancellationEmail(
+                reservation, support.resolveAvailabilityForReservation(reservation).orElse(null),
+                notifyOwnerCancellation);
+    }
+
+    /** Same as {@link #sendCancellationEmail(Reservation, boolean)}, with the pickup place already resolved. */
+    public void sendCancellationEmail(
+            final Reservation reservation, final CarAvailability pickup, final boolean notifyOwnerCancellation) {
         try {
             final long riderId = reservation.getRiderId();
             final Optional<User> riderOpt = resolveRider(reservation);
-            final Optional<CarAvailability> availabilityOpt = support.resolveAvailabilityForReservation(reservation);
+            final Optional<CarAvailability> availabilityOpt = Optional.ofNullable(pickup);
             final Optional<User> listingOwnerOpt = support.resolveOwnerFromReservation(reservation);
             if (riderOpt.isEmpty()) {
                 LOGGER.atWarn().addArgument(riderId).addArgument(reservation.getId())
@@ -453,6 +461,7 @@ public final class ReservationMailComposer {
     // Due-payment-proof reminder (rider)
     // ---------------------------------------------------------------------------------------
 
+    /** Rider, car and owner must come pre-fetched on the reservation (see the due payment proof query). */
     public Optional<ReservationMailPayload> buildDuePaymentProofReminder(final Reservation reservation) {
         final Optional<User> riderOpt = resolveRider(reservation);
         final Optional<User> ownerOpt = support.resolveOwnerFromReservation(reservation);
@@ -462,17 +471,14 @@ public final class ReservationMailComposer {
         final User rider = riderOpt.get();
         final User owner = ownerOpt.get();
         final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);
-        final String ownerCbu;
-        try {
-            ownerCbu = userService.getUserCbu(owner.getId());
-        } catch (final UserNotFoundException | CBUNotFoundException e) {
-            LOGGER.atDebug()
-                    .setCause(e)
-                    .addArgument(reservation.getId())
-                    .addArgument(owner.getId())
+        // The owner came with the reservation: reading the CBU from it saves a lookup per row.
+        final Optional<String> cbu = owner.getCbu().filter(value -> !value.isBlank());
+        if (cbu.isEmpty()) {
+            LOGGER.atDebug().addArgument(reservation.getId()).addArgument(owner.getId())
                     .log("Skipping due payment proof reminder: owner CBU unavailable (reservation id={}, owner id={})");
             return Optional.empty();
         }
+        final String ownerCbu = cbu.get();
         final Locale riderLocale = userLocaleService.resolveMailLocaleFor(rider);
         return Optional.of(ReservationMailPayload.builder()
                 .recipientEmail(rider.getEmail())
@@ -540,9 +546,14 @@ public final class ReservationMailComposer {
         emailService.sendReservationReminderEmail(payload);
     }
 
-    public Optional<RiderCarReturnEmailPayload> buildRiderCarReturnPayload(final Reservation reservation) {
+    /**
+     * Return reminder and checkout. Rider, car and owner come pre-fetched on the reservation, and the pickup
+     * place is batch-resolved by the caller, so building the payload issues no per-row queries.
+     */
+    public Optional<RiderCarReturnEmailPayload> buildRiderCarReturnPayload(
+            final Reservation reservation, final CarAvailability pickupSnapshot) {
         final Optional<User> riderOpt = resolveRider(reservation);
-        final Optional<CarAvailability> availabilityOpt = support.resolveAvailabilityForReservation(reservation);
+        final Optional<CarAvailability> availabilityOpt = Optional.ofNullable(pickupSnapshot);
         final Optional<User> ownerOpt = support.resolveOwnerFromReservation(reservation);
         if (riderOpt.isEmpty() || ownerOpt.isEmpty()) {
             return Optional.empty();

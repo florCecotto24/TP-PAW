@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -393,6 +394,42 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "started",
                 jdbcTemplate.queryForObject(
                         "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testFindReservationsCancelledByAdminPauseListsThePendingAndAcceptedOnes() {
+        // 1. Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-06-15T10:00:00Z");
+        final long pending = createAcceptedReservation(start, start.plusDays(2), Reservation.Status.PENDING);
+        final long accepted = createAcceptedReservation(start.plusDays(3), start.plusDays(4));
+        createAcceptedReservation(start.minusDays(5), start.plusDays(5), Reservation.Status.STARTED);
+        createAcceptedReservation(start.minusDays(9), start.minusDays(7), Reservation.Status.FINISHED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final List<Reservation> found = dao.findReservationsCancelledByAdminPause(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(pending, accepted), found.stream().map(Reservation::getId).toList());
+    }
+
+    @Test
+    void testFindReservationsCancelledByAdminPauseFetchesWhatTheMailsRead() {
+        // 1. Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-06-15T10:00:00Z");
+        createAcceptedReservation(start, start.plusDays(2));
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final Reservation found = dao.findReservationsCancelledByAdminPause(carId).get(0);
+
+        // 3. Assert — the mails read the rider, the car and its owner without a query per row
+        final PersistenceUnitUtil loaded = em.getEntityManagerFactory().getPersistenceUnitUtil();
+        Assertions.assertTrue(loaded.isLoaded(found.getRider())
+                && loaded.isLoaded(found.getCar())
+                && loaded.isLoaded(found.getCar().getOwner()));
     }
 
     private long startedPaidReservation() {

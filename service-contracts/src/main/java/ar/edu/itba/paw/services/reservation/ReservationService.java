@@ -431,6 +431,12 @@ public interface ReservationService {
      */
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
+    /**
+     * The reservations of {@code carId} an admin pause cancels (pending or accepted), with the rider, the car,
+     * its owner, model and brand loaded for the cancellation mails.
+     */
+    List<Reservation> findReservationsCancelledByAdminPause(long carId);
+
     /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
     int markCarReturned(long reservationId, long ownerUserId);
 

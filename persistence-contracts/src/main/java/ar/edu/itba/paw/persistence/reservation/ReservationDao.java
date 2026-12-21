@@ -206,6 +206,12 @@ public interface ReservationDao {
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
+     * The reservations of {@code carId} an admin pause cancels (PENDING or ACCEPTED), by id, with the rider, the
+     * car, its owner, model and brand fetched for the cancellation mails.
+     */
+    List<Reservation> findReservationsCancelledByAdminPause(long carId);
+
+    /**
      * Stores {@code storedFileId} as the refund receipt of a cancelled reservation of a car of
      * {@code ownerUserId} that owes a refund, in place of any earlier one, under the row lock.
      */

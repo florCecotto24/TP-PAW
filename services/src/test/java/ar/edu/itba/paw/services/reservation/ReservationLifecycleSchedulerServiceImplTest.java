@@ -204,9 +204,9 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Mockito.when(reservationService.findReservationsForReturnReminderEmail(
                 NOW, 24))
                 .thenReturn(List.of(failing, succeeding));
-        Mockito.when(mailComposer.buildRiderCarReturnPayload(failing))
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(failing, null))
                 .thenThrow(new IllegalStateException("broken row"));
-        Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding)).thenReturn(Optional.of(returnPayload()));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding, null)).thenReturn(Optional.of(returnPayload()));
         Mockito.when(lifecycleRowProcessor.claimReturnReminder(RESERVATION_ID + 1)).thenReturn(true);
 
         // 2. Act
@@ -223,8 +223,8 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final Reservation succeeding = finishedReservation(RESERVATION_ID + 1);
         Mockito.when(reservationService.findReservationsForReturnCheckoutEmail(NOW))
                 .thenReturn(List.of(failing, succeeding));
-        Mockito.when(mailComposer.buildRiderCarReturnPayload(failing)).thenReturn(Optional.of(returnPayload()));
-        Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding)).thenReturn(Optional.of(returnPayload()));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(failing, null)).thenReturn(Optional.of(returnPayload()));
+        Mockito.when(mailComposer.buildRiderCarReturnPayload(succeeding, null)).thenReturn(Optional.of(returnPayload()));
         Mockito.when(lifecycleRowProcessor.claimReturnCheckout(RESERVATION_ID))
                 .thenThrow(new IllegalStateException("lock timeout"));
         Mockito.when(lifecycleRowProcessor.claimReturnCheckout(RESERVATION_ID + 1)).thenReturn(true);
