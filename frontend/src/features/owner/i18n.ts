@@ -105,6 +105,12 @@ export const ownerI18n = {
           stay: 'Seguir publicando',
           confirm: 'Salir sin publicar',
         },
+        leaveSubmitting: {
+          title: '¿Salir mientras se publica?',
+          message: 'El auto se está publicando. Si salís ahora, puede quedar publicado igual: lo vas a ver en Mis autos.',
+          stay: 'Esperar',
+          confirm: 'Salir igual',
+        },
         errors: {
           plateRequired: 'La patente es obligatoria.',
           plateSize: 'La patente debe tener entre {{plateMin}} y {{plateMax}} caracteres (solo letras y números).',
@@ -392,6 +398,12 @@ export const ownerI18n = {
           message: 'You will lose everything you entered, including the photos and the insurance.',
           stay: 'Keep publishing',
           confirm: 'Leave without publishing',
+        },
+        leaveSubmitting: {
+          title: 'Leave while publishing?',
+          message: 'The car is being published. If you leave now it may be published anyway: you will see it in My cars.',
+          stay: 'Wait',
+          confirm: 'Leave anyway',
         },
         errors: {
           plateRequired: 'Plate is required.',

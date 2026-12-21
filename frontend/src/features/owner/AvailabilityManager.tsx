@@ -359,14 +359,16 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
             } else if (e.key === 'Tab') {
               // Flatpickr cancels Shift+Tab to focus its input, which here is a div: focus would be trapped.
               e.stopPropagation();
-            } else if (e.key in ARROW_STEPS) {
+            } else if (e.key in ARROW_STEPS && !e.ctrlKey) {
               // Flatpickr's own arrows change the month when they find no enabled day, and the focus is lost.
               e.preventDefault();
               e.stopPropagation();
-              const days = Array.from(dayElem.parentElement?.children ?? []);
-              const target = days[days.indexOf(dayElem) + ARROW_STEPS[e.key]];
-              if (target instanceof HTMLElement
-                && !target.matches('.flatpickr-disabled, .prevMonthDay, .nextMonthDay')) target.focus();
+              const days = Array.from<Element>(dayElem.parentElement?.children ?? []);
+              const step = ARROW_STEPS[e.key];
+              let to = days.indexOf(dayElem) + step;
+              while (days[to]?.matches('.flatpickr-disabled, .prevMonthDay, .nextMonthDay')) to += step;
+              const target = days[to];
+              if (target instanceof HTMLElement) target.focus();
             }
           });
         }

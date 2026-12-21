@@ -129,6 +129,13 @@ export default function PublishCarForm({
     || pictures.length > 0
     || insurance != null;
   const guard = useUnsavedChangesGuard(dirty);
+  const leaveText = submitting ? 'owner.publish.leaveSubmitting' : 'owner.publish.leave';
+
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const onPicturesChange = useCallback((files: File[]) => {
     setPictures(files);
@@ -358,7 +365,7 @@ export default function PublishCarForm({
         const loc = res.location;
         if (loc) car = (await fetchCar(loc)).data;
       }
-      if (car) {
+      if (car && mountedRef.current) {
         onPublished(car, newCatalogEntry);
       }
     } catch (err) {
@@ -725,11 +732,11 @@ export default function PublishCarForm({
       </div>
       <ConfirmModal
         id="publishLeaveModal"
-        title={t('owner.publish.leave.title')}
-        message={t('owner.publish.leave.message')}
+        title={t(`${leaveText}.title`)}
+        message={t(`${leaveText}.message`)}
         action="#"
-        cancelLabel={t('owner.publish.leave.stay')}
-        confirmLabel={t('owner.publish.leave.confirm')}
+        cancelLabel={t(`${leaveText}.stay`)}
+        confirmLabel={t(`${leaveText}.confirm`)}
         variant="danger"
         confirmButtonClass="btn btn-danger"
         focusCancel

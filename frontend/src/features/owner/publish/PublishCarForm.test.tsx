@@ -357,6 +357,22 @@ describe('PublishCarForm', () => {
     expect(router.state.location.pathname).toBe('/my-cars');
   });
 
+  it('testBackWhilePublishingSaysTheCarMayBePublishedAnyway', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockReturnValue(new Promise(() => {}));
+    const router = await renderForm();
+    await fillAValidForm();
+    submit();
+    await screen.findByText(i18n.t('owner.publish.submitting'));
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(screen.getByRole('dialog', { name: '¿Salir mientras se publica?' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/publish-car');
+  });
+
   it('testBackAfterAFailedSubmitStillAsks', async () => {
     // 1.Arrange
     vi.mocked(api.publishCar).mockRejectedValue(new ApiError(500));

@@ -150,11 +150,7 @@ describe('AvailabilityManager', () => {
     // 1.Arrange
     const { container } = renderManager('/my-cars/7?month=2030-08');
     await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
-    const day = await waitFor(() => {
-      const el = container.querySelector<HTMLElement>('.flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)');
-      if (!el) throw new Error('no day yet');
-      return el;
-    });
+    const day = await findDay(container, 20);
 
     // 2.Act
     fireEvent.keyDown(day, { key: 'ArrowRight', keyCode: 39, ctrlKey: true });
@@ -274,6 +270,20 @@ describe('AvailabilityManager', () => {
 
     // 3.Assert
     expect(await findDay(container, 6)).toHaveFocus();
+  });
+
+  it('testAnArrowJumpsTheGapToTheNextPeriod', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH, STRETCH]));
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    const day = await findDay(container, 9);
+    day.focus();
+
+    // 2.Act
+    fireEvent.keyDown(day, { key: 'ArrowRight', keyCode: 39 });
+
+    // 3.Assert
+    expect(await findDay(container, 16)).toHaveFocus();
   });
 
   it('testShiftTabCanLeaveTheCalendar', async () => {
