@@ -512,37 +512,8 @@ export default function OwnerCarDetailPage() {
           </article>
 
           <GalleryManager car={car} />
-          <AvailabilityManager car={car} />
           </>
           )}
-
-          <article className="card ry-glass-flat rounded-4">
-            <div className="card-body p-4">
-              <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                <h2 className="h5 fw-semibold mb-0">{t('owner.detail.upcomingReservations.title')}</h2>
-                {(reservationsPreview.data?.total ?? 0) > 0 && id ? (
-                  <Link to={ownerReservationsCar(id)} className="btn btn-outline-primary btn-sm">
-                    {t('owner.detail.upcomingReservations.seeAll')}
-                  </Link>
-                ) : null}
-              </div>
-              {reservationsPreview.isLoading ? (
-                <LoadingBlock variant="inline" />
-              ) : reservationsPreview.data?.preview.length ? (
-                <div className="d-flex flex-column gap-3">
-                  {reservationsPreview.data.preview.map((reservation) => (
-                    <ReservationListCard
-                      key={reservation.links.self}
-                      reservation={reservation}
-                      role="owner"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-secondary small mb-0">{t('owner.detail.upcomingReservations.empty')}</p>
-              )}
-            </div>
-          </article>
         </div>
 
         {/* Barra lateral: estado, acciones, seguro */}
@@ -745,6 +716,38 @@ export default function OwnerCarDetailPage() {
                   </div>
                 ) : null}
               </div>
+            </div>
+          </article>
+        </div>
+
+        <div className="col-lg-8">
+          {car.modelValidated && <AvailabilityManager car={car} />}
+
+          <article className="card ry-glass-flat rounded-4">
+            <div className="card-body p-4">
+              <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                <h2 className="h5 fw-semibold mb-0">{t('owner.detail.upcomingReservations.title')}</h2>
+                {(reservationsPreview.data?.total ?? 0) > 0 && id ? (
+                  <Link to={ownerReservationsCar(id)} className="btn btn-outline-primary btn-sm">
+                    {t('owner.detail.upcomingReservations.seeAll')}
+                  </Link>
+                ) : null}
+              </div>
+              {reservationsPreview.isLoading ? (
+                <LoadingBlock variant="inline" />
+              ) : reservationsPreview.data?.preview.length ? (
+                <div className="d-flex flex-column gap-3">
+                  {reservationsPreview.data.preview.map((reservation) => (
+                    <ReservationListCard
+                      key={reservation.links.self}
+                      reservation={reservation}
+                      role="owner"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-secondary small mb-0">{t('owner.detail.upcomingReservations.empty')}</p>
+              )}
             </div>
           </article>
         </div>

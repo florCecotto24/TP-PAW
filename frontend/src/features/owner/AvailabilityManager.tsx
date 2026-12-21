@@ -304,6 +304,8 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       clickOpens: false,
       showMonths: 1,
       defaultDate: `${month}-01`,
+      // defaultDate is dropped when the month has no enabled day, so jump explicitly.
+      onReady: (_dates, _str, fp) => fp.jumpToDate(`${month}-01`, false),
       onDayCreate: (_d, _s, _fp, dayElem) => {
         const date = (dayElem as HTMLElement & { dateObj?: Date }).dateObj;
         if (!date) return;
@@ -315,10 +317,6 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
           priceEl.textContent = compactPrice(seg.dayPrice);
           dayElem.appendChild(priceEl);
         }
-      },
-      onMonthChange: (_dates, _str, fp) => {
-        const ym = `${fp.currentYear}-${String(fp.currentMonth + 1).padStart(2, '0')}`;
-        setMonth(ym);
       },
     };
     if (enable.length > 0) opts.enable = enable;

@@ -729,3 +729,7 @@
         transition: none;
     }
 }
+
+.owner-cal-container .flatpickr-months {
+    display: none;
+}

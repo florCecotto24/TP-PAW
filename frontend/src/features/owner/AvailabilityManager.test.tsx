@@ -71,6 +71,22 @@ describe('AvailabilityManager', () => {
     cleanup();
   });
 
+  it('testNextMonthMovesTheCalendarToTheFollowingMonth', async () => {
+    // 1.Arrange
+    const { container } = render(<AvailabilityManager car={CAR} />);
+    const monthLabel = await screen.findByText(/\d{4}/, { selector: '#availMonth' });
+    const before = monthLabel.textContent;
+    const calendarMonth = () => container.querySelector<HTMLSelectElement>('select.flatpickr-monthDropdown-months')?.value;
+    const calendarBefore = calendarMonth();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.nextMonth') }));
+
+    // 3.Assert — the header and the calendar both show the next month
+    await waitFor(() => expect(screen.getByText(/\d{4}/, { selector: '#availMonth' }).textContent).not.toBe(before));
+    await waitFor(() => expect(calendarMonth()).not.toBe(calendarBefore));
+  });
+
   it('testEditFillsTheFormWithTheStoredPeriodNotTheStretch', async () => {
     // 1.Arrange
     render(<AvailabilityManager car={CAR} />);
