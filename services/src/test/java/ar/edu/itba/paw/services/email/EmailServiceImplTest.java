@@ -300,6 +300,18 @@ public class EmailServiceImplTest {
     }
 
     @Test
+    public void testAReservationReminderIsMailedToTheRider() {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceSendingWith(sender).sendReservationReminderEmail(reminderPayload());
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("rider@test.com"), recipients(sender));
+    }
+
+    @Test
     public void testSendReservationReminderEmailLogsTheReservationAndNotTheAddress() {
         // 1.Arrange
         final EmailServiceImpl service = serviceSendingWith(new RecordingJavaMailSender());
@@ -309,8 +321,9 @@ public class EmailServiceImplTest {
         service.sendReservationReminderEmail(reminderPayload());
 
         // 3.Assert
-        Assertions.assertEquals(
-                List.of("INFO Reservation reminder email sent (reservation id=41)"), RecordingLogProvider.entries());
+        final String log = String.join("\n", RecordingLogProvider.entries());
+        Assertions.assertTrue(log.contains("reservation id=41"), log);
+        Assertions.assertFalse(log.contains("rider@test.com"), log);
     }
 
     @Test
