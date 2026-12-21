@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, totalPagesOf, withPageIndex } from '../../../api/pageParam';
+import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import type { UserDto } from '../../../api/types';
 import { sameResource } from '../../../api/uri';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
@@ -114,10 +115,11 @@ export default function AdminUsersPage() {
     });
   }, [applied]);
 
-  const list = usePagedList<UserDto>(listPath, MediaTypes.userPrivate, pageIndex + 1, ADMIN_PAGE_SIZE, [applied]);
+  const list = usePagedList<UserDto>(listPath, MediaTypes.userPrivate, pageIndex + 1, undefined, [applied]);
+  const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_PAGE_SIZE);
   useClampedPage({
     pageIndex,
-    totalPages: totalPagesOf(list.page.total, ADMIN_PAGE_SIZE),
+    totalPages: totalPagesFromLinks(list.page, effectivePageSize),
     ready: !list.loading && !list.error,
   });
 
@@ -378,7 +380,7 @@ export default function AdminUsersPage() {
         </div>
       ) : null}
 
-      <AdminPagination total={list.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
+      <AdminPagination total={list.page.total} pageSize={effectivePageSize} currentPage={pageIndex} />
 
       <ConfirmModal
         id="adminUserConfirmModal"

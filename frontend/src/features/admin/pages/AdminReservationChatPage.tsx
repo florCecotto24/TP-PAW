@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
+import { pageIndexFromParams } from '../../../api/pageParam';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { Avatar, ChatAttachmentPreview, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import AdminPageHeader from '../components/AdminPageHeader';
@@ -56,12 +57,13 @@ export default function AdminReservationChatPage() {
   // y resiste refresh: sin state se resuelve messages vía GET reserva (self canónico + links.messages).
   const pageIndex = pageIndexFromParams(searchParams);
 
-  const list = usePagedList<MessageDto>(messagesPath, MediaTypes.message, pageIndex + 1, ADMIN_CHAT_PAGE_SIZE, [
+  const list = usePagedList<MessageDto>(messagesPath, MediaTypes.message, pageIndex + 1, undefined, [
     messagesPath,
   ]);
+  const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_CHAT_PAGE_SIZE);
   useClampedPage({
     pageIndex,
-    totalPages: totalPagesOf(list.page.total, ADMIN_CHAT_PAGE_SIZE),
+    totalPages: totalPagesFromLinks(list.page, effectivePageSize),
     ready: Boolean(messagesPath) && !list.loading && !list.error,
   });
 
@@ -150,7 +152,7 @@ export default function AdminReservationChatPage() {
         </div>
       ) : null}
 
-      <AdminPagination total={list.page.total} pageSize={ADMIN_CHAT_PAGE_SIZE} currentPage={pageIndex} />
+      <AdminPagination total={list.page.total} pageSize={effectivePageSize} currentPage={pageIndex} />
     </>
   );
 }

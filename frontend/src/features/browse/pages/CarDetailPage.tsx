@@ -20,7 +20,8 @@ import {
   type GalleryMediaItem,
 } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
-import { pageIndexFromParams, pagelessUrl, totalPagesOf } from '../../../api/pageParam';
+import { pageIndexFromParams, pagelessUrl } from '../../../api/pageParam';
+import { totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { apiAssetUrl, idFromUri, imageAssetUrl } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
 import { formatDateLong } from '../../../i18n/dateFormat';
@@ -133,10 +134,10 @@ export default function CarDetailPage() {
   const reviewPage = pageIndexFromParams(searchParams, REVIEW_PAGE_PARAM);
   const reviewsIsListView = reviewsView === 'list';
 
-  const reviewsQuery = useCarReviewsPage(car?.links?.reviews, reviewPage, CAR_REVIEWS_PAGE_SIZE);
+  const reviewsQuery = useCarReviewsPage(car?.links?.reviews, reviewPage);
   const reviewItems = reviewsQuery.data?.items ?? EMPTY_REVIEW_ITEMS;
   const reviewTotal = reviewsQuery.data?.page.total;
-  const reviewPageCount = totalPagesOf(reviewTotal, CAR_REVIEWS_PAGE_SIZE);
+  const reviewPageCount = totalPagesFromLinks(reviewsQuery.data?.page, CAR_REVIEWS_PAGE_SIZE);
   const reviewsHasMoreThanOnePage = reviewPageCount > 1;
   useClampedPage({
     pageIndex: reviewPage,

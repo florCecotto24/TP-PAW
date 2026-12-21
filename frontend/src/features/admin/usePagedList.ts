@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { sessionClient } from '../../session/sessionStore';
 import { ApiError } from '../../api/client';
+import { rememberPageLinks, resolvePageLink } from '../../api/pageLinksCache';
 import type { PageLinks } from '../../api/types';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 
@@ -53,15 +54,20 @@ export function usePagedList<T>(
 ): PagedList<T> {
   const safePage = Math.max(1, page);
   const current = basePath ? pathWithPage(basePath, safePage, pageSize) : null;
+  const scopeKey = `admin:list:${basePath}:${accept}:${pageSize ?? 'default'}`;
 
   const query = useQuery({
     queryKey: ['admin', 'paged-list', basePath, accept, safePage, pageSize ?? 'default', ...deps],
     enabled: Boolean(basePath),
     queryFn: () =>
-      fetchPageKnowingTotal<T>(
-        (p) => sessionClient.get<T[] | undefined>(pathWithPage(basePath, p, pageSize), { accept }),
-        safePage,
-      ),
+      fetchPageKnowingTotal<T>(async (p) => {
+        const link = resolvePageLink(scopeKey, p);
+        const res = link
+          ? await sessionClient.follow<T[] | undefined>(link, { accept })
+          : await sessionClient.get<T[] | undefined>(pathWithPage(basePath, p, pageSize), { accept });
+        rememberPageLinks(scopeKey, p, res.page);
+        return res;
+      }, safePage),
   });
 
   const refetch = query.refetch;

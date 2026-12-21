@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CarCardImage from '../../components/CarCardImage';
 import { ConsumerCarCard, LoadingBlock, Pagination } from '../../components/ryden';
-import { pageCount } from '../browse/hooks';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../api/pageLinksCache';
 import { carDetailHref, carDtoToConsumerCard } from '../browse/carCardAdapter';
 import { useMyUserUri } from './hooks';
 import { paths } from '../../routes/paths';
@@ -64,7 +64,7 @@ function FavoritesList({ user }: { user: UserDto }) {
 
   const favQuery = useQuery({
     queryKey: ['profile', 'favorites', user.links.self, pageIndex],
-    queryFn: () => fetchFavoritesPage(user, pageIndex, FAVORITES_PAGE_SIZE),
+    queryFn: () => fetchFavoritesPage(user, pageIndex),
   });
 
   const remove = useMutation({
@@ -77,7 +77,8 @@ function FavoritesList({ user }: { user: UserDto }) {
 
   const cars = favQuery.data?.data ?? [];
   const total = favQuery.data?.page.total;
-  const totalPages = pageCount(total, FAVORITES_PAGE_SIZE);
+  const effectivePageSize = pageSizeFromLinks(favQuery.data?.page, FAVORITES_PAGE_SIZE);
+  const totalPages = totalPagesFromLinks(favQuery.data?.page, effectivePageSize);
 
   // N-41/N-44: clamp out-of-range page (incl. after removing last item on page > 0).
   useEffect(() => {

@@ -18,6 +18,7 @@ import { getCollectionPath } from '../../api/apiDiscovery';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
 import { ApiError, followAllPages } from '../../api/client';
+import { rememberPageLinks, resolvePageLink } from '../../api/pageLinksCache';
 import type { UserDto } from '../../api/types';
 import { hrefToRelativeApiPath } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
@@ -37,15 +38,21 @@ const CARS_PATH = () => getCollectionPath('cars');
 
 export const HOME_CAROUSEL_PAGE_SIZE = 8;
 
-// --- Home: two carousels (8 cars each, 0-based page index in URL) ----------------
+// --- Home: two carousels (server default page size, 0-based page index in URL) ---
 function useCarCarousel(sort: string, pageIndex: number) {
+  const apiPage = pageIndex + 1;
+  const scopeKey = `browse:carousel:${sort}`;
   return useQuery({
     queryKey: ['browse', 'cars', 'carousel', sort, pageIndex],
     queryFn: async () => {
-      const res = await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-        accept: MediaTypes.carSummary,
-        query: { sort, page: pageIndex + 1, pageSize: HOME_CAROUSEL_PAGE_SIZE },
-      });
+      const link = resolvePageLink(scopeKey, apiPage);
+      const res = link
+        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+        : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
+            accept: MediaTypes.carSummary,
+            query: { sort, page: apiPage },
+          });
+      rememberPageLinks(scopeKey, apiPage, res.page);
       return {
         items: res.data ?? [],
         page: res.page,
@@ -103,21 +110,24 @@ export function searchTotal(
   return data?.pages[0]?.page.total;
 }
 
-const SEARCH_PAGE_SIZE = 12;
-
-/** Búsqueda paginada (una página). */
-export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize = SEARCH_PAGE_SIZE) {
+/** Paginated search (one page, relying on server default page size unless explicitly provided). */
+export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize?: number) {
   const hasNeighborhoodFilter = Boolean(filters.neighborhoodIds?.length);
   const neighborhoodsQuery = useNeighborhoods();
   const apiParams = filtersToApiParams(filters, neighborhoodsQuery.data ?? []);
+  const scopeKey = `browse:search:${JSON.stringify(apiParams)}:${pageSize ?? 'default'}`;
   return useQuery({
-    queryKey: ['browse', 'cars', 'search-page', apiParams, page, pageSize],
+    queryKey: ['browse', 'cars', 'search-page', apiParams, page, pageSize ?? 'default'],
     enabled: !hasNeighborhoodFilter || !neighborhoodsQuery.isLoading,
     queryFn: async () => {
-      const res = await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-        accept: MediaTypes.carSummary,
-        query: { ...apiParams, page, pageSize },
-      });
+      const link = resolvePageLink(scopeKey, page);
+      const res = link
+        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+        : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
+            accept: MediaTypes.carSummary,
+            query: { ...apiParams, page, ...(pageSize != null ? { pageSize } : {}) },
+          });
+      rememberPageLinks(scopeKey, page, res.page);
       return { items: res.data ?? [], page: res.page };
     },
   });
@@ -338,20 +348,24 @@ export const CAR_REVIEWS_PAGE_SIZE = 6;
 export function useCarReviewsPage(
   reviewsLink: string | undefined,
   page: number,
-  pageSize = CAR_REVIEWS_PAGE_SIZE,
+  pageSize?: number,
 ) {
+  const scopeKey = `browse:reviews:${reviewsLink ?? ''}:${pageSize ?? 'default'}`;
   return useQuery({
-    queryKey: ['browse', 'reviews-page', reviewsLink, page, pageSize],
+    queryKey: ['browse', 'reviews-page', reviewsLink, page, pageSize ?? 'default'],
     enabled: !!reviewsLink,
     queryFn: () =>
-      fetchPageKnowingTotal<ReviewDto>(
-        (p) =>
-          sessionClient.follow<ReviewDto[] | undefined>(reviewsLink as string, {
-            accept: MediaTypes.review,
-            query: { page: p, pageSize },
-          }),
-        page + 1,
-      ),
+      fetchPageKnowingTotal<ReviewDto>(async (p) => {
+        const link = resolvePageLink(scopeKey, p);
+        const res = link
+          ? await sessionClient.follow<ReviewDto[] | undefined>(link, { accept: MediaTypes.review })
+          : await sessionClient.follow<ReviewDto[] | undefined>(reviewsLink as string, {
+              accept: MediaTypes.review,
+              query: { page: p, ...(pageSize != null ? { pageSize } : {}) },
+            });
+        rememberPageLinks(scopeKey, p, res.page);
+        return res;
+      }, page + 1),
   });
 }
 

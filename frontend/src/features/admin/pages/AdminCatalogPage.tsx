@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
+import { pageIndexFromParams } from '../../../api/pageParam';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { approveBrand, approveModel, rejectBrand, rejectModel } from '../api';
@@ -31,22 +32,22 @@ export default function AdminCatalogPage() {
     collectionQueryPath('brands', { validated: 'false' }),
     MediaTypes.brand,
     pageIndex + 1,
-    ADMIN_PAGE_SIZE,
   );
   const models = usePagedList<ModelDto>(
     collectionQueryPath('models', { validated: 'false' }),
     MediaTypes.model,
     modelPageIndex + 1,
-    ADMIN_PAGE_SIZE,
   );
+  const brandsPageSize = pageSizeFromLinks(brands.page, ADMIN_PAGE_SIZE);
+  const modelsPageSize = pageSizeFromLinks(models.page, ADMIN_PAGE_SIZE);
   useClampedPage({
     pageIndex,
-    totalPages: totalPagesOf(brands.page.total, ADMIN_PAGE_SIZE),
+    totalPages: totalPagesFromLinks(brands.page, brandsPageSize),
     ready: !brands.loading && !brands.error,
   });
   useClampedPage({
     pageIndex: modelPageIndex,
-    totalPages: totalPagesOf(models.page.total, ADMIN_PAGE_SIZE),
+    totalPages: totalPagesFromLinks(models.page, modelsPageSize),
     ready: !models.loading && !models.error,
     pageParam: MODELS_PAGE_PARAM,
   });
@@ -145,7 +146,7 @@ export default function AdminCatalogPage() {
             </ul>
           </div>
         ) : null}
-        <AdminPagination total={brands.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
+        <AdminPagination total={brands.page.total} pageSize={brandsPageSize} currentPage={pageIndex} />
       </section>
 
       <section>
@@ -213,7 +214,7 @@ export default function AdminCatalogPage() {
         ) : null}
         <AdminPagination
           total={models.page.total}
-          pageSize={ADMIN_PAGE_SIZE}
+          pageSize={modelsPageSize}
           currentPage={modelPageIndex}
           pageParam={MODELS_PAGE_PARAM}
         />

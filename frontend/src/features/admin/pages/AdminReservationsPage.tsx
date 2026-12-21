@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
+import { pageIndexFromParams } from '../../../api/pageParam';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import AdminPageHeader from '../components/AdminPageHeader';
@@ -26,11 +27,11 @@ export default function AdminReservationsPage() {
     listPath,
     MediaTypes.reservationSummary,
     pageIndex + 1,
-    ADMIN_PAGE_SIZE,
   );
+  const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_PAGE_SIZE);
   useClampedPage({
     pageIndex,
-    totalPages: totalPagesOf(list.page.total, ADMIN_PAGE_SIZE),
+    totalPages: totalPagesFromLinks(list.page, effectivePageSize),
     ready: Boolean(listPath) && !list.loading && !list.error,
   });
 
@@ -99,7 +100,7 @@ export default function AdminReservationsPage() {
         </div>
       ) : null}
 
-      <AdminPagination total={list.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
+      <AdminPagination total={list.page.total} pageSize={effectivePageSize} currentPage={pageIndex} />
     </>
   );
 }
