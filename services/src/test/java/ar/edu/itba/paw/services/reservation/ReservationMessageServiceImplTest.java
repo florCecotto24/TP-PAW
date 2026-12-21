@@ -200,7 +200,7 @@ class ReservationMessageServiceImplTest {
         // 1.Arrange
         stubParticipantAndSender();
         Mockito.when(reservationMessageDao.countByReservationId(RESERVATION_ID)).thenReturn(120L);
-        Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 100, 50))
+        Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 2, 50))
                 .thenReturn(List.of());
 
         // 2.Act

@@ -141,9 +141,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
         final long totalItems = reservationMessageDao.countByReservationId(reservationId);
         final int requestedPage = page == null ? Integer.MAX_VALUE : page;
         final int safePage = UiPaging.clampZeroBasedPage(requestedPage, totalItems, safeSize);
-        final int offset = safePage * safeSize;
         final List<ReservationMessageDto> content = reservationMessageDao
-                .findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, offset, safeSize)
+                .findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, safePage, safeSize)
                 .stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
@@ -240,8 +239,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     @Override
     @Transactional(readOnly = true)
     public List<ReservationMessageDto> getAdminChatMessages(
-            final long reservationId, final int offset, final int limit) {
-        return reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, offset, limit)
+            final long reservationId, final int page, final int pageSize) {
+        return reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, page, pageSize)
                 .stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());

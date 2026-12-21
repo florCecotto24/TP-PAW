@@ -99,7 +99,8 @@ public interface AdminService {
 
     Optional<Reservation> getReservationById(long reservationId);
 
-    List<ReservationMessageDto> getAdminChatMessages(long reservationId, int offset, int limit);
+    /** One page (zero-based {@code page}) of the chat of a reservation, oldest first. */
+    List<ReservationMessageDto> getAdminChatMessages(long reservationId, int page, int pageSize);
 
     List<ReservationMessageDto> getChatMessagesAfter(long reservationId, long afterMessageId, int limit);
 

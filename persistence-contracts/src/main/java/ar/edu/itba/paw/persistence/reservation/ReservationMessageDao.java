@@ -13,8 +13,9 @@ public interface ReservationMessageDao {
 
     ReservationMessage create(long reservationId, long senderUserId, String body, Long attachmentFileId);
 
+    /** One page (zero-based {@code page}) of the chat of a reservation, oldest first. */
     List<ReservationMessageProjection> findProjectedByReservationIdOrderByCreatedAtAsc(
-            long reservationId, int offset, int limit);
+            long reservationId, int page, int pageSize);
 
     List<ReservationMessageProjection> findProjectedByReservationIdAfterIdOrderByCreatedAtAsc(
             long reservationId, long afterMessageId, int limit);

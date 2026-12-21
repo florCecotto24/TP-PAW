@@ -82,8 +82,8 @@ public interface ReservationMessageService {
     // check is performed: the caller (admin facade) decides who is allowed to read.
     // -----------------------------------------------------------------------------------------------------------
 
-    /** Admin-only: chat message page for a reservation, no participant check applied. */
-    List<ReservationMessageDto> getAdminChatMessages(long reservationId, int offset, int limit);
+    /** Admin-only: one page (zero-based {@code page}) of the chat of a reservation, no participant check applied. */
+    List<ReservationMessageDto> getAdminChatMessages(long reservationId, int page, int pageSize);
 
     /** Admin-only: messages with id greater than {@code afterMessageId}, ascending, capped at {@code limit}. */
     List<ReservationMessageDto> findMessagesAfter(long reservationId, long afterMessageId, int limit);

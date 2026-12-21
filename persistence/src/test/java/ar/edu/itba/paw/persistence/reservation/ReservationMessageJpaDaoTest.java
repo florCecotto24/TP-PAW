@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
+import ar.edu.itba.paw.models.dto.reservation.ReservationMessageProjection;
 import ar.edu.itba.paw.persistence.reservation.ReservationMessageDao;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
@@ -120,6 +122,21 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(2, messages.size());
         Assertions.assertEquals("First", messages.get(0).getBody());
         Assertions.assertEquals("Second", messages.get(1).getBody());
+    }
+
+    @Test
+    void testFindProjectedByReservationIdOrderByCreatedAtAscSkipsTheEarlierPages() {
+        // 1. Arrange
+        insertMessage(reservationId, riderId, "First");
+        insertMessage(reservationId, riderId, "Second");
+        insertMessage(reservationId, riderId, "Third");
+
+        // 2. Act
+        final var messages = dao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, 1, 2);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of("Third"),
+                messages.stream().map(ReservationMessageProjection::getBody).collect(Collectors.toList()));
     }
 
     @Test

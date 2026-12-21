@@ -378,8 +378,8 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional(readOnly = true)
     public List<ReservationMessageDto> getAdminChatMessages(
-            final long reservationId, final int offset, final int limit) {
-        return reservationMessageService.getAdminChatMessages(reservationId, offset, limit);
+            final long reservationId, final int page, final int pageSize) {
+        return reservationMessageService.getAdminChatMessages(reservationId, page, pageSize);
     }
 
     @Override

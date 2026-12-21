@@ -146,9 +146,8 @@ public final class ReservationMessageHttpSupport {
             final long reservationId,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        final int offset = paging.getZeroBasedPage() * paging.getPageSize();
         final List<ReservationMessageDto> messages =
-                adminService.getAdminChatMessages(reservationId, offset, paging.getPageSize());
+                adminService.getAdminChatMessages(reservationId, paging.getZeroBasedPage(), paging.getPageSize());
         final long total = adminService.countReservationMessages(reservationId);
         if (total == 0L) {
             return Response.noContent().build();

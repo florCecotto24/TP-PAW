@@ -74,7 +74,9 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
 
     @Override
     public List<ReservationMessageProjection> findProjectedByReservationIdOrderByCreatedAtAsc(
-            final long reservationId, final int offset, final int limit) {
+            final long reservationId, final int page, final int pageSize) {
+        final int limit = Math.max(1, pageSize);
+        final long offset = (long) Math.max(0, page) * limit;
         @SuppressWarnings("unchecked")
         final List<Object[]> rows = em.createNativeQuery(
                         MESSAGE_PROJECTION_SELECT
@@ -82,8 +84,8 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
                                 + "ORDER BY m.created_at ASC, m.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("reservationId", reservationId)
-                .setParameter("limit", Math.max(1, limit))
-                .setParameter("offset", Math.max(0, offset))
+                .setParameter("limit", limit)
+                .setParameter("offset", offset)
                 .getResultList();
         return rows.stream()
                 .map(ReservationMessageJpaDao::toProjection)
