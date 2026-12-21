@@ -8,11 +8,13 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
+import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
+import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
 import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -33,7 +35,9 @@ public final class ClientConfigController {
     private final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy;
     private final ReservationChatPolicy reservationChatPolicy;
     private final AppPaginationProperties appPaginationProperties;
-    private final Environment environment;
+    private final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy;
+    private final ProfileDocumentUploadPolicy profileDocumentUploadPolicy;
+    private final String supportEmail;
 
     @Context
     private UriInfo uriInfo;
@@ -47,7 +51,9 @@ public final class ClientConfigController {
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
             final ReservationChatPolicy reservationChatPolicy,
             final AppPaginationProperties appPaginationProperties,
-            final Environment environment) {
+            final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
+            final ProfileDocumentUploadPolicy profileDocumentUploadPolicy,
+            @Value("${app.support.email}") final String supportEmail) {
         this.appValidationProperties = appValidationProperties;
         this.appMoneyProperties = appMoneyProperties;
         this.reservationTimingPolicy = reservationTimingPolicy;
@@ -55,7 +61,9 @@ public final class ClientConfigController {
         this.chatAttachmentUploadPolicy = chatAttachmentUploadPolicy;
         this.reservationChatPolicy = reservationChatPolicy;
         this.appPaginationProperties = appPaginationProperties;
-        this.environment = environment;
+        this.paymentReceiptUploadPolicy = paymentReceiptUploadPolicy;
+        this.profileDocumentUploadPolicy = profileDocumentUploadPolicy;
+        this.supportEmail = supportEmail;
     }
 
     @GET
@@ -70,7 +78,9 @@ public final class ClientConfigController {
                 chatAttachmentUploadPolicy,
                 reservationChatPolicy,
                 appPaginationProperties,
-                environment,
+                paymentReceiptUploadPolicy,
+                profileDocumentUploadPolicy,
+                supportEmail,
                 selfUri)).build();
     }
 }

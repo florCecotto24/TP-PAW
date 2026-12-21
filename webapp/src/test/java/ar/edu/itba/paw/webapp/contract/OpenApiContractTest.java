@@ -770,7 +770,7 @@ class OpenApiContractTest {
         review.setAutoSkipDays(15);
 
         final ClientConfigDto.ListingLimits listing = new ClientConfigDto.ListingLimits();
-        listing.setPricePerDayMin(0.01);
+        listing.setPricePerDayMin(new BigDecimal("0.01"));
         listing.setAddressStreetMaxLength(250);
         listing.setAddressNumberMaxLength(10);
         listing.setPricePerDayIntegerDigits(8);

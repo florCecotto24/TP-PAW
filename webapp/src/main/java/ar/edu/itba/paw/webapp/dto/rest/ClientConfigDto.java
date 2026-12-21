@@ -1,10 +1,12 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
-import org.springframework.core.env.Environment;
+import java.math.BigDecimal;
 
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
+import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
+import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
 import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
@@ -42,16 +44,18 @@ public final class ClientConfigDto {
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
             final ReservationChatPolicy chatPolicy,
             final AppPaginationProperties paginationProps,
-            final Environment environment,
+            final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
+            final ProfileDocumentUploadPolicy profileDocumentUploadPolicy,
+            final String supportEmail,
             final String selfUri) {
         final ClientConfigDto dto = new ClientConfigDto();
         dto.links = SelfLinksDto.ofSelf(selfUri);
         dto.cbuRequiredDigits = CbuRules.REQUIRED_DIGIT_LENGTH;
         dto.maxBillableDays = reservationTiming.getMaxBillableDaysPerReservation();
         dto.pickupLeadHours = reservationTiming.getPickupLeadHours();
-        dto.supportEmail = environment.getRequiredProperty("app.support.email");
+        dto.supportEmail = supportEmail;
         dto.car = CarLimits.from(validation, galleryUploadPolicy);
-        dto.upload = UploadLimits.from(galleryUploadPolicy, environment);
+        dto.upload = UploadLimits.from(galleryUploadPolicy, paymentReceiptUploadPolicy, profileDocumentUploadPolicy);
         dto.money = MoneyLimits.from(moneyProps);
         dto.user = UserLimits.from(validation);
         dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, chatPolicy);
@@ -270,24 +274,14 @@ public final class ClientConfigDto {
 
         private static UploadLimits from(
                 final CarGalleryUploadPolicy galleryUploadPolicy,
-                final Environment environment) {
+                final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
+                final ProfileDocumentUploadPolicy profileDocumentUploadPolicy) {
             final UploadLimits limits = new UploadLimits();
             limits.maxImageMegabytes = galleryUploadPolicy.getMaxImageMegabytesRoundedUp();
             limits.maxCarGalleryVideoMegabytes = galleryUploadPolicy.getMaxVideoMegabytesRoundedUp();
-            limits.maxProfileDocumentMegabytes = readMegabytes(
-                    environment,
-                    "app.upload.max-profile-document-megabytes",
-                    5);
-            limits.maxPaymentReceiptMegabytes = readMegabytes(
-                    environment,
-                    "app.upload.max-payment-receipt-megabytes",
-                    5);
+            limits.maxProfileDocumentMegabytes = profileDocumentUploadPolicy.getMaxMegabytesRoundedUp();
+            limits.maxPaymentReceiptMegabytes = paymentReceiptUploadPolicy.getMaxMegabytesRoundedUp();
             return limits;
-        }
-
-        private static int readMegabytes(final Environment environment, final String key, final int fallback) {
-            final Integer value = environment.getProperty(key, Integer.class);
-            return value != null && value > 0 ? value : fallback;
         }
 
         public int getMaxImageMegabytes() {
@@ -545,7 +539,7 @@ public final class ClientConfigDto {
     }
 
     public static final class ListingLimits {
-        private double pricePerDayMin;
+        private BigDecimal pricePerDayMin;
         private int addressStreetMaxLength;
         private int addressNumberMaxLength;
         private int pricePerDayIntegerDigits;
@@ -556,7 +550,7 @@ public final class ClientConfigDto {
 
         private static ListingLimits from(final AppValidationProperties validation) {
             final ListingLimits limits = new ListingLimits();
-            limits.pricePerDayMin = validation.listingPricePerDayMin().doubleValue();
+            limits.pricePerDayMin = validation.listingPricePerDayMin();
             limits.addressStreetMaxLength = validation.listingAddressStreetMaxLength();
             limits.addressNumberMaxLength = validation.listingAddressNumberMaxLength();
             limits.pricePerDayIntegerDigits = validation.listingPricePerDayIntegerDigits();
@@ -564,11 +558,11 @@ public final class ClientConfigDto {
             return limits;
         }
 
-        public double getPricePerDayMin() {
+        public BigDecimal getPricePerDayMin() {
             return pricePerDayMin;
         }
 
-        public void setPricePerDayMin(final double pricePerDayMin) {
+        public void setPricePerDayMin(final BigDecimal pricePerDayMin) {
             this.pricePerDayMin = pricePerDayMin;
         }
 
