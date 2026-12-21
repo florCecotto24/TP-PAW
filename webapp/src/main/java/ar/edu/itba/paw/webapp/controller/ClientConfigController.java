@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
+import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
@@ -29,6 +30,7 @@ public final class ClientConfigController {
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final CarGalleryUploadPolicy carGalleryUploadPolicy;
     private final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy;
+    private final ReservationChatPolicy reservationChatPolicy;
     private final Environment environment;
 
     @Context
@@ -41,12 +43,14 @@ public final class ClientConfigController {
             final ReservationTimingPolicy reservationTimingPolicy,
             final CarGalleryUploadPolicy carGalleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
+            final ReservationChatPolicy reservationChatPolicy,
             final Environment environment) {
         this.appValidationProperties = appValidationProperties;
         this.appMoneyProperties = appMoneyProperties;
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.carGalleryUploadPolicy = carGalleryUploadPolicy;
         this.chatAttachmentUploadPolicy = chatAttachmentUploadPolicy;
+        this.reservationChatPolicy = reservationChatPolicy;
         this.environment = environment;
     }
 
@@ -60,6 +64,7 @@ public final class ClientConfigController {
                 reservationTimingPolicy,
                 carGalleryUploadPolicy,
                 chatAttachmentUploadPolicy,
+                reservationChatPolicy,
                 environment,
                 selfUri)).build();
     }

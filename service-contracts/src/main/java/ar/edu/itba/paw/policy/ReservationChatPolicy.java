@@ -35,6 +35,11 @@ public final class ReservationChatPolicy {
         this.digestBatchSize = digestBatchSize;
     }
 
+    /** Days after the end of a finished reservation during which its chat stays open. */
+    public int getGraceDaysAfterFinished() {
+        return graceDaysAfterFinished;
+    }
+
     public int getHistoryPageSize() {
         return historyPageSize;
     }

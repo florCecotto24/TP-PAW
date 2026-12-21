@@ -2709,7 +2709,11 @@ components:
             maxAttachmentMegabytes: { type: integer, minimum: 1 }
             messageMaxLength: { type: integer, minimum: 1 }
             historyPageSize: { type: integer, minimum: 1 }
-          required: [maxAttachmentMegabytes, messageMaxLength, historyPageSize]
+            graceDaysAfterFinished:
+              type: integer
+              minimum: 0
+              description: Días después del fin de una reserva finalizada en que su chat sigue abierto.
+          required: [maxAttachmentMegabytes, messageMaxLength, historyPageSize, graceDaysAfterFinished]
         review:
           type: object
           properties:

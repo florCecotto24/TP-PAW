@@ -45,6 +45,8 @@ export interface ClientConfigChatLimits {
   maxAttachmentMegabytes: number;
   messageMaxLength: number;
   historyPageSize: number;
+  /** Days after the end of a finished reservation during which its chat stays open. */
+  graceDaysAfterFinished: number;
 }
 
 export interface ClientConfigReviewLimits {
@@ -115,6 +117,7 @@ export const CLIENT_CONFIG_FALLBACK: ClientConfigDto = {
     maxAttachmentMegabytes: 25,
     messageMaxLength: 1000,
     historyPageSize: 12,
+    graceDaysAfterFinished: 7,
   },
   review: {
     commentMaxLength: 200,

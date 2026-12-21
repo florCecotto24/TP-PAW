@@ -5,6 +5,7 @@ import org.springframework.core.env.Environment;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
+import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
@@ -37,6 +38,7 @@ public final class ClientConfigDto {
             final ReservationTimingPolicy reservationTiming,
             final CarGalleryUploadPolicy galleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
+            final ReservationChatPolicy chatPolicy,
             final Environment environment,
             final String selfUri) {
         final ClientConfigDto dto = new ClientConfigDto();
@@ -49,7 +51,7 @@ public final class ClientConfigDto {
         dto.upload = UploadLimits.from(galleryUploadPolicy, environment);
         dto.money = MoneyLimits.from(moneyProps);
         dto.user = UserLimits.from(validation);
-        dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, environment);
+        dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, chatPolicy);
         dto.review = ReviewLimits.from(validation, reservationTiming);
         dto.listing = ListingLimits.from(validation);
         return dto;
@@ -425,6 +427,7 @@ public final class ClientConfigDto {
         private int maxAttachmentMegabytes;
         private int messageMaxLength;
         private int historyPageSize;
+        private int graceDaysAfterFinished;
 
         public ChatLimits() {
         }
@@ -432,11 +435,12 @@ public final class ClientConfigDto {
         private static ChatLimits from(
                 final AppValidationProperties validation,
                 final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
-                final Environment environment) {
+                final ReservationChatPolicy chatPolicy) {
             final ChatLimits limits = new ChatLimits();
             limits.maxAttachmentMegabytes = chatAttachmentUploadPolicy.getMaxMegabytesRoundedUp();
             limits.messageMaxLength = validation.reservationMessageMaxLength();
-            limits.historyPageSize = readPositiveInt(environment, "app.reservation.chat.history-page-size", 12);
+            limits.historyPageSize = chatPolicy.getHistoryPageSize();
+            limits.graceDaysAfterFinished = chatPolicy.getGraceDaysAfterFinished();
             return limits;
         }
 
@@ -462,6 +466,14 @@ public final class ClientConfigDto {
 
         public void setHistoryPageSize(final int historyPageSize) {
             this.historyPageSize = historyPageSize;
+        }
+
+        public int getGraceDaysAfterFinished() {
+            return graceDaysAfterFinished;
+        }
+
+        public void setGraceDaysAfterFinished(final int graceDaysAfterFinished) {
+            this.graceDaysAfterFinished = graceDaysAfterFinished;
         }
     }
 
@@ -557,10 +569,5 @@ public final class ClientConfigDto {
         public void setPricePerDayFractionDigits(final int pricePerDayFractionDigits) {
             this.pricePerDayFractionDigits = pricePerDayFractionDigits;
         }
-    }
-
-    private static int readPositiveInt(final Environment environment, final String key, final int fallback) {
-        final Integer value = environment.getProperty(key, Integer.class);
-        return value != null && value > 0 ? value : fallback;
     }
 }
