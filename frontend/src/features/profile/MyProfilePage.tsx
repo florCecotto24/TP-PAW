@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Form, Modal } from 'react-bootstrap';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,10 +56,22 @@ function toForm(u: UserDto): ProfileFormValues {
 
 export default function MyProfilePage() {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const myUri = useMyUserUri();
   const sessionStatus = useSessionStore((s) => s.status);
   const sessionUser = useSessionStore((s) => s.currentUser);
   const queryClient = useQueryClient();
+
+  const rawEdit = searchParams.get('edit');
+  const editMode: 'profile' | 'password' | null =
+    rawEdit === 'profile' || rawEdit === 'password' ? rawEdit : null;
+
+  const setEditMode = (mode: 'profile' | 'password' | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (mode) next.set('edit', mode);
+    else next.delete('edit');
+    setSearchParams(next, { replace: true });
+  };
 
   const userQuery = useQuery({
     queryKey: ['profile', 'me', myUri],
@@ -115,9 +128,19 @@ export default function MyProfilePage() {
       </div>
 
       <ProfilePictureCard user={user} onChanged={invalidate} />
-      <ProfileDataCard user={user} userUri={myUri} onSaved={invalidate} />
+      <ProfileDataCard
+        user={user}
+        userUri={myUri}
+        editing={editMode === 'profile'}
+        onEditingChange={(on) => setEditMode(on ? 'profile' : null)}
+        onSaved={invalidate}
+      />
       <DocumentsCard user={user} onChanged={invalidate} />
-      <PasswordCard userUri={myUri} />
+      <PasswordCard
+        userUri={myUri}
+        open={editMode === 'password'}
+        onOpenChange={(on) => setEditMode(on ? 'password' : null)}
+      />
     </div>
   );
 }
@@ -260,14 +283,17 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
 function ProfileDataCard({
   user,
   userUri,
+  editing,
+  onEditingChange,
   onSaved,
 }: {
   user: UserDto;
   userUri: string;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
   onSaved: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<ProfileFormValues>(() => toForm(user));
   const [done, setDone] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'phoneNumber' | 'birthDate' | 'cbu', string>>>({});
@@ -281,7 +307,7 @@ function ProfileDataCard({
     onSuccess: (updated) => {
       useSessionStore.setState({ currentUser: updated as unknown as SessionUserDto });
       setDone(true);
-      setEditing(false);
+      onEditingChange(false);
       onSaved();
     },
     onError: (err) => {
@@ -371,7 +397,7 @@ function ProfileDataCard({
     }
     const patch = diffProfilePatch(user, form);
     if (Object.keys(patch).length === 0) {
-      setEditing(false);
+      onEditingChange(false);
       return;
     }
     mutation.mutate(patch);
@@ -384,7 +410,7 @@ function ProfileDataCard({
       <div className="profile-card profile-card--section">
         <div className="profile-card__section-header">
           <h2 className="profile-section-title">{t('profile.me.optionalSection')}</h2>
-          <Button variant="outline-primary" size="sm" onClick={() => setEditing(true)}>
+          <Button variant="outline-primary" size="sm" onClick={() => onEditingChange(true)}>
             {t('profile.common.edit')}
           </Button>
         </div>
@@ -505,7 +531,7 @@ function ProfileDataCard({
             onClick={() => {
               setForm(toForm(user));
               setFieldErrors({});
-              setEditing(false);
+              onEditingChange(false);
             }}
           >
             {t('profile.common.cancel')}
@@ -739,9 +765,16 @@ function DocumentRow({
 }
 
 // --- Cambio de contraseña ---------------------------------------------------
-function PasswordCard({ userUri }: { userUri: string }) {
+function PasswordCard({
+  userUri,
+  open,
+  onOpenChange,
+}: {
+  userUri: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -758,7 +791,7 @@ function PasswordCard({ userUri }: { userUri: string }) {
     onMutate: () => ({ email: useSessionStore.getState().currentUser?.email }),
     onSuccess: async (_updated, variables, context) => {
       setDone(true);
-      setOpen(false);
+      onOpenChange(false);
       setCurrent('');
       setNext('');
       setConfirm('');
@@ -838,7 +871,7 @@ function PasswordCard({ userUri }: { userUri: string }) {
       )}
 
       {!open ? (
-        <Button variant="outline-primary" onClick={() => setOpen(true)}>
+        <Button variant="outline-primary" onClick={() => onOpenChange(true)}>
           {t('profile.me.changePassword')}
         </Button>
       ) : (
@@ -940,7 +973,7 @@ function PasswordCard({ userUri }: { userUri: string }) {
               type="button"
               variant="outline-secondary"
               onClick={() => {
-                setOpen(false);
+                onOpenChange(false);
                 setFieldErrors({});
                 setCurrent('');
                 setNext('');
