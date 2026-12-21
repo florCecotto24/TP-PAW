@@ -244,7 +244,7 @@ export function useNeighborhoods() {
 async function loadFavoritedCarPaths(favoritesLink: string): Promise<Set<string>> {
   const paths = new Set<string>();
   for (const favorite of await listAllFavorites(favoritesLink)) {
-    const carUri = favorite.links?.car ?? favorite.car;
+    const carUri = favorite.links?.car;
     if (carUri) paths.add(hrefToRelativeApiPath(carUri));
   }
   return paths;
