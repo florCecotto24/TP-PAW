@@ -72,4 +72,18 @@ describe('errors of an upload the server rejects', () => {
     // 3.Assert
     expect(message).toBe(expected);
   });
+
+  it.each([
+    ['error.invalidPage', 'La página tiene que ser 1 o mayor.'],
+    ['error.unknownSort', 'Ese orden no está disponible para este listado.'],
+  ])('testAListRequestTheServerRejectsExplainsWhy %s', (code, expected) => {
+    // 1.Arrange
+    const err = new ApiError(400, { status: 400, code, message: 'server text' });
+
+    // 2.Act
+    const message = resolveApiErrorMessage(i18n.t, err, 'res.list.error');
+
+    // 3.Assert
+    expect(message).toBe(expected);
+  });
 });

@@ -153,6 +153,8 @@
       "reservation.paymentProof.deadlinePassed": "The payment deadline for this reservation has passed.",
       "reservation.paymentReceipt.required": "Upload the payment receipt before confirming the reservation.",
       "reservation.accept.notPending": "Only a pending reservation can be confirmed.",
+      "error.invalidPage": "The page must be 1 or greater.",
+      "error.unknownSort": "That order is not available for this list.",
       "reservation.carReturned.notAllowed": "Can't mark as returned in this state.",
       "reservation.rider.cannotReserveOwnListing": "You can't reserve your own car.",
       "reservation.rider.documentationRequired": "You need to validate your documents to reserve.",
