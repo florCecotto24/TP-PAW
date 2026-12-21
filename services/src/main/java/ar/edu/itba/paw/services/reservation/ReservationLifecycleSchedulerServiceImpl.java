@@ -302,6 +302,30 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         return started;
     }
 
+    /**
+     * Deliberately NOT {@code @Transactional}: each row is finished in its own {@code REQUIRES_NEW}
+     * transaction through {@link ReservationLifecycleRowProcessor}, as the start transition.
+     */
+    @Override
+    public int finishOverdueStartedReservations() {
+        final OffsetDateTime now = OffsetDateTime.now(clock);
+        final OffsetDateTime cutoff = now.minusDays(reservationTimingPolicy.getAutoFinishDaysAfterEnd());
+        final List<Long> candidateIds = reservationService.findStartedReservationIdsWithEndOnOrBefore(cutoff);
+        LOGGER.atInfo().addArgument(candidateIds.size())
+                .log("Reservation finish run: {} started reservation(s) past the return grace period");
+        int finished = 0;
+        for (final Long reservationId : candidateIds) {
+            try {
+                finished += lifecycleRowProcessor.finishStartedIfOverdue(reservationId, cutoff, now);
+            } catch (final RuntimeException e) {
+                LOGGER.atWarn().setCause(e).addArgument(reservationId)
+                        .log("Started→finished transition failed (reservation id={})");
+            }
+        }
+        LOGGER.atInfo().addArgument(finished).log("Reservation finish run: finished {} reservation(s)");
+        return finished;
+    }
+
     // ---------------------------------------------------------------------------------------
     // Per-car analytics
     // ---------------------------------------------------------------------------------------

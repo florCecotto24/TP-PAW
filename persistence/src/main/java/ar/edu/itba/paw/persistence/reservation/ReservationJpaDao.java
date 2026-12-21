@@ -410,6 +410,31 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public List<Long> findStartedReservationIdsWithEndOnOrBefore(final OffsetDateTime cutoff) {
+        return em.createQuery(
+                        "SELECT r.id FROM Reservation r "
+                                + "WHERE r.status = :status AND r.endDate <= :cutoff "
+                                + "ORDER BY r.endDate ASC, r.id ASC",
+                        Long.class)
+                .setParameter("status", Reservation.Status.STARTED)
+                .setParameter("cutoff", cutoff)
+                .getResultList();
+    }
+
+    @Override
+    @Transactional
+    public int finishStartedIfOverdue(
+            final long reservationId, final OffsetDateTime cutoff, final OffsetDateTime now) {
+        final Reservation r = findForUpdate(reservationId);
+        if (r == null || r.getStatus() != Reservation.Status.STARTED || r.getEndDate().isAfter(cutoff)) {
+            return 0;
+        }
+        r.setStatus(Reservation.Status.FINISHED);
+        r.setUpdatedAt(now);
+        return 1;
+    }
+
+    @Override
     public Page<ReservationCard> getOwnerReservationCards(final ReservationSearchCriteria criteria) {
         final int page = criteria.getPage();
         final int pageSize = criteria.getPageSize();

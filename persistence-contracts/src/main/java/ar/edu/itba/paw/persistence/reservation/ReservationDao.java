@@ -129,6 +129,19 @@ public interface ReservationDao {
      */
     int transitionAcceptedToStartedIfDue(long reservationId, OffsetDateTime now);
 
+    /**
+     * Ids of {@link Reservation.Status#STARTED} rows whose planned return ({@code end_date}) is on or before
+     * {@code cutoff}, oldest return first. Used by the scheduled job that finishes trips nobody closed.
+     */
+    List<Long> findStartedReservationIdsWithEndOnOrBefore(OffsetDateTime cutoff);
+
+    /**
+     * When the locked row is still {@link Reservation.Status#STARTED} and its {@code endDate} is on or before
+     * {@code cutoff}, sets {@link Reservation.Status#FINISHED}. The return stays unmarked: only the owner says
+     * the car came back. Returns 0 if the row is absent, no longer started, or not yet due.
+     */
+    int finishStartedIfOverdue(long reservationId, OffsetDateTime cutoff, OffsetDateTime now);
+
     Page<ReservationCard> getOwnerReservationCards(ReservationSearchCriteria criteria);
 
     int updateReservationStatus(long reservationId, String status);

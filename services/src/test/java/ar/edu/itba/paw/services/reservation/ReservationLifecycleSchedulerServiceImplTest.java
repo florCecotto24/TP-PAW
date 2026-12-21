@@ -256,6 +256,24 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Assertions.assertEquals(1, queued);
     }
 
+    @Test
+    void testFinishOverdueStartedReservationsKeepsGoingPastAFailingRow() {
+        // 1. Arrange — three days of grace: the cutoff is three days before now
+        final OffsetDateTime cutoff = NOW.minusDays(3);
+        Mockito.when(reservationTimingPolicy.getAutoFinishDaysAfterEnd()).thenReturn(3);
+        Mockito.when(reservationService.findStartedReservationIdsWithEndOnOrBefore(cutoff))
+                .thenReturn(List.of(RESERVATION_ID, RESERVATION_ID + 1));
+        Mockito.when(lifecycleRowProcessor.finishStartedIfOverdue(RESERVATION_ID, cutoff, NOW))
+                .thenThrow(new IllegalStateException("lock timeout"));
+        Mockito.when(lifecycleRowProcessor.finishStartedIfOverdue(RESERVATION_ID + 1, cutoff, NOW)).thenReturn(1);
+
+        // 2. Act
+        final int finished = schedulerService.finishOverdueStartedReservations();
+
+        // 3. Assert
+        Assertions.assertEquals(1, finished);
+    }
+
     private static ReservationMailPayload reminderPayload(final long reservationId) {
         return ReservationMailPayload.builder()
                 .recipientEmail("r@test.com")

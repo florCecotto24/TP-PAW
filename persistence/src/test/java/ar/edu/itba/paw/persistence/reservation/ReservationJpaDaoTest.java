@@ -432,6 +432,79 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 && loaded.isLoaded(found.getCar().getOwner()));
     }
 
+    @Test
+    void testFindStartedReservationIdsWithEndOnOrBeforeListsTheOverdueTrips() {
+        // 1. Arrange — cutoff 2026-06-10T12:00Z
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long overdue = createAcceptedReservation(
+                cutoff.minusDays(6), cutoff.minusDays(1), Reservation.Status.STARTED);
+        createAcceptedReservation(cutoff.minusDays(2), cutoff.plusHours(1), Reservation.Status.STARTED);
+        createAcceptedReservation(cutoff.minusDays(9), cutoff.minusDays(8), Reservation.Status.FINISHED);
+        em.flush();
+
+        // 2. Act
+        final List<Long> ids = dao.findStartedReservationIdsWithEndOnOrBefore(cutoff);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(overdue), ids);
+    }
+
+    @Test
+    void testFinishStartedIfOverdueFinishesTheTrip() {
+        // 1. Arrange
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = createAcceptedReservation(
+                cutoff.minusDays(6), cutoff.minusDays(1), Reservation.Status.STARTED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "finished",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testFinishStartedIfOverdueLeavesTheReturnUnmarked() {
+        // 1. Arrange — only the owner says the car came back
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = createAcceptedReservation(
+                cutoff.minusDays(6), cutoff.minusDays(1), Reservation.Status.STARTED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                Boolean.FALSE,
+                jdbcTemplate.queryForObject(
+                        "SELECT car_returned FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testFinishStartedIfOverdueWaitsForTheGracePeriod() {
+        // 1. Arrange — the planned return is after the cutoff
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = createAcceptedReservation(
+                cutoff.minusDays(2), cutoff.plusHours(1), Reservation.Status.STARTED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final int updated = dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
+    }
+
     private long startedPaidReservation() {
         final long reservationId = createAcceptedReservation(
                 OffsetDateTime.parse("2026-06-08T10:00:00Z"),

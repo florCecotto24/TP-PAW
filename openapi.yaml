@@ -2969,7 +2969,12 @@ components:
         endDate: { type: string, format: date-time, description: UTC. }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         totalPrice: { type: number }
-        carReturned: { type: boolean }
+        carReturned:
+          type: boolean
+          description: >
+            Lo marca el dueño, y la reserva pasa a `finished`. Una `started` que nadie cierra pasa sola a
+            `finished` unos días después de la devolución prevista (`app.reservation.auto-finish-days-after-end`)
+            con `carReturned` en false: el dueño todavía puede marcarla para habilitar su reseña.
         carReturnedAt:
           type: string
           format: date-time

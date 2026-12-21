@@ -382,6 +382,12 @@ public class ReservationServiceImpl implements ReservationService {
         return schedulerService.transitionAcceptedReservationsToStarted();
     }
 
+    // Deliberately NOT @Transactional, as the start transition above: each row commits on its own.
+    @Override
+    public int finishOverdueStartedReservations() {
+        return schedulerService.finishOverdueStartedReservations();
+    }
+
     @Override
     @Transactional
     public boolean attachPaymentReceipt(
@@ -658,6 +664,19 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public int transitionAcceptedToStartedIfDue(final long reservationId, final OffsetDateTime now) {
         return reservationDao.transitionAcceptedToStartedIfDue(reservationId, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findStartedReservationIdsWithEndOnOrBefore(final OffsetDateTime cutoff) {
+        return reservationDao.findStartedReservationIdsWithEndOnOrBefore(cutoff);
+    }
+
+    @Override
+    @Transactional
+    public int finishStartedIfOverdue(
+            final long reservationId, final OffsetDateTime cutoff, final OffsetDateTime now) {
+        return reservationDao.finishStartedIfOverdue(reservationId, cutoff, now);
     }
 
     @Override

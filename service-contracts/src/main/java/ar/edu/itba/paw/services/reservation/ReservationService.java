@@ -178,6 +178,12 @@ public interface ReservationService {
     int transitionAcceptedReservationsToStarted();
 
     /**
+     * Batch job: finishes the {@link Reservation.Status#STARTED} reservations whose planned return passed more
+     * than {@code app.reservation.auto-finish-days-after-end} days ago, without marking the return.
+     */
+    int finishOverdueStartedReservations();
+
+    /**
      * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
      * policy. The reservation stays pending until the rider confirms the payment.
      *
@@ -475,6 +481,15 @@ public interface ReservationService {
      * {@link Reservation.Status#STARTED}. Returns rows updated (0 or 1).
      */
     int transitionAcceptedToStartedIfDue(long reservationId, OffsetDateTime now);
+
+    /** {@link Reservation.Status#STARTED} reservations whose planned return is on or before {@code cutoff}. */
+    List<Long> findStartedReservationIdsWithEndOnOrBefore(OffsetDateTime cutoff);
+
+    /**
+     * When still {@link Reservation.Status#STARTED} and {@code endDate <= cutoff}, sets
+     * {@link Reservation.Status#FINISHED}, leaving the return unmarked. Returns rows updated (0 or 1).
+     */
+    int finishStartedIfOverdue(long reservationId, OffsetDateTime cutoff, OffsetDateTime now);
 
     /** Reservations that should receive the return-reminder email within the configured hours-before-checkout. */
     List<Reservation> findReservationsForReturnReminderEmail(OffsetDateTime now, int hoursBeforeCheckout);
