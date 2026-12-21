@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.services.reservation;
 
 import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
+import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
+import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.car.CarService;
@@ -35,21 +37,21 @@ final class ReservationBookingChecks {
      */
     Car lockBookable(final long riderId, final long carId) {
         final User rider = userService.getUserByIdForUpdate(riderId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
         if (rider.isDeleted()) {
             throw new UserDeletedException();
         }
         if (rider.isBlocked()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_BLOCKED);
         }
         carService.lockForReservationWrite(carId);
         final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (car.getStatus() != Car.Status.ACTIVE) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
         if (userService.isBlocked(car.getOwnerId())) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_OWNER_BLOCKED);
         }
         return car;
     }

@@ -93,8 +93,14 @@ public interface ReservationService {
     /**
      * Rider reservation from the web form: validate {@code riderId}, car/dates/availability, then create the reservation.
      *
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for validation errors (message key in {@link ar.edu.itba.paw.exception.MessageKeys})
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the interval overlaps existing reservations
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or times
+     *         (message key in {@link ar.edu.itba.paw.exception.MessageKeys})
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the car or the rider does
+     *         not exist
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the owner
+     *         is blocked, the rider owns the car or lacks the documents to reserve
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the car is not ACTIVE or
+     *         the interval overlaps existing reservations
      */
     Reservation submitRiderReservationByCar(
             long riderId,
@@ -112,9 +118,10 @@ public interface ReservationService {
      * total price from the per-day plan, replaces the covering availability links and resets the
      * payment-proof deadline relative to the moment of the edit.
      *
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for validation errors
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the new interval
-     *         overlaps another blocking reservation for the same car
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or times
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the owner is blocked
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation can no
+     *         longer be edited or the new interval overlaps another blocking reservation for the same car
      */
     Reservation editPendingReservationByRider(
             long riderId,

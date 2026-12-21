@@ -24,9 +24,13 @@ public interface ReservationPaymentService {
      * blocked. The reservation stays pending: {@link #acceptWithPaymentReceipt} confirms the payment.
      *
      * @return true when the reservation had no receipt before
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the file is invalid, the
-     *         reservation is not a pending one of the rider, its payment deadline passed, or the rider, the car
-     *         or its owner stopped being bookable
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the file is invalid
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the reservation is not
+     *         one of the rider, or its car or rider no longer exists
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the
+     *         owner is blocked
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation is not
+     *         pending, its payment deadline passed or the car is no longer ACTIVE
      */
     boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
 
@@ -36,9 +40,12 @@ public interface ReservationPaymentService {
      * {@link #attachPaymentReceipt}.
      *
      * @return the accepted reservation
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the reservation is not a
-     *         pending one of the rider, has no receipt, its payment deadline passed, or the rider, the car or
-     *         its owner stopped being bookable
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the reservation is not
+     *         one of the rider, or its car or rider no longer exists
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the
+     *         owner is blocked
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation is not
+     *         pending, has no receipt, its payment deadline passed or the car is no longer ACTIVE
      */
     Reservation acceptWithPaymentReceipt(long riderId, long reservationId);
 

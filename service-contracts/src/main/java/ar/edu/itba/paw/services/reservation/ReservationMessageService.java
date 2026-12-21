@@ -32,8 +32,9 @@ public interface ReservationMessageService {
      * in the reservation ("read up to here"), and gets the message back. Empty when the message is not
      * in the reservation. Must not be folded into GET/poll (REST: GET must not mutate).
      *
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationMessageException when the viewer is not a
-     *     participant, the chat is closed, or the viewer sent that message.
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the viewer is not a
+     *     participant or sent that message
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the chat is closed
      */
     Optional<ReservationMessageDto> markSeenUpTo(long viewerUserId, long reservationId, long messageId);
 

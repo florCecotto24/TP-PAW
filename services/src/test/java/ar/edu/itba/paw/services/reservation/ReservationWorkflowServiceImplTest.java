@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
+import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -103,8 +104,8 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
 
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
         Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_BLOCKED, thrown.getMessageCode());
@@ -134,8 +135,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(blockedRider));
 
         // 2. Act
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
 
@@ -187,8 +188,8 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(pausedCar));
 
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
         Assertions.assertEquals(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, thrown.getMessageCode());
@@ -259,8 +260,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
                 Mockito.eq(carId), Mockito.isNull(), Mockito.any(), Mockito.any(), Mockito.eq(1));
 
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         sharedId, carId, null, "2030-06-01T10:00", "2030-06-02T18:00"));
         Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING, thrown.getMessageCode());
@@ -515,8 +516,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(reservationService.markCarReturned(reservationId, ownerId)).thenReturn(0);
 
         // 2. Act
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
                 () -> workflowService.markCarReturnedByOwner(ownerId, reservationId));
 
         // 3. Assert
@@ -625,8 +626,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(userService.isBlocked(10L)).thenReturn(true);
 
         // 2. Act
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
 
@@ -645,8 +646,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(userService.getUserByIdForUpdate(20L)).thenReturn(Optional.of(lockedRider));
 
         // 2. Act
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
 
@@ -700,8 +701,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(queryService.getRiderReservationById(20L, 77L)).thenReturn(Optional.of(expired));
 
         // 2. Act
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
                 () -> workflowService.editPendingReservationByRider(20L, 77L, "2030-06-03T10:00", "2030-06-04T18:00"));
 
         // 3. Assert
@@ -719,8 +720,8 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(userService.isBlocked(10L)).thenReturn(true);
 
         // 2. Act
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
                 () -> workflowService.editPendingReservationByRider(20L, 78L, "2030-06-03T10:00", "2030-06-04T18:00"));
 
         // 3. Assert
