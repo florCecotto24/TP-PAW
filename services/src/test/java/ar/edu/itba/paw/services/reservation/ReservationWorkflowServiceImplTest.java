@@ -98,6 +98,7 @@ class ReservationWorkflowServiceImplTest {
 
     @Test
     void testSubmitRiderReservationByCarThrowsWhenOwnerIsBlocked() {
+        // 1.Arrange
         final long carId = 1L;
         final long riderId = 20L;
         final long ownerId = 10L;
@@ -114,10 +115,13 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
 
+        // 2.Act
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_BLOCKED, thrown.getMessageCode());
     }
 
@@ -184,6 +188,7 @@ class ReservationWorkflowServiceImplTest {
 
     @Test
     void testSubmitRiderReservationByCarThrowsWhenCarIsNotActive() {
+        // 1.Arrange
         final long carId = 1L;
         final long riderId = 20L;
         final long ownerId = 10L;
@@ -198,10 +203,13 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(pausedCar));
 
+        // 2.Act
         final ReservationConflictException thrown = Assertions.assertThrows(
                 ReservationConflictException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, thrown.getMessageCode());
     }
 
@@ -223,6 +231,7 @@ class ReservationWorkflowServiceImplTest {
 
     @Test
     void testSubmitRiderReservationByCarThrowsWhenRiderIsTheOwner() {
+        // 1.Arrange
         final long carId = 1L;
         final long sharedId = 7L;
         final User user = User.identities(sharedId, "self@test.com", "Self", "User");
@@ -237,10 +246,13 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(sharedId)).thenReturn(Optional.of(user));
 
+        // 2.Act
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         sharedId, carId, null, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING, thrown.getMessageCode());
     }
 

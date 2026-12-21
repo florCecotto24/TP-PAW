@@ -14,6 +14,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -69,57 +73,62 @@ class ReservationPricingServiceImplTest {
 
     @Test
     void testCalculateBillableDaysWhenWallDatesSpanSixteenDaysReturnsSixteen() {
+        // 1.Arrange
         final OffsetDateTime startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T10:00");
         final OffsetDateTime endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-30T18:00");
 
+        // 2.Act
         final long billableDays = pricingService.calculateBillableDays(startDate, endDate);
 
+        // 3.Assert
         Assertions.assertEquals(16L, billableDays);
     }
 
     @Test
     void testCalculateBillableDaysWhenCrossingMidnightReturnsTwo() {
+        // 1.Arrange
         final OffsetDateTime startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T23:00");
         final OffsetDateTime endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-16T01:00");
 
+        // 2.Act
         final long billableDays = pricingService.calculateBillableDays(startDate, endDate);
 
+        // 3.Assert
         Assertions.assertEquals(2L, billableDays);
     }
 
     @Test
     void testCalculateBillableDaysWhenEndNotAfterStartReturnsZero() {
+        // 1.Arrange
         final OffsetDateTime startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T10:00");
         final OffsetDateTime endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T10:00");
 
+        // 2.Act
         final long billableDays = pricingService.calculateBillableDays(startDate, endDate);
 
+        // 3.Assert
         Assertions.assertEquals(0L, billableDays);
     }
 
-    @Test
-    void testNormalizeClientReservationTotalAcceptsPlainDigits() {
-        Assertions.assertEquals("1234", pricingService.normalizeClientReservationTotal("1234").orElse(null));
+    @ParameterizedTest
+    @CsvSource({ "1234, 1234", "' 1234.56 ', 1234.56" })
+    void testNormalizeClientReservationTotalAcceptsAPlainAmount(final String input, final String expected) {
+        // 2.Act
+        final Optional<String> normalized = pricingService.normalizeClientReservationTotal(input);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(expected), normalized);
     }
 
-    @Test
-    void testNormalizeClientReservationTotalAcceptsSingleDecimal() {
-        Assertions.assertEquals("1234.56", pricingService.normalizeClientReservationTotal(" 1234.56 ").orElse(null));
-    }
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "12a", "   " })
+    void testNormalizeClientReservationTotalRejectsWhatIsNotAnAmount(final String input) {
+        // 2.Act
+        final Optional<String> normalized = pricingService.normalizeClientReservationTotal(input);
 
-    @Test
-    void testNormalizeClientReservationTotalRejectsLetters() {
-        Assertions.assertTrue(pricingService.normalizeClientReservationTotal("12a").isEmpty());
-    }
-
-    @Test
-    void testNormalizeClientReservationTotalRejectsBlank() {
-        Assertions.assertTrue(pricingService.normalizeClientReservationTotal("   ").isEmpty());
-    }
-
-    @Test
-    void testNormalizeClientReservationTotalRejectsNull() {
-        Assertions.assertTrue(pricingService.normalizeClientReservationTotal(null).isEmpty());
+        // 3.Assert
+        Assertions.assertTrue(normalized.isEmpty());
     }
 
     @Test
