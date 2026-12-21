@@ -156,7 +156,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
 
       {!list.isLoading && items.length === 0 ? (
         <EmptyState
-          icon={activeFilters ? 'search' : 'calendar-event'}
+          icon={activeFilters ? 'bi-search' : 'bi-calendar-event'}
           title={
             activeFilters
               ? t('myReservations.noResults.title')
@@ -317,7 +317,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
       {!list.isLoading && items.length === 0 ? (
         activeFilters ? (
           <EmptyState
-            icon="search"
+            icon="bi-search"
             title={t('myReservations.noResults.title')}
             actions={(
               <Link to={clearHref} className="btn btn-outline-secondary">
@@ -327,13 +327,13 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
           />
         ) : scopedToCar ? (
           <EmptyState
-            icon="car-front"
+            icon="bi-car-front"
             title={t('res.list.ownerCarEmpty.title')}
             description={t('res.list.ownerCarEmpty.description')}
           />
         ) : (
           <EmptyState
-            icon="calendar-event"
+            icon="bi-calendar-event"
             title={t('res.list.ownerEmpty.title')}
             description={t('res.list.ownerEmpty.description')}
             actions={(

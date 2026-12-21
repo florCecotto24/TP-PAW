@@ -95,7 +95,7 @@ export default function AdminCarsPage() {
       {list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.loading && list.items.length === 0 ? (
-        <EmptyState icon="car-front" title={t('admin.cars.empty')} inCard />
+        <EmptyState icon="bi-car-front" title={t('admin.cars.empty')} inCard />
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (

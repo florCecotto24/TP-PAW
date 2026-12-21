@@ -90,7 +90,7 @@ export function activeFilterChips(
       `neighborhood-${id}`,
       name,
       { ...filters, neighborhoodIds: rest?.length ? rest : undefined },
-      'geo-alt',
+      'bi-geo-alt',
     );
   }
 
@@ -104,14 +104,14 @@ export function activeFilterChips(
         flexMonth: undefined,
         flexDays: undefined,
       },
-      'calendar3',
+      'bi-calendar3',
     );
   } else if (filters.from || filters.until) {
     without(
       'dates',
       datesLabel(filters, text),
       { ...filters, from: undefined, until: undefined },
-      'calendar3',
+      'bi-calendar3',
     );
   }
 
@@ -143,7 +143,7 @@ export function activeFilterChips(
         ...filters,
         rating: rest.length ? rest : undefined,
       },
-      'star-fill',
+      'bi-star-fill',
     );
   }
 

@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint \"src/**/*.{ts,tsx}\""
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"build/**/*.ts\""
   },
   "dependencies": {
     "@fontsource-variable/encode-sans": "5.3.1",

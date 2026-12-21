@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 export interface ActiveFilterChipProps {
   label: string;
   onRemove: () => void;
-  /** Bootstrap Icons name without the {@code bi-} prefix (e.g. {@code geo-alt}). */
+  /** Bootstrap Icons class (e.g. {@code bi-geo-alt}). */
   icon?: string;
 }
 
@@ -12,7 +12,7 @@ export default function ActiveFilterChip({ label, onRemove, icon }: ActiveFilter
   const { t } = useTranslation();
   return (
     <li className="ry-active-chip">
-      {icon ? <i className={`bi bi-${icon} ry-active-chip__icon`} aria-hidden="true"></i> : null}
+      {icon ? <i className={`bi ${icon} ry-active-chip__icon`} aria-hidden="true"></i> : null}
       <span>{label}</span>
       <button
         type="button"

@@ -9,7 +9,7 @@ export default function SpecCard({ icon, label, value }: SpecCardProps) {
   return (
     <li className="ry-spec">
       <span className="ry-spec__icon" aria-hidden="true">
-        <i className={`bi bi-${icon}`}></i>
+        <i className={`bi ${icon}`}></i>
       </span>
       <span className="ry-spec__text">
         <span className="ry-spec__label">{label}</span>

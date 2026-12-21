@@ -11,27 +11,27 @@ export default function DetailSpecs({ car }: { car: CarDto }) {
         {t('carDetail.specification')}
       </h2>
       <ul className="ry-spec-list">
-        <SpecCard icon="car-front" label={t('browse.detail.spec.type')} value={t(`browse.carType.${car.type}`)} />
+        <SpecCard icon="bi-car-front" label={t('browse.detail.spec.type')} value={t(`browse.carType.${car.type}`)} />
         <SpecCard
-          icon="gear-wide-connected"
+          icon="bi-gear-wide-connected"
           label={t('browse.detail.spec.transmission')}
           value={t(`browse.transmission.${car.transmission}`)}
         />
         <SpecCard
-          icon="fuel-pump"
+          icon="bi-fuel-pump"
           label={t('browse.detail.spec.fuel')}
           value={t(`browse.powertrain.${car.powertrain}`)}
         />
         {car.year != null ? (
-          <SpecCard icon="calendar3" label={t('browse.detail.spec.year')} value={String(car.year)} />
+          <SpecCard icon="bi-calendar3" label={t('browse.detail.spec.year')} value={String(car.year)} />
         ) : null}
         <SpecCard
-          icon="calendar-check"
+          icon="bi-calendar-check"
           label={t('browse.detail.spec.minRental')}
           value={t('browse.detail.spec.minRentalDays', { count: car.minimumRentalDays })}
         />
         <SpecCard
-          icon="shield-check"
+          icon="bi-shield-check"
           label={t('browse.detail.spec.insurance')}
           value={
             car.hasInsurance

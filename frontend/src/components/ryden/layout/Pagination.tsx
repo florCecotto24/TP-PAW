@@ -99,11 +99,11 @@ export default function Pagination({
     <li key={key}>
       {enabled ? (
         <PageLink page={page} label={label} className="ry-page-btn">
-          <i className={`bi bi-${icon}`} aria-hidden="true"></i>
+          <i className={`bi ${icon}`} aria-hidden="true"></i>
         </PageLink>
       ) : (
         <button type="button" className="ry-page-btn" aria-label={label} disabled>
-          <i className={`bi bi-${icon}`} aria-hidden="true"></i>
+          <i className={`bi ${icon}`} aria-hidden="true"></i>
         </button>
       )}
     </li>
@@ -139,15 +139,15 @@ export default function Pagination({
   return (
     <nav aria-label={t('pagination.navAria')} className="ry-pagination mt-4">
       <ul className="ry-pagination__list">
-        {arrowItem('chevron-double-left', 0, hasPrev, t('pagination.first'), 'chevron-double-left')}
-        {arrowItem('chevron-left', currentPage - 1, hasPrev, t('pagination.prev'), 'chevron-left')}
+        {arrowItem('chevron-double-left', 0, hasPrev, t('pagination.first'), 'bi-chevron-double-left')}
+        {arrowItem('chevron-left', currentPage - 1, hasPrev, t('pagination.prev'), 'bi-chevron-left')}
         {windowStart > 0 ? numberItem(0) : null}
         {windowStart > 1 ? ellipsis('gap-start') : null}
         {pages.map((p) => numberItem(p))}
         {windowEnd < totalPages - 2 ? ellipsis('gap-end') : null}
         {windowEnd < totalPages - 1 ? numberItem(totalPages - 1) : null}
-        {arrowItem('chevron-right', currentPage + 1, hasNext, t('pagination.next'), 'chevron-right')}
-        {arrowItem('chevron-double-right', totalPages - 1, hasNext, t('pagination.last'), 'chevron-double-right')}
+        {arrowItem('chevron-right', currentPage + 1, hasNext, t('pagination.next'), 'bi-chevron-right')}
+        {arrowItem('chevron-double-right', totalPages - 1, hasNext, t('pagination.last'), 'bi-chevron-double-right')}
       </ul>
       <p className="ry-pagination__status">
         {t('pagination.status', { page: currentPage + 1, total: totalPages })}

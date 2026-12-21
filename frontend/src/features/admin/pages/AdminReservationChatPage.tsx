@@ -100,7 +100,7 @@ export default function AdminReservationChatPage() {
       {resolvingMessages || list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!resolvingMessages && !list.loading && list.items.length === 0 ? (
-        <EmptyState icon="chat-dots" title={t('admin.reservationChat.noMessages')} inCard />
+        <EmptyState icon="bi-chat-dots" title={t('admin.reservationChat.noMessages')} inCard />
       ) : null}
 
       {!resolvingMessages && !list.loading && list.items.length > 0 ? (

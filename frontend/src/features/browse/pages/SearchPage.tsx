@@ -189,7 +189,7 @@ export default function SearchPage() {
             {loaded && cars.length === 0 ? (
               activeFilters ? (
                 <EmptyState
-                  icon="search"
+                  icon="bi-search"
                   title={t('search.empty.title')}
                   description={t('search.empty.description')}
                   actions={
@@ -200,7 +200,7 @@ export default function SearchPage() {
                 />
               ) : (
                 <EmptyState
-                  icon="search"
+                  icon="bi-search"
                   title={t('search.empty.noCars.title')}
                   description={t('search.empty.noCars.description')}
                   actions={

@@ -122,7 +122,7 @@ export default function CarCard({
               aria-label={t(favorited ? 'carCard.favorite.remove' : 'carCard.favorite.add')}
               title={t(favorited ? 'carCard.favorite.remove' : 'carCard.favorite.add')}
             >
-              <i className={`bi bi-heart${favorited ? '-fill' : ''}`} aria-hidden="true"></i>
+              <i className={`bi ${favorited ? 'bi-heart-fill' : 'bi-heart'}`} aria-hidden="true"></i>
             </button>
           </form>
         ) : null}

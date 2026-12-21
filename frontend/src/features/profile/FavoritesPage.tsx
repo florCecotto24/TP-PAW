@@ -119,7 +119,7 @@ function FavoritesList({ user }: { user: UserDto }) {
         </div>
       ) : showEmpty ? (
         <EmptyState
-          icon="heart"
+          icon="bi-heart"
           title={t('profile.favorites.emptyTitle')}
           description={t('profile.favorites.empty')}
           actions={

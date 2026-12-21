@@ -255,7 +255,7 @@ export default function AdminUsersPage() {
 
       {!list.loading && list.items.length === 0 ? (
         <EmptyState
-          icon="people"
+          icon="bi-people"
           title={hasActiveFilters ? t('admin.users.emptyFiltered') : t('admin.users.empty')}
           inCard
         />

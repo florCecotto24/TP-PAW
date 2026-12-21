@@ -118,7 +118,7 @@ export default function DetailHeader({
               disabled={save.busy}
               onClick={save.onToggle}
             >
-              <i className={`bi bi-heart${save.saved ? '-fill ry-detail-pill__saved' : ''}`} aria-hidden="true"></i>
+              <i className={`bi ${save.saved ? 'bi-heart-fill ry-detail-pill__saved' : 'bi-heart'}`} aria-hidden="true"></i>
               {save.saved ? t('browse.detail.saved') : t('browse.detail.save')}
             </button>
           ) : null}

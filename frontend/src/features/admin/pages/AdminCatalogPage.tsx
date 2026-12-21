@@ -102,7 +102,7 @@ export default function AdminCatalogPage() {
         <h2 className="h5 fw-semibold mb-3">{t('admin.catalog.pendingBrandsTitle')}</h2>
         {brands.loading ? <LoadingBlock variant="inline" className="mb-3" /> : null}
         {!brands.loading && brands.items.length === 0 ? (
-          <EmptyState icon="tags" title={t('admin.catalog.empty')} inCard />
+          <EmptyState icon="bi-tags" title={t('admin.catalog.empty')} inCard />
         ) : null}
         {!brands.loading && brands.items.length > 0 ? (
           <div className="card ry-glass-flat">
@@ -152,7 +152,7 @@ export default function AdminCatalogPage() {
         <h2 className="h5 fw-semibold mb-3">{t('admin.catalog.pendingModelsTitle')}</h2>
         {models.loading ? <LoadingBlock variant="inline" className="mb-3" /> : null}
         {!models.loading && models.items.length === 0 ? (
-          <EmptyState icon="list-ul" title={t('admin.catalog.emptyModels')} inCard />
+          <EmptyState icon="bi-list-ul" title={t('admin.catalog.emptyModels')} inCard />
         ) : null}
         {!models.loading && models.items.length > 0 ? (
           <div className="card ry-glass-flat overflow-hidden">

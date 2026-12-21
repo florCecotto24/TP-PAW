@@ -66,7 +66,7 @@ describe('activeFilterChips', () => {
     const chips = chipsOf(query);
 
     // 3.Assert
-    expect(chips[0]).toMatchObject({ label: 'Belgrano', icon: 'geo-alt' });
+    expect(chips[0]).toMatchObject({ label: 'Belgrano', icon: 'bi-geo-alt' });
   });
 
   it('testDatesMakeOneChipThatDropsBoth', () => {

@@ -48,7 +48,7 @@ export default function AdminReservationsPage() {
       {guardLoading || list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.loading && list.items.length === 0 ? (
-        <EmptyState icon="calendar-check" title={t('admin.reservations.empty')} inCard />
+        <EmptyState icon="bi-calendar-check" title={t('admin.reservations.empty')} inCard />
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
