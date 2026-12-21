@@ -72,10 +72,38 @@ info:
 
     ## Modificaciones concurrentes
 
-    Usuarios, autos y reservas tienen control optimista de versión: si otra
-    request modificó el mismo recurso entre que esta lo leyó y lo escribió, la
-    escritura se descarta y responde `409` con código `error.conflict`. El
-    cliente recarga el recurso y vuelve a intentar.
+    Usuarios, autos y reservas tienen control optimista de versión del lado
+    del servidor: si otra request modificó el mismo recurso entre que esta lo
+    leyó y lo escribió, la escritura se descarta y responde `409` con código
+    `error.conflict`. El cliente recarga el recurso y vuelve a intentar.
+
+    Alcance real: la versión no se expone ni viaja en las representaciones, y
+    los `PUT`/`PATCH` no aceptan `If-Match` (no hay `412 Precondition Failed`).
+    El chequeo cubre la ventana dentro de una request; no detecta que un
+    cliente escriba a partir de un `GET` viejo hecho en otra request. Los
+    `ETag` que devuelven algunos `GET` sirven solo para el GET condicional
+    (`If-None-Match` → `304`), nunca como precondición de una escritura.
+
+    ## Negociación de contenido
+
+    Cada operación declara los tipos que sirve y los que acepta:
+
+    - Un `Accept` que no admite ninguno de los tipos de la respuesta da
+      `406 Not Acceptable` (por ejemplo, `application/json` sobre un recurso
+      que solo sirve su tipo propio `vnd.paw`, o sobre un binario que solo
+      sirve imágenes o PDF).
+    - Un `Content-Type` que la operación no consume da `415 Unsupported Media
+      Type` (por ejemplo, `application/json` en vez del tipo `vnd.paw` del
+      recurso, o un comprobante que no es imagen ni PDF).
+
+    ## Idioma
+
+    Los mensajes de error (`message` de `ErrorDto`) salen en el idioma pedido:
+    primero el de `Accept-Language` si es uno soportado (`es`, `en`), si no el
+    último idioma guardado del usuario autenticado (`latestLocale`), y si no
+    español. Toda respuesta de error lleva `Vary: Accept-Language`. El campo
+    `code` es estable e independiente del idioma: el cliente decide por
+    `code`, nunca por `message`.
 
 servers:
   - url: /paw-2026a-08/api
