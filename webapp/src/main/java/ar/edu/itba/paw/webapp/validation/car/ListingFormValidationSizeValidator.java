@@ -5,6 +5,7 @@ import java.util.Locale;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,7 @@ public final class ListingFormValidationSizeValidator
     private Kind kind;
     private String messageKey;
 
+    @Autowired
     public ListingFormValidationSizeValidator(
             final ListingFormValidationPolicy policy, final MessageSource messageSource) {
         this.policy = policy;

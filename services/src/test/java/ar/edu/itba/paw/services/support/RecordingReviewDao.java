@@ -31,12 +31,12 @@ import ar.edu.itba.paw.persistence.review.ReviewDao;
  * answers coherently from that stored state. Tests observe writes only through those reads (or
  * through the value the SUT returns after re-reading), never through a recorded call list.
  *
- * <p>{@code stub*} helpers pre-stage read-side state: {@link #stubExistsReview} forces the
+ * {@code stub*} helpers pre-stage read-side state: {@link #stubExistsReview} forces the
  * "already reviewed" answer for negative-path tests, and {@link #stubReservation} registers the
  * {@link Reservation} a subsequent insert will be attached to (the DAO contract only receives the
  * reservation id, but a coherent {@link Review} row needs the entity to resolve its car/rider).
  *
- * <p>Limitations kept deliberately small: the optional {@code imageId} is not materialized into an
+ * Limitations kept deliberately small: the optional {@code imageId} is not materialized into an
  * {@link ar.edu.itba.paw.models.domain.file.Image} (no image rows exist in this fake), and rows
  * whose reservation car has no resolvable owner are excluded from owner-side averages.
  */

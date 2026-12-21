@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
@@ -19,6 +20,7 @@ public final class CarCreateRequestSupport {
 
     private final CarModelService carModelService;
 
+    @Autowired
     public CarCreateRequestSupport(final CarModelService carModelService) {
         this.carModelService = carModelService;
     }

@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -36,6 +37,7 @@ public final class CarResourceAccess {
     private final CarService carService;
     private final ReservationService reservationService;
 
+    @Autowired
     public CarResourceAccess(final CarService carService, final ReservationService reservationService) {
         this.carService = carService;
         this.reservationService = reservationService;

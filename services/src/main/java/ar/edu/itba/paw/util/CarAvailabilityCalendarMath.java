@@ -22,8 +22,8 @@ import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
  * Stateless calendar math used by {@code CarAvailabilityServiceImpl}: range subtraction,
  * adjacent-day merging, identical-projection collapsing, and the wall-day pickup-lead clip.
  *
- * <p>Extracted to a utility class so the orchestrating service can stay focused on transaction
- * boundaries + DAO/policy coordination, keeping its line count under the per-service budget.</p>
+ * Extracted to a utility class so the orchestrating service can stay focused on transaction
+ * boundaries + DAO/policy coordination, keeping its line count under the per-service budget.
  */
 public final class CarAvailabilityCalendarMath {
 

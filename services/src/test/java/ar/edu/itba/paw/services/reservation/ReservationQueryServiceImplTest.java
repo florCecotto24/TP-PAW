@@ -23,8 +23,8 @@ import ar.edu.itba.paw.models.domain.user.User;
  * methods (id lookups, reminder-window passthrough) that don't Act the larger query
  * paths covered by the DAO integration tests.
  *
- * <p>Architectural rule: this service no longer touches {@code ReservationDao}; tests mock
- * {@link ReservationService} (the sole DAO owner) instead.</p>
+ * Architectural rule: this service no longer touches {@code ReservationDao}; tests mock
+ * {@link ReservationService} (the sole DAO owner) instead.
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationQueryServiceImplTest {

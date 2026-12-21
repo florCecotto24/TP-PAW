@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
-/** Phase 1 coverage: refund-overdue queries that drive the owner-blocking sweep. */
+/** Refund-overdue queries that drive the owner-blocking sweep. */
 class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Autowired

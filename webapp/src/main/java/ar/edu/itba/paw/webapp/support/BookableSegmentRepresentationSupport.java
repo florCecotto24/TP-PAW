@@ -8,6 +8,7 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -23,6 +24,7 @@ public final class BookableSegmentRepresentationSupport {
     private final CarAvailabilityService carAvailabilityService;
     private final CarResourceAccess carResourceAccess;
 
+    @Autowired
     public BookableSegmentRepresentationSupport(
             final CarAvailabilityService carAvailabilityService,
             final CarResourceAccess carResourceAccess) {

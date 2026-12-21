@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -12,7 +13,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 /**
  * Authorization predicates for reservation resources.
  *
- * <p>See {@link UserResourceAccess} for the {@code is*} vs. {@code require*} split rationale. The
+ * See {@link UserResourceAccess} for the {@code is*} vs. {@code require*} split rationale. The
  * {@code require*} methods remain only where the check is conditional on parsed PATCH body content
  * (the reservation controller's PATCH endpoint routes {@code carReturned}/{@code startDate} to
  * different roles depending on which fields the caller sent) or where the outcome is a
@@ -25,6 +26,7 @@ public final class ReservationResourceAccess {
 
     private final ReservationService reservationService;
 
+    @Autowired
     public ReservationResourceAccess(final ReservationService reservationService) {
         this.reservationService = reservationService;
     }

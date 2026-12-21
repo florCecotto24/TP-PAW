@@ -6,9 +6,9 @@ import java.util.List;
 /**
  * Immutable filters and paging for rider or owner reservation card lists (status, vehicle facets, price, rating, sort).
  *
- * <p>Paging, vehicle facets, price range, rating bands and sort are normalized by
+ * Paging, vehicle facets, price range, rating bands and sort are normalized by
  * {@link BaseSearchCriteria} (as in its sibling criteria types); this subclass only adds the
- * reservation-specific scope: participant ids, car id, status filters and free-text query.</p>
+ * reservation-specific scope: participant ids, car id, status filters and free-text query.
  */
 public final class ReservationSearchCriteria extends BaseSearchCriteria {
 

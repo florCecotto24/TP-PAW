@@ -183,7 +183,7 @@ public interface ReservationService {
      */
     Optional<StoredFile> findPaymentReceiptForParticipant(long userId, long reservationId);
 
-    /** {@link BinaryContent} variant of {@link #findPaymentReceiptForParticipant} for download endpoints (issue #16). */
+    /** {@link BinaryContent} variant of {@link #findPaymentReceiptForParticipant} for download endpoints. */
     Optional<BinaryContent> findPaymentReceiptContentForParticipant(long userId, long reservationId);
 
     /** Admin download of the payment receipt without participant scoping. */
@@ -195,7 +195,7 @@ public interface ReservationService {
     /** Refund receipt file when the viewer is rider or owner on a cancelled reservation that has one. */
     Optional<StoredFile> findRefundReceiptForParticipant(long userId, long reservationId);
 
-    /** {@link BinaryContent} variant of {@link #findRefundReceiptForParticipant} for download endpoints (issue #16). */
+    /** {@link BinaryContent} variant of {@link #findRefundReceiptForParticipant} for download endpoints. */
     Optional<BinaryContent> findRefundReceiptContentForParticipant(long userId, long reservationId);
 
     /** Admin download of the refund receipt without participant scoping. */

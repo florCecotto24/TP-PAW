@@ -5,6 +5,7 @@ import java.util.List;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
@@ -28,6 +29,7 @@ public final class CarPatchSupport {
     private final CarService carService;
     private final CarPictureService carPictureService;
 
+    @Autowired
     public CarPatchSupport(final CarService carService, final CarPictureService carPictureService) {
         this.carService = carService;
         this.carPictureService = carPictureService;

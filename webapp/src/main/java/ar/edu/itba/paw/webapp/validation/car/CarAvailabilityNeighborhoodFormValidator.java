@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.validation.car;
 import ar.edu.itba.paw.services.location.LocationService;
 import ar.edu.itba.paw.webapp.form.car.AvailabilityCreateForm;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
@@ -15,6 +16,7 @@ public final class CarAvailabilityNeighborhoodFormValidator implements Validator
 
     private final LocationService locationService;
 
+    @Autowired
     public CarAvailabilityNeighborhoodFormValidator(final LocationService locationService) {
         this.locationService = locationService;
     }

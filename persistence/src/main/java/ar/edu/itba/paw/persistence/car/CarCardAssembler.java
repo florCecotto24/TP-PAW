@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -33,6 +34,7 @@ class CarCardAssembler {
     /** Cover pictures belong to {@code CarPicture}, so their query is that DAO's. */
     private final CarPictureDao carPictureDao;
 
+    @Autowired
     CarCardAssembler(final CarPictureDao carPictureDao) {
         this.carPictureDao = carPictureDao;
     }

@@ -21,7 +21,7 @@ import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
  * "my reservations" card lists for rider / owner / car / admin, search-criteria sanitisation,
  * and the blocking / refund-overdue lookups consumed by other services and views.
  *
- * <p>The mutating side of the lifecycle lives in {@link ReservationWorkflowService}; the
+ * The mutating side of the lifecycle lives in {@link ReservationWorkflowService}; the
  * money side in {@link ReservationPaymentService}; the per-car analytics in
  * {@link ReservationLifecycleSchedulerService}.
  */

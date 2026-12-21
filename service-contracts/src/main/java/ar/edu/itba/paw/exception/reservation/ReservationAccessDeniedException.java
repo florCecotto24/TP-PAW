@@ -8,8 +8,8 @@ import ar.edu.itba.paw.exception.MessageKeys;
  * access to the reservation under the requested viewer role (e.g. cancelling as "owner"
  * a reservation the user does not own, or whose row is missing for the given role).
  *
- * <p>Controllers should react with a generic redirect ({@code /my-reservations}); they
- * MUST NOT leak whether the reservation actually exists or is just inaccessible.</p>
+ * Controllers should react with a generic redirect ({@code /my-reservations}); they
+ * MUST NOT leak whether the reservation actually exists or is just inaccessible.
  */
 public final class ReservationAccessDeniedException extends ReservationException {
 

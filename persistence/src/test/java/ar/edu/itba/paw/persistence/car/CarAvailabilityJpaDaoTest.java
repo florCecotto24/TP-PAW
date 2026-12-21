@@ -20,7 +20,7 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
-/** Phase 7 coverage: layered availability rows with kind and "most recent createdAt wins" lookup. */
+/** Layered availability rows with kind and most-recent-wins lookup. */
 class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Autowired

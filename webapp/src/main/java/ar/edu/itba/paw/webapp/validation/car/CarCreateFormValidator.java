@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.validation.car;
 
 import java.time.Year;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
@@ -20,6 +21,7 @@ public final class CarCreateFormValidator implements Validator {
 
     private final CarValidationPolicy carValidationPolicy;
 
+    @Autowired
     public CarCreateFormValidator(final CarValidationPolicy carValidationPolicy) {
         this.carValidationPolicy = carValidationPolicy;
     }

@@ -48,9 +48,9 @@ import ar.edu.itba.paw.services.user.UserService;
  * Owns car_availability persistence + owner-driven mutations (create/edit/withdraw/listing) +
  * publish-flow validations (rider lead, wall calendar, minimum rental days).
  *
- * <p>The bookable-day calendar derivations + per-car pricing aggregates live in
+ * The bookable-day calendar derivations + per-car pricing aggregates live in
  * {@link CarAvailabilityCalendarServiceImpl}; the corresponding methods are kept on this
- * service's interface (back-compat) and delegated through.</p>
+ * service's interface (back-compat) and delegated through.
  */
 @Service
 public class CarAvailabilityServiceImpl implements CarAvailabilityService {

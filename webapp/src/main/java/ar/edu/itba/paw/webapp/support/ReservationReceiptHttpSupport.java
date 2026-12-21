@@ -11,6 +11,7 @@ import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
@@ -29,6 +30,7 @@ public final class ReservationReceiptHttpSupport {
     private final UploadLimits uploadLimits;
     private final ReservationResourceAccess reservationResourceAccess;
 
+    @Autowired
     public ReservationReceiptHttpSupport(
             final ReservationService reservationService,
             final CurrentUserResolver currentUserResolver,

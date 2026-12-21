@@ -12,8 +12,8 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
  * when pricing the reservation. The per-day winning availability is resolved at read time by date
  * range and {@code MAX(created_at)}; no per-row date segmentation is persisted.
  *
- * <p>Access is restricted to
- * {@link ar.edu.itba.paw.services.reservation.ReservationAvailabilityServiceImpl}.</p>
+ * Access is restricted to
+ * {@link ar.edu.itba.paw.services.reservation.ReservationAvailabilityServiceImpl}.
  */
 public interface ReservationAvailabilityDao {
 

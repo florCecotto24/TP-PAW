@@ -17,8 +17,8 @@ import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
  * to the service, in a transport-neutral shape so {@link ar.edu.itba.paw.services.car.CarAvailabilityService}
  * does not depend on web-tier types.
  *
- * <p>The {@code periodPrices} list mirrors {@code periods} positionally and may be shorter or
- * contain nulls: callers fall back to {@link #pricePerDay()} for any missing slot.</p>
+ * The {@code periodPrices} list mirrors {@code periods} positionally and may be shorter or
+ * contain nulls: callers fall back to {@link #pricePerDay()} for any missing slot.
  */
 public final class AvailabilityCreateInput {
 

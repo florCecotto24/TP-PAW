@@ -41,7 +41,7 @@ import ar.edu.itba.paw.util.format.MoneyFormat;
  * individual reservation services (workflow, payment, scheduler) under the project's
  * per-file size budget and makes the email side of the lifecycle easier to scan in one place.
  *
- * <p>Each public method swallows {@link RuntimeException} from the mail layer so a transient
+ * Each public method swallows {@link RuntimeException} from the mail layer so a transient
  * mail failure never aborts the surrounding transaction. Interactive flows inject
  * {@link EmailService}, which is the {@code @Primary}
  * {@link ar.edu.itba.paw.services.email.TransactionalEmailServiceDecorator}: dispatches run in

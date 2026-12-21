@@ -5,6 +5,7 @@ import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -33,6 +34,7 @@ public final class ReservationItemSupport {
     private final ReservationDtoEnricher reservationDtoEnricher;
     private final ReservationListSupport reservationListSupport;
 
+    @Autowired
     public ReservationItemSupport(
             final ReservationService reservationService,
             final AdminService adminService,

@@ -52,8 +52,8 @@ public interface ReservationMessageService {
 
     /**
      * Same participant scoping as {@link #findMessageAttachmentForParticipant} but returns a
-     * detached {@link BinaryContent} value object so download endpoints don't leak the JPA
-     * entity (issue #16).
+     * detached {@link BinaryContent} value object so download endpoints do not leak the JPA
+     * entity.
      */
     Optional<BinaryContent> findMessageAttachmentContentForParticipant(
             long viewerUserId, long reservationId, long messageId);

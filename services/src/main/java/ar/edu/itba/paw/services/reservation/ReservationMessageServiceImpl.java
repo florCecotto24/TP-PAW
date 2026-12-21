@@ -365,8 +365,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findMessageAttachmentContentForParticipant(
             final long viewerUserId, final long reservationId, final long messageId) {
-        // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
+        // Map to a detached value object inside this transaction so the controller does not
+        // depend on the JPA entity.
         return findMessageAttachmentForParticipant(viewerUserId, reservationId, messageId)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }

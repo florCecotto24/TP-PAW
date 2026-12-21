@@ -20,7 +20,7 @@ import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
  *       reservations this month, and the next active reservation date.</li>
  * </ul>
  *
- * <p>Payment / refund reminders and the refund-overdue sweep live in
+ * Payment / refund reminders and the refund-overdue sweep live in
  * {@link ReservationPaymentService}.
  */
 public interface ReservationLifecycleSchedulerService {

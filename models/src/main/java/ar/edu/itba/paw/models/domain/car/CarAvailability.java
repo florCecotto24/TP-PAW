@@ -141,9 +141,6 @@ public class CarAvailability {
         this.neighborhood = b.neighborhood;
         this.checkInTime = b.checkInTime;
         this.checkOutTime = b.checkOutTime;
-        // Transitional defaults during Phase 2: legacy constructors and partial builders inherit
-        // sensible values so existing tests keep working. Phase 5 will rewire all call sites and
-        // these defaults can move to strict requireNonNull in build().
         this.kind = b.kind != null ? b.kind : Kind.OFFERED;
         final OffsetDateTime now = OffsetDateTime.now();
         this.createdAt = b.createdAt != null ? b.createdAt : now;

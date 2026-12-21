@@ -11,6 +11,7 @@ import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
@@ -45,6 +46,7 @@ public final class CarAvailabilityHttpSupport {
     private final PaginationSupport paginationSupport;
     private final CarRepresentationSupport carRepresentationSupport;
 
+    @Autowired
     public CarAvailabilityHttpSupport(
             final CarService carService,
             final CarAvailabilityService carAvailabilityService,

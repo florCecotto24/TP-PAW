@@ -38,8 +38,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * owners. Read queries come from {@link ReservationQueryService}; emails from
  * {@link ReservationMailComposer}.
  *
- * <p>Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).</p>
+ * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
+ * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
  */
 @Service
 public class ReservationPaymentServiceImpl implements ReservationPaymentService {
@@ -146,7 +146,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         // PENDING / no-receipt eligibility is enforced atomically in attachPaymentReceiptAndAccept.
         final int updated = reservationService.attachPaymentReceiptAndAccept(reservationId, riderId, file.getId());
         if (updated == 0) {
-            // Compensate orphan blob if attach lost a race (or TX boundaries change later) — R18.
+            // Compensate orphan blob if attach lost a race or transaction boundaries change later.
             storedFileService.deleteById(file.getId());
             throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_CONFLICT);
         }
@@ -174,8 +174,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findPaymentReceiptContentForParticipant(
             final long userId, final long reservationId) {
-        // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
+        // Map to a detached value object inside this transaction so the controller does not
+        // depend on the JPA entity.
         return findPaymentReceiptForParticipant(userId, reservationId)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }
@@ -217,7 +217,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         final StoredFile file = storedFileService.create(ownerUserId, originalFilename, contentType, data);
         final int updated = reservationService.attachRefundReceipt(reservationId, ownerUserId, file.getId());
         if (updated == 0) {
-            // Compensate orphan blob if attach lost a race (or TX boundaries change later) — R18.
+            // Compensate orphan blob if attach lost a race or transaction boundaries change later.
             storedFileService.deleteById(file.getId());
             throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }

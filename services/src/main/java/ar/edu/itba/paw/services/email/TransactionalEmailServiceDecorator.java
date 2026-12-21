@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.email;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class TransactionalEmailServiceDecorator implements EmailService {
 
     private final EmailService delegate;
 
+    @Autowired
     public TransactionalEmailServiceDecorator(@Qualifier("emailServiceImpl") final EmailService delegate) {
         this.delegate = delegate;
     }

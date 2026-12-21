@@ -48,8 +48,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * {@link ReservationMailComposer}; the refund-obligation email that follows a confirmed
  * cancellation to {@link ReservationPaymentService}.
  *
- * <p>Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).</p>
+ * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
+ * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
  */
 @Service
 public class ReservationWorkflowServiceImpl implements ReservationWorkflowService {
@@ -471,8 +471,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (!OffsetDateTime.now(ZoneOffset.UTC).isAfter(r.getEndDate())) {
             throw new RiderReservationException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
-        // ACCEPTED/STARTED: flujo normal. FINISHED sin carReturned: permite destrabar
-        // la reseña del owner (el submit exige carReturned).
+        // ACCEPTED/STARTED follow the normal flow; FINISHED without carReturned lets the owner
+        // unblock their review (review submission requires carReturned).
         if (r.getStatus() != Reservation.Status.ACCEPTED
                 && r.getStatus() != Reservation.Status.STARTED
                 && r.getStatus() != Reservation.Status.FINISHED) {
