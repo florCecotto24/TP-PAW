@@ -242,11 +242,11 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final long reservationId = startedPaidReservation();
 
         // 2. Act
-        final int updated = dao.applyAdminCarPauseCancellation(
-                reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
+        Assertions.assertEquals("started", statusOf(reservationId));
     }
 
     @Test
@@ -368,10 +368,11 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.clear();
 
         // 2. Act
-        final int updated = dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+        dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
+        Assertions.assertEquals("started", statusOf(reservationId));
     }
 
     private long startedPaidReservation() {
@@ -673,10 +674,11 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.clear();
 
         // 2. Act
-        final PaymentConfirmation outcome = dao.acceptWithPaymentReceipt(reservationId, riderId, now);
+        dao.acceptWithPaymentReceipt(reservationId, riderId, now);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(PaymentConfirmation.RECEIPT_MISSING, outcome);
+        Assertions.assertEquals("pending", statusOf(reservationId));
     }
 
     @Test
@@ -769,10 +771,11 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
 
         // 2.Act
-        final int accepted = dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
 
         // 3.Assert
-        Assertions.assertEquals(0, accepted);
+        Assertions.assertEquals("cancelled_by_rider", statusOf(reservationId));
     }
 
     private long overduePendingReservation(final Long receiptId, final OffsetDateTime now) {
@@ -899,11 +902,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final long receiptId = insertStoredFile("late-receipt.pdf");
 
         // 2. Act
-        final ReceiptAttachment attachment =
-                dao.attachPaymentReceipt(reservationId, riderId, receiptId, OffsetDateTime.now(ZoneOffset.UTC));
+        dao.attachPaymentReceipt(reservationId, riderId, receiptId, OffsetDateTime.now(ZoneOffset.UTC));
+        em.flush();
 
         // 3. Assert
-        Assertions.assertFalse(attachment.isAttached());
+        Assertions.assertNull(jdbcTemplate.queryForObject(
+                "SELECT payment_receipt_file_id FROM reservations WHERE id = ?", Long.class, reservationId));
     }
 
     @Test
@@ -932,11 +936,13 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
 
         // 2. Act
-        final int updated = dao.updateRiderPendingReservationPeriod(
+        dao.updateRiderPendingReservationPeriod(
                 reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"));
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
+        Assertions.assertEquals(0, new BigDecimal("100.00").compareTo(jdbcTemplate.queryForObject(
+                "SELECT total_price FROM reservations WHERE id = ?", BigDecimal.class, reservationId)));
     }
 
     @Test
@@ -963,10 +969,11 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'accepted' WHERE id = ?", reservationId);
 
         // 2. Act
-        final int cancelled = dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
+        dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, cancelled);
+        Assertions.assertEquals("accepted", statusOf(reservationId));
     }
 
     // --- Editing a pending reservation must not extend its unpaid hold.
@@ -998,11 +1005,13 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "pending", now.plusDays(10), now.plusDays(12), now.minusMinutes(5), null);
 
         // 2. Act
-        final int updated = dao.updateRiderPendingReservationPeriod(
+        dao.updateRiderPendingReservationPeriod(
                 reservationId, riderId, now.plusDays(20), now.plusDays(22), new BigDecimal("300.00"));
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
+        Assertions.assertEquals(0, new BigDecimal("100.00").compareTo(jdbcTemplate.queryForObject(
+                "SELECT total_price FROM reservations WHERE id = ?", BigDecimal.class, reservationId)));
     }
 
     @Test
@@ -1035,7 +1044,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update(
                 "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ? WHERE id = ?",
                 receiptId, reservationId);
-        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+        final OffsetDateTime deadline = OffsetDateTime.parse("2026-06-11T12:00:00Z");
 
         // 2. Act
         dao.updateParticipantCancellationWithRefundMeta(reservationId, Reservation.Status.CANCELLED_BY_OWNER, deadline);
@@ -1061,8 +1070,9 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.flush();
 
         // 3. Assert — without a deadline the overdue-refund sweep would never pick it up
-        Assertions.assertNotNull(jdbcTemplate.queryForObject(
-                "SELECT refund_proof_deadline_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId));
+        Assertions.assertEquals(deadline.toInstant(), jdbcTemplate.queryForObject(
+                "SELECT refund_proof_deadline_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId)
+                .toInstant());
     }
 
     @Test
@@ -1273,10 +1283,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimPickupReminderEmailSent(reservationId);
+        dao.claimPickupReminderEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT pickup_reminder_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1286,10 +1298,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimReturnReminderEmailSent(reservationId);
+        dao.claimReturnReminderEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT return_reminder_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1299,10 +1313,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET car_returned = TRUE WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimReturnCheckoutEmailSent(reservationId);
+        dao.claimReturnCheckoutEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT return_checkout_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1312,10 +1328,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimReturnCheckoutEmailSent(reservationId);
+        dao.claimReturnCheckoutEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT return_checkout_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1325,10 +1343,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimRiderReviewInviteEmailSent(reservationId);
+        dao.claimRiderReviewInviteEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT rider_review_invite_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1338,10 +1358,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimPendingPaymentProofEmailSent(reservationId);
+        dao.claimPendingPaymentProofEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT pending_paymentproof_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1351,10 +1373,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("UPDATE reservations SET payment_refund_required = FALSE WHERE id = ?", reservationId);
 
         // 2. Act
-        final int claimed = dao.claimPendingRefundEmailSent(reservationId);
+        dao.claimPendingRefundEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT pending_refund_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1364,10 +1388,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         insertReview(reservationId, true);
 
         // 2. Act
-        final int claimed = dao.claimRiderReviewInviteEmailSent(reservationId);
+        dao.claimRiderReviewInviteEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT rider_review_invite_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1378,10 +1404,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 insertStoredFile("paid.pdf"), reservationId);
 
         // 2. Act
-        final int claimed = dao.claimPendingPaymentProofEmailSent(reservationId);
+        dao.claimPendingPaymentProofEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT pending_paymentproof_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
@@ -1392,10 +1420,12 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 insertStoredFile("refunded.pdf"), reservationId);
 
         // 2. Act
-        final int claimed = dao.claimPendingRefundEmailSent(reservationId);
+        dao.claimPendingRefundEmailSent(reservationId);
+        em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, claimed);
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT pending_refund_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
     @Test
