@@ -19,7 +19,7 @@ import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
 import { ApiError, followAllPages } from '../../api/client';
 import type { UserDto } from '../../api/types';
-import { hrefToRelativeApiPath, lastPathSegment } from '../../api/uri';
+import { hrefToRelativeApiPath } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
@@ -233,27 +233,26 @@ export function useNeighborhoods() {
 // --- Favorites: resources under currentUser.links.favorites ----------------
 // POST adds (car URN in the body), DELETE on the favorite's self removes it.
 
-async function loadFavoritedCarIds(favoritesLink: string): Promise<Set<string>> {
-  const ids = new Set<string>();
+async function loadFavoritedCarPaths(favoritesLink: string): Promise<Set<string>> {
+  const paths = new Set<string>();
   for (const favorite of await listAllFavorites(favoritesLink)) {
-    const id = lastPathSegment(favorite.car);
-    if (id) ids.add(id);
+    const carUri = favorite.links?.car ?? favorite.car;
+    if (carUri) paths.add(hrefToRelativeApiPath(carUri));
   }
-  return ids;
+  return paths;
 }
 
-/** IDs de autos favoritos del usuario logueado (para grids de browse). */
+/** Canonical car paths favorited by the signed-in user (for browse grids). */
 export function useFavoritedCarIds() {
   const favoritesLink = useSessionStore((s) => s.currentUser?.links?.favorites);
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
   return useQuery({
-    queryKey: ['browse', 'favorites', 'ids', userSelf],
+    queryKey: ['browse', 'favorites', 'paths', userSelf],
     enabled: !!favoritesLink && !!userSelf,
     queryFn: async () => {
       try {
-        return await loadFavoritedCarIds(favoritesLink as string);
+        return await loadFavoritedCarPaths(favoritesLink as string);
       } catch (err) {
-        // Sesión vencida sin refresh válido: no romper la grilla ni spamear la consola.
         if (err instanceof ApiError && err.status === 401) {
           return new Set<string>();
         }
@@ -282,10 +281,10 @@ export function useBrowseCarFavorite(car: CarSummaryDto) {
   const isLoggedIn = useSessionStore((s) => s.status === 'authenticated');
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
   const favoritable = isCarFavoritable(car, isLoggedIn, userSelf);
-  const carId = lastPathSegment(car.links?.self ?? '');
+  const carPath = car.links?.self ? hrefToRelativeApiPath(car.links.self) : '';
   const favIdsQuery = useFavoritedCarIds();
   const favorited =
-    favoritable && carId !== '' && (favIdsQuery.data?.has(carId) ?? false);
+    favoritable && carPath !== '' && (favIdsQuery.data?.has(carPath) ?? false);
   const toggleFavorite = useToggleFavorite();
 
   return {

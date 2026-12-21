@@ -2,7 +2,7 @@
  * Port of {@code detailReservationForm.js} — bookable-segment range projection for car detail.
  */
 
-import { idFromUri } from '../../api/uri';
+import { hrefToRelativeApiPath } from '../../api/uri';
 import type { BookableSegmentDto } from './hooks';
 
 export interface BookableSegment {
@@ -230,13 +230,14 @@ export function isMinRentalDaysViolated(
 
 export function initialDefaultDates(
   segments: BookableSegment[],
-  searchNeighborhoodIds: number[],
+  searchNeighborhoodUris: readonly string[],
 ): Date[] {
-  if (searchNeighborhoodIds.length === 0) return [];
+  if (searchNeighborhoodUris.length === 0) return [];
+  const targetPaths = new Set(searchNeighborhoodUris.map(hrefToRelativeApiPath));
   const matchSeg = segments.find(
     (seg) =>
       seg.neighborhoodUri != null &&
-      searchNeighborhoodIds.some((nid) => idFromUri(seg.neighborhoodUri) === String(nid)),
+      targetPaths.has(hrefToRelativeApiPath(seg.neighborhoodUri)),
   );
   if (!matchSeg) return [];
   const d1 = dayStartFromYmd(matchSeg.from);

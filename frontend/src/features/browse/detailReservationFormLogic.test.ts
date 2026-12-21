@@ -29,10 +29,10 @@ describe('detailReservationFormLogic', () => {
     expect(initialDefaultDates(segments, [])).toEqual([]);
   });
 
-  it('testInitialDefaultDatesMatchesNeighborhoodByIdFromUri', () => {
+  it('testInitialDefaultDatesMatchesNeighborhoodByCanonicalUri', () => {
     // 1.Arrange / 2.Act
-    const dates = initialDefaultDates(segments, [9]);
-    // 3.Assert — idFromUri strips query; does not rely on endsWith path shape
+    const dates = initialDefaultDates(segments, ['/neighborhoods/9']);
+    // 3.Assert — canonical path strips query and normalizes /api prefix
     expect(dates).toHaveLength(2);
     expect(dates[0].getFullYear()).toBe(2026);
     expect(dates[0].getMonth()).toBe(8); // September
@@ -40,9 +40,14 @@ describe('detailReservationFormLogic', () => {
     expect(dates[1].getDate()).toBe(3);
   });
 
+  it('testInitialDefaultDatesRejectsDifferentCollectionWithSameTrailingId', () => {
+    // 2.Act / 3.Assert
+    expect(initialDefaultDates(segments, ['/cars/9'])).toEqual([]);
+  });
+
   it('testInitialDefaultDatesReturnsEmptyWhenNoSegmentMatches', () => {
     // 2.Act / 3.Assert
-    expect(initialDefaultDates(segments, [99])).toEqual([]);
+    expect(initialDefaultDates(segments, ['/neighborhoods/99'])).toEqual([]);
   });
 
   /** 8–10 Jan at 95.000 from one availability, 11 Jan at 99.000 from a newer one over it. */

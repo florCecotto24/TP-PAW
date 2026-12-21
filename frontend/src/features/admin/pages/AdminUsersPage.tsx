@@ -5,6 +5,7 @@ import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { pageIndexFromParams, totalPagesOf, withPageIndex } from '../../../api/pageParam';
 import type { UserDto } from '../../../api/types';
+import { sameResource } from '../../../api/uri';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { paths } from '../../../routes/paths';
@@ -19,7 +20,6 @@ import {
 } from '../adminListFilters';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
-import { idFromSelf } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 
@@ -87,7 +87,6 @@ export default function AdminUsersPage() {
   const { t } = useTranslation();
   const errorMessage = useAdminErrorMessage();
   const currentUser = useSessionStore((s) => s.currentUser);
-  const currentUserId = idFromSelf(currentUser?.links);
 
   const [searchParams, setSearchParams] = useSearchParams();
   // Filtros aplicados viven en la URL (sanitizados); draft es solo el form editable.
@@ -277,8 +276,7 @@ export default function AdminUsersPage() {
               </thead>
               <tbody>
                 {list.items.map((user) => {
-                  const userId = idFromSelf(user.links);
-                  const isMe = userId === currentUserId;
+                  const isMe = sameResource(user.links.self, currentUser?.links?.self);
                   const busy = busySelf === user.links.self;
                   const roleKey = user.role === 'admin' ? 'admin' : 'user';
                   const statusKey = user.blocked ? 'blocked' : 'active';
