@@ -617,7 +617,7 @@ public class UserServiceImplTest {
         Assertions.assertEquals(99L, result.getId());
         Assertions.assertEquals(UserRole.ADMIN, result.getUserRole());
         Assertions.assertEquals(10L, result.getRoleAssignedBy().orElse(null));
-        Assertions.assertTrue(result.getEmailValidated().orElse(false));
+        Assertions.assertTrue(result.isEmailValidated());
     }
 
     @Test
