@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
 
 import i18n from '../../../i18n';
 import SearchPage from './SearchPage';
@@ -21,8 +22,38 @@ vi.mock('../hooks', async (importOriginal) => {
   return {
     ...actual,
     useSearchCarsPage: () => search.state,
+    useNeighborhoods: () => ({ data: [] }),
   };
 });
+
+// jsdom has no matchMedia: the filter drawer (an offcanvas) asks for its breakpoint.
+function stubMatchMedia() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
+
+/** The search page at {@code entry}, with the current URL and the browser's Back. */
+function renderAt(entry: string) {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/search" element={<Harness />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function currentUrl(): string {
+  return screen.getByLabelText('url').textContent ?? '';
+}
 
 /** Shows the current URL and offers the browser's Back. */
 function Harness() {
@@ -44,23 +75,22 @@ describe('SearchPage', () => {
 
   beforeEach(() => {
     search.state = LOADED;
+    stubMatchMedia();
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('testBackUndoesASortChange', async () => {
+  it('testBackUndoesASortChange', () => {
     // 1.Arrange
-    render(
-      <MemoryRouter initialEntries={['/search?q=fiat']}>
-        <Routes>
-          <Route path="/search" element={<Harness />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    fireEvent.click(await screen.findByRole('button', { name: 'Precio: menor a mayor' }));
-    expect(screen.getByLabelText('url').textContent).toContain('sort=');
+    renderAt('/search?q=fiat');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ordenar por' }), {
+      target: { value: 'price,asc' },
+    });
+    expect(currentUrl()).toContain('sort=price%2Casc');
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'back' }));
@@ -82,7 +112,7 @@ describe('SearchPage', () => {
 
     // 3.Assert — neither a count nor the empty state
     expect(screen.queryByText(/autos? disponibles?/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByText('Todavía no se publicó ningún auto')).not.toBeInTheDocument();
   });
 
   it('testErrorHidesEmptyState', () => {
@@ -98,7 +128,62 @@ describe('SearchPage', () => {
 
     // 3.Assert — only the error
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByText('Todavía no se publicó ningún auto')).not.toBeInTheDocument();
     expect(screen.queryByText(/autos? disponibles?/i)).not.toBeInTheDocument();
+  });
+
+  it('testTogglingAChipAddsAHistoryEntry', () => {
+    // 1.Arrange
+    renderAt('/search?query=fiat');
+    fireEvent.click(screen.getByRole('button', { name: 'Nafta', pressed: false }));
+    expect(currentUrl()).toContain('powertrain=gasoline');
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+
+    // 3.Assert — Back undoes the chip alone
+    expect(currentUrl()).toBe('?query=fiat');
+  });
+
+  it('testRemovingAnActiveChipDropsItFromUrl', () => {
+    // 1.Arrange
+    renderAt('/search?powertrain=gasoline&powertrain=hybrid');
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro: Nafta' }));
+
+    // 3.Assert
+    expect(currentUrl()).toBe('?powertrain=hybrid&page=0');
+  });
+
+  it('testPriceAppliesOnceAfterTyping', () => {
+    // 1.Arrange
+    vi.useFakeTimers();
+    renderAt('/search?query=fiat');
+    const minimum = screen.getByLabelText('Mínimo');
+
+    // 2.Act — three keystrokes, then the pause
+    fireEvent.change(minimum, { target: { value: '5' } });
+    fireEvent.change(minimum, { target: { value: '50' } });
+    fireEvent.change(minimum, { target: { value: '500' } });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    const applied = currentUrl();
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+
+    // 3.Assert — one entry: a single Back returns to the search before the price
+    expect([applied, currentUrl()]).toEqual(['?query=fiat&priceMin=500&page=0', '?query=fiat']);
+  });
+
+  it('testClearFiltersDropsQueryAndDates', () => {
+    // 1.Arrange
+    renderAt('/search?query=fiat&from=2027-01-08&until=2027-01-11&powertrain=gasoline&sort=price,asc');
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+
+    // 3.Assert — query, dates, filters and order all go
+    expect(currentUrl()).toBe('?page=0');
   });
 });

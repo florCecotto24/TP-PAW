@@ -27,6 +27,11 @@ export interface ExploreSearchFormProps {
   initial?: SearchFilters;
   /** Si se define, no navega: actualiza filtros en el caller (página de búsqueda). */
   onApply?: (filters: SearchFilters) => void;
+  /**
+   * With the filter row (the home). Without it the form is only the search bar: query, dates and
+   * flexible month, and "Buscar" keeps the other filters of {@code initial} (the search page's panel).
+   */
+  showFilters?: boolean;
 }
 
 type MultiFilters = Record<string, string[]>;
@@ -78,6 +83,7 @@ export default function ExploreSearchForm({
   clearFiltersHref = paths.search,
   initial = EMPTY_INITIAL,
   onApply,
+  showFilters = true,
 }: ExploreSearchFormProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -98,19 +104,25 @@ export default function ExploreSearchForm({
     initial.flexDays != null ? String(initial.flexDays) : '',
   );
 
-  // Keep draft fields aligned with URL/applied filters (back/forward, parent updates).
-  const initialKey = JSON.stringify(initial);
+  // Keep draft fields aligned with URL/applied filters (back/forward, parent updates). The bar's
+  // fields only follow their own values, so a filter applied elsewhere keeps what is being typed.
+  const barKey = JSON.stringify([initial.q, initial.from, initial.until, initial.flexible, initial.flexMonth, initial.flexDays]);
   useEffect(() => {
     setQuery(initial.q ?? '');
     setFrom(initial.from ?? '');
     setUntil(initial.until ?? '');
+    setFlexible(Boolean(initial.flexible));
+    setFlexMonth(initial.flexMonth ?? '');
+    setFlexDays(initial.flexDays != null ? String(initial.flexDays) : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when URL/applied filters change
+  }, [barKey]);
+
+  const initialKey = JSON.stringify(initial);
+  useEffect(() => {
     setPriceMin(initial.priceMin != null ? String(initial.priceMin) : '');
     setPriceMax(initial.priceMax != null ? String(initial.priceMax) : '');
     setSelectedFilters(toMulti(initial));
     setNeighborhoodIds(initial.neighborhoodIds ?? []);
-    setFlexible(Boolean(initial.flexible));
-    setFlexMonth(initial.flexMonth ?? '');
-    setFlexDays(initial.flexDays != null ? String(initial.flexDays) : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when URL/applied filters change
   }, [initialKey]);
 
@@ -164,22 +176,27 @@ export default function ExploreSearchForm({
     </div>
   );
 
-  const buildFilters = (): SearchFilters =>
-    fromMulti(
+  const buildFilters = (): SearchFilters => {
+    const bar: SearchFilters = {
+      q: query.trim() || undefined,
+      from: flexible ? undefined : from || undefined,
+      until: flexible ? undefined : until || undefined,
+      flexible: flexible || undefined,
+      flexMonth: flexible && flexMonth ? flexMonth : undefined,
+      flexDays: flexible && flexDays ? Number(flexDays) : undefined,
+      sort: initial.sort,
+    };
+    if (!showFilters) return { ...initial, ...bar };
+    return fromMulti(
       {
-        q: query.trim() || undefined,
-        from: flexible ? undefined : from || undefined,
-        until: flexible ? undefined : until || undefined,
-        flexible: flexible || undefined,
-        flexMonth: flexible && flexMonth ? flexMonth : undefined,
-        flexDays: flexible && flexDays ? Number(flexDays) : undefined,
+        ...bar,
         priceMin: priceMin ? Number(priceMin) : undefined,
         priceMax: priceMax ? Number(priceMax) : undefined,
-        sort: initial.sort,
       },
       selectedFilters,
       neighborhoodIds,
     );
+  };
 
   const onFlexibleChange = (enabled: boolean) => {
     setFlexible(enabled);
@@ -228,6 +245,7 @@ export default function ExploreSearchForm({
       formId={formId}
       formClass={formClass}
       actionPath={actionPath}
+      showFilters={showFilters}
       allowFlexibleSearch={allowFlexibleSearch}
       showClearFilters={showClear}
       clearFiltersHref={clearFiltersHref}

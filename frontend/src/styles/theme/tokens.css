@@ -41,6 +41,7 @@
     --glass-control-bg:       rgba(255, 255, 255, 0.75);
     --glass-control-bg-hover: rgba(255, 255, 255, 0.96);
     --glass-control-bg-disabled: rgba(255, 255, 255, 0.45);
+    --glass-field-bg:         rgba(255, 255, 255, 0.8);
     --glass-card-bg:          rgba(255, 255, 255, 0.82);
     --glass-raised-bg:        rgba(255, 255, 255, 0.92);
     --color-on-primary:       #FFFFFF;

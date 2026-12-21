@@ -68,6 +68,16 @@ export function ratingFilterOptions(): ExploreFilterOption[] {
   return ['5', '4', '3'].map((key) => ({ key, label: `${key}+` }));
 }
 
+/** The rating chips of the search panel: 3 or more, 4 or more, and 5. */
+export function ratingChipOptions(
+  t: (key: string, options?: Record<string, unknown>) => string,
+): ExploreFilterOption[] {
+  return ['3', '4', '5'].map((key) => ({
+    key,
+    label: key === '5' ? key : t('search.ratingAtLeast', { value: key }),
+  }));
+}
+
 export function priceMarketFilterOptions(t: (key: string) => string): ExploreFilterOption[] {
   return [
     {

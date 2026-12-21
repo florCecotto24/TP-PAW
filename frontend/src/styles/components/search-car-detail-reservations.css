@@ -160,17 +160,11 @@
     min-width: 16rem;
 }
 
-/* Toggle text of the neighborhood toggle + selects of the car details (type / powertrain / transmission) */
-.explore-filter-dropdown__label,
-select.form-select.ryden-car-spec-select {
+/* Toggle text of the neighborhood toggle */
+.explore-filter-dropdown__label {
     font-weight: 400;
     font-size: 0.875rem;
     line-height: 1.5;
-}
-
-select.form-select.ryden-car-spec-select option {
-    font-weight: 400;
-    font-size: 0.875rem;
 }
 
 /* Align with .form-select / .form-control (Bootstrap --bs-border-radius), not rounded-4 of the search bar */
@@ -333,17 +327,6 @@ select.form-select.ryden-car-spec-select option {
     gap: 0.35rem;
 }
 
-.reservation-status-badge {
-    display: inline-flex;
-    align-items: center;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.35rem 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
 .reservation-detail-car-media {
     width: min(100%, 220px);
     aspect-ratio: 4 / 3;
@@ -360,34 +343,6 @@ select.form-select.ryden-car-spec-select option {
     .reservation-detail-sticky {
         position: static;
     }
-}
-
-body.reservation-chat-body {
-    overflow: hidden;
-    height: 100dvh;
-}
-
-.reservation-chat-main {
-    box-sizing: border-box;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 0.5rem;
-    height: calc(100dvh - var(--ryden-navbar-h));
-    max-height: calc(100dvh - var(--ryden-navbar-h));
-    overflow: hidden;
-    width: 100%;
-    max-width: 1140px;
-    margin-left: auto;
-    margin-right: auto;
-    padding: 0.75rem var(--bs-gutter-x, 0.75rem) 0.5rem;
-}
-
-.reservation-chat-main__header {
-    min-width: 0;
-}
-
-.reservation-chat-main__header .breadcrumb {
-    margin-bottom: 0;
 }
 
 .reservation-chat-card {
