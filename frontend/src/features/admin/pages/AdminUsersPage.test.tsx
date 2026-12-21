@@ -10,6 +10,9 @@ type PatchCall = { self: string; body: unknown };
 
 const patchCalls: PatchCall[] = [];
 
+let blockedUser = false;
+let userRole = 'user';
+
 const LUCIA = {
   forename: 'Lucía',
   surname: 'Pérez',
@@ -36,7 +39,7 @@ vi.mock('../api', async (importOriginal) => ({
 
 vi.mock('../usePagedList', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../usePagedList')>()),
-  usePagedList: () => ({ items: [LUCIA], page: { total: 1 }, loading: false, error: null, reload: () => undefined }),
+  usePagedList: () => ({ items: [{ ...LUCIA, blocked: blockedUser, role: userRole }], page: { total: 1 }, loading: false, error: null, reload: () => undefined }),
 }));
 
 function renderPage() {
@@ -54,6 +57,8 @@ describe('AdminUsersPage', () => {
 
   beforeEach(() => {
     patchCalls.length = 0;
+    blockedUser = false;
+    userRole = 'user';
   });
 
   afterEach(() => {
@@ -96,5 +101,48 @@ describe('AdminUsersPage', () => {
     // 3.Assert
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(patchCalls).toEqual([]);
+  });
+
+  it('testUnblockAsksForConfirmationAndReportsSuccess', async () => {
+    // 1.Arrange
+    blockedUser = true;
+    renderPage();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
+    expect(patchCalls).toEqual([]);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desbloquear' }));
+
+    // 3.Assert
+    await vi.waitFor(() => expect(patchCalls).toEqual([{ self: '/users/5', body: { blocked: false } }]));
+    expect(await screen.findByRole('status')).toHaveTextContent('Se desbloqueó a Lucía Pérez.');
+  });
+
+  it('testPromoteAsksForConfirmationAndReportsSuccess', async () => {
+    // 1.Arrange
+    renderPage();
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Promover a admin' }));
+    expect(patchCalls).toEqual([]);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Promover' }));
+
+    // 3.Assert
+    await vi.waitFor(() => expect(patchCalls).toEqual([{ self: '/users/5', body: { role: 'admin' } }]));
+    expect(await screen.findByRole('status')).toHaveTextContent('Se promovió a Lucía Pérez a administrador.');
+  });
+
+  it('testCancellingUnblockDoesNotCallTheApi', () => {
+    // 1.Arrange
+    blockedUser = true;
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
+
+    // 2.Act
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Volver' }));
+
+    // 3.Assert
+    expect(patchCalls).toEqual([]);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

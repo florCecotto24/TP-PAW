@@ -112,4 +112,23 @@ describe('AdminCreateUserPage', () => {
       'Ese correo electrónico ya está registrado.',
     );
   });
+
+  it('testSubmittingEmptyMarksAllThreeFieldsWithoutCallingTheApi', () => {
+    // 1.Arrange
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AdminCreateUserPage />
+      </MemoryRouter>,
+    );
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Crear admin' }));
+
+    // 3.Assert
+    expect(screen.getByText('Ingresá el nombre.')).toBeInTheDocument();
+    expect(screen.getByText('Ingresá el apellido.')).toBeInTheDocument();
+    expect(screen.getByText('Ingresá el correo electrónico.')).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByLabelText('Nombre'));
+    expect(postCalls).toEqual([]);
+  });
 });

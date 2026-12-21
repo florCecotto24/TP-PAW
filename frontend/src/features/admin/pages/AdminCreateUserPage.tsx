@@ -3,15 +3,20 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { ApiError } from '../../../api/client';
+import { useClientConfig } from '../../../api/clientConfig';
 import { BreadcrumbTrail } from '../../../components/ryden';
 import { paths } from '../../../routes/paths';
 import { createAdminUser } from '../api';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
+const FIELDS = ['forename', 'surname', 'email'] as const;
+
 /** Alta de un admin pre-verificado; el invitee define la contraseña con el OTP de reset. */
 export default function AdminCreateUserPage() {
   const { t } = useTranslation();
   const errorMessage = useAdminErrorMessage();
+  const userLimits = useClientConfig().user;
 
   const [forename, setForename] = useState('');
   const [surname, setSurname] = useState('');
@@ -25,11 +30,23 @@ export default function AdminCreateUserPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    setFieldErrors({});
+
+    const errors: Record<string, string> = {};
+    if (!forename.trim()) errors.forename = t('admin.createAdmin.errors.forenameRequired');
+    if (!surname.trim()) errors.surname = t('admin.createAdmin.errors.surnameRequired');
+    if (!email.trim()) errors.email = t('admin.createAdmin.errors.emailRequired');
+    else if (!EMAIL_SHAPE.test(email.trim())) errors.email = t('admin.createAdmin.errors.emailInvalid');
+    setFieldErrors(errors);
+    const firstInvalid = FIELDS.find((key) => errors[key]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await createAdminUser({ forename, surname, email });
-      setSuccess(t('admin.createAdmin.success', { email }));
+      await createAdminUser({ forename: forename.trim(), surname: surname.trim(), email: email.trim() });
+      setSuccess(t('admin.createAdmin.success', { email: email.trim() }));
       setForename('');
       setSurname('');
       setEmail('');
@@ -86,9 +103,9 @@ export default function AdminCreateUserPage() {
                   className="rounded-3"
                   value={forename}
                   autoComplete="given-name"
+                  maxLength={userLimits.displayNamePartMaxLength}
                   onChange={(e) => setForename(e.target.value)}
                   isInvalid={!!fieldErrors.forename}
-                  required
                 />
                 {fieldErrors.forename ? (
                   <div className="text-danger small d-block mt-1">{fieldErrors.forename}</div>
@@ -100,9 +117,9 @@ export default function AdminCreateUserPage() {
                   className="rounded-3"
                   value={surname}
                   autoComplete="family-name"
+                  maxLength={userLimits.displayNamePartMaxLength}
                   onChange={(e) => setSurname(e.target.value)}
                   isInvalid={!!fieldErrors.surname}
-                  required
                 />
                 {fieldErrors.surname ? (
                   <div className="text-danger small d-block mt-1">{fieldErrors.surname}</div>
@@ -115,9 +132,9 @@ export default function AdminCreateUserPage() {
                   className="rounded-3"
                   value={email}
                   autoComplete="email"
+                  maxLength={userLimits.registrationEmailMaxLength}
                   onChange={(e) => setEmail(e.target.value)}
                   isInvalid={!!fieldErrors.email}
-                  required
                 />
                 {fieldErrors.email ? (
                   <div className="text-danger small d-block mt-1">{fieldErrors.email}</div>

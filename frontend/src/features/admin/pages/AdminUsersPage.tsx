@@ -26,7 +26,22 @@ import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 const EMPTY_FILTERS: AdminUserListFilters = { q: '', role: '', blocked: '' };
 
 /** A destructive action waiting for the admin's confirmation. */
-type PendingUserAction = { user: UserDto; kind: 'block' | 'demote' };
+type UserActionKind = 'block' | 'unblock' | 'promote' | 'demote';
+type PendingUserAction = { user: UserDto; kind: UserActionKind };
+
+const ACTION_PATCH: Record<UserActionKind, Record<string, unknown>> = {
+  block: { blocked: true },
+  unblock: { blocked: false },
+  promote: { role: 'admin' },
+  demote: { role: 'user' },
+};
+
+const CONFIRM_KEY: Record<UserActionKind, string> = {
+  block: 'confirmBlock',
+  unblock: 'confirmUnblock',
+  promote: 'confirmPromote',
+  demote: 'confirmDemote',
+};
 
 function UserDocRow({
   type,
@@ -102,6 +117,7 @@ export default function AdminUsersPage() {
   }, [appliedKey]);
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busySelf, setBusySelf] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingUserAction | null>(null);
 
@@ -125,11 +141,13 @@ export default function AdminUsersPage() {
   const hasActiveFilters = Boolean(applied.q || applied.role || applied.blocked);
 
   const runAction = useCallback(
-    async (user: UserDto, action: () => Promise<unknown>) => {
+    async (user: UserDto, action: () => Promise<unknown>, successMessage?: string) => {
       setActionError(null);
+      setNotice(null);
       setBusySelf(user.links.self);
       try {
         await action();
+        if (successMessage) setNotice(successMessage);
         list.reload();
       } catch (err) {
         setActionError(errorMessage(err));
@@ -144,8 +162,10 @@ export default function AdminUsersPage() {
     if (!pending) return;
     const { user, kind } = pending;
     setPending(null);
-    void runAction(user, () =>
-      patchUser(user.links.self, kind === 'block' ? { blocked: true } : { role: 'user' }),
+    void runAction(
+      user,
+      () => patchUser(user.links.self, ACTION_PATCH[kind]),
+      t(`admin.users.success.${kind}`, { name: `${user.forename} ${user.surname}` }),
     );
   };
 
@@ -172,7 +192,7 @@ export default function AdminUsersPage() {
   };
 
   const displayError = actionError ?? (list.error ? errorMessage(list.error) : null);
-  const confirmKey = `admin.users.${pending?.kind === 'block' ? 'confirmBlock' : 'confirmDemote'}`;
+  const confirmKey = `admin.users.${CONFIRM_KEY[pending?.kind ?? 'demote']}`;
 
   return (
     <>
@@ -250,6 +270,7 @@ export default function AdminUsersPage() {
         </div>
       </form>
 
+      {notice ? <div className="alert alert-success" role="status">{notice}</div> : null}
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
       {list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
@@ -326,11 +347,7 @@ export default function AdminUsersPage() {
                               type="button"
                               className="btn btn-outline-primary btn-sm"
                               disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { role: 'admin' }),
-                                )
-                              }
+                              onClick={() => setPending({ user, kind: 'promote' })}
                             >
                               {t('admin.users.actions.promote')}
                             </button>
@@ -360,11 +377,7 @@ export default function AdminUsersPage() {
                               type="button"
                               className="btn btn-outline-success btn-sm"
                               disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { blocked: false }),
-                                )
-                              }
+                              onClick={() => setPending({ user, kind: 'unblock' })}
                             >
                               {t('admin.users.actions.unblock')}
                             </button>
@@ -396,8 +409,14 @@ export default function AdminUsersPage() {
         action="#"
         cancelLabel={t('admin.users.confirmBack')}
         confirmLabel={t(`${confirmKey}.confirm`)}
-        variant={pending?.kind === 'block' ? 'danger' : 'warning'}
-        confirmButtonClass={pending?.kind === 'block' ? 'btn btn-danger' : 'btn btn-warning'}
+        variant={pending?.kind === 'block' ? 'danger' : pending?.kind === 'demote' ? 'warning' : 'default'}
+        confirmButtonClass={
+          pending?.kind === 'block'
+            ? 'btn btn-danger'
+            : pending?.kind === 'demote'
+              ? 'btn btn-warning'
+              : 'btn btn-primary'
+        }
         open={pending != null}
         onOpenChange={(open) => {
           if (!open) setPending(null);

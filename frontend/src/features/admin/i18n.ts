@@ -78,6 +78,22 @@ export const adminI18n = {
           message: '¿Quitarle el rol de administrador a {{name}} ({{email}})?',
           confirm: 'Quitar admin',
         },
+        confirmUnblock: {
+          title: 'Desbloquear usuario',
+          message: '¿Desbloquear a {{name}} ({{email}})?',
+          confirm: 'Desbloquear',
+        },
+        confirmPromote: {
+          title: 'Promover a admin',
+          message: '¿Darle el rol de administrador a {{name}} ({{email}})?',
+          confirm: 'Promover',
+        },
+        success: {
+          block: 'Se bloqueó a {{name}}.',
+          unblock: 'Se desbloqueó a {{name}}.',
+          promote: 'Se promovió a {{name}} a administrador.',
+          demote: 'Se quitó el rol de administrador a {{name}}.',
+        },
         confirmBack: 'Volver',
       },
       catalog: {
@@ -190,6 +206,12 @@ export const adminI18n = {
         submitting: 'Creando…',
         cancel: 'Cancelar',
         emailTaken: 'Ese correo electrónico ya está registrado.',
+        errors: {
+          forenameRequired: 'Ingresá el nombre.',
+          surnameRequired: 'Ingresá el apellido.',
+          emailRequired: 'Ingresá el correo electrónico.',
+          emailInvalid: 'Ingresá un correo electrónico válido.',
+        },
         success:
           'Se creó el usuario admin {{email}}. Se le envió un código por email para definir su contraseña.',
       },
@@ -269,6 +291,22 @@ export const adminI18n = {
           title: 'Remove admin',
           message: 'Remove the administrator role from {{name}} ({{email}})?',
           confirm: 'Remove admin',
+        },
+        confirmUnblock: {
+          title: 'Unblock user',
+          message: 'Unblock {{name}} ({{email}})?',
+          confirm: 'Unblock',
+        },
+        confirmPromote: {
+          title: 'Promote to admin',
+          message: 'Give {{name}} ({{email}}) the administrator role?',
+          confirm: 'Promote',
+        },
+        success: {
+          block: '{{name}} was blocked.',
+          unblock: '{{name}} was unblocked.',
+          promote: '{{name}} was promoted to administrator.',
+          demote: '{{name}} is no longer an administrator.',
         },
         confirmBack: 'Back',
       },
@@ -382,6 +420,12 @@ export const adminI18n = {
         submitting: 'Creating…',
         cancel: 'Cancel',
         emailTaken: 'That email is already registered.',
+        errors: {
+          forenameRequired: 'Enter the first name.',
+          surnameRequired: 'Enter the last name.',
+          emailRequired: 'Enter the email.',
+          emailInvalid: 'Enter a valid email.',
+        },
         success:
           'Admin user {{email}} was created. A one-time code was emailed so they can set their password.',
       },
