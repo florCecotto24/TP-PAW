@@ -58,4 +58,21 @@ describe('errors of an upload the server rejects', () => {
     // 3.Assert
     expect(message).toBe('El comprobante supera el tamaño máximo permitido.');
   });
+
+  it('testAnOwnerWithoutPaymentDetailsIsNamedInsteadOfTheGenericConflict', () => {
+    // 1.Arrange
+    const err = new ApiError(409, {
+      status: 409,
+      code: 'reservation.rider.ownerPaymentDetailsUnavailable',
+      message: 'server text',
+    });
+
+    // 2.Act
+    const message = reservationActionError(i18n.t, err, 'new');
+
+    // 3.Assert
+    expect(message).toBe(
+      'No pudimos encontrar los detalles de pago de este auto. Por favor, intentá de nuevo más tarde.',
+    );
+  });
 });
