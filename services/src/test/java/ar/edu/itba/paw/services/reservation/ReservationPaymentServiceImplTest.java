@@ -523,10 +523,11 @@ class ReservationPaymentServiceImplTest {
     }
 
     private static Reservation.Builder baseReservation(final Reservation.Status status) {
-        final Car car = Mockito.mock(Car.class);
         final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
-        Mockito.lenient().when(car.getOwner()).thenReturn(owner);
-        Mockito.lenient().when(car.getId()).thenReturn(CAR_ID);
+        final Car car = Car.builder()
+                .id(CAR_ID).owner(owner).plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
         return Reservation.builder()
                 .id(RESERVATION_ID)
                 .rider(User.identities(RIDER_ID, "r@test.com", "R", "Rider"))

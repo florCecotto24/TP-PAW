@@ -67,10 +67,10 @@ class ReservationLifecycleSchedulerServiceImplTest {
     private static final OffsetDateTime UPDATED = OffsetDateTime.parse("2026-04-05T10:00:00Z");
 
     private static Reservation finishedReservation(final long reservationId) {
-        final Car car = Mockito.mock(Car.class);
-        final User owner = Mockito.mock(User.class);
-        Mockito.lenient().when(car.getOwner()).thenReturn(owner);
-        Mockito.lenient().when(owner.getId()).thenReturn(OWNER_ID);
+        final Car car = Car.builder()
+                .owner(User.identities(OWNER_ID, "o@test.com", "O", "Owner")).plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
         return Reservation.builder()
                 .id(reservationId)
                 .rider(User.identities(RIDER_ID, "r@test.com", "R", "Rider"))
@@ -94,7 +94,6 @@ class ReservationLifecycleSchedulerServiceImplTest {
                 mailComposer,
                 lifecycleRowProcessor,
                 Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
-        Mockito.lenient().when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
     }
 
  
@@ -106,6 +105,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
         // abort the batch, so exactly one auto-skip is counted.
         final long failingReservationId = RESERVATION_ID;
         final long succeedingReservationId = RESERVATION_ID + 1;
+        Mockito.when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
         final Reservation failing = finishedReservation(failingReservationId);
         final Reservation succeeding = finishedReservation(succeedingReservationId);
         Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(REVIEW_CUTOFF))

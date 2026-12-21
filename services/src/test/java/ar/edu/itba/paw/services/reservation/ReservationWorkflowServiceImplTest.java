@@ -255,11 +255,7 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
         Mockito.doThrow(new RiderReservationException(MessageKeys.RESERVATION_RIDER_BELOW_MINIMUM_DAYS, 5))
                 .when(pricingService).validateRiderReservationPricingInterval(
-                        Mockito.eq(carId),
-                        Mockito.eq(availabilityId),
-                        Mockito.any(),
-                        Mockito.any(),
-                        Mockito.eq(5));
+                        carId, availabilityId, INTERVAL_START, INTERVAL_END, 5);
 
         final RiderReservationException thrown = Assertions.assertThrows(
                 RiderReservationException.class,
@@ -283,8 +279,6 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(sharedId)).thenReturn(Optional.of(user));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(carId), Mockito.isNull(), Mockito.any(), Mockito.any(), Mockito.eq(1));
 
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
@@ -337,24 +331,17 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
         Mockito.when(userService.getUserByIdForUpdate(riderId)).thenReturn(Optional.of(rider));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(carId), Mockito.eq(availabilityId), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
         Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
-        Mockito.when(reservationService.hasActiveOverlapByCar(
-                Mockito.eq(carId), Mockito.eq(INTERVAL_START), Mockito.eq(INTERVAL_END))).thenReturn(false);
-        Mockito.when(pricingService.planReservationByCar(
-                        Mockito.eq(carId), Mockito.eq(INTERVAL_START_DAY), Mockito.eq(INTERVAL_END_DAY)))
+        Mockito.when(reservationService.hasActiveOverlapByCar(carId, INTERVAL_START, INTERVAL_END)).thenReturn(false);
+        Mockito.when(pricingService.planReservationByCar(carId, INTERVAL_START_DAY, INTERVAL_END_DAY))
                 .thenReturn(Optional.of(new ReservationPlan(
                         expectedTotal,
                         new LinkedHashSet<>(Set.of(availabilityId)),
                         avRow)));
         Mockito.when(reservationService.createReservationForCar(
-                        Mockito.eq(riderId), Mockito.eq(carId),
-                        Mockito.eq(INTERVAL_START), Mockito.eq(INTERVAL_END),
-                        Mockito.eq(Reservation.Status.PENDING),
-                        Mockito.eq(expectedTotal),
-                        Mockito.isNotNull()))
+                        riderId, carId, INTERVAL_START, INTERVAL_END, Reservation.Status.PENDING, expectedTotal,
+                        OffsetDateTime.now(CLOCK).plusHours(24)))
                 .thenReturn(persisted);
 
         // 2. Act
@@ -669,8 +656,6 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(20L)).thenReturn(Optional.of(rider));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(1L), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
 
         // 2. Act
@@ -695,8 +680,6 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(carId), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
         Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
     }
@@ -799,8 +782,6 @@ class ReservationWorkflowServiceImplTest {
         final Reservation pending = pendingReservation(78L, OffsetDateTime.now(CLOCK).plusHours(6));
         Mockito.when(queryService.getRiderReservationById(20L, 78L)).thenReturn(Optional.of(pending));
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(pending.getCar()));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(1L), Mockito.isNull(), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userService.isBlocked(10L)).thenReturn(true);
 
         // 2. Act
