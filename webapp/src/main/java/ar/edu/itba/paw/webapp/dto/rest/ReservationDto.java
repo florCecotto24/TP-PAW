@@ -62,7 +62,7 @@ public final class ReservationDto {
         private final UriInfo uriInfo;
         private boolean hasPaymentReceipt;
         private boolean hasRefundReceipt;
-            private String pickupStreet;
+        private String pickupStreet;
         private String pickupNumber;
         private String pickupNeighborhood;
         private String checkInTime;
