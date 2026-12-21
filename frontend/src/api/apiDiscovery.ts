@@ -6,15 +6,28 @@ import { MediaTypes } from './mediaTypes';
 import { hrefToRelativeApiPath } from './uri';
 
 export interface ApiIndexResourceDescriptor {
-  /** Absolute collection href; null when the resource is item-only (e.g. image). */
-  href: string | null;
+  /** Absolute collection href. */
+  href: string;
   /** RFC 6570-style canonical item URI template published by the API index. */
   itemTemplate?: string;
   queryParams?: string[];
 }
 
+/** Relations of {@code GET /api/} ({@code ApiIndexLinks} in openapi.yaml). */
+export interface ApiIndexLinks {
+  self: string;
+  config?: string;
+  users?: string;
+  cars?: string;
+  reservations?: string;
+  reviews?: string;
+  brands?: string;
+  models?: string;
+  neighborhoods?: string;
+}
+
 export interface ApiIndexDto {
-  links: Record<string, string>;
+  links: ApiIndexLinks;
   resources: Record<string, ApiIndexResourceDescriptor>;
 }
 

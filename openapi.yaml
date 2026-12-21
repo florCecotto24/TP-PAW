@@ -2432,24 +2432,33 @@ components:
     ApiIndex:
       type: object
       properties:
-        links:
-          type: object
-          additionalProperties: { type: string, format: uri }
-          description: rel → href navigation map (includes self).
+        links: { $ref: "#/components/schemas/ApiIndexLinks" }
         resources:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/ApiIndexResourceDescriptor"
+    ApiIndexLinks:
+      type: object
+      description: Links of the API index; one per top-level collection.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        config: { type: string, format: uri }
+        users: { type: string, format: uri }
+        cars: { type: string, format: uri }
+        reservations: { type: string, format: uri }
+        reviews: { type: string, format: uri }
+        brands: { type: string, format: uri }
+        models: { type: string, format: uri }
+        neighborhoods: { type: string, format: uri }
+      required: [self, config, users, cars, reservations, reviews, brands, models, neighborhoods]
     ApiIndexResourceDescriptor:
       type: object
       properties:
         href:
           type: string
           format: uri
-          nullable: true
-          description: >
-            Absolute collection href. Null when the resource is item-only
-            (e.g. `image` has no top-level collection).
+          description: Absolute collection href.
         itemTemplate:
           type: string
           format: uri-template
