@@ -13,7 +13,13 @@ import {
   formatFileSize,
   validateChatFile,
 } from '../chatAttachment';
-import { formatDayLabel, groupMessagesByDay, latestMessageUri, mergeMessages } from '../chatLog';
+import {
+  awaitsSeenReceipt,
+  formatDayLabel,
+  groupMessagesByDay,
+  latestMessageUri,
+  mergeMessages,
+} from '../chatLog';
 import { sendChatMessage } from '../chatUpload';
 import { isChatAvailable } from '../reservationChat';
 import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
@@ -41,6 +47,7 @@ function ChatMessageBubble({
   mine: boolean;
   locale: string;
 }) {
+  const { t } = useTranslation();
   const bodyText = messageBody(msg);
   const attachmentUri = msg.hasAttachment ? msg.links.attachment : undefined;
   const mediaOnly = attachmentUri != null && !bodyText;
@@ -60,10 +67,13 @@ function ChatMessageBubble({
     <div className="reservation-chat__meta">
       <span className="reservation-chat__time">{formatTime(msg.createdAt, locale)}</span>
       {mine ? (
-        <span
-          className={`reservation-chat__receipt${msg.seen ? ' reservation-chat__receipt--seen' : ''} bi bi-check2-all`}
-          aria-hidden="true"
-        />
+        <>
+          <span
+            className={`reservation-chat__receipt bi ${msg.seen ? 'reservation-chat__receipt--seen bi-check2-all' : 'bi-check2'}`}
+            aria-hidden="true"
+          />
+          <span className="visually-hidden">{t(msg.seen ? 'res.chat.receiptSeen' : 'res.chat.receiptSent')}</span>
+        </>
       ) : null}
     </div>
   );
@@ -166,6 +176,8 @@ export default function ReservationChatPanel({
   const [dropOverlayVisible, setDropOverlayVisible] = useState(false);
 
   const messagesRef = useRef<HTMLDivElement>(null);
+  const shownMessagesRef = useRef<MessageDto[]>(messages);
+  shownMessagesRef.current = messages;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
   const onLastPage = !pageLinks.next;
@@ -217,25 +229,31 @@ export default function ReservationChatPanel({
   useEffect(() => {
     if (!messagesUri || !onLastPage || !chatAvailable) return;
     const timer = window.setInterval(() => {
-      setMessages((prev) => {
-        // Poll even when the thread is empty (no cursor: the first page): otherwise the first
-        // message from the counterparty never appears until remount/reload.
-        const after = latestMessageUri(prev);
-        void listMessages(messagesUri, { after })
+      const shown = shownMessagesRef.current;
+      // Poll even when the thread is empty (no cursor: the first page): otherwise the first
+      // message from the counterparty never appears until remount/reload.
+      void listMessages(messagesUri, { after: latestMessageUri(shown) })
+        .then((res) => {
+          if (res.data?.length) {
+            setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
+            acknowledgeReceipts(res.data as MessageDto[]);
+          }
+        })
+        .catch(() => {
+          /* polling en segundo plano */
+        });
+      if (awaitsSeenReceipt(shown, myUri)) {
+        void listMessagesLatestPage(messagesUri)
           .then((res) => {
-            if (res.data?.length) {
-              setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
-              acknowledgeReceipts(res.data as MessageDto[]);
-            }
+            if (res.data?.length) setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
           })
           .catch(() => {
             /* polling en segundo plano */
           });
-        return prev;
-      });
+      }
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [messagesUri, onLastPage, chatAvailable, acknowledgeReceipts]);
+  }, [messagesUri, onLastPage, chatAvailable, acknowledgeReceipts, myUri]);
 
   useEffect(() => {
     if (onLastPage) {

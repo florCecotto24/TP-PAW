@@ -248,6 +248,8 @@ export const reservationsI18n = {
         cancel: 'Cancelar',
         uploadTimeout: 'La subida tardó demasiado. Intentá de nuevo.',
         minimize: 'Minimizar chat',
+        receiptSent: 'Enviado',
+        receiptSeen: 'Visto',
       },
       review: {
         title: 'Dejar una reseña',
@@ -522,6 +524,8 @@ export const reservationsI18n = {
         cancel: 'Cancel',
         uploadTimeout: 'Upload timed out. Try again.',
         minimize: 'Minimize chat',
+        receiptSent: 'Sent',
+        receiptSeen: 'Seen',
       },
       review: {
         title: 'Leave a review',

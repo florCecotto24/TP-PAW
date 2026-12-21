@@ -125,7 +125,7 @@ export default function AdminReservationChatPage() {
                       colored
                       barePhoto
                     />
-                    <div className="flex-grow-1 min-w-0">
+                    <div className="flex-grow-1 reservation-chat-admin__body">
                       <div className="d-flex flex-wrap justify-content-between gap-2 mb-1">
                         <span className="fw-semibold">{sender.name}</span>
                         <time className="text-secondary small" dateTime={message.createdAt}>
@@ -140,7 +140,7 @@ export default function AdminReservationChatPage() {
                           />
                         </div>
                       ) : null}
-                      {bodyText ? <p className="mb-0">{bodyText}</p> : null}
+                      {bodyText ? <p className="mb-0 text-break">{bodyText}</p> : null}
                     </div>
                   </div>
                 </li>

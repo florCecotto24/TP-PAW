@@ -1,5 +1,6 @@
 // Lógica del log de chat: merge de mensajes para el polling incremental.
 // Aislada de React para poder testearla sin montar componentes.
+import { sameResource } from '../../api/uri';
 import { idFromUri } from './api';
 import { formatDateLong } from '../../i18n/dateFormat';
 import type { MessageDto } from './types';
@@ -18,6 +19,16 @@ export function latestMessageUri(messages: MessageDto[]): string | undefined {
     if (latest === undefined || messageId(m) > messageId(latest)) latest = m;
   }
   return latest?.links?.self;
+}
+
+// Only the newest own message counts: the server marks every earlier one seen along with it.
+export function awaitsSeenReceipt(messages: MessageDto[], myUri: string | null | undefined): boolean {
+  let newestMine: MessageDto | undefined;
+  for (const m of messages) {
+    if (!sameResource(m.links?.sender, myUri)) continue;
+    if (newestMine === undefined || messageId(m) > messageId(newestMine)) newestMine = m;
+  }
+  return newestMine !== undefined && !newestMine.seen;
 }
 
 /**
