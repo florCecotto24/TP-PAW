@@ -168,11 +168,13 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
                                 + ReservationQueries.FETCH_RESERVATION_CAR_CATALOG_FOR_MAIL
                                 + "WHERE r.status = :status "
                                 + "AND r.paymentProofDeadlineAt IS NOT NULL "
+                                + "AND r.paymentProofDeadlineAt > :now "
                                 + "AND r.paymentProofDeadlineAt <= :windowEnd "
                                 + "AND r.paymentReceiptFile IS NULL "
                                 + "AND r.pendingPaymentProofEmailSent = FALSE",
                         Reservation.class)
                 .setParameter("status", Reservation.Status.PENDING)
+                .setParameter("now", now)
                 .setParameter("windowEnd", windowEnd)
                 .getResultList();
     }
@@ -187,10 +189,12 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
                                 + "WHERE r.paymentRefundRequired = TRUE "
                                 + "AND r.paymentRefundReceiptFile IS NULL "
                                 + "AND r.refundProofDeadlineAt IS NOT NULL "
+                                + "AND r.refundProofDeadlineAt > :now "
                                 + "AND r.refundProofDeadlineAt <= :windowEnd "
                                 + "AND r.pendingRefundEmailSent = FALSE "
                                 + "AND r.status IN :statuses",
                         Reservation.class)
+                .setParameter("now", now)
                 .setParameter("windowEnd", windowEnd)
                 .setParameter("statuses", ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES)
                 .getResultList();

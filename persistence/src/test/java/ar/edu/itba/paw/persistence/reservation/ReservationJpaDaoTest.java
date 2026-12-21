@@ -577,6 +577,56 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindReservationsWithDuePendingPaymentProofSkipsAPassedDeadline() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        insertDatedReservation(
+                "pending",
+                OffsetDateTime.parse("2026-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2026-06-20T18:00:00Z"),
+                now.minusMinutes(5),
+                null);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final List<Reservation> due = notificationDao.findReservationsWithDuePendingPaymentProof(now);
+
+        // 3. Assert
+        Assertions.assertTrue(due.isEmpty());
+    }
+
+    @Test
+    void testFindReservationsWithDuePendingRefundProofSkipsAPassedDeadline() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, null, now.minusMinutes(5));
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final List<Reservation> due = notificationDao.findReservationsWithDuePendingRefundProof(now);
+
+        // 3. Assert
+        Assertions.assertTrue(due.isEmpty());
+    }
+
+    @Test
+    void testFindReservationsWithDuePendingRefundProofFindsADeadlineWithinTheLead() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = insertReservation("cancelled_by_owner", true, null, now.plusMinutes(30));
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final List<Reservation> due = notificationDao.findReservationsWithDuePendingRefundProof(now);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(reservationId), due.stream().map(Reservation::getId).toList());
+    }
+
+    @Test
     void testFindReservationsWithDuePendingPaymentProofExcludesCancelledRows() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
