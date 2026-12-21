@@ -130,6 +130,7 @@ export default function CatalogSelect({
                     onClick={() => {
                       onChange(opt.value);
                       setOpen(false);
+                      buttonRef.current?.focus();
                     }}
                   >
                     <span className="small">

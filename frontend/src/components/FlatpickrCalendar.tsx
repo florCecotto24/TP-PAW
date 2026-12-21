@@ -31,7 +31,11 @@ export default function FlatpickrCalendar({ options, onChange, className }: Flat
       disableMobile: true,
       ...options,
       locale: flatpickrLocale(i18n.language),
-      onChange: (dates) => onChangeRef.current?.(dates as Date[]),
+      onChange: (dates, _str, fp) => {
+        // Flatpickr redraws the days on every choice and leaves the focus on the discarded one.
+        fp.selectedDateElem?.focus({ preventScroll: true });
+        onChangeRef.current?.(dates as Date[]);
+      },
     });
     fpRef.current = Array.isArray(instance) ? instance[0] : instance;
     return () => {

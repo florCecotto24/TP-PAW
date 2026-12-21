@@ -318,6 +318,10 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         return from && to ? { from, to } : null;
       })
       .filter((r): r is { from: Date; to: Date } => r != null);
+    const monthStart = `${month}-01`;
+    const firstDay = periods
+      .map((p) => (p.startDate < monthStart ? monthStart : p.startDate))
+      .sort()[0];
     // OJO: flatpickr rompe si enable/disable llegan === undefined (parseDateRules
     // hace .slice sobre undefined). Sólo seteamos la clave que corresponde.
     const opts: Options = {
@@ -325,12 +329,15 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       mode: 'single',
       clickOpens: false,
       showMonths: 1,
-      defaultDate: `${month}-01`,
-      // defaultDate is dropped when the month has no enabled day, so jump explicitly.
-      onReady: (_dates, _str, fp) => fp.jumpToDate(`${month}-01`, false),
+      defaultDate: monthStart,
+      // defaultDate also selects the 1st when it is enabled, and is dropped when no day is: clear it and jump explicitly.
+      onReady: (_dates, _str, fp) => {
+        fp.clear(false);
+        fp.jumpToDate(monthStart, false);
+      },
       onMonthChange: (_dates, _str, fp) =>
         goToMonth(`${fp.currentYear}-${String(fp.currentMonth + 1).padStart(2, '0')}`),
-      onDayCreate: (_d, _s, _fp, dayElem) => {
+      onDayCreate: (selected, _s, _fp, dayElem) => {
         const date = (dayElem as HTMLElement & { dateObj?: Date }).dateObj;
         if (!date) return;
         const d = ymd(date);
@@ -340,6 +347,18 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
           priceEl.className = 'fp-day-price';
           priceEl.textContent = compactPrice(seg.dayPrice);
           dayElem.appendChild(priceEl);
+          dayElem.setAttribute('role', 'button');
+          // One Tab stop for the whole grid; the arrows move between days.
+          if (d === (selected.length > 0 ? ymd(selected[0]) : firstDay)) dayElem.tabIndex = 0;
+          dayElem.addEventListener('keydown', (e: KeyboardEvent) => {
+            if (e.key === ' ') {
+              e.preventDefault();
+              dayElem.click();
+            } else if (e.key === 'Tab') {
+              // Flatpickr cancels Shift+Tab to focus its input, which here is a div: focus would be trapped.
+              e.stopPropagation();
+            }
+          });
         }
       },
     };
@@ -525,6 +544,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
               return (
               <div
                 key={key}
+                aria-current={highlightedKey === key ? 'true' : undefined}
                 className={`manage-period-card p-3 border rounded-3 bg-white d-flex align-items-center justify-content-between gap-2 flex-wrap${highlightedKey === key ? ' period-highlighted' : ''}`}
               >
                 <div className="d-flex align-items-center gap-2 min-w-0">

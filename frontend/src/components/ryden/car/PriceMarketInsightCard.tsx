@@ -281,14 +281,19 @@ export default function PriceMarketInsightCard({
                 ) : null}
               </div>
             </div>
-            <div className="d-flex justify-content-between align-items-start gap-2 mt-2 small">
+            <div className="ryden-price-insight__avg-row mt-2 small">
+              <div
+                className="ryden-price-insight__avg-label text-success fw-semibold text-center"
+                style={{ ['--avg' as string]: layout.avgPct }}
+              >
+                {t('car.price.insight.avg')}
+                <div className="text-body fw-normal">{avgFmt}</div>
+              </div>
+            </div>
+            <div className="d-flex justify-content-between align-items-start gap-2 mt-1 small">
               <div className="text-danger fw-semibold">
                 {t('car.price.insight.min')}
                 <div className="text-body fw-normal">{minFmt}</div>
-              </div>
-              <div className="text-success fw-semibold text-center">
-                {t('car.price.insight.avg')}
-                <div className="text-body fw-normal">{avgFmt}</div>
               </div>
               <div className="text-danger fw-semibold text-end">
                 {t('car.price.insight.max')}

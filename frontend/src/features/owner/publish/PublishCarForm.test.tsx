@@ -114,6 +114,42 @@ describe('PublishCarForm', () => {
     expect(document.getElementById('publishPlate')).toHaveFocus();
   });
 
+  it('testServerErrorsFocusTheFirstFieldOnScreenWhateverTheirOrder', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        message: 'Validation failed.',
+        errors: [
+          { field: 'description', message: 'Descripción rechazada' },
+          { field: 'minimumRentalDays', message: 'Mínimo rechazado' },
+          { field: 'year', message: 'Año rechazado' },
+        ],
+      }),
+    );
+    renderForm();
+    await fillAValidForm();
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    await screen.findByText('Descripción rechazada');
+    expect(document.getElementById('publishYear')).toHaveFocus();
+  });
+
+  it('testThePhotoFieldNamesTheChosenFiles', () => {
+    // 1.Arrange
+    renderForm();
+    const back = new File(['y'], 'back.png', { type: 'image/png' });
+
+    // 2.Act
+    fireEvent.change(document.getElementById('publishPictures') as HTMLInputElement, { target: { files: [PICTURE, back] } });
+
+    // 3.Assert
+    expect(screen.getByText('front.png, back.png')).toBeInTheDocument();
+  });
+
   it('testAServerFieldErrorWithoutAFieldOfItsOwnShowsInTheAlert', async () => {
     // 1.Arrange
     vi.mocked(api.publishCar).mockRejectedValue(

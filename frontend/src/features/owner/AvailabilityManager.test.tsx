@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +59,32 @@ function renderManager(initialEntry = '/my-cars/7?self=/cars/7') {
   const view = render(<RouterProvider router={router} />);
   return { ...view, router };
 }
+
+// A second stretch of the same month, earlier and at another price.
+const EARLY_STRETCH: AvailabilityDto = {
+  ...STRETCH,
+  startDate: '2030-08-05',
+  endDate: '2030-08-09',
+  dayPrice: 250,
+  links: { ...STRETCH.links, availability: '/cars/7/availabilities/4' },
+};
+
+async function findDay(container: HTMLElement, day: number) {
+  return waitFor(() => {
+    const el = Array.from(
+      container.querySelectorAll<HTMLElement>('.owner-cal-readonly .flatpickr-day:not(.prevMonthDay, .nextMonthDay, .flatpickr-disabled)'),
+    ).find((d) => d.firstChild?.textContent === String(day));
+    if (!el) throw new Error(`day ${day} is not available yet`);
+    return el;
+  });
+}
+
+// jsdom clicks through `pointer-events: none`; a mouse does not.
+function mouseClick(el: HTMLElement) {
+  if (getComputedStyle(el).pointerEvents !== 'none') fireEvent.click(el);
+}
+
+const highlightedCard = (container: HTMLElement) => container.querySelector('[aria-current="true"]');
 
 const monthHeader = () => screen.getByText(/\d{4}/, { selector: '#availMonth' }).textContent;
 
@@ -150,6 +177,88 @@ describe('AvailabilityManager', () => {
 
     // 3.Assert
     await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
+  });
+
+  it('testClickingADayHighlightsTheCardOfItsPeriod', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH, STRETCH]));
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync('src/styles/components/calendars-and-panels.css', 'utf8');
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    const day = await findDay(container, 6);
+
+    // 2.Act
+    mouseClick(day);
+    style.remove();
+
+    // 3.Assert
+    expect(highlightedCard(container)).toHaveTextContent('250');
+  });
+
+  it('testNoDayLooksChosenBeforeTheFirstClick', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([{ ...STRETCH, startDate: '2030-08-01' }]));
+
+    // 2.Act
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+
+    // 3.Assert
+    expect(await findDay(container, 1)).not.toHaveClass('selected');
+  });
+
+  it('testTabReachesOnlyTheFirstDayWithAPeriod', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([STRETCH, EARLY_STRETCH]));
+
+    // 2.Act
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    const firstDay = await findDay(container, 5);
+
+    // 3.Assert
+    expect(Array.from(container.querySelectorAll('.owner-cal-readonly .flatpickr-day[tabindex="0"]'))).toEqual([firstDay]);
+  });
+
+  it.each([
+    ['Enter', 13],
+    ['Space', 32],
+  ])('test%sOnADayHighlightsTheCardOfItsPeriod', async (name, keyCode) => {
+    // 1.Arrange
+    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH, STRETCH]));
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    const day = await findDay(container, 20);
+    day.focus();
+
+    // 2.Act
+    fireEvent.keyDown(day, { key: name === 'Space' ? ' ' : name, keyCode });
+
+    // 3.Assert
+    expect(highlightedCard(container)).toHaveTextContent('100');
+  });
+
+  it('testChoosingADayWithTheKeyboardKeepsTheFocusOnIt', async () => {
+    // 1.Arrange
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    const day = await findDay(container, 20);
+    day.focus();
+
+    // 2.Act
+    fireEvent.keyDown(day, { key: 'Enter', keyCode: 13 });
+
+    // 3.Assert
+    expect(await findDay(container, 20)).toHaveFocus();
+  });
+
+  it('testShiftTabCanLeaveTheCalendar', async () => {
+    // 1.Arrange
+    const { container } = renderManager('/my-cars/7?month=2030-08');
+    const day = await findDay(container, 20);
+    day.focus();
+
+    // 2.Act
+    const browserMovesTheFocus = fireEvent.keyDown(day, { key: 'Tab', keyCode: 9, shiftKey: true });
+
+    // 3.Assert
+    expect(browserMovesTheFocus).toBe(true);
   });
 
   it('testEditFillsTheFormWithTheStoredPeriodNotTheStretch', async () => {

@@ -145,6 +145,7 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
         inputRef={inputRef}
         accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
         multiple
+        fileNames={files.map((f) => f.name)}
         error={fieldMessage}
         onFiles={onAdd}
       />

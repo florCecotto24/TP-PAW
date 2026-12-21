@@ -348,15 +348,16 @@ export default function PublishCarForm({
       }
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {
+        // In the order of the screen: the focus goes to the first one with an error.
         const targets: Record<string, { show: (message: string) => void; id: string }> = {
           plate: { show: setPlateError, id: 'publishPlate' },
           year: { show: setYearError, id: 'publishYear' },
-          description: { show: setDescriptionError, id: 'publishDescription' },
           minimumRentalDays: { show: setMinDaysError, id: 'publishMinDays' },
+          description: { show: setDescriptionError, id: 'publishDescription' },
         };
-        let focused = false;
+        const { errors } = err.body;
         let allShownByField = true;
-        for (const fe of err.body.errors) {
+        for (const fe of errors) {
           const target = targets[fe.field];
           if (!target) {
             allShownByField = false;
@@ -364,11 +365,9 @@ export default function PublishCarForm({
           }
           target.show(publishValidationMessage(t, fe.message)
             ?? (fe.message || t('owner.publish.errors.failed')));
-          if (!focused) {
-            document.getElementById(target.id)?.focus();
-            focused = true;
-          }
         }
+        const first = Object.keys(targets).find((field) => errors.some((fe) => fe.field === field));
+        if (first) document.getElementById(targets[first].id)?.focus();
         if (allShownByField) return;
       }
       if (err instanceof Error && err.message.startsWith('owner.')) {

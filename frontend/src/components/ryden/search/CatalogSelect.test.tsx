@@ -71,4 +71,18 @@ describe('CatalogSelect', () => {
     // 3.Assert
     expect(screen.getByRole('button', { name: 'Fiat' })).toHaveFocus();
   });
+
+  it('testChoosingAnOptionReturnsFocusToButton', () => {
+    // 1.Arrange
+    const button = renderSelect();
+    fireEvent.click(button);
+    const option = screen.getByRole('button', { name: 'Fiat' });
+    option.focus();
+
+    // 2.Act
+    fireEvent.click(option);
+
+    // 3.Assert
+    expect(button).toHaveFocus();
+  });
 });

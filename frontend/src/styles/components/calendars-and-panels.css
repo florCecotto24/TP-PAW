@@ -167,6 +167,17 @@
     color: var(--color-primary);
 }
 
+/* The average sits under its own dot and stops at the ends of the bar */
+.ryden-price-insight__avg-row {
+    container-type: inline-size;
+}
+
+.ryden-price-insight__avg-label {
+    width: max-content;
+    max-width: 100%;
+    transform: translateX(clamp(0px, calc(var(--avg) * 1cqw - 50%), calc(100cqw - 100%)));
+}
+
 /* ─── Owner availability calendar (read-only, myCarDetail & manageCarPeriods) ─── */
 
 /* Inline calendar: remove popup shadow/border, fill container width */
@@ -221,9 +232,26 @@
     border-color: transparent;
 }
 
-/* Read-only calendar: disable all day interaction */
+/* Read-only calendar: a day with a period points at its card; the rest do nothing */
 .owner-cal-readonly .flatpickr-day {
+    cursor: pointer;
+}
+
+.owner-cal-readonly .flatpickr-day.flatpickr-disabled {
     pointer-events: none;
+}
+
+.owner-cal-readonly .flatpickr-day.today:hover .fp-day-price {
+    color: var(--color-on-primary);
+}
+
+/* Drawn inside the cell: the days grid clips what goes over its edge */
+.owner-cal-readonly .flatpickr-day:focus-visible {
+    outline-offset: -3px;
+}
+
+.owner-cal-readonly .flatpickr-day.selected:focus-visible {
+    outline-color: var(--color-on-primary) !important;
 }
 
 /* ─── Manage periods: highlighted period card on calendar day click ─────────── */
