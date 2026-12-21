@@ -133,55 +133,83 @@ class ReservationNotificationJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(1, ids.size());
     }
 
-    // --- Review scheduler queries (regression for the `rv.madeByRider` JPQL path) -----------------
-    // These three queries navigate `rv.madeByRider` inside a NOT EXISTS subquery. A prior version
-    // referenced `rv.id.madeByRider` (a leftover from an old @EmbeddedId), which Hibernate cannot
-    // dereference against the surrogate-id Review entity: building the query threw at runtime, so
-    // every scheduler run failed. Executing each method here validates the JPQL path end to end.
-
     @Test
-    void testFindReservationsForRiderReviewInviteEmailExecutesAndRespectsExistingReview() {
-        // 1. Arrange — an ended reservation with no rider review yet.
-        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        final long pendingId = insertReservation("finished", false, null, null);
+    void testFindReservationsForRiderReviewInviteEmailListsAReservationWithoutThatReview() {
+        // 1. Arrange — an ended reservation the rider has not reviewed
+        final long reservationId = insertReservation("finished", false, null, null);
 
         // 2. Act
-        final List<Reservation> pending = notificationDao.findReservationsForRiderReviewInviteEmail(now);
+        final List<Long> ids = ids(notificationDao.findReservationsForRiderReviewInviteEmail(OffsetDateTime.parse("2026-06-01T12:00:00Z")));
 
-        // 3. Assert — surfaces while no rider review exists, disappears once one does.
-        Assertions.assertTrue(pending.stream().map(Reservation::getId).toList().contains(pendingId));
-        insertReview(pendingId, true);
-        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewInviteEmail(now)
-                .stream().map(Reservation::getId).toList().contains(pendingId));
+        // 3. Assert
+        Assertions.assertTrue(ids.contains(reservationId));
     }
 
     @Test
-    void testFindReservationsForRiderReviewAutoSkipExecutesAndRespectsExistingReview() {
+    void testFindReservationsForRiderReviewInviteEmailSkipsAReservationAlreadyReviewed() {
         // 1. Arrange
-        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-05T00:00:00Z");
-        final long candidateId = insertReservation("finished", false, null, null);
+        final long reservationId = insertReservation("finished", false, null, null);
+        insertReview(reservationId, true);
 
-        // 2. Act + 3. Assert
-        Assertions.assertTrue(notificationDao.findReservationsForRiderReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
-        insertReview(candidateId, true);
-        Assertions.assertFalse(notificationDao.findReservationsForRiderReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForRiderReviewInviteEmail(OffsetDateTime.parse("2026-06-01T12:00:00Z")));
+
+        // 3. Assert
+        Assertions.assertFalse(ids.contains(reservationId));
     }
 
     @Test
-    void testFindReservationsForOwnerReviewAutoSkipExecutesAndRespectsExistingReview() {
-        // 1. Arrange — a returned reservation with no owner review yet.
-        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-15T00:00:00Z");
-        final long candidateId = insertReturnedReservation(
-                "finished", OffsetDateTime.parse("2026-06-08T00:00:00Z"));
+    void testFindReservationsForRiderReviewAutoSkipListsAReservationWithoutThatReview() {
+        // 1. Arrange — an ended reservation the rider has not reviewed
+        final long reservationId = insertReservation("finished", false, null, null);
 
-        // 2. Act + 3. Assert
-        Assertions.assertTrue(notificationDao.findReservationsForOwnerReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
-        insertReview(candidateId, false);
-        Assertions.assertFalse(notificationDao.findReservationsForOwnerReviewAutoSkip(cutoff)
-                .stream().map(Reservation::getId).toList().contains(candidateId));
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForRiderReviewAutoSkip(OffsetDateTime.parse("2026-06-05T00:00:00Z")));
+
+        // 3. Assert
+        Assertions.assertTrue(ids.contains(reservationId));
+    }
+
+    @Test
+    void testFindReservationsForRiderReviewAutoSkipSkipsAReservationAlreadyReviewed() {
+        // 1. Arrange
+        final long reservationId = insertReservation("finished", false, null, null);
+        insertReview(reservationId, true);
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForRiderReviewAutoSkip(OffsetDateTime.parse("2026-06-05T00:00:00Z")));
+
+        // 3. Assert
+        Assertions.assertFalse(ids.contains(reservationId));
+    }
+
+    @Test
+    void testFindReservationsForOwnerReviewAutoSkipListsAReservationWithoutThatReview() {
+        // 1. Arrange — a returned reservation the owner has not reviewed
+        final long reservationId = insertReturnedReservation("finished", OffsetDateTime.parse("2026-06-08T00:00:00Z"));
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForOwnerReviewAutoSkip(OffsetDateTime.parse("2026-06-15T00:00:00Z")));
+
+        // 3. Assert
+        Assertions.assertTrue(ids.contains(reservationId));
+    }
+
+    @Test
+    void testFindReservationsForOwnerReviewAutoSkipSkipsAReservationAlreadyReviewed() {
+        // 1. Arrange
+        final long reservationId = insertReturnedReservation("finished", OffsetDateTime.parse("2026-06-08T00:00:00Z"));
+        insertReview(reservationId, false);
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForOwnerReviewAutoSkip(OffsetDateTime.parse("2026-06-15T00:00:00Z")));
+
+        // 3. Assert
+        Assertions.assertFalse(ids.contains(reservationId));
+    }
+
+    private static List<Long> ids(final List<Reservation> reservations) {
+        return reservations.stream().map(Reservation::getId).toList();
     }
 
     /**
