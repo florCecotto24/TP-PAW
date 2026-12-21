@@ -59,7 +59,6 @@ public final class ReservationServiceSupport {
                 .orElse("");
     }
 
-    /** Single-line handover address built from the availability start point. */
     public static String trimToNull(final String value) {
         if (value == null) {
             return null;
