@@ -481,8 +481,8 @@ paths:
       summary: Favoritos del usuario (self) — colección paginada
       description: >
         Cada favorito es un recurso propio (`FavoriteDto`) con su URN canónica
-        `/users/{id}/favorites/{carId}` en `links.self` y la URN del auto en `car`
-        y `links.car`; del más reciente al más viejo. Con `car=<URN del auto>`
+        `/users/{id}/favorites/{carId}` en `links.self` y la URN del auto en
+        `links.car`; del más reciente al más viejo. Con `car=<URN del auto>`
         devuelve el favorito de ese auto (0 o 1 ítems): así el cliente sabe si un
         auto es favorito y a qué URN mandar el `DELETE`. Los autos favoritos con
         contenido son el filtro `GET /cars?favoriteOf=<URN del usuario>`.
@@ -518,7 +518,7 @@ paths:
         required: true
         content:
           application/vnd.paw.favorite.v1+json:
-            schema: { $ref: "#/components/schemas/FavoriteDto" }
+            schema: { $ref: "#/components/schemas/FavoriteCreateDto" }
       responses:
         "201":
           description: Favorito creado.
@@ -2266,23 +2266,27 @@ components:
 
   schemas:
 
-    FavoriteDto:
+    FavoriteCreateDto:
       type: object
-      description: >
-        Favorito de un usuario sobre un auto. En el `POST` el cliente manda solo
-        `car`; `createdAt` y `links` los genera el servidor.
+      description: Body para agregar un auto a favoritos (`POST /users/{id}/favorites`).
       properties:
         car:
           type: string
           format: uri
           description: URN canónica del auto (`GET /cars/{id}`).
+      required: [car]
+
+    FavoriteDto:
+      type: object
+      description: >
+        Favorito de un usuario sobre un auto. La URN del auto viaja en `links.car`.
+      properties:
         createdAt: { type: string, format: date-time, readOnly: true }
         links:
           allOf:
             - $ref: "#/components/schemas/FavoriteLinks"
           readOnly: true
           description: self (`/users/{id}/favorites/{carId}`), car, user.
-      required: [car]
     SelfLinks:
       type: object
       description: Links of a resource whose only link is itself. Generated on the fly, never stored.

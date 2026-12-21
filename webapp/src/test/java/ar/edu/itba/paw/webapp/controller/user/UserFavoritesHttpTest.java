@@ -113,7 +113,9 @@ class UserFavoritesHttpTest {
                 json(api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON, basic(RIDER))).get(0);
 
         // 3.Assert
-        assertTrue(favorite.path("car").asText().endsWith("/api/cars/" + favoritedCarId), favorite::toString);
+        assertTrue(!favorite.has("car"), favorite::toString);
+        assertTrue(favorite.path("links").path("car").asText().endsWith("/api/cars/" + favoritedCarId),
+                favorite::toString);
         assertNotNull(favorite.path("createdAt").textValue());
         assertTrue(favorite.path("links").path("self").asText().endsWith(favorites(RIDER) + "/" + favoritedCarId),
                 favorite::toString);
@@ -204,7 +206,10 @@ class UserFavoritesHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals(VndMediaType.FAVORITE_V1_JSON, response.getContentType().split(";")[0]);
-        assertTrue(json(response).path("car").asText().endsWith("/api/cars/" + favoritedCarId));
+        final JsonNode favorite = json(response);
+        assertTrue(!favorite.has("car"), favorite::toString);
+        assertTrue(favorite.path("links").path("car").asText().endsWith("/api/cars/" + favoritedCarId),
+                favorite::toString);
     }
 
     @Test

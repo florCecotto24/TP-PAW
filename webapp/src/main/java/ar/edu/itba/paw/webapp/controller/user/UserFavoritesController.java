@@ -21,7 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.FavoriteDto;
+import ar.edu.itba.paw.webapp.dto.rest.FavoriteCreateDto;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.UserFavoritesHttpSupport;
 
@@ -68,7 +68,7 @@ public class UserFavoritesController {
     @Produces(VndMediaType.FAVORITE_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response addFavorite(
-            @P("id") @PathParam("id") final long id, @NotNull @Valid final FavoriteDto favorite) {
+            @P("id") @PathParam("id") final long id, @NotNull @Valid final FavoriteCreateDto favorite) {
         return userFavoritesHttpSupport.create(id, favorite, uriInfo);
     }
 

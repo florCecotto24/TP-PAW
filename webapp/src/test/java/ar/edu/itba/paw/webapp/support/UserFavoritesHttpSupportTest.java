@@ -25,7 +25,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.FavoriteDto;
+import ar.edu.itba.paw.webapp.dto.rest.FavoriteCreateDto;
 
 @ExtendWith(MockitoExtension.class)
 class UserFavoritesHttpSupportTest {
@@ -82,7 +82,7 @@ class UserFavoritesHttpSupportTest {
         // 1.Arrange: body without the car URN
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> support.create(USER_ID, new FavoriteDto(), uriInfo));
+        Assertions.assertThrows(BadRequestException.class, () -> support.create(USER_ID, new FavoriteCreateDto(), uriInfo));
     }
 
     @Test
@@ -127,8 +127,8 @@ class UserFavoritesHttpSupportTest {
         return new FavCar(car, user, OffsetDateTime.parse("2026-12-17T10:00:00-03:00"));
     }
 
-    private static FavoriteDto body(final String carUrn) {
-        final FavoriteDto dto = new FavoriteDto();
+    private static FavoriteCreateDto body(final String carUrn) {
+        final FavoriteCreateDto dto = new FavoriteCreateDto();
         dto.setCar(carUrn);
         return dto;
     }
