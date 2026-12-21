@@ -286,7 +286,7 @@ input.form-control::-webkit-calendar-picker-indicator:focus-visible {
     color: var(--color-text) !important;
     border: var(--glass-border) !important;
     border-radius: var(--radius-modal) !important;
-    box-shadow: 0 40px 80px -40px rgba(28, 51, 84, 0.6) !important;
+    box-shadow: 0 40px 80px -40px color-mix(in srgb, var(--color-heading) 60%, transparent) !important;
 }
 
 .modal-header,

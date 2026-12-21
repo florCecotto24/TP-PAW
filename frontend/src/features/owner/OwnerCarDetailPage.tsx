@@ -357,8 +357,8 @@ export default function OwnerCarDetailPage() {
                       size="thumb"
                       preferVideo={coverMedia.kind === 'video'}
                       alt={`${car.brandName} ${car.modelName}`}
-                      className="w-100 h-100"
-                      style={{ objectFit: 'cover', backgroundColor: '#212529' }}
+                      className="w-100 h-100 bg-dark"
+                      style={{ objectFit: 'cover' }}
                       fallback={
                         <div className="w-100 h-100 d-flex align-items-center justify-content-center text-secondary bg-body-tertiary">
                           <i className="bi bi-car-front fs-1" aria-hidden="true" />

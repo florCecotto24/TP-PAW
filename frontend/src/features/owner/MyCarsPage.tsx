@@ -31,8 +31,8 @@ function OwnerCarCardMedia({ coverUri, alt }: { coverUri?: string; alt: string }
       src={coverUri}
       size="thumb"
       alt={alt}
-      className="reservation-card__media"
-      style={{ objectFit: 'cover', backgroundColor: '#212529' }}
+      className="reservation-card__media bg-dark"
+      style={{ objectFit: 'cover' }}
       fallback={placeholder}
     />
   );

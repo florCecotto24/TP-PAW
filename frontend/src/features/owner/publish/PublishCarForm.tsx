@@ -22,6 +22,7 @@ import {
   publishCarValidationErrors,
   normalizeYearDigits,
   publishValidationI18nParams,
+  publishValidationMessage,
   validatePublishCarYear,
   validatePublishDescription,
   validatePublishMinimumRentalDays,
@@ -39,13 +40,6 @@ import type {
   Transmission,
 } from '../types';
 
-const VALIDATION_KEY_TO_I18N: Record<string, string> = {
-  'validation.year.min': 'owner.publish.errors.yearMin',
-  'validation.year.max': 'owner.publish.errors.yearMax',
-  'validation.plate.notBlank': 'owner.publish.errors.plateRequired',
-  'validation.plate.size': 'owner.publish.errors.plateSize',
-};
-
 /** Field keys that map to under-input Spring-style errors (not the top alert). */
 const FIELD_ERROR_KEYS = new Set([
   'owner.publish.errors.plateRequired',
@@ -61,11 +55,6 @@ const FIELD_ERROR_KEYS = new Set([
   'owner.publish.errors.descriptionSize',
   'owner.publish.errors.minimumRentalDaysInvalid',
 ]);
-
-function normalizeValidationKey(raw: string | undefined): string {
-  if (!raw) return '';
-  return raw.replace(/^\{|\}$/g, '');
-}
 
 const CAR_TYPES: CarType[] = [
   'sedan', 'hatchback', 'suv', 'coupe', 'convertible', 'wagon', 'van', 'pickup',
@@ -373,11 +362,8 @@ export default function PublishCarForm({
             allShownByField = false;
             continue;
           }
-          const key = normalizeValidationKey(fe.message);
-          const i18nKey = VALIDATION_KEY_TO_I18N[key];
-          target.show(i18nKey
-            ? t(i18nKey, publishValidationI18nParams())
-            : (fe.message || t('owner.publish.errors.failed')));
+          target.show(publishValidationMessage(t, fe.message)
+            ?? (fe.message || t('owner.publish.errors.failed')));
           if (!focused) {
             document.getElementById(target.id)?.focus();
             focused = true;

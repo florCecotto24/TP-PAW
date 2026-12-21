@@ -361,7 +361,7 @@
 }
 
 .counterparty-summary-card__avatar--placeholder {
-    background: #f1f5f9;
+    background: var(--color-tint);
 }
 
 .counterparty-summary-card__avatar--placeholder .bi {
@@ -388,14 +388,14 @@
 .ryden-star-rating .ryden-star {
     font-size: 2rem;
     cursor: pointer;
-    color: #d1d5db;
+    color: var(--color-line);
     transition: color 0.1s ease;
     user-select: none;
     -webkit-user-select: none;
 }
 
 .ryden-star-rating .ryden-star.ryden-star--selected {
-    color: #fbbc04;
+    color: var(--color-star);
 }
 
 /* Textarea / multiline user text shown with c:out: keep \n as line breaks in HTML. */

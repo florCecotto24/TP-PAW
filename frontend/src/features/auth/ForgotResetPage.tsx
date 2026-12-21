@@ -6,7 +6,7 @@ import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
 import { ApiError } from '../../api/client';
 import { useClientConfig } from '../../api/clientConfig';
-import { apiErrorMessage, isRejectedCode } from './errorMessage';
+import { apiErrorMessage, isRejectedCode } from '../../api/apiErrorMessage';
 import { requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
   validatePassword,

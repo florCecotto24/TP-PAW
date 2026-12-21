@@ -256,7 +256,7 @@ export default function ReservationChatPanel({
           }
         })
         .catch(() => {
-          /* polling en segundo plano */
+          /* background poll: the next tick retries */
         });
       if (awaitsSeenReceipt(shown, myUri)) {
         void listMessagesLatestPage(messagesUri)
@@ -267,7 +267,7 @@ export default function ReservationChatPanel({
             }
           })
           .catch(() => {
-            /* polling en segundo plano */
+            /* background poll: the next tick retries */
           });
       }
     }, POLL_INTERVAL_MS);

@@ -95,14 +95,14 @@ textarea {
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .ry-glass {
-        background: #FFFFFF;
+        background: var(--color-surface);
     }
 }
 
 @media (prefers-reduced-transparency: reduce) {
     .ry-glass,
     .ry-glass-flat {
-        background: #FFFFFF;
+        background: var(--color-surface);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
     }
@@ -163,5 +163,5 @@ hr {
 .neighborhood-picker__menu .dropdown-item:hover,
 .neighborhood-picker__menu .dropdown-item:focus {
     background-color: var(--color-primary) !important;
-    color: #FFFFFF !important;
+    color: var(--color-on-primary) !important;
 }

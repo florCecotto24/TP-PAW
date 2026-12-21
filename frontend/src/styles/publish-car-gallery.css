@@ -17,7 +17,7 @@
 }
 
 .publish-gallery-media--video {
-    background-color: #212529;
+    background-color: var(--color-heading);
     display: block;
 }
 

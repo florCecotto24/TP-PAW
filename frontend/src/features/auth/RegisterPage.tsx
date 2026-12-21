@@ -10,7 +10,7 @@ import { useClientConfig } from '../../api/clientConfig';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import type { UserDto } from '../../api/types';
 import type { RegisterForm } from './types';
-import { apiErrorMessage } from './errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 import {
   validatePassword,
   validatePasswordConfirm,

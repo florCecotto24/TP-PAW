@@ -18,7 +18,7 @@ import {
   uploadProfilePicture,
 } from './api';
 import type { DocumentType, ProfileFormValues, UserDto, UserPatchDto } from './types';
-import { apiErrorMessage } from '../auth/errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 import { ApiError } from '../../api/client';
 import {
   validatePassword,

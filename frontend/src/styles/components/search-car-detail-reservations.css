@@ -83,7 +83,7 @@
     overflow: hidden;
     width: 100%;
     height: min(70vh, 520px);
-    background: #0a0a0a;
+    background: var(--color-heading);
 }
 
 .car-detail-carousel-frame::after {

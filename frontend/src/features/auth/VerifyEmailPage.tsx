@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
-import { apiErrorMessage, isRejectedCode } from './errorMessage';
+import { apiErrorMessage, isRejectedCode } from '../../api/apiErrorMessage';
 import { paths } from '../../routes/paths';
 import { requestVerificationCode } from './accountCodes';
 import { consumeReturnTo, readFromState } from './returnTo';

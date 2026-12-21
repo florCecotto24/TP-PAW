@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
 import { useSessionStore } from '../../session/sessionStore';
-import { apiErrorMessage } from './errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 import { paths } from '../../routes/paths';
 import { PasswordField } from '../../components/ryden';
 import { readFromState } from './returnTo';

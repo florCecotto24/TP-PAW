@@ -347,6 +347,17 @@ describe('hypermedia contract (frontend)', () => {
       fetchMock.mockReset();
     });
 
+    // Answers only the request the test expects (a Response); any other request fails the call.
+    function fakeServer(answer: (url: string, init: RequestInit) => Response | undefined) {
+      fetchMock.mockImplementation(async (url: unknown, init: unknown) => {
+        const response = answer(String(url), init as RequestInit);
+        if (!response) throw new Error(`unexpected request to ${String(url)}`);
+        return response;
+      });
+    }
+
+    const headerOf = (init: RequestInit, name: string) => (init.headers as Headers).get(name);
+
     it('testLoginAbsorbsAuthenticatedUserLinkAndTokenHeaders', async () => {
       // 1.Arrange
       let receivedTokens: { access: string; refresh: string } | null = null;
@@ -360,24 +371,24 @@ describe('hypermedia contract (frontend)', () => {
           authenticatedUser = uri;
         },
       });
-      fetchMock.mockResolvedValueOnce(
-        makeResponse(
-          200,
-          { resources: {} },
-          {
-            'X-Access-Token': 'a1',
-            'X-Refresh-Token': 'r1',
-            Link: '</users/42>; rel="authenticated-user"',
-          },
-        ),
-      );
+      fakeServer((_url, init) => (
+        headerOf(init, 'Authorization') === `Basic ${btoa('a@b.com:secret')}`
+          ? makeResponse(
+            200,
+            { resources: {} },
+            {
+              'X-Access-Token': 'a1',
+              'X-Refresh-Token': 'r1',
+              Link: '</users/42>; rel="authenticated-user"',
+            },
+          )
+          : undefined
+      ));
 
       // 2.Act
       await c.loginBasic('a@b.com', 'secret');
 
       // 3.Assert
-      const init = fetchMock.mock.calls[0][1] as RequestInit;
-      expect((init.headers as Headers).get('Authorization')).toMatch(/^Basic /);
       expect(receivedTokens).toEqual({ access: 'a1', refresh: 'r1' });
       expect(authenticatedUser).toBe('/users/42');
     });
@@ -386,51 +397,57 @@ describe('hypermedia contract (frontend)', () => {
       // 1.Arrange
       vi.stubEnv('BASE_URL', '/webapp/');
       stubDevWindow();
-      fetchMock.mockResolvedValueOnce(makeResponse(200, { forename: 'Ana' }));
+      fakeServer((url) => (
+        url === devOriginUrl('/webapp/api/users/42') ? makeResponse(200, { forename: 'Ana' }) : undefined
+      ));
 
       // 2.Act
-      await client.follow(devOriginUrl('/webapp/users/42'), {
+      const res = await client.follow(devOriginUrl('/webapp/users/42'), {
         accept: 'application/vnd.paw.user.private.v1+json',
       });
 
       // 3.Assert
-      expect(fetchMock.mock.calls[0][0]).toBe(devOriginUrl('/webapp/api/users/42'));
+      expect(res.data).toEqual({ forename: 'Ana' });
     });
 
     it('testFollowUsesAbsolutePaginationLinksWithoutDoublePrefix', async () => {
       // 1.Arrange
-      fetchMock.mockResolvedValueOnce(
-        makeResponse(200, [{ links: { self: '/cars/1' } }], {
-          Link: `<${devOriginUrl('/webapp/api/cars?page=2')}>; rel="next"`,
-        }),
-      );
+      fakeServer((url) => (
+        url === devOriginUrl('/webapp/api/cars?page=2')
+          ? makeResponse(200, [{ links: { self: '/cars/1' } }], {
+            Link: `<${devOriginUrl('/webapp/api/cars?page=2')}>; rel="next"`,
+          })
+          : undefined
+      ));
 
       // 2.Act
-      await client.follow(devOriginUrl('/webapp/api/cars?page=2'), {
+      const res = await client.follow(devOriginUrl('/webapp/api/cars?page=2'), {
         accept: 'application/vnd.paw.car.v1+json',
       });
 
       // 3.Assert
-      expect(fetchMock.mock.calls[0][0]).toBe(devOriginUrl('/webapp/api/cars?page=2'));
+      expect(res.data).toEqual([{ links: { self: '/cars/1' } }]);
     });
 
     it('testPostFormDataOmitsContentTypeSoBrowserCanSetBoundary', async () => {
       // 1.Arrange
-      fetchMock.mockResolvedValueOnce(makeResponse(201, { plate: 'ABC123' }));
       const fd = new FormData();
       fd.append('car', new Blob(['{}'], { type: 'application/vnd.paw.car.v1+json' }));
+      fakeServer((_url, init) => (
+        init.body === fd && headerOf(init, 'Content-Type') === null
+          ? makeResponse(201, { plate: 'ABC123' })
+          : undefined
+      ));
 
       // 2.Act
-      await client.post('/cars', fd, {
+      const res = await client.post('/cars', fd, {
         accept: 'application/vnd.paw.car.v1+json',
         contentType: 'multipart/form-data',
         extraHeaders: { 'Content-Type': 'multipart/form-data' },
       });
 
       // 3.Assert
-      const init = fetchMock.mock.calls[0][1] as RequestInit;
-      expect(init.body).toBe(fd);
-      expect((init.headers as Headers).get('Content-Type')).toBeNull();
+      expect(res.status).toBe(201);
     });
 
     it('testParseContentDispositionFileNameReadsQuotedFilename', () => {
@@ -452,29 +469,27 @@ describe('hypermedia contract (frontend)', () => {
           storedRefresh = refresh;
         },
       });
-      fetchMock
-        .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'token_expired' }))
-        .mockResolvedValueOnce(
-          makeResponse(
+      fakeServer((url, init) => {
+        const isTheCar = new URL(url, 'http://localhost').pathname.endsWith('/api/cars/1');
+        const authorization = headerOf(init, 'Authorization');
+        if (isTheCar && authorization === 'Bearer expired-access') {
+          return makeResponse(401, { status: 401, code: 'token_expired' });
+        }
+        if (isTheCar && authorization === 'Bearer refresh-1') {
+          return makeResponse(
             200,
             { plate: 'ABC123' },
             { 'X-Access-Token': 'fresh-access', 'X-Refresh-Token': 'fresh-refresh' },
-          ),
-        );
+          );
+        }
+        return undefined;
+      });
 
       // 2.Act
       const res = await c.get('/cars/1', { accept: 'application/vnd.paw.car.v1+json' });
 
-      // 3.Assert — both attempts go to the car itself (HTTP transcript)
+      // 3.Assert — the server answers the car only to the expired token, then to the refresh token
       expect(res.data).toEqual({ plate: 'ABC123' });
-      const transcript = fetchMock.mock.calls.map((call) => [
-        new URL(String(call[0]), 'http://localhost').pathname.replace(/^.*\/api/, ''),
-        ((call[1] as RequestInit).headers as Headers).get('Authorization'),
-      ]);
-      expect(transcript).toEqual([
-        ['/cars/1', 'Bearer expired-access'],
-        ['/cars/1', 'Bearer refresh-1'],
-      ]);
       expect(storedAccess).toBe('fresh-access');
       expect(storedRefresh).toBe('fresh-refresh');
     });
@@ -484,11 +499,12 @@ describe('hypermedia contract (frontend)', () => {
       vi.stubEnv('BASE_URL', '/webapp/');
       const accept = 'application/vnd.paw.car.v1+json';
       const car = { plate: 'ABC123', links: { self: '/cars/1' } };
-      fetchMock
-        .mockResolvedValueOnce(
-          makeResponse(200, car, { ETag: '"car-1-detail-1700000000000"' }),
-        )
-        .mockResolvedValueOnce(makeResponse(304, undefined, { ETag: '"car-1-detail-1700000000000"' }));
+      const etag = '"car-1-detail-1700000000000"';
+      fakeServer((_url, init) => {
+        const sent = headerOf(init, 'If-None-Match');
+        if (sent === null) return makeResponse(200, car, { ETag: etag });
+        return sent === etag ? makeResponse(304, undefined, { ETag: etag }) : undefined;
+      });
 
       // 2.Act
       const first = await client.get('/cars/1', { accept });
@@ -497,12 +513,6 @@ describe('hypermedia contract (frontend)', () => {
       // 3.Assert
       expect(first.data).toEqual(car);
       expect(first.notModified).toBeUndefined();
-      const firstInit = fetchMock.mock.calls[0][1] as RequestInit;
-      expect((firstInit.headers as Headers).get('If-None-Match')).toBeNull();
-      const secondInit = fetchMock.mock.calls[1][1] as RequestInit;
-      expect((secondInit.headers as Headers).get('If-None-Match')).toBe(
-        '"car-1-detail-1700000000000"',
-      );
       expect(second.status).toBe(304);
       expect(second.notModified).toBe(true);
       expect(second.data).toEqual(car);
@@ -521,21 +531,19 @@ describe('hypermedia contract (frontend)', () => {
     it('testClearConditionalGetCacheDropsStoredEtag', async () => {
       // 1.Arrange
       const accept = 'application/vnd.paw.car.v1+json';
-      fetchMock
-        .mockResolvedValueOnce(
-          makeResponse(200, { plate: 'ABC123' }, { ETag: '"car-1-detail-1"' }),
-        )
-        .mockResolvedValueOnce(makeResponse(200, { plate: 'ABC123' }, { ETag: '"car-1-detail-1"' }));
+      fakeServer((_url, init) => (
+        headerOf(init, 'If-None-Match') === null
+          ? makeResponse(200, { plate: 'ABC123' }, { ETag: '"car-1-detail-1"' })
+          : undefined
+      ));
       await client.get('/cars/1', { accept });
       client.clearConditionalGetCache();
-      fetchMock.mockClear();
 
       // 2.Act
-      await client.get('/cars/1', { accept });
+      const res = await client.get('/cars/1', { accept });
 
-      // 3.Assert
-      const init = fetchMock.mock.calls[0][1] as RequestInit;
-      expect((init.headers as Headers).get('If-None-Match')).toBeNull();
+      // 3.Assert — the server refuses a conditional request, so a 200 means none was sent
+      expect(res.status).toBe(200);
     });
   });
 });

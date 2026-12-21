@@ -1,20 +1,29 @@
+import { isDeepStrictEqual } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
 import { getUserContact, lastUnseenReceived, listReservations, postReview } from './api';
-import type { MessageDto } from './types';
+import type { MessageDto, ReservationSummaryDto } from './types';
 
-type PostCall = {
-  path: string;
-  body: unknown;
-  opts: { accept?: string; contentType?: string };
-};
+const SUMMARY = { links: { self: '/reservations/9' } } as unknown as ReservationSummaryDto;
+const USER_LINK = '/users/5/reservations';
 
-const followCalls: { path: string; opts: { accept?: string; query?: Record<string, unknown> } }[] = [];
-const collectionPathCalls: string[] = [];
-const postCalls: PostCall[] = [];
+function ok<T>(data: T, status = 200) {
+  return { data, status, page: { total: 1 }, location: null, headers: new Headers() };
+}
+
+// Answers only the literal request it is given; anything else is a loud failure.
+function answersOnlyTo(path: string, accept: string, query: Record<string, unknown> | undefined, data: unknown) {
+  return async (asked: unknown, opts?: { accept?: string; query?: Record<string, unknown> }) => {
+    const askedQuery = opts?.query && JSON.parse(JSON.stringify(opts.query));
+    if (asked === path && opts?.accept === accept && isDeepStrictEqual(askedQuery, query)) {
+      return ok(data);
+    }
+    throw new Error(`unexpected follow of ${String(asked)}`);
+  };
+}
 
 vi.mock('../../session/sessionStore', () => ({
   sessionClient: {
@@ -24,41 +33,18 @@ vi.mock('../../session/sessionStore', () => ({
   },
 }));
 
-
 vi.mock('../../api/apiDiscovery', () => ({
-  getCollectionPath: vi.fn((name: string) => {
-    collectionPathCalls.push(name);
-    return `/${name}`;
-  }),
+  getCollectionPath: vi.fn(),
 }));
 
 describe('reservations api hypermedia', () => {
   beforeEach(() => {
-    followCalls.length = 0;
     vi.mocked(sessionClient.follow).mockReset();
-    vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
-      followCalls.push({ path: String(path), opts: (opts ?? {}) as (typeof followCalls)[number]['opts'] });
-      return {
-        data: undefined,
-        status: 204,
-        page: { total: 0 },
-        location: null,
-        headers: new Headers(),
-      };
-    });
-    collectionPathCalls.length = 0;
-    postCalls.length = 0;
+    vi.mocked(sessionClient.follow).mockImplementation(async () => ok(undefined, 204));
     vi.mocked(sessionClient.post).mockReset();
-    vi.mocked(getCollectionPath).mockClear();
-    vi.mocked(sessionClient.post).mockImplementation(async (path, body, opts) => {
-      postCalls.push({ path: String(path), body, opts: opts ?? {} });
-      return {
-        data: { rating: 5, comment: 'ok', links: { self: '/reviews/1' } },
-        status: 201,
-        page: {},
-        location: '/reviews/1',
-        headers: new Headers(),
-      };
+    vi.mocked(getCollectionPath).mockReset();
+    vi.mocked(getCollectionPath).mockImplementation((name: string) => {
+      throw new Error(`unexpected collection ${name}`);
     });
   });
 
@@ -69,73 +55,86 @@ describe('reservations api hypermedia', () => {
     );
   });
 
-  it('testListReservationsUsesProvidedUserLinkNotGlobalCollection', async () => {
+  it('testListReservationsFollowsTheProvidedUserLinkWithOnlyTheOtherFilters', async () => {
     // 1.Arrange
-    const userLink = '/users/5/reservations';
-    // 2.Act
-    await listReservations(
-      {
+    vi.mocked(sessionClient.follow).mockImplementation(
+      answersOnlyTo(USER_LINK, MediaTypes.reservationSummary, {
         car: '/cars/7',
         status: ['accepted'],
         page: 1,
         pageSize: 10,
-      },
-      userLink,
+      }, [SUMMARY]) as never,
     );
-    // 3.Assert — follow user link, never invent global /reservations
-    expect(collectionPathCalls).toEqual([]);
-    expect(followCalls).toHaveLength(1);
-    expect(followCalls[0].path).toBe(userLink);
-    expect(followCalls[0].opts.query).toMatchObject({
-      car: '/cars/7',
-      status: ['accepted'],
-      page: 1,
-      pageSize: 10,
-    });
-    expect(followCalls[0].opts.query?.riderId).toBeUndefined();
-    expect(followCalls[0].opts.query?.ownerId).toBeUndefined();
+
+    // 2.Act
+    const res = await listReservations(
+      { car: '/cars/7', status: ['accepted'], page: 1, pageSize: 10 },
+      USER_LINK,
+    );
+
+    // 3.Assert — the global /reservations collection is not discovered (the stub throws on it)
+    expect(res.data).toEqual([SUMMARY]);
   });
 
   it('testListReservationsRequestsSummariesInOneCall', async () => {
     // 1.Arrange
-    const userLink = '/users/5/reservations';
+    vi.mocked(sessionClient.follow).mockImplementation(
+      answersOnlyTo(USER_LINK, MediaTypes.reservationSummary, { page: 1 }, [SUMMARY]) as never,
+    );
+
     // 2.Act
-    await listReservations({ page: 1 }, userLink);
+    const res = await listReservations({ page: 1 }, USER_LINK);
+
     // 3.Assert — the collection already carries content: no per-item follow
-    expect(followCalls).toHaveLength(1);
-    expect(followCalls[0].opts.accept).toBe(MediaTypes.reservationSummary);
+    expect(res.data).toEqual([SUMMARY]);
   });
 
   it('testListReservationsReturnsEmptyListOnNoContent', async () => {
-    // 1.Arrange
-    const userLink = '/users/5/reservations';
-    // 2.Act
-    const res = await listReservations({ page: 1 }, userLink);
+    // 1.Arrange / 2.Act
+    const res = await listReservations({ page: 1 }, USER_LINK);
+
     // 3.Assert
     expect(res.data).toEqual([]);
   });
 
   it('testUserContactAsksTheUserUrnForTheContactRepresentation', async () => {
     // 1.Arrange
-    const userUri = '/users/7';
+    const contact = { forename: 'Ada' };
+    vi.mocked(sessionClient.follow).mockImplementation(
+      answersOnlyTo('/users/7', MediaTypes.userContact, undefined, contact) as never,
+    );
+
     // 2.Act
-    await getUserContact(userUri);
+    const res = await getUserContact('/users/7');
+
     // 3.Assert
-    expect(followCalls).toEqual([{ path: userUri, opts: { accept: MediaTypes.userContact } }]);
+    expect(res.data).toEqual(contact);
   });
 
   it('testPostReviewPostsToDiscoveredReviewsCollection', async () => {
     // 1.Arrange
-    const reservationUri = '/reservations/42';
+    const review = { rating: 4, comment: 'bien', links: { self: '/reviews/1' } };
+    vi.mocked(getCollectionPath).mockImplementation((name: string) => {
+      if (name !== 'reviews') throw new Error(`unexpected collection ${name}`);
+      return '/reviews';
+    });
+    vi.mocked(sessionClient.post).mockImplementation((async (
+      path: string,
+      body: unknown,
+      opts: { accept?: string; contentType?: string },
+    ) => {
+      const multipart = /^multipart\/form-data; boundary=/.test(opts.contentType ?? '');
+      if (path === '/reviews' && body instanceof Uint8Array && opts.accept === MediaTypes.review && multipart) {
+        return ok(review, 201);
+      }
+      throw new Error(`unexpected post to ${path}`);
+    }) as never);
+
     // 2.Act
-    await postReview(reservationUri, { rating: 4, comment: 'bien' });
+    const res = await postReview('/reservations/42', { rating: 4, comment: 'bien' });
+
     // 3.Assert
-    expect(collectionPathCalls).toEqual(['reviews']);
-    expect(postCalls).toHaveLength(1);
-    expect(postCalls[0].path).toBe('/reviews');
-    expect(postCalls[0].body).toBeInstanceOf(Uint8Array);
-    expect(postCalls[0].opts.accept).toBe(MediaTypes.review);
-    expect(postCalls[0].opts.contentType).toMatch(/^multipart\/form-data; boundary=/);
+    expect(res.data).toEqual(review);
   });
 
   it('testLastUnseenReceivedPicksTheNewestMessageFromTheCounterparty', () => {

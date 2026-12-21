@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { getClientConfig, megabytesToBytes, type ClientConfigDto } from '../../api/clientConfig';
 
 export function currentCarYearMax(): number {
@@ -229,6 +230,26 @@ export function publishValidationI18nParams() {
     videoMaxMb: upload.maxCarGalleryVideoMegabytes,
     insuranceMaxMb: upload.maxProfileDocumentMegabytes,
   };
+}
+
+const VALIDATION_KEY_TO_I18N: Record<string, string> = {
+  'validation.year.min': 'owner.publish.errors.yearMin',
+  'validation.year.max': 'owner.publish.errors.yearMax',
+  'validation.plate.notBlank': 'owner.publish.errors.plateRequired',
+  'validation.plate.size': 'owner.publish.errors.plateSize',
+  'validation.brand.notBlank': 'owner.publish.errors.brandRequired',
+  'validation.brand.size': 'owner.publish.errors.brandSize',
+  'validation.model.notBlank': 'owner.publish.errors.modelRequired',
+  'validation.model.size': 'owner.publish.errors.modelSize',
+  'validation.description.size': 'owner.publish.errors.descriptionSize',
+  'validation.noPunctuation': 'owner.publish.errors.noPunctuation',
+  'validation.type.notNull': 'owner.publish.errors.typeRequired',
+};
+
+/** The worded message of a server validation template key (`{validation.plate.size}`), or null when it is not one of ours. */
+export function publishValidationMessage(t: TFunction, raw: string | undefined): string | null {
+  const key = VALIDATION_KEY_TO_I18N[(raw ?? '').replace(/^\{|\}$/g, '')];
+  return key ? t(key, publishValidationI18nParams()) : null;
 }
 
 /** UI maxlength / size hints for the publish form (from client config). */

@@ -175,7 +175,7 @@ body.modal-open {
     padding: 2rem;
     background: var(--color-surface) !important;
     color: var(--color-text);
-    box-shadow: 0 40px 80px -40px rgba(28, 51, 84, 0.6) !important;
+    box-shadow: 0 40px 80px -40px color-mix(in srgb, var(--color-heading) 60%, transparent) !important;
     border-radius: var(--radius-modal) !important;
 }
 

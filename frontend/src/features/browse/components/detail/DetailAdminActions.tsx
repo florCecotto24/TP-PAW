@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '../../../../components/ryden';
 import { ApiError } from '../../../../api/client';
-import { apiErrorMessage } from '../../../auth/errorMessage';
+import { apiErrorMessage } from '../../../../api/apiErrorMessage';
 import { useAdminSetCarStatus } from '../../hooks';
 import type { CarDto } from '../../types';
 

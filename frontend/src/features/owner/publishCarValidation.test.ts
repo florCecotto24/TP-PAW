@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import i18n from '../../i18n';
 import {
   PUBLISH_GALLERY_ERROR_KEYS,
   publishCarValidationErrors,
+  publishValidationMessage,
   type PublishCarValidationInput,
 } from './publishCarValidation';
 
@@ -61,5 +63,23 @@ describe('publishCarValidationErrors', () => {
 
     // 3.Assert
     expect(PUBLISH_GALLERY_ERROR_KEYS.has(photoKey)).toBe(true);
+  });
+});
+
+describe('publishValidationMessage', () => {
+  it('testAValidationTemplateKeyIsWordedWithItsLimits', () => {
+    // 1.Arrange
+    const t = i18n.getFixedT('es');
+
+    // 2.Act
+    const message = publishValidationMessage(t, '{validation.description.size}');
+
+    // 3.Assert
+    expect(message).toBe('La descripción no puede superar los 200 caracteres.');
+  });
+
+  it('testAnUnknownValidationKeyHasNoWording', () => {
+    // 1.Arrange / 2.Act / 3.Assert
+    expect(publishValidationMessage(i18n.getFixedT('es'), '{validation.unheardOf}')).toBeNull();
   });
 });
