@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CarCardImage from '../../components/CarCardImage';
-import { ConsumerCarCard, LoadingBlock, Pagination } from '../../components/ryden';
+import { ConsumerCarCard, EmptyState, LoadingBlock, Pagination } from '../../components/ryden';
 import { pageCount } from '../browse/hooks';
 import { carDetailHref, carDtoToConsumerCard } from '../browse/carCardAdapter';
 import { useMyUserUri } from './hooks';
@@ -118,18 +118,17 @@ function FavoritesList({ user }: { user: UserDto }) {
           {t('profile.common.error')}
         </div>
       ) : showEmpty ? (
-        <div className="search-empty-state text-center">
-          <div className="search-empty-state__icon" aria-hidden="true">
-            <i className="bi bi-heart"></i>
-          </div>
-          <h2 className="h4 fw-semibold mb-2">{t('profile.favorites.emptyTitle')}</h2>
-          <p className="text-secondary mb-0 search-empty-state__text">{t('profile.favorites.empty')}</p>
-          <div className="search-empty-state__actions mt-4">
+        <EmptyState
+          icon="heart"
+          title={t('profile.favorites.emptyTitle')}
+          description={t('profile.favorites.empty')}
+          actions={
             <Link to={paths.search} className="btn btn-primary btn-action btn-action-md">
               {t('profile.favorites.emptyCta')}
             </Link>
-          </div>
-        </div>
+          }
+          inCard
+        />
       ) : (
         <>
           <div className="text-center">

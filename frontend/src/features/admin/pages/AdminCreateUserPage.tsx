@@ -77,7 +77,7 @@ export default function AdminCreateUserPage() {
           </Alert>
         )}
 
-        <div className="card border-0 shadow-sm rounded-4 bg-white">
+        <div className="card ry-glass-flat rounded-4">
           <div className="card-body p-4">
             <Form onSubmit={onSubmit} noValidate>
               <Form.Group className="mb-3" controlId="forename">

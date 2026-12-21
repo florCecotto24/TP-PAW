@@ -19,7 +19,7 @@ export default function AdminPanelPage() {
   const { t } = useTranslation();
   return (
     <>
-      <section className="card border-0 shadow-sm rounded-4 bg-white mt-4 p-4">
+      <section className="card ry-glass-flat rounded-4 mt-4 p-4">
         <h1 className="h3 fw-bold mb-0">{t('admin.panel.title')}</h1>
         <p className="text-muted mb-0 mt-1" style={{ fontSize: '0.9rem' }}>
           {t('admin.panel.subtitle')}
@@ -32,7 +32,7 @@ export default function AdminPanelPage() {
           {sections.map((section) => (
             <div key={section.to} className="col-md-6">
               <Link to={section.to} className="text-decoration-none">
-                <div className="card bg-white border-0 shadow-sm rounded-4 admin-nav-card h-100">
+                <div className="card ry-glass-flat rounded-4 admin-nav-card h-100">
                   <div className="card-body p-4">
                     <div className="d-flex align-items-center gap-3">
                       <div className="admin-nav-card__icon-wrap">

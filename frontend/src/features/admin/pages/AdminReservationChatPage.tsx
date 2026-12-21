@@ -104,7 +104,7 @@ export default function AdminReservationChatPage() {
       ) : null}
 
       {!resolvingMessages && !list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white">
+        <div className="card ry-glass-flat">
           <ul className="list-group list-group-flush">
             {list.items.map((message) => {
               const bodyText = messageBody(message);

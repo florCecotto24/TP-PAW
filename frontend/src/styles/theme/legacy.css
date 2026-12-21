@@ -17,45 +17,6 @@
 }
 
 /* ------------------------------------------------------------------
-   12. PROFILE PAGE
-   ------------------------------------------------------------------ */
-.profile-card {
-    background: var(--color-surface) !important;
-    border: 1px solid var(--color-border) !important;
-    box-shadow: var(--shadow-card) !important;
-}
-
-.profile-card__divider {
-    border-color: var(--color-border) !important;
-}
-
-.profile-card__avatar-placeholder {
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%) !important;
-    border-color: transparent !important;
-}
-
-.profile-card__avatar-edit-btn {
-    background: var(--color-surface) !important;
-    border-color: var(--color-primary) !important;
-    color: var(--color-primary) !important;
-}
-
-.profile-card__avatar-edit-btn:hover {
-    background: var(--color-primary) !important;
-    color: #FFFFFF !important;
-}
-
-.profile-avatar-menu {
-    background: var(--color-surface) !important;
-    border: 1px solid var(--color-border) !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12) !important;
-}
-
-.profile-avatar-menu__item:hover {
-    background: rgba(110, 141, 184, 0.08) !important;
-}
-
-/* ------------------------------------------------------------------
    15b. EMPTY STATES, BUTTONS, LOADING
    ------------------------------------------------------------------ */
 .search-empty-state {
@@ -179,8 +140,8 @@
 }
 
 .admin-layout-band {
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--glass-bar-bg);
+    border-bottom: var(--glass-border);
     margin-top: 0.75rem;
     margin-bottom: 1.5rem;
 }
@@ -192,8 +153,24 @@
 
 /* Admin data tables: fixed column widths so paging does not reflow the layout. */
 .admin-table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--color-text);
+    --bs-table-border-color: var(--color-border);
+    --bs-table-hover-bg: var(--color-primary-soft);
+    --bs-table-hover-color: var(--color-heading);
     table-layout: fixed;
     width: 100%;
+}
+
+.admin-table > thead {
+    --bs-table-bg: var(--glass-tile-bg);
+    --bs-table-color: var(--color-heading);
+}
+
+@media (max-width: 767.98px) {
+    .admin-table {
+        min-width: 40rem;
+    }
 }
 
 .admin-table th,
@@ -211,67 +188,28 @@
     text-overflow: unset;
 }
 
-.admin-table--users th:nth-child(1),
-.admin-table--users td:nth-child(1) { width: 16%; }
-.admin-table--users th:nth-child(2),
-.admin-table--users td:nth-child(2) { width: 20%; }
-.admin-table--users th:nth-child(3),
-.admin-table--users td:nth-child(3) { width: 10%; }
-.admin-table--users th:nth-child(4),
-.admin-table--users td:nth-child(4) { width: 9%; }
-.admin-table--users th:nth-child(5),
-.admin-table--users td:nth-child(5) { width: 22%; }
-.admin-table--users th:nth-child(6),
-.admin-table--users td:nth-child(6) { width: 23%; }
+.admin-table--users :is(th, td):nth-child(1) { width: 16%; }
+.admin-table--users :is(th, td):nth-child(2) { width: 20%; }
+.admin-table--users :is(th, td):nth-child(3) { width: 10%; }
+.admin-table--users :is(th, td):nth-child(4) { width: 9%; }
+.admin-table--users :is(th, td):nth-child(5) { width: 22%; }
+.admin-table--users :is(th, td):nth-child(6) { width: 23%; }
 
-.admin-table--cars th:nth-child(1),
-.admin-table--cars td:nth-child(1) { width: 36%; }
-.admin-table--cars th:nth-child(2),
-.admin-table--cars td:nth-child(2) { width: 14%; }
-.admin-table--cars th:nth-child(3),
-.admin-table--cars td:nth-child(3) { width: 18%; }
-.admin-table--cars th:nth-child(4),
-.admin-table--cars td:nth-child(4) { width: 32%; }
+.admin-table--cars :is(th, td):nth-child(1) { width: 36%; }
+.admin-table--cars :is(th, td):nth-child(2) { width: 14%; }
+.admin-table--cars :is(th, td):nth-child(3) { width: 18%; }
+.admin-table--cars :is(th, td):nth-child(4) { width: 32%; }
 
-.admin-table--reservations th:nth-child(1),
-.admin-table--reservations td:nth-child(1) { width: 22%; }
-.admin-table--reservations th:nth-child(2),
-.admin-table--reservations td:nth-child(2) { width: 22%; }
-.admin-table--reservations th:nth-child(3),
-.admin-table--reservations td:nth-child(3) { width: 24%; }
-.admin-table--reservations th:nth-child(4),
-.admin-table--reservations td:nth-child(4) { width: 12%; }
-.admin-table--reservations th:nth-child(5),
-.admin-table--reservations td:nth-child(5) { width: 20%; }
+.admin-table--reservations :is(th, td):nth-child(1) { width: 22%; }
+.admin-table--reservations :is(th, td):nth-child(2) { width: 22%; }
+.admin-table--reservations :is(th, td):nth-child(3) { width: 24%; }
+.admin-table--reservations :is(th, td):nth-child(4) { width: 12%; }
+.admin-table--reservations :is(th, td):nth-child(5) { width: 20%; }
 
-.admin-table--catalog th:nth-child(1),
-.admin-table--catalog td:nth-child(1) { width: 28%; }
-.admin-table--catalog th:nth-child(2),
-.admin-table--catalog td:nth-child(2) { width: 28%; }
-.admin-table--catalog th:nth-child(3),
-.admin-table--catalog td:nth-child(3) { width: 16%; }
-.admin-table--catalog th:nth-child(4),
-.admin-table--catalog td:nth-child(4) { width: 28%; }
-
-/* ------------------------------------------------------------------
-   18. COUNTERPARTY PROFILE PAGE
-   ------------------------------------------------------------------ */
-.counterparty-header-card,
-.counterparty-reviews-card {
-    border-color: var(--color-border) !important;
-    background: var(--color-surface) !important;
-    box-shadow: var(--shadow-card) !important;
-}
-
-.counterparty-profile-page .btn-primary {
-    background-color: var(--color-primary) !important;
-    border-color: var(--color-primary) !important;
-}
-
-.counterparty-profile-page .btn-primary:hover {
-    background-color: var(--color-primary-dark) !important;
-    border-color: var(--color-primary-dark) !important;
-}
+.admin-table--catalog :is(th, td):nth-child(1) { width: 28%; }
+.admin-table--catalog :is(th, td):nth-child(2) { width: 28%; }
+.admin-table--catalog :is(th, td):nth-child(3) { width: 16%; }
+.admin-table--catalog :is(th, td):nth-child(4) { width: 28%; }
 
 /* ------------------------------------------------------------------
    28. REVIEWER AVATAR — colored initials circle
@@ -285,7 +223,7 @@
     justify-content: center;
     font-size: 0.78rem;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--color-on-primary);
     flex-shrink: 0;
     background-color: var(--color-primary);
     letter-spacing: 0.02em;
@@ -402,6 +340,6 @@
 
 .ryden-select-item--active:hover,
 .ryden-select-item--active:focus {
-    background-color: rgba(110, 141, 184, 0.12) !important;
+    background-color: var(--color-primary-soft) !important;
     color: var(--color-primary) !important;
 }

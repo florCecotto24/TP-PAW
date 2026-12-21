@@ -99,7 +99,7 @@ export default function AdminCarsPage() {
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white overflow-hidden">
+        <div className="card ry-glass-flat overflow-hidden">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0 admin-table admin-table--cars">
               <thead className="table-light">

@@ -7,10 +7,6 @@
     margin-bottom: 1.5rem;
 }
 
-.counterparty-header-card {
-    border: 1px solid var(--color-border);
-}
-
 .counterparty-avatar {
     width: 120px;
     height: 120px;
@@ -52,18 +48,4 @@
     display: flex;
     gap: 0.5rem;
     align-items: center;
-}
-
-.counterparty-reviews-card {
-    border: 1px solid var(--color-border);
-}
-
-.counterparty-profile-page .btn-primary {
-    background-color: var(--color-primary);
-    border-color: var(--color-primary);
-}
-
-.counterparty-profile-page .btn-primary:hover {
-    background-color: var(--color-primary-dark);
-    border-color: var(--color-primary-dark);
 }

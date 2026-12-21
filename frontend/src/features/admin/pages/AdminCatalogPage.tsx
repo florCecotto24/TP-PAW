@@ -105,7 +105,7 @@ export default function AdminCatalogPage() {
           <EmptyState icon="tags" title={t('admin.catalog.empty')} inCard />
         ) : null}
         {!brands.loading && brands.items.length > 0 ? (
-          <div className="card border-0 shadow-sm bg-white">
+          <div className="card ry-glass-flat">
             <ul className="list-group list-group-flush">
               {brands.items.map((brand) => {
                 const busy = busyLink === brand.links.self;
@@ -155,7 +155,7 @@ export default function AdminCatalogPage() {
           <EmptyState icon="list-ul" title={t('admin.catalog.emptyModels')} inCard />
         ) : null}
         {!models.loading && models.items.length > 0 ? (
-          <div className="card border-0 shadow-sm bg-white overflow-hidden">
+          <div className="card ry-glass-flat overflow-hidden">
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0 admin-table admin-table--catalog">
                 <thead className="table-light">

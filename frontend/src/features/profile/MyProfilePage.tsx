@@ -622,7 +622,7 @@ function DocumentRow({
         {validated ? (
           <i className="bi bi-check-circle-fill text-success" aria-hidden="true"></i>
         ) : uploaded ? (
-          <i className="bi bi-clock-fill text-warning" aria-hidden="true"></i>
+          <i className="bi bi-clock-fill profile-doc-pending" aria-hidden="true"></i>
         ) : (
           <i className="bi bi-x-circle-fill text-secondary" aria-hidden="true"></i>
         )}

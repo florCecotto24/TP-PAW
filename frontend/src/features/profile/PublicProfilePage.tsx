@@ -77,7 +77,7 @@ export default function PublicProfilePage() {
       <div className="row g-4">
         <div className="col-12">
             {/* Header card */}
-            <section className="card border-0 shadow-sm rounded-4 counterparty-section-card counterparty-header-card">
+            <section className="card ry-glass-flat rounded-4 counterparty-section-card">
               <div className="card-body p-4">
                 <div className="d-flex flex-column flex-md-row align-items-start gap-4">
                   <Avatar src={shown.avatarUrl ?? undefined} alt={name} initials={init} />
@@ -180,7 +180,7 @@ function UserCars({ user }: { user: UserDto }) {
   }
 
   return (
-    <section className="counterparty-section-card counterparty-reviews-card card border-0 shadow-sm rounded-4 mt-4">
+    <section className="counterparty-section-card card ry-glass-flat rounded-4 mt-4">
       <div className="card-body p-4">
         <div className="mb-3">
           <h2 className="h5 fw-semibold mb-1">{t('profile.public.activeCars')}</h2>
@@ -263,7 +263,7 @@ function UserReviews({
   const { t } = useTranslation();
 
   return (
-    <section className="counterparty-section-card counterparty-reviews-card card border-0 shadow-sm rounded-4 mt-4">
+    <section className="counterparty-section-card card ry-glass-flat rounded-4 mt-4">
       <div className="card-body p-4">
         <h2 className="h5 fw-semibold mb-3">{t('profile.public.reviews')}</h2>
 
