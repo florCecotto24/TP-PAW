@@ -137,7 +137,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <h3 className="h6 mb-0">
               {total != null && total > 0
-                ? t('myReservations.resultsRange', { from: firstItem, to: lastItem, total })
+                ? t('myReservations.resultsRange', { from: firstItem, to: lastItem, count: total })
                 : t('myReservations.resultsCount', { count: 0 })}
             </h3>
             {items.length > 0 ? (

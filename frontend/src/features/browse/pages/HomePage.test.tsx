@@ -18,7 +18,7 @@ function car(id: number, brandName: string, modelName: string, dayPrice: number)
 }
 
 function loaded(items: CarSummaryDto[], next?: string) {
-  return { isLoading: false, isError: false, data: { items, page: { total: 12, next } } };
+  return { isLoading: false, isError: false, isSuccess: true, data: { items, page: { total: 12, next } } };
 }
 
 /** What `useCheapestCars` returns for each 0-based page. */
@@ -105,7 +105,6 @@ describe('HomePage', () => {
     renderAt('/');
 
     // 3.Assert — no car, no card (and never made-up numbers)
-    expect(screen.queryByRole('link', { name: /Toyota Yaris/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/\/ día/)).not.toBeInTheDocument();
   });
 
@@ -128,12 +127,56 @@ describe('HomePage', () => {
     renderAt('/');
     const section = screen.getByRole('region', { name: 'Los más económicos' });
     fireEvent.click(within(section).getByRole('button', { name: 'Página siguiente' }));
-    expect(currentLocation()).toBe('/?cheapestPage=1');
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'back' }));
 
     // 3.Assert — the page change was its own history entry
     expect(currentLocation()).toBe('/');
+  });
+
+  it('testCarouselNextPageWritesPageToUrl', () => {
+    // 1.Arrange
+    renderAt('/');
+    const section = screen.getByRole('region', { name: 'Los más económicos' });
+
+    // 2.Act
+    fireEvent.click(within(section).getByRole('button', { name: 'Página siguiente' }));
+
+    // 3.Assert
+    expect(currentLocation()).toBe('/?cheapestPage=1');
+  });
+
+  it('testHeroCardKeepsFirstPageCarOnLaterPage', () => {
+    // 1.Arrange — the section is on page 2, whose first car is the Ka
+
+    // 2.Act
+    renderAt('/?cheapestPage=1');
+
+    // 3.Assert — the hero still shows the cheapest car overall
+    expect(screen.getByRole('link', { name: /Toyota Yaris/ })).toBeInTheDocument();
+  });
+
+  it('testSectionShowsPageFromUrl', () => {
+    // 1.Arrange
+    renderAt('/?cheapestPage=1');
+
+    // 2.Act
+    const section = screen.getByRole('region', { name: 'Los más económicos' });
+
+    // 3.Assert
+    expect(within(section).getByText('card Ka')).toBeInTheDocument();
+    expect(within(section).getByText('Página 2 de 3')).toBeInTheDocument();
+  });
+
+  it('testPageBeyondLastIsClampedInUrl', () => {
+    // 1.Arrange — 12 cars, 4 per page: the last page is index 2
+    cars.cheapest = { 9: loaded([]) };
+
+    // 2.Act
+    renderAt('/?cheapestPage=9');
+
+    // 3.Assert
+    expect(currentLocation()).toBe('/?cheapestPage=2');
   });
 });

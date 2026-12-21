@@ -57,4 +57,22 @@ describe('DetailReservationInlineCalendar', () => {
     const day = screen.getByLabelText('8 de enero, $95.000 por día');
     expect(day.querySelector('.fp-day-price')?.textContent).toBe('$95k');
   });
+
+  it('testBookableDayIsANamedButton', () => {
+    // 1.Arrange / 2.Act
+    renderCalendar('2031-01');
+
+    // 3.Assert
+    const day = screen.getByRole('button', { name: '8 de enero, $95.000 por día' });
+    expect(day).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('testUnavailableDayIsADisabledButton', () => {
+    // 1.Arrange / 2.Act
+    renderCalendar('2031-01');
+
+    // 3.Assert
+    const day = screen.getByRole('button', { name: '15 de enero, no disponible' });
+    expect(day).toHaveAttribute('aria-disabled', 'true');
+  });
 });

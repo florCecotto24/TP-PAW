@@ -6,6 +6,7 @@ import ExploreSearchForm from '../components/ExploreSearchForm';
 import HomeHeroCarCard from '../components/home/HomeHeroCarCard';
 import { HOME_CAROUSEL_PAGE_SIZE, pageCount, useCheapestCars, useRecentCars } from '../hooks';
 import { parseHomeCarouselPages, withHomeCarouselPage, type HomeCarouselPageKey } from '../homeCarouselPages';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { paths } from '../../../routes/paths';
 import heroCorvetteUrl from '../../../assets/images/home/hero-corvette.webp';
 import heroGr86Url from '../../../assets/images/home/hero-gr86.webp';
@@ -32,6 +33,21 @@ export default function BrowseHomePage() {
   const cheapest = useCheapestCars(cheapestPage);
   const recent = useRecentCars(recentPage);
   const heroCar = cheapestFirstPage.data?.items[0];
+  const cheapestTotalPages = pageCount(cheapest.data?.page?.total, HOME_CAROUSEL_PAGE_SIZE);
+  const recentTotalPages = pageCount(recent.data?.page?.total, HOME_CAROUSEL_PAGE_SIZE);
+
+  useClampedPage({
+    pageIndex: cheapestPage,
+    totalPages: cheapestTotalPages,
+    ready: cheapest.isSuccess,
+    pageParam: 'cheapestPage',
+  });
+  useClampedPage({
+    pageIndex: recentPage,
+    totalPages: recentTotalPages,
+    ready: recent.isSuccess,
+    pageParam: 'recentPage',
+  });
 
   return (
     <div className="ry-home">
@@ -86,7 +102,7 @@ export default function BrowseHomePage() {
         isLoading={cheapest.isLoading}
         isError={cheapest.isError}
         pageIndex={cheapestPage}
-        totalPages={pageCount(cheapest.data?.page?.total, HOME_CAROUSEL_PAGE_SIZE)}
+        totalPages={cheapestTotalPages}
         onPageChange={(page) => setCarouselPage('cheapestPage', page)}
         hasPrevPage={cheapestPage > 0}
         hasNextPage={Boolean(cheapest.data?.page?.next)}
@@ -100,7 +116,7 @@ export default function BrowseHomePage() {
         isLoading={recent.isLoading}
         isError={recent.isError}
         pageIndex={recentPage}
-        totalPages={pageCount(recent.data?.page?.total, HOME_CAROUSEL_PAGE_SIZE)}
+        totalPages={recentTotalPages}
         onPageChange={(page) => setCarouselPage('recentPage', page)}
         hasPrevPage={recentPage > 0}
         hasNextPage={Boolean(recent.data?.page?.next)}

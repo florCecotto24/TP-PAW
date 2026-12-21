@@ -98,15 +98,22 @@ export default function DetailReservationInlineCalendar({
       defaultDate: defaultDates.length > 0 ? defaultDates : undefined,
       locale: flatpickrLocale(locale),
       disableMobile: true,
+      // Closing on select would move focus to the hidden 0x0 anchor input and draw its focus ring in the corner.
+      closeOnSelect: false,
       enable: enable.length > 0 ? enable : [() => false],
       onDayCreate: (selectedDates, _dateStr, _fp, dayElem) => {
         const date = dayElem.dateObj;
         if (!date || dayElem.classList.contains('prevMonthDay') || dayElem.classList.contains('nextMonthDay')) {
           return;
         }
+        const enabled = !dayElem.classList.contains('flatpickr-disabled');
+        dayElem.setAttribute('role', 'button');
+        if (!enabled) {
+          dayElem.setAttribute('aria-disabled', 'true');
+        }
         const ymd = ymdFromDate(date);
         const decoration = dayDecoration(ymd, segments, {
-          enabled: !dayElem.classList.contains('flatpickr-disabled'),
+          enabled,
           startYmd: selectedDates[0] ? ymdFromDate(selectedDates[0]) : undefined,
           endYmd: selectedDates[1] ? ymdFromDate(selectedDates[1]) : undefined,
         });

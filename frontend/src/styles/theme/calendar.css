@@ -286,8 +286,10 @@
     transition: background-color var(--transition-base);
 }
 
-.ry-booking-cal .dayContainer .flatpickr-day:not(.flatpickr-disabled):hover::before {
-    background: var(--color-primary-soft);
+@media (hover: hover) {
+    .ry-booking-cal .dayContainer .flatpickr-day:not(.flatpickr-disabled, .selected, .startRange, .endRange):hover::before {
+        background: var(--color-primary-soft);
+    }
 }
 
 .ry-booking-cal .dayContainer .flatpickr-day:focus-visible {
@@ -417,6 +419,7 @@
 }
 
 .ry-booking {
+    scroll-margin-top: calc(var(--ryden-navbar-h) + 1rem);
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -589,6 +592,7 @@
 }
 
 .ry-booking__total {
+    scroll-margin-top: calc(var(--ryden-navbar-h) + 1rem);
     display: flex;
     align-items: flex-end;
     justify-content: space-between;

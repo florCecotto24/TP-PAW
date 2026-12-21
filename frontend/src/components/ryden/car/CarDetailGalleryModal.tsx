@@ -36,7 +36,7 @@ export default function CarDetailGalleryModal({
             </h2>
             <button
               type="button"
-              className="btn-close btn-close-white"
+              className="btn-close"
               data-bs-dismiss="modal"
               aria-label={t('common.close')}
             />

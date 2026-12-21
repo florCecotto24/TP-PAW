@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../../../api/format';
 import { imageAssetUrl } from '../../../../api/uri';
 import { formatDecimal } from '../../../../i18n/numberFormat';
-import { isAppLinkTarget } from '../../../../routes/navigationState';
 import { carDetailHref } from '../../carCardAdapter';
 import type { CarSummaryDto } from '../../types';
 
@@ -17,13 +16,13 @@ export default function HomeHeroCarCard({ car }: { car: CarSummaryDto }) {
 
   return (
     <Link
-      to={isAppLinkTarget(target) ? target.pathname : target}
-      state={isAppLinkTarget(target) ? target.state : undefined}
+      to={target.pathname}
+      state={target.state}
       className="carcard carcard--clickable ry-home-hero__card"
     >
       <span className="ry-home-hero__card-top">
         {cover ? (
-          <img className="ry-home-hero__card-img" src={cover} alt={name} width={92} height={74} />
+          <img className="ry-home-hero__card-img" src={cover} alt="" width={92} height={74} />
         ) : (
           <span className="ry-home-hero__card-img no-image-badge" aria-hidden="true">
             <i className="bi bi-car-front"></i>

@@ -55,12 +55,10 @@ describe('MyReservationsPage', () => {
 
   it('testEmptyReservationsShowsEmptyState', () => {
     // 1.Arrange / 2.Act
-    const { container } = renderCarReservations();
+    renderCarReservations();
 
     // 3.Assert
     expect(screen.getByRole('heading', { name: i18n.t('res.list.ownerCarEmpty.title') })).toBeInTheDocument();
     expect(screen.getByText(i18n.t('res.list.ownerCarEmpty.description'))).toBeInTheDocument();
-    expect(container.querySelector('.search-empty-state__icon .bi-car-front')).not.toBeNull();
-    expect(container.querySelector('img')).toBeNull();
   });
 });

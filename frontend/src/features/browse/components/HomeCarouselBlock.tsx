@@ -50,7 +50,7 @@ export default function HomeCarouselBlock({
         </div>
         <div className="ry-home-cars__nav">
           {totalPages > 1 ? (
-            <span className="ry-home-cars__status">
+            <span>
               {t('pagination.status', { page: pageIndex + 1, total: totalPages })}
             </span>
           ) : null}

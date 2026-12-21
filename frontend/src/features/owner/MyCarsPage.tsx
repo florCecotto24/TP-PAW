@@ -125,7 +125,7 @@ export default function MyCarsPage() {
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <h3 className="h6 mb-0">
               {total != null && total > 0
-                ? t('myCars.resultsRange', { from: firstItem, to: lastItem, total })
+                ? t('myCars.resultsRange', { from: firstItem, to: lastItem, count: total })
                 : t('myCars.resultsCount', { count: 0 })}
             </h3>
             {items.length > 0 ? (

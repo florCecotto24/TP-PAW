@@ -121,6 +121,39 @@ describe('SearchPage', () => {
     expect(screen.queryByText('Todavía no se publicó ningún auto')).not.toBeInTheDocument();
   });
 
+  it('testResultsRangeSingular', () => {
+    // 1.Arrange / 2.Act
+    renderAt('/search');
+
+    // 3.Assert
+    expect(screen.getByText('Mostrando 1–1 de 1 resultado')).toBeInTheDocument();
+  });
+
+  it('testResultsRangeSingularInEnglish', async () => {
+    // 1.Arrange
+    await i18n.changeLanguage('en');
+    try {
+      // 2.Act
+      renderAt('/search');
+
+      // 3.Assert
+      expect(screen.getByText('Showing 1–1 of 1 result')).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('es');
+    }
+  });
+
+  it('testResultsRangePlural', () => {
+    // 1.Arrange
+    search.state = { ...LOADED, data: { ...LOADED.data, page: { total: 3 } } };
+
+    // 2.Act
+    renderAt('/search');
+
+    // 3.Assert
+    expect(screen.getByText(/^Mostrando 1–\d+ de 3 resultados$/)).toBeInTheDocument();
+  });
+
   it('testErrorHidesEmptyState', () => {
     // 1.Arrange
     search.state = { isLoading: false, isError: true, data: undefined };

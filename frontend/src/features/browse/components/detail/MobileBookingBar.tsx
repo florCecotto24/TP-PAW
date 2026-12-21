@@ -60,7 +60,7 @@ export default function MobileBookingBar({ dailyPrice, priceFrom, range }: Mobil
         {main ? <span className="ry-booking-bar__main">{main}</span> : null}
         {sub ? <span className="ry-booking-bar__sub">{sub}</span> : null}
       </span>
-      <a className="btn btn-primary ry-booking-bar__cta" href="#reservar">
+      <a className="btn btn-primary ry-booking-bar__cta" href={range ? '#detail_pricing_summary' : '#reservar'}>
         {range ? t('browse.detail.reserve') : t('browse.detail.mobileBar.chooseDates')}
       </a>
     </section>

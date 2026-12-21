@@ -1,13 +1,6 @@
 /* ------------------------------------------------------------------
    11. RESERVATION CARDS & BADGES
    ------------------------------------------------------------------ */
-.reservation-card__surface {
-    border: 1px solid var(--color-border) !important;
-    background: var(--color-surface) !important;
-    border-radius: 1rem !important;
-    box-shadow: var(--shadow-card) !important;
-}
-
 .reservation-card__media--placeholder {
     background: var(--color-surface-elevated) !important;
 }

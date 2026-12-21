@@ -157,8 +157,10 @@ export default function CarCard({
       <div className="carcard-footer">
         <p className="carcard-price">
           <span className="carcard-price-from">{t('carCard.priceFrom')} </span>
-          <span className="carcard-price-amount">{formatCurrency(price)}</span>
-          <span className="carcard-price-period"> / {pricePeriodLabel}</span>
+          <span className="carcard-price-value">
+            <span className="carcard-price-amount">{formatCurrency(price)}</span>
+            <span className="carcard-price-period"> / {pricePeriodLabel}</span>
+          </span>
         </p>
         {href ? (
           <Link

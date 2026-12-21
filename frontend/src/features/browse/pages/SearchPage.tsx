@@ -167,7 +167,7 @@ export default function SearchPage() {
                   ? t('search.resultsRange', {
                       from: firstItem,
                       to: lastItem,
-                      total,
+                      count: total,
                     })
                   : null}
                 {loaded && !total ? (
