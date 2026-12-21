@@ -14,7 +14,7 @@ import {
   initialDefaultDates,
   isMaxBillableViolated,
   isMinRentalDaysViolated,
-  type BookableSegment,
+  toBookableSegments,
 } from '../detailReservationFormLogic';
 import { useCarBookableSegments } from '../hooks';
 import DetailReservationInlineCalendar from './DetailReservationInlineCalendar';
@@ -39,19 +39,6 @@ function parseInitialDates(fromParam?: string, untilParam?: string): Date[] {
   return out;
 }
 
-function mapSegments(raw: ReturnType<typeof useCarBookableSegments>['data']): BookableSegment[] {
-  return (raw ?? []).map((s) => ({
-    from: s.from,
-    to: s.to,
-    dayPrice: s.dayPrice != null ? Number(s.dayPrice) : null,
-    checkInTime: s.checkInTime,
-    checkOutTime: s.checkOutTime,
-    location: s.location ?? '',
-    neighborhoodUri: s.links?.neighborhood,
-    availabilityUri: s.links?.availability,
-  }));
-}
-
 export default function DetailReservationForm({
   bookableSegmentsLink,
   carId,
@@ -73,7 +60,7 @@ export default function DetailReservationForm({
     return raw.map(Number).filter((n) => Number.isFinite(n));
   }, [searchParams]);
 
-  const segments = useMemo(() => mapSegments(segmentsQuery.data), [segmentsQuery.data]);
+  const segments = useMemo(() => toBookableSegments(segmentsQuery.data), [segmentsQuery.data]);
 
   const urlDefaultDates = useMemo(
     () => parseInitialDates(fromParam, untilParam),
@@ -138,25 +125,17 @@ export default function DetailReservationForm({
       setShowDateAlert(!hasCompleteRange(projection.fromDateTime, projection.untilDateTime));
       return;
     }
+    // Only what the next page can't derive: the car and the dates. It prices them itself.
     const params = new URLSearchParams({
-      carName,
       fromDateTime: projection.fromDateTime,
       untilDateTime: projection.untilDateTime,
     });
-    if (projection.total != null) {
-      params.set('reservationTotal', String(projection.total));
-    }
     if (carSelf) {
       params.set('self', hrefToRelativeApiPath(carSelf));
     }
     navigate(
       { pathname: newReservation(carId), search: `?${params.toString()}` },
-      {
-        state: {
-          ...(carSelf ? { carSelf } : {}),
-          ...(projection.availabilityUri ? { availabilityUri: projection.availabilityUri } : {}),
-        } satisfies NewReservationLocationState,
-      },
+      { state: (carSelf ? { carSelf } : {}) satisfies NewReservationLocationState },
     );
   };
 

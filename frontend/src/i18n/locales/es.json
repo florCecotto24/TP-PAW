@@ -22,7 +22,8 @@
     "favorites": "Favoritos",
     "publicProfile": "Perfil de usuario",
     "admin": "Administración",
-    "notFound": "Página no encontrada"
+    "notFound": "Página no encontrada",
+    "error": "Algo salió mal"
   },
   "nav": {
     "home": "Inicio",
@@ -168,6 +169,12 @@
     "title": "Página no encontrada",
     "message": "La página que buscás no existe.",
     "back": "Volver al inicio"
+  },
+  "routeError": {
+    "title": "Algo salió mal",
+    "message": "No pudimos mostrar esta página. Probá de nuevo o volvé al inicio.",
+    "home": "Volver al inicio",
+    "retry": "Reintentar"
   },
   "placeholder": {
     "comingSoon": "Esta sección está en construcción."

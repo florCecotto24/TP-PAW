@@ -16,7 +16,7 @@ export default function CarCard({
 }) {
   const { t } = useTranslation();
   const href = carDetailHref(car);
-  const { favoritable, favorited, favoriteBusy, onToggleFavorite } = useBrowseCarFavorite(car);
+  const { favoritable, favorited, favoriteBusy, favoriteError, onToggleFavorite } = useBrowseCarFavorite(car);
 
   return (
     <ConsumerCarCard
@@ -27,6 +27,7 @@ export default function CarCard({
       }}
       href={href}
       favoriteBusy={favoriteBusy}
+      favoriteError={favoriteError}
       onToggleFavorite={
         favoritable
           ? () => {

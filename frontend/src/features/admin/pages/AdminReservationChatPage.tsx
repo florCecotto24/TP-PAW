@@ -1,11 +1,11 @@
-import { useCallback } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageIndexFromParams, totalPagesOf } from '../../../api/pageParam';
 import { Avatar, ChatAttachmentPreview, EmptyState, LoadingBlock } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import AdminPageHeader from '../components/AdminPageHeader';
 import { paths } from '../../../routes/paths';
 import type { AdminReservationChatLocationState } from '../../../routes/navigationState';
@@ -15,7 +15,7 @@ import AdminPagination from '../components/AdminPagination';
 import type { MessageDto } from '../types';
 import { messageSender } from '../messageSender';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
-import { usePagedList } from '../usePagedList';
+import { ADMIN_CHAT_PAGE_SIZE, usePagedList } from '../usePagedList';
 
 function messageBody(msg: MessageDto): string {
   return (msg.body ?? '').trim();
@@ -27,7 +27,7 @@ export default function AdminReservationChatPage() {
   const location = useLocation();
   const messagesLinkFromNav = (location.state as AdminReservationChatLocationState | null)?.messagesLink;
   const reservationSelfFromNav = (location.state as AdminReservationChatLocationState | null)?.reservationSelf;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const errorMessage = useAdminErrorMessage();
 
   const reservationSelf = resolveResourceUri({
@@ -55,14 +55,15 @@ export default function AdminReservationChatPage() {
   // La página del chat vive en la URL (?page=N, 0-based como SearchPage) -> bookmarkeable
   // y resiste refresh: sin state se resuelve messages vía GET reserva (self canónico + links.messages).
   const pageIndex = pageIndexFromParams(searchParams);
-  const goToPage = useCallback(
-    (next: number) => setSearchParams(withPageIndex(searchParams, next)),
-    [searchParams, setSearchParams],
-  );
 
-  const list = usePagedList<MessageDto>(messagesPath, MediaTypes.message, pageIndex + 1, [
+  const list = usePagedList<MessageDto>(messagesPath, MediaTypes.message, pageIndex + 1, ADMIN_CHAT_PAGE_SIZE, [
     messagesPath,
   ]);
+  useClampedPage({
+    pageIndex,
+    totalPages: totalPagesOf(list.page.total, ADMIN_CHAT_PAGE_SIZE),
+    ready: Boolean(messagesPath) && !list.loading && !list.error,
+  });
 
   const displayError = list.error ? errorMessage(list.error) : null;
 
@@ -149,7 +150,7 @@ export default function AdminReservationChatPage() {
         </div>
       ) : null}
 
-      <AdminPagination page={list.page} currentPage={pageIndex} onPageChange={goToPage} />
+      <AdminPagination total={list.page.total} pageSize={ADMIN_CHAT_PAGE_SIZE} currentPage={pageIndex} />
     </>
   );
 }

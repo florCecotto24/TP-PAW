@@ -13,9 +13,6 @@ export const adminI18n = {
         createAdmin: 'Crear admin',
       },
       common: {
-        pagination: 'Paginación',
-        prev: 'Anterior',
-        next: 'Siguiente',
         total: 'Total: {{count}}',
       },
       nav: {
@@ -71,6 +68,17 @@ export const adminI18n = {
           block: 'Bloquear',
           unblock: 'Desbloquear',
         },
+        confirmBlock: {
+          title: 'Bloquear usuario',
+          message: '¿Bloquear a {{name}} ({{email}})?',
+          confirm: 'Bloquear',
+        },
+        confirmDemote: {
+          title: 'Quitar admin',
+          message: '¿Quitarle el rol de administrador a {{name}} ({{email}})?',
+          confirm: 'Quitar admin',
+        },
+        confirmBack: 'Volver',
       },
       catalog: {
         title: 'Catálogo',
@@ -88,6 +96,19 @@ export const adminI18n = {
           approveModel: 'Aprobar',
           rejectModel: 'Rechazar',
         },
+        confirmRejectBrand: {
+          title: 'Rechazar marca',
+          message: '¿Rechazar la marca {{name}}? Se quita del catálogo.',
+          confirm: 'Rechazar',
+        },
+        confirmRejectModel: {
+          title: 'Rechazar modelo',
+          message: '¿Rechazar el modelo {{name}}? Se quita del catálogo.',
+          confirm: 'Rechazar',
+        },
+        confirmBack: 'Volver',
+        approved: 'Se aprobó {{name}}.',
+        rejected: 'Se rechazó {{name}}.',
       },
       cars: {
         title: 'Autos',
@@ -184,9 +205,6 @@ export const adminI18n = {
         createAdmin: 'Create admin',
       },
       common: {
-        pagination: 'Pagination',
-        prev: 'Previous',
-        next: 'Next',
         total: 'Total: {{count}}',
       },
       nav: {
@@ -242,6 +260,17 @@ export const adminI18n = {
           block: 'Block',
           unblock: 'Unblock',
         },
+        confirmBlock: {
+          title: 'Block user',
+          message: 'Block {{name}} ({{email}})?',
+          confirm: 'Block',
+        },
+        confirmDemote: {
+          title: 'Remove admin',
+          message: 'Remove the administrator role from {{name}} ({{email}})?',
+          confirm: 'Remove admin',
+        },
+        confirmBack: 'Back',
       },
       catalog: {
         title: 'Catalog',
@@ -259,6 +288,19 @@ export const adminI18n = {
           approveModel: 'Approve',
           rejectModel: 'Reject',
         },
+        confirmRejectBrand: {
+          title: 'Reject brand',
+          message: 'Reject the brand {{name}}? It is removed from the catalog.',
+          confirm: 'Reject',
+        },
+        confirmRejectModel: {
+          title: 'Reject model',
+          message: 'Reject the model {{name}}? It is removed from the catalog.',
+          confirm: 'Reject',
+        },
+        confirmBack: 'Back',
+        approved: '{{name}} was approved.',
+        rejected: '{{name}} was rejected.',
       },
       cars: {
         title: 'Cars',

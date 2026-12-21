@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination, SortBar } from '../../../components/ryden';
 import { useCar } from '../../browse/hooks';
@@ -46,12 +46,13 @@ type MyReservationsPageProps = {
 export default function MyReservationsPage({ scope = 'rider' }: MyReservationsPageProps) {
   const { t } = useTranslation();
   const { id, isAuthenticated } = useCurrentUser();
+  const location = useLocation();
 
   if (!isAuthenticated) {
     return (
       <main className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
-        <Link to={paths.login} className="btn btn-primary">
+        <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
       </main>
@@ -341,6 +342,16 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
             icon="calendar-event"
             title={t('res.list.ownerEmpty.title')}
             description={t('res.list.ownerEmpty.description')}
+            actions={(
+              <div className="d-flex flex-wrap justify-content-center gap-2">
+                <Link to={paths.publishCar} className="btn btn-primary btn-action btn-action-md">
+                  {t('res.list.ownerEmpty.publish')}
+                </Link>
+                <Link to={paths.myCars} className="btn btn-outline-secondary btn-action btn-action-md">
+                  {t('res.list.ownerEmpty.myCars')}
+                </Link>
+              </div>
+            )}
           />
         )
       ) : null}

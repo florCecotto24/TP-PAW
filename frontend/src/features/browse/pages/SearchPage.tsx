@@ -65,11 +65,19 @@ export default function SearchPage() {
 
       <div className="container">
         <div className="mb-3 pt-5 d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <h4 className="fw-semibold mb-0">
-            {total != null && total > 0
-              ? t('search.resultsRange', { from: firstItem, to: lastItem, total })
-              : t('search.resultsCount', { count: 0 })}
-          </h4>
+          {/* No count until the results are in: never "0 cars" while loading or after an error. */}
+          {search.isLoading ? (
+            <p className="placeholder-glow flex-grow-1 mb-0" aria-hidden="true">
+              <span className="placeholder col-6 col-md-3 rounded-2" />
+            </p>
+          ) : null}
+          {!search.isLoading && !search.isError ? (
+            <h4 className="fw-semibold mb-0">
+              {total != null && total > 0
+                ? t('search.resultsRange', { from: firstItem, to: lastItem, total })
+                : t('search.resultsCount', { count: 0 })}
+            </h4>
+          ) : null}
           {cars.length > 0 ? (
             <SortBar
               baseUrl={baseUrl}
@@ -86,7 +94,7 @@ export default function SearchPage() {
         ) : null}
         {search.isLoading ? <LoadingBlock variant="grid" /> : null}
 
-        {!search.isLoading && cars.length === 0 ? (
+        {!search.isLoading && !search.isError && cars.length === 0 ? (
           <div className="search-empty-state text-center">
             <div className="search-empty-state__icon" aria-hidden="true">
               <i className="bi bi-search"></i>

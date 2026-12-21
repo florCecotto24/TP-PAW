@@ -20,8 +20,6 @@ export interface OwnerCarDetailLocationState {
 
 export interface NewReservationLocationState {
   carSelf?: string;
-  /** Canonical availability URN from bookable-segment links.availability. */
-  availabilityUri?: string;
 }
 
 export interface ReservationDetailLocationState {

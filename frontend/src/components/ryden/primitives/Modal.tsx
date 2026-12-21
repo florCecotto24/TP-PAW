@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -54,6 +54,15 @@ export default function Modal({
   const { t } = useTranslation();
   const titleId = useId();
   const hasFooter = showFooter && (cancelLabel || confirmLabel);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Focus moves into the dialog on open and back to whatever opened it on close.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.focus();
+    return () => opener?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,6 +96,7 @@ export default function Modal({
       <div id={id} className={modalClasses} data-modal aria-hidden={!open}>
         <div className="modal__backdrop" onClick={closable ? close : undefined} aria-hidden="true" />
         <div
+          ref={dialogRef}
           className="modal__dialog"
           role="dialog"
           aria-modal="true"

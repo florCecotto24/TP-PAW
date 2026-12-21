@@ -7,6 +7,7 @@ import { useSessionStore } from '../../session/sessionStore';
 import { apiErrorMessage, isRejectedCode } from './errorMessage';
 import { paths } from '../../routes/paths';
 import { requestVerificationCode } from './accountCodes';
+import { consumeReturnTo, readFromState } from './returnTo';
 
 // /verify-email: POST /users mails a code. Verifying is PATCH {"emailVerified": true} of the account with
 // Basic email:code, which uses the code up and answers the session. Resending is POST /users {email} with
@@ -43,7 +44,9 @@ export default function VerifyEmailPage() {
     setSubmitting(true);
     try {
       await verifyEmailAndSignIn(email.trim(), code.trim());
-      navigate('/');
+      // Always consume the stored path, so a stale one never applies to a later sign-in.
+      const remembered = consumeReturnTo();
+      navigate(readFromState(location.state) ?? remembered ?? paths.home, { replace: true });
     } catch (err) {
       setError(isRejectedCode(err) ? t('error.byCode.user.verification.codeInvalid') : apiErrorMessage(t, err));
     } finally {

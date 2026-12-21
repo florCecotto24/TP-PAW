@@ -20,6 +20,7 @@ import { MediaTypes } from '../../api/mediaTypes';
 import { ApiError, followAllPages } from '../../api/client';
 import type { UserDto } from '../../api/types';
 import { lastPathSegment } from '../../api/uri';
+import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
 import { isCarFavoritable } from './carCardAdapter';
@@ -288,6 +289,7 @@ export function useBrowseCarFavorite(car: CarSummaryDto) {
     favoritable,
     favorited,
     favoriteBusy: toggleFavorite.isPending || favIdsQuery.isLoading,
+    favoriteError: toggleFavorite.isError,
     onToggleFavorite: () => {
       toggleFavorite.mutate({ car, makeFavorite: !favorited });
     },
@@ -331,13 +333,15 @@ export function useCarReviewsPage(
   return useQuery({
     queryKey: ['browse', 'reviews-page', reviewsLink, page, pageSize],
     enabled: !!reviewsLink,
-    queryFn: async () => {
-      const res = await sessionClient.follow<ReviewDto[]>(reviewsLink as string, {
-        accept: MediaTypes.review,
-        query: { page: page + 1, pageSize },
-      });
-      return { items: res.data ?? [], page: res.page };
-    },
+    queryFn: () =>
+      fetchPageKnowingTotal<ReviewDto>(
+        (p) =>
+          sessionClient.follow<ReviewDto[] | undefined>(reviewsLink as string, {
+            accept: MediaTypes.review,
+            query: { page: p, pageSize },
+          }),
+        page + 1,
+      ),
   });
 }
 
