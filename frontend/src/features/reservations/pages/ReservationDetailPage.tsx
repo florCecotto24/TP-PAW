@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { ApiErrorView, BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
 import {
   getCar,
   getReservation,
@@ -19,6 +19,7 @@ import ReservationChatPanel from '../components/ReservationChatPanel';
 import ReservationReviewItem from '../components/ReservationReviewItem';
 import { formatDateTime, formatPrice, statusLabelKey } from '../format';
 import { isChatAvailable } from '../reservationChat';
+import ForbiddenPage from '../../../pages/ForbiddenPage';
 import { paths, ownerReservationsCar } from '../../../routes/paths';
 import { carDetailTo, publicProfileTo, type ReservationDetailLocationState } from '../../../routes/navigationState';
 import { resolveResourceUri } from '../../../api/resourceUri';
@@ -282,7 +283,18 @@ export default function ReservationDetailPage() {
     );
   }
 
-  if (reservationQuery.isError || !reservation) {
+  if (reservationQuery.isError) {
+    return (
+      <ApiErrorView
+        error={reservationQuery.error}
+        onRetry={() => void reservationQuery.refetch()}
+        backHref={paths.myReservations}
+        backLabel={t('res.list.title')}
+      />
+    );
+  }
+
+  if (!reservation) {
     return (
       <main className="container py-4">
         <div className="alert alert-danger">{t('res.detail.error')}</div>
@@ -292,11 +304,7 @@ export default function ReservationDetailPage() {
   }
 
   if (side === 'none') {
-    return (
-      <main className="container py-4">
-        <div className="alert alert-danger">{t('res.detail.actionError.forbidden')}</div>
-      </main>
-    );
+    return <ForbiddenPage />;
   }
 
   const carLabel = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
-import { LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
+import { ApiErrorView, LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
 import { getCar, getReservation, getUserContact, idFromUri, submitPaymentReceipt } from '../api';
 import { formatDateTime, formatPrice } from '../format';
 import { paths } from '../../../routes/paths';
@@ -80,6 +80,17 @@ export default function ReservationConfirmationPage() {
     : null;
   const reservationDetailLink = myReservationDetailTo(id, reservation?.links?.self, { role: 'rider' });
 
+  if (reservationQuery.isError) {
+    return (
+      <ApiErrorView
+        error={reservationQuery.error}
+        onRetry={() => void reservationQuery.refetch()}
+        backHref={paths.myReservations}
+        backLabel={t('nav.myReservations')}
+      />
+    );
+  }
+
   return (
     <main className="container py-5 reservation-confirmation">
       <BreadcrumbTrail
@@ -93,7 +104,7 @@ export default function ReservationConfirmationPage() {
             <div className="card-body p-4 p-md-5">
               {reservationQuery.isLoading ? (
                 <LoadingBlock variant="page" className="py-3" />
-              ) : reservationQuery.isError || !reservation ? (
+              ) : !reservation ? (
                 <div className="alert alert-danger">{t('res.detail.error')}</div>
               ) : (
                 <>

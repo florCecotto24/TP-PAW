@@ -147,7 +147,43 @@ describe('ReservationDetailPage contact panel', () => {
     renderAs('/paw-2026a-08/api/users/1');
 
     // 3.Assert
-    expect(await screen.findByText(i18n.t('res.detail.actionError.forbidden'))).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: i18n.t('forbidden.title') })).toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+  });
+});
+
+describe('ReservationDetailPage load errors', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  afterEach(() => {
+    cleanup();
+    useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it.each([
+    { status: 404, heading: 'notFound.title' },
+    { status: 403, heading: 'forbidden.title' },
+  ])('testAReservationAnswering $status ShowsItsOwnPage', async ({ status, heading }) => {
+    // 1.Arrange
+    vi.mocked(getReservation).mockRejectedValue(new ApiError(status));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: i18n.t(heading) })).toBeInTheDocument();
+  });
+
+  it('testAReservationThatFailsToLoadOffersARetry', async () => {
+    // 1.Arrange
+    vi.mocked(getReservation).mockRejectedValue(new TypeError('Failed to fetch'));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: i18n.t('apiError.retry') })).toBeInTheDocument();
   });
 });
