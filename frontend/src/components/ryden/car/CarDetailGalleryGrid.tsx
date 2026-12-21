@@ -12,7 +12,7 @@ export interface GalleryMediaItem {
 
 export interface CarDetailGalleryGridProps {
   mediaItems: GalleryMediaItem[];
-  modalId: string;
+  modalId?: string;
   vehicleLabel?: string;
   onOpenAtIndex?: (index: number) => void;
 }
@@ -21,7 +21,6 @@ function GalleryCell({
   item,
   src,
   vehicleLabel,
-  modalId,
   index,
   className,
   extraOverlay,
@@ -30,7 +29,6 @@ function GalleryCell({
   item: GalleryMediaItem;
   src: string;
   vehicleLabel: string;
-  modalId: string;
   index: number;
   className: string;
   extraOverlay?: React.ReactNode;
@@ -38,9 +36,6 @@ function GalleryCell({
 }) {
   const openProps = {
     type: 'button' as const,
-    'data-bs-toggle': 'modal',
-    'data-bs-target': `#${modalId}`,
-    'data-carousel-index': index,
     onClick: () => onOpenAtIndex?.(index),
   };
 
@@ -85,7 +80,6 @@ function GalleryCell({
 /** Espejo de {@code ryden-car:carDetailGalleryGrid}. */
 export default function CarDetailGalleryGrid({
   mediaItems,
-  modalId,
   vehicleLabel,
   onOpenAtIndex,
 }: CarDetailGalleryGridProps) {
@@ -116,7 +110,6 @@ export default function CarDetailGalleryGrid({
           item={mediaItems[0]}
           src={mediaItems[0].previewUrl ?? mediaItems[0].url}
           vehicleLabel={openAria}
-          modalId={modalId}
           index={0}
           className="car-detail-gallery__cell car-detail-gallery__main"
           onOpenAtIndex={onOpenAtIndex}
@@ -132,7 +125,6 @@ export default function CarDetailGalleryGrid({
           item={mediaItems[0]}
           src={mediaItems[0].previewUrl ?? mediaItems[0].url}
           vehicleLabel={openAria}
-          modalId={modalId}
           index={0}
           className="car-detail-gallery__cell car-detail-gallery__main"
           onOpenAtIndex={onOpenAtIndex}
@@ -141,7 +133,6 @@ export default function CarDetailGalleryGrid({
           item={mediaItems[1]}
           src={mediaItems[1].previewUrl ?? mediaItems[1].url}
           vehicleLabel={openAria}
-          modalId={modalId}
           index={1}
           className="car-detail-gallery__cell car-detail-gallery__side"
           onOpenAtIndex={onOpenAtIndex}
@@ -157,7 +148,6 @@ export default function CarDetailGalleryGrid({
         item={mediaItems[0]}
         src={mediaItems[0].previewUrl ?? mediaItems[0].url}
         vehicleLabel={openAria}
-        modalId={modalId}
         index={0}
         className="car-detail-gallery__cell car-detail-gallery__main"
         onOpenAtIndex={onOpenAtIndex}
@@ -166,7 +156,6 @@ export default function CarDetailGalleryGrid({
         item={mediaItems[1]}
         src={mediaItems[1].previewUrl ?? mediaItems[1].url}
         vehicleLabel={openAria}
-        modalId={modalId}
         index={1}
         className="car-detail-gallery__cell car-detail-gallery__side"
         onOpenAtIndex={onOpenAtIndex}
@@ -175,7 +164,6 @@ export default function CarDetailGalleryGrid({
         item={mediaItems[2]}
         src={mediaItems[2].previewUrl ?? mediaItems[2].url}
         vehicleLabel={openAria}
-        modalId={modalId}
         index={2}
         className="car-detail-gallery__cell car-detail-gallery__side"
         onOpenAtIndex={onOpenAtIndex}

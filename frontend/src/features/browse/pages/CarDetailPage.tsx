@@ -46,11 +46,18 @@ import {
 import type { AvailabilityDto, PictureDto, ReviewDto } from '../types';
 
 const GALLERY_MODAL_ID = 'carDetailGalleryModal';
-const GALLERY_CAROUSEL_ID = 'carDetailCarousel';
 const REVIEWS_CAROUSEL_ID = 'carDetailReviewsCarousel';
 const REVIEW_PAGE_PARAM = 'reviewPage';
+const PHOTO_PARAM = 'photo';
 /** Stable empty fallback so `useMemo` deps do not churn each render. */
 const EMPTY_REVIEW_ITEMS: ReviewDto[] = [];
+
+function parsePhotoIndex(raw: string | null, total: number): number | null {
+  if (raw == null || raw.trim() === '' || total <= 0) return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) return null;
+  return Math.min(n - 1, total - 1);
+}
 
 function minOfferedPrice(availabilities: AvailabilityDto[]): number | null {
   const prices = availabilities
@@ -99,7 +106,7 @@ function ReviewCardWithAuthor({ review }: { review: ReviewDto }) {
 
 export default function CarDetailPage() {
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { id: resolvedId } = useParams<{ id: string }>();
   const location = useLocation();
   const carSelfFromNav = (location.state as CarDetailLocationState | null)?.carSelf;
@@ -149,6 +156,25 @@ export default function CarDetailPage() {
     () => picturesToGalleryMedia(picturesQuery.data ?? []),
     [picturesQuery.data],
   );
+  const photoIndex = parsePhotoIndex(searchParams.get(PHOTO_PARAM), galleryMedia.length);
+
+  function openGalleryAt(index: number) {
+    const next = new URLSearchParams(searchParams);
+    next.set(PHOTO_PARAM, String(index + 1));
+    setSearchParams(next);
+  }
+
+  function selectGalleryPhoto(index: number) {
+    const next = new URLSearchParams(searchParams);
+    next.set(PHOTO_PARAM, String(index + 1));
+    setSearchParams(next, { replace: true });
+  }
+
+  function closeGallery() {
+    const next = new URLSearchParams(searchParams);
+    next.delete(PHOTO_PARAM);
+    setSearchParams(next, { replace: true });
+  }
 
   // Preferir car.links.owner (siempre en el DTO) frente a esperar el GET del dueño;
   // el fetch privado del admin no debe condicionar si se puede favoritar.
@@ -287,6 +313,7 @@ export default function CarDetailPage() {
               modalId={GALLERY_MODAL_ID}
               mediaItems={galleryMedia}
               vehicleLabel={titleWithYear}
+              onOpenAtIndex={openGalleryAt}
             />
           )}
 
@@ -531,7 +558,10 @@ export default function CarDetailPage() {
       {galleryMedia.length > 0 ? (
         <CarDetailGalleryModal
           modalId={GALLERY_MODAL_ID}
-          carouselId={GALLERY_CAROUSEL_ID}
+          open={photoIndex !== null}
+          activeIndex={photoIndex ?? 0}
+          onSelectIndex={selectGalleryPhoto}
+          onClose={closeGallery}
           mediaItems={galleryMedia}
           vehicleLabel={titleWithYear}
         />
