@@ -45,4 +45,56 @@ class PaginationLinksTest {
         // 3.Assert
         Assertions.assertNull(builder.build().getLink("next"));
     }
+
+    @Test
+    void testPastTheEndThePreviousLinkIsTheLastPage() {
+        // 1.Arrange — 35 items are 4 pages of 10
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getRequestUri()).thenReturn(URI.create(REQUEST));
+        final Response.ResponseBuilder builder = Response.ok();
+
+        // 2.Act
+        PaginationLinks.add(builder, uriInfo, 9, 10, 35);
+
+        // 3.Assert
+        Assertions.assertTrue(builder.build().getLink("prev").getUri().getQuery().contains("page=4"));
+    }
+
+    @Test
+    void testAnEmptyPagePastTheEndIsANoContent() {
+        // 1.Arrange
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getRequestUri()).thenReturn(URI.create(REQUEST));
+
+        // 2.Act
+        final Response response = PaginationLinks.emptyPage(uriInfo, 9, 10, 35);
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testAnEmptyPagePastTheEndLinksToTheLastPage() {
+        // 1.Arrange
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getRequestUri()).thenReturn(URI.create(REQUEST));
+
+        // 2.Act
+        final Response response = PaginationLinks.emptyPage(uriInfo, 9, 10, 35);
+
+        // 3.Assert
+        Assertions.assertTrue(response.getLink("last").getUri().getQuery().contains("page=4"));
+    }
+
+    @Test
+    void testAnEmptyCollectionHasNoPageLinks() {
+        // 1.Arrange
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+
+        // 2.Act
+        final Response response = PaginationLinks.emptyPage(uriInfo, 1, 10, 0);
+
+        // 3.Assert
+        Assertions.assertTrue(response.getLinks().isEmpty());
+    }
 }

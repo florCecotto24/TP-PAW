@@ -24,6 +24,8 @@ public final class MessageKeys {
     public static final String RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED = "reservation.paymentProof.deadlinePassed";
     public static final String RESERVATION_PAYMENT_RECEIPT_TOO_LARGE = "reservation.paymentReceipt.tooLarge";
     public static final String RESERVATION_PAYMENT_RECEIPT_NOT_FOUND = "reservation.paymentReceipt.notFound";
+    public static final String RESERVATION_PAYMENT_RECEIPT_REQUIRED = "reservation.paymentReceipt.required";
+    public static final String RESERVATION_ACCEPT_NOT_PENDING = "reservation.accept.notPending";
     public static final String RESERVATION_CANCEL_NOT_ALLOWED = "reservation.cancel.notAllowed";
     public static final String RESERVATION_EDIT_NOT_ALLOWED = "reservation.edit.notAllowed";
     public static final String RESERVATION_MARK_RETURNED_NOT_ALLOWED = "reservation.carReturned.notAllowed";

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { ApiErrorView, BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
 import {
   getCar,
   getReservation,
@@ -12,12 +12,14 @@ import {
   openBinaryLink,
   patchReservation,
   postReview,
+  submitPaymentReceipt,
   uploadReceipt,
 } from '../api';
 import ReservationChatPanel from '../components/ReservationChatPanel';
 import ReservationReviewItem from '../components/ReservationReviewItem';
 import { formatDateTime, formatPrice, statusLabelKey } from '../format';
 import { isChatAvailable } from '../reservationChat';
+import ForbiddenPage from '../../../pages/ForbiddenPage';
 import { paths, ownerReservationsCar } from '../../../routes/paths';
 import { carDetailTo, publicProfileTo, type ReservationDetailLocationState } from '../../../routes/navigationState';
 import { resolveResourceUri } from '../../../api/resourceUri';
@@ -211,11 +213,15 @@ export default function ReservationDetailPage() {
 
   const onUploadReceipt = async (kind: 'payment' | 'refund', file: File) => {
     if (!reservation) throw new Error('missing reservation');
-    const uri =
-      kind === 'payment'
-        ? reservation.links['payment-receipt']
-        : reservation.links['refund-receipt'];
-    if (!uri) throw new Error(`missing ${kind}-receipt link`);
+    if (kind === 'payment') {
+      await runAction(
+        () => submitPaymentReceipt(reservation.links, file).then(() => undefined),
+        t('res.confirmation.uploadSuccess'),
+      );
+      return;
+    }
+    const uri = reservation.links['refund-receipt'];
+    if (!uri) throw new Error('missing refund-receipt link');
     await runAction(
       () => uploadReceipt(uri, file).then(() => undefined),
       t('res.confirmation.uploadSuccess'),
@@ -277,7 +283,18 @@ export default function ReservationDetailPage() {
     );
   }
 
-  if (reservationQuery.isError || !reservation) {
+  if (reservationQuery.isError) {
+    return (
+      <ApiErrorView
+        error={reservationQuery.error}
+        onRetry={() => void reservationQuery.refetch()}
+        backHref={paths.myReservations}
+        backLabel={t('res.list.title')}
+      />
+    );
+  }
+
+  if (!reservation) {
     return (
       <main className="container py-4">
         <div className="alert alert-danger">{t('res.detail.error')}</div>
@@ -287,11 +304,7 @@ export default function ReservationDetailPage() {
   }
 
   if (side === 'none') {
-    return (
-      <main className="container py-4">
-        <div className="alert alert-danger">{t('res.detail.actionError.forbidden')}</div>
-      </main>
-    );
+    return <ForbiddenPage />;
   }
 
   const carLabel = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
@@ -331,9 +344,9 @@ export default function ReservationDetailPage() {
                   {t('res.detail.payment.title')}
                 </h2>
                 <p className="text-secondary mb-3">{t('res.detail.payment.intro')}</p>
-                {reservation.ownerCbu ? (
+                {counterpartyQuery.data?.cbu ? (
                   <p className="mb-3">
-                    <span className="fw-semibold">{t('res.detail.payment.cbu')}</span> {reservation.ownerCbu}
+                    <span className="fw-semibold">{t('res.detail.payment.cbu')}</span> {counterpartyQuery.data.cbu}
                   </p>
                 ) : null}
                 {reservation.paymentProofDeadlineAt ? (

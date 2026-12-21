@@ -429,12 +429,17 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     public Reservation patchReservation(
             final long viewerUserId,
             final long reservationId,
-            final Reservation.Status cancellationStatus,
+            final Reservation.Status status,
             final Boolean carReturned,
             final String fromDateTimeWall,
             final String untilDateTimeWall) {
-        if (cancellationStatus != null) {
-            final ReservationParticipantRole role = switch (cancellationStatus) {
+        if (status == Reservation.Status.ACCEPTED) {
+            if (queryService.getRiderReservationById(viewerUserId, reservationId).isEmpty()) {
+                throw ReservationAccessDeniedException.denied();
+            }
+            reservationPaymentService.acceptWithPaymentReceipt(viewerUserId, reservationId);
+        } else if (status != null) {
+            final ReservationParticipantRole role = switch (status) {
                 case CANCELLED_BY_RIDER -> ReservationParticipantRole.RIDER;
                 case CANCELLED_BY_OWNER -> ReservationParticipantRole.OWNER;
                 default -> throw ReservationCancelNotAllowedException.notAllowed();

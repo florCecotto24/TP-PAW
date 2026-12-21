@@ -32,19 +32,11 @@ export interface ReservationActions {
   canEditDates: boolean;
   /** Owner marca el auto como devuelto. */
   canMarkReturned: boolean;
-  /** Puede cancelar (rider u owner) en estados no terminales. */
+  /** Rider or owner cancels a pending reservation without receipt, or an accepted one before pickup. */
   canCancel: boolean;
   /** Accepted, started or finished: the rider after endDate, the owner only after carReturned. */
   canReview: boolean;
 }
-
-const TERMINAL = new Set([
-  'cancelled',
-  'cancelled_by_rider',
-  'cancelled_by_owner',
-  'cancelled_due_to_missing_payment_proof',
-  'finished',
-]);
 
 const REVIEWABLE = new Set(['accepted', 'started', 'finished']);
 
@@ -98,15 +90,15 @@ export function availableActions(
 ): ReservationActions {
   const status = reservation.status;
   const isPending = status === 'pending';
-  const isTerminal = TERMINAL.has(status);
   const isFinished = status === 'finished';
   const periodEnded = reservationPeriodEnded(reservation, now);
-  // Comprobante ya subido (flags del server; los links de descarga son condicionales).
   const hasPaymentReceipt = reservation.hasPaymentReceipt === true;
   const hasRefundReceipt = reservation.hasRefundReceipt === true;
+  const beforePickup = now.getTime() < Date.parse(reservation.startDate);
 
   return {
-    canUploadPayment: side === 'rider' && isPending && !hasPaymentReceipt,
+    // A pending reservation with a receipt is one whose confirmation failed: the rider uploads again.
+    canUploadPayment: side === 'rider' && isPending,
     // El reintegro solo aplica si: el server marcó la obligación, la reserva
     // fue cancelada (no por falta de pago) y todavía no se subió el comprobante.
     // Mismo guard que el detalle de reserva.
@@ -115,7 +107,8 @@ export function availableActions(
       reservation.paymentRefundRequired &&
       REFUNDABLE_CANCELLED.has(status) &&
       !hasRefundReceipt,
-    canEditDates: side === 'rider' && isPending,
+    // The server keeps the period of a paid reservation: only a pending one without receipt is edited.
+    canEditDates: side === 'rider' && isPending && !hasPaymentReceipt,
     // owner && periodEnded && !carReturned. Server también exige
     // ACCEPTED|STARTED|FINISHED (incluye finished sin return para destrabar reseña).
     canMarkReturned:
@@ -123,7 +116,10 @@ export function availableActions(
       !reservation.carReturned &&
       periodEnded &&
       (status === 'accepted' || status === 'started' || isFinished),
-    canCancel: side !== 'none' && !isTerminal,
+    // Same rule as the server: a pending reservation without receipt, or an accepted one before pickup.
+    canCancel:
+      side !== 'none' &&
+      ((isPending && !hasPaymentReceipt) || (status === 'accepted' && beforePickup)),
     // Mirrors ReviewServiceImpl, including the review-auto-skip-days window.
     canReview:
       REVIEWABLE.has(status) &&

@@ -4,7 +4,7 @@ import { sameResource } from '../../../api/uri';
 import { Link, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
-import { LoadingBlock } from '../../../components/ryden';
+import { ApiErrorView, LoadingBlock } from '../../../components/ryden';
 import DocumentPromptModal from '../../../components/ryden/primitives/DocumentPromptModal';
 import {
   createReservation,
@@ -194,6 +194,21 @@ export default function NewReservationPage() {
     );
   }
 
+  const loadError = carQuery.error ?? segmentsQuery.error;
+  if (loadError) {
+    return (
+      <ApiErrorView
+        error={loadError}
+        onRetry={() => {
+          void carQuery.refetch();
+          void segmentsQuery.refetch();
+        }}
+        backHref={paths.search}
+        backLabel={t('browse.detail.backToSearch')}
+      />
+    );
+  }
+
   const loading = carQuery.isLoading || segmentsQuery.isLoading || userQuery.isLoading;
   const carSelf = carSelfFromNav ?? carQuery.data?.links?.self;
   const carDetailLink = carId ? carDetailTo(carId, carSelf) : null;
@@ -210,9 +225,6 @@ export default function NewReservationPage() {
           <div className="card border-0 shadow-sm rounded-4 bg-white">
             <div className="card-body p-4 p-md-5">
               {loading ? <LoadingBlock variant="page" className="py-3" /> : null}
-              {carQuery.isError || segmentsQuery.isError ? (
-                <div className="alert alert-danger">{t('res.detail.error')}</div>
-              ) : null}
 
               {!loading && (
                 <>

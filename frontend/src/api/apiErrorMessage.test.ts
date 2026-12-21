@@ -58,4 +58,18 @@ describe('errors of an upload the server rejects', () => {
     // 3.Assert
     expect(message).toBe('El comprobante supera el tamaño máximo permitido.');
   });
+
+  it.each([
+    ['reservation.paymentReceipt.required', 'Subí el comprobante de pago antes de confirmar la reserva.'],
+    ['reservation.accept.notPending', 'Solo se puede confirmar una reserva pendiente.'],
+  ])('testConfirmingThePaymentExplainsTheConflict %s', (code, expected) => {
+    // 1.Arrange
+    const err = new ApiError(409, { status: 409, code, message: 'server text' });
+
+    // 2.Act
+    const message = reservationActionError(i18n.t, err, 'detail');
+
+    // 3.Assert
+    expect(message).toBe(expected);
+  });
 });

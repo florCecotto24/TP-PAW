@@ -18,6 +18,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
@@ -523,11 +524,25 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
-    void testPatchReservationThrowsWhenCancellationStatusIsNotParticipantCancel() {
+    void testPatchReservationThrowsWhenStatusIsNeitherAcceptedNorAParticipantCancel() {
+        // 2.Act / 3.Assert
         Assertions.assertThrows(
                 ReservationCancelNotAllowedException.class,
                 () -> workflowService.patchReservation(
-                        20L, 100L, Reservation.Status.ACCEPTED, null, null, null));
+                        20L, 100L, Reservation.Status.STARTED, null, null, null));
+    }
+
+    @Test
+    void testPatchReservationLetsOnlyTheRiderConfirmThePayment() {
+        // 1.Arrange — the caller is not the rider of the reservation
+        final long ownerId = 10L;
+        final long reservationId = 100L;
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
+                () -> workflowService.patchReservation(
+                        ownerId, reservationId, Reservation.Status.ACCEPTED, null, null, null));
     }
 
     @Test

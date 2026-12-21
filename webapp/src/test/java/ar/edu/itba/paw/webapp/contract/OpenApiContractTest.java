@@ -27,6 +27,7 @@ import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
+import ar.edu.itba.paw.webapp.dto.rest.ApiIndexLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.AvailabilityLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.BrandLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarLinksDto;
@@ -604,6 +605,7 @@ class OpenApiContractTest {
         // 1.Arrange — each typed links class and the openapi.yaml schema that documents it
         final java.util.Map<Class<?>, String> schemaOf = java.util.Map.ofEntries(
                 java.util.Map.entry(SelfLinksDto.class, "SelfLinks"),
+                java.util.Map.entry(ApiIndexLinksDto.class, "ApiIndexLinks"),
                 java.util.Map.entry(CarLinksDto.class, "CarLinks"),
                 java.util.Map.entry(ReservationLinksDto.class, "ReservationLinks"),
                 java.util.Map.entry(UserLinksDto.class, "UserLinks"),
@@ -721,17 +723,10 @@ class OpenApiContractTest {
     }
 
     private static ApiIndexDto sampleApiIndexDto() {
-        final ApiIndexDto dto = new ApiIndexDto();
-        dto.setLinks(java.util.Map.of(
-                "self", "http://localhost/webapp/api/",
-                "cars", "http://localhost/webapp/api/cars"));
-        dto.setResources(java.util.Map.of(
-                "cars",
-                ApiIndexDto.ResourceDescriptor.of(
-                        "http://localhost/webapp/api/cars",
-                        "http://localhost/webapp/api/cars/{id}",
-                        java.util.List.of("page", "pageSize", "q"))));
-        return dto;
+        final javax.ws.rs.core.UriInfo uriInfo = org.mockito.Mockito.mock(javax.ws.rs.core.UriInfo.class);
+        org.mockito.Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(invocation -> javax.ws.rs.core.UriBuilder.fromUri("http://localhost/webapp/api/"));
+        return ApiIndexDto.from(uriInfo);
     }
 
     private static ClientConfigDto sampleClientConfigDto() {
@@ -838,7 +833,6 @@ class OpenApiContractTest {
         dto.setPaymentRefundRequired(false);
         dto.setHasPaymentReceipt(false);
         dto.setHasRefundReceipt(false);
-        dto.setOwnerCbu("0000003100010000000001");
         dto.setPickupStreet("Av. Siempre Viva");
         dto.setPickupNumber("742");
         dto.setPickupNeighborhood("Palermo");

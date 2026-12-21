@@ -27,7 +27,6 @@ public final class ReservationDto {
     private Boolean paymentRefundRequired;
     private Boolean hasPaymentReceipt;
     private Boolean hasRefundReceipt;
-    private String ownerCbu;
     private String pickupStreet;
     private String pickupNumber;
     private String pickupNeighborhood;
@@ -63,7 +62,6 @@ public final class ReservationDto {
         private final UriInfo uriInfo;
         private boolean hasPaymentReceipt;
         private boolean hasRefundReceipt;
-        private String ownerCbu;
         private String pickupStreet;
         private String pickupNumber;
         private String pickupNeighborhood;
@@ -83,11 +81,6 @@ public final class ReservationDto {
 
         public Builder hasRefundReceipt(final boolean hasRefundReceipt) {
             this.hasRefundReceipt = hasRefundReceipt;
-            return this;
-        }
-
-        public Builder ownerCbu(final String ownerCbu) {
-            this.ownerCbu = ownerCbu;
             return this;
         }
 
@@ -135,7 +128,6 @@ public final class ReservationDto {
             dto.paymentRefundRequired = reservation.isPaymentRefundRequired();
             dto.hasPaymentReceipt = hasPaymentReceipt;
             dto.hasRefundReceipt = hasRefundReceipt;
-            dto.ownerCbu = ownerCbu;
             dto.pickupStreet = pickupStreet;
             dto.pickupNumber = pickupNumber;
             dto.pickupNeighborhood = pickupNeighborhood;
@@ -251,14 +243,6 @@ public final class ReservationDto {
 
     public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
         this.hasRefundReceipt = hasRefundReceipt;
-    }
-
-    public String getOwnerCbu() {
-        return ownerCbu;
-    }
-
-    public void setOwnerCbu(final String ownerCbu) {
-        this.ownerCbu = ownerCbu;
     }
 
     public String getPickupStreet() {

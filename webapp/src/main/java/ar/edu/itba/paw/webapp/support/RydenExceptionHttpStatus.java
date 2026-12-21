@@ -78,6 +78,8 @@ public final class RydenExceptionHttpStatus {
             Map.entry(MessageKeys.RESERVATION_PAYMENT_RECEIPT_CONFLICT, Response.Status.CONFLICT),
             Map.entry(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT, Response.Status.CONFLICT),
             Map.entry(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED, Response.Status.CONFLICT),
+            Map.entry(MessageKeys.RESERVATION_PAYMENT_RECEIPT_REQUIRED, Response.Status.CONFLICT),
+            Map.entry(MessageKeys.RESERVATION_ACCEPT_NOT_PENDING, Response.Status.CONFLICT),
             Map.entry(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, Response.Status.CONFLICT),
             Map.entry(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED, Response.Status.CONFLICT),
             Map.entry(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED, Response.Status.CONFLICT),

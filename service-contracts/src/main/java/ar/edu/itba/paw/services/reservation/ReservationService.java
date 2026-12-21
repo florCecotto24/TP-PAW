@@ -16,6 +16,8 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
@@ -152,17 +154,20 @@ public interface ReservationService {
 
     /**
      * Applies all fields present in a {@code PATCH /reservations/{id}} body inside one transaction.
+     * {@code status} is {@code accepted} (the rider confirms the payment with the stored receipt) or a
+     * cancellation.
      */
     Reservation patchReservation(
             long viewerUserId,
             long reservationId,
-            Reservation.Status cancellationStatus,
+            Reservation.Status status,
             Boolean carReturned,
             String fromDateTimeWall,
             String untilDateTimeWall);
 
     /**
-     * Batch job: cancels pending reservations whose payment-proof deadline passed without a receipt, and notifies.
+     * Batch job for the pending reservations whose payment-proof deadline passed: cancels those without a
+     * receipt, accepts those whose receipt was stored but never confirmed, and notifies.
      */
     void cancelExpiredPendingPaymentReservations();
 
@@ -173,10 +178,12 @@ public interface ReservationService {
     int transitionAcceptedReservationsToStarted();
 
     /**
-     * Rider uploads a payment receipt file; validates rider, state, and size policy, persists file metadata, and may
-     * notify the owner.
+     * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
+     * policy. The reservation stays pending until the rider confirms the payment.
+     *
+     * @return true when the reservation had no receipt before
      */
-    void attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
+    boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
 
     /**
      * Payment proof if the user is the rider or the owner of the car and the reservation has an associated file.
@@ -189,8 +196,12 @@ public interface ReservationService {
     /** Admin download of the payment receipt without participant scoping. */
     Optional<BinaryContent> findPaymentReceiptContentForAdmin(long reservationId);
 
-    /** Owner uploads refund transfer proof for a cancelled confirmed reservation that requires refund documentation. */
-    void attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
+    /**
+     * Owner stores or replaces the refund transfer proof of a cancelled reservation that owes a refund.
+     *
+     * @return true when the reservation had no refund receipt before
+     */
+    boolean attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
 
     /** Refund receipt file when the viewer is rider or owner on a cancelled reservation that has one. */
     Optional<StoredFile> findRefundReceiptForParticipant(long userId, long reservationId);
@@ -423,20 +434,29 @@ public interface ReservationService {
     /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
     int markCarReturned(long reservationId, long ownerUserId);
 
-    /** Attaches a payment receipt to the reservation and flips status to {@code accepted}. */
-    int attachPaymentReceiptAndAccept(long reservationId, long riderId, long storedFileId);
+    /** Stores or replaces the payment receipt of a pending reservation; the status does not change. */
+    ReceiptAttachment attachPaymentReceipt(long reservationId, long riderId, long storedFileId, OffsetDateTime now);
 
-    /** Attaches a refund receipt to a cancelled-with-refund reservation. */
-    int attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId);
+    /** Moves a pending reservation with a payment receipt to {@code accepted}. */
+    PaymentConfirmation acceptWithPaymentReceipt(long reservationId, long riderId, OffsetDateTime now);
+
+    /** Stores or replaces the refund receipt of a cancelled-with-refund reservation. */
+    ReceiptAttachment attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId, OffsetDateTime now);
 
     /** Pending reservations whose payment-proof deadline has lapsed (UTC). */
     List<Reservation> findPendingPaymentPastDeadline(OffsetDateTime now);
 
     /**
      * Payment-proof deadline sweep: cancels only when still {@code pending} without receipt.
-     * Returns 0 when a concurrent receipt upload already accepted the row.
+     * Returns 0 when the rider confirmed the payment or stored a receipt in the meantime.
      */
     int cancelPendingMissingPaymentProofIfEligible(long reservationId, OffsetDateTime now);
+
+    /**
+     * Payment-proof deadline sweep: accepts a row still {@code pending} past its deadline whose receipt was
+     * stored in time but never confirmed. Returns 0 otherwise.
+     */
+    int acceptPendingWithPaymentReceiptPastDeadline(long reservationId, OffsetDateTime now);
 
     /**
      * {@link Reservation.Status#ACCEPTED} reservations whose pickup {@code start_date} is on or before {@code now}
@@ -497,6 +517,15 @@ public interface ReservationService {
 
     /** Count of pending refund proofs (deadline already lapsed, no receipt) belonging to the cars of {@code ownerUserId}. */
     long countOverdueRefundProofsForOwner(long ownerUserId, OffsetDateTime now);
+
+    /** Owners blocked for {@code REFUND_OVERDUE} who no longer owe an overdue refund proof. */
+    List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(OffsetDateTime now);
+
+    /**
+     * Batch job: lifts the {@code REFUND_OVERDUE} block of every owner who no longer owes an overdue refund
+     * proof. Returns how many it unblocked.
+     */
+    int unblockOwnersWithoutOverdueRefundProof();
 
     /**
      * Whether {@code userId}, as rider or as car owner, takes part in a reservation that is still running

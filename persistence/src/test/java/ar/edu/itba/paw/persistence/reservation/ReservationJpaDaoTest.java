@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -12,9 +13,13 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /** Phase 1 coverage: refund-overdue queries that drive the owner-blocking sweep. */
@@ -123,6 +128,57 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert — two past-deadline + receipt-less + refund-required rows.
         Assertions.assertEquals(2L, count);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REFUND_OVERDUE, true", "ADMIN, false"})
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofListsOnlyARefundBlock(
+            final String reason, final boolean listed) {
+        // 1.Arrange — the overdue receipt was stored
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, insertStoredFile("paid.pdf"),
+                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
+        blockOwner(reason);
+
+        // 2.Act
+        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
+
+        // 3.Assert
+        Assertions.assertEquals(listed, owners.contains(ownerId));
+    }
+
+    @Test
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofSkipsAnOwnerWhoStillOwesOne() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, null,
+                OffsetDateTime.parse("2026-05-30T00:00:00Z"));
+        blockOwner("REFUND_OVERDUE");
+
+        // 2.Act
+        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
+
+        // 3.Assert
+        Assertions.assertTrue(owners.isEmpty());
+    }
+
+    @Test
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofIgnoresAReceiptNotYetDue() {
+        // 1.Arrange — the receipt is owed, but its deadline has not passed
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        insertReservation("cancelled_by_owner", true, null,
+                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+        blockOwner("REFUND_OVERDUE");
+
+        // 2.Act
+        final List<Long> owners = refundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(ownerId), owners);
+    }
+
+    private void blockOwner(final String reason) {
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = ? WHERE id = ?", reason, ownerId);
     }
 
     @Test
@@ -456,29 +512,24 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testAttachPaymentReceiptAndAcceptTransitionsPendingToAccepted() {
+    void testAttachPaymentReceiptStoresTheFile() {
         // 1. Arrange
         final long receiptId = insertStoredFile("payment.pdf");
-        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending",
                 OffsetDateTime.parse("2099-06-15T10:00:00Z"),
                 OffsetDateTime.parse("2099-06-20T18:00:00Z"),
-                deadline,
+                now.plusHours(24),
                 null);
         em.flush();
         em.clear();
 
         // 2. Act
-        final int updated = dao.attachPaymentReceiptAndAccept(reservationId, riderId, receiptId);
+        dao.attachPaymentReceipt(reservationId, riderId, receiptId, now);
         em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(1, updated);
-        Assertions.assertEquals(
-                "accepted",
-                jdbcTemplate.queryForObject(
-                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
         Assertions.assertEquals(
                 receiptId,
                 jdbcTemplate.queryForObject(
@@ -488,28 +539,52 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testAttachPaymentReceiptAndAcceptNoOpWhenReceiptAlreadyAttached() {
-        // 1. Arrange — race: sweep/upload already linked a receipt.
-        final long existingReceiptId = insertStoredFile("existing.pdf");
-        final long newReceiptId = insertStoredFile("duplicate.pdf");
-        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+    void testAttachPaymentReceiptKeepsTheReservationPending() {
+        // 1. Arrange
+        final long receiptId = insertStoredFile("payment.pdf");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending",
                 OffsetDateTime.parse("2099-06-15T10:00:00Z"),
                 OffsetDateTime.parse("2099-06-20T18:00:00Z"),
-                deadline,
+                now.plusHours(24),
+                null);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.attachPaymentReceipt(reservationId, riderId, receiptId, now);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "pending",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testAttachPaymentReceiptReplacesAnEarlierReceipt() {
+        // 1. Arrange
+        final long existingReceiptId = insertStoredFile("existing.pdf");
+        final long newReceiptId = insertStoredFile("replacement.pdf");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending",
+                OffsetDateTime.parse("2099-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2099-06-20T18:00:00Z"),
+                now.plusHours(24),
                 existingReceiptId);
         em.flush();
         em.clear();
 
         // 2. Act
-        final int updated = dao.attachPaymentReceiptAndAccept(reservationId, riderId, newReceiptId);
+        dao.attachPaymentReceipt(reservationId, riderId, newReceiptId, now);
         em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
         Assertions.assertEquals(
-                existingReceiptId,
+                newReceiptId,
                 jdbcTemplate.queryForObject(
                         "SELECT payment_receipt_file_id FROM reservations WHERE id = ?",
                         Long.class,
@@ -517,10 +592,100 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testCancelPendingMissingPaymentProofIfEligibleNoOpWhenPendingHasReceipt() {
+    void testAttachPaymentReceiptReturnsTheReplacedReceipt() {
+        // 1. Arrange
+        final long existingReceiptId = insertStoredFile("existing.pdf");
+        final long newReceiptId = insertStoredFile("replacement.pdf");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending",
+                OffsetDateTime.parse("2099-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2099-06-20T18:00:00Z"),
+                now.plusHours(24),
+                existingReceiptId);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final ReceiptAttachment attachment = dao.attachPaymentReceipt(reservationId, riderId, newReceiptId, now);
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(existingReceiptId), attachment.getReplacedFileId());
+    }
+
+    @Test
+    void testAttachPaymentReceiptRejectsAPastDeadline() {
+        // 1. Arrange
+        final long receiptId = insertStoredFile("late.pdf");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending",
+                OffsetDateTime.parse("2099-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2099-06-20T18:00:00Z"),
+                now.minusHours(1),
+                null);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.attachPaymentReceipt(reservationId, riderId, receiptId, now);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertNull(jdbcTemplate.queryForObject(
+                "SELECT payment_receipt_file_id FROM reservations WHERE id = ?", Long.class, reservationId));
+    }
+
+    @Test
+    void testAcceptWithPaymentReceiptAcceptsAPendingReservationWithReceipt() {
+        // 1. Arrange
+        final long receiptId = insertStoredFile("payment.pdf");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending",
+                OffsetDateTime.parse("2099-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2099-06-20T18:00:00Z"),
+                now.plusHours(24),
+                receiptId);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.acceptWithPaymentReceipt(reservationId, riderId, now);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "accepted",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testAcceptWithPaymentReceiptLeavesAReservationWithoutReceiptPending() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        final long receiptId = insertStoredFile("paid-race.pdf");
+        final long reservationId = insertDatedReservation(
+                "pending",
+                OffsetDateTime.parse("2099-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2099-06-20T18:00:00Z"),
+                now.plusHours(24),
+                null);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final PaymentConfirmation outcome = dao.acceptWithPaymentReceipt(reservationId, riderId, now);
+
+        // 3. Assert
+        Assertions.assertEquals(PaymentConfirmation.RECEIPT_MISSING, outcome);
+    }
+
+    @Test
+    void testAcceptWithPaymentReceiptRejectsAPastDeadline() {
+        // 1. Arrange
+        final long receiptId = insertStoredFile("payment.pdf");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending",
                 OffsetDateTime.parse("2099-06-15T10:00:00Z"),
@@ -531,15 +696,97 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.clear();
 
         // 2. Act
-        final int updated = dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
-        em.flush();
+        final PaymentConfirmation outcome = dao.acceptWithPaymentReceipt(reservationId, riderId, now);
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
-        Assertions.assertEquals(
-                "pending",
-                jdbcTemplate.queryForObject(
-                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+        Assertions.assertEquals(PaymentConfirmation.DEADLINE_PASSED, outcome);
+    }
+
+    @Test
+    void testCancelPendingMissingPaymentProofIfEligibleKeepsAPendingWithAReceipt() {
+        // 1.Arrange — the receipt was stored in time but the rider never confirmed the payment
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = overduePendingReservation(insertStoredFile("unconfirmed.pdf"), now);
+
+        // 2.Act
+        dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineAcceptsAnUnconfirmedReceipt() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = overduePendingReservation(insertStoredFile("unconfirmed.pdf"), now);
+
+        // 2.Act
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("accepted", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineLeavesAReservationWithoutReceipt() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = overduePendingReservation(null, now);
+
+        // 2.Act
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineWaitsForTheDeadline() {
+        // 1.Arrange — the rider can still confirm it
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation("pending", now.plusDays(10), now.plusDays(12),
+                now.plusHours(1), insertStoredFile("in-time.pdf"));
+        em.flush();
+        em.clear();
+
+        // 2.Act
+        dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
+    void testAcceptPendingWithPaymentReceiptPastDeadlineRejectsAReservationCancelledAfterLoading() {
+        // 1.Arrange — overdue PENDING loaded here; the rider cancelled it in another request
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), insertStoredFile("late.pdf"));
+        em.find(Reservation.class, reservationId);
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
+
+        // 2.Act
+        final int accepted = dao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
+
+        // 3.Assert
+        Assertions.assertEquals(0, accepted);
+    }
+
+    private long overduePendingReservation(final Long receiptId, final OffsetDateTime now) {
+        final long reservationId = insertDatedReservation(
+                "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), receiptId);
+        em.flush();
+        em.clear();
+        return reservationId;
+    }
+
+    private String statusOf(final long reservationId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM reservations WHERE id = ?", String.class, reservationId);
     }
 
     @Test
@@ -553,22 +800,42 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         em.clear();
 
         // 2. Act
-        final int updated = dao.attachRefundReceipt(reservationId, ownerId, refundReceiptId);
+        dao.attachRefundReceipt(reservationId, ownerId, refundReceiptId, OffsetDateTime.now(ZoneOffset.UTC));
         em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(1, updated);
         Assertions.assertEquals(
                 refundReceiptId,
                 jdbcTemplate.queryForObject(
                         "SELECT payment_refund_receipt_file_id FROM reservations WHERE id = ?",
                         Long.class,
                         reservationId));
+    }
+
+    @Test
+    void testAttachRefundReceiptReplacesAnEarlierReceipt() {
+        // 1. Arrange
+        final long existingReceiptId = insertStoredFile("refund.pdf");
+        final long newReceiptId = insertStoredFile("refund-again.pdf");
+        final long reservationId = insertReservation(
+                "cancelled_by_owner", true, null,
+                OffsetDateTime.parse("2026-06-01T12:00:00Z"));
+        jdbcTemplate.update(
+                "UPDATE reservations SET payment_refund_receipt_file_id = ? WHERE id = ?",
+                existingReceiptId, reservationId);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.attachRefundReceipt(reservationId, ownerId, newReceiptId, OffsetDateTime.now(ZoneOffset.UTC));
+        em.flush();
+
+        // 3. Assert
         Assertions.assertEquals(
-                Boolean.TRUE,
+                newReceiptId,
                 jdbcTemplate.queryForObject(
-                        "SELECT pending_refund_email_sent FROM reservations WHERE id = ?",
-                        Boolean.class,
+                        "SELECT payment_refund_receipt_file_id FROM reservations WHERE id = ?",
+                        Long.class,
                         reservationId));
     }
 
@@ -622,22 +889,40 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending", now.plusDays(10), now.plusDays(12), now.plusDays(1), null);
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         return reservationId;
     }
 
     @Test
-    void testAttachPaymentReceiptAndAcceptRejectsAReservationCancelledAfterItWasLoaded() {
+    void testAttachPaymentReceiptRejectsAReservationCancelledAfterItWasLoaded() {
         // 1. Arrange — the rider cancelled in another request after this one loaded the reservation
         final long reservationId = loadedPendingReservation();
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider' WHERE id = ?", reservationId);
         final long receiptId = insertStoredFile("late-receipt.pdf");
 
         // 2. Act
-        final int updated = dao.attachPaymentReceiptAndAccept(reservationId, riderId, receiptId);
+        final ReceiptAttachment attachment =
+                dao.attachPaymentReceipt(reservationId, riderId, receiptId, OffsetDateTime.now(ZoneOffset.UTC));
 
         // 3. Assert
-        Assertions.assertEquals(0, updated);
+        Assertions.assertFalse(attachment.isAttached());
+    }
+
+    @Test
+    void testAcceptWithPaymentReceiptRejectsAReservationCancelledAfterItWasLoaded() {
+        // 1. Arrange — the receipt is stored, and the rider cancelled in another request after this one loaded it
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("receipt.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'cancelled_by_rider', payment_receipt_file_id = ? WHERE id = ?",
+                receiptId, reservationId);
+
+        // 2. Act
+        final PaymentConfirmation outcome =
+                dao.acceptWithPaymentReceipt(reservationId, riderId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 3. Assert
+        Assertions.assertEquals(PaymentConfirmation.NOT_PENDING, outcome);
     }
 
     @Test
@@ -671,14 +956,13 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testCancelPendingMissingPaymentProofIfEligibleRejectsAReceiptAttachedAfterLoading() {
-        // 1. Arrange — overdue PENDING loaded here; the receipt arrived in another request
+    void testCancelPendingMissingPaymentProofIfEligibleRejectsAPaymentConfirmedAfterLoading() {
+        // 1. Arrange — overdue PENDING loaded here; the rider confirmed the payment in another request
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         final long reservationId = insertDatedReservation(
                 "pending", now.plusDays(10), now.plusDays(12), now.minusHours(1), null);
-        dao.getReservationById(reservationId).orElseThrow();
-        final long receiptId = insertStoredFile("just-in-time.pdf");
-        jdbcTemplate.update("UPDATE reservations SET payment_receipt_file_id = ? WHERE id = ?", receiptId, reservationId);
+        em.find(Reservation.class, reservationId);
+        jdbcTemplate.update("UPDATE reservations SET status = 'accepted' WHERE id = ?", reservationId);
 
         // 2. Act
         final int cancelled = dao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
@@ -1031,14 +1315,14 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
 
     private long loadedReservation(final String statusLower) {
         final long reservationId = insertReservation(statusLower, false, null, null);
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         return reservationId;
     }
 
     private long loadedRefundDebt() {
         final long reservationId = insertReservation(
                 "cancelled_by_owner", true, null, OffsetDateTime.parse("2026-04-10T12:00:00Z"));
-        dao.getReservationById(reservationId).orElseThrow();
+        em.find(Reservation.class, reservationId);
         return reservationId;
     }
 
@@ -1262,7 +1546,7 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     void testLockReservationRereadsAStatusChangedAfterLoading() {
         // 1. Arrange
         final long reservationId = insertReservation("started", false, null, null);
-        final Reservation loaded = dao.getReservationById(reservationId).orElseThrow();
+        final Reservation loaded = em.find(Reservation.class, reservationId);
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_owner' WHERE id = ?", reservationId);
 
         // 2. Act

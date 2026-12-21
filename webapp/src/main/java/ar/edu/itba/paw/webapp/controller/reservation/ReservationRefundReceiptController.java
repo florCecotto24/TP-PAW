@@ -12,6 +12,7 @@ import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.method.P;
@@ -29,6 +30,9 @@ public class ReservationRefundReceiptController {
 
     @Context
     private HttpHeaders httpHeaders;
+
+    @Context
+    private UriInfo uriInfo;
 
     @Autowired
     public ReservationRefundReceiptController(
@@ -48,6 +52,6 @@ public class ReservationRefundReceiptController {
     @PreAuthorize("@reservationResourceAccess.isOwner(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response upload(@P("id") @PathParam("id") final long reservationId, final InputStream body)
             throws IOException {
-        return reservationReceiptHttpSupport.uploadRefund(reservationId, body, httpHeaders);
+        return reservationReceiptHttpSupport.uploadRefund(reservationId, body, httpHeaders, uriInfo);
     }
 }

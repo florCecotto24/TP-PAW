@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { apiBasePath } from '../../api/uri';
-import { availableActions, sideOf } from './reservationActions';
+import {
+  availableActions,
+  isOwnerReviewWindowOpen,
+  isRiderReviewWindowOpen,
+  reservationPeriodEnded,
+  sideOf,
+} from './reservationActions';
 import type { ReservationDto, ReservationStatus } from './types';
 
 const NOW = new Date('2026-04-05T12:00:00Z');
@@ -50,6 +56,234 @@ describe('availableActions', () => {
 
     // 3.Assert
     expect(actions.canReview).toBe(expected);
+  });
+});
+
+function upcomingReservation(status: ReservationStatus, hasPaymentReceipt = false): ReservationDto {
+  return {
+    ...endedReservation(status),
+    startDate: '2026-04-10T10:00:00Z',
+    endDate: '2026-04-12T18:00:00Z',
+    hasPaymentReceipt,
+  };
+}
+
+describe('availableActions cancel and edit rules', () => {
+  it.each<{ status: ReservationStatus; hasPaymentReceipt: boolean; expected: boolean }>([
+    { status: 'pending', hasPaymentReceipt: false, expected: true },
+    { status: 'pending', hasPaymentReceipt: true, expected: false },
+    { status: 'accepted', hasPaymentReceipt: true, expected: true },
+    { status: 'started', hasPaymentReceipt: true, expected: false },
+    { status: 'cancelled_by_owner', hasPaymentReceipt: false, expected: false },
+  ])(
+    'testRiderCanCancelAn upcoming $status reservation with receipt $hasPaymentReceipt is $expected',
+    ({ status, hasPaymentReceipt, expected }) => {
+      // 1.Arrange
+      const reservation = upcomingReservation(status, hasPaymentReceipt);
+
+      // 2.Act
+      const actions = availableActions(reservation, 'rider', NOW);
+
+      // 3.Assert
+      expect(actions.canCancel).toBe(expected);
+    },
+  );
+
+  it('testAnAcceptedReservationCannotBeCancelledOncePickupStarted', () => {
+    // 1.Arrange
+    const reservation = endedReservation('accepted');
+
+    // 2.Act
+    const actions = availableActions(reservation, 'owner', NOW);
+
+    // 3.Assert
+    expect(actions.canCancel).toBe(false);
+  });
+
+  it('testSomeoneOutsideTheReservationCannotCancelIt', () => {
+    // 1.Arrange
+    const reservation = upcomingReservation('pending');
+
+    // 2.Act
+    const actions = availableActions(reservation, 'none', NOW);
+
+    // 3.Assert
+    expect(actions.canCancel).toBe(false);
+  });
+
+  it.each<{ hasPaymentReceipt: boolean; expected: boolean }>([
+    { hasPaymentReceipt: false, expected: true },
+    { hasPaymentReceipt: true, expected: false },
+  ])('testRiderEditsTheDatesOfAPendingReservationWithReceipt $hasPaymentReceipt is $expected', ({ hasPaymentReceipt, expected }) => {
+    // 1.Arrange
+    const reservation = upcomingReservation('pending', hasPaymentReceipt);
+
+    // 2.Act
+    const actions = availableActions(reservation, 'rider', NOW);
+
+    // 3.Assert
+    expect(actions.canEditDates).toBe(expected);
+  });
+
+  it('testTheOwnerCannotEditTheDates', () => {
+    // 1.Arrange
+    const reservation = upcomingReservation('pending');
+
+    // 2.Act
+    const actions = availableActions(reservation, 'owner', NOW);
+
+    // 3.Assert
+    expect(actions.canEditDates).toBe(false);
+  });
+});
+
+describe('availableActions receipt rules', () => {
+  it.each<{ status: ReservationStatus; expected: boolean }>([
+    { status: 'pending', expected: true },
+    { status: 'accepted', expected: false },
+  ])('testRiderUploadsThePaymentReceiptOfA $status reservation is $expected', ({ status, expected }) => {
+    // 1.Arrange
+    const reservation = upcomingReservation(status);
+
+    // 2.Act
+    const actions = availableActions(reservation, 'rider', NOW);
+
+    // 3.Assert
+    expect(actions.canUploadPayment).toBe(expected);
+  });
+
+  it('testRiderUploadsAgainWhenThePaymentWasNotConfirmed', () => {
+    // 1.Arrange — the receipt is stored but the reservation is still pending
+    const reservation = upcomingReservation('pending', true);
+
+    // 2.Act
+    const actions = availableActions(reservation, 'rider', NOW);
+
+    // 3.Assert
+    expect(actions.canUploadPayment).toBe(true);
+  });
+
+  it.each<{ status: ReservationStatus; refundRequired: boolean; hasRefundReceipt: boolean; expected: boolean }>([
+    { status: 'cancelled_by_rider', refundRequired: true, hasRefundReceipt: false, expected: true },
+    { status: 'cancelled_by_owner', refundRequired: true, hasRefundReceipt: false, expected: true },
+    { status: 'cancelled_by_owner', refundRequired: true, hasRefundReceipt: true, expected: false },
+    { status: 'cancelled_by_owner', refundRequired: false, hasRefundReceipt: false, expected: false },
+    { status: 'cancelled_due_to_missing_payment_proof', refundRequired: true, hasRefundReceipt: false, expected: false },
+  ])(
+    'testOwnerUploadsTheRefundReceiptOfA $status reservation owing $refundRequired with receipt $hasRefundReceipt is $expected',
+    ({ status, refundRequired, hasRefundReceipt, expected }) => {
+      // 1.Arrange
+      const reservation = { ...endedReservation(status), paymentRefundRequired: refundRequired, hasRefundReceipt };
+
+      // 2.Act
+      const actions = availableActions(reservation, 'owner', NOW);
+
+      // 3.Assert
+      expect(actions.canUploadRefund).toBe(expected);
+    },
+  );
+});
+
+describe('availableActions return rule', () => {
+  it.each<{ status: ReservationStatus; expected: boolean }>([
+    { status: 'accepted', expected: true },
+    { status: 'started', expected: true },
+    { status: 'finished', expected: true },
+    { status: 'cancelled_by_owner', expected: false },
+  ])('testOwnerMarksAnEnded $status reservation returned is $expected', ({ status, expected }) => {
+    // 1.Arrange
+    const reservation = endedReservation(status);
+
+    // 2.Act
+    const actions = availableActions(reservation, 'owner', NOW);
+
+    // 3.Assert
+    expect(actions.canMarkReturned).toBe(expected);
+  });
+
+  it('testOwnerCannotMarkReturnedBeforeTheEnd', () => {
+    // 1.Arrange
+    const reservation = upcomingReservation('started');
+
+    // 2.Act
+    const actions = availableActions(reservation, 'owner', NOW);
+
+    // 3.Assert
+    expect(actions.canMarkReturned).toBe(false);
+  });
+
+  it('testOwnerCannotMarkReturnedTwice', () => {
+    // 1.Arrange
+    const reservation = endedReservation('finished', true);
+
+    // 2.Act
+    const actions = availableActions(reservation, 'owner', NOW);
+
+    // 3.Assert
+    expect(actions.canMarkReturned).toBe(false);
+  });
+});
+
+describe('review windows', () => {
+  it.each<{ now: string; expected: boolean }>([
+    { now: '2026-04-03T17:59:59Z', expected: false },
+    { now: '2026-04-03T18:00:01Z', expected: true },
+  ])('testThePeriodEndedAt $now is $expected', ({ now, expected }) => {
+    // 1.Arrange
+    const reservation = { endDate: '2026-04-03T18:00:00Z' };
+
+    // 2.Act
+    const ended = reservationPeriodEnded(reservation, new Date(now));
+
+    // 3.Assert
+    expect(ended).toBe(expected);
+  });
+
+  it.each<{ now: string; expected: boolean }>([
+    { now: '2026-04-18T17:59:59Z', expected: true },
+    { now: '2026-04-18T18:00:00Z', expected: false },
+  ])('testTheRiderWindowAt $now is $expected', ({ now, expected }) => {
+    // 1.Arrange — 15 days after the end
+    const reservation = { endDate: '2026-04-03T18:00:00Z' };
+
+    // 2.Act
+    const open = isRiderReviewWindowOpen(reservation, new Date(now), 15);
+
+    // 3.Assert
+    expect(open).toBe(expected);
+  });
+
+  it('testTheOwnerWindowStartsWhenTheCarWasReturned', () => {
+    // 1.Arrange — returned two days late; the window counts from the return
+    const reservation = { endDate: '2026-04-03T18:00:00Z', carReturnedAt: '2026-04-05T18:00:00Z' };
+
+    // 2.Act
+    const open = isOwnerReviewWindowOpen(reservation, new Date('2026-04-19T18:00:00Z'), 15);
+
+    // 3.Assert
+    expect(open).toBe(true);
+  });
+
+  it('testTheOwnerWindowCountsFromTheEndWithoutAReturn', () => {
+    // 1.Arrange
+    const reservation = { endDate: '2026-04-03T18:00:00Z', carReturnedAt: null };
+
+    // 2.Act
+    const open = isOwnerReviewWindowOpen(reservation, new Date('2026-04-19T18:00:00Z'), 15);
+
+    // 3.Assert
+    expect(open).toBe(false);
+  });
+
+  it('testAWindowOfNoDaysNeverCloses', () => {
+    // 1.Arrange
+    const reservation = { endDate: '2020-01-01T00:00:00Z' };
+
+    // 2.Act
+    const open = isRiderReviewWindowOpen(reservation, NOW, 0);
+
+    // 3.Assert
+    expect(open).toBe(true);
   });
 });
 
