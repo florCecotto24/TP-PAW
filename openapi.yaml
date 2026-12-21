@@ -1000,7 +1000,8 @@ paths:
         Absorbe las "acciones" del MVC sobre el auto vía atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
-          (cancela reservas en cascada y notifica al owner).
+          (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
+          estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
         - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).

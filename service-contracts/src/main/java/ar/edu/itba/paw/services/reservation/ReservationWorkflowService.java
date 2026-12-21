@@ -44,9 +44,9 @@ public interface ReservationWorkflowService {
             String untilDateTime);
 
     /**
-     * Cancels every blocking reservation on {@code carId} when an admin pauses the listing.
-     * Pending unpaid and confirmed rows become {@code cancelled_by_owner}; refund metadata applies
-     * when a payment receipt was already uploaded.
+     * Cancels the reservations on {@code carId} that have not started when an admin pauses the listing.
+     * Pending and accepted rows become {@code cancelled_by_owner}; refund metadata applies when a payment
+     * receipt was already uploaded. A started reservation is left to end as usual.
      */
     void cancelBlockingReservationsForAdminCarPause(long carId);
 

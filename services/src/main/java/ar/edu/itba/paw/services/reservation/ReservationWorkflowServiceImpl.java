@@ -331,9 +331,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     private void cancelReservationForAdminCarPause(final Reservation r, final OffsetDateTime nowUtc) {
         final long reservationId = r.getId();
         switch (r.getStatus()) {
-            case PENDING, ACCEPTED, STARTED -> cancelConfirmedForAdminPause(reservationId, nowUtc);
+            case PENDING, ACCEPTED -> cancelConfirmedForAdminPause(reservationId, nowUtc);
             default -> {
-                // no-op
+                // A STARTED reservation keeps going: the car is already with the rider.
             }
         }
     }

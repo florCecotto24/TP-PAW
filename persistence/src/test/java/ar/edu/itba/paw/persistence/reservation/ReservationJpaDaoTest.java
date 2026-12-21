@@ -367,6 +367,48 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testApplyAdminCarPauseCancellationSkipsAStartedReservation() {
+        // 1. Arrange — the car is already with the rider
+        final long reservationId = startedPaidReservation();
+
+        // 2. Act
+        final int updated = dao.applyAdminCarPauseCancellation(
+                reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
+    }
+
+    @Test
+    void testApplyAdminCarPauseCancellationKeepsAStartedReservationGoing() {
+        // 1. Arrange
+        final long reservationId = startedPaidReservation();
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "started",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    private long startedPaidReservation() {
+        final long reservationId = createAcceptedReservation(
+                OffsetDateTime.parse("2026-06-08T10:00:00Z"),
+                OffsetDateTime.parse("2026-06-20T18:00:00Z"),
+                Reservation.Status.STARTED);
+        jdbcTemplate.update(
+                "UPDATE reservations SET payment_receipt_file_id = ? WHERE id = ?",
+                insertStoredFile("paid.pdf"), reservationId);
+        em.flush();
+        em.clear();
+        return reservationId;
+    }
+
+    @Test
     void testApplyAdminCarPauseCancellationMarksAcceptedAsCancelledByOwner() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");

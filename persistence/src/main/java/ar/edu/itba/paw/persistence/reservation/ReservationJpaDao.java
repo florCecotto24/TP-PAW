@@ -684,7 +684,7 @@ public class ReservationJpaDao implements ReservationDao {
                 r.setPaymentRefundReceiptFile(null);
                 r.setPendingRefundEmailSent(false);
             }
-            case ACCEPTED, STARTED -> {
+            case ACCEPTED -> {
                 final int updated = applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
                 if (updated == 0) {
                     return 0;

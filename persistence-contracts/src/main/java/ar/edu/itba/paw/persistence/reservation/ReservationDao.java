@@ -198,7 +198,8 @@ public interface ReservationDao {
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * Admin car-pause cascade: cancels a PENDING, ACCEPTED or STARTED reservation as {@code cancelled_by_owner}.
+     * Admin car-pause cascade: cancels a PENDING or ACCEPTED reservation as {@code cancelled_by_owner}. A STARTED
+     * one is left alone: the car is already with the rider, and the trip ends as usual.
      * The refund obligation is decided on the locked row (a payment receipt is attached), and
      * {@code refundProofDeadlineIfPaid} is stored only when a refund is required. Returns 0 otherwise.
      */
