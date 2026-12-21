@@ -19,7 +19,9 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -55,10 +57,14 @@ class ReservationPricingServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        pricingService = new ReservationPricingServiceImpl(
+        pricingService = pricingAt(CLOCK.instant());
+    }
+
+    private ReservationPricingServiceImpl pricingAt(final Instant now) {
+        return new ReservationPricingServiceImpl(
                 carAvailabilityService, reservationTimingPolicy,
                 new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)),
-                carService, reservationService, CLOCK);
+                carService, reservationService, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     @Test
@@ -114,6 +120,54 @@ class ReservationPricingServiceImplTest {
     @Test
     void testNormalizeClientReservationTotalRejectsNull() {
         Assertions.assertTrue(pricingService.normalizeClientReservationTotal(null).isEmpty());
+    }
+
+    @Test
+    void testAPickupLaterTodayIsAcceptedAtHalfPastElevenInTheBusinessZone() {
+        // 1. Arrange — 02:30 UTC on March 2 is still 23:30 on March 1 in Buenos Aires.
+        final ReservationPricingServiceImpl lateAtNight = pricingAt(Instant.parse("2026-03-02T02:30:00Z"));
+        final OffsetDateTime pickup = OffsetDateTime.parse("2026-03-01T23:45:00-03:00");
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> lateAtNight.validateWallPickupDateNotBeforeToday(pickup));
+    }
+
+    @Test
+    void testAPickupOnTheDayBeforeIsRejectedAtHalfPastElevenInTheBusinessZone() {
+        // 1. Arrange
+        final ReservationPricingServiceImpl lateAtNight = pricingAt(Instant.parse("2026-03-02T02:30:00Z"));
+        final OffsetDateTime pickup = OffsetDateTime.parse("2026-02-28T23:45:00-03:00");
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(RiderReservationException.class,
+                () -> lateAtNight.validateWallPickupDateNotBeforeToday(pickup));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_DATES_NOT_FROM_TODAY, thrown.getMessageCode());
+    }
+
+    @Test
+    void testAPickupExactlyAtTheLeadTimeIsRejected() {
+        // 1. Arrange
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        final OffsetDateTime pickup = OffsetDateTime.now(CLOCK).plusHours(24);
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(RiderReservationException.class,
+                () -> pricingService.validatePickupAtLeastConfiguredLeadAhead(pickup));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_PICKUP_MIN_24H, thrown.getMessageCode());
+    }
+
+    @Test
+    void testAPickupAMinuteAfterTheLeadTimeIsAccepted() {
+        // 1. Arrange
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        final OffsetDateTime pickup = OffsetDateTime.now(CLOCK).plusHours(24).plusMinutes(1);
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> pricingService.validatePickupAtLeastConfiguredLeadAhead(pickup));
     }
 
     @Test

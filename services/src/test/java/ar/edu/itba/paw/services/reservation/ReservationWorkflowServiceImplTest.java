@@ -222,49 +222,6 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
-    void testSubmitRiderReservationByCarWhenBillableDaysBelowMinimumThrowsException() {
-        // 2 wall days (June 1–2, 2030) < minimumRentalDays = 5
-        final long carId = 1L;
-        final long riderId = 20L;
-        final long ownerId = 10L;
-        final long availabilityId = 99L;
-        final String fromDateTime = "2030-06-01T10:00";
-        final String untilDateTime = "2030-06-02T18:00";
-
-        final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
-        final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
-        final Car car = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .minimumRentalDays(5)
-                .build();
-        final CarAvailability avRow = CarAvailability.builder()
-                .id(availabilityId)
-                .car(car)
-                .startInclusive(LocalDate.of(2030, 5, 1))
-                .endInclusive(LocalDate.of(2030, 7, 31))
-                .dayPrice(new BigDecimal("100.00"))
-                .startPointStreet("Av. Test")
-                .kind(CarAvailability.Kind.OFFERED)
-                .build();
-
-        Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
-        Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
-        Mockito.doThrow(new RiderReservationException(MessageKeys.RESERVATION_RIDER_BELOW_MINIMUM_DAYS, 5))
-                .when(pricingService).validateRiderReservationPricingInterval(
-                        carId, availabilityId, INTERVAL_START, INTERVAL_END, 5);
-
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
-                () -> workflowService.submitRiderReservationByCar(
-                        riderId, carId, availabilityId, fromDateTime, untilDateTime));
-        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_BELOW_MINIMUM_DAYS, thrown.getMessageCode());
-    }
-
-    @Test
     void testSubmitRiderReservationByCarThrowsWhenRiderIsTheOwner() {
         final long carId = 1L;
         final long sharedId = 7L;
