@@ -119,48 +119,47 @@ export type PublishCarValidationInput = {
   insurance: File | null;
 };
 
-/** Devuelve la clave i18n (`owner.publish.errors.*`) del primer error encontrado, o null si OK. */
-export function firstPublishCarValidationError(input: PublishCarValidationInput): string | null {
+export const PUBLISH_GALLERY_ERROR_KEYS: ReadonlySet<string> = new Set([
+  'owner.publish.errors.picturesRequired',
+  'owner.publish.errors.picturesMax',
+  'owner.publish.errors.notGalleryMedia',
+  'owner.publish.errors.imageTooLarge',
+  'owner.publish.errors.videoTooLarge',
+  'owner.publish.errors.photoRequired',
+]);
+
+/** Every i18n key (`owner.publish.errors.*`) that fails, in form order; empty when OK. */
+export function publishCarValidationErrors(input: PublishCarValidationInput): string[] {
   const upload = uploadLimits();
   const maxImageBytes = megabytesToBytes(upload.maxImageMegabytes);
   const maxVideoBytes = megabytesToBytes(upload.maxCarGalleryVideoMegabytes);
   const maxInsuranceBytes = megabytesToBytes(upload.maxProfileDocumentMegabytes);
   const OTHER = '__other__';
+  const errors: string[] = [];
+  const add = (key: string | null) => {
+    if (key) errors.push(key);
+  };
 
-  if (!input.brandSel) return 'owner.publish.errors.brandRequired';
+  if (!input.brandSel) {
+    errors.push('owner.publish.errors.brandRequired');
+  } else if (input.brandSel === OTHER) {
+    add(validatePublishNewBrandName(input.newBrandName));
+  }
 
   if (input.brandSel === OTHER) {
-    const brandError = validatePublishNewBrandName(input.newBrandName);
-    if (brandError) return brandError;
-    if (input.modelSel !== OTHER) {
-      return 'owner.publish.errors.modelRequired';
-    }
+    if (input.modelSel !== OTHER) errors.push('owner.publish.errors.modelRequired');
   } else if (!input.modelSel) {
-    return 'owner.publish.errors.modelSelectRequired';
+    errors.push('owner.publish.errors.modelSelectRequired');
   }
 
-  if (input.modelSel === OTHER) {
-    const modelError = validatePublishNewModelName(input.newModelName);
-    if (modelError) return modelError;
-  }
+  if (input.modelSel === OTHER) add(validatePublishNewModelName(input.newModelName));
 
-  const plateError = validatePublishPlate(input.plate);
-  if (plateError) return plateError;
-
-  const yearError = validatePublishCarYear(input.year);
-  if (yearError) return yearError;
-
-  const descriptionError = validatePublishDescription(input.description);
-  if (descriptionError) return descriptionError;
-
-
-  const galleryError = validateGalleryFiles(input.pictures, maxImageBytes, maxVideoBytes);
-  if (galleryError) return galleryError;
-
-  const insuranceError = validateInsuranceFile(input.insurance, maxInsuranceBytes);
-  if (insuranceError) return insuranceError;
-
-  return null;
+  add(validatePublishPlate(input.plate));
+  add(validatePublishCarYear(input.year));
+  add(validatePublishDescription(input.description));
+  add(validateGalleryFiles(input.pictures, maxImageBytes, maxVideoBytes));
+  add(validateInsuranceFile(input.insurance, maxInsuranceBytes));
+  return errors;
 }
 
 export type ValidateGalleryOptions = {

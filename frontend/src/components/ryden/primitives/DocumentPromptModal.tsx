@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import FileInputField from '../forms/FileInputField';
 import Modal, { type ModalSize, type ModalVariant } from './Modal';
 
 export interface DocumentPromptModalProps {
@@ -71,6 +72,8 @@ export default function DocumentPromptModal({
   onIdentityChange,
   children,
 }: DocumentPromptModalProps) {
+  const [licenseName, setLicenseName] = useState<string | null>(null);
+  const [identityName, setIdentityName] = useState<string | null>(null);
   const renderLicenseSlot = !hideLicenseSlot;
   const renderIdentitySlot = !hideIdentitySlot;
 
@@ -109,13 +112,14 @@ export default function DocumentPromptModal({
               <label htmlFor={licenseInputId} className="form-label">
                 {licenseLabel}
               </label>
-              <input
-                type="file"
-                className="form-control"
+              <FileInputField
                 id={licenseInputId}
-                name={licenseInputId}
                 accept="image/*,application/pdf"
-                onChange={(e) => onLicenseChange?.(e.target.files?.[0] ?? null)}
+                fileNames={licenseName ? [licenseName] : []}
+                onFiles={(files) => {
+                  setLicenseName(files[0]?.name ?? null);
+                  onLicenseChange?.(files[0] ?? null);
+                }}
               />
             </div>
             <div
@@ -139,13 +143,14 @@ export default function DocumentPromptModal({
               <label htmlFor={identityInputId} className="form-label">
                 {identityLabel}
               </label>
-              <input
-                type="file"
-                className="form-control"
+              <FileInputField
                 id={identityInputId}
-                name={identityInputId}
                 accept="image/*,application/pdf"
-                onChange={(e) => onIdentityChange?.(e.target.files?.[0] ?? null)}
+                fileNames={identityName ? [identityName] : []}
+                onFiles={(files) => {
+                  setIdentityName(files[0]?.name ?? null);
+                  onIdentityChange?.(files[0] ?? null);
+                }}
               />
             </div>
             <div

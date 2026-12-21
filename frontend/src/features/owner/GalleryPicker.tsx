@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FileInputField } from '../../components/ryden';
 import { paintVideoPoster, videoPreviewSrc } from '../../components/ryden/media/videoPoster';
 import {
   galleryNeedsPhoto,
@@ -27,11 +28,16 @@ function isAllowedMedia(file: File): boolean {
 export interface GalleryPickerProps {
   /** Recibe los archivos en orden final (portada primero), listos para subir. */
   onChange: (orderedFiles: File[]) => void;
+  /** Id of the file input, so a form can move focus to it. */
+  inputId?: string;
+  /** Error the parent wants next to the field (the submit's), shown with the picker's own. */
+  submitError?: string | null;
 }
 
-export default function GalleryPicker({ onChange }: GalleryPickerProps) {
+export default function GalleryPicker({ onChange, inputId: inputIdProp, submitError }: GalleryPickerProps) {
   const { t } = useTranslation();
-  const inputId = useId();
+  const autoId = useId();
+  const inputId = inputIdProp ?? autoId;
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [files, setFiles] = useState<File[]>([]);
@@ -66,10 +72,9 @@ export default function GalleryPicker({ onChange }: GalleryPickerProps) {
     onChange(ordered);
   }, [files, coverIndex, onChange]);
 
-  function onAdd(e: ChangeEvent<HTMLInputElement>) {
+  function onAdd(incoming: File[]) {
     setError(null);
-    const incoming = e.target.files ? Array.from(e.target.files) : [];
-    e.target.value = ''; // permite re-elegir el mismo archivo
+    if (inputRef.current) inputRef.current.value = ''; // permite re-elegir el mismo archivo
     if (incoming.length === 0) return;
 
     // Descartamos los inválidos individualmente (avisando) en vez de abortar todo
@@ -128,29 +133,22 @@ export default function GalleryPicker({ onChange }: GalleryPickerProps) {
   }
 
   const photoMissing = galleryNeedsPhoto(files);
-  const fieldInvalid = Boolean(error) || photoMissing;
   const fieldMessage = error
+    ?? submitError
     ?? (photoMissing ? t('owner.publish.errors.photoRequired') : null);
 
   return (
     <div className="mb-4">
-      <span className="form-label required-label d-block">{t('owner.publish.pictures')}</span>
-      <input
-        ref={inputRef}
+      <label htmlFor={inputId} className="form-label required-label d-block">{t('owner.publish.pictures')}</label>
+      <FileInputField
         id={inputId}
-        type="file"
-        className={`form-control${fieldInvalid ? ' is-invalid' : ''}`}
+        inputRef={inputRef}
         accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
         multiple
-        aria-invalid={fieldInvalid || undefined}
-        aria-describedby={fieldMessage ? `${inputId}-error` : undefined}
-        onChange={onAdd}
+        error={fieldMessage}
+        onFiles={onAdd}
       />
-      {fieldMessage ? (
-        <div id={`${inputId}-error`} className="text-danger d-block small mt-1" role="alert">
-          {fieldMessage}
-        </div>
-      ) : (
+      {fieldMessage ? null : (
         <small className="text-muted d-block mt-2">{t('owner.publish.picturesHint')}</small>
       )}
 

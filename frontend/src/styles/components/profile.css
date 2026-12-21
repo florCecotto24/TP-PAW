@@ -332,11 +332,6 @@
     white-space: nowrap;
 }
 
-.ryden-payment-receipt__file-input {
-    cursor: pointer;
-    z-index: 2;
-}
-
 .ryden-payment-receipt__preview {
     width: 44px;
     height: 44px;

@@ -85,6 +85,8 @@ export type { AuthenticatedCoverMediaProps } from './media/AuthenticatedCoverMed
 export { paintVideoPoster, videoPreviewSrc } from './media/videoPoster';
 export { default as FlatpickrDateInput } from './forms/FlatpickrDateInput';
 export type { FlatpickrDateInputProps } from './forms/FlatpickrDateInput';
+export { default as FileInputField } from './forms/FileInputField';
+export type { FileInputFieldProps } from './forms/FileInputField';
 
 // Review
 export { default as ReviewCard } from './review/ReviewCard';

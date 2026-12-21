@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../../api/client';
 import { useClientConfig } from '../../../api/clientConfig';
-import { BreadcrumbTrail, CatalogSelect } from '../../../components/ryden';
+import { BreadcrumbTrail, CatalogSelect, FileInputField } from '../../../components/ryden';
 import {
   createBrand,
   createModel,
@@ -17,8 +17,9 @@ import { useApiErrorMessage } from '../hooks';
 import {
   carValidationLimits,
   currentCarYearMax,
-  firstPublishCarValidationError,
   normalizePlate,
+  PUBLISH_GALLERY_ERROR_KEYS,
+  publishCarValidationErrors,
   normalizeYearDigits,
   publishValidationI18nParams,
   validatePublishCarYear,
@@ -105,6 +106,8 @@ export default function PublishCarForm({
   const [description, setDescription] = useState('');
   const [minimumRentalDays, setMinimumRentalDays] = useState('1');
   const [pictures, setPictures] = useState<File[]>([]);
+  const [picturesError, setPicturesError] = useState<string | null>(null);
+  const [insuranceError, setInsuranceError] = useState<string | null>(null);
   const [insurance, setInsurance] = useState<File | null>(null);
   const insuranceInputRef = useRef<HTMLInputElement>(null);
 
@@ -122,6 +125,11 @@ export default function PublishCarForm({
 
   /** Categoría solo al crear un modelo nuevo ("Otro…"); si el modelo ya existe en catálogo, viene de la BD. */
   const showCategory = modelSel === OTHER;
+
+  const onPicturesChange = useCallback((files: File[]) => {
+    setPictures(files);
+    setPicturesError(null);
+  }, []);
 
   function fieldErrorMessage(key: string | null): string | null {
     if (!key) return null;
@@ -264,6 +272,22 @@ export default function PublishCarForm({
     const minDaysOk = applyMinDaysValidation(minimumRentalDays);
     const descriptionOk = applyDescriptionValidation(description);
 
+    const mediaKeys = publishCarValidationErrors({
+      brandSel,
+      modelSel,
+      newBrandName,
+      newModelName,
+      plate,
+      year,
+      description,
+      pictures,
+      insurance,
+    }).filter((key) => !FIELD_ERROR_KEYS.has(key));
+    const picturesKey = mediaKeys.find((key) => PUBLISH_GALLERY_ERROR_KEYS.has(key));
+    const insuranceKey = mediaKeys.find((key) => !PUBLISH_GALLERY_ERROR_KEYS.has(key));
+    setPicturesError(picturesKey ? fieldErrorMessage(picturesKey) : null);
+    setInsuranceError(insuranceKey ? fieldErrorMessage(insuranceKey) : null);
+
     if (!brandSelOk) {
       document.getElementById('publishBrand')?.focus();
       return;
@@ -297,23 +321,12 @@ export default function PublishCarForm({
       return;
     }
 
-    const validationKey = firstPublishCarValidationError({
-      brandSel,
-      modelSel,
-      newBrandName,
-      newModelName,
-      plate,
-      year,
-      description,
-      pictures,
-      insurance,
-    });
-    if (validationKey) {
-      if (FIELD_ERROR_KEYS.has(validationKey)) {
-        // Already reflected under the matching field above.
-        return;
-      }
-      setError(t(validationKey, publishValidationI18nParams()));
+    if (picturesKey) {
+      document.getElementById('publishPictures')?.focus();
+      return;
+    }
+    if (insuranceKey) {
+      document.getElementById('publishInsurance')?.focus();
       return;
     }
 
@@ -650,43 +663,43 @@ export default function PublishCarForm({
                   {t('owner.publish.filesSection')}
                 </h6>
 
-                <GalleryPicker onChange={setPictures} />
+                <GalleryPicker
+                  onChange={onPicturesChange}
+                  inputId="publishPictures"
+                  submitError={picturesError}
+                />
 
                 <div className="mb-4">
                   <label className="form-label d-block" htmlFor="publishInsurance">{t('owner.publish.insurance')}</label>
-                  <input
-                    ref={insuranceInputRef}
+                  <FileInputField
                     id="publishInsurance"
-                    type="file"
-                    className="form-control"
+                    inputRef={insuranceInputRef}
                     accept="image/*,application/pdf"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] ?? null;
+                    fileNames={insurance ? [insurance.name] : []}
+                    error={insuranceError}
+                    onFiles={(files) => {
+                      const file = files[0] ?? null;
                       setInsurance(file);
+                      setInsuranceError(null);
                       if (file && file.size > carValidation.maxInsuranceBytes) {
-                        setError(t('owner.publish.errors.insuranceTooLarge', publishValidationI18nParams()));
-                        e.target.value = '';
+                        setInsuranceError(t('owner.publish.errors.insuranceTooLarge', publishValidationI18nParams()));
+                        if (insuranceInputRef.current) insuranceInputRef.current.value = '';
                         setInsurance(null);
                       }
                     }}
                   />
                   {insurance ? (
-                    <div className="d-flex align-items-center gap-2 mt-2">
-                      <span className="small text-secondary text-truncate" title={insurance.name}>
-                        {insurance.name}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-danger flex-shrink-0"
-                        onClick={() => {
-                          setInsurance(null);
-                          if (insuranceInputRef.current) insuranceInputRef.current.value = '';
-                        }}
-                      >
-                        <i className="bi bi-trash me-1" aria-hidden="true" />
-                        {t('owner.publish.removeInsurance')}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger mt-2"
+                      onClick={() => {
+                        setInsurance(null);
+                        if (insuranceInputRef.current) insuranceInputRef.current.value = '';
+                      }}
+                    >
+                      <i className="bi bi-trash me-1" aria-hidden="true" />
+                      {t('owner.publish.removeInsurance')}
+                    </button>
                   ) : null}
                 </div>
 

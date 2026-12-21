@@ -11,6 +11,51 @@
     color: var(--color-danger);
 }
 
+/* FileInputField: the native input is stretched invisibly over the field, so the field shows the focus ring */
+.ryden-file-input {
+    cursor: pointer;
+}
+
+.ryden-file-input:focus-within {
+    outline: 3px solid var(--color-link);
+    outline-offset: 2px;
+    border-color: var(--color-primary);
+}
+
+.ryden-file-input__native {
+    cursor: pointer;
+    z-index: 2;
+}
+
+.ryden-file-input--disabled {
+    opacity: 0.65;
+}
+
+.ryden-file-input--disabled,
+.ryden-file-input--disabled .ryden-file-input__native {
+    cursor: not-allowed;
+}
+
+/* CatalogSelect menu: no .dropdown-menu, whose global Bootstrap keyboard handler throws without a data-bs-toggle */
+.ryden-catalog-menu {
+    --bs-dropdown-link-color: var(--bs-body-color);
+    --bs-dropdown-link-hover-color: var(--bs-body-color);
+    --bs-dropdown-link-hover-bg: var(--color-tint);
+    --bs-dropdown-link-active-color: #fff;
+    --bs-dropdown-link-active-bg: var(--color-primary);
+    --bs-dropdown-item-border-radius: 12px;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1000;
+    width: 100%;
+    margin-top: 0.125rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+}
+
 /* Login / register: fit viewport; scroll only on very short screens inside main */
 body.auth-page {
     overflow: hidden;

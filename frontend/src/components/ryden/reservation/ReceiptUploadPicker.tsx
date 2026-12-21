@@ -7,6 +7,7 @@ import {
   megabytesToBytes,
   useClientConfig,
 } from '../../../api/clientConfig';
+import FileInputField from '../forms/FileInputField';
 
 /** Documented fallback when client config is not loaded yet. */
 export const MAX_RECEIPT_BYTES = megabytesToBytes(
@@ -166,24 +167,17 @@ export default function ReceiptUploadPicker({
   return (
     <div className={className ? `${className} min-w-0` : 'min-w-0'}>
       <div className="d-flex flex-wrap align-items-stretch gap-2 ryden-payment-receipt__form">
-        <label className="form-control d-flex align-items-center mb-0 position-relative ryden-payment-receipt__file-label">
-          <span
-            className={`text-truncate pe-1 flex-grow-1 min-w-0${file ? '' : ' text-muted'}`}
-            title={file?.name}
-          >
-            {file ? file.name : copy.chooseFile}
-          </span>
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="file"
-            className="position-absolute top-0 start-0 w-100 h-100 opacity-0 ryden-payment-receipt__file-input"
-            accept={accept}
-            disabled={locked}
-            aria-label={copy.uploadAria}
-            onChange={(e) => applyFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
+        <FileInputField
+          id={inputId}
+          inputRef={inputRef}
+          className="ryden-payment-receipt__file-label"
+          accept={accept}
+          disabled={locked}
+          ariaLabel={copy.uploadAria}
+          chooseLabel={copy.chooseFile}
+          fileNames={file ? [file.name] : []}
+          onFiles={(files) => applyFile(files[0] ?? null)}
+        />
         <button
           type="button"
           className="btn btn-sm btn-primary d-inline-flex align-items-center justify-content-center gap-1 px-2 ryden-payment-receipt__submit"

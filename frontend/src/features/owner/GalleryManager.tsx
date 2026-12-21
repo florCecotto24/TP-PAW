@@ -1,8 +1,8 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Modal } from 'react-bootstrap';
 import { addPicture, deletePicture, fetchPictures } from './api';
-import { AuthenticatedImg, AuthenticatedVideo } from '../../components/ryden';
+import { AuthenticatedImg, AuthenticatedVideo, FileInputField } from '../../components/ryden';
 import { useApiErrorMessage } from './hooks';
 import type { CarDto, PictureDto } from './types';
 
@@ -15,6 +15,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<PictureDto | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -25,8 +26,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car, tick]);
 
-  async function onAdd(e: ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files ? Array.from(e.target.files) : [];
+  async function onAdd(files: File[]) {
     if (files.length === 0) return;
     setError(null);
     setBusy(true);
@@ -37,7 +37,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
       setBusy(false);
-      e.target.value = '';
+      if (inputRef.current) inputRef.current.value = '';
     }
   }
 
@@ -118,14 +118,13 @@ export default function GalleryManager({ car }: { car: CarDto }) {
         )}
 
         <label className="form-label d-block" htmlFor="galleryAdd">{t('owner.gallery.add')}</label>
-        <input
+        <FileInputField
           id="galleryAdd"
-          type="file"
-          className="form-control"
+          inputRef={inputRef}
           accept="image/*,video/*"
           multiple
           disabled={busy}
-          onChange={onAdd}
+          onFiles={(files) => void onAdd(files)}
         />
       </div>
 
