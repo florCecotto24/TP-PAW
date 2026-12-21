@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -66,7 +66,7 @@ export default function ReservationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const reservationSelfFromNav = (location.state as ReservationDetailLocationState | null)?.reservationSelf;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const fromCarId = searchParams.get('fromCar');
   const queryClient = useQueryClient();
   const { uri: myUri, isAuthenticated } = useCurrentUser();
@@ -136,7 +136,19 @@ export default function ReservationDetailPage() {
   const [reviewImage, setReviewImage] = useState<File | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [returnModalOpen, setReturnModalOpen] = useState(false);
-  const [chatExpanded, setChatExpanded] = useState(false);
+  // The open chat lives in the URL (?chat=open), which is also where the chat mails link to.
+  const chatExpanded = searchParams.get('chat') === 'open';
+  const setChatExpanded = useCallback(
+    (open: boolean) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (open) next.set('chat', 'open');
+        else next.delete('chat');
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   const carId = reservation ? idFromUri(reservation.links?.car) : null;
   const carSelf = reservation?.links?.car ?? null;

@@ -440,9 +440,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
             final Reservation reservation = reservationMessages.get(0).getReservation();
             final long reservationId = reservation.getId();
             final String vehicleLabel = resolveVehicleLabel(reservation);
-            final boolean recipientIsOwner = recipient.getId() != reservation.getRiderId();
-            final String roleParam = recipientIsOwner ? "owner" : "rider";
-            final String detailPath = "/my-reservations/" + reservationId + "/chat?role=" + roleParam;
+            // The SPA route of the reservation detail with its chat open; the side comes from the session.
+            final String detailPath = "/my-reservations/" + reservationId + "?chat=open";
             final List<ReservationChatDigestMessageEntry> messageEntries = reservationMessages.stream()
                     .map(message -> toDigestMessageEntry(message, mailLocale))
                     .collect(Collectors.toList());

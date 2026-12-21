@@ -426,8 +426,8 @@ class ReservationMessageServiceImplTest {
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(55L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
-        Mockito.when(mailPublicUrls.absolutePath("/my-reservations/30/chat?role=owner"))
-                .thenReturn("https://example.com/my-reservations/30/chat?role=owner");
+        Mockito.when(mailPublicUrls.absolutePath("/my-reservations/30?chat=open"))
+                .thenReturn("https://example.com/my-reservations/30?chat=open");
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -493,7 +493,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(201L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
-        Mockito.when(mailPublicUrls.absolutePath("/my-reservations/30/chat?role=owner"))
-                .thenReturn("https://example.com/my-reservations/30/chat?role=owner");
+        Mockito.when(mailPublicUrls.absolutePath("/my-reservations/30?chat=open"))
+                .thenReturn("https://example.com/my-reservations/30?chat=open");
     }
 }
