@@ -210,6 +210,19 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     }
 
     @Override
+    public Optional<CarAvailability> reloadCurrentById(final long carId, final long availabilityId) {
+        final Optional<CarAvailability> current = findCurrentById(carId, availabilityId);
+        current.ifPresent(em::refresh);
+        return current;
+    }
+
+    @Override
+    @Transactional
+    public void delete(final long availabilityId) {
+        findById(availabilityId).ifPresent(em::remove);
+    }
+
+    @Override
     public List<CarAvailability> findByCarIdsEndingOnOrAfter(final Collection<Long> carIds, final LocalDate minEndDate) {
         if (carIds == null || carIds.isEmpty()) {
             return Collections.emptyList();

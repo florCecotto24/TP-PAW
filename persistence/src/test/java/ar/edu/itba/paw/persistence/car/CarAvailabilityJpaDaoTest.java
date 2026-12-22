@@ -583,6 +583,50 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertTrue(row.isEmpty());
     }
 
+    @Test
+    void testReloadCurrentByIdReadsWhatTheDatabaseHasNow() {
+        // 1. Arrange - the row is already in the persistence context when another write changes it
+        final long id = insertLayer(1, 10, "offered", 0);
+        em.find(CarAvailability.class, id);
+        jdbcTemplate.update("UPDATE car_availability SET day_price = 180, end_date = ? WHERE id = ?", sep(8), id);
+
+        // 2. Act
+        final CarAvailability row = dao.reloadCurrentById(carId, id).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertEquals(0, new BigDecimal("180").compareTo(row.getDayPriceValue()));
+        Assertions.assertEquals(sep(8), row.getEndInclusive());
+    }
+
+    @Test
+    void testReloadCurrentByIdIsEmptyWhenTheRowIsGone() {
+        // 1. Arrange
+        final long id = insertLayer(1, 10, "offered", 0);
+        em.find(CarAvailability.class, id);
+        jdbcTemplate.update("DELETE FROM car_availability WHERE id = ?", id);
+
+        // 2. Act
+        final Optional<CarAvailability> row = dao.reloadCurrentById(carId, id);
+
+        // 3. Assert
+        Assertions.assertTrue(row.isEmpty());
+    }
+
+    @Test
+    void testDeleteRemovesOnlyThatRow() {
+        // 1. Arrange
+        final long id = insertLayer(1, 10, "offered", 0);
+        final long other = insertLayer(11, 20, "offered", 1);
+
+        // 2. Act
+        dao.delete(id);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(other),
+                jdbcTemplate.queryForList("SELECT id FROM car_availability WHERE car_id = ?", Long.class, carId));
+    }
+
     @ParameterizedTest
     @CsvSource({"5, 1", "6, 1", "7, 0", "11, 0"})
     void testDecidesSomeDayOnOrAfterADate(final int notBeforeDay, final int expectedRows) {

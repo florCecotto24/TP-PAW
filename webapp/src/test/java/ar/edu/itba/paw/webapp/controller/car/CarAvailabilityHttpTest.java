@@ -258,23 +258,66 @@ class CarAvailabilityHttpTest {
 
     @Test
     void testWithdrawingAPeriodLeavesTheDaysOfANewerOne() throws Exception {
-        // 1.Arrange — the month, and a newer period on days 10-15
+        // 1.Arrange - the month, and a newer period on days 10-15
         final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
         insertPeriod(10, 15, 1);
 
         // 2.Act
-        final MockHttpServletResponse response = api.delete(
-                "/cars/" + carId() + "/availabilities/" + periodId,
-                VndMediaType.AVAILABILITY_V1_JSON,
-                ApiHttpClient.basic(OWNER, PASSWORD));
+        final MockHttpServletResponse response = delete(availabilityPath(periodId));
 
-        // 3.Assert — no withdrawn row covers day 12, so the newer period still offers it
+        // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
-        assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM car_availability WHERE kind = 'withdrawn' AND start_date <= ? AND end_date >= ?",
-                Integer.class, Date.valueOf(month.atDay(12)), Date.valueOf(month.atDay(12))));
-        assertEquals(2, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM car_availability WHERE kind = 'withdrawn'", Integer.class));
+        assertEquals(List.of("10-15"), days(segments("", null)));
+    }
+
+    @Test
+    void testAWithdrawnPeriodIsGoneAndAnOlderOneDoesNotComeBack() throws Exception {
+        // 1.Arrange - an older period offers days 5 to 25
+        insertPeriod(5, 25, 0);
+        final long periodId = insertPeriod(1, 20, 1);
+        final String path = availabilityPath(periodId);
+
+        // 2.Act
+        final MockHttpServletResponse deleted = delete(path);
+
+        // 3.Assert - the row is deleted, and its days are not offered again
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, deleted.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "car_availability", "id = " + periodId));
+        assertEquals(List.of("21-25"), days(segments("", null)));
+        assertEquals(HttpServletResponse.SC_NOT_FOUND,
+                api.get(path, VndMediaType.AVAILABILITY_V1_JSON, null).getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, delete(path).getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"finished", "cancelled_by_rider"})
+    void testAReservationKeepsItsPeriodAfterItIsWithdrawn(final String status) throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+        final String reservation = reserve(periodId, 10, 12, status);
+        final JsonNode before = getReservation(reservation);
+
+        // 2.Act
+        final MockHttpServletResponse deleted = delete(availabilityPath(periodId));
+
+        // 3.Assert - the reservation still shows the period it was priced with, which nobody can edit any more
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, deleted.getStatus());
+        assertEquals("Av. Corrientes", before.get("pickupStreet").asText());
+        assertEquals(before, getReservation(reservation));
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, delete(availabilityPath(periodId)).getStatus());
+    }
+
+    @Test
+    void testWithdrawingAPeriodWithAnActiveReservationIsAConflict() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+        reserve(periodId, 10, 12, "accepted");
+
+        // 2.Act
+        final MockHttpServletResponse response = delete(availabilityPath(periodId));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
     }
 
     @Test
@@ -558,8 +601,15 @@ class CarAvailabilityHttpTest {
         return days;
     }
 
-    /** A reservation of days {@code fromDay} to {@code toDay} priced with {@code periodId}. */
-    private void reserve(final long periodId, final int fromDay, final int toDay, final String status) {
+    private JsonNode getReservation(final String path) throws Exception {
+        final MockHttpServletResponse response =
+                api.get(path, VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        return JSON.readTree(response.getContentAsString());
+    }
+
+    /** A reservation of days {@code fromDay} to {@code toDay} priced with {@code periodId}; returns its path. */
+    private String reserve(final long periodId, final int fromDay, final int toDay, final String status) {
         jdbcTemplate.update(
                 "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at)"
                         + " VALUES (?, ?, ?, ?, ?, NOW(), NOW())",
@@ -570,6 +620,7 @@ class CarAvailabilityHttpTest {
         jdbcTemplate.update(
                 "INSERT INTO reservations_availabilities (reservation_id, availability_id)"
                         + " SELECT MAX(id), ? FROM reservations", periodId);
+        return "/reservations/" + jdbcTemplate.queryForObject("SELECT MAX(id) FROM reservations", Long.class);
     }
 
     private MockHttpServletResponse list(final String query) throws Exception {

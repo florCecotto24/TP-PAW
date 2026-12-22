@@ -70,6 +70,15 @@ public interface CarAvailabilityDao {
     /** The row, when {@link #findCurrentByCar} would list it. */
     Optional<CarAvailability> findCurrentById(long carId, long availabilityId);
 
+    /**
+     * {@link #findCurrentById} with the values the database has now. For a write that has just locked the car:
+     * the request may have loaded the row before the lock, and another write may have changed it since.
+     */
+    Optional<CarAvailability> reloadCurrentById(long carId, long availabilityId);
+
+    /** Deletes the row, if it exists. A row that a reservation references cannot be deleted. */
+    void delete(long availabilityId);
+
     /** All availability segments for the car (typically ordered by start date ascending). */
     List<CarAvailability> findByCarId(long carId);
 

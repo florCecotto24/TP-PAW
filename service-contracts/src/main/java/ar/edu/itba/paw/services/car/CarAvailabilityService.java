@@ -71,13 +71,15 @@ public interface CarAvailabilityService {
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
 
     /**
-     * Withdraws an offered period from the owner's calendar by inserting {@link CarAvailability.Kind#WITHDRAWN}
-     * rows over the days it still decides. Days a newer period decides keep that period. The target row is
-     * not mutated or deleted: the "most recent createdAt wins" rule makes its days unbookable. Aborts when
-     * blocking reservations intersect those days.
+     * Withdraws a current period: its row stops being one, and the days it decided are no longer offered. Days a
+     * newer period decides keep that period. The row is deleted, unless a reservation was priced with it (its
+     * pickup snapshot): then it stays, covered. Where an offered row would decide one of those days again, a
+     * {@link CarAvailability.Kind#WITHDRAWN} row covers it.
      *
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException when it is not a current period of
      *         {@code carId}
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
+     *         overlaps the days it decides
      */
     void applyOwnerWithdrawByCar(long carId, long availabilityId);
 

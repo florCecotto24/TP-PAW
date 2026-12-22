@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -29,6 +30,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
@@ -182,6 +184,12 @@ public class CarAvailabilityServiceImplTest {
                 .thenReturn(List.of());
     }
 
+    private void givenLockedPeriod(final CarAvailability period, final boolean usedByAReservation) {
+        final long id = period.getId();
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, id)).thenReturn(Optional.of(period));
+        Mockito.when(reservationAvailabilityService.isReferencedByReservation(id)).thenReturn(usedByAReservation);
+    }
+
     private void givenOwnerNotBlocked() {
         final Car car = Mockito.mock(Car.class);
         Mockito.when(car.getOwnerId()).thenReturn(5L);
@@ -276,17 +284,55 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
-    public void testWithdrawingAPeriodLeavesTheDaysANewerPeriodDecides() {
+    public void testWithdrawingAPeriodAReservationUsesCoversTheDaysItDecides() {
         // 1. Arrange
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
-        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
-        // Strict stubs: one WITHDRAWN row over the whole of August (the old behavior) would not match.
+        givenLockedPeriod(period, true);
+        // Strict stubs: one WITHDRAWN row over the whole of August (over the newer period too) would not match.
         givenInsert(aug(1), aug(9), PRICE, CarAvailability.Kind.WITHDRAWN);
         givenInsert(aug(16), aug(31), PRICE, CarAvailability.Kind.WITHDRAWN);
 
-        // 2. Act / 3. Assert — every expected row is written (unused stubs fail the test)
+        // 2. Act / 3. Assert - every expected row is written (unused stubs fail the test)
         Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+    }
+
+    @Test
+    public void testWithdrawingAPeriodOnlyCoversTheDaysAnOlderOneWouldOfferAgain() {
+        // 1. Arrange - under August there is an older period on days 20 to 25, and a withdrawal on 22 and 23
+        final CarAvailability period = row(3L, aug(1), aug(31), NEWER);
+        final CarAvailability withdrawn = CarAvailability.builder()
+                .id(2L).car(Mockito.mock(Car.class)).startInclusive(aug(22)).endInclusive(aug(23))
+                .kind(CarAvailability.Kind.WITHDRAWN).createdAt(OLDER)
+                .build();
+        givenCarRows(row(1L, aug(20), aug(25), OLDER), withdrawn, period);
+        givenLockedPeriod(period, false);
+        givenInsert(aug(20), aug(21), PRICE, CarAvailability.Kind.WITHDRAWN);
+        givenInsert(aug(24), aug(25), PRICE, CarAvailability.Kind.WITHDRAWN);
+
+        // 2. Act / 3. Assert - every expected row is written (unused stubs fail the test)
+        Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 3L));
+    }
+
+    @Test
+    public void testWithdrawingAPeriodWithActiveReservationsIsAConflict() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        Mockito.when(carAvailabilityDao.findByCarId(CAR_ID)).thenReturn(List.of(period));
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
+        final BlockingReservationProjection reservation = Mockito.mock(BlockingReservationProjection.class);
+        Mockito.when(reservation.getStartDate()).thenReturn(OffsetDateTime.parse("2030-08-10T13:00:00Z"));
+        Mockito.when(reservation.getEndDate()).thenReturn(OffsetDateTime.parse("2030-08-12T21:00:00Z"));
+        Mockito.when(reservationService.findBlockingReservationsByCarIdInRange(
+                        Mockito.eq(CAR_ID), Mockito.any(), Mockito.any()))
+                .thenReturn(List.of(reservation));
+
+        // 2. Act
+        final ReservationConflictException ex = Assertions.assertThrows(ReservationConflictException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT, ex.getMessageCode());
     }
 
     @Test
@@ -321,7 +367,7 @@ public class CarAvailabilityServiceImplTest {
     @Test
     public void testWithdrawingAPeriodThatIsNotCurrentIsNotFound() {
         // 1. Arrange
-        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
 
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarAvailabilityNotFoundException.class,

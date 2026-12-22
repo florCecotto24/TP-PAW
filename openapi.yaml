@@ -1260,15 +1260,17 @@ paths:
       tags: [cars]
       summary: Retirar un período (owner)
       description: >
-        Inserta filas WITHDRAWN sobre los días que este período todavía decide;
-        los días que decide un período más nuevo siguen con ese período. Falla
-        si hay reservas activas en esos días.
+        El período deja de existir (un `GET` o un segundo `DELETE` dan 404) y los días
+        que decidía quedan sin ofrecer, también si los cubre un período más viejo;
+        los que decide uno más nuevo siguen con ése. Si una reserva se cotizó con él,
+        conserva su precio y su punto de encuentro. Falla si hay reservas activas en
+        los días que decide.
       responses:
         "204": { description: Retirado. }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: Hay reservas activas que se solapan (CarValidationException).
+          description: Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`).
 
   # --- Galería del auto (sub-recurso débil) ---
   /cars/{id}/bookable-segments:

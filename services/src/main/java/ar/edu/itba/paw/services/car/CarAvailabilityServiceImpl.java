@@ -191,19 +191,20 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional
     public void applyOwnerWithdrawByCar(final long carId, final long availabilityId) {
-        final CarAvailability target = getCurrentForCar(carId, availabilityId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForReservationWrite(carId);
-        // Only the days this period still decides: a newer period on some of its days stays as it is.
+        final CarAvailability target = reloadCurrentForCar(carId, availabilityId);
+        final List<CarAvailability> rows = new ArrayList<>(carAvailabilityDao.findByCarId(carId));
         final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(
                 target.getStartInclusive(), target.getEndInclusive());
-        days.removeAll(daysDecidedByNewerRows(target, carAvailabilityDao.findByCarId(carId)));
-        final List<DateRange> withdrawnChunks = CarAvailabilityCalendarMath.contiguousRanges(days);
-        rejectIfReservationsOverlapAnyChunkByCar(carId, withdrawnChunks,
+        days.removeAll(daysDecidedByNewerRows(target, rows));
+        rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(days),
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
-        for (final DateRange chunk : withdrawnChunks) {
-            insertRow(carId, chunk, target, CarAvailability.Kind.WITHDRAWN);
+        if (!reservationAvailabilityService.isReferencedByReservation(availabilityId)) {
+            carAvailabilityDao.delete(availabilityId);
+            rows.removeIf(row -> row.getId() == availabilityId);
         }
+        withdrawOfferedDays(carId, days, rows, target);
     }
 
     @Override
@@ -464,6 +465,34 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         return offered.get(0);
     }
 
+    /** The current period once the car is locked, with the values other writes left in it. */
+    private CarAvailability reloadCurrentForCar(final long carId, final long availabilityId) {
+        return carAvailabilityDao.reloadCurrentById(carId, availabilityId)
+                .orElseThrow(() -> new CarAvailabilityNotFoundException(availabilityId));
+    }
+
+    /** Covers with WITHDRAWN rows, with the terms of {@code terms}, the {@code days} that {@code rows} offer. */
+    private void withdrawOfferedDays(
+            final long carId,
+            final SortedSet<LocalDate> days,
+            final List<CarAvailability> rows,
+            final CarAvailability terms) {
+        final SortedSet<LocalDate> offered = new TreeSet<>(days);
+        offered.removeIf(day -> decidingRow(rows, day)
+                .filter(row -> row.getKind() == CarAvailability.Kind.OFFERED)
+                .isEmpty());
+        for (final DateRange chunk : CarAvailabilityCalendarMath.contiguousRanges(offered)) {
+            insertRow(carId, chunk, terms, CarAvailability.Kind.WITHDRAWN);
+        }
+    }
+
+    /** The newest of {@code rows} that covers {@code day}. */
+    private static Optional<CarAvailability> decidingRow(final List<CarAvailability> rows, final LocalDate day) {
+        return rows.stream()
+                .filter(row -> !day.isBefore(row.getStartInclusive()) && !day.isAfter(row.getEndInclusive()))
+                .min(CarAvailability.NEWEST_FIRST);
+    }
+
     /** Days that a row created after {@code row} (offered or withdrawn) already decides. */
     private static SortedSet<LocalDate> daysDecidedByNewerRows(
             final CarAvailability row, final List<CarAvailability> carRows) {
@@ -480,13 +509,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     /** The row that offers the first offered day of the range, if any day of it is offered. */
     private static Optional<CarAvailability> firstOfferedRowInRange(
             final List<CarAvailability> carRows, final LocalDate startInclusive, final LocalDate endInclusive) {
-        final List<CarAvailability> newestFirst = new ArrayList<>(carRows);
-        newestFirst.sort(CarAvailability.NEWEST_FIRST);
         for (LocalDate day = startInclusive; !day.isAfter(endInclusive); day = day.plusDays(1)) {
-            final LocalDate current = day;
-            final Optional<CarAvailability> deciding = newestFirst.stream()
-                    .filter(r -> !current.isBefore(r.getStartInclusive()) && !current.isAfter(r.getEndInclusive()))
-                    .findFirst();
+            final Optional<CarAvailability> deciding = decidingRow(carRows, day);
             if (deciding.isPresent() && deciding.get().getKind() == CarAvailability.Kind.OFFERED) {
                 return deciding;
             }
