@@ -9,17 +9,13 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 
 /**
- * REST car representation.
- * <ul>
- *   <li>{@code application/vnd.paw.car.v1+json} — public detail; {@code plate} is always null.</li>
- *   <li>{@code application/vnd.paw.car.private.v1+json} — owner/admin; {@code plate} is always set.</li>
- * </ul>
+ * Public detail of a car ({@code application/vnd.paw.car.v1+json}). The licence plate is only in
+ * {@link CarPrivateDto}.
  */
 public final class CarDto {
 
     private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
-    private String plate;
     private Integer year;
     private String powertrain;
     private String transmission;
@@ -38,20 +34,8 @@ public final class CarDto {
     public CarDto() {
     }
 
-    /** Public detail: never exposes the licence plate. */
-    public static CarDto fromPublic(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
-        return from(car, coverPictureId, uriInfo, false);
-    }
-
-    /** Owner/admin private detail: always includes the licence plate. */
-    public static CarDto fromPrivate(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
-        return from(car, coverPictureId, uriInfo, true);
-    }
-
-    private static CarDto from(
-            final Car car, final Long coverPictureId, final UriInfo uriInfo, final boolean includePlate) {
+    public static CarDto from(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
         final CarDto dto = new CarDto();
-        dto.plate = includePlate ? car.getPlate() : null;
         dto.year = car.getYear().orElse(null);
         dto.powertrain = CarRestEnums.toRestName(car.getPowertrain());
         dto.transmission = CarRestEnums.toRestName(car.getTransmission());
@@ -69,14 +53,6 @@ public final class CarDto {
         dto.createdAt = car.getCreatedAt() == null ? null : ISO_OFFSET.format(car.getCreatedAt());
         dto.links = CarLinks.forCar(car, coverPictureId, uriInfo);
         return dto;
-    }
-
-    public String getPlate() {
-        return plate;
-    }
-
-    public void setPlate(final String plate) {
-        this.plate = plate;
     }
 
     public Integer getYear() {

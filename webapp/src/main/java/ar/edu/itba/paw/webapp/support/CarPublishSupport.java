@@ -27,7 +27,7 @@ import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarPublishingService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.CarDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
@@ -112,7 +112,7 @@ public final class CarPublishSupport {
                 .build();
         final Car refreshed = carService.getCarById(car.getId()).orElse(car);
         return Response.created(location)
-                .entity(CarDto.fromPrivate(refreshed, carPictureService.findCoverPictureIdsByCarIds(List.of(refreshed.getId())).get(refreshed.getId()), uriInfo))
+                .entity(CarPrivateDto.from(refreshed, carPictureService.findCoverPictureIdsByCarIds(List.of(refreshed.getId())).get(refreshed.getId()), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                 .build();
     }

@@ -808,7 +808,7 @@ paths:
 
         **Representación embebida (patrón B):** esta URI es la colección
         *principal* de autos (browse, home, mis autos, admin): el body es la
-        lista de autos (teasers `CarSummaryDto` o `CarDto`),
+        lista de autos (teasers `CarSummaryDto` o, en el catálogo admin, `CarPrivateDto`),
         no links sueltos. Cada ítem trae `links.self` → `GET /cars/{id}`; no
         duplica el recurso en otra URN. Los autos similares son el filtro
         `similarTo` (URN en `car.links.similar`), no otra colección.
@@ -3062,10 +3062,9 @@ components:
     CarDto:
       type: object
       description: >
-        Detalle público (`Accept: application/vnd.paw.car.v1+json`). El campo `plate`
-        es siempre null / omitible — la patente solo viaja en `CarPrivateDto`.
+        Detalle público (`Accept: application/vnd.paw.car.v1+json`). No tiene la patente, que
+        solo viaja en `CarPrivateDto`.
       properties:
-        plate: { type: string, nullable: true, description: Siempre null en la representación pública. }
         year: { type: integer, nullable: true }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }

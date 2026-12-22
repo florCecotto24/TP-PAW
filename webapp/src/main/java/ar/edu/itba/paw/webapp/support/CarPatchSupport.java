@@ -13,7 +13,7 @@ import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.CarDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -47,7 +47,7 @@ public final class CarPatchSupport {
 
         final Car updated = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        return Response.ok(CarDto.fromPrivate(updated, carPictureService.findCoverPictureIdsByCarIds(List.of(updated.getId())).get(updated.getId()), uriInfo))
+        return Response.ok(CarPrivateDto.from(updated, carPictureService.findCoverPictureIdsByCarIds(List.of(updated.getId())).get(updated.getId()), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                 .build();
     }

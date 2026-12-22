@@ -29,7 +29,7 @@ import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.CarDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.form.car.CarListQueryForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
@@ -221,8 +221,8 @@ public final class CarListSupport {
             return Response.noContent().build();
         }
         final Map<Long, Long> covers = coverPictureIds(page);
-        final List<CarDto> dtos = page.getContent().stream()
-                .map(car -> CarDto.fromPrivate(car, covers.get(car.getId()), uriInfo))
+        final List<CarPrivateDto> dtos = page.getContent().stream()
+                .map(car -> CarPrivateDto.from(car, covers.get(car.getId()), uriInfo))
                 .collect(Collectors.toList());
         return pagedFullCarsOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
     }
@@ -241,12 +241,12 @@ public final class CarListSupport {
     }
 
     private static Response pagedFullCarsOk(
-            final List<CarDto> dtos,
+            final List<CarPrivateDto> dtos,
             final PaginationParams paging,
             final int totalItems,
             final UriInfo uriInfo) {
         final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<CarDto>>(dtos) {})
+                Response.ok(new GenericEntity<List<CarPrivateDto>>(dtos) {})
                         .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                         .header("X-Total-Count", totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);

@@ -226,7 +226,6 @@ describe('openapi.yaml contract (frontend)', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'CarDto');
     const frontendShape = [
-      'plate',
       'year',
       'powertrain',
       'transmission',
