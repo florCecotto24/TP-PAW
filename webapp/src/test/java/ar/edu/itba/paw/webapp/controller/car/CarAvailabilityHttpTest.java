@@ -891,6 +891,22 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
+    void testWithdrawingARangeThatEndedBeforeTodayIsRejected() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+        final String yesterday = LocalDate.now(AppTimezone.WALL_ZONE).minusDays(1).toString();
+
+        // 2.Act
+        final MockHttpServletResponse response = postWithdrawal("2020-01-01", yesterday);
+
+        // 3.Assert - and no row is left behind
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("carAvailability.includesPastDates",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
+    @Test
     void testAWithdrawalMayStartInThePast() throws Exception {
         // 1.Arrange
         insertPeriod(1, 20, 0);

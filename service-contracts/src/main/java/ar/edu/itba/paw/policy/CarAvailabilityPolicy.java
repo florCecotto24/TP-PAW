@@ -18,6 +18,9 @@ public interface CarAvailabilityPolicy {
 
     void validateAvailabilityWithinPublishHorizon(LocalDate referenceWallDay, List<AvailabilityPeriod> periods);
 
-    /** Only the far end of the window: for a withdrawal, whose days may have started before {@code referenceWallDay}. */
+    /**
+     * Only the last day, which goes from {@code referenceWallDay} to the horizon: for a withdrawal, whose days may have
+     * started before.
+     */
     void validateEndWithinHorizon(LocalDate referenceWallDay, LocalDate endInclusive);
 }

@@ -1227,7 +1227,8 @@ paths:
         más corto que el mínimo de días del auto (`car.minRentalDays.exceedsPeriod`). Con
         `kind: withdrawn`, un retiro: solo lleva las fechas y deja sin ofrecer esos días, sin
         importar de qué período sea cada uno. Puede empezar en el pasado, pero no terminar
-        después del horizonte de publicación (`carAvailability.beyondPublishHorizon`).
+        antes de hoy (`carAvailability.includesPastDates`) ni después del horizonte de publicación
+        (`carAvailability.beyondPublishHorizon`).
       requestBody:
         required: true
         content:

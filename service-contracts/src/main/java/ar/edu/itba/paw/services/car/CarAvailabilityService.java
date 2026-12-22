@@ -95,7 +95,7 @@ public interface CarAvailabilityService {
      * @return the created row
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the dates are out of order
-     *         or the range ends after the last day an owner may publish
+     *         or the range ends before today or after the last day an owner may publish
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
      *         overlaps the range
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException when the car offers none
