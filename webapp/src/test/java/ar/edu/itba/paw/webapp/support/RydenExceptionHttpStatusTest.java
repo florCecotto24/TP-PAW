@@ -14,6 +14,7 @@ import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
@@ -118,6 +119,15 @@ class RydenExceptionHttpStatusTest {
 
         // 2.Act / 3.Assert
         assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));
+    }
+
+    @Test
+    void testRemovingTheLastPhotoOfAnActiveCarIsAConflict() {
+        // 1.Arrange
+        final CarLastPictureException lastPhoto = new CarLastPictureException(1L);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(lastPhoto));
     }
 
     @Test

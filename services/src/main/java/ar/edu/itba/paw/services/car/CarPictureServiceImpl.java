@@ -1,18 +1,21 @@
 package ar.edu.itba.paw.services.car;
 
-import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.image.ImageValidationException;
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
 import ar.edu.itba.paw.models.dto.Page;
@@ -27,15 +30,19 @@ public class CarPictureServiceImpl implements CarPictureService {
     private final CarPictureDao carPictureDao;
     private final ImageService imageService;
     private final StoredFileService storedFileService;
+    private final CarService carService;
 
+    /** {@code @Lazy} on {@link CarService} breaks the cycle with {@link CarServiceImpl}, which uses the gallery. */
     @Autowired
     public CarPictureServiceImpl(
             final CarPictureDao carPictureDao,
             final ImageService imageService,
-            final StoredFileService storedFileService) {
+            final StoredFileService storedFileService,
+            @Lazy final CarService carService) {
         this.carPictureDao = carPictureDao;
         this.imageService = imageService;
         this.storedFileService = storedFileService;
+        this.carService = carService;
     }
 
     @Override
@@ -117,15 +124,19 @@ public class CarPictureServiceImpl implements CarPictureService {
     @Override
     @Transactional
     public void deleteCarPictureForCar(final long carId, final long pictureId) {
-        final Optional<CarPicture> pictureOpt = carPictureDao.getCarPictureById(pictureId);
-        if (pictureOpt.isEmpty() || pictureOpt.get().getCarId() != carId) {
-            throw new CarPictureNotFoundException(pictureId);
-        }
-        final CarPicture picture = pictureOpt.get();
+        // The lock re-reads this same instance, so its status below is the current one.
+        final Car car = carService.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
+        carService.lockForGalleryWrite(car.getOwnerId(), carId);
+        final CarPicture picture = carPictureDao.getCarPictureById(pictureId)
+                .filter(found -> found.getCarId() == carId)
+                .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
         final Long imageId = picture.getImageId();
+        if (imageId != null && car.getStatus() == Car.Status.ACTIVE
+                && carPictureDao.countPhotosByCarId(carId) <= 1) {
+            throw new CarLastPictureException(carId);
+        }
         final Long storedFileId = picture.getStoredFileId();
         carPictureDao.deleteCarPicture(pictureId);
-        picture.getCar().setUpdatedAt(OffsetDateTime.now());
         if (imageId != null && imageId > 0) {
             imageService.deleteImage(imageId);
         }

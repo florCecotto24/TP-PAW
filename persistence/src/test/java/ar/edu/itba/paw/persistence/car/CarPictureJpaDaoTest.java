@@ -197,6 +197,19 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testCountPhotosByCarIdLeavesTheVideosOut() {
+        // 1. Arrange
+        insertCarPicture(imageId, 1);
+        insertCarPictureFromVideo(carId, storedFileId, 2);
+
+        // 2. Act
+        final long count = dao.countPhotosByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(1L, count);
+    }
+
+    @Test
     void testFindFirstByCarIdOrderByDisplayOrderAscReturnsLowestDisplayOrder() {
         // 1. Arrange — seed two pictures
         insertCarPicture(imageId, 3);

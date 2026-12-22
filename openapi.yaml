@@ -1462,6 +1462,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: Es la única foto de un auto activo (`car.picture.lastOfActiveCar`); un video no la reemplaza.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   # --- Seguro del auto (sub-recurso binario débil) ---
   /cars/{id}/insurance:

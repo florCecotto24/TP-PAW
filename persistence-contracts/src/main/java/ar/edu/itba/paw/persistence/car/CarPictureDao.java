@@ -18,6 +18,9 @@ public interface CarPictureDao {
 
     long countByCarId(long carId);
 
+    /** Pictures of the car that are photos, not videos. */
+    long countPhotosByCarId(long carId);
+
     /**
      * Metadata-only projection of a gallery page (no blobs materialized). Used by the paginated list
      * endpoint, which only needs id/order/content-type. The bytes are served separately per picture.

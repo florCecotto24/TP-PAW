@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,8 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.image.ImageValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -38,39 +41,67 @@ public class CarPictureServiceImplTest {
     @Mock
     private StoredFileService storedFileService;
 
+    @Mock
+    private CarService carService;
+
     @InjectMocks
     private CarPictureServiceImpl carPictureService;
 
     @Test
-    public void testDeleteCarPictureForCarMovesTheCarUpdatedAtForward() {
+    public void testDeleteCarPictureForCarRejectsTheOnlyPhotoOfAnActiveCar() {
         // 1.Arrange
-        final OffsetDateTime lastChange = OffsetDateTime.parse("2020-01-01T10:00:00Z");
-        final Car car = Car.builder()
-                .id(1L)
-                .owner(User.identities(2L, "o@test.com", "O", "O"))
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ACTIVE)
-                .updatedAt(lastChange)
-                .build();
-        final Image image = Image.identified(2L, "photo.jpg", "image/jpeg", new byte[] {1});
-        final CarPicture picture = CarPicture.identifiedForImage(10L, car, image, 1, lastChange, lastChange);
-        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(picture));
+        final Car car = car(1L, Car.Status.ACTIVE);
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(photo(10L, car)));
+        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenReturn(1L);
 
-        // 2.Execute
-        carPictureService.deleteCarPictureForCar(1L, 10L);
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarLastPictureException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+    }
 
-        // 3.Assert
-        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    @Test
+    public void testDeleteCarPictureForCarDecidesWithTheStateReadUnderTheLock() {
+        // 1.Arrange — another request reactivated the car before this one got the lock
+        final Car car = car(1L, Car.Status.PAUSED);
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.doAnswer(invocation -> {
+            car.setStatus(Car.Status.ACTIVE);
+            return null;
+        }).when(carService).lockForGalleryWrite(2L, 1L);
+        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(photo(10L, car)));
+        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenReturn(1L);
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarLastPictureException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+    }
+
+    @Test
+    public void testDeleteCarPictureForCarCountsThePhotosUnderTheLock() {
+        // 1.Arrange — another removal of this car's photos ended before this one got the lock
+        final Car car = car(1L, Car.Status.ACTIVE);
+        final AtomicLong photos = new AtomicLong(2);
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.doAnswer(invocation -> {
+            photos.set(1);
+            return null;
+        }).when(carService).lockForGalleryWrite(2L, 1L);
+        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(photo(10L, car)));
+        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenAnswer(invocation -> photos.get());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarLastPictureException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
     }
 
     @Test
     public void testDeleteCarPictureForCarWhenPictureDoesNotExist() {
         // 1.Arrange
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car(1L, Car.Status.ACTIVE)));
         Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.empty());
 
-        // 2.Execute and 3.Assert
+        // 2.Act / 3.Assert
         Assertions.assertThrows(CarPictureNotFoundException.class,
                 () -> carPictureService.deleteCarPictureForCar(1L, 10L));
     }
@@ -78,22 +109,40 @@ public class CarPictureServiceImplTest {
     @Test
     public void testDeleteCarPictureForCarWhenPictureBelongsToAnotherCar() {
         // 1.Arrange
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-01-01T10:00:00Z");
-        final Car otherCar = Car.builder()
-                .id(2L)
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car(1L, Car.Status.ACTIVE)));
+        Mockito.when(carPictureDao.getCarPictureById(10L))
+                .thenReturn(Optional.of(photo(10L, car(3L, Car.Status.ACTIVE))));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarPictureNotFoundException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+    }
+
+    @Test
+    public void testDeleteCarPictureForCarWhenTheCarDoesNotExist() {
+        // 1.Arrange
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+    }
+
+    private static Car car(final long carId, final Car.Status status) {
+        return Car.builder()
+                .id(carId)
                 .owner(User.identities(2L, "o@test.com", "O", "O"))
                 .plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ACTIVE)
+                .status(status)
                 .build();
-        final Image image = Image.identified(2L, "photo.jpg", "image/jpeg", new byte[] {1});
-        final CarPicture picture = CarPicture.identifiedForImage(10L, otherCar, image, 1, createdAt, createdAt);
-        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(picture));
+    }
 
-        // 2.Execute and 3.Assert
-        Assertions.assertThrows(CarPictureNotFoundException.class,
-                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+    private static CarPicture photo(final long pictureId, final Car car) {
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-01-01T10:00:00Z");
+        final Image image = Image.identified(2L, "photo.jpg", "image/jpeg", new byte[] {1});
+        return CarPicture.identifiedForImage(pictureId, car, image, 1, createdAt, createdAt);
     }
 
     @Test

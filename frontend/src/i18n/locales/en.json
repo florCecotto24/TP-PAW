@@ -143,6 +143,7 @@
       "publish.prerequisites.missing": "Add your CBU and identity document before publishing a car.",
       "car.notFound": "Car not found.",
       "car.picture.notFound": "Photo or video not found.",
+      "car.picture.lastOfActiveCar": "An active car needs at least one photo. Add another or pause the car before removing it.",
       "car.invalidStatusTransition": "The car cannot move to that status.",
       "car.deactivate.activeReservations": "This car has pending or ongoing reservations. Cancel them before deactivating it.",
       "car.statusTransition.forbidden": "You are not allowed to change this car's status.",

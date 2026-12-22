@@ -56,6 +56,9 @@ export default function GalleryManager({ car }: { car: CarDto }) {
     }
   }
 
+  const photos = pictures.filter((p) => p.kind === 'image');
+  const lastPhoto = car.status === 'active' && photos.length === 1 ? photos[0] : null;
+
   return (
     <article className="card ry-glass-flat rounded-4 mb-4">
       <div className="card-body p-4">
@@ -105,8 +108,9 @@ export default function GalleryManager({ car }: { car: CarDto }) {
                     type="button"
                     className="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
                     onClick={() => setPendingDelete(p)}
-                    disabled={busy}
+                    disabled={busy || p === lastPhoto}
                     aria-label={t('owner.gallery.delete')}
+                    aria-describedby={p === lastPhoto ? 'galleryLastPhotoReason' : undefined}
                   >
                     <i className="bi bi-trash" aria-hidden="true" />
                   </button>
@@ -114,6 +118,9 @@ export default function GalleryManager({ car }: { car: CarDto }) {
               </div>
             ))}
           </div>
+        )}
+        {lastPhoto && (
+          <p className="small text-secondary mb-3" id="galleryLastPhotoReason">{t('owner.gallery.lastPhoto')}</p>
         )}
 
         <label className="form-label d-block" htmlFor="galleryAdd">{t('owner.gallery.add')}</label>

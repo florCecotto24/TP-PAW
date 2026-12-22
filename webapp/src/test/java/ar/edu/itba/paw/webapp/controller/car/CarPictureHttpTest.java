@@ -57,6 +57,7 @@ class CarPictureHttpTest {
     private static final long PHOTO = 9101;
     private static final long VIDEO = 9102;
     private static final long PHOTO_OF_THE_OTHER_CAR = 9103;
+    private static final long SECOND_PHOTO = 9104;
     private static final long MISSING_PICTURE = 999_999;
     private static final byte[] VIDEO_BYTES = {4, 5, 6};
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -251,6 +252,69 @@ class CarPictureHttpTest {
         // 3.Assert
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(
                 jdbcTemplate, "car_pictures", "id = " + PHOTO_OF_THE_OTHER_CAR));
+    }
+
+    @Test
+    void testTheLastPhotoOfAnActiveCarIsNotRemoved() throws Exception {
+        // 1.Arrange — the car has one photo and a video, which does not replace it
+
+        // 2.Act
+        final MockHttpServletResponse response = deleteAsOwner(PHOTO);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("car.picture.lastOfActiveCar",
+                JSON.readTree(response.getContentAsByteArray()).path("code").asText());
+        assertEquals(2, picturesOf(PLATE));
+    }
+
+    @Test
+    void testAPhotoOfAnActiveCarWithAnotherOneIsRemovedAndTheCarChanges() throws Exception {
+        // 1.Arrange
+        insertPhoto(SECOND_PHOTO, PLATE, 3);
+        jdbcTemplate.update("UPDATE cars SET updated_at = TIMESTAMP '2024-01-01 10:00:00' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = deleteAsOwner(PHOTO);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "car_pictures", "id = " + PHOTO));
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(
+                jdbcTemplate, "cars", "updated_at = TIMESTAMP '2024-01-01 10:00:00'"));
+    }
+
+    @Test
+    void testTheLastPhotoOfAPausedCarIsRemoved() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = deleteAsOwner(PHOTO);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(1, picturesOf(PLATE));
+    }
+
+    @Test
+    void testAVideoOfAnActiveCarWithOnePhotoIsRemoved() throws Exception {
+        // 1.Arrange — the car has one photo and a video
+
+        // 2.Act
+        final MockHttpServletResponse response = deleteAsOwner(VIDEO);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(1, picturesOf(PLATE));
+    }
+
+    private MockHttpServletResponse deleteAsOwner(final long pictureId) throws Exception {
+        return api.delete(picture(pictureId), null, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private int picturesOf(final String plate) {
+        return JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "car_pictures", "car_id = " + carId(plate));
     }
 
     private String picture(final long pictureId) {

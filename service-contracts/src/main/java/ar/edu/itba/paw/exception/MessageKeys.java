@@ -94,6 +94,7 @@ public final class MessageKeys {
     public static final String CAR_PLATE_ALREADY_EXISTS = "car.plate.alreadyExists";
     public static final String CAR_NOT_FOUND = "car.notFound";
     public static final String CAR_PICTURE_NOT_FOUND = "car.picture.notFound";
+    public static final String CAR_PICTURE_LAST_OF_ACTIVE_CAR = "car.picture.lastOfActiveCar";
     public static final String CAR_INVALID_STATUS_TRANSITION = "car.invalidStatusTransition";
     public static final String CAR_DEACTIVATE_ACTIVE_RESERVATIONS = "car.deactivate.activeReservations";
     public static final String CAR_INSURANCE_INVALID = "car.insurance.invalid";

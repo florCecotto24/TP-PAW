@@ -86,6 +86,15 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
+    public long countPhotosByCarId(final long carId) {
+        return em.createQuery(
+                        "SELECT COUNT(cp) FROM CarPicture cp WHERE cp.car.id = :carId AND cp.image IS NOT NULL",
+                        Long.class)
+                .setParameter("carId", carId)
+                .getSingleResult();
+    }
+
+    @Override
     @SuppressWarnings("unchecked")
     public List<CarPictureSummary> findSummariesByCarIdOrderByDisplayOrderAsc(
             final long carId, final int offset, final int limit) {

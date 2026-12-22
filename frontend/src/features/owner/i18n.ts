@@ -267,6 +267,7 @@ export const ownerI18n = {
         add: 'Agregar fotos / videos',
         delete: 'Quitar',
         deleteConfirm: '¿Eliminar este archivo de la galería?',
+        lastPhoto: 'Un auto activo necesita al menos una foto: para quitar esta, subí otra o pausá el auto.',
         errors: {
           uploadFailed: 'No se pudo subir el archivo.',
           deleteFailed: 'No se pudo quitar el archivo.',
@@ -561,6 +562,7 @@ export const ownerI18n = {
         add: 'Add pictures / videos',
         delete: 'Remove',
         deleteConfirm: 'Delete this file from the gallery?',
+        lastPhoto: 'An active car needs at least one photo: to remove this one, add another or pause the car.',
         errors: {
           uploadFailed: 'Could not upload the file.',
           deleteFailed: 'Could not remove the file.',
