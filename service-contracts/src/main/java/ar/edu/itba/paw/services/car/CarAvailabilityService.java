@@ -111,7 +111,8 @@ public interface CarAvailabilityService {
 
     /**
      * The wall-day segments of the car a rider can book, none unless it is
-     * {@link ar.edu.itba.paw.models.domain.car.Car.Status#ACTIVE} (a booking asks for the same), each carrying the effective per-day
+     * {@link ar.edu.itba.paw.models.domain.car.Car.Status#ACTIVE} (a booking asks for the same) or while its model
+     * waits for approval, each carrying the effective per-day
      * attributes: {@code dayPrice}, {@code checkInTime}, {@code checkOutTime}, and a pre-formatted public
      * pickup location string. Each day's effective values come from the most recently created OFFERED
      * availability that covers that day. Contiguous days are merged into the same segment iff their full

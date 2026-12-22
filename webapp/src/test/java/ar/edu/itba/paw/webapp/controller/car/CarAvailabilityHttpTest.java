@@ -602,6 +602,19 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
+    void testACarWithAPendingModelHasNoBookableSegments() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE");
+
+        // 2.Act
+        final MockHttpServletResponse response = segments("", ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
     void testTheOwnerGetsEveryOfferedDayOfAPausedCar() throws Exception {
         // 1.Arrange
         reserve(insertPeriod(1, 20, 0), 10, 12, "accepted");

@@ -1335,7 +1335,7 @@ paths:
       description: >
         Sin parámetros, los días que un rider puede reservar desde "ahora", iguales
         para todos: sin los reservados, sin los que caen dentro del plazo de retiro
-        y ninguno si el auto no está activo. `offered=true` da todos los días
+        y ninguno si el auto no está activo o su modelo está pendiente de validación. `offered=true` da todos los días
         ofrecidos, esos incluidos, para el calendario del dueño: solo para él y los
         admins. Con `from` o `until`, los segmentos que tocan ese rango, enteros.
         Colección acotada por diseño: sin paginación por page/pageSize,

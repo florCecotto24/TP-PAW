@@ -28,6 +28,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -1276,6 +1278,26 @@ public class CarServiceImplTest {
         // 3.Assert
         Assertions.assertEquals(1, cars.size());
         Assertions.assertSame(paused, cars.get(0));
+    }
+
+    @Test
+    public void testAnApprovalAlreadyCommittedDoesNotFailWhenACarCannotBeRepublished() {
+        // 1.Arrange
+        final Car car = carOfModel(1L, 7L, Car.Status.UNAVAILABLE);
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(car));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carExhaustionRowProcessor.republishInNewTransaction(Mockito.eq(1L), Mockito.any(Instant.class)))
+                .thenThrow(new IllegalStateException("the owner's row is gone"));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            carService.markModelValidated(7L);
+
+            // 2.Act / 3.Assert
+            Assertions.assertDoesNotThrow(() -> TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

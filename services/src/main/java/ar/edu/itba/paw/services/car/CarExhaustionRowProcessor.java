@@ -81,6 +81,12 @@ public class CarExhaustionRowProcessor {
         return carDao.updateCarStatusIfCurrent(carId, next, Car.Status.UNAVAILABLE);
     }
 
+    /** {@link #republishIfBookable} in its own transaction, for a caller whose own has just committed. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean republishInNewTransaction(final long carId, final Instant now) {
+        return republishIfBookable(carId, now);
+    }
+
     private boolean hasUnpaidReservation(final long carId) {
         return reservationService.findBlockingReservationsByCarId(carId).stream()
                 .anyMatch(reservation -> reservation.getStatus() == Reservation.Status.PENDING);

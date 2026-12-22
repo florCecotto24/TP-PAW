@@ -156,7 +156,9 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     @Override
     public List<CarAvailability> findByCarId(final long carId) {
         return em.createQuery(
-                        "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood WHERE la.car.id = :carId ORDER BY la.startInclusive ASC",
+                        "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood "
+                                + "JOIN FETCH la.car c LEFT JOIN FETCH c.carModel "
+                                + "WHERE c.id = :carId ORDER BY la.startInclusive ASC",
                         CarAvailability.class)
                 .setParameter("carId", carId)
                 .getResultList();
@@ -234,7 +236,8 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
             return Collections.emptyList();
         }
         final StringBuilder jpql = new StringBuilder(
-                "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood WHERE la.car.id IN :carIds");
+                "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood "
+                        + "JOIN FETCH la.car c LEFT JOIN FETCH c.carModel WHERE c.id IN :carIds");
         if (minEndDate != null) {
             jpql.append(" AND la.endInclusive >= :minEndDate");
         }

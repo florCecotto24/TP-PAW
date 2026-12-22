@@ -411,6 +411,25 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("Belgrano", result.get(0).getNeighborhood().getName());
     }
 
+    @Test
+    void testTheRowsOfACarComeWithItsModelLoaded() {
+        // 1. Arrange - who computes the bookable days reads the model of every row
+        insertAvailability(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10), new BigDecimal("100.00"), "offered", FIRST);
+
+        // 2. Act
+        final CarAvailability ofTheCar = dao.findByCarId(carId).get(0);
+        em.clear();
+        final CarAvailability ofTheBatch =
+                dao.findByCarIdsEndingOnOrAfter(List.of(carId), LocalDate.of(2026, 8, 1)).get(0);
+
+        // 3. Assert
+        for (final CarAvailability row : List.of(ofTheCar, ofTheBatch)) {
+            final PersistenceUnitUtil util = em.getEntityManagerFactory().getPersistenceUnitUtil();
+            Assertions.assertTrue(util.isLoaded(row, "car"));
+            Assertions.assertTrue(util.isLoaded(row.getCar(), "carModel"));
+        }
+    }
+
     private static final OffsetDateTime FIRST = OffsetDateTime.parse("2026-07-01T10:00:00Z");
 
     private static LocalDate sep(final int day) {

@@ -222,7 +222,8 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
     /**
      * Shared core of {@link #computeBookableWallDaysByCarInternal} and the batch path: builds the
      * bookable wall-day set from already-fetched OFFERED availability rows and blocking
-     * reservations. Lives here so the per-car and per-batch paths cannot drift.
+     * reservations, none while the model of the car waits for approval. Lives here so the per-car and
+     * per-batch paths cannot drift.
      *
      * In-memory day expansion is intentional and bounded: each availability row is a single
      * period (bookable checks operate on the
@@ -234,7 +235,7 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
         final ZoneId wall = AppTimezone.WALL_ZONE;
         final SortedSet<LocalDate> days = new TreeSet<>();
         for (final CarAvailability la : rows) {
-            if (la.getKind() != CarAvailability.Kind.OFFERED) {
+            if (la.getKind() != CarAvailability.Kind.OFFERED || la.getCar().isModelPendingValidation()) {
                 continue;
             }
             LocalDate d = la.getStartInclusive();

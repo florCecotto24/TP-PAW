@@ -255,6 +255,24 @@ public class CarAvailabilityCalendarServiceImplTest {
     }
 
     @Test
+    public void testACarWithAPendingModelHasNoBookableDays() {
+        // 1. Arrange
+        final CarAvailability period = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
+                CarAvailability.Kind.OFFERED, OLDER);
+        Mockito.when(period.getCar().isModelPendingValidation()).thenReturn(true);
+        Mockito.when(carAvailabilityService.findByCarIdsEndingOnOrAfter(List.of(CAR_ID), LocalDate.of(2030, 1, 1)))
+                .thenReturn(List.of(period));
+        Mockito.when(reservationService.findBlockingReservationsByCarIds(List.of(CAR_ID))).thenReturn(Map.of());
+
+        // 2. Act
+        final Map<Long, Boolean> bookable =
+                calendarService.hasRiderBookableSegmentsByCarIds(List.of(CAR_ID), OLDER.toInstant());
+
+        // 3. Assert
+        Assertions.assertEquals(Map.of(CAR_ID, false), bookable);
+    }
+
+    @Test
     public void testACarWhoseDaysWereAllWithdrawnIsNotBookable() {
         // 1. Arrange
         final CarAvailability period = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),

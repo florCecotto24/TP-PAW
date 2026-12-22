@@ -24,6 +24,7 @@ public interface CarAvailabilityCalendarService {
 
     /**
      * Rider-facing bookable wall-day segments for the car, whatever its status (pickup lead + blocking applied).
+     * None while its model waits for approval.
      * {@code from} and
      * {@code until} may be null; with them, only the segments that share a day with that range, each one whole.
      */

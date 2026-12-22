@@ -27,6 +27,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -958,7 +960,34 @@ public class CarServiceImpl implements CarService {
                 .forEach(carId -> carDao.getCarByIdForUpdate(carId).ifPresent(cars::add));
         final OffsetDateTime now = OffsetDateTime.now();
         cars.forEach(car -> car.setUpdatedAt(now));
+        final List<Long> unavailable = cars.stream()
+                .filter(car -> car.getStatus() == Car.Status.UNAVAILABLE)
+                .map(Car::getId)
+                .collect(Collectors.toList());
+        if (!unavailable.isEmpty()) {
+            republishAfterCommit(unavailable);
+        }
         return cars;
+    }
+
+    /**
+     * After the commit because it locks the owners, and one of them may hold their row while they wait for the model
+     * this transaction has locked. A car that fails here is left for the sweep.
+     */
+    private void republishAfterCommit(final List<Long> carIds) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                for (final long carId : carIds) {
+                    try {
+                        carExhaustionRowProcessor.republishInNewTransaction(carId, Instant.now());
+                    } catch (final RuntimeException e) {
+                        LOGGER.atError().setCause(e).addArgument(carId)
+                                .log("Failed to republish the car id={} after its model was approved");
+                    }
+                }
+            }
+        });
     }
 
     private static String carLabel(final Car car) {

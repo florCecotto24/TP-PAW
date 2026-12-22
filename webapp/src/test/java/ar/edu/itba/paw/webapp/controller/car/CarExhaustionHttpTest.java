@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -193,6 +194,41 @@ class CarExhaustionHttpTest {
 
         // 3.Assert
         assertEquals("active", status());
+    }
+
+    @Test
+    void testTheSweepTakesAwayACarWhoseModelIsPending() {
+        // 1.Arrange
+        givenStatus("active");
+        insertPeriod(TODAY.plusDays(20), TODAY.plusDays(30));
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE");
+
+        // 2.Act
+        carService.refreshExhaustedCars(Instant.now());
+
+        // 3.Assert
+        assertEquals("unavailable", status());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"20, active", "-30, unavailable"})
+    void testApprovingTheModelPublishesTheUnavailableCarIfItHasBookableDays(final int firstDay, final String expected)
+            throws Exception {
+        // 1.Arrange
+        givenStatus("unavailable");
+        insertPeriod(TODAY.plusDays(firstDay), TODAY.plusDays(firstDay + 10));
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE");
+        jdbcTemplate.update("UPDATE users SET user_role = 'ADMIN'");
+        final long modelId = jdbcTemplate.queryForObject("SELECT id FROM car_models", Long.class);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/models/" + modelId, VndMediaType.MODEL_V1_JSON, "{\"validated\": true}",
+                VndMediaType.MODEL_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(expected, status());
     }
 
     @ParameterizedTest
