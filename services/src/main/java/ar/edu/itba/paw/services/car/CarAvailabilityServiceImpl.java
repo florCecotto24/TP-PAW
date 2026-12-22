@@ -163,7 +163,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                     CarAvailability.Kind.OFFERED);
             result.add(row);
         }
-        carService.updateMinimumRentalDays(carId, minimumRentalDays);
         return result;
     }
 
@@ -396,7 +395,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                 input.checkOutTime(),
                 input.periods(),
                 input.periodPrices(),
-                input.minimumRentalDays());
+                car.getMinimumRentalDays());
     }
 
     @Override

@@ -30,7 +30,6 @@ public final class AvailabilityCreateInput {
     private final LocalTime checkOutTime;
     private final List<AvailabilityPeriod> periods;
     private final List<BigDecimal> periodPrices;
-    private final int minimumRentalDays;
 
     public AvailabilityCreateInput(
             final BigDecimal pricePerDay,
@@ -40,8 +39,7 @@ public final class AvailabilityCreateInput {
             final LocalTime checkInTime,
             final LocalTime checkOutTime,
             final List<AvailabilityPeriod> periods,
-            final List<BigDecimal> periodPrices,
-            final int minimumRentalDays) {
+            final List<BigDecimal> periodPrices) {
         this.pricePerDay = Objects.requireNonNull(pricePerDay, "pricePerDay");
         this.startPointStreet = startPointStreet;
         this.startPointNumber = startPointNumber;
@@ -55,7 +53,6 @@ public final class AvailabilityCreateInput {
         this.periodPrices = periodPrices == null
                 ? List.of()
                 : Collections.unmodifiableList(new ArrayList<>(periodPrices));
-        this.minimumRentalDays = minimumRentalDays;
     }
 
     public BigDecimal pricePerDay() { return pricePerDay; }
@@ -77,8 +74,6 @@ public final class AvailabilityCreateInput {
     public List<AvailabilityPeriod> periods() { return periods; }
 
     public List<BigDecimal> periodPrices() { return periodPrices; }
-
-    public int minimumRentalDays() { return minimumRentalDays; }
 
     /**
      * Per-period price with fallback to {@link #pricePerDay()} when the slot at {@code index}

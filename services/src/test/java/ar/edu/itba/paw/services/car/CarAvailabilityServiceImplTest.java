@@ -37,6 +37,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
+import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,6 +60,9 @@ public class CarAvailabilityServiceImplTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private UserReadinessService userReadinessService;
 
     @Mock
     private CarAvailabilityCalendarService carAvailabilityCalendarService;
@@ -174,7 +178,7 @@ public class CarAvailabilityServiceImplTest {
 
     private static AvailabilityCreateInput editTo(final LocalDate start, final LocalDate end) {
         return new AvailabilityCreateInput(NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT,
-                List.of(AvailabilityPeriod.of(start, end)), List.of(NEW_PRICE), 1);
+                List.of(AvailabilityPeriod.of(start, end)), List.of(NEW_PRICE));
     }
 
     /** Stubs the reads every owner edit makes: the car's rows, an owner that is not blocked, no reservations. */
@@ -198,6 +202,19 @@ public class CarAvailabilityServiceImplTest {
         Mockito.when(owner.isBlocked()).thenReturn(false);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(owner));
+    }
+
+    private void givenOwnerCanPublish(final int minimumRentalDays) {
+        final Car car = Mockito.mock(Car.class);
+        Mockito.when(car.getOwnerId()).thenReturn(5L);
+        Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
+        Mockito.when(car.getMinimumRentalDays()).thenReturn(minimumRentalDays);
+        final User owner = Mockito.mock(User.class);
+        Mockito.when(owner.isBlocked()).thenReturn(false);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(owner));
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
     }
 
     private CarAvailability givenInsert(
@@ -313,7 +330,7 @@ public class CarAvailabilityServiceImplTest {
         final AvailabilityCreateInput twoRanges = new AvailabilityCreateInput(
                 NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT,
                 List.of(AvailabilityPeriod.of(aug(1), aug(5)), AvailabilityPeriod.of(aug(10), aug(15))),
-                List.of(NEW_PRICE, NEW_PRICE), 1);
+                List.of(NEW_PRICE, NEW_PRICE));
 
         // 2. Act
         final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
@@ -321,6 +338,34 @@ public class CarAvailabilityServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_EDIT_ONE_PERIOD, ex.getMessageCode());
+    }
+
+    @Test
+    public void testAddingAPeriodAsLongAsTheMinimumRentalDaysOfTheCarOffersIt() {
+        // 1. Arrange
+        givenOwnerCanPublish(3);
+        final CarAvailability offered = givenInsert(aug(1), aug(3), NEW_PRICE, CarAvailability.Kind.OFFERED);
+
+        // 2. Act
+        final List<CarAvailability> created =
+                carAvailabilityService.createListing(5L, CAR_ID, editTo(aug(1), aug(3)), NOW);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(offered), created);
+    }
+
+    @Test
+    public void testAddingAPeriodShorterThanTheMinimumRentalDaysOfTheCarIsRejected() {
+        // 1. Arrange
+        givenOwnerCanPublish(3);
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.createListing(5L, CAR_ID, editTo(aug(1), aug(2)), NOW));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD, ex.getMessageCode());
+        Assertions.assertArrayEquals(new Object[]{3}, ex.getMessageArgs());
     }
 
     @Test

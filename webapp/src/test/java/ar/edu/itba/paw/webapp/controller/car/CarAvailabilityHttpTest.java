@@ -508,6 +508,35 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
+    void testAddingAPeriodKeepsTheMinimumRentalDaysOfTheCar() throws Exception {
+        // 1.Arrange
+        givenOwnerCanPublish(3);
+
+        // 2.Act
+        final MockHttpServletResponse response = postPeriod(1, 3);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertEquals(3, jdbcTemplate.queryForObject(
+                "SELECT minimum_rental_days FROM cars WHERE id = ?", Integer.class, carId()));
+    }
+
+    @Test
+    void testAddingAPeriodShorterThanTheMinimumRentalDaysIsRejected() throws Exception {
+        // 1.Arrange
+        givenOwnerCanPublish(3);
+
+        // 2.Act
+        final MockHttpServletResponse response = postPeriod(1, 2);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("car.minRentalDays.exceedsPeriod",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
+    @Test
     void testWithdrawingDaysCreatesARowTheOwnerCanRead() throws Exception {
         // 1.Arrange
         insertPeriod(1, 20, 0);
@@ -655,6 +684,17 @@ class CarAvailabilityHttpTest {
 
     private MockHttpServletResponse getPrivate(final String path) throws Exception {
         return api.get(path, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private void givenOwnerCanPublish(final int minimumRentalDays) {
+        jdbcTemplate.update("UPDATE users SET cbu = '2850590940090418135201' WHERE email = ?", OWNER);
+        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = ? WHERE id = ?", minimumRentalDays, carId());
+    }
+
+    private MockHttpServletResponse postPeriod(final int fromDay, final int toDay) throws Exception {
+        return postAvailability("{\"startDate\": \"" + month.atDay(fromDay) + "\", \"endDate\": \"" + month.atDay(toDay)
+                + "\", \"dayPrice\": 100, \"startPointStreet\": \"Av. Corrientes\", \"neighborhoodUri\": \"/neighborhoods/"
+                + neighborhoodId() + "\", \"checkInTime\": \"10:00\", \"checkOutTime\": \"20:00\"}");
     }
 
     /** The path the test client takes, out of an absolute URN. */

@@ -187,7 +187,6 @@ public final class CarAvailabilityHttpSupport {
                 form.getCheckInTime(),
                 form.getCheckOutTime(),
                 List.of(AvailabilityPeriod.of(form.getStartDate(), form.getEndDate())),
-                List.of(form.getDayPrice()),
-                1);
+                List.of(form.getDayPrice()));
     }
 }

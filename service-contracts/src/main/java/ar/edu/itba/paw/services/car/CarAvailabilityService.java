@@ -150,7 +150,10 @@ public interface CarAvailabilityService {
      *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_PUBLISH_CBU_REQUIRED}).</li>
      *   <li>Re-validate the rider pickup lead time on every period start and the
      *       publish horizon against the wall calendar.</li>
-     *   <li>Persist the availability rows and the car's {@code minimumRentalDays}.</li>
+     *   <li>Reject a period shorter than the car's {@code minimumRentalDays}
+     *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD}), which this flow
+     *       never changes.</li>
+     *   <li>Persist the availability rows.</li>
      * </ol>
      *
      * @param ownerUserId id of the signed-in user attempting the publication
