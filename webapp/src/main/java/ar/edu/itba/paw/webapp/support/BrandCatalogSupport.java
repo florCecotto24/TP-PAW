@@ -28,23 +28,19 @@ public final class BrandCatalogSupport {
 
     private final CarBrandService carBrandService;
     private final AdminService adminService;
-    private final CatalogResourceAccess catalogResourceAccess;
 
     public BrandCatalogSupport(
             final CarBrandService carBrandService,
-            final AdminService adminService,
-            final CatalogResourceAccess catalogResourceAccess) {
+            final AdminService adminService) {
         this.carBrandService = carBrandService;
         this.adminService = adminService;
-        this.catalogResourceAccess = catalogResourceAccess;
     }
 
     public Response listBrands(
             final Boolean validated,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        // validated=false is admin-only (WebAuthConfig). Without the param, non-admins get only validated brands.
-        final Boolean visible = validated == null && !catalogResourceAccess.isAdmin() ? Boolean.TRUE : validated;
+        final Boolean visible = validated == null ? Boolean.TRUE : validated;
         final Page<CarBrand> brandPage =
                 carBrandService.findPage(visible, paging.getZeroBasedPage(), paging.getPageSize());
         final List<BrandDto> dtos = brandPage.getContent().stream()

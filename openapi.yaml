@@ -1891,8 +1891,8 @@ paths:
           in: query
           schema: { type: boolean }
           description: >
-            `false` lista las pendientes (solo admin: 401 sin sesión, 403 para el resto). Sin el parámetro, un admin
-            recibe todas y el resto solo las validadas: las pendientes nunca se muestran a un no-admin.
+            Omitido o `true` = marcas validadas (público). `false` = pendientes (solo admin: 401 sin sesión, 403
+            para el resto).
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
       security: []
