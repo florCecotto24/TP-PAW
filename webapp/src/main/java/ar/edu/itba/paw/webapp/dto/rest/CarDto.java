@@ -26,7 +26,6 @@ public final class CarDto {
     private BigDecimal ratingAvg;
     private String brandName;
     private String modelName;
-    private boolean modelValidated;
     private boolean hasInsurance;
     private String createdAt;
     private CarLinksDto links;
@@ -48,7 +47,6 @@ public final class CarDto {
         dto.ratingAvg = car.getRatingAvg().orElse(null);
         dto.brandName = car.getBrand();
         dto.modelName = car.getModel();
-        dto.modelValidated = !car.isModelPendingValidation();
         dto.hasInsurance = car.getInsuranceFileId().isPresent();
         dto.createdAt = car.getCreatedAt() == null ? null : ISO_OFFSET.format(car.getCreatedAt());
         dto.links = CarLinks.forCar(car, coverPictureId, uriInfo);
@@ -133,14 +131,6 @@ public final class CarDto {
 
     public void setModelName(final String modelName) {
         this.modelName = modelName;
-    }
-
-    public boolean isModelValidated() {
-        return modelValidated;
-    }
-
-    public void setModelValidated(final boolean modelValidated) {
-        this.modelValidated = modelValidated;
     }
 
     public boolean getHasInsurance() {

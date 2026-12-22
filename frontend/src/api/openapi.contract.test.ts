@@ -207,7 +207,6 @@ describe('openapi.yaml contract (frontend)', () => {
       'minimumRentalDays',
       'ratingAvg',
       'dayPrice',
-      'modelValidated',
       'priceMarketPosition',
       'links',
     ];
@@ -256,7 +255,6 @@ describe('openapi.yaml contract (frontend)', () => {
       'ratingAvg',
       'brandName',
       'modelName',
-      'modelValidated',
       'hasInsurance',
       'createdAt',
       'links',

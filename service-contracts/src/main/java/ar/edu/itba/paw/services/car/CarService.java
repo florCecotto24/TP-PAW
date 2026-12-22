@@ -369,7 +369,7 @@ public interface CarService {
      */
     Map<Long, List<Car>> clearCarModels(Collection<Long> modelIds);
 
-    /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
+    /** Admin-only: moves {@code updatedAt} of every car of the model, which can be booked from now on, so a
      *  conditional GET no longer answers 304; returns those cars. Locks only the cars, in id order. Once
      *  the approval commits, an {@link Car.Status#UNAVAILABLE} one with bookable days leaves that status, as
      *  {@link #republishIfBookable} does. */

@@ -113,7 +113,6 @@ export interface CarSummaryDto {
   minimumRentalDays: number;
   ratingAvg?: number | null;
   dayPrice?: number | null;
-  modelValidated: boolean;
   links: Links & { owner?: string; pictures?: string; cover?: string };
 }
 
@@ -130,7 +129,6 @@ export interface CarDto {
   ratingAvg?: number | null;
   brandName: string;
   modelName: string;
-  modelValidated: boolean;
   createdAt: string;
   links: Links & { owner?: string; pictures?: string; cover?: string };
 }

@@ -60,7 +60,6 @@ class CarCardAssembler {
                         .dayPrice(priceById.get(c.getId()))
                         .status(c.getStatus())
                         .ratingAvg(c.getRatingAvg().orElse(null))
-                        .modelPendingValidation(c.isModelPendingValidation())
                         .minimumRentalDays(c.getMinimumRentalDays())
                         .year(c.getYear().orElse(null))
                         .ownerId(knownOwnerId != null ? knownOwnerId : c.getOwnerId())

@@ -10,7 +10,6 @@ function carWithOwner(owner: string | undefined): CarSummaryDto {
     modelName: 'Cronos',
     status: 'active',
     minimumRentalDays: 1,
-    modelValidated: true,
     links: { self: '/cars/5', owner },
   };
 }

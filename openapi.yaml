@@ -3179,7 +3179,6 @@ components:
           type: number
           nullable: true
           description: Lowest active day price when published.
-        modelValidated: { type: boolean }
         priceMarketPosition:
           allOf:
             - $ref: "#/components/schemas/PriceMarketPosition"
@@ -3215,7 +3214,6 @@ components:
         ratingAvg: { type: number, nullable: true }
         brandName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
         modelName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
-        modelValidated: { type: boolean }
         hasInsurance: { type: boolean }
         createdAt: { type: string, format: date-time }
         links:

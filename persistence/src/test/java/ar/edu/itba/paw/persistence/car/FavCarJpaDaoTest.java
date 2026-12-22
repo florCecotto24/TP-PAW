@@ -219,7 +219,6 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         // 1. Arrange
         final long carId = insertCar("FAV006", "active");
         jdbcTemplate.update("UPDATE cars SET minimum_rental_days = 4 WHERE id = ?", carId);
-        jdbcTemplate.update("UPDATE car_models SET validated = FALSE WHERE id = ?", modelId);
         insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
 
         // 2. Act
@@ -229,7 +228,6 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         final CarCard card = page.getContent().get(0);
         Assertions.assertEquals(Long.valueOf(ownerId), card.getOwnerId());
         Assertions.assertEquals(4, card.getMinimumRentalDays());
-        Assertions.assertTrue(card.isModelPendingValidation());
         Assertions.assertEquals(Long.valueOf(modelId), card.getModelId());
     }
 

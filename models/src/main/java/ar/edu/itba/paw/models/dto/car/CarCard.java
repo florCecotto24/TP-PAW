@@ -22,8 +22,6 @@ public final class CarCard {
     private final BigDecimal dayPrice;
     private final Car.Status status;
     private final BigDecimal ratingAvg;
-    /** True when the car's catalog model was created on the fly and has not yet been validated by an admin. */
-    private final boolean modelPendingValidation;
     private final int minimumRentalDays;
     /** Optional manufacture year; {@code null} when the owner did not set one. */
     private final Integer year;
@@ -40,7 +38,6 @@ public final class CarCard {
         this.dayPrice = b.dayPrice;
         this.status = b.status;
         this.ratingAvg = b.ratingAvg;
-        this.modelPendingValidation = b.modelPendingValidation;
         this.minimumRentalDays = b.minimumRentalDays;
         this.year = b.year;
         this.ownerId = b.ownerId;
@@ -67,7 +64,6 @@ public final class CarCard {
         private BigDecimal dayPrice;
         private Car.Status status;
         private BigDecimal ratingAvg;
-        private boolean modelPendingValidation;
         private int minimumRentalDays = 1;
         private Integer year;
         private Long ownerId;
@@ -114,11 +110,6 @@ public final class CarCard {
 
         public Builder ratingAvg(final BigDecimal ratingAvg) {
             this.ratingAvg = ratingAvg;
-            return this;
-        }
-
-        public Builder modelPendingValidation(final boolean modelPendingValidation) {
-            this.modelPendingValidation = modelPendingValidation;
             return this;
         }
 
@@ -185,11 +176,6 @@ public final class CarCard {
 
     public String getStatusKey() {
         return status != null ? status.name() : null;
-    }
-
-    /** True when the car's catalog model was created on the fly and has not yet been validated by an admin. */
-    public boolean isModelPendingValidation() {
-        return modelPendingValidation;
     }
 
     public int getMinimumRentalDays() {

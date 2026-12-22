@@ -22,7 +22,6 @@ public final class CarSummaryDto {
     private int minimumRentalDays;
     private BigDecimal ratingAvg;
     private BigDecimal dayPrice;
-    private boolean modelValidated;
     private String priceMarketPosition;
     private CarLinksDto links;
 
@@ -42,7 +41,6 @@ public final class CarSummaryDto {
         dto.minimumRentalDays = card.getMinimumRentalDays();
         dto.ratingAvg = card.getRatingAvg();
         dto.dayPrice = card.getDayPrice();
-        dto.modelValidated = !card.isModelPendingValidation();
         dto.links = CarLinks.forCarCard(card, uriInfo);
         applyConsumerMarketContext(dto, cardWithMarket.marketContext());
         return dto;
@@ -112,14 +110,6 @@ public final class CarSummaryDto {
         this.dayPrice = dayPrice;
     }
 
-    public boolean isModelValidated() {
-        return modelValidated;
-    }
-
-    public void setModelValidated(final boolean modelValidated) {
-        this.modelValidated = modelValidated;
-    }
-
     public String getPriceMarketPosition() {
         return priceMarketPosition;
     }
@@ -127,7 +117,6 @@ public final class CarSummaryDto {
     public void setPriceMarketPosition(final String priceMarketPosition) {
         this.priceMarketPosition = priceMarketPosition;
     }
-
 
     public CarLinksDto getLinks() {
         return links;
