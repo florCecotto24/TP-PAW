@@ -134,8 +134,8 @@ class EmailVerificationCodeJpaDaoTest extends DaoIntegrationTestSupport {
         insertCode(DIGEST, now.minus(1, ChronoUnit.SECONDS), now.minus(5, ChronoUnit.MINUTES));
         jdbcTemplate.update(
                 "INSERT INTO email_verification_codes (user_id, salt, code, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
-                otherUserId, SALT, DIGEST, java.sql.Timestamp.from(now.plus(1, ChronoUnit.MINUTES)),
-                java.sql.Timestamp.from(now));
+                otherUserId, SALT, DIGEST, Timestamp.from(now.plus(1, ChronoUnit.MINUTES)),
+                Timestamp.from(now));
 
         // 2.Act
         final int deleted = dao.deleteExpired(now);

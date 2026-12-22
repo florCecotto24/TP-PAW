@@ -21,6 +21,7 @@ import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -97,32 +98,28 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<CarPictureSummary> findSummariesByCarIdOrderByDisplayOrderAsc(
             final long carId, final int offset, final int limit) {
         // Native page of scalar columns only — image/stored-file byte[] blobs stay out of memory.
         final int safeOffset = Math.max(0, offset);
         final int safeLimit = Math.max(1, limit);
-        final List<Object[]> rows = em.createNativeQuery(
+        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
                         SELECT_SUMMARY
                                 + "WHERE cp.car_id = :carId "
                                 + "ORDER BY cp.display_order ASC, cp.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("carId", carId)
                 .setParameter("limit", safeLimit)
-                .setParameter("offset", safeOffset)
-                .getResultList();
+                .setParameter("offset", safeOffset));
         return rows.stream().map(CarPictureJpaDao::toSummary).collect(Collectors.toList());
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Optional<CarPictureSummary> findSummaryByCarIdAndId(final long carId, final long pictureId) {
-        final List<Object[]> rows = em.createNativeQuery(
+        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
                         SELECT_SUMMARY + "WHERE cp.id = :pictureId AND cp.car_id = :carId")
                 .setParameter("pictureId", pictureId)
-                .setParameter("carId", carId)
-                .getResultList();
+                .setParameter("carId", carId));
         return rows.stream().map(CarPictureJpaDao::toSummary).findFirst();
     }
 

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -14,6 +15,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -27,6 +29,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
@@ -271,7 +274,7 @@ public class UserJpaDao implements UserDao {
 
     @Override
     @Transactional
-    public void updateRatingAsRider(final long userId, final java.math.BigDecimal average) {
+    public void updateRatingAsRider(final long userId, final BigDecimal average) {
         final User user = em.find(User.class, userId);
         if (user == null) {
             return;
@@ -281,7 +284,7 @@ public class UserJpaDao implements UserDao {
 
     @Override
     @Transactional
-    public void updateRatingAsOwner(final long userId, final java.math.BigDecimal average) {
+    public void updateRatingAsOwner(final long userId, final BigDecimal average) {
         final User user = em.find(User.class, userId);
         if (user == null) {
             return;
@@ -369,20 +372,19 @@ public class UserJpaDao implements UserDao {
         }
         final String whereClause = where.toString();
 
-        final javax.persistence.Query countQuery = em.createNativeQuery(
+        final Query countQuery = em.createNativeQuery(
                 "SELECT COUNT(*) FROM users u" + whereClause);
         bindUserListFilters(countQuery, blocked, role, query);
         final long total = ((Number) countQuery.getSingleResult()).longValue();
 
-        final javax.persistence.Query idQuery = em.createNativeQuery(
+        final Query idQuery = em.createNativeQuery(
                 "SELECT u.id FROM users u"
                         + whereClause
                         + "ORDER BY u.id ASC LIMIT :limit OFFSET :offset");
         bindUserListFilters(idQuery, blocked, role, query);
         idQuery.setParameter("limit", pageSize);
         idQuery.setParameter("offset", page * pageSize);
-        @SuppressWarnings("unchecked")
-        final List<Number> pageIds = idQuery.getResultList();
+        final List<Number> pageIds = NativeRows.numbers(idQuery);
         if (pageIds.isEmpty()) {
             return new Page<>(Collections.emptyList(), page, pageSize, total);
         }
@@ -397,7 +399,7 @@ public class UserJpaDao implements UserDao {
     }
 
     private static void bindUserListFilters(
-            final javax.persistence.Query query,
+            final Query query,
             final Boolean blocked,
             final UserRole role,
             final String queryText) {

@@ -1,7 +1,9 @@
 package ar.edu.itba.paw.persistence.reservation;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -96,9 +98,9 @@ public class ReservationRefundProofJpaDao implements ReservationRefundProofDao {
                 .setParameter("now", now)
                 .setParameter("cancelledStatuses", ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES)
                 .getResultList();
-        final Map<Long, List<Long>> grouped = new java.util.HashMap<>();
+        final Map<Long, List<Long>> grouped = new HashMap<>();
         for (final Object[] row : rows) {
-            grouped.computeIfAbsent((Long) row[0], ignored -> new java.util.ArrayList<>())
+            grouped.computeIfAbsent((Long) row[0], ignored -> new ArrayList<>())
                     .add((Long) row[1]);
         }
         return grouped;

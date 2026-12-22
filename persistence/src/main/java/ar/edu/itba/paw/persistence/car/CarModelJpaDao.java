@@ -20,6 +20,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -99,7 +100,6 @@ public class CarModelJpaDao implements CarModelDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<CarModel> findPage(
             final Long brandId, final boolean validated, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
@@ -125,7 +125,7 @@ public class CarModelJpaDao implements CarModelDao {
             return new Page<>(List.of(), safePage, safePageSize, 0L);
         }
 
-        final List<Number> idRows = idQuery.getResultList();
+        final List<Number> idRows = NativeRows.numbers(idQuery);
         if (idRows.isEmpty()) {
             return new Page<>(List.of(), safePage, safePageSize, total);
         }

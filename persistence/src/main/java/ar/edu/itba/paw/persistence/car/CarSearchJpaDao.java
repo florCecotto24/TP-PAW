@@ -31,6 +31,7 @@ import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
@@ -166,7 +167,6 @@ public class CarSearchJpaDao implements CarSearchDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
             final List<String> brands, final List<String> models) {
         if (brands == null || brands.isEmpty()) {
@@ -206,7 +206,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                         + "JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
                         + "WHERE " + pairsClause;
 
-        final List<Object[]> rows = bindParams(em.createNativeQuery(sql), params).getResultList();
+        final List<Object[]> rows = NativeRows.of(bindParams(em.createNativeQuery(sql), params));
         final List<CarModelPriceSample> samples = new ArrayList<>(rows.size());
         for (final Object[] row : rows) {
             samples.add(new CarModelPriceSample(
@@ -286,8 +286,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     }
 
     private List<CarCard> loadCarCards(final String idsAndPricesSql, final Map<String, Object> params) {
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = bindParams(em.createNativeQuery(idsAndPricesSql), params).getResultList();
+        final List<Object[]> rows = NativeRows.of(bindParams(em.createNativeQuery(idsAndPricesSql), params));
         if (rows.isEmpty()) {
             return List.of();
         }

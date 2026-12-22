@@ -25,6 +25,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -198,8 +199,7 @@ public class FavCarJpaDao implements FavCarDao {
                 .setParameter("allowedStatuses", statusDbValues)
                 .setParameter("limit", limit)
                 .setParameter("offset", offset);
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = q.getResultList();
+        final List<Number> rawIds = NativeRows.numbers(q);
         final List<Long> orderedIds = new ArrayList<>(rawIds.size());
         for (final Number n : rawIds) {
             orderedIds.add(n.longValue());

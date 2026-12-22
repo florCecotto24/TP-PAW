@@ -33,6 +33,7 @@ import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarCoverPictures;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
@@ -829,8 +830,7 @@ public class ReservationJpaDao implements ReservationDao {
      */
     private List<ReservationCard> loadReservationCardsByIdNativeQuery(
             final String idSql, final Map<String, Object> params) {
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = bindParams(em.createNativeQuery(idSql), params).getResultList();
+        final List<Number> rawIds = NativeRows.numbers(bindParams(em.createNativeQuery(idSql), params));
         if (rawIds.isEmpty()) {
             return List.of();
         }
