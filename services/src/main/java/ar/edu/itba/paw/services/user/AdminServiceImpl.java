@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotUnblockRefundDebtorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
-import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
@@ -118,14 +117,12 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void promoteUserToAdmin(final long targetUserId, final long assignedByUserId) {
-        assertAdminCaller(assignedByUserId);
         userService.promoteToAdmin(targetUserId, assignedByUserId);
     }
 
     @Override
     @Transactional
     public void demoteUserFromAdmin(final long targetUserId, final long assignedByUserId) {
-        assertAdminCaller(assignedByUserId);
         userService.demoteFromAdmin(targetUserId, assignedByUserId);
     }
 
@@ -137,7 +134,6 @@ public class AdminServiceImpl implements AdminService {
             final String surname,
             final long assignedByUserId,
             final Locale locale) {
-        assertAdminCaller(assignedByUserId);
         final String bootstrapPassword = randomBootstrapPassword();
         final User newUser = userService.createAdminUserWithEncodedPassword(
                 email, forename, surname, passwordEncoder.encode(bootstrapPassword), assignedByUserId);
@@ -162,7 +158,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void blockUser(final long targetUserId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         if (actingAdminId == targetUserId) {
             throw new AdminCannotBlockSelfException();
         }
@@ -176,7 +171,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void unblockUser(final long targetUserId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         // Same guards as blockUser: a blocked admin keeps its session, so it must not lift its own block.
         if (actingAdminId == targetUserId) {
             throw new AdminCannotBlockSelfException();
@@ -194,7 +188,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void deleteUser(final long targetUserId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         if (targetUserId == actingAdminId) {
             throw new AdminCannotBlockSelfException();
         }
@@ -205,7 +198,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void adminPauseCar(final long carId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         if (car.getOwner().isAdmin()) {
@@ -233,7 +225,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void adminResumeCar(final long carId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         if (car.getOwnerId() == actingAdminId) {
@@ -246,7 +237,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public CarBrand validateCarBrand(final long brandId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         lockBrand(brandId);
         return carBrandService.markAsValidated(brandId);
     }
@@ -254,7 +244,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void rejectCarBrand(final long brandId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         final CarBrand brand = lockBrand(brandId);
         if (brand.isValidated()) {
             throw CatalogEntryValidatedException.brand();
@@ -271,7 +260,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public CarModel validateCatalogEntry(final long modelId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         final CarModel model = lockModelAfterItsBrand(modelId);
         final CarBrand brand = model.getBrand();
         final boolean brandWillBeValidated = !brand.isValidated();
@@ -310,7 +298,6 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void rejectCatalogEntry(final long modelId, final long actingAdminId) {
-        assertAdminCaller(actingAdminId);
         final CarModel model = lockModelAfterItsBrand(modelId);
         if (model.isValidated()) {
             throw CatalogEntryValidatedException.model();
@@ -468,12 +455,6 @@ public class AdminServiceImpl implements AdminService {
     private void assertTargetNotDeleted(final long targetUserId) {
         if (userService.getUserById(targetUserId).filter(User::isDeleted).isPresent()) {
             throw new UserDeletedException();
-        }
-    }
-
-    private void assertAdminCaller(final long actingAdminId) {
-        if (!userService.findRolesForUser(actingAdminId).contains(UserRole.ADMIN)) {
-            throw new AdminPromoterNotAdminException();
         }
     }
 

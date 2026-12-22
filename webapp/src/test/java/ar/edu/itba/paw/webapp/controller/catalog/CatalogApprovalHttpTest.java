@@ -227,8 +227,25 @@ class CatalogApprovalHttpTest {
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
+    @ParameterizedTest
+    @CsvSource({"/brands/, car_brands", "/models/, car_models"})
+    void testAnotherUserCannotRejectAnEntryAndItStays(final String collection, final String table) throws Exception {
+        // 1.Arrange — the pending entries of setUp
+
+        // 2.Act
+        final MockHttpServletResponse response = reject(collection + idIn(table), USER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, table));
+    }
+
     private MockHttpServletResponse reject(final String path) throws Exception {
-        return api.delete(path, VndMediaType.ERROR_V1_JSON, ApiHttpClient.basic(ADMIN, PASSWORD));
+        return reject(path, ADMIN);
+    }
+
+    private MockHttpServletResponse reject(final String path, final String signedInAs) throws Exception {
+        return api.delete(path, VndMediaType.ERROR_V1_JSON, ApiHttpClient.basic(signedInAs, PASSWORD));
     }
 
     private MockHttpServletResponse patch(

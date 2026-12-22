@@ -125,7 +125,6 @@ public class AdminServiceImplTest {
                 .roleAssignedBy(10L)
                 .emailValidated(true)
                 .build();
-        Mockito.when(userService.findRolesForUser(10L)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(userService.createAdminUserWithEncodedPassword(
                         Mockito.eq("newadmin@test.com"),
                         Mockito.eq("New"),
@@ -147,7 +146,6 @@ public class AdminServiceImplTest {
     @Test
     public void testCreateAdminUserPropagatesValidationException() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(10L)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(userService.createAdminUserWithEncodedPassword(
                         Mockito.eq("x@test.com"),
                         Mockito.eq("X"),
@@ -160,27 +158,6 @@ public class AdminServiceImplTest {
         Assertions.assertThrows(AdminPromoterNotAdminException.class,
                 () -> adminService.createAdminUser(
                         "x@test.com", "X", "Y", 10L, Locale.ENGLISH));
-    }
-
-    @Test
-    public void testCreateAdminUserRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.createAdminUser(
-                        "x@test.com", "X", "Y", 99L, Locale.ENGLISH));
-    }
-
-    @Test
-    public void testBlockUserRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.blockUser(50L, 99L));
     }
 
     private static final long GRANTOR_ID = 10L;
@@ -203,7 +180,6 @@ public class AdminServiceImplTest {
 
     /** Hierarchy GRANTOR → ACTING_ADMIN → PROMOTED_ADMIN, with ACTING_ADMIN as the caller. */
     private void givenAdminHierarchy() {
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.lenient().when(userService.getUserById(GRANTOR_ID)).thenReturn(Optional.of(admin(GRANTOR_ID, null)));
         Mockito.lenient().when(userService.getUserById(ACTING_ADMIN_ID))
                 .thenReturn(Optional.of(admin(ACTING_ADMIN_ID, GRANTOR_ID)));
@@ -263,7 +239,6 @@ public class AdminServiceImplTest {
     @Test
     public void testUnblockUserRejectsDeletedAccount() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(userService.getUserById(DELETED_USER_ID)).thenReturn(Optional.of(deletedUser(DELETED_USER_ID)));
 
         // 2. Act and 3. Assert
@@ -279,10 +254,7 @@ public class AdminServiceImplTest {
 
     @Test
     public void testUnblockUserRejectsUnblockingYourself() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-
-        // 2. Act and 3. Assert
+        // 1. Arrange / 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockSelfException.class,
                 () -> adminService.unblockUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
     }
@@ -319,16 +291,6 @@ public class AdminServiceImplTest {
     }
 
     @Test
-    public void testUnblockUserRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.unblockUser(50L, 99L));
-    }
-
-    @Test
     public void testValidateCatalogEntryAlsoValidatesPendingBrand() {
         // 1. Arrange — pending brand + pending model; approving the model must validate both.
         // The stubs only load the entities: the validated flags are flipped by the SUT itself.
@@ -344,7 +306,6 @@ public class AdminServiceImplTest {
                 .build();
         givenModel(model);
         Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
         adminService.validateCatalogEntry(modelId, ACTING_ADMIN_ID);
@@ -369,7 +330,6 @@ public class AdminServiceImplTest {
                 .build();
         givenModel(model);
         Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
         final CarModel approved = adminService.validateCatalogEntry(modelId, ACTING_ADMIN_ID);
@@ -384,7 +344,6 @@ public class AdminServiceImplTest {
     public void testValidateCatalogEntryMailsTheOwnerOfACarOfThePendingModel() {
         // 1. Arrange
         givenModel(pendingModel(8L, "Piruloto"));
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carService.markModelValidated(8L)).thenReturn(List.of(carWithoutModel(5L, Car.Status.ACTIVE)));
         Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
 
@@ -405,7 +364,6 @@ public class AdminServiceImplTest {
         model.setValidated(true);
         model.getBrand().setValidated(brandValidated);
         givenModel(model);
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.lenient().when(carService.markModelValidated(8L))
                 .thenReturn(List.of(carWithoutModel(5L, Car.Status.ACTIVE)));
         Mockito.lenient().when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
@@ -420,59 +378,22 @@ public class AdminServiceImplTest {
     }
 
     @Test
-    public void testPromoteUserToAdminRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.promoteUserToAdmin(50L, 99L));
-    }
-
-    @Test
-    public void testDemoteUserFromAdminRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.demoteUserFromAdmin(50L, 99L));
-    }
-
-    @Test
     public void testBlockUserRejectsBlockingYourself() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-
-        // 2. Act and 3. Assert
+        // 1. Arrange / 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockSelfException.class,
                 () -> adminService.blockUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
     }
 
     @Test
     public void testDeleteUserRejectsDeletingYourself() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-
-        // 2. Act and 3. Assert
+        // 1. Arrange / 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockSelfException.class,
                 () -> adminService.deleteUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
     }
 
     @Test
-    public void testDeleteUserRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.deleteUser(50L, 99L));
-    }
-
-    @Test
     public void testDeleteUserRejectsAnUnknownTarget() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(userService.getUserById(DELETED_USER_ID)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
@@ -481,19 +402,8 @@ public class AdminServiceImplTest {
     }
 
     @Test
-    public void testAdminPauseCarRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.adminPauseCar(5L, 99L));
-    }
-
-    @Test
     public void testAdminPauseCarRejectsAnUnknownCar() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carService.getCarById(5L)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
@@ -504,7 +414,6 @@ public class AdminServiceImplTest {
     @Test
     public void testAdminPauseCarRejectsACarOfAnAdmin() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         final Car car = Car.builder()
                 .id(5L)
                 .owner(admin(GRANTOR_ID, null))
@@ -532,7 +441,6 @@ public class AdminServiceImplTest {
     @Test
     public void testAdminPauseCarMailsTheOwnerOfACarWithoutModel() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         final Car car = carOfAUser();
         Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
         Mockito.when(carService.markCarAsAdminPaused(5L)).thenReturn(true);
@@ -549,7 +457,6 @@ public class AdminServiceImplTest {
     @Test
     public void testAdminPauseCarDoesNotMailTheOwnerOfACarAlreadyPausedByAnAdmin() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(carOfAUser()));
         Mockito.when(carService.markCarAsAdminPaused(5L)).thenReturn(false);
 
@@ -564,31 +471,11 @@ public class AdminServiceImplTest {
     public void testAdminResumeCarRejectsAnAdminThatOwnsTheCar() {
         // 1. Arrange - the owner was promoted after another admin paused the car
         final Car car = carOfAUser();
-        Mockito.when(userService.findRolesForUser(50L)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotResumeOwnCarException.class,
                 () -> adminService.adminResumeCar(5L, 50L));
-    }
-
-    @Test
-    public void testAdminResumeCarRejectsNonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class,
-                () -> adminService.adminResumeCar(5L, 99L));
-    }
-
-    @Test
-    public void testCatalogModerationRejectsANonAdminCaller() {
-        // 1. Arrange
-        Mockito.when(userService.findRolesForUser(99L)).thenReturn(List.of(UserRole.USER));
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class, () -> adminService.rejectCatalogEntry(8L, 99L));
     }
 
     @Test
@@ -598,7 +485,6 @@ public class AdminServiceImplTest {
         Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(
                 Optional.of(CarBrand.builder().id(3L).name("Fiat").validated(false).build()));
         Mockito.when(carBrandService.markAsValidated(3L)).thenReturn(approved);
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
         final CarBrand result = adminService.validateCarBrand(3L, ACTING_ADMIN_ID);
@@ -611,7 +497,6 @@ public class AdminServiceImplTest {
     public void testValidateCarBrandRejectsAnUnknownBrand() {
         // 1. Arrange
         Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.empty());
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> adminService.validateCarBrand(3L, ACTING_ADMIN_ID));
@@ -620,7 +505,6 @@ public class AdminServiceImplTest {
     @Test
     public void testValidateCatalogEntryRejectsAnUnknownModel() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carModelService.findById(8L)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
@@ -630,7 +514,6 @@ public class AdminServiceImplTest {
     @Test
     public void testRejectCatalogEntryRejectsAnUnknownModel() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carModelService.findById(8L)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
@@ -642,7 +525,6 @@ public class AdminServiceImplTest {
         // 1. Arrange
         final CarModel model = CarModel.builder().id(8L).name("Cronos").validated(true).type(Car.Type.SEDAN)
                 .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build()).build();
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         givenModel(model);
 
         // 2. Act
@@ -657,7 +539,6 @@ public class AdminServiceImplTest {
     public void testRejectCarBrandRejectsAValidatedBrand() {
         // 1. Arrange
         final CarBrand brand = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.of(brand));
 
         // 2. Act
@@ -671,7 +552,6 @@ public class AdminServiceImplTest {
     @Test
     public void testRejectCarBrandRejectsAnUnknownBrand() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
@@ -742,7 +622,6 @@ public class AdminServiceImplTest {
     @Test
     public void testRejectCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
         // 1. Arrange
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         givenModel(pendingModel(8L, "Piruloto"));
         Mockito.when(carService.clearCarModels(List.of(8L)))
                 .thenReturn(Map.of(8L, List.of(carWithoutModel(5L, Car.Status.DEACTIVATED))));
@@ -757,7 +636,6 @@ public class AdminServiceImplTest {
     @Test
     public void testRejectCatalogEntryDecidesWithTheModelReadUnderTheLock() {
         // 1. Arrange - another admin approved the model after this request read it
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
         final CarModel approved = pendingModel(8L, "Piruloto");
         approved.setValidated(true);
@@ -774,7 +652,6 @@ public class AdminServiceImplTest {
     @Test
     public void testValidateCatalogEntryOfAModelRejectedMeanwhileIsNotFound() {
         // 1. Arrange - another admin rejected the model after this request read it
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
         Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.empty());
 
@@ -788,7 +665,6 @@ public class AdminServiceImplTest {
     }
 
     private void givenRejectedCars(final List<Long> modelIds, final Map<Long, List<Car>> carsByModel) {
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carService.clearCarModels(modelIds)).thenReturn(carsByModel);
         Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
     }

@@ -192,6 +192,20 @@ class CarPatchHttpTest {
         assertEquals("paused", carColumn("status"));
     }
 
+    @ParameterizedTest
+    @CsvSource({"active, admin_paused", "admin_paused, active"})
+    void testAnOwnerNeitherPutsNorReleasesAnAdminPause(final String current, final String target) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = ?", current);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"" + target + "\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(current, carColumn("status"));
+    }
+
     @Test
     void testAnAdminCannotReleaseThePauseOfTheirOwnCar() throws Exception {
         // 1.Arrange
