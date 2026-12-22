@@ -11,7 +11,6 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
-import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
@@ -126,19 +125,11 @@ public final class ModelCatalogSupport {
             final Long excludeCarId,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        requireModel(modelId);
-        if (excludeCarId == null) {
-            return Response.noContent().build();
+        if (excludeCarId != null) {
+            carResourceAccess.requireViewableCar(excludeCarId, viewer);
         }
-        final Car car = carResourceAccess.requireViewableCar(excludeCarId, viewer);
-        final long carModelId = car.getCarModel()
-                .map(CarModel::getId)
-                .orElse(-1L);
-        if (carModelId != modelId) {
-            throw new CarNotFoundException(excludeCarId);
-        }
-        return carMarketInsightService.getPriceMarketInsightForCar(car, excludeCarId)
-                .map(insight -> Response.ok(PriceMarketInsightDto.from(insight, modelId, uriInfo)).build())
-                .orElse(Response.noContent().build());
+        return carMarketInsightService.getPriceMarketInsightForModel(modelId, excludeCarId)
+                .map(insight -> Response.ok(PriceMarketInsightDto.from(insight, uriInfo)).build())
+                .orElseGet(() -> Response.noContent().build());
     }
 }

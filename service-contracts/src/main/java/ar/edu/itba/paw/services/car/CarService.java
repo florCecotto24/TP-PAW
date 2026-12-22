@@ -232,14 +232,6 @@ public interface CarService {
             Long excludeCarId);
 
     /**
-     * Market price stats (min / max / average) for active cars with the same brand and model.
-     * {@code excludeCarId} omits one car when editing (typically the current one).
-     * Delegates to {@link CarMarketInsightService}.
-     */
-    Optional<CarPriceMarketInsight> getPriceMarketInsightForCar(
-            Car car, Long excludeCarId);
-
-    /**
      * Market badge context per car id for consumer browse cards. Missing keys mean no badge for that card.
      * Delegates to {@link CarMarketInsightService}.
      */

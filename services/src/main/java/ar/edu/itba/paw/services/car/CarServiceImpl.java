@@ -887,13 +887,6 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<CarPriceMarketInsight> getPriceMarketInsightForCar(
-            final Car car, final Long excludeCarId) {
-        return carMarketInsightService.getPriceMarketInsightForCar(car, excludeCarId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(
             final List<CarCard> cards) {
         return carMarketInsightService.resolveConsumerPriceMarketContexts(cards);

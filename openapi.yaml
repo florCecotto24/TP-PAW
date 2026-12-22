@@ -2227,12 +2227,12 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [catalog]
-      summary: Estadísticas de precio comparables para el modelo
+      summary: Estadísticas de precio de los autos del modelo
       description: >
-        Sin `excludeCar`, 204 (no hay auto de referencia a excluir). Con
-        `excludeCar` (URN del auto), agrega min/max/promedio de `dayPrice` entre los autos
-        elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
-        disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
+        Mínimo, máximo y promedio de `dayPrice` entre los autos elegibles del modelo (catálogo
+        validado, dueño no bloqueado, con disponibilidad activa). Sin `excludeCar`, de todos,
+        si son al menos dos; con `excludeCar` (URN de un auto del modelo), de los demás, para
+        comparar ese auto con ellos. 204 si no alcanzan.
         Un modelo pendiente responde 404 a quien no puede leerlo, como `GET /models/{modelId}`.
         `excludeCar` tiene que ser un auto que el caller puede leer (mismas reglas que
         `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
@@ -2241,7 +2241,8 @@ paths:
           in: query
           schema: { type: string, format: uri }
           description: >
-            Viene completo en `links.price-insight` del auto; el cliente sigue ese link.
+            Auto que queda afuera. Viene completo en `links.price-insight` del auto; el cliente sigue ese
+            link. El `links.price-insight` del modelo no lo lleva.
       security: []
       responses:
         "200":
@@ -2249,7 +2250,8 @@ paths:
           content:
             application/vnd.paw.pricemarketinsight.v1+json:
               schema: { $ref: "#/components/schemas/PriceMarketInsightDto" }
-        "204": { description: Sin auto de referencia o sin comparables. }
+        "204": { description: No hay autos suficientes. }
+        "400": { description: "`excludeCar` no es una URN de auto válida." }
         "404": { $ref: "#/components/responses/NotFound" }
 
   #############################################################################
@@ -3446,9 +3448,8 @@ components:
     PriceMarketInsightDto:
       type: object
       description: >
-        Estadísticas de `dayPrice` entre autos comparables (mismo par
-        marca/modelo, catálogo validado, dueño no bloqueado, con disponibilidad
-        activa), excluyendo el auto de referencia.
+        Estadísticas de `dayPrice` de los autos de un modelo (catálogo validado, dueño no
+        bloqueado, con disponibilidad activa), sin el auto de `excludeCar` si se pidió.
       properties:
         minPrice: { type: number }
         maxPrice: { type: number }
@@ -3457,7 +3458,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/SelfLinks"
-          description: self (URI canónica del insight bajo el modelo).
+          description: self (la URL pedida, con su `excludeCar` si lo tenía).
 
     ModelCreateDto:
       type: object

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
@@ -15,7 +14,15 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
  */
 public interface CarMarketInsightService {
 
-    Optional<CarPriceMarketInsight> getPriceMarketInsightForCar(Car car, Long excludeCarId);
+    /**
+     * Day-price statistics of the cars of a model on the market. With {@code excludeCarId}, of the other cars of
+     * the model, however few; without it, of all of them, when there are at least
+     * {@link CarPriceMarketInsight#MIN_COMPARABLE_CARS}. Empty when there are not enough cars.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code excludeCarId} is not a car of the model
+     */
+    Optional<CarPriceMarketInsight> getPriceMarketInsightForModel(long modelId, Long excludeCarId);
 
     Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(List<CarCard> cards);
 }

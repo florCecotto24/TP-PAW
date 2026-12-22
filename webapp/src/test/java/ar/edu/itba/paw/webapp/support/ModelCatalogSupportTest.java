@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.util.Locale;
 import java.util.Optional;
 
 import javax.ws.rs.core.Response;
@@ -20,7 +19,6 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
-import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
@@ -56,31 +54,10 @@ class ModelCatalogSupportTest {
     }
 
     @Test
-    void testPriceInsightRejectsExcludeCarFromOtherModel() {
-        // 1.Arrange
-        final long brandId = 1L;
-        final long modelId = 10L;
-        final long excludeCarId = 55L;
-        stubModel(modelId);
-        final Car car = Mockito.mock(Car.class);
-        final CarModel otherModel = Mockito.mock(CarModel.class);
-        Mockito.when(otherModel.getId()).thenReturn(99L);
-        Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
-        Mockito.when(car.getOwner()).thenReturn(User.identities(7L, "owner@example.com", "Owner", "User"));
-        Mockito.when(car.getCarModel()).thenReturn(Optional.of(otherModel));
-        Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(CarNotFoundException.class,
-                () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
-    }
-
-    @Test
     void testPriceInsightHidesACarTheViewerCannotRead() {
         // 1.Arrange: a paused car of this very model, asked for anonymously
         final long modelId = 10L;
         final long excludeCarId = 55L;
-        stubModel(modelId);
         final Car car = Mockito.mock(Car.class);
         Mockito.when(car.getStatus()).thenReturn(Car.Status.PAUSED);
         Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
@@ -88,20 +65,6 @@ class ModelCatalogSupportTest {
         // 2.Act / 3.Assert: the same 404 as a car that does not exist
         Assertions.assertThrows(CarNotFoundException.class,
                 () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
-    }
-
-    @Test
-    void testPriceInsightNoContentWhenExcludeCarMissing() {
-        // 1.Arrange
-        final long brandId = 1L;
-        final long modelId = 10L;
-        stubModel(modelId);
-
-        // 2.Act
-        final Response response = support.priceInsightResponse(modelId, null, null, null);
-
-        // 3.Assert
-        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
     }
 
     @Test

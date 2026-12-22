@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
@@ -44,7 +43,6 @@ import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
-import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
@@ -185,23 +183,6 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertTrue(result.isEmpty());
-    }
-
-    @Test
-    public void testGetPriceMarketInsightForCarDelegatesToMarketInsightService() {
-        final Car car = Car.builder()
-                .id(1L)
-                .owner(User.identities(2L, "o@test.com", "O", "O"))
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .build();
-        final CarPriceMarketInsight insight = new CarPriceMarketInsight(
-                new BigDecimal("10000.00"), new BigDecimal("15000.00"), new BigDecimal("12500.50"), 3L);
-        Mockito.when(carMarketInsightService.getPriceMarketInsightForCar(car, 42L))
-                .thenReturn(Optional.of(insight));
-
-        Assertions.assertEquals(Optional.of(insight), carService.getPriceMarketInsightForCar(car, 42L));
     }
 
     @Test
