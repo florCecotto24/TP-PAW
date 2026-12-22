@@ -5,13 +5,13 @@ import javax.ws.rs.BadRequestException;
 import ar.edu.itba.paw.exception.MessageKeys;
 
 /**
- * Resolved pagination query params for a single collection request (1-based {@code page},
- * clamped {@code pageSize}). Controllers pass {@link #getZeroBasedPage()} to services/DAOs.
+ * Resolved pagination query params for a single collection request (1-based {@code page} and
+ * {@code pageSize}). Controllers pass {@link #getZeroBasedPage()} to services/DAOs.
  *
- * Guidelines ask for a pageSize ceiling: we sanitize via clamp to
- * {@code [1, maxPageSize]} (same policy the guidelines approved as an alternative to {@code 400}).
- * OpenAPI documents {@code maximum} per collection; Bean Validation {@code @Max} on each
- * {@code @QueryParam} would duplicate the property-driven max.
+ * A {@code pageSize} below 1 or above the collection's maximum is a {@code 400}
+ * ({@code error.invalidPageSize}), never silently replaced: the client gets the size it asked for or
+ * an error. Without {@code pageSize} the collection's default applies. The maximum comes from the
+ * properties of each collection, so it is checked here and not with a {@code @Max} on each param.
  *
  * {@code page} is also capped so {@code (page - 1) * pageSize} cannot overflow a 32-bit DAO
  * {@code OFFSET} (malicious {@code ?page=30000000} → empty page, not SQL error / 500).
@@ -31,11 +31,13 @@ public final class PaginationParams {
             final Integer pageSizeParam,
             final int defaultPageSize,
             final int maxPageSize) {
-        final int rawSize = pageSizeParam != null && pageSizeParam > 0
-                ? pageSizeParam
-                : defaultPageSize;
         final int safeMax = Math.max(1, maxPageSize);
-        final int pageSize = Math.min(Math.max(1, rawSize), safeMax);
+        if (pageSizeParam != null && (pageSizeParam < 1 || pageSizeParam > safeMax)) {
+            throw new BadRequestException(MessageKeys.ERROR_INVALID_PAGE_SIZE);
+        }
+        final int pageSize = pageSizeParam != null
+                ? pageSizeParam
+                : Math.min(Math.max(1, defaultPageSize), safeMax);
         // Zero-based offset = (page - 1) * pageSize must fit in a signed 32-bit int.
         final int maxZeroBasedPage = Integer.MAX_VALUE / pageSize;
         final int maxOneBasedPage = maxZeroBasedPage == Integer.MAX_VALUE
@@ -53,7 +55,7 @@ public final class PaginationParams {
         return page;
     }
 
-    /** Effective page size after defaulting and clamping (also echoed in {@code Link}). */
+    /** Page size asked for, or the collection's default (also echoed in {@code Link}). */
     public int getPageSize() {
         return pageSize;
     }

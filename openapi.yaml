@@ -2406,8 +2406,9 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 8 }
       description: >
-        Tamaño de página efectivo (clamp máx. 100). Default 8 para colecciones
-        generales (usuarios, reservas, favoritos).
+        Tamaño de página. Default 8 para colecciones generales (usuarios, reservas,
+        favoritos). Menor que 1 o mayor que el máximo de la colección → `400`
+        (`error.invalidPageSize`).
     pageSizeCatalog:
       name: pageSize
       in: query

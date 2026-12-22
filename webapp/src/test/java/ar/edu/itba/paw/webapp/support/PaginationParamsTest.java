@@ -11,14 +11,39 @@ import org.junit.jupiter.api.Test;
 class PaginationParamsTest {
 
     @Test
-    void testResolveClampsPageSizeToMax() {
+    void testResolveRejectsPageSizeAboveMax() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertThrows(BadRequestException.class, () -> PaginationParams.resolve(1, 1000, 8, 100));
+    }
+
+    @Test
+    void testResolveRejectsPageSizeZero() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertThrows(BadRequestException.class, () -> PaginationParams.resolve(1, 0, 8, 100));
+    }
+
+    @Test
+    void testResolveRejectsNegativePageSize() {
+        // 1.Arrange / 2.Act / 3.Assert
+        assertThrows(BadRequestException.class, () -> PaginationParams.resolve(1, -5, 8, 100));
+    }
+
+    @Test
+    void testResolveKeepsPageSizeAtMax() {
         // 1.Arrange / 2.Act
-        final PaginationParams params = PaginationParams.resolve(1, 10_000, 8, 100);
+        final PaginationParams params = PaginationParams.resolve(1, 100, 8, 100);
 
         // 3.Assert
-        assertEquals(1, params.getPage());
         assertEquals(100, params.getPageSize());
-        assertEquals(0, params.getZeroBasedPage());
+    }
+
+    @Test
+    void testResolveUsesDefaultWithoutPageSize() {
+        // 1.Arrange / 2.Act
+        final PaginationParams params = PaginationParams.resolve(1, null, 8, 100);
+
+        // 3.Assert
+        assertEquals(8, params.getPageSize());
     }
 
     @Test
