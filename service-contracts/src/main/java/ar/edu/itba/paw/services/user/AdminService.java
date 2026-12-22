@@ -50,6 +50,10 @@ public interface AdminService {
      */
     void deleteUser(long targetUserId, long actingAdminId);
 
+    /**
+     * Takes the car off the market, cancels its pending and accepted reservations and mails its owner. Does
+     * nothing when an admin had already paused it.
+     */
     void adminPauseCar(long carId, long actingAdminId);
 
     void adminResumeCar(long carId, long actingAdminId);

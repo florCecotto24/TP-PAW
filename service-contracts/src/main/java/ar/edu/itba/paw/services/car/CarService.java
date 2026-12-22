@@ -319,8 +319,12 @@ public interface CarService {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** Admin-only: transitions the car to {@link Car.Status#ADMIN_PAUSED}. Throws when the car does not exist. */
-    void markCarAsAdminPaused(long carId);
+    /**
+     * Admin-only: transitions the car to {@link Car.Status#ADMIN_PAUSED}. Throws when the car does not exist.
+     *
+     * @return {@code false} when an admin had already paused it, and nothing changed
+     */
+    boolean markCarAsAdminPaused(long carId);
 
     /** Admin-only: transitions a car from {@link Car.Status#ADMIN_PAUSED} back to {@link Car.Status#ACTIVE}.
      *  Throws when the car is not currently admin-paused. */

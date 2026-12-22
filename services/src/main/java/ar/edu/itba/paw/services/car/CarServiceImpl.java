@@ -735,7 +735,7 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void markCarAsAdminPaused(final long carId) {
+    public boolean markCarAsAdminPaused(final long carId) {
         // Serialize this status flip against concurrent status transitions and reservation writes on
         // the same car row (same PESSIMISTIC_WRITE lock as lockForReservationWrite). Reentrant when
         // reached through applyStatusTransition, which already holds the lock.
@@ -745,8 +745,12 @@ public class CarServiceImpl implements CarService {
         if (car.getStatus() == Car.Status.DEACTIVATED) {
             throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
         }
+        if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
+            return false;
+        }
         car.setStatus(Car.Status.ADMIN_PAUSED);
         car.setUpdatedAt(OffsetDateTime.now());
+        return true;
     }
 
     @Override

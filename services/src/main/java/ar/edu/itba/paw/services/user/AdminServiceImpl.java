@@ -200,7 +200,9 @@ public class AdminServiceImpl implements AdminService {
         if (car.getOwner().isAdmin()) {
             throw new AdminCannotPauseAdminCarException(carId);
         }
-        carService.markCarAsAdminPaused(carId);
+        if (!carService.markCarAsAdminPaused(carId)) {
+            return;
+        }
         reservationWorkflowService.cancelBlockingReservationsForAdminCarPause(carId);
         LOGGER.atInfo().addArgument(actingAdminId).addArgument(carId).log("Admin {} paused car {}");
         final User owner = car.getOwner();

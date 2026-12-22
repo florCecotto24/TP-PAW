@@ -393,6 +393,22 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testMarkCarAsAdminPausedLeavesACarAlreadyPausedByAnAdminAsItWas() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        car.setStatus(Car.Status.ADMIN_PAUSED);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final boolean paused = carService.markCarAsAdminPaused(1L);
+
+        // 3.Assert
+        Assertions.assertFalse(paused);
+        Assertions.assertEquals(lastChange, car.getUpdatedAt());
+    }
+
+    @Test
     public void testReleaseAdminCarPauseMovesUpdatedAtForward() {
         // 1.Arrange
         final long carId = 99L;

@@ -457,6 +457,47 @@ public class AdminServiceImplTest {
                 () -> adminService.adminPauseCar(5L, ACTING_ADMIN_ID));
     }
 
+    private static Car carOfAUser() {
+        return Car.builder()
+                .id(5L)
+                .owner(User.identities(50L, "owner@test.com", "Owner", "Test"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+    }
+
+    @Test
+    public void testAdminPauseCarMailsTheOwnerOfACarWithoutModel() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        final Car car = carOfAUser();
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+        Mockito.when(carService.markCarAsAdminPaused(5L)).thenReturn(true);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(car.getOwner())).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        adminService.adminPauseCar(5L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(1, emailService.mailedCarPauses().size());
+        Assertions.assertEquals("owner@test.com", emailService.mailedCarPauses().get(0).getOwnerEmail());
+    }
+
+    @Test
+    public void testAdminPauseCarDoesNotMailTheOwnerOfACarAlreadyPausedByAnAdmin() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(carOfAUser()));
+        Mockito.when(carService.markCarAsAdminPaused(5L)).thenReturn(false);
+
+        // 2. Act
+        adminService.adminPauseCar(5L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertTrue(emailService.mailedCarPauses().isEmpty());
+    }
+
     @Test
     public void testAdminResumeCarRejectsNonAdminCaller() {
         // 1. Arrange
