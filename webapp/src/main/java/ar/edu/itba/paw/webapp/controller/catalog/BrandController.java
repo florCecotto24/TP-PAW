@@ -26,6 +26,7 @@ import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
 import ar.edu.itba.paw.webapp.support.BrandCatalogSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
+import ar.edu.itba.paw.webapp.support.RestQueryParams;
 
 /**
  * Catalog brands ({@code /brands}, {@code /brands/{id}}). A brand's models are {@code GET /models?brand=<URN>}.
@@ -56,11 +57,13 @@ public class BrandController {
     @GET
     @Produces(VndMediaType.BRAND_V1_JSON)
     public Response listBrands(
-            @QueryParam("validated") final Boolean validated,
+            @QueryParam("validated") final String validated,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return brandCatalogSupport.listBrands(
-                validated, paginationSupport.forDefaultCollection(page, pageSizeParam), uriInfo);
+                RestQueryParams.optionalBoolean(validated),
+                paginationSupport.forDefaultCollection(page, pageSizeParam),
+                uriInfo);
     }
 
     @POST

@@ -125,6 +125,17 @@ class BrandListHttpTest {
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
+    @Test
+    void testAValidatedThatIsNeitherTrueNorFalseIsABadRequest() throws Exception {
+        // 1.Arrange — an admin, who may ask for the pending brands
+
+        // 2.Act
+        final MockHttpServletResponse response = list("maybe", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
     /** {@code signedInAs} null asks without a session; an empty {@code validated} leaves the param out. */
     private MockHttpServletResponse list(final String validated, final String signedInAs) throws Exception {
         return api.get(

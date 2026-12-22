@@ -1954,6 +1954,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
         "204": { description: Colección vacía. }
+        "400": { description: "`validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -2064,7 +2065,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
         "204": { description: Colección vacía. }
-        "400": { description: "`brand` no es una URN de marca válida." }
+        "400": { description: "`brand` no es una URN de marca válida, o `validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }

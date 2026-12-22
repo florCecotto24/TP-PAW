@@ -169,6 +169,17 @@ class ModelListHttpTest {
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
+    @Test
+    void testAValidatedThatIsNeitherTrueNorFalseIsABadRequest() throws Exception {
+        // 1.Arrange — an admin, who may ask for the pending models
+
+        // 2.Act
+        final MockHttpServletResponse response = list(ADMIN, "validated", "maybe");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
     /** {@code signedInAs} null asks without a session; {@code params} are name, value pairs. */
     private MockHttpServletResponse list(final String signedInAs, final String... params) throws Exception {
         return api.get(
