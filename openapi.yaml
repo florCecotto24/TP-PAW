@@ -1023,7 +1023,7 @@ paths:
         con patente); 403 si no sos owner/admin.
         `Accept: application/vnd.paw.car.summary.v1+json` → teaser (`CarSummaryDto`).
         Sin Accept de summary/private explícito se responde el detalle público.
-        Respuestas incluyen `ETag` derivado de `updatedAt`, la foto de portada y el MIME negociado.
+        Respuestas incluyen `ETag` derivado de `updatedAt`, la foto de portada, el modelo y el MIME negociado.
       parameters:
         - name: Accept
           in: header
@@ -1039,7 +1039,7 @@ paths:
           description: Auto.
           headers:
             ETag:
-              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}-{coverPictureId|none}`).
+              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}-{coverPictureId|none}-{modelId|none}`).
               schema: { type: string }
             Vary:
               description: Negociación por `Accept`; varía también según quién pide (`Authorization`).
@@ -2107,8 +2107,8 @@ paths:
       summary: Detalle de modelo (URN canónica)
       description: >
         Modelos validados son públicos. Modelos pendientes (`validated = false`) los ven un admin y el dueño
-        de un auto de ese modelo; para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente). Los links
-        `model`, `brand` y `price-insight` de un auto se omiten mientras su modelo está pendiente.
+        de un auto de ese modelo; para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente).
+        Un auto lleva los links `model`, `brand` y `price-insight` siempre que tiene modelo, también pendiente.
       security: []
       responses:
         "200":
@@ -2995,9 +2995,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/CarLinks"
           description: >
-            self, owner, cover (browse), pictures, availabilities, bookable-segments,
-            insurance, reviews, similar; model, brand y price-insight solo cuando el
-            teaser se sirve desde el recurso completo (GET /cars/{id} con Accept summary).
+            self, owner, pictures, availabilities, bookable-segments, insurance, reviews, similar; cover si el
+            auto tiene foto; model, brand y price-insight si tiene modelo (un auto cuyo modelo fue rechazado no
+            tiene).
 
     CarDto:
       type: object

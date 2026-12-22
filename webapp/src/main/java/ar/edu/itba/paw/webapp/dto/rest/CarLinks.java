@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.dto.rest;
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
@@ -17,29 +18,29 @@ public final class CarLinks {
     }
 
     /**
-     * Links of a car entity. {@code links.cover} is the canonical URN of its cover picture
-     * ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
+     * Links of a car entity. {@code links.model} and {@code links.brand} are there whenever the car has a model,
+     * also a pending one: who may read it is decided by the catalog resources. {@code links.cover} is the canonical
+     * URN of its cover picture ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
      */
     public static CarLinksDto forCar(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
-        // A pending model (and its brand) is admin-only, so its links would answer 404: they are left out.
-        final Long modelId = car.getCarModel().filter(m -> m.isValidated()).map(m -> m.getId()).orElse(null);
-        final Long brandId = car.getCarModel().filter(m -> m.isValidated()).map(m -> m.getBrandId()).orElse(null);
         final CarBuilder builder = car(car.getId(), car.getOwnerId(), uriInfo)
-                .modelId(modelId)
-                .brandId(brandId);
+                .modelId(car.getCarModel().map(CarModel::getId).orElse(null))
+                .brandId(car.getCarModel().map(CarModel::getBrandId).orElse(null));
         if (coverPictureId != null && coverPictureId > 0) {
             builder.coverPictureId(coverPictureId);
         }
         return builder.build();
     }
 
-    /** Browse/favorites card projection: {@code links.cover} → the cover picture's canonical URN. */
+    /** The same links as {@link #forCar}, from the card projection. */
     public static CarLinksDto forCarCard(final CarCard card, final UriInfo uriInfo) {
         final Long ownerId = card.getOwnerId();
         final CarBuilder builder = car(
                 card.getCarId(),
                 ownerId != null && ownerId > 0 ? ownerId : null,
-                uriInfo);
+                uriInfo)
+                .modelId(card.getModelId())
+                .brandId(card.getBrandId());
         if (card.getCoverPictureId() > 0) {
             builder.coverPictureId(card.getCoverPictureId());
         }

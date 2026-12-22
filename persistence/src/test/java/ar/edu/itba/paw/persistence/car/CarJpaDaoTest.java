@@ -387,6 +387,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(Long.valueOf(ownerId), similar.get(0).getOwnerId());
         Assertions.assertEquals(4, similar.get(0).getMinimumRentalDays());
         Assertions.assertFalse(similar.get(0).isModelPendingValidation());
+        Assertions.assertEquals(Long.valueOf(modelId), similar.get(0).getModelId());
         Assertions.assertEquals(new BigDecimal("100.00"), similar.get(0).getDayPrice());
     }
 
@@ -926,6 +927,42 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(new BigDecimal("80.00"), result.getContent().get(0).getDayPrice());
         Assertions.assertNull(result.getContent().get(1).getDayPrice());
         Assertions.assertEquals(2L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetOwnerCarCardsBringTheIdsOfAPendingModelAndItsBrand() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE WHERE id = ?", modelId);
+        insertCar(ownerId, "PEN001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(
+                OwnerCarSearchCriteria.builderFor(ownerId).page(0).pageSize(10).build());
+
+        // 3. Assert
+        final CarCard card = result.getContent().get(0);
+        Assertions.assertEquals(Long.valueOf(modelId), card.getModelId());
+        Assertions.assertEquals(Long.valueOf(brandIdOf(modelId)), card.getBrandId());
+    }
+
+    @Test
+    void testGetOwnerCarCardsBringACarWithoutAModel() {
+        // 1. Arrange — an admin rejected its model
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long carId = insertCar(
+                ownerId, "NOM001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET model_id = NULL WHERE id = ?", carId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(
+                OwnerCarSearchCriteria.builderFor(ownerId).page(0).pageSize(10).build());
+
+        // 3. Assert
+        final CarCard card = result.getContent().get(0);
+        Assertions.assertEquals(carId, card.getCarId());
+        Assertions.assertNull(card.getModelId());
+        Assertions.assertNull(card.getBrandId());
     }
 
     @Test

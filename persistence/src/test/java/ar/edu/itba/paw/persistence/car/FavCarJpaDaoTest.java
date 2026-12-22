@@ -235,6 +235,7 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(Long.valueOf(ownerId), card.getOwnerId());
         Assertions.assertEquals(4, card.getMinimumRentalDays());
         Assertions.assertTrue(card.isModelPendingValidation());
+        Assertions.assertEquals(Long.valueOf(modelId), card.getModelId());
     }
 
     @Test
