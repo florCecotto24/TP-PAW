@@ -318,7 +318,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final LocalDate from = periods.get(i).getStartInclusive();
             if (from.isBefore(minStart)) {
                 throw new AvailabilityRiderLeadViolationException(
-                        i, "validation.availabilityRow.from.riderLeadTime", minStart, pickupLeadHours);
+                        i, MessageKeys.CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME, minStart, pickupLeadHours);
             }
         }
     }

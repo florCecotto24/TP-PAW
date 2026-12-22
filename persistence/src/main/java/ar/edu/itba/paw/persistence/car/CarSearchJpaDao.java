@@ -446,7 +446,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     /**
      * Keeps cars whose "from" price falls in {@code position} vs the peer
      * brand/model average (same thresholds as {@link CarPriceMarketInsight#classifyDayPrice}),
-     * with at least two other active comparable cars.
+     * with at least {@link CarPriceMarketInsight#MIN_COMPARABLE_CARS} other active comparable cars.
      */
     private static void appendPriceMarketPositionFilter(
             final StringBuilder sql,
@@ -479,7 +479,8 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .append("    GROUP BY c_peer.id")
                 .append("  ) peer")
                 .append(") market ")
-                .append("WHERE market.sample_count >= 2 ");
+                .append("WHERE market.sample_count >= :minComparableCars ");
+        params.put("minComparableCars", CarPriceMarketInsight.MIN_COMPARABLE_CARS);
         final List<String> conditions = new ArrayList<>();
         boolean needsBelowThreshold = false;
         boolean needsAboveThreshold = false;

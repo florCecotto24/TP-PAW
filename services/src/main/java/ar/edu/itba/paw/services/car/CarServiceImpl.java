@@ -65,6 +65,8 @@ public class CarServiceImpl implements CarService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CarServiceImpl.class);
 
+    private static final int EXHAUSTION_SWEEP_BATCH_SIZE = 200;
+
     private static final Set<Car.Status> NOT_DEACTIVATED_STATUSES =
             Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(Car.Status.DEACTIVATED)));
 
@@ -496,13 +498,12 @@ public class CarServiceImpl implements CarService {
      */
     @Override
     public void refreshExhaustedCarsToPaused() {
-        final int batchSize = 200;
         Long afterId = null;
         int paused = 0;
         int scanned = 0;
         while (true) {
             final List<Long> activeCarIds =
-                    carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, afterId, batchSize);
+                    carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, afterId, EXHAUSTION_SWEEP_BATCH_SIZE);
             if (activeCarIds.isEmpty()) {
                 break;
             }
@@ -523,7 +524,7 @@ public class CarServiceImpl implements CarService {
                             .log("Failed to pause exhausted car (car id={})");
                 }
             }
-            if (activeCarIds.size() < batchSize) {
+            if (activeCarIds.size() < EXHAUSTION_SWEEP_BATCH_SIZE) {
                 break;
             }
         }
