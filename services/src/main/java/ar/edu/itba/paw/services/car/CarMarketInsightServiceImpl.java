@@ -81,8 +81,8 @@ public class CarMarketInsightServiceImpl implements CarMarketInsightService {
                                 .filter(s -> s.getCarId() != card.getCarId())
                                 .map(CarModelPriceSample::getMinPrice)
                                 .collect(Collectors.toList());
-                        return ConsumerCarCardMarketContext.fromInsight(
-                                aggregate(otherPrices), card.getDayPrice());
+                        return aggregate(otherPrices).flatMap(insight ->
+                                ConsumerCarCardMarketContext.fromInsight(insight, card.getDayPrice()));
                     })
                     .ifPresent(ctx -> contexts.put(card.getCarId(), ctx));
         }

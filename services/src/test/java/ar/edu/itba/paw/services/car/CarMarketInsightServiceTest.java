@@ -103,6 +103,23 @@ class CarMarketInsightServiceTest {
     }
 
     @Test
+    void testResolveConsumerPriceMarketContextsSkipsTheOnlyCarOfItsModel() {
+        // 1. Arrange
+        final CarCard card = CarCard.builder()
+                .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
+                .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
+        Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+                .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 5L, new BigDecimal("9000.00"))));
+
+        // 2. Act
+        final Map<Long, ConsumerCarCardMarketContext> contexts =
+                insightService.resolveConsumerPriceMarketContexts(List.of(card));
+
+        // 3. Assert
+        Assertions.assertTrue(contexts.isEmpty());
+    }
+
+    @Test
     void testResolveConsumerPriceMarketContextsReturnsPositionWhenComparable() {
         // 1. Arrange
         final CarCard card = CarCard.builder()
