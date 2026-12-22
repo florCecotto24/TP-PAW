@@ -15,16 +15,15 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentMatchers;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -126,11 +125,16 @@ public class CarServiceImplTest {
     @Mock
     private CarPictureService carPictureService;
 
-    @Spy
-    private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-
-    @InjectMocks
     private CarServiceImpl carService;
+
+    @BeforeEach
+    void setUp() {
+        carService = new CarServiceImpl(
+                carDao, userService, userLocaleService, carAvailabilityService, emailService, storedFileService,
+                adminService, carListingPolicyService, carMarketInsightService, carGalleryMediaService,
+                carExhaustionRowProcessor, reservationService, carModelService, carPictureService,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
 
     @Test
     public void testGetCarByIdWhenCarExists(){

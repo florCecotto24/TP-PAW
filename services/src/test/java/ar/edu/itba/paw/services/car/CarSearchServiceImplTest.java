@@ -9,13 +9,12 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -51,11 +50,14 @@ public class CarSearchServiceImplTest {
     @Mock
     private LocationService locationService;
 
-    @Spy
-    private Clock clock = Clock.fixed(Instant.parse("2026-05-01T12:00:00Z"), ZoneOffset.UTC);
-
-    @InjectMocks
     private CarSearchServiceImpl carSearchService;
+
+    @BeforeEach
+    void setUp() {
+        carSearchService = new CarSearchServiceImpl(
+                carSearchDao, carMarketInsightService, reservationTimingPolicy, locationService,
+                Clock.fixed(Instant.parse("2026-05-01T12:00:00Z"), ZoneOffset.UTC));
+    }
 
     // ---- Public browse: which query answers it is the service's decision ----
 
