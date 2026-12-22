@@ -24,7 +24,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  * authorized, they raise {@link CarNotFoundException} so "not found" masks "forbidden" (same policy
  * as {@link #requireViewableCar}).
  *
- * Public browse stays limited to {@link Car.Status#ACTIVE}. Reservation riders may also read a car
+ * Public browse stays limited to {@link Car.Status#ACTIVE} cars of owners who are not blocked. Reservation riders may also read a car
  * so hypermedia {@code links.car} on reservation DTOs remains followable after the listing is paused
  * or deactivated.
  */
@@ -48,7 +48,8 @@ public final class CarResourceAccess {
     /**
      * {@code GET /cars} ({@code @PreAuthorize}), in the order the list resolves its filters: {@code status}
      * without {@code owner} is the admin catalog; {@code similarTo} is public; {@code favoriteOf} is private to
-     * that user; {@code status} with {@code owner} is for that owner or an admin. Everything else is public.
+     * that user; {@code status} with {@code owner} is for that owner or an admin, except {@code active}, which
+     * is what everyone gets without it. Everything else is public.
      */
     public boolean canListCars(
             final String owner,
@@ -68,7 +69,11 @@ public final class CarResourceAccess {
             final Long favoritesOf = RestUriPaths.optionalId(favoriteOf, "users");
             return favoritesOf == null || isSelfOrAdmin(favoritesOf, viewer);
         }
-        return !byStatus || isSelfOrAdmin(ownerId, viewer);
+        return !byStatus || isOnlyActive(status) || isSelfOrAdmin(ownerId, viewer);
+    }
+
+    private static boolean isOnlyActive(final List<String> status) {
+        return status.stream().allMatch(CarRestEnums.toRestName(Car.Status.ACTIVE)::equalsIgnoreCase);
     }
 
     public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
@@ -85,9 +90,12 @@ public final class CarResourceAccess {
         return isAdmin();
     }
 
-    /** Only {@link Car.Status#ACTIVE} cars are readable without owner/admin/rider context (public browse). */
+    /**
+     * Only {@link Car.Status#ACTIVE} cars of an owner who is not blocked are readable without
+     * owner/admin/rider context, the same cars public browse lists.
+     */
     public boolean isPubliclyReadable(final Car car) {
-        return car.getStatus() == Car.Status.ACTIVE;
+        return car.getStatus() == Car.Status.ACTIVE && !car.getOwner().isBlocked();
     }
 
     /**

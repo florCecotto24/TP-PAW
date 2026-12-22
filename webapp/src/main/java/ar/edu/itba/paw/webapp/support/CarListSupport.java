@@ -28,7 +28,6 @@ import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
-import ar.edu.itba.paw.services.car.CarListingPolicyService;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
@@ -51,7 +50,6 @@ public final class CarListSupport {
     private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
 
     private final CarService carService;
-    private final CarListingPolicyService carListingPolicyService;
     private final CarMarketInsightService carMarketInsightService;
     private final AdminService adminService;
     private final CarResourceAccess carResourceAccess;
@@ -61,7 +59,6 @@ public final class CarListSupport {
 
     public CarListSupport(
             final CarService carService,
-            final CarListingPolicyService carListingPolicyService,
             final CarMarketInsightService carMarketInsightService,
             final AdminService adminService,
             final CarResourceAccess carResourceAccess,
@@ -69,7 +66,6 @@ public final class CarListSupport {
             final FavCarService favCarService,
             final CarPictureService carPictureService) {
         this.carService = carService;
-        this.carListingPolicyService = carListingPolicyService;
         this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
         this.carResourceAccess = carResourceAccess;
@@ -79,11 +75,12 @@ public final class CarListSupport {
     }
 
     /**
-     * Dispatches {@code GET /cars}: admin catalog ({@code status} without {@code ownerId}; {@code all}
-     * means every status), owner fleet ({@code ownerId}), cars similar to a car URN
-     * ({@code similarTo}), a user's favorite cars ({@code favoriteOf}), or public browse. Query params alone choose the branch; {@code Accept} only picks the
-     * representation among the ones the branch offers ({@code car.summary} everywhere,
-     * {@code car.private} only in the admin catalog), otherwise {@code 406}.
+     * Dispatches {@code GET /cars}: admin catalog ({@code status} without {@code owner}), a user's cars
+     * ({@code owner}, active ones unless {@code status} says otherwise), cars similar to a car URN
+     * ({@code similarTo}), a user's favorite cars ({@code favoriteOf}), or public browse. {@code status=all}
+     * means every status. Query params alone choose the branch and its members, never the viewer;
+     * {@code Accept} only picks the representation among the ones the branch offers ({@code car.summary}
+     * everywhere, {@code car.private} only in the admin catalog), otherwise {@code 406}.
      */
     public Response listCars(
             final int page,
@@ -144,7 +141,6 @@ public final class CarListSupport {
                     rating,
                     status,
                     sort,
-                    viewer,
                     uriInfo);
         }
 
@@ -225,16 +221,15 @@ public final class CarListSupport {
             final List<String> rating,
             final List<String> status,
             final String sort,
-            final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        // A status filter is for the owner or an admin only (@PreAuthorize); others see active cars.
-        final boolean selfOrAdmin = carResourceAccess.isSelfOrAdmin(ownerId, viewer);
         final List<Car.Type> categories = toCarTypes(category);
         final List<Car.Transmission> transmissions = toTransmissions(transmission);
         final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
         final List<String> ratingBands = rating == null ? List.of() : rating;
-        final List<Car.Status> statuses =
-                carListingPolicyService.resolveOwnerListingStatuses(toCarStatuses(status), selfOrAdmin);
+        // Any status but active is for the owner or an admin only (@PreAuthorize).
+        final List<Car.Status> statuses = status == null || status.isEmpty()
+                ? List.of(Car.Status.ACTIVE)
+                : toCarStatuses(status);
         final String internalSort = RestCarSortMapper.toInternalSort(sort);
         final var criteria = carService.buildOwnerCarSearchCriteria(
                 ownerId,
@@ -250,7 +245,7 @@ public final class CarListSupport {
                 paging.getPageSize(),
                 internalSort);
         final Page<CarCard> ownerPage = carService.getOwnerCarCards(criteria);
-        return pagedCarSummariesFromCards(ownerPage, paging, !selfOrAdmin, uriInfo);
+        return pagedCarSummariesFromCards(ownerPage, paging, uriInfo);
     }
 
     private Response listPublicBrowse(
@@ -297,23 +292,17 @@ public final class CarListSupport {
                 .priceMarketPositions(parsePriceMarketPositions(priceMarket))
                 .build();
         final Page<CarCard> searchPage = carService.browseCarCards(searchRequest);
-        return pagedCarSummariesFromCards(searchPage, paging, true, uriInfo);
+        return pagedCarSummariesFromCards(searchPage, paging, uriInfo);
     }
 
     private Response pagedCarSummariesFromCards(
             final Page<CarCard> page,
             final PaginationParams paging,
-            final boolean consumerBrowse,
             final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
-        final List<CarSummaryDto> dtos = consumerBrowse
-                ? toConsumerBrowseCarSummaries(page.getContent(), uriInfo)
-                : page.getContent().stream()
-                        .map(card -> CarSummaryDto.fromCarCard(card, uriInfo, null))
-                        .collect(Collectors.toList());
-        return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
+        return pagedSummariesOk(toConsumerBrowseCarSummaries(page.getContent(), uriInfo), paging, (int) page.getTotalItems(), uriInfo);
     }
 
     private List<CarSummaryDto> toConsumerBrowseCarSummaries(final List<CarCard> cards, final UriInfo uriInfo) {
@@ -386,7 +375,7 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         final Page<CarCard> favorites =
                 favCarService.findMyFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
-        return pagedCarSummariesFromCards(favorites, paging, true, uriInfo);
+        return pagedCarSummariesFromCards(favorites, paging, uriInfo);
     }
 
     private Response listSimilarCars(

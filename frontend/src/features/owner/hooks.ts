@@ -39,7 +39,7 @@ export function useMyCarsPage(
   filters: MyCarsFilters,
   pageIndex: number,
 ) {
-  const carsLink = useSessionStore((s) => s.currentUser?.links?.cars);
+  const carsLink = useSessionStore((s) => s.currentUser?.links?.['owned-cars']);
   return useQuery({
     queryKey: ['owner', 'cars', 'page', carsLink, filters, pageIndex],
     enabled: !!carsLink,

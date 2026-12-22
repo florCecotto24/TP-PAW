@@ -31,6 +31,15 @@ public final class RestUriUtils {
                 .build();
     }
 
+    /** Every car of {@code userId}, whatever its status: only for that user or an admin. */
+    public static URI userOwnedCarsUri(final UriInfo uriInfo, final long userId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("cars")
+                .queryParam("owner", userUri(uriInfo, userId).toString())
+                .queryParam("status", "all")
+                .build();
+    }
+
     /**
      * Reservations made by {@code userId} as a rider: {@code GET /reservations} keys collection filters off
      * the {@code rider}/{@code owner} user URNs (without either, the list is the admin-only branch).

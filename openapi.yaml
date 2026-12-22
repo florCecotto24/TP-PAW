@@ -783,10 +783,10 @@ paths:
         (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
         (`status=all` → TODO el catálogo); (2) `owner` →
-        "autos de este usuario": si el llamante es ese
-        usuario o admin, ve cualquier estado (o el filtro `status` explícito que
-        mande); cualquier otro llamante ve solo `active` y no puede pasar
-        `status` (403); (3) browse público → siempre `active` únicamente.
+        "autos de este usuario": sin `status`, solo los `active`, la misma lista
+        para cualquier llamante; `status=active` es lo mismo, y cualquier otro
+        estado (o `status=all`, todos) es solo para ese usuario o un admin
+        (403 al resto). La lista pública de un dueño bloqueado está vacía; (3) browse público → siempre `active` únicamente.
         `Accept` solo selecciona la representación entre las que ofrece cada
         caso y nunca modifica la membresía de la colección: `car.summary` en
         los tres casos (default ante `*/*`) y `car.private` (con patente) solo
@@ -818,7 +818,10 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: 'URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.'
+          description: >
+            URN del dueño (`?owner=/users/5`): sus autos activos, los mismos para cualquier llamante
+            (`user.links.cars`). Con `status=all`, todos los suyos, solo para él o un admin
+            (`links.owned-cars` de `user.private`).
         - name: favoriteOf
           in: query
           schema: { type: string, format: uri }
@@ -921,10 +924,9 @@ paths:
                 - type: string
                   enum: [all]
           description: >
-            Repetible. Filtro por estado. Solo el dueño (vía `owner` propio) o un admin pueden
-            filtrar por estado. Sin `owner`, cualquier `status` selecciona el catálogo admin
-            filtrado por esos estados y requiere admin; el valor especial único `all` lo trae
-            completo.
+            Repetible. Filtro por estado; el valor especial único `all` trae todos. Con `owner`,
+            `active` es público y los demás son solo para ese dueño o un admin. Sin `owner`,
+            cualquier `status` selecciona el catálogo admin y requiere admin.
         - name: sort
           in: query
           schema: { type: string, enum: [price_asc, price_desc, rating_desc, recent, name] }
@@ -936,7 +938,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: >
-            `status` sin `owner` sin ser admin, `status` con el `owner` de otro usuario sin ser admin,
+            `status` sin `owner` sin ser admin, un `status` distinto de `active` con el `owner` de otro usuario sin ser admin,
             o `favoriteOf` de otro usuario sin ser admin. Sin sesión, esos mismos casos responden `401`.
           content:
             application/vnd.paw.error.v1+json:
@@ -2506,7 +2508,14 @@ components:
             Con foto, lleva `?v=` con la versión de la foto actual: una foto nueva es un link nuevo
             (el `ETag` del binario se queda). Sin foto, sin `v`. El cliente usa el link tal cual y le
             agrega `size`.
-        cars: { type: string, format: uri }
+        cars:
+          type: string
+          format: uri
+          description: "Sus autos activos: `GET /cars?owner=<URN>`."
+        owned-cars:
+          type: string
+          format: uri
+          description: "Solo en `user.private`: todos sus autos, en cualquier estado (`GET /cars?owner=<URN>&status=all`)."
         reservations: { type: string, format: uri }
         owned-reservations: { type: string, format: uri }
         favorites: { type: string, format: uri }

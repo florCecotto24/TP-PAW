@@ -10,7 +10,7 @@ import type { ApiResponse } from '../../api/client';
 import { followAllPages } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import type { UserDto } from '../../api/types';
-import { idFromUri } from '../../api/uri';
+import { idFromUri, withoutQueryParam } from '../../api/uri';
 import { shiftMonth } from '../../i18n/dateFormat';
 import type {
   AvailabilityCreateDto,
@@ -132,11 +132,13 @@ export interface OwnerCarsQuery {
   sort?: string;
 }
 
+/** `carsLink` (`owned-cars`) asks for every status; the statuses chosen in the filter replace that. */
 export function fetchOwnerCars(
   carsLink: string,
   opts: OwnerCarsQuery = {},
 ): Promise<ApiResponse<CarSummaryDto[]>> {
-  return sessionClient.get<CarSummaryDto[]>(carsLink, {
+  const link = opts.status?.length ? withoutQueryParam(carsLink, 'status') : carsLink;
+  return sessionClient.get<CarSummaryDto[]>(link, {
     accept: MediaTypes.carSummary,
     query: {
       page: opts.page ?? 1,

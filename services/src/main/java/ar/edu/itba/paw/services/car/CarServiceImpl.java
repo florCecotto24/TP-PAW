@@ -218,6 +218,11 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional(readOnly = true)
     public Page<CarCard> getOwnerCarCards(final OwnerCarSearchCriteria criteria) {
+        // Same rule as public browse: a blocked owner's cars are not on offer.
+        if (criteria.isPublicListing()
+                && userService.getUserById(criteria.getOwnerId()).map(User::isBlocked).orElse(false)) {
+            return new Page<>(List.of(), criteria.getPage(), criteria.getPageSize(), 0L);
+        }
         return carDao.getOwnerCarCards(criteria);
     }
 
@@ -468,15 +473,6 @@ public class CarServiceImpl implements CarService {
         return carSearchService.buildOwnerCarSearchCriteria(
                 ownerId, category, transmission, powertrain, priceMin, priceMax,
                 carStatus, rating, textQuery, page, pageSize, sort, excludeCarId);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: pure in-memory policy (no persistence).
-     */
-    @Override
-    public List<Car.Status> resolveOwnerListingStatuses(
-            final List<Car.Status> requestedStatuses, final boolean viewerIsSelfOrAdmin) {
-        return carListingPolicyService.resolveOwnerListingStatuses(requestedStatuses, viewerIsSelfOrAdmin);
     }
 
     /**

@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
@@ -23,18 +21,6 @@ public class CarListingPolicyServiceImpl implements CarListingPolicyService {
     @Autowired
     public CarListingPolicyServiceImpl(final UserService userService) {
         this.userService = userService;
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: pure in-memory default status filter (no persistence).
-     */
-    @Override
-    public List<Car.Status> resolveOwnerListingStatuses(
-            final List<Car.Status> requestedStatuses, final boolean viewerIsSelfOrAdmin) {
-        if (requestedStatuses != null && !requestedStatuses.isEmpty()) {
-            return requestedStatuses;
-        }
-        return viewerIsSelfOrAdmin ? null : List.of(Car.Status.ACTIVE);
     }
 
     @Override

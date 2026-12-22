@@ -80,7 +80,10 @@ public interface CarService {
      */
     void lockForGalleryWrite(long ownerId, long carId);
 
-    /** All cars for the owner (with or without an active/paused listing), paginated and filtered. */
+    /**
+     * Cars of the owner that match the filters, paginated. The public listing (only {@code ACTIVE} cars) is
+     * empty while the owner is blocked.
+     */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
     /**
@@ -193,16 +196,6 @@ public interface CarService {
             int pageSize,
             String sort,
             Long excludeCarId);
-
-    /**
-     * Resolves which car statuses are visible for an owner-scoped listing ({@code GET /cars?ownerId=}):
-     * the caller's own explicit filter when present (assumes the caller already checked the viewer is
-     * allowed to filter by status), or {@code null} (no filter, i.e. every status) for the owner/admin
-     * default view, or {@code ACTIVE}-only for any other viewer — browsing "cars owned by X" publicly
-     * only shows currently-active listings, paused/deactivated/pending cars stay private to their owner.
-     * Delegates to {@link CarListingPolicyService}.
-     */
-    List<Car.Status> resolveOwnerListingStatuses(List<Car.Status> requestedStatuses, boolean viewerIsSelfOrAdmin);
 
     /**
      * Market price stats (min / max / average) for active cars with the same brand and model.

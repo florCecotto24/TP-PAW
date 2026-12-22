@@ -21,6 +21,7 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
@@ -65,6 +66,7 @@ class ModelCatalogSupportTest {
         final CarModel otherModel = Mockito.mock(CarModel.class);
         Mockito.when(otherModel.getId()).thenReturn(99L);
         Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
+        Mockito.when(car.getOwner()).thenReturn(User.identities(7L, "owner@example.com", "Owner", "User"));
         Mockito.when(car.getCarModel()).thenReturn(Optional.of(otherModel));
         Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
 

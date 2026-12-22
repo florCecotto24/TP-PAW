@@ -7,6 +7,7 @@ public final class UserLinksDto extends ResourceLinksDto {
 
     private String profilePicture;
     private String cars;
+    private String ownedCars;
     private String reservations;
     private String ownedReservations;
     private String favorites;
@@ -43,6 +44,17 @@ public final class UserLinksDto extends ResourceLinksDto {
     @JsonProperty("cars")
     public String getCars() {
         return cars;
+    }
+
+    /** Sets {@code owned-cars}; a {@code null} URI leaves the relation out. */
+    public UserLinksDto withOwnedCars(final String uri) {
+        this.ownedCars = uri;
+        return this;
+    }
+
+    @JsonProperty("owned-cars")
+    public String getOwnedCars() {
+        return ownedCars;
     }
 
     /** Sets {@code reservations}; a {@code null} URI leaves the relation out. */

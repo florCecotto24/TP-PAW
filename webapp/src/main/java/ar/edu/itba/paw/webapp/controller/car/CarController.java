@@ -84,9 +84,9 @@ public class CarController {
 
     // A single collection whose membership is chosen only by
     // query params, never by the MIME type (see openapi.yaml for the full per-branch breakdown):
-    // status without ownerId (admin catalog filtered by status, admin only; status=all means every
-    // status) / ownerId (self-or-admin sees every
-    // status, anyone else sees active-only and can't pass status) / similarTo=<car URN> (active
+    // status without owner (admin catalog filtered by status, admin only; status=all means every
+    // status) / owner=<user URN> (that user's active cars, the same for everyone; any other status is
+    // for that user or an admin) / similarTo=<car URN> (active
     // cars similar to that one) / favoriteOf=<user URN> (that user's favorites, self or admin only)
     // / neither (public browse, active-only). Accept only picks the representation among the ones each branch offers
     // (car.summary everywhere, car.private only in the admin catalog). Who may use each filter is

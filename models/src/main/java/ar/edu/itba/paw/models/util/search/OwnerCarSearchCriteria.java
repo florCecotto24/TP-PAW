@@ -25,6 +25,8 @@ import java.util.List;
  */
 public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
+    private static final List<String> PUBLIC_STATUS_FILTERS = List.of("active");
+
     private final long ownerId;
     private final List<String> carStatusFilters;
     private final String textQuery;
@@ -33,8 +35,8 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
     /**
      * When true, the DAO pre-sorts the result so cars with at least one reservation pending a refund-proof
      * upload come first (then the user-selected sort applies as a secondary criterion). Only the owner's
-     * own /my-cars hub uses this — counterparty-profile grids leave it false because the visiting user
-     * has no need to see the owner's refund obligations.
+     * own /my-cars hub uses this: it is always false in a public listing, whose order must not tell
+     * visitors about the owner's refund obligations.
      */
     private final boolean prioritizeRefundPending;
 
@@ -45,7 +47,7 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         this.carStatusFilters = b.carStatusFilters == null ? List.of() : List.copyOf(b.carStatusFilters);
         this.textQuery = b.textQuery != null && !b.textQuery.isBlank() ? b.textQuery.trim() : null;
         this.excludeCarId = b.excludeCarId;
-        this.prioritizeRefundPending = b.prioritizeRefundPending;
+        this.prioritizeRefundPending = b.prioritizeRefundPending && !isPublicListing();
     }
 
     /** Entry point for the builder; {@code ownerId} is the only mandatory field. */
@@ -59,6 +61,11 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
     public List<String> getCarStatusFilters() {
         return carStatusFilters;
+    }
+
+    /** The listing anyone may read: only {@code active} cars. */
+    public boolean isPublicListing() {
+        return carStatusFilters.equals(PUBLIC_STATUS_FILTERS);
     }
 
     public String getTextQuery() {

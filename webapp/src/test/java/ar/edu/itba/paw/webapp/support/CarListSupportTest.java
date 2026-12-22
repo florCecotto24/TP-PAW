@@ -31,7 +31,6 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.services.car.CarListingPolicyService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
@@ -54,8 +53,6 @@ class CarListSupportTest {
 
     @Mock
     private CarService carService;
-    @Mock
-    private CarListingPolicyService carListingPolicyService;
     @Mock
     private CarMarketInsightService carMarketInsightService;
     @Mock
@@ -81,7 +78,6 @@ class CarListSupportTest {
         pageSize = paginationProperties.getUiPageSize();
         support = new CarListSupport(
                 carService,
-                carListingPolicyService,
                 carMarketInsightService,
                 adminService,
                 new CarResourceAccess(carService, reservationService),

@@ -199,15 +199,6 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testResolveOwnerListingStatusesDelegatesToListingPolicyService() {
-        final List<Car.Status> requested = List.of(Car.Status.PAUSED);
-        Mockito.when(carListingPolicyService.resolveOwnerListingStatuses(requested, false))
-                .thenReturn(requested);
-
-        Assertions.assertEquals(requested, carService.resolveOwnerListingStatuses(requested, false));
-    }
-
-    @Test
     public void testToggleCarStatusFromPausedToActiveThrowsWhenOwnerIsBlocked() {
         // 1.Arrange
         final long ownerId = 42L;

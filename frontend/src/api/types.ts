@@ -38,7 +38,10 @@ export interface UserDto {
   links: Links & {
     identityDocument?: string;
     licenseDocument?: string;
+    /** Active cars of the user, the same for everyone. */
     cars?: string;
+    /** Every car of the user, whatever its status (user.private). */
+    'owned-cars'?: string;
     reservations?: string;
     'owned-reservations'?: string;
     favorites?: string;
