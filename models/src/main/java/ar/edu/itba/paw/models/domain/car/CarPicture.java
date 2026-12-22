@@ -163,12 +163,12 @@ public class CarPicture {
         if (!(o instanceof CarPicture)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((CarPicture) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((CarPicture) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 
     @Override

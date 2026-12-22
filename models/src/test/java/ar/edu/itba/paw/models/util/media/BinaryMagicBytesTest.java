@@ -2,8 +2,9 @@ package ar.edu.itba.paw.models.util.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -12,19 +13,19 @@ class BinaryMagicBytesTest {
     @Test
     void testSniffMimeRecognizesPdfJpegPng() {
         // 1.Arrange / 2.Act / 3.Assert
-        assertEquals("application/pdf", BinaryMagicBytes.sniffMime(new byte[] {0x25, 0x50, 0x44, 0x46}));
-        assertEquals("image/jpeg", BinaryMagicBytes.sniffMime(new byte[] {(byte) 0xff, (byte) 0xd8, 0x00}));
-        assertEquals(
-                "image/png",
+        assertEquals(Optional.of("application/pdf"), BinaryMagicBytes.sniffMime(new byte[] {0x25, 0x50, 0x44, 0x46}));
+        assertEquals(Optional.of("image/jpeg"),
+                BinaryMagicBytes.sniffMime(new byte[] {(byte) 0xff, (byte) 0xd8, 0x00}));
+        assertEquals(Optional.of("image/png"),
                 BinaryMagicBytes.sniffMime(new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}));
     }
 
     @Test
     void testSniffMimeRejectsUnknownAndSvgMarkup() {
         // 1.Arrange / 2.Act / 3.Assert
-        assertNull(BinaryMagicBytes.sniffMime(null));
-        assertNull(BinaryMagicBytes.sniffMime(new byte[] {0x3c, 0x73, 0x76, 0x67})); // "<svg"
-        assertNull(BinaryMagicBytes.sniffMime(new byte[] {0x00}));
+        assertTrue(BinaryMagicBytes.sniffMime(null).isEmpty());
+        assertTrue(BinaryMagicBytes.sniffMime(new byte[] {0x3c, 0x73, 0x76, 0x67}).isEmpty()); // "<svg"
+        assertTrue(BinaryMagicBytes.sniffMime(new byte[] {0x00}).isEmpty());
     }
 
     @Test
@@ -35,15 +36,15 @@ class BinaryMagicBytesTest {
         final byte[] webm = {0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 0x01};
 
         // 2.Act / 3.Assert
-        assertEquals("video/mp4", BinaryMagicBytes.sniffVideoMime(mp4));
-        assertEquals("video/quicktime", BinaryMagicBytes.sniffVideoMime(quickTime));
-        assertEquals("video/webm", BinaryMagicBytes.sniffVideoMime(webm));
+        assertEquals(Optional.of("video/mp4"), BinaryMagicBytes.sniffVideoMime(mp4));
+        assertEquals(Optional.of("video/quicktime"), BinaryMagicBytes.sniffVideoMime(quickTime));
+        assertEquals(Optional.of("video/webm"), BinaryMagicBytes.sniffVideoMime(webm));
     }
 
     @Test
     void testSniffVideoMimeRejectsMarkup() {
         // 2.Act / 3.Assert
-        assertNull(BinaryMagicBytes.sniffVideoMime("<html><body></body></html>".getBytes()));
+        assertTrue(BinaryMagicBytes.sniffVideoMime("<html><body></body></html>".getBytes()).isEmpty());
     }
 
     @Test

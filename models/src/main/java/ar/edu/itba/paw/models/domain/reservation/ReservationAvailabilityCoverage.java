@@ -72,6 +72,6 @@ public class ReservationAvailabilityCoverage {
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByEmbeddedId(this, id);
+        return EntityEquality.hashByEmbeddedId(getId());
     }
 }

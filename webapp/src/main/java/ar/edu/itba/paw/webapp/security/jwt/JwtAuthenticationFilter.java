@@ -11,6 +11,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -20,8 +21,11 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.codec.Base64;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -49,6 +53,13 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BASIC_SCHEME = "Basic";
     private static final String BEARER_SCHEME = "Bearer";
+
+    /**
+     * {@code PATCH /api/users/{id}}, the only business operation allowed under a mailed code. Matched on the path
+     * within the application, so the context path does not matter, with the pattern {@code WebAuthConfig} uses.
+     */
+    private static final RequestMatcher USER_PATCH =
+            new AntPathRequestMatcher("/api/users/*", HttpMethod.PATCH.name(), true, new UrlPathHelper());
 
     private final AuthenticationManager authenticationManager;
     private final TokenService tokenService;
@@ -128,7 +139,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 // The code's probe may hit GET / (permitAll) to discover authenticated-user.
                 // Do not leave a code principal authenticated for business routes.
-                if (hasAccountCode(principal) && !isUserPatch(request)) {
+                if (hasAccountCode(principal) && !USER_PATCH.matches(request)) {
                     SecurityContextHolder.clearContext();
                 }
             }
@@ -200,19 +211,6 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         return principal.getAuthorities().stream()
                 .anyMatch(a -> RydenAuthorities.PASSWORD_RESET_OTP.equals(a.getAuthority())
                         || RydenAuthorities.EMAIL_VERIFICATION_OTP.equals(a.getAuthority()));
-    }
-
-    /** {@code PATCH …/api/users/{id}} — the only business operation allowed under a mailed code. */
-    private static boolean isUserPatch(final HttpServletRequest request) {
-        if (!"PATCH".equalsIgnoreCase(request.getMethod())) {
-            return false;
-        }
-        final String uri = request.getRequestURI();
-        if (uri == null) {
-            return false;
-        }
-        // Context path may be /webapp or /paw-2026a-08; match …/api/users/{numericId}
-        return uri.matches(".*/api/users/\\d+/?$");
     }
 
     /**

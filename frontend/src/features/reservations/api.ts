@@ -1,5 +1,5 @@
-// Capa de acceso a la API para el área RESERVATIONS.
-// Thin wrapper sobre sessionClient: una llamada por operación, sin lógica de UI.
+// API access for the reservations area: a thin wrapper over sessionClient, one call per operation and no UI
+// logic.
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { sameResource } from '../../api/uri';
 import { type ApiResponse } from '../../api/client';
@@ -19,12 +19,8 @@ import type {
 } from './types';
 import type { MultipartPart } from '../../api/multipart';
 
-// Las URN canónicas viven en `links`; el carId de la ruta /reservar/:carId se
-// recibe del front para la URL del SPA. Preferir `location.state.carSelf` o
-// `links.*` del DTO padre; el fallback `/cars/{id}` queda solo para bookmarks.
-
-// idFromUri ("/reservations/42" -> "42") vive en api/uri (helper compartido);
-// se re-exporta para no tocar los call sites que lo importan desde aquí.
+// idFromUri ("/reservations/42" -> "42") lives in api/uri; it is re-exported for the callers that import it
+// from here.
 export { idFromUri };
 
 export interface ReservationListQuery {
@@ -84,9 +80,9 @@ export function getReservation(uri: string): Promise<ApiResponse<ReservationDto>
   return sessionClient.follow<ReservationDto>(uri, { accept: MediaTypes.reservation });
 }
 
-// ---- Datos para el formulario de reserva ----
+// ---- Data for the reservation form ----
 
-/** Vista mínima del rider para chequear documentos (licencia/identidad) y datos de cuenta. */
+/** The least of the rider needed to check their documents (license, identity) and account details. */
 export interface RiderUserView {
   forename: string;
   surname: string;
@@ -108,7 +104,7 @@ export interface CarSummaryView {
   links: Record<string, string>;
 }
 
-/** Usuario propio (rider) para el resumen de la nueva reserva: vista PRIVADA (muestra su email). */
+/** The signed-in rider for the summary of the new reservation, in the private view (it shows their email). */
 export function getUser(userUri: string): Promise<ApiResponse<RiderUserView>> {
   return sessionClient.follow<RiderUserView>(userUri, { accept: MediaTypes.userPrivate });
 }
@@ -117,7 +113,7 @@ export function getCarSummary(carUri: string): Promise<ApiResponse<CarSummaryVie
   return sessionClient.follow<CarSummaryView>(carUri, { accept: MediaTypes.carSummary });
 }
 
-/** Vista del auto de la reserva (marca/modelo, transmisión, combustible, dueño). */
+/** The car of the reservation: brand and model, transmission, powertrain and owner. */
 export interface CarDetailView {
   brandName: string;
   modelName: string;
@@ -148,7 +144,7 @@ export function getUserContact(userUri: string): Promise<ApiResponse<UserContact
   return sessionClient.follow<UserContactView>(userUri, { accept: MediaTypes.userContact });
 }
 
-/** Sube un documento del rider (licencia/identidad) — PUT octet-stream. */
+/** Uploads a document of the rider (license or identity) with a PUT of the file, in its own type. */
 export function uploadUserDocument(
   user: Pick<RiderUserView, 'links'>,
   type: 'license' | 'identity',
@@ -165,7 +161,7 @@ export function uploadUserDocument(
   });
 }
 
-/** Abre un recurso binario autenticado (comprobante, adjunto) en pestaña nueva. */
+/** Opens an authenticated binary resource (a receipt, an attachment) in a new tab. */
 export async function openBinaryLink(link: string): Promise<boolean> {
   return openAuthenticatedBinary(link);
 }
@@ -189,8 +185,10 @@ export function patchReservation(
   });
 }
 
-/** Sube un comprobante (pago o reintegro). El Content-Type real del archivo
- *  (image/* o application/pdf) es lo que valida el server; no usar octet-stream. */
+/**
+ * Uploads a payment or refund receipt. The server checks the file's real Content-Type (image/* or
+ * application/pdf), so it is never sent as octet-stream.
+ */
 export function uploadReceipt(receiptUri: string, file: File): Promise<ApiResponse<unknown>> {
   return sessionClient.put<unknown>(receiptUri, file, {
     contentType: receiptContentType(file),
@@ -228,7 +226,7 @@ export interface ReviewInput {
   image?: File | null;
 }
 
-/** POST review (multipart) a la colección discovery {@code reviews}; URN de reserva en el body. */
+/** Posts a review (multipart) to the `reviews` collection of the API index, with the reservation URN in the body. */
 export async function postReview(
   reservationUri: string,
   input: ReviewInput,
@@ -269,7 +267,7 @@ export function listMessages(
   });
 }
 
-/** Carga la página más reciente del historial (Link rel=last o cálculo por X-Total-Count). */
+/** Loads the newest page of the history (`Link` rel=last, or computed from X-Total-Count). */
 export async function listMessagesLatestPage(
   messagesUri: string,
 ): Promise<ApiResponse<MessageDto[]>> {

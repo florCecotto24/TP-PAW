@@ -476,7 +476,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
         if (requiresMagicBytes(contentType) && !BinaryMagicBytes.matchesDeclared(contentType, data)) {
             throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_ATTACHMENT_INVALID);
         }
-        if (isDeclaredVideo(contentType) && BinaryMagicBytes.sniffVideoMime(data) == null) {
+        if (isDeclaredVideo(contentType) && BinaryMagicBytes.sniffVideoMime(data).isEmpty()) {
             throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_ATTACHMENT_INVALID);
         }
     }

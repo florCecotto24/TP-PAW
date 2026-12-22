@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.models.util.media;
 
 import java.util.Locale;
+import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.file.Image;
 
@@ -31,14 +32,14 @@ public final class CarGalleryMediaContentTypes {
     }
 
     /**
-     * Returns the video type read from the bytes, or {@code null} when the upload is not an allowed video.
-     * The declared type must be an allowed video type or a generic one; the stored type is always the
-     * detected one, never what the client declared.
+     * The video type read from the bytes, empty when the upload is not an allowed video. The declared type must be
+     * an allowed video type or a generic one; the stored type is always the detected one, never what the client
+     * declared.
      */
-    public static String detectVideoContentType(final String contentType, final byte[] data) {
+    public static Optional<String> detectVideoContentType(final String contentType, final byte[] data) {
         final String declared = normalize(contentType);
         if (declared != null && !GENERIC_BINARY.equals(declared) && !isAllowedVideoType(declared)) {
-            return null;
+            return Optional.empty();
         }
         return BinaryMagicBytes.sniffVideoMime(data);
     }

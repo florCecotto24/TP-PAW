@@ -35,4 +35,16 @@ class VerificationCodePolicyTest {
         Assertions.assertThrows(
                 IllegalArgumentException.class, () -> VerificationCodePolicy.fromValidatedConfiguration(0, 5));
     }
+
+    @Test
+    void testNewCodeHasTheConfiguredDigits() {
+        // 1.Arrange
+        final VerificationCodePolicy policy = VerificationCodePolicy.fromValidatedConfiguration(6, 5);
+
+        // 2.Act
+        final String code = policy.newCode();
+
+        // 3.Assert
+        Assertions.assertTrue(policy.getCodePattern().matcher(code).matches());
+    }
 }

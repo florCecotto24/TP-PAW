@@ -58,6 +58,9 @@ info:
     ## Colecciones: link-only vs embedded (decisión de diseño REST)
 
     Criterio: no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos.
+    Un filtro o un body que nombra otro recurso recibe su URN canónica: la colección y el id al final
+    (`/users/5`, `/cars/4/availabilities/12`). Una URN de otra colección o de un recurso anidado debajo
+    (`/users/5/favorites/9` como `owner`) es un `400` `error.invalidUri`.
 
     **Link-only (patrón A)** — una colección que solo lista `Links` y obliga al
     cliente a un GET por ítem. **No se usa**: toda colección devuelve sus ítems
@@ -407,7 +410,8 @@ paths:
         "409":
           description: >
             El usuario está borrado (UserDeletedException), o un admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
-            se lo dio (`admin.role.cannotDemoteGrantor`).
+            se lo dio (`admin.role.cannotDemoteGrantor`), o desbloquear a un dueño que todavía debe comprobantes
+            de reembolso vencidos (`admin.unblock.refundsOverdue`): el bloqueo se levanta solo cuando los sube.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -997,9 +1001,9 @@ paths:
       description: >
         Crea el Car. Según prerequisitos (identidad+cbu) y si la marca/modelo
         está validada, el server fija el `status` inicial (active / lack_doc) y
-        si el modelo quedó pendiente lo indica en la representación. La galería
-        y el seguro se suben luego como sub-recursos (PUT /cars/{id}/pictures,
-        PUT /cars/{id}/insurance) o en el mismo POST multipart.
+        si el modelo quedó pendiente lo indica en la representación. Las fotos
+        y el seguro van en el mismo POST multipart; después se agregan fotos con
+        `POST /cars/{id}/pictures` y se reemplaza el seguro con `PUT /cars/{id}/insurance`.
       requestBody:
         required: true
         content:

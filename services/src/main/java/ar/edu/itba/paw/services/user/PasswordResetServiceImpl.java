@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
@@ -34,8 +33,6 @@ import ar.edu.itba.paw.services.email.EmailService;
 public class PasswordResetServiceImpl implements PasswordResetService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PasswordResetServiceImpl.class);
-
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final PasswordResetCodeDao passwordResetCodeDao;
     private final EmailService emailService;
@@ -136,7 +133,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 
     private void issueResetCode(final User user, final Locale locale, final Instant now) {
         passwordResetCodeDao.deleteForUser(user.getId());
-        final String code = generateNumericCode();
+        final String code = verificationCodePolicy.newCode();
         final String salt = otpCodeDigest.newSalt();
         // Persist salt and digest only; plaintext goes exclusively in the mail payload.
         passwordResetCodeDao.insert(
@@ -153,12 +150,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                 .code(code)
                 .build());
         LOGGER.atInfo().addArgument(user.getId()).log("Password reset code issued for user id={}");
-    }
-
-    private String generateNumericCode() {
-        final int length = verificationCodePolicy.getCodeLength();
-        final int upperBound = (int) Math.pow(10, length);
-        return String.format("%0" + length + "d", RANDOM.nextInt(upperBound));
     }
 
     /**
@@ -233,5 +224,11 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Transactional
     public void discardCodesOf(final long userId) {
         passwordResetCodeDao.deleteForUser(userId);
+    }
+
+    @Override
+    @Transactional
+    public int purgeExpiredCodes(final Instant now) {
+        return passwordResetCodeDao.deleteExpired(now);
     }
 }

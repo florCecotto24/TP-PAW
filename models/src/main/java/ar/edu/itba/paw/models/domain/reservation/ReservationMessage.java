@@ -142,11 +142,11 @@ public class ReservationMessage {
         if (!(o instanceof ReservationMessage)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((ReservationMessage) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((ReservationMessage) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

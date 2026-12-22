@@ -60,13 +60,13 @@ function dayKeyFromDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Clave de día calendario local (`YYYY-MM-DD`) de un timestamp ISO; '' si inválido. */
+/** Local calendar day key (`YYYY-MM-DD`) of an ISO timestamp; '' when it is invalid. */
 export function dayKey(value: string): string {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? '' : dayKeyFromDate(d);
 }
 
-/** Etiqueta legible de un `dayKey`: "Hoy"/"Ayer" (i18n) o fecha larga localizada. */
+/** Readable label of a `dayKey`: "Today" or "Yesterday" (i18n), else the localized long date. */
 export function formatDayLabel(
   key: string,
   t: (k: string) => string,
@@ -87,7 +87,7 @@ export interface ChatDayGroup {
   messages: MessageDto[];
 }
 
-/** Agrupa una lista ORDENADA (ascendente) de mensajes en bloques consecutivos por día. */
+/** Groups a list of messages, sorted ascending, into consecutive blocks by day. */
 export function groupMessagesByDay(messages: MessageDto[]): ChatDayGroup[] {
   const groups: ChatDayGroup[] = [];
   for (const msg of messages) {

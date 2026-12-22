@@ -111,16 +111,14 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
             return carPictureService.createCarPicture(carId, image.getId(), displayOrder);
         }
         final String videoContentType =
-                CarGalleryMediaContentTypes.detectVideoContentType(media.getContentType(), media.getData());
-        if (videoContentType != null) {
-            final StoredFile video = storedFileService.create(
-                    ownerId,
-                    media.getFilename() != null ? media.getFilename() : "video",
-                    videoContentType,
-                    media.getData());
-            return carPictureService.createCarPictureFromVideo(carId, video.getId(), displayOrder);
-        }
-        throw new CarValidationException(MessageKeys.CAR_GALLERY_MEDIA_INVALID_TYPE);
+                CarGalleryMediaContentTypes.detectVideoContentType(media.getContentType(), media.getData())
+                        .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_GALLERY_MEDIA_INVALID_TYPE));
+        final StoredFile video = storedFileService.create(
+                ownerId,
+                media.getFilename() != null ? media.getFilename() : "video",
+                videoContentType,
+                media.getData());
+        return carPictureService.createCarPictureFromVideo(carId, video.getId(), displayOrder);
     }
 
     @Override

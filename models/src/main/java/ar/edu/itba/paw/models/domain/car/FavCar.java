@@ -80,6 +80,6 @@ public class FavCar {
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByEmbeddedId(this, id);
+        return EntityEquality.hashByEmbeddedId(getId());
     }
 }

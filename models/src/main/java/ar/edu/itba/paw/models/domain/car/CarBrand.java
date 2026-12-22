@@ -100,12 +100,12 @@ public class CarBrand {
         if (!(o instanceof CarBrand)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((CarBrand) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((CarBrand) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 
     @Override

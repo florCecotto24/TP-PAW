@@ -14,7 +14,7 @@ import { carDetailTo, myReservationDetailTo, type ReservationConfirmationLocatio
 import { resolveResourceUri } from '../../../api/resourceUri';
 import { useSessionStore } from '../../../session/sessionStore';
 
-/** Confirmación de reserva: agradecimiento + subida de comprobante de pago. */
+/** Reservation confirmation: the thank-you and the payment receipt upload. */
 export default function ReservationConfirmationPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();

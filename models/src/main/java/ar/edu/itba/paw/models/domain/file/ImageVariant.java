@@ -81,11 +81,11 @@ public class ImageVariant {
         if (!(o instanceof ImageVariant)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((ImageVariant) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((ImageVariant) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

@@ -48,11 +48,11 @@ public class Neighborhood {
         if (!(o instanceof Neighborhood)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((Neighborhood) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((Neighborhood) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

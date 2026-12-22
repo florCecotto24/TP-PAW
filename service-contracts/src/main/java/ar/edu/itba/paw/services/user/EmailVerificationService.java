@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Instant;
 import java.util.Locale;
 
 import ar.edu.itba.paw.services.email.EmailService;
@@ -40,4 +41,7 @@ public interface EmailVerificationService {
 
     /** Deletes every verification code of {@code userId}, used or not, for an account being deleted. */
     void discardCodesOf(long userId);
+
+    /** Deletes the verification codes that expired before {@code now} and returns how many. */
+    int purgeExpiredCodes(Instant now);
 }

@@ -1,6 +1,5 @@
-// Acceso al usuario actual derivado del sessionStore.
-// La API no expone id propio: lo derivamos de la URN `currentUserUri`
-// (Link rel="authenticated-user", p.ej. /users/42), decisión D2 del cliente.
+// The signed-in user, read from the session store. The API exposes no id of its own: it comes from the URN
+// `currentUserUri` (the `Link` rel="authenticated-user", e.g. /users/42).
 import { useSessionStore } from '../../session/sessionStore';
 import { idFromUri } from './api';
 

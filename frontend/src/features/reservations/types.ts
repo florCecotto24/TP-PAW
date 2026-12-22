@@ -1,8 +1,8 @@
-// Tipos del contrato de la API para el área RESERVATIONS (derivados de openapi.yaml).
-// La API expone DTOs hypermedia: nunca id propio, navegación por `links`.
+// API contract types of the reservations area (from openapi.yaml). The DTOs are hypermedia: no ids of their
+// own, navigation through `links`.
 import type { Links } from '../../api/types';
 
-/** Estados posibles de una reserva (openapi: ReservationStatus). */
+/** The states of a reservation (openapi: ReservationStatus). */
 export type ReservationStatus =
   | 'pending'
   | 'accepted'
@@ -14,7 +14,7 @@ export type ReservationStatus =
   | 'finished';
 
 /**
- * Teaser de reserva para colecciones (mis reservas, admin listado).
+ * Reservation summary for the lists (the user's reservations, the admin list).
  */
 export interface ReservationSummaryDto {
   startDate: string;
@@ -27,8 +27,8 @@ export interface ReservationSummaryDto {
 }
 
 /**
- * Reserva (lectura completa). `links` trae: self, car, rider, owner, messages,
- * reviews, payment-receipt, refund-receipt. Se navegan, no se arman a mano.
+ * A reservation, in full. `links` holds self, car, rider, owner, messages, reviews, payment-receipt and
+ * refund-receipt; the client follows them and never builds them.
  */
 export interface ReservationDto {
   startDate: string; // date-time UTC
@@ -36,7 +36,7 @@ export interface ReservationDto {
   status: ReservationStatus;
   totalPrice: number;
   carReturned: boolean;
-  /** Momento de devolución (UTC); inicio de la ventana de reseña del owner. */
+  /** When the car was returned (UTC); the owner's review window starts then. */
   carReturnedAt?: string | null;
   paymentProofDeadlineAt?: string | null;
   refundProofDeadlineAt?: string | null;
@@ -44,7 +44,7 @@ export interface ReservationDto {
   hasPaymentReceipt?: boolean;
   hasRefundReceipt?: boolean;
   createdAt: string;
-  // Ubicación de retiro + horarios, resueltos de la disponibilidad que cubre el inicio. Nullable.
+  // Pickup place and times, from the availability that covers the start. Nullable.
   pickupStreet?: string | null;
   pickupNumber?: string | null;
   pickupNeighborhood?: string | null;
@@ -53,7 +53,7 @@ export interface ReservationDto {
   links: Links;
 }
 
-/** Cuerpo para crear una reserva (POST /reservations). */
+/** Body that creates a reservation (POST /reservations). */
 export interface ReservationCreateDto {
   carUri: string;
   availabilityUri: string;
@@ -72,10 +72,7 @@ export interface ReservationPatchDto {
   endDate?: string;
 }
 
-/**
- * Mensaje de chat de una reserva. `links`: self, reservation, sender,
- * attachment (si hay).
- */
+/** The file attached to a chat message, which `links.attachment` of the message serves. */
 export interface MessageAttachmentDto {
   fileName: string;
   contentType: string;
@@ -84,8 +81,8 @@ export interface MessageAttachmentDto {
 }
 
 /**
- * Mensaje de chat de una reserva. `links`: self, reservation, sender,
- * attachment (si hay). Nombre del emisor inline para evitar un GET extra.
+ * A chat message of a reservation. `links`: self, reservation, sender and attachment (when there is one).
+ * The sender's name comes inline, which saves a GET.
  */
 export interface MessageDto {
   senderForename: string;
@@ -101,8 +98,8 @@ export interface MessageDto {
 }
 
 /**
- * Reseña de una reserva (entidad débil: PK = reserva + madeByRider).
- * `links`: self, reservation, car, author, image (si hay).
+ * A review of a reservation, at most one per side (reservation and madeByRider).
+ * `links`: self, reservation, car, author and image (when there is one).
  */
 export interface ReviewDto {
   rating?: number | null;

@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotUnblockRefundDebtorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
@@ -303,6 +304,18 @@ public class AdminServiceImplTest {
 
         // 2. Act and 3. Assert
         Assertions.assertDoesNotThrow(() -> adminService.unblockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testUnblockUserRejectsAnOwnerWhoStillOwesARefundReceipt() {
+        // 1. Arrange
+        givenAdminHierarchy();
+        Mockito.when(reservationService.findOverdueRefundProofReservationIdsForOwner(PROMOTED_ADMIN_ID))
+                .thenReturn(List.of(7L));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotUnblockRefundDebtorException.class,
+                () -> adminService.unblockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
     }
 
     @Test
