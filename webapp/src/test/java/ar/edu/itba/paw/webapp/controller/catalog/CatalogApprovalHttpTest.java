@@ -103,6 +103,23 @@ class CatalogApprovalHttpTest {
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, table, "validated = TRUE"));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "/brands/, car_brands, " + VndMediaType.BRAND_V1_JSON,
+        "/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
+    void testApprovingAnApprovedEntryAnswersTheEntry(final String collection, final String table, final String type)
+            throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE " + table + " SET validated = TRUE");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(collection + idIn(table), type, APPROVAL, ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(JSON.readTree(response.getContentAsString()).get("validated").asBoolean());
+    }
+
     @Test
     void testApprovingAModelApprovesItsPendingBrand() throws Exception {
         // 1.Arrange — a pending model of a pending brand

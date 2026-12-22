@@ -88,7 +88,7 @@ public interface AdminService {
     /**
      * Validates a pending catalog entry: validates the model and, if its brand is also pending, validates the brand.
      * Notifies by email each affected car owner (in each owner's mail locale) indicating whether only the model or
-     * both brand and model were validated.
+     * both brand and model were validated. A model already approved is returned as it is, and nobody is mailed.
      *
      * @return the approved model
      * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist

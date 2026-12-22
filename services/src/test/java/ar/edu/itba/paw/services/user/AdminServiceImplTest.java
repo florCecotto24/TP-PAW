@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -183,6 +184,7 @@ public class AdminServiceImplTest {
 
     private static final long GRANTOR_ID = 10L;
     private static final long ACTING_ADMIN_ID = 20L;
+    private static final User CAR_OWNER = User.identities(50L, "owner@test.com", "Car", "Owner");
     private static final long PROMOTED_ADMIN_ID = 30L;
     private static final long DELETED_USER_ID = 40L;
 
@@ -363,6 +365,45 @@ public class AdminServiceImplTest {
         Assertions.assertTrue(brand.isValidated());
         Assertions.assertSame(model, approved);
         Assertions.assertTrue(approved.isValidated());
+    }
+
+    @Test
+    public void testValidateCatalogEntryMailsTheOwnerOfACarOfThePendingModel() {
+        // 1. Arrange
+        givenModel(pendingModel(8L, "Piruloto"));
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.markModelValidated(8L)).thenReturn(List.of(carWithoutModel(5L, Car.Status.ACTIVE)));
+        Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(1, emailService.mailedCarApprovals().size());
+        Assertions.assertEquals("Pirulete Piruloto", emailService.mailedCarApprovals().get(0).getVehicleLabel());
+        Assertions.assertTrue(emailService.mailedCarApprovals().get(0).isBrandValidated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void testValidateCatalogEntryOfAnApprovedModelMailsNobody(final boolean brandValidated) {
+        // 1. Arrange
+        final CarModel model = pendingModel(8L, "Piruloto");
+        model.setValidated(true);
+        model.getBrand().setValidated(brandValidated);
+        givenModel(model);
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.lenient().when(carService.markModelValidated(8L))
+                .thenReturn(List.of(carWithoutModel(5L, Car.Status.ACTIVE)));
+        Mockito.lenient().when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        final CarModel approved = adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertSame(model, approved);
+        Assertions.assertTrue(approved.getBrand().isValidated());
+        Assertions.assertTrue(emailService.mailedCarApprovals().isEmpty());
     }
 
     @Test
@@ -736,7 +777,7 @@ public class AdminServiceImplTest {
     private void givenRejectedCars(final List<Long> modelIds, final Map<Long, List<Car>> carsByModel) {
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
         Mockito.when(carService.clearCarModels(modelIds)).thenReturn(carsByModel);
-        Mockito.when(userLocaleService.resolveMailLocaleFor(Mockito.any(User.class))).thenReturn(Locale.ENGLISH);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
     }
 
     private static CarModel pendingModel(final long id, final String name) {
@@ -747,7 +788,7 @@ public class AdminServiceImplTest {
     private static Car carWithoutModel(final long id, final Car.Status status) {
         return Car.builder()
                 .id(id)
-                .owner(User.identities(50L, "owner@test.com", "Car", "Owner"))
+                .owner(CAR_OWNER)
                 .plate("ABC" + id)
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
