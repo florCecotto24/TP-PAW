@@ -18,15 +18,12 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
-import ar.edu.itba.paw.dto.PublishCarOutcome;
 import ar.edu.itba.paw.dto.PublishCarRequest;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
-import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
-import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarPublishingService;
-import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
@@ -39,35 +36,29 @@ import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 @Component
 public final class CarPublishSupport {
 
-    private final CarService carService;
     private final CarPublishingService carPublishingService;
     private final CarCreateRequestSupport carCreateRequestSupport;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
     private final ObjectMapper objectMapper;
-    private final CarPictureService carPictureService;
     private final CarGalleryUploadPolicy carGalleryUploadPolicy;
 
     @Autowired
     public CarPublishSupport(
-            final CarService carService,
             final CarPublishingService carPublishingService,
             final CarCreateRequestSupport carCreateRequestSupport,
             final FormValidationSupport formValidationSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
             final UploadLimits uploadLimits,
             final ObjectMapper objectMapper,
-            final CarPictureService carPictureService,
             final CarGalleryUploadPolicy carGalleryUploadPolicy) {
-        this.carService = carService;
         this.carPublishingService = carPublishingService;
         this.carCreateRequestSupport = carCreateRequestSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
         this.uploadLimits = uploadLimits;
         this.objectMapper = objectMapper;
-        this.carPictureService = carPictureService;
         this.carGalleryUploadPolicy = carGalleryUploadPolicy;
     }
 
@@ -106,15 +97,13 @@ public final class CarPublishSupport {
         final PublishCarRequest fullRequest = carCreateRequestSupport.toPublishRequest(
                 form, galleryUploads, insuranceName, insuranceType, insuranceBytes);
 
-        final PublishCarOutcome outcome = carPublishingService.publishCar(ownerId, fullRequest);
-        final Car car = outcome.getCar();
+        final CarWithCover published = carPublishingService.publishCar(ownerId, fullRequest);
         final URI location = uriInfo.getBaseUriBuilder()
                 .path("cars")
-                .path(String.valueOf(car.getId()))
+                .path(String.valueOf(published.car().getId()))
                 .build();
-        final Car refreshed = carService.getCarById(car.getId()).orElse(car);
         return Response.created(location)
-                .entity(CarPrivateDto.from(refreshed, carPictureService.findCoverPictureIdsByCarIds(List.of(refreshed.getId())).get(refreshed.getId()), uriInfo))
+                .entity(CarPrivateDto.from(published.car(), published.coverPictureId(), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                 .build();
     }

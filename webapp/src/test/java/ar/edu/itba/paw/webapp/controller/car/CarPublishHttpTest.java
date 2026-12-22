@@ -1,11 +1,15 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.TreeMap;
 
+import javax.imageio.ImageIO;
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
@@ -32,7 +36,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** What {@code POST /cars} answers to an invalid car, sent as JSON or as the {@code car} part of a multipart. */
+/** What {@code POST /cars} answers to a car sent as JSON or as the {@code car} part of a multipart. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -46,6 +50,7 @@ class CarPublishHttpTest {
     private static final String OWNER = "owner@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String BOUNDARY = "car-publish-boundary";
+    private static final long MODEL_ID = 7;
     private static final String OLD_CAR_WITHOUT_PLATE =
             "{\"modelUri\": \"/models/1\", \"year\": 1800, \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}";
     private static final String CAR_WITHOUT_PLATE_NOR_MODEL =
@@ -80,7 +85,8 @@ class CarPublishHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate,
+                "car_pictures", "cars", "images", "car_models", "car_brands", "stored_files", "users");
     }
 
     @ParameterizedTest
@@ -144,6 +150,66 @@ class CarPublishHttpTest {
                 Map.of("brandName", brandMessage, "modelName", modelMessage, "type", typeMessage,
                         "plate", plateMessage),
                 errorsByField(response));
+    }
+
+    @Test
+    void testPublishingWithTheUrnOfAModelAnswersTheCarWithThatModelAndItsCover() throws Exception {
+        // 1.Arrange
+        completeTheOwner();
+        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Fiat', TRUE)", MODEL_ID);
+        jdbcTemplate.update("INSERT INTO car_models (id, brand_id, name, validated, type)"
+                + " VALUES (?, ?, 'Cronos', TRUE, 'SEDAN')", MODEL_ID, MODEL_ID);
+
+        // 2.Act
+        final MockHttpServletResponse response = publishWithAPhoto(MODEL_ID);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        final JsonNode car = MAPPER.readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals("Cronos", car.get("modelName").asText());
+        assertEquals("ABC123", car.get("plate").asText());
+        assertEquals(response.getHeader("Location"), car.at("/links/self").asText());
+        final long coverId = jdbcTemplate.queryForObject("SELECT id FROM car_pictures", Long.class);
+        assertTrue(car.at("/links/cover").asText().endsWith("/pictures/" + coverId), car.toString());
+    }
+
+    @Test
+    void testPublishingWithTheUrnOfAModelThatDoesNotExistIsNotFound() throws Exception {
+        // 1.Arrange — an empty catalog
+        completeTheOwner();
+
+        // 2.Act
+        final MockHttpServletResponse response = publishWithAPhoto(MODEL_ID);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "cars"));
+    }
+
+    /** The CBU and the identity document that publishing asks for. */
+    private void completeTheOwner() {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at)"
+                        + " SELECT id, 'id.pdf', 'application/pdf', ?, 1, CURRENT_TIMESTAMP FROM users",
+                new byte[] {1});
+        jdbcTemplate.update("UPDATE users SET cbu = ?, identity_file_id = (SELECT MAX(id) FROM stored_files)",
+                "0".repeat(22));
+    }
+
+    private MockHttpServletResponse publishWithAPhoto(final long modelId) throws Exception {
+        final ByteArrayOutputStream photo = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", photo);
+        final ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.write(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"car\"; filename=\"car\"\r\n"
+                + "Content-Type: application/json\r\n\r\n"
+                + "{\"modelUri\": \"/models/" + modelId + "\", \"plate\": \"ABC123\", \"year\": 2020,"
+                + " \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}\r\n"
+                + "--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"pictures\"; filename=\"photo.png\"\r\n"
+                + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+        body.write(photo.toByteArray());
+        body.write(("\r\n--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.ISO_8859_1));
+        return api.post("/cars", "multipart/form-data; boundary=" + BOUNDARY, body.toByteArray(),
+                VndMediaType.CAR_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
     }
 
     private MockHttpServletResponse publish(final String contentType, final String body, final String language)

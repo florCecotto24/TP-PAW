@@ -1,22 +1,27 @@
 package ar.edu.itba.paw.services.car;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.dto.PublishCarOutcome;
 import ar.edu.itba.paw.dto.PublishCarRequest;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPublishPrerequisitesMissingException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
@@ -42,6 +47,8 @@ class CarPublishingServiceImplTest {
     private UserReadinessService userReadinessService;
     @Mock
     private AdminService adminService;
+    @Mock
+    private CarPictureService carPictureService;
 
     @InjectMocks
     private CarPublishingServiceImpl carPublishingService;
@@ -70,17 +77,21 @@ class CarPublishingServiceImplTest {
                 .build();
     }
 
-    private static PublishCarRequest request() {
+    private static PublishCarRequest requestByName() {
+        return request().brand("Toyota").model("Corolla").type(Car.Type.SEDAN).build();
+    }
+
+    private static PublishCarRequest requestById() {
+        return request().modelId(MODEL_ID).build();
+    }
+
+    private static PublishCarRequest.Builder request() {
         return PublishCarRequest.builder()
-                .brand("Toyota")
-                .model("Corolla")
-                .type(Car.Type.SEDAN)
                 .plate("AA123BB")
                 .year(2020)
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
-                .description("desc")
-                .build();
+                .description("desc");
     }
 
     private static Car publishedCar() {
@@ -95,68 +106,64 @@ class CarPublishingServiceImplTest {
                 .build();
     }
 
-    @Test
-    void testPublishByNamePublishesWhenCatalogAlreadyValidated() {
-        // 1.Arrange
+    private void stubOwnerReadyToPublish() {
         final User user = owner(UserRole.USER);
         Mockito.when(userService.getUserById(OWNER_ID)).thenReturn(Optional.of(user));
         Mockito.when(userReadinessService.meetsPublishingPrerequisites(user)).thenReturn(true);
-        Mockito.when(carBrandService.findOrCreateUnvalidated("Toyota")).thenReturn(Optional.of(brand(true)));
-        Mockito.when(carModelService.findOrCreateUnvalidated(BRAND_ID, "Corolla", Car.Type.SEDAN))
-                .thenReturn(Optional.of(model(true)));
+    }
+
+    private void stubCarPublishedWithTheModel(final Car car) {
         Mockito.when(carService.publishCar(
-                        Mockito.eq(OWNER_ID),
-                        Mockito.eq("AA123BB"),
-                        Mockito.eq(MODEL_ID),
-                        Mockito.eq(2020),
-                        Mockito.eq(Car.Powertrain.GASOLINE),
-                        Mockito.eq(Car.Transmission.MANUAL),
-                        Mockito.eq("desc"),
-                        Mockito.anyList(),
-                        Mockito.isNull(),
-                        Mockito.isNull(),
-                        Mockito.isNull()))
-                .thenReturn(publishedCar());
+                        OWNER_ID, "AA123BB", MODEL_ID, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL, "desc",
+                        List.of(), null, null, null))
+                .thenReturn(car);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testPublishByNameUsesTheModelOfThatName(final boolean validated) {
+        // 1.Arrange
+        final Car car = publishedCar();
+        stubOwnerReadyToPublish();
+        Mockito.when(carBrandService.findOrCreateUnvalidated("Toyota")).thenReturn(Optional.of(brand(validated)));
+        Mockito.when(carModelService.findOrCreateUnvalidated(BRAND_ID, "Corolla", Car.Type.SEDAN))
+                .thenReturn(Optional.of(model(validated)));
+        stubCarPublishedWithTheModel(car);
 
         // 2.Act
-        final PublishCarOutcome outcome =
-                carPublishingService.publishCar(OWNER_ID, request());
+        final CarWithCover published = carPublishingService.publishCar(OWNER_ID, requestByName());
 
         // 3.Assert
-        Assertions.assertEquals(PublishCarOutcome.Kind.PUBLISHED, outcome.getKind());
-        Assertions.assertEquals(PUBLISHED_CAR_ID, outcome.getCar().getId());
+        Assertions.assertSame(car, published.car());
     }
 
     @Test
-    void testPublishByNameReturnsPendingWhenOwnerIntroducesUnvalidatedCatalog() {
+    void testPublishByIdUsesThatModelAndReturnsTheCarWithItsCover() {
         // 1.Arrange
-        final User user = owner(UserRole.USER);
-        Mockito.when(userService.getUserById(OWNER_ID)).thenReturn(Optional.of(user));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(user)).thenReturn(true);
-        Mockito.when(carBrandService.findOrCreateUnvalidated("Toyota")).thenReturn(Optional.of(brand(false)));
-        Mockito.when(carModelService.findOrCreateUnvalidated(BRAND_ID, "Corolla", Car.Type.SEDAN))
-                .thenReturn(Optional.of(model(false)));
-        Mockito.when(carService.publishCar(
-                        Mockito.eq(OWNER_ID),
-                        Mockito.eq("AA123BB"),
-                        Mockito.eq(MODEL_ID),
-                        Mockito.eq(2020),
-                        Mockito.eq(Car.Powertrain.GASOLINE),
-                        Mockito.eq(Car.Transmission.MANUAL),
-                        Mockito.eq("desc"),
-                        Mockito.anyList(),
-                        Mockito.isNull(),
-                        Mockito.isNull(),
-                        Mockito.isNull()))
-                .thenReturn(publishedCar());
+        final Car car = publishedCar();
+        stubOwnerReadyToPublish();
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(true)));
+        stubCarPublishedWithTheModel(car);
+        Mockito.when(carPictureService.findCoverPictureIdsByCarIds(List.of(PUBLISHED_CAR_ID)))
+                .thenReturn(Map.of(PUBLISHED_CAR_ID, 9L));
 
         // 2.Act
-        final PublishCarOutcome outcome =
-                carPublishingService.publishCar(OWNER_ID, request());
+        final CarWithCover published = carPublishingService.publishCar(OWNER_ID, requestById());
 
         // 3.Assert
-        Assertions.assertEquals(PublishCarOutcome.Kind.PENDING_VALIDATION, outcome.getKind());
-        Assertions.assertEquals(PUBLISHED_CAR_ID, outcome.getCar().getId());
+        Assertions.assertEquals(new CarWithCover(car, 9L), published);
+    }
+
+    @Test
+    void testPublishRejectsAModelIdThatIsNotInTheCatalog() {
+        // 1.Arrange
+        stubOwnerReadyToPublish();
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(
+                CarModelNotFoundException.class,
+                () -> carPublishingService.publishCar(OWNER_ID, requestById()));
     }
 
     @Test
@@ -169,6 +176,6 @@ class CarPublishingServiceImplTest {
         // 2.Act / 3.Assert
         Assertions.assertThrows(
                 CarPublishPrerequisitesMissingException.class,
-                () -> carPublishingService.publishCar(OWNER_ID, request()));
+                () -> carPublishingService.publishCar(OWNER_ID, requestByName()));
     }
 }
