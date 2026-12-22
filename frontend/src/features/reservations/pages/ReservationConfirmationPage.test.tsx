@@ -106,4 +106,27 @@ describe('ReservationConfirmationPage payment reminder', () => {
     expect(await screen.findByText(i18n.t('res.confirmation.uploadSuccess'))).toBeInTheDocument();
     expect(screen.queryByText(REMINDER)).toBeNull();
   });
+
+  it('testACancelledReservationWithoutReceiptSaysItTakesNoReceipt', async () => {
+    // 1.Arrange
+    serveReservation({ ...PENDING, status: 'cancelled', hasPaymentReceipt: false });
+
+    // 2.Act
+    renderConfirmation();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('res.confirmation.uploadClosed'))).toBeInTheDocument();
+  });
+
+  it('testACancelledReservationWithoutReceiptDoesNotClaimAnUpload', async () => {
+    // 1.Arrange
+    serveReservation({ ...PENDING, status: 'cancelled', hasPaymentReceipt: false });
+
+    // 2.Act
+    renderConfirmation();
+    await screen.findByText(i18n.t('res.confirmation.uploadClosed'));
+
+    // 3.Assert
+    expect(screen.queryByText(i18n.t('res.confirmation.uploadSuccess'))).toBeNull();
+  });
 });
