@@ -25,7 +25,7 @@ const CAR_STATUSES: readonly CarStatus[] = [
   'deactivated',
 ];
 
-/** Sorts permitidos en la URL — valores fuera de lista se descartan (V-10). */
+/** The sorts the URL accepts; any other value is dropped. */
 export const MY_CARS_SORT_OPTIONS: readonly SortValue[] = [
   'date,desc',
   'price,asc',

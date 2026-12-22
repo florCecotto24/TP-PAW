@@ -10,13 +10,6 @@ import PublishCarForm from './publish/PublishCarForm';
 import PublishPrerequisites from './publish/PublishPrerequisites';
 import PublishResult from './publish/PublishResult';
 
-// =============================================================================
-// Coordinador: decide entre (1) prerequisitos, (2) formulario, (3) resultado.
-// Cada paso vive en `publish/`.
-// =============================================================================
-// Un usuario cumple los prerequisitos de publicación cuando tiene identidad
-// cargada (identityUploaded) o validada por admin (identityValidated), y un CBU.
-// Tras N-01 el self-upload deja validated=false; identityUploaded cubre ese caso.
 export default function PublishCarPage() {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
@@ -63,6 +56,7 @@ export default function PublishCarPage() {
   }
 
   const cbuOk = hasCbu(user);
+  // An uploaded document is enough: an admin validates it later.
   const identityOk = !!user?.identityValidated || !!user?.identityUploaded;
 
   // (1) Prerequisitos no cumplidos.
