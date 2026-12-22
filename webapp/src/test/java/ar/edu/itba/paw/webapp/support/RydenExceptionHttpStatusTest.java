@@ -14,6 +14,7 @@ import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
@@ -106,6 +107,15 @@ class RydenExceptionHttpStatusTest {
         // 3.Assert
         assertEquals(Response.Status.UNAUTHORIZED, verificationStatus);
         assertEquals(Response.Status.UNAUTHORIZED, resetStatus);
+    }
+
+    @Test
+    void testAMissingPictureIsNotFound() {
+        // 1.Arrange
+        final CarPictureNotFoundException missing = new CarPictureNotFoundException(1L);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));
     }
 
     @Test

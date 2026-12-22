@@ -20,6 +20,7 @@ import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPublishPrerequisitesMissingException;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
@@ -78,6 +79,7 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarBrandNotFoundException
                 || exception instanceof CarModelNotFoundException
                 || exception instanceof CarNotFoundException
+                || exception instanceof CarPictureNotFoundException
                 || exception instanceof CBUNotFoundException
                 || exception instanceof ReservationNotFoundException) {
             return Response.Status.NOT_FOUND;

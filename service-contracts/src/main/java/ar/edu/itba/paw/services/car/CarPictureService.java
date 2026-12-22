@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
@@ -52,6 +53,10 @@ public interface CarPictureService {
      */
     List<Long> findCarIdsByImageId(final long imageId);
 
-    /** Removes a gallery row when it belongs to {@code carId}. */
+    /**
+     * Removes a picture from the gallery of {@code carId}.
+     *
+     * @throws CarPictureNotFoundException if that gallery has no such picture
+     */
     void deleteCarPictureForCar(final long carId, final long pictureId);
 }

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.image.ImageValidationException;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
@@ -133,7 +134,7 @@ public class CarPictureServiceImpl implements CarPictureService {
     public void deleteCarPictureForCar(final long carId, final long pictureId) {
         final Optional<CarPicture> pictureOpt = carPictureDao.getCarPictureById(pictureId);
         if (pictureOpt.isEmpty() || pictureOpt.get().getCarId() != carId) {
-            throw new ImageValidationException(MessageKeys.IMAGE_INVALID_ID);
+            throw new CarPictureNotFoundException(pictureId);
         }
         final CarPicture picture = pictureOpt.get();
         final Long imageId = picture.getImageId();

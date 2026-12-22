@@ -142,6 +142,7 @@
       "reservation.refundReceipt.tooLarge": "The refund receipt is over the maximum size allowed.",
       "publish.prerequisites.missing": "Add your CBU and identity document before publishing a car.",
       "car.notFound": "Car not found.",
+      "car.picture.notFound": "Photo or video not found.",
       "car.invalidStatusTransition": "The car cannot move to that status.",
       "car.deactivate.activeReservations": "This car has pending or ongoing reservations. Cancel them before deactivating it.",
       "car.statusTransition.forbidden": "You are not allowed to change this car's status.",

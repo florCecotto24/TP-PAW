@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
@@ -125,7 +126,7 @@ public final class CarPictureHttpSupport {
         carResourceAccess.requireViewableCar(carId, viewer);
         final CarPicture picture = carPictureService.getCarPictureById(pictureId)
                 .filter(p -> p.getCarId() == carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
+                .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
         return pictureBytesResponse(picture, size, request);
     }
 

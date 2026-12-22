@@ -142,6 +142,7 @@
       "reservation.refundReceipt.tooLarge": "El comprobante de devolución supera el tamaño máximo permitido.",
       "publish.prerequisites.missing": "Agregá tu CBU y tu documento de identidad antes de publicar un auto.",
       "car.notFound": "No se encontró el auto.",
+      "car.picture.notFound": "No se encontró la foto o el video.",
       "car.invalidStatusTransition": "No se puede cambiar el auto a ese estado.",
       "car.deactivate.activeReservations": "El auto tiene reservas pendientes o en curso. Cancelalas antes de desactivarlo.",
       "car.statusTransition.forbidden": "No tenés permiso para cambiar el estado de este auto.",

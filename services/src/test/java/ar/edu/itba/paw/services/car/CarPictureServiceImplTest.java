@@ -15,6 +15,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.image.ImageValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
@@ -63,6 +64,37 @@ public class CarPictureServiceImplTest {
 
         // 3.Assert
         Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testDeleteCarPictureForCarWhenPictureDoesNotExist() {
+        // 1.Arrange
+        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.empty());
+
+        // 2.Execute and 3.Assert
+        Assertions.assertThrows(CarPictureNotFoundException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+    }
+
+    @Test
+    public void testDeleteCarPictureForCarWhenPictureBelongsToAnotherCar() {
+        // 1.Arrange
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-01-01T10:00:00Z");
+        final Car otherCar = Car.builder()
+                .id(2L)
+                .owner(User.identities(2L, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .build();
+        final Image image = Image.identified(2L, "photo.jpg", "image/jpeg", new byte[] {1});
+        final CarPicture picture = CarPicture.identifiedForImage(10L, otherCar, image, 1, createdAt, createdAt);
+        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(picture));
+
+        // 2.Execute and 3.Assert
+        Assertions.assertThrows(CarPictureNotFoundException.class,
+                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
     }
 
     @Test
