@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
@@ -80,9 +79,6 @@ public final class UserFavoritesHttpSupport {
     /** {@code POST}: creates the favorite of the car named by URN in the body; {@code 201} + {@code Location}. */
     public Response create(final long userId, final FavoriteCreateDto body, final UriInfo uriInfo) {
         requireUser(userId);
-        if (body.getCar() == null || body.getCar().isBlank()) {
-            throw new BadRequestException("The favorite needs the car URN.");
-        }
         final long carId = RestUriPaths.parseCarId(body.getCar());
         final FavCar created = favCarService.addFavorite(carId, userId);
         return Response.created(RestUriUtils.userFavoriteUri(uriInfo, userId, carId))

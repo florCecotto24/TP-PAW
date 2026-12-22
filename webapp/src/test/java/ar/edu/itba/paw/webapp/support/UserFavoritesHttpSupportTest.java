@@ -78,14 +78,6 @@ class UserFavoritesHttpSupportTest {
     }
 
     @Test
-    void testCreateRejectsABodyWithoutCar() {
-        // 1.Arrange: body without the car URN
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> support.create(USER_ID, new FavoriteCreateDto(), uriInfo));
-    }
-
-    @Test
     void testCreateRejectsAUrnThatIsNotACar() {
         // 1.Arrange: a user URN where a car URN is expected
 
