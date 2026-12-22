@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -245,6 +246,22 @@ class CarSearchHttpTest {
         assertEquals("5", firstPage.getHeader("X-Total-Count"));
         assertEquals(4, JSON.readTree(firstPage.getContentAsString(StandardCharsets.UTF_8)).size());
         assertEquals(1, JSON.readTree(secondPage.getContentAsString(StandardCharsets.UTF_8)).size());
+    }
+
+    @Test
+    void testAPagePastTheLastOneSaysWhereTheListEnds() throws Exception {
+        // 1.Arrange
+        giveAnOfferedPeriod("ACT001");
+        insertCar("SIM001", "active");
+        giveAnOfferedPeriod("SIM001");
+
+        // 2.Act
+        final MockHttpServletResponse response = search("similarTo=" + CAR_URN + "&page=9", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertTrue(response.getHeaders("Link").stream()
+                .anyMatch(link -> link.contains("page=1") && link.contains("rel=\"last\"")));
     }
 
     private void giveAnOfferedPeriod(final String plate) {

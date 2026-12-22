@@ -78,8 +78,8 @@ public final class CarPictureHttpSupport {
                 .map(summary -> PictureDto.from(summary, uriInfo))
                 .collect(Collectors.toList());
         final int totalItems = (int) picturePage.getTotalItems();
-        if (totalItems == 0L || dtos.isEmpty()) {
-            return Response.noContent().build();
+        if (dtos.isEmpty()) {
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         }
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<PictureDto>>(dtos) {})

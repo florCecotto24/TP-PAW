@@ -173,7 +173,7 @@ public final class CarListSupport {
     private static Response pagedCarSummaries(
             final Page<CarCardWithMarket> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
         }
         final List<CarSummaryDto> dtos =
                 page.getContent().stream().map(card -> CarSummaryDto.from(card, uriInfo)).toList();
@@ -183,7 +183,7 @@ public final class CarListSupport {
     private static Response pagedPrivateCars(
             final Page<CarWithCover> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
         }
         final List<CarPrivateDto> dtos = page.getContent().stream()
                 .map(listed -> CarPrivateDto.from(listed.car(), listed.coverPictureId(), uriInfo))

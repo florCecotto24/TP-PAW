@@ -48,7 +48,8 @@ public final class BrandCatalogSupport {
                 .map(brand -> BrandDto.from(brand, uriInfo))
                 .collect(Collectors.toList());
         if (dtos.isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(
+                    uriInfo, paging.getPage(), paging.getPageSize(), brandPage.getTotalItems());
         }
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<BrandDto>>(dtos) {})
                 .header("X-Total-Count", brandPage.getTotalItems());

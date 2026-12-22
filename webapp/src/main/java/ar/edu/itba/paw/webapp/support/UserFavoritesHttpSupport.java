@@ -63,7 +63,8 @@ public final class UserFavoritesHttpSupport {
         final Page<FavCar> favorites =
                 favCarService.findFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
         if (favorites.getContent().isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(
+                    uriInfo, paging.getPage(), paging.getPageSize(), favorites.getTotalItems());
         }
         final List<FavoriteDto> dtos = favorites.getContent().stream()
                 .map(favorite -> FavoriteDto.from(favorite, uriInfo))
