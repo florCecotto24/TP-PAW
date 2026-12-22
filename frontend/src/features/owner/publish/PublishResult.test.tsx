@@ -24,7 +24,7 @@ function renderResult() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <PublishResult car={CAR} user={null} newCatalogEntry={false} />
+        <PublishResult car={CAR} user={null} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

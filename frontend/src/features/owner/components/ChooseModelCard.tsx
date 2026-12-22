@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Alert, Button } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import { patchCar } from '../api';
+import { createBrand, createModel, patchCar } from '../api';
 import { useApiErrorMessage } from '../hooks';
 import { CarTypeSelect, CatalogFields } from '../publish/CatalogFields';
 import { useCatalogChoice } from '../publish/useCatalogChoice';
-import type { CarDto } from '../types';
+import type { BrandDto, CarDto, ModelDto } from '../types';
 
 interface ChooseModelCardProps {
   car: CarDto;
@@ -38,6 +38,31 @@ function ChooseModelForm({ car, onChosen }: Pick<ChooseModelCardProps, 'car' | '
   const [saving, setSaving] = useState(false);
   const catalog = useCatalogChoice(() => setError(t('owner.errors.catalogLoad')));
 
+  // Entries already created: saving again after a later failure must not create them twice (409).
+  const createdBrand = useRef<{ name: string; brand: BrandDto } | null>(null);
+  const createdModel = useRef<{ key: string; model: ModelDto } | null>(null);
+
+  async function resolveBrand(): Promise<BrandDto> {
+    if (catalog.brand) return catalog.brand;
+    const name = catalog.newBrandName.trim();
+    if (createdBrand.current?.name !== name) {
+      createdBrand.current = { name, brand: (await createBrand(name)).data };
+    }
+    return createdBrand.current.brand;
+  }
+
+  /** The chosen model, creating in the catalog the brand and the model typed under "Otro". */
+  async function resolveModel(): Promise<ModelDto> {
+    if (catalog.model) return catalog.model;
+    const brand = await resolveBrand();
+    const name = catalog.newModelName.trim();
+    const key = JSON.stringify([brand.links.self, name, catalog.type]);
+    if (createdModel.current?.key !== key) {
+      createdModel.current = { key, model: (await createModel(brand, name, catalog.type)).data };
+    }
+    return createdModel.current.model;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -48,12 +73,10 @@ function ChooseModelForm({ car, onChosen }: Pick<ChooseModelCardProps, 'car' | '
     }
     setSaving(true);
     try {
-      const { modelUri } = await catalog.resolve();
-      onChosen((await patchCar(car.links.self, { modelUri })).data);
+      const model = await resolveModel();
+      onChosen((await patchCar(car.links.self, { modelUri: model.links.self })).data);
     } catch (err) {
-      setError(err instanceof Error && err.message.startsWith('owner.')
-        ? t(err.message)
-        : errorMessage(err, 'owner.detail.errors.modelFailed'));
+      setError(errorMessage(err, 'owner.detail.errors.modelFailed'));
     } finally {
       setSaving(false);
     }

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createBrand, createModel, fetchBrands, fetchModels } from '../api';
+import { fetchBrands, fetchModels } from '../api';
 import {
   publishValidationI18nParams,
   validatePublishNewBrandName,
@@ -26,9 +26,6 @@ export function useCatalogChoice(onLoadError: () => void) {
   const [modelSelectError, setModelSelectError] = useState<string | null>(null);
   const [newBrandError, setNewBrandError] = useState<string | null>(null);
   const [newModelError, setNewModelError] = useState<string | null>(null);
-  // Entries already created: sending the form again after a later failure must not create them twice (409).
-  const createdBrand = useRef<{ name: string; brand: BrandDto } | null>(null);
-  const createdModel = useRef<{ key: string; model: ModelDto } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -119,42 +116,14 @@ export function useCatalogChoice(onLoadError: () => void) {
     return newModelOk ? null : 'NewModel';
   }
 
-  async function resolveBrand(): Promise<BrandDto> {
-    if (brandSel !== OTHER) {
-      const existing = brands.find((b) => b.links.self === brandSel);
-      if (!existing) throw new Error('owner.publish.errors.brandRequired');
-      return existing;
-    }
-    const name = newBrandName.trim();
-    if (createdBrand.current?.name !== name) {
-      createdBrand.current = { name, brand: (await createBrand(name)).data };
-    }
-    return createdBrand.current.brand;
-  }
-
-  /** The URN of the chosen model, creating in the catalog the brand and the model typed under "Otro". */
-  async function resolve(): Promise<{ modelUri: string; newCatalogEntry: boolean }> {
-    const brand = await resolveBrand();
-    if (modelSel !== OTHER) {
-      const existing = models.find((m) => m.links.self === modelSel);
-      if (!existing) throw new Error('owner.publish.errors.modelSelectRequired');
-      return { modelUri: existing.links.self, newCatalogEntry: false };
-    }
-    const name = newModelName.trim();
-    const key = JSON.stringify([brand.links.self, name, type]);
-    if (createdModel.current?.key !== key) {
-      const model = (await createModel(brand, name, type)).data;
-      if (!model?.links?.self) throw new Error('owner.publish.errors.failed');
-      createdModel.current = { key, model };
-    }
-    return { modelUri: createdModel.current.model.links.self, newCatalogEntry: true };
-  }
-
   return {
     brands, models, brandSel, modelSel, newBrandName, newModelName, type, setType,
     brandSelectError, modelSelectError, newBrandError, newModelError,
     chooseBrand, chooseModel, typeNewBrand, typeNewModel, checkNewBrand, checkNewModel,
-    validate, resolve,
+    showNewBrandError: setNewBrandError, showNewModelError: setNewModelError, validate,
+    /** The chosen entries of the catalog; undefined when the name is typed under "Otro". */
+    brand: brands.find((b) => b.links.self === brandSel),
+    model: models.find((m) => m.links.self === modelSel),
     /** Body type: only asked for a new model, an existing one has its own. */
     asksType: modelSel === OTHER,
     dirty: [brandSel, modelSel, newBrandName, newModelName].some((v) => v !== '') || type !== INITIAL_TYPE,

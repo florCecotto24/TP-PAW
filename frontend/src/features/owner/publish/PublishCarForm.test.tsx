@@ -13,13 +13,13 @@ import PublishCarForm from './PublishCarForm';
 
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
-  createBrand: vi.fn(),
-  createModel: vi.fn(),
   fetchBrands: vi.fn(),
   fetchModels: vi.fn(),
   publishCar: vi.fn(),
 }));
 
+const FIAT = { name: 'Fiat', validated: true, links: { self: '/brands/1' } } as BrandDto;
+const CRONOS = { name: 'Cronos', validated: true, type: 'suv', links: { self: '/models/7' } } as ModelDto;
 const PICTURE = new File(['x'], 'front.png', { type: 'image/png' });
 
 function ok<T>(data: T) {
@@ -73,17 +73,33 @@ function reloadIsHeld() {
   return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 }
 
-async function chooseOther(selectId: string) {
-  const button = document.getElementById(selectId) as HTMLButtonElement;
-  fireEvent.click(button);
-  fireEvent.click(await screen.findByRole('button', { name: 'Otro…' }));
+async function pick(selectId: string, option: string) {
+  fireEvent.click(document.getElementById(selectId) as HTMLButtonElement);
+  const button = await screen.findByRole('button', { name: option });
+  await act(async () => { fireEvent.click(button); });
+}
+
+async function typeANewModel(name: string) {
+  await pick('publishModel', 'Otro…');
+  fireEvent.change(screen.getByLabelText('Nombre del nuevo modelo'), { target: { value: name } });
+}
+
+/** Publishes what is on screen and answers the car that left in the request. */
+async function sentCar() {
+  let sent: CarCreateDto | undefined;
+  vi.mocked(api.publishCar).mockImplementation(async (car) => {
+    sent = car;
+    return ok({ plate: car.plate, links: { self: '/cars/9' } } as CarDto);
+  });
+  submit();
+  await screen.findByText('Publicado AB123CD');
+  return sent;
 }
 
 async function fillAValidForm() {
-  await chooseOther('publishBrand');
+  await pick('publishBrand', 'Otro…');
   fireEvent.change(screen.getByLabelText('Nombre de la nueva marca'), { target: { value: 'Tesla' } });
-  await chooseOther('publishModel');
-  fireEvent.change(screen.getByLabelText('Nombre del nuevo modelo'), { target: { value: 'Model 3' } });
+  await typeANewModel('Model 3');
   typePlate();
   choosePicture();
 }
@@ -103,14 +119,6 @@ describe('PublishCarForm', () => {
     useSessionStore.setState({ status: 'authenticated' });
     vi.mocked(api.fetchBrands).mockResolvedValue(ok([]));
     vi.mocked(api.fetchModels).mockResolvedValue(ok([]));
-    vi.mocked(api.createBrand).mockImplementation(async (name) => {
-      if (name !== 'Tesla') throw new Error('unexpected brand');
-      return ok({ name, links: { self: '/brands/9' } } as BrandDto);
-    });
-    vi.mocked(api.createModel).mockImplementation(async (brand, name) => {
-      if (brand.links.self !== '/brands/9' || name !== 'Model 3') throw new Error('unexpected model');
-      return ok({ name, links: { self: '/models/9' } } as ModelDto);
-    });
   });
 
   afterEach(() => {
@@ -245,6 +253,89 @@ describe('PublishCarForm', () => {
 
     // 3.Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('owner.publish.errors.failed'));
+  });
+
+  it('testANewBrandAndModelTravelByNameWithTheirType', async () => {
+    // 1.Arrange
+    await renderForm();
+    await fillAValidForm();
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'coupe' } });
+
+    // 2.Act
+    const car = await sentCar();
+
+    // 3.Assert
+    expect(car).toEqual({
+      plate: 'AB123CD',
+      transmission: 'manual',
+      powertrain: 'gasoline',
+      minimumRentalDays: 1,
+      brandName: 'Tesla',
+      modelName: 'Model 3',
+      type: 'coupe',
+    });
+  });
+
+  it('testANewModelOfABrandOfTheCatalogTravelsWithTheNameOfTheBrand', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchBrands).mockResolvedValue(ok([FIAT]));
+    vi.mocked(api.fetchModels).mockResolvedValue(ok([CRONOS]));
+    await renderForm();
+    await pick('publishBrand', 'Fiat');
+    await typeANewModel('Pulse');
+    typePlate();
+    choosePicture();
+
+    // 2.Act
+    const car = await sentCar();
+
+    // 3.Assert
+    expect(car).toMatchObject({ brandName: 'Fiat', modelName: 'Pulse', type: 'sedan' });
+    expect(car).not.toHaveProperty('modelUri');
+  });
+
+  it('testAModelOfTheCatalogTravelsOnlyByItsUrn', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchBrands).mockResolvedValue(ok([FIAT]));
+    vi.mocked(api.fetchModels).mockResolvedValue(ok([CRONOS]));
+    await renderForm();
+    await pick('publishBrand', 'Fiat');
+    await pick('publishModel', 'Cronos');
+    typePlate();
+    choosePicture();
+
+    // 2.Act
+    const car = await sentCar();
+
+    // 3.Assert
+    expect(car).toEqual({
+      plate: 'AB123CD',
+      transmission: 'manual',
+      powertrain: 'gasoline',
+      minimumRentalDays: 1,
+      modelUri: '/models/7',
+    });
+  });
+
+  it('testARejectedNameOfABrandShowsNextToItsField', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        message: 'Validation failed.',
+        errors: [{ field: 'modelName', message: 'Modelo rechazado' }, { field: 'brandName', message: 'Marca rechazada' }],
+      }),
+    );
+    await renderForm();
+    await fillAValidForm();
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    expect(await screen.findByText('Modelo rechazado')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre de la nueva marca')).toHaveAccessibleDescription('Marca rechazada');
+    expect(screen.getByLabelText('Nombre de la nueva marca')).toHaveFocus();
   });
 
   it('testAnInsuranceTheServerWouldRejectIsNotSent', async () => {

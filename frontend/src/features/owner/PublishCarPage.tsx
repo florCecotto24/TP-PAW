@@ -18,7 +18,7 @@ export default function PublishCarPage() {
 
   const [user, setUser] = useState<UserDto | null>(sessionUser);
   const [loading, setLoading] = useState(true);
-  const [published, setPublished] = useState<{ car: CarDto; newCatalogEntry: boolean } | null>(null);
+  const [published, setPublished] = useState<CarDto | null>(null);
 
   // Releemos el usuario para tener cbu/identityValidated frescos (el del store
   // puede estar desactualizado tras cargar documento/cbu en otra pantalla).
@@ -52,7 +52,7 @@ export default function PublishCarPage() {
 
   // (3) Resultado tras publicar.
   if (published) {
-    return <PublishResult car={published.car} user={user} newCatalogEntry={published.newCatalogEntry} />;
+    return <PublishResult car={published} user={user} />;
   }
 
   const cbuOk = hasCbu(user);
@@ -75,8 +75,8 @@ export default function PublishCarPage() {
   // (2) Formulario de publicación.
   return (
     <PublishCarForm
-      onPublished={(car, newCatalogEntry) => {
-        setPublished({ car, newCatalogEntry });
+      onPublished={(car) => {
+        setPublished(car);
         window.scrollTo({ top: 0 });
       }}
     />

@@ -14,11 +14,9 @@ import type { CarDto } from '../types';
 export default function PublishResult({
   car,
   user,
-  newCatalogEntry,
 }: {
   car: CarDto;
   user: UserDto | null;
-  newCatalogEntry: boolean;
 }) {
   const { t } = useTranslation();
   const carId = idFromUri(car.links.self);
@@ -119,15 +117,6 @@ export default function PublishResult({
                   <p className="mb-0"><strong>{t('owner.confirmation.transmission')}</strong> {t(`owner.enums.transmission.${car.transmission}`)}</p>
                 </div>
               </div>
-
-              {newCatalogEntry && (
-                <div className="alert alert-info d-flex align-items-start gap-2 text-start mb-4" role="alert">
-                  <i className="bi bi-info-circle-fill flex-shrink-0 mt-1" aria-hidden="true" />
-                  <span>
-                    {t('owner.confirmation.newCatalogEntry', { brand: car.brandName, model: car.modelName })}
-                  </span>
-                </div>
-              )}
 
               {lackDoc && (
                 <div className="alert alert-warning d-flex align-items-start gap-2 text-start mb-4" role="alert">

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../../api/client';
 import { useClientConfig } from '../../../api/clientConfig';
 import { BreadcrumbTrail, ConfirmModal, FileInputField } from '../../../components/ryden';
 import { useUnsavedChangesGuard } from '../../../router/useUnsavedChangesGuard';
-import { fetchCar, publishCar } from '../api';
+import { publishCar } from '../api';
 import GalleryPicker from '../GalleryPicker';
 import { useApiErrorMessage } from '../hooks';
 import {
@@ -47,7 +47,7 @@ const INITIAL_MINIMUM_RENTAL_DAYS = '1';
 export default function PublishCarForm({
   onPublished,
 }: {
-  onPublished: (car: CarDto, newCatalogEntry: boolean) => void;
+  onPublished: (car: CarDto) => void;
 }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
@@ -88,12 +88,6 @@ export default function PublishCarForm({
     || insurance != null;
   const guard = useUnsavedChangesGuard(dirty);
   const leaveText = submitting ? 'owner.publish.leaveSubmitting' : 'owner.publish.leave';
-
-  const mountedRef = useRef(false);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
 
   const onPicturesChange = useCallback((files: File[]) => {
     setPictures(files);
@@ -186,33 +180,30 @@ export default function PublishCarForm({
 
     setSubmitting(true);
     try {
-      const { modelUri, newCatalogEntry } = await catalog.resolve();
       const normalizedPlate = normalizePlate(plate);
       const yearNum = year.trim() ? Number(year.trim()) : undefined;
       const body: CarCreateDto = {
         plate: normalizedPlate,
         year: yearNum,
-        ...(showCategory ? { type: catalog.type } : {}),
         transmission,
         powertrain,
         description: description.trim() || undefined,
         minimumRentalDays: Number(minimumRentalDays),
-        modelUri,
+        ...(catalog.model
+          ? { modelUri: catalog.model.links.self }
+          : {
+              brandName: catalog.brand?.name ?? catalog.newBrandName.trim(),
+              modelName: catalog.newModelName.trim(),
+              type: catalog.type,
+            }),
       };
-      const res = await publishCar(body, pictures, insurance);
-      // El POST devuelve el CarDto; si por algún motivo no viene cuerpo, lo releemos desde Location.
-      let car = res.data;
-      if (!car) {
-        const loc = res.location;
-        if (loc) car = (await fetchCar(loc)).data;
-      }
-      if (car && mountedRef.current) {
-        onPublished(car, newCatalogEntry);
-      }
+      onPublished((await publishCar(body, pictures, insurance)).data);
     } catch (err) {
       if (err instanceof ApiError && err.body?.errors?.length) {
         // In the order of the screen: the focus goes to the first one with an error.
         const targets: Record<string, { show: (message: string) => void; id: string }> = {
+          brandName: { show: catalog.showNewBrandError, id: 'publishNewBrand' },
+          modelName: { show: catalog.showNewModelError, id: 'publishNewModel' },
           plate: { show: setPlateError, id: 'publishPlate' },
           year: { show: setYearError, id: 'publishYear' },
           minimumRentalDays: { show: setMinDaysError, id: 'publishMinDays' },
@@ -236,8 +227,6 @@ export default function PublishCarForm({
       if (err instanceof ApiError && err.code?.startsWith('car.insurance.')) {
         setInsuranceError(errorMessage(err));
         document.getElementById('publishInsurance')?.focus();
-      } else if (err instanceof Error && err.message.startsWith('owner.')) {
-        setError(t(err.message));
       } else {
         setError(errorMessage(err, 'owner.publish.errors.failed'));
       }
