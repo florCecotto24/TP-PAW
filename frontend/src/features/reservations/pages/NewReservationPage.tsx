@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { sameResource } from '../../../api/uri';
 import { Link, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -230,8 +230,7 @@ export default function NewReservationPage() {
                 <>
                   <h1 className="h4 fw-bold mb-2">{t('res.new.heading')}</h1>
                   <p>
-                    {t('res.new.descriptionBefore')} <strong>{carName}</strong>
-                    {t('res.new.descriptionAfter')}
+                    <Trans i18nKey="res.new.description" values={{ car: carName }} components={{ strong: <strong /> }} />
                   </p>
 
                   <p className="text-secondary small mt-3 mb-1">{t('res.new.paymentProofNotice')}</p>

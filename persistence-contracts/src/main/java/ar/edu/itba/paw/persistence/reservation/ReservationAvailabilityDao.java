@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.persistence.reservation;
 
-import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -35,16 +34,6 @@ public interface ReservationAvailabilityDao {
      * of that reservation, so it must not change in place.
      */
     boolean isReferencedByReservation(long availabilityId);
-
-    /**
-     * Reconstructs the reservation total by, for each wall-calendar day of the reservation, picking
-     * among the bridged availabilities the one whose range covers the day with the most recent
-     * {@code created_at}, and summing its {@code day_price}.
-     *
-     * @return total when every day of the reservation is covered; empty otherwise (or when the
-     *         reservation does not exist).
-     */
-    Optional<BigDecimal> sumReservationTotal(long reservationId);
 
     /**
      * Returns the snapshot {@link CarAvailability} that drives pickup display (address, check-in /

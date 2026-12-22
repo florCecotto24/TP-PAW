@@ -41,7 +41,7 @@ class ValidationContextResolverTest {
                 validator.forExecutables().validateParameters(
                         Mockito.mock(CarAvailabilityController.class), listAvailabilities, arguments);
         final List<ConstraintViolation<?>> asList = new ArrayList<>(violations);
-        final ValidationErrorDto dto = ValidationErrorDto.fromConstraintViolations(asList);
+        final ValidationErrorDto dto = ValidationErrorDto.fromConstraintViolations(asList, "invalid");
 
         // 3.Assert
         assertEquals(1, dto.getErrors().size());

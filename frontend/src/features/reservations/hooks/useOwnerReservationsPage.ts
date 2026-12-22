@@ -3,10 +3,8 @@ import { useSessionStore } from '../../../session/sessionStore';
 import { pageCount } from '../../browse/hooks';
 import { listReservations, type ReservationListQuery } from '../api';
 import { urlReservationSortToApi } from '../reservationListSort';
-import {
-  OWNER_RESERVATIONS_PAGE_SIZE,
-  type OwnerReservationFilters,
-} from '../ownerReservationFilters';
+import { type OwnerReservationFilters } from '../ownerReservationFilters';
+import { reservationsPageSize } from '../riderReservationFilters';
 import type { ReservationSummaryDto } from '../types';
 
 function filtersToApiQuery(
@@ -17,7 +15,6 @@ function filtersToApiQuery(
   return {
     car,
     page: pageIndex + 1,
-    pageSize: OWNER_RESERVATIONS_PAGE_SIZE,
     q: filters.ownerQ,
     status: filters.ownerStatus,
     category: filters.ownerCategory,
@@ -61,5 +58,5 @@ export function useOwnerReservationsPage(
 }
 
 export function ownerReservationsPageCount(total: number | undefined): number {
-  return pageCount(total, OWNER_RESERVATIONS_PAGE_SIZE);
+  return pageCount(total, reservationsPageSize());
 }

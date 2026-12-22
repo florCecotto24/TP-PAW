@@ -4,6 +4,7 @@ package ar.edu.itba.paw.services.reservation;
 import static ar.edu.itba.paw.util.ReservationServiceSupport.isBlank;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -49,6 +50,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
     private final MoneyFormat moneyFormat;
     private final CarService carService;
     private final ReservationService reservationService;
+    private final Clock clock;
 
     @Autowired
     public ReservationPricingServiceImpl(
@@ -56,12 +58,14 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
             final ReservationTimingPolicy reservationTimingPolicy,
             final MoneyFormat moneyFormat,
             @Lazy final CarService carService,
-            @Lazy final ReservationService reservationService) {
+            @Lazy final ReservationService reservationService,
+            final Clock clock) {
         this.carAvailabilityService = carAvailabilityService;
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.moneyFormat = moneyFormat;
         this.carService = carService;
         this.reservationService = reservationService;
+        this.clock = clock;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -92,9 +96,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         return reservationTimingPolicy.getReturnReminderHoursBeforeCheckout();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public int getConfiguredMaxReservationBillableDays() {
+    private int getConfiguredMaxReservationBillableDays() {
         return reservationTimingPolicy.getMaxBillableDaysPerReservation();
     }
 
@@ -190,9 +192,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         return new OffsetDateTime[] {startDate, endDate};
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<BigDecimal> calculateTotalByCar(
+    private Optional<BigDecimal> calculateTotalByCar(
             final long carId, final OffsetDateTime startDate, final OffsetDateTime endDate) {
         if (calculateBillableDays(startDate, endDate) <= 0) {
             return Optional.empty();
@@ -245,7 +245,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
     @Transactional(readOnly = true)
     public void validateWallPickupDateNotBeforeToday(final OffsetDateTime startDate) {
         final LocalDate pickupDay = startDate.atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalDate();
-        final LocalDate today = LocalDate.now(AppTimezone.WALL_ZONE);
+        final LocalDate today = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE));
         if (pickupDay.isBefore(today)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_DATES_NOT_FROM_TODAY);
         }
@@ -254,7 +254,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
     @Override
     @Transactional(readOnly = true)
     public void validatePickupAtLeastConfiguredLeadAhead(final OffsetDateTime startDate) {
-        final Instant now = Instant.now();
+        final Instant now = clock.instant();
         final int pickupLeadHours = reservationTimingPolicy.getPickupLeadHours();
         if (!startDate.toInstant().isAfter(now.plus(pickupLeadHours, ChronoUnit.HOURS))) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_PICKUP_MIN_24H, pickupLeadHours);

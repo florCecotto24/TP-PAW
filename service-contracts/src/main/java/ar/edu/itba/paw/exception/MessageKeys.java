@@ -14,6 +14,12 @@ public final class MessageKeys {
     // reservation
     public static final String RESERVATION_CONFLICT_OVERLAP = "reservation.conflict.overlap";
     public static final String RESERVATION_RIDER_LISTING_NOT_FOUND = "reservation.rider.listingNotFound";
+
+    /** The reservation named by the request does not exist. */
+    public static final String RESERVATION_NOT_FOUND = "reservation.notFound";
+
+    /** {@code GET /reservations} names a rider and an owner at once; it lists one user's reservations. */
+    public static final String RESERVATION_LIST_RIDER_AND_OWNER = "reservation.list.riderAndOwner";
     public static final String RESERVATION_RIDER_DATES_REQUIRED = "reservation.rider.datesRequired";
     public static final String RESERVATION_RIDER_DATES_INVALID_FORMAT = "reservation.rider.datesInvalidFormat";
     public static final String RESERVATION_RIDER_END_NOT_AFTER_START = "reservation.rider.endNotAfterStart";
@@ -201,6 +207,9 @@ public final class MessageKeys {
 
     /** Invalid path/query/header parameter (Jersey {@code ParamException}). */
     public static final String ERROR_INVALID_REQUEST_PARAMETER = "error.invalidRequestParameter";
+
+    /** A body or parameter failed its {@code @Valid} constraints; each field carries its own message. */
+    public static final String ERROR_VALIDATION_FAILED = "error.validationFailed";
 
     /** A {@code page} query param below 1. */
     public static final String ERROR_INVALID_PAGE = "error.invalidPage";

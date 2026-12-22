@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -42,6 +44,9 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestConversationEntry;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailPayload;
+import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestMessageEntry;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -118,13 +123,12 @@ public class EmailServiceImplTest {
 
     @Test
     public void testSendReservationConfirmationEmail() {
-        Mockito.when(mailPublicUrls.absolutePath(Mockito.eq("/")))
+        // 1.Arrange
+        Mockito.when(mailPublicUrls.absolutePath("/"))
                 .thenReturn("http://localhost/");
-        Mockito.when(mailPublicUrls.absolutePathWithSelf(
-                        Mockito.eq("/my-reservations/1"), Mockito.eq("reservations"), Mockito.eq(1L)))
+        Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1", "reservations", 1L))
                 .thenReturn(RIDER_RESERVATION_URL);
-        Mockito.when(mailPublicUrls.absolutePathWithSelf(
-                        Mockito.eq("/my-reservations/1?role=owner"), Mockito.eq("reservations"), Mockito.eq(1L)))
+        Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1?role=owner", "reservations", 1L))
                 .thenReturn(OWNER_RESERVATION_URL);
 
         final Locale locale = Locale.ENGLISH;
@@ -164,19 +168,20 @@ public class EmailServiceImplTest {
                 .thenReturn("noreply@localhost");
         Mockito.when(environment.getProperty("mail.from.address", "noreply@localhost"))
                 .thenReturn("noreply@app.test");
-        Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_RIDER), Mockito.eq(new Object[] { vehicleLabel }), Mockito.eq(locale)))
+        Mockito.when(emailMessageSource.getMessage(SUBJECT_KEY_RIDER, new Object[] { vehicleLabel }, locale))
                 .thenReturn(subjectRider);
-        Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_OWNER), Mockito.eq(new Object[] { vehicleLabel }), Mockito.eq(locale)))
+        Mockito.when(emailMessageSource.getMessage(SUBJECT_KEY_OWNER, new Object[] { vehicleLabel }, locale))
                 .thenReturn(subjectOwner);
+        // The engine gets the Context the service builds, so only its template is fixed.
         Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_RIDER), Mockito.isA(Context.class)))
                 .thenReturn("<html>rider</html>");
         Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_OWNER), Mockito.isA(Context.class)))
                 .thenReturn("<html>owner</html>");
 
+        // 2.Act
         emailService.sendReservationConfirmationEmail(payload);
 
+        // 3.Assert
         final List<SentMail> sent = mailSender.sent().stream().map(EmailServiceImplTest::toSentMail).toList();
         Assertions.assertIterableEquals(
                 List.of(new SentMail(riderEmail, subjectRider), new SentMail(ownerEmail, subjectOwner)),
@@ -295,6 +300,18 @@ public class EmailServiceImplTest {
     }
 
     @Test
+    public void testAReservationReminderIsMailedToTheRider() {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceSendingWith(sender).sendReservationReminderEmail(reminderPayload());
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("rider@test.com"), recipients(sender));
+    }
+
+    @Test
     public void testSendReservationReminderEmailLogsTheReservationAndNotTheAddress() {
         // 1.Arrange
         final EmailServiceImpl service = serviceSendingWith(new RecordingJavaMailSender());
@@ -304,8 +321,9 @@ public class EmailServiceImplTest {
         service.sendReservationReminderEmail(reminderPayload());
 
         // 3.Assert
-        Assertions.assertEquals(
-                List.of("INFO Reservation reminder email sent (reservation id=41)"), RecordingLogProvider.entries());
+        final String log = String.join("\n", RecordingLogProvider.entries());
+        Assertions.assertTrue(log.contains("reservation id=41"), log);
+        Assertions.assertFalse(log.contains("rider@test.com"), log);
     }
 
     @Test
@@ -389,6 +407,29 @@ public class EmailServiceImplTest {
         final List<String> bodies = bodies(sender);
         Assertions.assertTrue(bodies.get(0).contains("We received your reservation request"));
         Assertions.assertTrue(bodies.get(1).contains("You have a new reservation request"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, Sent a file", "es, Envió un archivo"})
+    public void testAMessageWithOnlyAFileIsDescribedInTheLanguageOfTheDigest(
+            final String language, final String expected) throws Exception {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+        final ReservationChatDigestEmailPayload digest = ReservationChatDigestEmailPayload.builder()
+                .messageLocale(Locale.forLanguageTag(language))
+                .recipientEmail("rider@test.com")
+                .recipientFullName("Rider Name")
+                .totalMessageCount(1)
+                .conversations(List.of(new ReservationChatDigestConversationEntry(
+                        "brandTest modelTest", 41L, "http://localhost/my-reservations/41?chat=open",
+                        List.of(new ReservationChatDigestMessageEntry("Owner Name", "", "01/05/2026 10:00", true)))))
+                .build();
+
+        // 2.Act
+        serviceRenderingTemplatesWith(sender).sendReservationChatDigestEmail(digest);
+
+        // 3.Assert
+        Assertions.assertTrue(bodies(sender).get(0).contains(expected));
     }
 
     /** Renders the real templates with the real mail bundle, as the production engine does. */

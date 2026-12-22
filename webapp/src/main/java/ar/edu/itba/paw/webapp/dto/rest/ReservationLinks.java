@@ -52,6 +52,8 @@ public final class ReservationLinks {
         final long reservationId = card.getReservationId();
         ReservationLinksDto links = ReservationLinksDto.ofSelf(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
                 .withCar(RestUriUtils.carUri(uriInfo, card.getCarId()).toString())
+                .withRider(RestUriUtils.userUri(uriInfo, card.getRiderId()).toString())
+                .withOwner(RestUriUtils.userUri(uriInfo, card.getOwnerId()).toString())
                 .withMessages(RestUriUtils.reservationMessagesUri(uriInfo, reservationId).toString())
                 .withReviews(RestUriUtils.reservationReviewsUri(uriInfo, reservationId).toString());
         // Same canonical cover URI as CarLinks: the cover picture's own URN.

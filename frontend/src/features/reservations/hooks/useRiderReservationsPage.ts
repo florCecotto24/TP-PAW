@@ -3,21 +3,18 @@ import { useSessionStore } from '../../../session/sessionStore';
 import { pageCount } from '../../browse/hooks';
 import { listReservations, type ReservationListQuery } from '../api';
 import { urlReservationSortToApi } from '../reservationListSort';
-import {
-  RIDER_RESERVATIONS_PAGE_SIZE,
-  type RiderReservationFilters,
-} from '../riderReservationFilters';
+import { reservationsPageSize, type RiderReservationFilters } from '../riderReservationFilters';
 import type { ReservationSummaryDto } from '../types';
 
-function filtersToApiQuery(
+/** The API query for one page of the rider list: the statuses picked go in `status`. */
+export function riderFiltersToApiQuery(
   filters: RiderReservationFilters,
   pageIndex: number,
 ): ReservationListQuery {
   return {
     page: pageIndex + 1,
-    pageSize: RIDER_RESERVATIONS_PAGE_SIZE,
     q: filters.q,
-    riderStatus: filters.riderStatus,
+    status: filters.riderStatus,
     category: filters.category,
     transmission: filters.transmission,
     powertrain: filters.powertrain,
@@ -39,7 +36,7 @@ export function useRiderReservationsPage(
     enabled: !!reservationsLink && riderId != null,
     queryFn: async () => {
       if (!reservationsLink) throw new Error('reservations.list.missingLink');
-      const query = filtersToApiQuery(filters, pageIndex);
+      const query = riderFiltersToApiQuery(filters, pageIndex);
       const res = await listReservations(query, reservationsLink);
       return {
         items: (res.data ?? []) as ReservationSummaryDto[],
@@ -50,5 +47,5 @@ export function useRiderReservationsPage(
 }
 
 export function riderReservationsPageCount(total: number | undefined): number {
-  return pageCount(total, RIDER_RESERVATIONS_PAGE_SIZE);
+  return pageCount(total, reservationsPageSize());
 }

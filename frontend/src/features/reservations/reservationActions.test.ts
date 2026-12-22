@@ -418,7 +418,11 @@ describe('cancelRefundNotice', () => {
 });
 
 describe('sideOf', () => {
-  it('testTheSideComesFromComparingUrisWhateverTheirForm', () => {
+  it.each<{ userUri: string; expected: ReturnType<typeof sideOf> }>([
+    { userUri: '/users/5', expected: 'rider' },
+    { userUri: '/users/15', expected: 'owner' },
+    { userUri: '/users/1', expected: 'none' },
+  ])('testTheSideOf $userUri ComesFromComparingUrisWhateverTheirForm', ({ userUri, expected }) => {
     // 1.Arrange — the session keeps a relative URN; the reservation links are absolute
     const reservation = {
       ...endedReservation('accepted'),
@@ -429,9 +433,10 @@ describe('sideOf', () => {
       },
     } as ReservationDto;
 
-    // 2.Act / 3.Assert — user 1 is neither, even if "15" ends in a 5
-    expect(sideOf(reservation, '/users/5')).toBe('rider');
-    expect(sideOf(reservation, '/users/15')).toBe('owner');
-    expect(sideOf(reservation, '/users/1')).toBe('none');
+    // 2.Act
+    const side = sideOf(reservation, userUri);
+
+    // 3.Assert — user 1 is neither, even if "15" ends in a 5
+    expect(side).toBe(expected);
   });
 });

@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.email;
 
-
 import java.util.List;
 import java.util.Locale;
 
@@ -39,7 +38,6 @@ import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
-
 
 /**
  * Reservation-centric email service (rider/owner reservation lifecycle, return reminders, chat
@@ -459,7 +457,7 @@ public class EmailServiceImpl implements EmailService {
         ctx.setVariable("endDateFormatted", mailDispatch.formatWallDateTime(payload.getEndDate(), mailLocale));
         ctx.setVariable("ctaUrl",
                 mailPublicUrls.absolutePathWithSelf(
-                        "/my-reservations/" + payload.getReservationId() + "?role=rider",
+                        "/my-reservations/" + payload.getReservationId(),
                         "reservations",
                         payload.getReservationId()));
         final String to = payload.getRecipientEmail();
@@ -596,11 +594,6 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendPasswordResetCode(final PasswordResetCodeEmailPayload payload) {
         userAccountEmailService.sendPasswordResetCode(payload);
-    }
-
-    @Override
-    public void sendListingDeletionEmail(final List<ReservationMailPayload> reservationsToCancel) {
-        ownerListingEmailService.sendListingDeletionEmail(reservationsToCancel);
     }
 
     @Override

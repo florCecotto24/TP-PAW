@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -50,14 +49,8 @@ public interface ReservationPaymentService {
     Reservation acceptWithPaymentReceipt(long riderId, long reservationId);
 
     /**
-     * Payment proof if the viewer is the rider or the owner of the car and the reservation has
-     * an associated file.
-     */
-    Optional<StoredFile> findPaymentReceiptForParticipant(long userId, long reservationId);
-
-    /**
-     * Same scoping as {@link #findPaymentReceiptForParticipant} but returns a detached
-     * {@link BinaryContent} value object so download endpoints don't leak the JPA entity.
+     * The payment receipt, if the viewer is the rider or the owner of the car and the rider uploaded one, as a
+     * detached {@link BinaryContent} so download endpoints don't hold the JPA entity.
      */
     Optional<BinaryContent> findPaymentReceiptContentForParticipant(long userId, long reservationId);
 

@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.email;
 
-import java.util.List;
 import ar.edu.itba.paw.models.email.admin.AdminInvitationEmailPayload;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
@@ -53,9 +52,6 @@ public interface EmailService {
 
     /** Pickup reminder to the rider before the rental starts. */
     void sendReservationReminderEmail(ReservationMailPayload payload);
-
-    /** Cancels each rider in the list, then notifies the owner that the listing was removed. */
-    void sendListingDeletionEmail(List<ReservationMailPayload> reservationsToCancel);
 
     /** Reminds the rider to return the vehicle before checkout. */
     void sendRiderReturnReminderEmail(RiderCarReturnEmailPayload payload);

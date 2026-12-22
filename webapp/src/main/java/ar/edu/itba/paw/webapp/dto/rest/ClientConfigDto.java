@@ -1,12 +1,16 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
-import org.springframework.core.env.Environment;
+import java.math.BigDecimal;
 
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
+import ar.edu.itba.paw.policy.PaymentReceiptUploadPolicy;
+import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
+import ar.edu.itba.paw.policy.ReservationChatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.webapp.config.properties.AppMoneyProperties;
+import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 
 /**
@@ -27,6 +31,7 @@ public final class ClientConfigDto {
     private ChatLimits chat;
     private ReviewLimits review;
     private ListingLimits listing;
+    private PaginationLimits pagination;
 
     public ClientConfigDto() {
     }
@@ -37,21 +42,26 @@ public final class ClientConfigDto {
             final ReservationTimingPolicy reservationTiming,
             final CarGalleryUploadPolicy galleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
-            final Environment environment,
+            final ReservationChatPolicy chatPolicy,
+            final AppPaginationProperties paginationProps,
+            final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
+            final ProfileDocumentUploadPolicy profileDocumentUploadPolicy,
+            final String supportEmail,
             final String selfUri) {
         final ClientConfigDto dto = new ClientConfigDto();
         dto.links = SelfLinksDto.ofSelf(selfUri);
         dto.cbuRequiredDigits = CbuRules.REQUIRED_DIGIT_LENGTH;
         dto.maxBillableDays = reservationTiming.getMaxBillableDaysPerReservation();
         dto.pickupLeadHours = reservationTiming.getPickupLeadHours();
-        dto.supportEmail = environment.getRequiredProperty("app.support.email");
+        dto.supportEmail = supportEmail;
         dto.car = CarLimits.from(validation, galleryUploadPolicy);
-        dto.upload = UploadLimits.from(galleryUploadPolicy, environment);
+        dto.upload = UploadLimits.from(galleryUploadPolicy, paymentReceiptUploadPolicy, profileDocumentUploadPolicy);
         dto.money = MoneyLimits.from(moneyProps);
         dto.user = UserLimits.from(validation);
-        dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, environment);
+        dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, chatPolicy);
         dto.review = ReviewLimits.from(validation, reservationTiming);
         dto.listing = ListingLimits.from(validation);
+        dto.pagination = PaginationLimits.from(paginationProps);
         return dto;
     }
 
@@ -150,6 +160,14 @@ public final class ClientConfigDto {
 
     public void setListing(final ListingLimits listing) {
         this.listing = listing;
+    }
+
+    public PaginationLimits getPagination() {
+        return pagination;
+    }
+
+    public void setPagination(final PaginationLimits pagination) {
+        this.pagination = pagination;
     }
 
     public static final class CarLimits {
@@ -256,24 +274,14 @@ public final class ClientConfigDto {
 
         private static UploadLimits from(
                 final CarGalleryUploadPolicy galleryUploadPolicy,
-                final Environment environment) {
+                final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
+                final ProfileDocumentUploadPolicy profileDocumentUploadPolicy) {
             final UploadLimits limits = new UploadLimits();
             limits.maxImageMegabytes = galleryUploadPolicy.getMaxImageMegabytesRoundedUp();
             limits.maxCarGalleryVideoMegabytes = galleryUploadPolicy.getMaxVideoMegabytesRoundedUp();
-            limits.maxProfileDocumentMegabytes = readMegabytes(
-                    environment,
-                    "app.upload.max-profile-document-megabytes",
-                    5);
-            limits.maxPaymentReceiptMegabytes = readMegabytes(
-                    environment,
-                    "app.upload.max-payment-receipt-megabytes",
-                    5);
+            limits.maxProfileDocumentMegabytes = profileDocumentUploadPolicy.getMaxMegabytesRoundedUp();
+            limits.maxPaymentReceiptMegabytes = paymentReceiptUploadPolicy.getMaxMegabytesRoundedUp();
             return limits;
-        }
-
-        private static int readMegabytes(final Environment environment, final String key, final int fallback) {
-            final Integer value = environment.getProperty(key, Integer.class);
-            return value != null && value > 0 ? value : fallback;
         }
 
         public int getMaxImageMegabytes() {
@@ -425,6 +433,7 @@ public final class ClientConfigDto {
         private int maxAttachmentMegabytes;
         private int messageMaxLength;
         private int historyPageSize;
+        private int graceDaysAfterFinished;
 
         public ChatLimits() {
         }
@@ -432,11 +441,12 @@ public final class ClientConfigDto {
         private static ChatLimits from(
                 final AppValidationProperties validation,
                 final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
-                final Environment environment) {
+                final ReservationChatPolicy chatPolicy) {
             final ChatLimits limits = new ChatLimits();
             limits.maxAttachmentMegabytes = chatAttachmentUploadPolicy.getMaxMegabytesRoundedUp();
             limits.messageMaxLength = validation.reservationMessageMaxLength();
-            limits.historyPageSize = readPositiveInt(environment, "app.reservation.chat.history-page-size", 12);
+            limits.historyPageSize = chatPolicy.getHistoryPageSize();
+            limits.graceDaysAfterFinished = chatPolicy.getGraceDaysAfterFinished();
             return limits;
         }
 
@@ -462,6 +472,14 @@ public final class ClientConfigDto {
 
         public void setHistoryPageSize(final int historyPageSize) {
             this.historyPageSize = historyPageSize;
+        }
+
+        public int getGraceDaysAfterFinished() {
+            return graceDaysAfterFinished;
+        }
+
+        public void setGraceDaysAfterFinished(final int graceDaysAfterFinished) {
+            this.graceDaysAfterFinished = graceDaysAfterFinished;
         }
     }
 
@@ -498,8 +516,30 @@ public final class ClientConfigDto {
         }
     }
 
+    /** The page size a collection uses when the request sends none, so the SPA can number its rows. */
+    public static final class PaginationLimits {
+        private int defaultPageSize;
+
+        public PaginationLimits() {
+        }
+
+        private static PaginationLimits from(final AppPaginationProperties pagination) {
+            final PaginationLimits limits = new PaginationLimits();
+            limits.defaultPageSize = pagination.getDefaultPageSize();
+            return limits;
+        }
+
+        public int getDefaultPageSize() {
+            return defaultPageSize;
+        }
+
+        public void setDefaultPageSize(final int defaultPageSize) {
+            this.defaultPageSize = defaultPageSize;
+        }
+    }
+
     public static final class ListingLimits {
-        private double pricePerDayMin;
+        private BigDecimal pricePerDayMin;
         private int addressStreetMaxLength;
         private int addressNumberMaxLength;
         private int pricePerDayIntegerDigits;
@@ -510,7 +550,7 @@ public final class ClientConfigDto {
 
         private static ListingLimits from(final AppValidationProperties validation) {
             final ListingLimits limits = new ListingLimits();
-            limits.pricePerDayMin = validation.listingPricePerDayMin().doubleValue();
+            limits.pricePerDayMin = validation.listingPricePerDayMin();
             limits.addressStreetMaxLength = validation.listingAddressStreetMaxLength();
             limits.addressNumberMaxLength = validation.listingAddressNumberMaxLength();
             limits.pricePerDayIntegerDigits = validation.listingPricePerDayIntegerDigits();
@@ -518,11 +558,11 @@ public final class ClientConfigDto {
             return limits;
         }
 
-        public double getPricePerDayMin() {
+        public BigDecimal getPricePerDayMin() {
             return pricePerDayMin;
         }
 
-        public void setPricePerDayMin(final double pricePerDayMin) {
+        public void setPricePerDayMin(final BigDecimal pricePerDayMin) {
             this.pricePerDayMin = pricePerDayMin;
         }
 
@@ -557,10 +597,5 @@ public final class ClientConfigDto {
         public void setPricePerDayFractionDigits(final int pricePerDayFractionDigits) {
             this.pricePerDayFractionDigits = pricePerDayFractionDigits;
         }
-    }
-
-    private static int readPositiveInt(final Environment environment, final String key, final int fallback) {
-        final Integer value = environment.getProperty(key, Integer.class);
-        return value != null && value > 0 ? value : fallback;
     }
 }

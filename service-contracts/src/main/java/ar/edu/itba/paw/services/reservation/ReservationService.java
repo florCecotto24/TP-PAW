@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -109,29 +108,6 @@ public interface ReservationService {
             String fromDateTime,
             String untilDateTime);
 
-    /**
-     * Rider-driven edit of the rental period of an unpaid pending reservation. Re-validates the new
-     * window like a fresh submission (date order, pickup not in the past, configured pickup lead,
-     * fits within the car's offered availability, handover times match the effective availability,
-     * billable days within {@link #getConfiguredMaxReservationBillableDays}, billable days {@code >=}
-     * the car's minimum rental days, no overlap with other blocking reservations), re-computes the
-     * total price from the per-day plan, replaces the covering availability links and resets the
-     * payment-proof deadline relative to the moment of the edit.
-     *
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or times
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the owner is blocked
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation can no
-     *         longer be edited or the new interval overlaps another blocking reservation for the same car
-     */
-    Reservation editPendingReservationByRider(
-            long riderId,
-            long reservationId,
-            String fromDateTime,
-            String untilDateTime);
-
-    /** Total price for the car and UTC interval using configured billable-day rules; empty when inputs are invalid. */
-    Optional<BigDecimal> calculateTotalByCar(long carId, OffsetDateTime startDate, OffsetDateTime endDate);
-
     /** Inclusive billable rental days from pickup/return instants in the wall zone (at least one when valid). */
     long calculateBillableDays(OffsetDateTime startDate, OffsetDateTime endDate);
 
@@ -198,12 +174,7 @@ public interface ReservationService {
      */
     boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
 
-    /**
-     * Payment proof if the user is the rider or the owner of the car and the reservation has an associated file.
-     */
-    Optional<StoredFile> findPaymentReceiptForParticipant(long userId, long reservationId);
-
-    /** {@link BinaryContent} variant of {@link #findPaymentReceiptForParticipant} for download endpoints. */
+    /** The payment receipt, if the user is the rider or the owner of the car and the rider uploaded one. */
     Optional<BinaryContent> findPaymentReceiptContentForParticipant(long userId, long reservationId);
 
     /** Admin download of the payment receipt without participant scoping. */
@@ -263,9 +234,6 @@ public interface ReservationService {
 
     /** Hours before {@code end_date} to email the rider to return the vehicle ({@code app.reservation.return-reminder-hours-before-checkout}). */
     int getConfiguredReturnReminderHoursBeforeCheckout();
-
-    /** Max inclusive billable days for one reservation ({@code app.reservation.max-billable-days}). */
-    int getConfiguredMaxReservationBillableDays();
 
     /** Scheduled job: reminder email to the rider the day before pickup. */
     int dispatchReservationReminderEmails();
@@ -412,8 +380,8 @@ public interface ReservationService {
             BigDecimal totalPrice,
             OffsetDateTime paymentProofDeadlineAt);
 
-    /** Updates {@code status} for the reservation row (lower-case string token). Returns rows affected. */
-    int updateReservationStatus(long reservationId, String status);
+    /** Sets the status of the reservation row. Returns rows affected. */
+    int updateReservationStatus(long reservationId, Reservation.Status status);
 
     /**
      * Rider-driven edit of a pending unpaid reservation row: replaces the rental period and total price; the
@@ -435,7 +403,7 @@ public interface ReservationService {
      */
     int updateParticipantCancellationWithRefundMeta(
             long reservationId,
-            String statusLower,
+            Reservation.Status cancelledStatus,
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
@@ -508,10 +476,10 @@ public interface ReservationService {
     List<Reservation> findReservationsForRiderReviewInviteEmail(OffsetDateTime now);
 
     /** Reservations whose rider review window has lapsed without a review. Used by the auto-skip scheduler. */
-    List<Reservation> findReservationsForRiderReviewAutoSkip(OffsetDateTime now, OffsetDateTime endDateCutoff);
+    List<Reservation> findReservationsForRiderReviewAutoSkip(OffsetDateTime endDateCutoff);
 
     /** Reservations whose owner review window has lapsed without a review. Used by the auto-skip scheduler. */
-    List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime now, OffsetDateTime carReturnedAtCutoff);
+    List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime carReturnedAtCutoff);
 
     /** Locks the reservation row until the transaction ends and re-reads it. */
     void lockReservation(long reservationId);
@@ -569,7 +537,7 @@ public interface ReservationService {
     List<Reservation> findReservationsRequiringRefundProofForOwner(long ownerUserId);
 
     /** Sum of {@code total_price} for reservations in the given statuses, scoped to a car. */
-    BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<String> statuses);
+    BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<Reservation.Status> statuses);
 
     /** Count of reservations for a car created within {@code [from, until)}. */
     long countCarReservationsCreatedBetween(long ownerId, long carId, OffsetDateTime from, OffsetDateTime until);

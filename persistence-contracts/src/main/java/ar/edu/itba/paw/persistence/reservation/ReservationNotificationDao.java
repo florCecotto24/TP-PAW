@@ -24,14 +24,14 @@ public interface ReservationNotificationDao {
      * a configurable grace window. Only statuses that allow a rider review ({@code accepted},
      * {@code started}, {@code finished}) are considered.
      */
-    List<Reservation> findReservationsForRiderReviewAutoSkip(OffsetDateTime now, OffsetDateTime endDateCutoff);
+    List<Reservation> findReservationsForRiderReviewAutoSkip(OffsetDateTime endDateCutoff);
 
     /**
      * Reservations whose car was marked returned at or before {@code carReturnedAtCutoff}, with no
      * owner-side review yet. Used by the review auto-skip scheduler. Only statuses where the owner form
      * is visible ({@code accepted}, {@code started}, {@code finished}) are considered.
      */
-    List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime now, OffsetDateTime carReturnedAtCutoff);
+    List<Reservation> findReservationsForOwnerReviewAutoSkip(OffsetDateTime carReturnedAtCutoff);
 
     /**
      * Finds reservations with a payment proof deadline within 2 hours from now,

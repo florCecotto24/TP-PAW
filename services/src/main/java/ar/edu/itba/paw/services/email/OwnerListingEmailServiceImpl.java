@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.email;
 
-
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -24,7 +23,6 @@ import ar.edu.itba.paw.models.email.listing.CarValidatedByAdminOwnerEmailPayload
 import ar.edu.itba.paw.models.email.reservation.OwnerBlockedEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerPaymentProofReceivedEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.OwnerRefundProofObligationEmailPayload;
-import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
@@ -41,8 +39,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OwnerListingEmailServiceImpl.class);
 
-    private static final String LISTING_DELETION_TEMPLATE = "html/car-deleted-owner";
-    private static final String RESERVATION_CANCELLATION_USER_TEMPLATE = "html/reservation-cancellation-rider";
     private static final String OWNER_PAYMENT_PROOF_RECEIVED_TEMPLATE = "html/owner-payment-proof-received";
     private static final String OWNER_REFUND_PROOF_OBLIGATION_TEMPLATE = "html/owner-refund-proof-obligation";
     private static final String OWNER_BLOCKED_TEMPLATE = "html/owner-blocked";
@@ -70,110 +66,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         this.emailMessageSource = emailMessageSource;
         this.htmlTemplateEngine = htmlTemplateEngine;
         this.reservationTimingPolicy = reservationTimingPolicy;
-    }
-
-    @Override
-    @Async("mailTaskExecutor")
-    public void sendListingDeletionEmail(final List<ReservationMailPayload> reservationsToCancel) {
-        if (reservationsToCancel == null || reservationsToCancel.isEmpty()) {
-            LOGGER.atError().log("sendListingDeletionEmail called with null or empty reservationsToCancel");
-            return;
-        }
-        final ReservationMailPayload ownerPayload = reservationsToCancel.getFirst();
-        if (ownerPayload == null) {
-            LOGGER.atError().log("sendListingDeletionEmail called with a null payload entry");
-            return;
-        }
-
-        for (final ReservationMailPayload reservationPayload : reservationsToCancel) {
-            if (reservationPayload == null || reservationPayload.getReservationId() <= 0) {
-                continue;
-            }
-            // We send a minimal rider-only cancellation here (the owner gets the listing-deletion
-            // email below). The intro copy mirrors the generic "cancelled" status used by the
-            // facade's reservation cancellation flow.
-            try {
-                final Locale riderLocale = reservationPayload.getMessageLocale();
-                final Context riderCtx = new Context(riderLocale);
-                mailDispatch.setHtmlLangFromLocale(riderCtx, riderLocale);
-                riderCtx.setVariable("reservationTotal", reservationPayload.getReservationTotal());
-                riderCtx.setVariable("riderFullName", reservationPayload.getRiderFullName());
-                riderCtx.setVariable("vehicleLabel", reservationPayload.getVehicleLabel());
-                riderCtx.setVariable("startDateFormatted",
-                        mailDispatch.formatWallDateTime(reservationPayload.getStartDate(), riderLocale));
-                riderCtx.setVariable("endDateFormatted",
-                        mailDispatch.formatWallDateTime(reservationPayload.getEndDate(), riderLocale));
-                riderCtx.setVariable("ownerFullName", reservationPayload.getOwnerFullName());
-                riderCtx.setVariable("ownerEmail",
-                        mailDispatch.nonBlankEmailForDisplay(reservationPayload.getOwnerEmail(), riderLocale));
-                riderCtx.setVariable("ownerCbu",
-                        reservationPayload.getOwnerCbu() != null ? reservationPayload.getOwnerCbu() : "");
-                final String delivery = reservationPayload.getDeliveryLocation();
-                final boolean hasDelivery = delivery != null && !delivery.isBlank();
-                riderCtx.setVariable("hasDeliveryLocation", hasDelivery);
-                riderCtx.setVariable("deliveryLocation", hasDelivery ? delivery : "");
-                riderCtx.setVariable("ctaUrl",
-                        mailPublicUrls.absolutePathWithSelf(
-                                "/my-reservations/" + reservationPayload.getReservationId(),
-                                "reservations",
-                                reservationPayload.getReservationId()));
-                riderCtx.setVariable("cancellationIntroRider",
-                        emailMessageSource.getMessage(
-                                "mail.reservationCancelled.intro.generic", null, riderLocale));
-                sendReservationCancellationToClient(reservationPayload, riderCtx,
-                        reservationPayload.getRecipientEmail());
-                LOGGER.atInfo().addArgument(reservationPayload.getReservationId())
-                        .addArgument(reservationPayload.getCarId())
-                        .log("Reservation cancellation email sent (reservation id={}, car id={})");
-            } catch (final EmailMessagingException | RuntimeException e) {
-                LOGGER.atError().setCause(e).addArgument(reservationPayload.getCarId())
-                        .log("Failed to send reservation cancellation email (car id={})");
-            }
-        }
-
-        try {
-            final Locale ownerLocale = ownerPayload.getOwnerMailLocale();
-            final Context ownerCtx = new Context(ownerLocale);
-            mailDispatch.setHtmlLangFromLocale(ownerCtx, ownerLocale);
-            ownerCtx.setVariable("vehicleLabel", ownerPayload.getVehicleLabel());
-            ownerCtx.setVariable("ownerFullName", ownerPayload.getOwnerFullName());
-            ownerCtx.setVariable("pricePerDay", ownerPayload.getReservationTotal());
-            ownerCtx.setVariable("ctaUrl", mailPublicUrls.absolutePathWithSelf(
-                    "/my-cars/car/" + ownerPayload.getCarId(), "cars", ownerPayload.getCarId()));
-            sendListingDeletionToOwner(ownerPayload, ownerCtx);
-            LOGGER.atInfo().addArgument(ownerPayload.getCarId())
-                    .log("Listing deletion owner email sent (car id={})");
-        } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(ownerPayload.getCarId())
-                    .log("Failed to send listing deletion owner email (car id={})");
-        }
-    }
-
-    private void sendListingDeletionToOwner(final ReservationMailPayload payload, final Context ctx)
-            throws EmailMessagingException {
-        mailDispatch.runMail(() -> {
-            ctx.setVariable("ownerEmail",
-                    mailDispatch.nonBlankEmailForDisplay(payload.getOwnerEmail(), payload.getOwnerMailLocale()));
-            final String htmlContent = htmlTemplateEngine.process(LISTING_DELETION_TEMPLATE, ctx);
-            final String subject = emailMessageSource.getMessage(
-                    "mail.carDeleted.subject",
-                    new Object[] { payload.getVehicleLabel() },
-                    payload.getOwnerMailLocale());
-            mailDispatch.sendEmail(payload.getOwnerEmail(), subject, htmlContent);
-        });
-    }
-
-    private void sendReservationCancellationToClient(
-            final ReservationMailPayload payload, final Context ctx, final String to)
-            throws EmailMessagingException {
-        mailDispatch.runMail(() -> {
-            final String htmlContent = htmlTemplateEngine.process(RESERVATION_CANCELLATION_USER_TEMPLATE, ctx);
-            final String subject = emailMessageSource.getMessage(
-                    "mail.reservationCancelled.subject",
-                    new Object[] { payload.getVehicleLabel() },
-                    payload.getMessageLocale());
-            mailDispatch.sendEmail(to, subject, htmlContent);
-        });
     }
 
     @Override
@@ -279,7 +171,8 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
                 .collect(Collectors.toList());
         ctx.setVariable("overdueReservations", rows);
         final List<Long> reservationIds = rows.stream().map(OwnerBlockedTemplateRow::getReservationId).toList();
-        ctx.setVariable("ctaUrl", mailPublicUrls.absolutePath("/my-reservations?role=owner"));
+        // The owner's reservation list in the SPA, where the overdue refunds are.
+        ctx.setVariable("ctaUrl", mailPublicUrls.absolutePath("/my-cars/reservations"));
         final String to = payload.getRecipientEmail();
         try {
             mailDispatch.runMail(() -> {

@@ -138,4 +138,18 @@ describe('apiErrorMessage', () => {
     // 3.Assert
     expect(message).toBe(expected);
   });
+
+  it.each([
+    [404, 'reservation.notFound', 'No encontramos esa reserva.'],
+    [400, 'error.validationFailed', 'Algunos campos no son válidos.'],
+  ])('testAReservationTheServerCannotServeExplainsWhy %s %s', (status, code, expected) => {
+    // 1.Arrange
+    const err = new ApiError(status, { status, code, message: 'server text' });
+
+    // 2.Act
+    const message = reservationActionError(i18n.getFixedT('es'), err, 'detail');
+
+    // 3.Assert
+    expect(message).toBe(expected);
+  });
 });

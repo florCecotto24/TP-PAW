@@ -209,9 +209,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<StoredFile> findPaymentReceiptForParticipant(final long userId, final long reservationId) {
+    private Optional<StoredFile> findPaymentReceiptForParticipant(final long userId, final long reservationId) {
         final Optional<Reservation> resOpt = findReservationForParticipant(userId, reservationId);
         if (resOpt.isEmpty()) {
             return Optional.empty();

@@ -38,7 +38,6 @@ export default function ReservationListCard({
         totalPrice: formatPrice(reservation.totalPrice),
       }}
       to={linkTarget}
-      showRefundBadge={false}
     />
   );
 }

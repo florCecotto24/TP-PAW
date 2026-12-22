@@ -11,13 +11,9 @@ import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
- * Authorization predicates for reservation resources.
- *
- * See {@link UserResourceAccess} for the {@code is*} vs. {@code require*} split rationale. The
- * {@code require*} methods remain only where the check is conditional on parsed PATCH body content
- * (the reservation controller's PATCH endpoint routes {@code carReturned}/{@code startDate} to
- * different roles depending on which fields the caller sent) or where the outcome is a
- * business-routing value rather than a pure gate ({@link #requireParticipantRole}).
+ * Authorization predicates for the reservation resources, called from their {@code @PreAuthorize}. Which
+ * participant may change which field of a reservation depends on the PATCH body, so the reservation service
+ * checks it.
  */
 @Component
 public final class ReservationResourceAccess {
@@ -35,6 +31,11 @@ public final class ReservationResourceAccess {
         return AuthenticationAuthorities.hasAdminRole(SecurityContextHolder.getContext().getAuthentication());
     }
 
+    /**
+     * A signed-in user may view a reservation they take part in. A reservation that does not exist passes, so
+     * the resource answers 404 to everyone, as it does to an admin; 403 is only for one that exists and is not
+     * theirs.
+     */
     public boolean canViewReservation(final long reservationId, final RydenUserDetails viewer) {
         if (isAdmin()) {
             return true;
@@ -44,7 +45,8 @@ public final class ReservationResourceAccess {
         }
         final long userId = viewer.getUserId();
         return reservationService.getRiderReservationById(userId, reservationId).isPresent()
-                || reservationService.getOwnerReservationById(userId, reservationId).isPresent();
+                || reservationService.getOwnerReservationById(userId, reservationId).isPresent()
+                || reservationService.getReservationById(reservationId).isEmpty();
     }
 
     public boolean isRider(final long reservationId, final RydenUserDetails viewer) {

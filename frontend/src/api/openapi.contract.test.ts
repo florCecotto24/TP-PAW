@@ -464,7 +464,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'profilePhoneMaxLength',
       'otpCodeTtlMinutes',
     ];
-    const chatKeys = ['maxAttachmentMegabytes', 'messageMaxLength', 'historyPageSize'];
+    const chatKeys = ['maxAttachmentMegabytes', 'messageMaxLength', 'historyPageSize', 'graceDaysAfterFinished'];
     const reviewKeys = ['commentMaxLength', 'autoSkipDays'];
     const listingKeys = [
       'pricePerDayMin',
@@ -473,6 +473,8 @@ describe('openapi.yaml contract (frontend)', () => {
       'pricePerDayIntegerDigits',
       'pricePerDayFractionDigits',
     ];
+
+    const paginationKeys = ['defaultPageSize'];
 
     // 2.Act / 3.Assert
     expect(Object.keys(CLIENT_CONFIG_FALLBACK).sort()).toEqual(policyTopLevel.sort());
@@ -483,6 +485,7 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.chat).sort()).toEqual(chatKeys.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.review).sort()).toEqual(reviewKeys.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.listing).sort()).toEqual(listingKeys.sort());
+    expect(Object.keys(CLIENT_CONFIG_FALLBACK.pagination).sort()).toEqual(paginationKeys);
   });
 
   it('testApiIndexSchemaPropertiesMatchFrontendDiscoveryDto', () => {
@@ -661,7 +664,7 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testClientConfigChatLimitsAreDocumentedInOpenApi', () => {
     // 1.Arrange
     const chatBlock = yaml.match(
-      /        chat:\r?\n          type: object\r?\n          description:[\s\S]*?          properties:\r?\n([\s\S]*?)          required: \[maxAttachmentMegabytes, messageMaxLength, historyPageSize\]/,
+      /        chat:\r?\n          type: object\r?\n          description:[\s\S]*?          properties:\r?\n([\s\S]*?)          required: \[maxAttachmentMegabytes, messageMaxLength, historyPageSize, graceDaysAfterFinished\]/,
     );
 
     // 2.Act
@@ -672,5 +675,6 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(documented).toContain('maxAttachmentMegabytes');
     expect(documented).toContain('messageMaxLength');
     expect(documented).toContain('historyPageSize');
+    expect(documented).toContain('graceDaysAfterFinished');
   });
 });

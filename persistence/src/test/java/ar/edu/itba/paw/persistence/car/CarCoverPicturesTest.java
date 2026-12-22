@@ -58,7 +58,7 @@ class CarCoverPicturesTest extends DaoIntegrationTestSupport {
 
     private long insertCar(final String plate) {
         jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, 'manual', 'gasoline')",
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, 'MANUAL', 'GASOLINE')",
                 ownerId, plate);
         return jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = ?", Long.class, plate);
     }

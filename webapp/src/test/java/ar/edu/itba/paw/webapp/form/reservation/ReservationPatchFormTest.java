@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import javax.validation.Validator;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,53 @@ class ReservationPatchFormTest {
 
         // 3.Assert
         Assertions.assertEquals(Set.of("status", "startDate", "endDate"), rejected);
+    }
+
+    @Test
+    void testTwoActionsInOneBodyAreRejected() {
+        // 1.Arrange
+        final ReservationPatchForm form = new ReservationPatchForm();
+        form.setStatus("cancelled_by_rider");
+        form.setStartDate("2030-06-01T10:00:00Z");
+        form.setEndDate("2030-06-02T18:00:00Z");
+
+        // 2.Act
+        final Set<String> messages = messages(form);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of("{validation.reservation.patch.singleAction}"), messages);
+    }
+
+    @Test
+    void testUnmarkingTheReturnIsRejected() {
+        // 1.Arrange
+        final ReservationPatchForm form = new ReservationPatchForm();
+        form.setCarReturned(false);
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertTrue(rejected.contains("carReturned"));
+    }
+
+    @Test
+    void testOneActionIsAccepted() {
+        // 1.Arrange
+        final ReservationPatchForm form = new ReservationPatchForm();
+        form.setCarReturned(true);
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertTrue(rejected.isEmpty());
+    }
+
+    private Set<String> messages(final ReservationPatchForm form) {
+        return validator.validate(form).stream()
+                .map(violation -> violation.getMessageTemplate())
+                .collect(Collectors.toSet());
     }
 
     private Set<String> rejectedFields(final ReservationPatchForm form) {

@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -40,12 +39,6 @@ public class ReservationAvailabilityServiceImpl implements ReservationAvailabili
     @Transactional(readOnly = true)
     public boolean isReferencedByReservation(final long availabilityId) {
         return reservationAvailabilityDao.isReferencedByReservation(availabilityId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<BigDecimal> sumReservationTotal(final long reservationId) {
-        return reservationAvailabilityDao.sumReservationTotal(reservationId);
     }
 
     @Override

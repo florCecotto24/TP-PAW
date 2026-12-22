@@ -144,7 +144,7 @@ public interface ReservationDao {
 
     Page<ReservationCard> getOwnerReservationCards(ReservationSearchCriteria criteria);
 
-    int updateReservationStatus(long reservationId, String status);
+    int updateReservationStatus(long reservationId, Reservation.Status status);
 
     /**
      * Rider-driven edit of a pending unpaid reservation: replaces the rental period and total price through
@@ -207,7 +207,7 @@ public interface ReservationDao {
      */
     int updateParticipantCancellationWithRefundMeta(
             long reservationId,
-            String statusLower,
+            Reservation.Status cancelledStatus,
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**

@@ -24,10 +24,11 @@ public final class ValidationErrorDto {
         return VndMediaType.VALIDATION_ERROR_V1_JSON;
     }
 
+    /** One field error per violation, under the {@code message} given in the caller's language. */
     public static ValidationErrorDto fromConstraintViolations(
-            final Collection<ConstraintViolation<?>> violations) {
+            final Collection<ConstraintViolation<?>> violations, final String message) {
         final ValidationErrorDto dto = new ValidationErrorDto();
-        dto.message = "Validation failed.";
+        dto.message = message;
         for (final ConstraintViolation<?> violation : violations) {
             final FieldError fieldError = new FieldError();
             fieldError.field = normalizePropertyPath(violation.getPropertyPath().toString());

@@ -18,8 +18,8 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.policy.MoneyFormatPolicy;
-import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.support.RecordingEmailService;
 import ar.edu.itba.paw.services.support.RecordingLogProvider;
 import ar.edu.itba.paw.services.user.UserLocaleService;
@@ -35,38 +35,35 @@ class ReservationMailComposerTest {
     @Mock
     private UserLocaleService userLocaleService;
 
-    @Mock
-    private EmailService emailService;
+    @Test
+    void testACreatedReservationIsQueuedForMailing() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+
+        // 2.Act
+        composerMailingTo(mails, reservation).sendReservationCreatedEmail(
+                7L, 10L, reservation, reservation.getCar(), null, "1234567890123456789012");
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(41L),
+                mails.mailedReservationRequests().stream().map(ReservationMailPayload::getReservationId).toList());
+    }
 
     @Test
     void testSendReservationCreatedEmailLogsTheRiderIdAndNotTheAddress() {
         // 1.Arrange
-        final User rider = User.identities(7L, "rider@test.com", "Rider", "Name");
-        final User owner = User.identities(8L, "owner@test.com", "Owner", "Name");
-        final OffsetDateTime start = OffsetDateTime.parse("2026-05-01T10:00:00Z");
-        final Car car = Car.builder()
-                .id(10L).owner(owner).plate("AB123CD").powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL).status(Car.Status.ACTIVE)
-                .createdAt(start).updatedAt(start).build();
-        final Reservation reservation = Reservation.builder()
-                .id(41L).rider(rider).car(car).startDate(start).endDate(start.plusDays(2))
-                .status(Reservation.Status.PENDING).createdAt(start).updatedAt(start)
-                .totalPrice(new BigDecimal("100.00")).build();
-        Mockito.when(userService.getUserById(7L)).thenReturn(Optional.of(rider));
-        Mockito.when(userLocaleService.resolveMailLocaleFor(rider)).thenReturn(Locale.ENGLISH);
-        Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
-        final ReservationMailComposer composer = new ReservationMailComposer(
-                userService, userLocaleService, emailService, null, null,
-                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)));
+        final Reservation reservation = pendingReservation();
+        final ReservationMailComposer composer = composerMailingTo(RecordingEmailService.create(), reservation);
         RecordingLogProvider.clear();
 
         // 2.Act
-        composer.sendReservationCreatedEmail(7L, 10L, reservation, car, null, "1234567890123456789012");
+        composer.sendReservationCreatedEmail(7L, 10L, reservation, reservation.getCar(), null, "1234567890123456789012");
 
         // 3.Assert
-        Assertions.assertEquals(
-                List.of("INFO Queueing car-based reservation confirmation email to user id=7 for reservation id=41"),
-                RecordingLogProvider.entries());
+        final String log = String.join("\n", RecordingLogProvider.entries());
+        Assertions.assertTrue(log.contains("user id=7"), log);
+        Assertions.assertFalse(log.contains("rider@test.com"), log);
     }
 
     @Test
@@ -98,6 +95,59 @@ class ReservationMailComposerTest {
         // 3.Assert
         Assertions.assertEquals(
                 "Av. Corrientes 1234", mails.mailedReservationRequests().get(0).getOwnerHandoverLocation());
+    }
+
+    @Test
+    void testAnEditMailIsSkippedWhenTheOwnerHasNoCbu() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+
+        // 2.Act
+        editComposerMailingTo(mails).sendReservationEditedEmail(reservation, pickupAt(reservation.getCar(), "Av. Corrientes", "1234"));
+
+        // 3.Assert
+        Assertions.assertTrue(mails.mailedReservationRequests().isEmpty());
+    }
+
+    @Test
+    void testAnEditMailCarriesTheCbuOfTheLoadedOwner() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+        reservation.getCar().getOwner().setCbu("1234567890123456789012");
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getRider())).thenReturn(Locale.ENGLISH);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getCar().getOwner()))
+                .thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        editComposerMailingTo(mails).sendReservationEditedEmail(
+                reservation, pickupAt(reservation.getCar(), "Av. Corrientes", "1234"));
+
+        // 3.Assert
+        Assertions.assertEquals("1234567890123456789012", mails.mailedReservationRequests().get(0).getOwnerCbu());
+    }
+
+    @Test
+    void testAReviewInviteLinksToTheReviewFormOfTheReservation() {
+        // 1.Arrange
+        final Reservation reservation = pendingReservation();
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getRider())).thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        final String path = editComposerMailingTo(RecordingEmailService.create())
+                .buildRiderReviewInvitePayload(reservation).orElseThrow().getReviewSectionPath();
+
+        // 3.Assert
+        Assertions.assertEquals("/my-reservations/41#review", path);
+    }
+
+    /** The rider and owner of the edited reservation are already loaded, so no user is looked up. */
+    private ReservationMailComposer editComposerMailingTo(final RecordingEmailService mails) {
+        return new ReservationMailComposer(
+                userService, userLocaleService, mails, new ReservationServiceSupport(null),
+                new CarAvailabilityAddressFormatterImpl(null),
+                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)));
     }
 
     private ReservationMailComposer composerMailingTo(

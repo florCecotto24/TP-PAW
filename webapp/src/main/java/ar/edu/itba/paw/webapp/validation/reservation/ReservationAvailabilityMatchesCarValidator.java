@@ -2,11 +2,13 @@ package ar.edu.itba.paw.webapp.validation.reservation;
 
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
+import javax.ws.rs.BadRequestException;
 
 import ar.edu.itba.paw.webapp.form.reservation.ReservationCreateForm;
 import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ReservationAvailabilityMatchesCar;
 
+/** Rejects a reservation whose availability URI belongs to another car than its car URI. */
 public final class ReservationAvailabilityMatchesCarValidator
         implements ConstraintValidator<ReservationAvailabilityMatchesCar, ReservationCreateForm> {
 
@@ -32,7 +34,8 @@ public final class ReservationAvailabilityMatchesCarValidator
                 return false;
             }
             return true;
-        } catch (final RuntimeException ex) {
+        } catch (final BadRequestException ex) {
+            // A malformed URI is not this constraint's to report: creating the reservation parses it and answers 400.
             return true;
         }
     }

@@ -62,12 +62,12 @@ export interface ReservationCreateDto {
 }
 
 /**
- * Cuerpo de transición de estado (PATCH /reservations/{id}).
- * Absorbe cancelar, marcar devuelto y editar fechas de una PENDING impaga.
+ * Body of PATCH /reservations/{id}: one action per request (confirm the payment, cancel,
+ * mark the car returned or move the dates of an unpaid PENDING reservation).
  */
 export interface ReservationPatchDto {
   status?: ReservationStatus;
-  carReturned?: boolean;
+  carReturned?: true;
   startDate?: string;
   endDate?: string;
 }

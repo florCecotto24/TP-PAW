@@ -5,6 +5,8 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class BillableDaysTest {
 
@@ -21,13 +23,21 @@ class BillableDaysTest {
         Assertions.assertEquals(3L, days);
     }
 
-    @Test
-    void testBetweenReturnsZeroWhenEndNotAfterStart() {
+    @ParameterizedTest
+    @CsvSource({
+            "2026-03-01T13:00:00Z, 2026-03-01T13:00:00Z",
+            "2026-03-01T13:00:00Z, 2026-03-01T12:00:00Z",
+            ", 2026-03-01T13:00:00Z",
+            "2026-03-01T13:00:00Z, "})
+    void testBetweenReturnsZeroWithoutAnIntervalThatEndsAfterItStarts(final String start, final String end) {
         // 1.Arrange
-        final OffsetDateTime instant = OffsetDateTime.parse("2026-03-01T13:00:00Z");
+        final OffsetDateTime startDate = start == null ? null : OffsetDateTime.parse(start);
+        final OffsetDateTime endDate = end == null ? null : OffsetDateTime.parse(end);
 
-        // 2.Act / 3.Assert
-        Assertions.assertEquals(0L, BillableDays.between(instant, instant));
-        Assertions.assertEquals(0L, BillableDays.between(null, instant));
+        // 2.Act
+        final long days = BillableDays.between(startDate, endDate);
+
+        // 3.Assert
+        Assertions.assertEquals(0L, days);
     }
 }
