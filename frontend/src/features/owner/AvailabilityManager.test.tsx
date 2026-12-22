@@ -432,6 +432,18 @@ describe('AvailabilityManager', () => {
     expect(router.state.location.search).toBe('?month=2030-08');
   });
 
+  it('testAStretchThatEndedCannotBeWithdrawn', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([{ ...STRETCH, from: '2020-08-03', to: '2020-08-04' }]);
+
+    // 2.Act
+    renderManager('/my-cars/7?month=2020-08');
+
+    // 3.Assert
+    expect(await screen.findByText(/100/, { selector: '.manage-period-card span' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retirar' })).not.toBeInTheDocument();
+  });
+
   it('testWithdrawAsksForConfirmationBeforeRemovingTheStretchDays', async () => {
     // 1.Arrange
     renderManager('/my-cars/7?month=2030-08');

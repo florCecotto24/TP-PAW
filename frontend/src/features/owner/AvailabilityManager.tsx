@@ -409,15 +409,17 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
                   >
                     <i className="bi bi-pencil" aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-danger"
-                    onClick={() => setWithdrawTarget(p)}
-                    disabled={busy}
-                    aria-label={t('owner.availability.withdraw')}
-                  >
-                    <i className="bi bi-trash" aria-hidden="true" />
-                  </button>
+                  {p.to >= wallTodayYmd() ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger"
+                      onClick={() => setWithdrawTarget(p)}
+                      disabled={busy}
+                      aria-label={t('owner.availability.withdraw')}
+                    >
+                      <i className="bi bi-trash" aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </div>
               </div>
               );
