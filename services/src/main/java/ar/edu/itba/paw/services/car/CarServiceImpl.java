@@ -47,6 +47,7 @@ import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.Page;
@@ -95,6 +96,7 @@ public class CarServiceImpl implements CarService {
     private final CarExhaustionRowProcessor carExhaustionRowProcessor;
     private final ReservationService reservationService;
     private final CarModelService carModelService;
+    private final CarPictureService carPictureService;
 
     @Autowired
     public CarServiceImpl(
@@ -112,7 +114,8 @@ public class CarServiceImpl implements CarService {
             final CarGalleryMediaService carGalleryMediaService,
             final CarExhaustionRowProcessor carExhaustionRowProcessor,
             @Lazy final ReservationService reservationService,
-            final CarModelService carModelService) {
+            final CarModelService carModelService,
+            final CarPictureService carPictureService) {
         this.carDao = carDao;
         this.carSearchDao = carSearchDao;
         this.userService = userService;
@@ -128,6 +131,7 @@ public class CarServiceImpl implements CarService {
         this.carExhaustionRowProcessor = carExhaustionRowProcessor;
         this.reservationService = reservationService;
         this.carModelService = carModelService;
+        this.carPictureService = carPictureService;
     }
 
     @Override
@@ -346,7 +350,7 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
+    public CarWithCover patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
         if (patch.getStatus() == null && patch.getModelId() == null) {
             carDao.lockForReservationWrite(carId);
         } else {
@@ -364,6 +368,9 @@ public class CarServiceImpl implements CarService {
         if (patch.getMinimumRentalDays() != null) {
             updateMinimumRentalDays(carId, patch.getMinimumRentalDays());
         }
+        final Car patched = carDao.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
+        return new CarWithCover(
+                patched, carPictureService.findCoverPictureIdsByCarIds(List.of(carId)).get(carId));
     }
 
     /** Any model of the catalog, as when publishing: an admin who chooses a pending one approves it. */

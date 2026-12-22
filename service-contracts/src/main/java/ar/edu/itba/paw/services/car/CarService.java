@@ -14,6 +14,7 @@ import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
@@ -325,13 +326,14 @@ public interface CarService {
      * then the minimum rental days, so a failing field leaves none of the others behind. Each
      * status target is checked here against whoever may request it.
      *
+     * @return the car as the patch left it
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed, or the
      *         minimum rental days are below one
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when admin-only targets
      *         are requested by a non-admin caller
      */
-    void patchCar(long carId, CarPatchCommand patch, long actingUserId);
+    CarWithCover patchCar(long carId, CarPatchCommand patch, long actingUserId);
 
     // -----------------------------------------------------------------------------------------------------------
     // Admin-orchestrated operations on car rows.

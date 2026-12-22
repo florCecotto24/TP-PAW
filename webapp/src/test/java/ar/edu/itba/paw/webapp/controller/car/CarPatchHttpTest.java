@@ -25,6 +25,9 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
@@ -141,6 +144,10 @@ class CarPatchHttpTest {
         assertEquals("paused", carColumn("status"));
         assertEquals("Updated", carColumn("description"));
         assertEquals("3", carColumn("minimum_rental_days"));
+        final JsonNode car = new ObjectMapper().readTree(response.getContentAsString());
+        assertEquals("paused", car.get("status").asText());
+        assertEquals("Updated", car.get("description").asText());
+        assertEquals(3, car.get("minimumRentalDays").asInt());
     }
 
     @Test

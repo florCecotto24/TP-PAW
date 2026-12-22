@@ -44,6 +44,7 @@ import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
@@ -110,6 +111,9 @@ public class CarServiceImplTest {
 
     @Mock
     private CarModelService carModelService;
+
+    @Mock
+    private CarPictureService carPictureService;
 
     @InjectMocks
     private CarServiceImpl carService;
@@ -783,6 +787,21 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(Optional.of("Moderated"), car.getDescription());
+    }
+
+    @Test
+    public void testPatchCarReturnsTheCarItPatchedWithItsCover() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carPictureService.findCoverPictureIdsByCarIds(List.of(1L))).thenReturn(Map.of(1L, 9L));
+
+        // 2.Act
+        final CarWithCover patched =
+                carService.patchCar(1L, CarPatchCommand.builder().description("Updated").build(), 2L);
+
+        // 3.Assert
+        Assertions.assertEquals(new CarWithCover(car, 9L), patched);
     }
 
     @Test
