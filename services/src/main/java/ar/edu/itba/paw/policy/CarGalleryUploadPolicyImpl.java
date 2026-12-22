@@ -7,20 +7,26 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.util.UploadBinaryMegabyte;
 
 /**
- * Reads {@code app.upload.max-image-megabytes} and {@code app.upload.max-car-gallery-video-megabytes}
- * to back the {@link CarGalleryUploadPolicy} contract.
+ * Reads {@code app.upload.max-car-gallery-items}, {@code app.upload.max-image-megabytes} and
+ * {@code app.upload.max-car-gallery-video-megabytes} to back the {@link CarGalleryUploadPolicy} contract.
  */
 @Component
 public final class CarGalleryUploadPolicyImpl implements CarGalleryUploadPolicy {
 
+    public static final String PROPERTY_MAX_ITEMS = "app.upload.max-car-gallery-items";
     public static final String PROPERTY_MAX_VIDEO_MB = "app.upload.max-car-gallery-video-megabytes";
 
+    private static final int FALLBACK_MAX_ITEMS = 8;
+
+    private final int maxItems;
     private final int maxImageBytes;
     private final int maxVideoBytes;
     private final long bytesPerBinaryMegabyte;
 
     @Autowired
     public CarGalleryUploadPolicyImpl(final Environment environment) {
+        final Integer configuredItems = environment.getProperty(PROPERTY_MAX_ITEMS, Integer.class);
+        this.maxItems = configuredItems != null && configuredItems > 0 ? configuredItems : FALLBACK_MAX_ITEMS;
         this.bytesPerBinaryMegabyte = UploadBinaryMegabyte.bytesPerBinaryMegabyte(environment);
         this.maxImageBytes = toPositiveInt(UploadBinaryMegabyte.maxBytesFromConfiguredMegabytes(
                 environment, UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, 20L));
@@ -30,7 +36,7 @@ public final class CarGalleryUploadPolicyImpl implements CarGalleryUploadPolicy 
 
     @Override
     public int getMaxItems() {
-        return MAX_ITEMS;
+        return maxItems;
     }
 
     @Override
