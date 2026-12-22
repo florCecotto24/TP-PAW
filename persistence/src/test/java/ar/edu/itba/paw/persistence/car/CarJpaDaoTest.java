@@ -33,6 +33,8 @@ import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 /** Phase 1 coverage: Car JPA mapping for the new status / description / timestamps / rating columns. */
 class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
+    private static final Instant TODAY = Instant.parse("2026-06-01T15:00:00Z");
+
     @Autowired
     private CarDao dao;
 
@@ -46,7 +48,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
     @BeforeEach
     void fixToday() {
-        clock.fixAt(Instant.parse("2026-06-01T15:00:00Z"));
+        clock.fixAt(TODAY);
     }
 
     @AfterEach
@@ -89,8 +91,8 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime updatedAt = jdbcTemplate.queryForObject(
                 "SELECT updated_at FROM cars WHERE id = ?", OffsetDateTime.class, created.getId());
         Assertions.assertEquals("active", status);
-        Assertions.assertNotNull(createdAt);
-        Assertions.assertNotNull(updatedAt);
+        Assertions.assertEquals(TODAY, createdAt.toInstant());
+        Assertions.assertEquals(TODAY, updatedAt.toInstant());
     }
 
     @Test
@@ -116,29 +118,6 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(Car.Status.ADMIN_PAUSED, car.getStatus());
         Assertions.assertEquals(Optional.of("Some description"), car.getDescription());
         Assertions.assertEquals(0, new BigDecimal("4.50").compareTo(car.getRatingAvg().orElseThrow()));
-    }
-
-    @Test
-    void testEntityMutationFlushesStatusToLowercaseInDb() {
-        // 1. Arrange — seed via JdbcTemplate, then load through the EntityManager (not the DAO under test).
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain, status, created_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                ownerId, "CCC333", "MANUAL", "GASOLINE",
-                "active", now, now);
-        final long carId = jdbcTemplate.queryForObject(
-                "SELECT id FROM cars WHERE plate = ?", Long.class, "CCC333");
-        final Car managed = em.find(Car.class, carId);
-
-        // 2. Act
-        managed.setStatus(Car.Status.LACK_DOC);
-        em.flush();
-
-        // 3. Assert
-        final String status = jdbcTemplate.queryForObject(
-                "SELECT status FROM cars WHERE id = ?", String.class, carId);
-        Assertions.assertEquals("lack_doc", status);
     }
 
     @Test
@@ -606,9 +585,29 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final boolean updated = dao.updateCarStatusIfCurrent(car.getId(), Car.Status.LACK_DOC, Car.Status.ACTIVE);
+        em.flush();
 
         // 3. Assert — the compare-and-set does not overwrite the pause
         Assertions.assertFalse(updated);
+        Assertions.assertEquals("paused", jdbcTemplate.queryForObject(
+                "SELECT status FROM cars WHERE id = ?", String.class, car.getId()));
+    }
+
+    @Test
+    void testUpdateCarStatusIfCurrentStoresTheNewStatusWhenTheRowHasTheExpectedOne() {
+        // 1. Arrange
+        final long carId = insertCar(
+                ownerId, "LCK007", insertModel("Fiat", "Cronos"),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final boolean updated = dao.updateCarStatusIfCurrent(carId, Car.Status.LACK_DOC, Car.Status.ACTIVE);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertTrue(updated);
+        Assertions.assertEquals("lack_doc", jdbcTemplate.queryForObject(
+                "SELECT status FROM cars WHERE id = ?", String.class, carId));
     }
 
     @Test
