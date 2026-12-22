@@ -293,7 +293,8 @@ public class CarServiceImpl implements CarService {
         // is found below, or it sees the car DEACTIVATED and is rejected.
         carDao.lockForReservationWrite(carId);
         final Optional<Car> carOpt = carDao.getCarById(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
+        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId
+                || carOpt.get().getStatus() == Car.Status.DEACTIVATED) {
             return false;
         }
         if (!reservationService.findBlockingReservationsByCarId(carId).isEmpty()) {

@@ -1114,9 +1114,14 @@ paths:
             desactivar vía PATCH (usar DELETE).
     delete:
       tags: [cars]
-      summary: Desactivar (soft-delete) el auto (owner)
+      summary: Dar de baja el auto (owner)
+      description: >
+        El auto deja de existir para el resto: un `GET` de esta URN o de sus fotos, períodos y
+        segmentos da 404 a un anónimo y a cualquier otro usuario, y un segundo `DELETE` también.
+        Lo siguen viendo el dueño, los admins y quien tuvo una reserva de ese auto, para que
+        `links.car` de esa reserva funcione.
       responses:
-        "204": { description: Desactivado. }
+        "204": { description: Dado de baja. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }

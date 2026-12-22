@@ -535,6 +535,20 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testDeactivateCarDoesNotFindACarAlreadyDeactivated() {
+        // 1.Arrange
+        final Car car = ownedCar(5L, 1L);
+        car.setStatus(Car.Status.DEACTIVATED);
+        Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final boolean deactivated = carService.deactivateCar(1L, 5L);
+
+        // 3.Assert
+        Assertions.assertFalse(deactivated);
+    }
+
+    @Test
     public void testPatchCarRejectsAMinimumBelowOne() {
         // 1.Arrange
         final CarPatchCommand patch = CarPatchCommand.builder().minimumRentalDays(0).build();
