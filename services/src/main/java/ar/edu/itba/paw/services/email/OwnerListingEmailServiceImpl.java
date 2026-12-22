@@ -439,6 +439,7 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         ctx.setVariable("modelName", payload.getModelName() != null ? payload.getModelName() : "");
         ctx.setVariable("brandRejected", payload.isBrandRejected());
         ctx.setVariable("modelRejected", payload.isModelRejected());
+        ctx.setVariable("carPaused", payload.isCarPaused());
         ctx.setVariable("ctaUrl", mailPublicUrls.absolutePath("/my-cars"));
         try {
             mailDispatch.runMail(() -> {

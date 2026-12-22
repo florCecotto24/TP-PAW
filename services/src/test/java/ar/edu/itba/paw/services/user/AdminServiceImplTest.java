@@ -667,6 +667,20 @@ public class AdminServiceImplTest {
                 .allMatch(CarRejectedByAdminOwnerEmailPayload::isBrandRejected));
     }
 
+    @ParameterizedTest
+    @CsvSource({"LACK_DOC, false", "PAUSED, true", "ADMIN_PAUSED, true"})
+    public void testTheRejectionMailSaysWhetherTheCarIsStillPaused(final Car.Status status, final boolean paused) {
+        // 1. Arrange
+        givenRejectedCars(List.of(8L), Map.of(8L, List.of(carWithoutModel(5L, status))));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+
+        // 2. Act
+        adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(paused, emailService.mailedCarRejections().get(0).isCarPaused());
+    }
+
     @Test
     public void testRejectCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
         // 1. Arrange

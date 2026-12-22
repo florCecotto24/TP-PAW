@@ -340,6 +340,7 @@ public class AdminServiceImpl implements AdminService {
                 .modelName(model.getName())
                 .brandRejected(brandRejected)
                 .modelRejected(true)
+                .carPaused(car.getStatus() == Car.Status.PAUSED || car.getStatus() == Car.Status.ADMIN_PAUSED)
                 .build();
     }
 
