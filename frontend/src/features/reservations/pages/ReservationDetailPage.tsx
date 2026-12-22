@@ -42,15 +42,6 @@ import { useClientConfig } from '../../../api/clientConfig';
 /** Where the review invite mails land (`/my-reservations/{id}#review`). */
 const REVIEW_ANCHOR = '#review';
 
-/** Wall-clock handover as {@code HH:mm:ss} for PATCH date payloads (keeps existing times). */
-function normalizeHandoverTime(hhmm: string | null | undefined): string {
-  if (!hhmm || !hhmm.trim()) return '00:00:00';
-  const t = hhmm.trim();
-  if (/^\d{2}:\d{2}:\d{2}$/.test(t)) return t;
-  if (/^\d{2}:\d{2}$/.test(t)) return `${t}:00`;
-  return '00:00:00';
-}
-
 type ActionErrorArea = 'actions' | 'review';
 
 function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
@@ -100,11 +91,12 @@ export default function ReservationDetailPage() {
   const carQuery = useQuery(reservationQueries.car(reservation?.links?.car));
 
   // The rider gets the street number once their payment receipt is in; the owner always has it.
-  const pickupOptions = reservationQueries.pickup(
-    side === 'none' ? null : reservation?.links.availability,
-    side !== 'rider' || Boolean(reservation?.hasPaymentReceipt),
+  const pickupQuery = useQuery(
+    reservationQueries.pickup(
+      side === 'none' ? null : reservation?.links.availability,
+      side !== 'rider' || Boolean(reservation?.hasPaymentReceipt),
+    ),
   );
-  const pickupQuery = useQuery(pickupOptions);
   const neighborhoodQuery = useQuery(reservationQueries.neighborhood(pickupQuery.data?.links.neighborhood));
 
   const counterpartyUri = reservation ? otherParticipantUri(reservation, side) : null;
@@ -243,11 +235,8 @@ export default function ReservationDetailPage() {
   const onSaveDates = () => {
     if (!reservation || !editStart || !editEnd) return;
     void runAction('actions', async () => {
-      // Keep the handover times of the reservation: editing the days must not move them to midnight.
-      const pickup = reservation.links.availability ? await queryClient.ensureQueryData(pickupOptions) : null;
-      const startIso = `${editStart}T${normalizeHandoverTime(pickup?.checkInTime)}`;
-      const endIso = `${editEnd}T${normalizeHandoverTime(pickup?.checkOutTime)}`;
-      await patchReservation(reservation.links.self, { startDate: startIso, endDate: endIso });
+      // Only the days: the API gives each one the handover time the owner offers for it now.
+      await patchReservation(reservation.links.self, { startDate: editStart, endDate: editEnd });
       setEditDatesOpen(false);
       setNotice(t('res.detail.datesSavedNotice'));
     });
