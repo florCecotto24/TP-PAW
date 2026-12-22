@@ -213,6 +213,22 @@ public class CarJpaDao implements CarDao {
         return new Page<>(content, page, pageSize, total);
     }
 
+    @Override
+    public List<CarCard> findCarCards(final List<Long> carIds) {
+        if (carIds.isEmpty()) {
+            return List.of();
+        }
+        @SuppressWarnings("unchecked")
+        final List<Object[]> rows = bindParams(
+                em.createNativeQuery("SELECT from_price.car_id, from_price.min_price FROM "
+                        + CarQueries.fromPrices("today") + " from_price WHERE from_price.car_id IN (:carIds)"),
+                Map.of("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)), "carIds", carIds))
+                .getResultList();
+        final Map<Long, BigDecimal> priceById = rows.stream().collect(Collectors.toMap(
+                row -> ((Number) row[0]).longValue(), row -> CarQueries.toBigDecimal(row[1])));
+        return cardAssembler.assemble(carIds, priceById);
+    }
+
     // -------------------------------------------------------------------------
     // Filter helpers
     // -------------------------------------------------------------------------

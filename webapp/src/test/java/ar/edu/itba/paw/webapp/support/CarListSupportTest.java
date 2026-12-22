@@ -31,6 +31,7 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
@@ -109,6 +110,8 @@ class CarListSupportTest {
     void testAdminCatalogReturnsSummaryRepresentationWhenAcceptIsSummary() {
         // 1.Arrange
         stubAdminCatalogWithOneCar(List.of());
+        Mockito.when(carService.findCarCards(List.of(42L)))
+                .thenReturn(List.of(CarCard.builder().carId(42L).ownerId(7L).status(Car.Status.ACTIVE).build()));
         Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
                 .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
 

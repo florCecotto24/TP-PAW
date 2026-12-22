@@ -1368,6 +1368,69 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindCarCardsKeepsTheOrderAskedAndPricesWithoutExpiredPeriods() {
+        // 1. Arrange — the paused car has nothing left to offer
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long offeredId = insertCar(
+                ownerId, "CRD001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long pausedId = insertCar(
+                ownerId, "CRD002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", pausedId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(offeredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
+        insertAvailability(pausedId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of(pausedId, offeredId));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(pausedId, offeredId), cards.stream().map(CarCard::getCarId).toList());
+        Assertions.assertNull(cards.get(0).getDayPrice());
+        Assertions.assertEquals(new BigDecimal("80.00"), cards.get(1).getDayPrice());
+    }
+
+    @Test
+    void testFindCarCardsBringsACarWithoutAModel() {
+        // 1. Arrange — an admin rejected its model
+        final long carId = insertCar(ownerId, "CRD003", insertModel("Fiat", "Cronos"), 2021,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET model_id = NULL WHERE id = ?", carId);
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of(carId));
+
+        // 3. Assert
+        Assertions.assertEquals(1, cards.size());
+        Assertions.assertNull(cards.get(0).getModelId());
+        Assertions.assertNull(cards.get(0).getBrandId());
+    }
+
+    @Test
+    void testFindCarCardsLeavesOutAMissingCar() {
+        // 1. Arrange — no car has this id
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of(987654L));
+
+        // 3. Assert
+        Assertions.assertTrue(cards.isEmpty());
+    }
+
+    @Test
+    void testFindCarCardsReturnsNoCardsForNoCars() {
+        // 1. Arrange
+        insertCar(ownerId, "CRD004", insertModel("Fiat", "Cronos"), 2021,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of());
+
+        // 3. Assert
+        Assertions.assertTrue(cards.isEmpty());
+    }
+
+    @Test
     void testExistsByOwnerAndModelFindsADeactivatedCarOfTheModel() {
         // 1. Arrange
         final long modelId = insertModel("Fiat", "Cronos");

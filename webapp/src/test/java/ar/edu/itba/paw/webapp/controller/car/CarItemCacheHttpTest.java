@@ -3,6 +3,8 @@ package ar.edu.itba.paw.webapp.controller.car;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.sql.Date;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -74,11 +76,7 @@ class CarItemCacheHttpTest {
         jdbcTemplate.update(
                 "INSERT INTO car_models (brand_id, name, validated, type)"
                         + " SELECT id, 'Conditional', TRUE, 'SEDAN' FROM car_brands WHERE name = 'Cache'");
-        jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain, model_id)"
-                        + " SELECT u.id, 'CCH001', 'MANUAL', 'GASOLINE', m.id FROM users u, car_models m"
-                        + " WHERE u.email = ? AND m.name = 'Conditional'",
-                OWNER);
+        insertCar("CCH001");
         insertPhoto(COVER, 1);
         insertPhoto(SECOND, 2);
         api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
@@ -88,7 +86,7 @@ class CarItemCacheHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(
-                jdbcTemplate, "car_pictures", "images", "cars", "car_models", "car_brands", "users");
+                jdbcTemplate, "car_pictures", "images", "car_availability", "cars", "car_models", "car_brands", "users");
     }
 
     @ParameterizedTest
@@ -115,6 +113,36 @@ class CarItemCacheHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = getCar(VndMediaType.CAR_V1_JSON, etag);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testTheSummaryIsSentAgainWhenThePriceChanges() throws Exception {
+        // 1.Arrange — the car has no price at the first read, and offering days leaves its row alone
+        final String etag = getCar(VndMediaType.CAR_SUMMARY_V1_JSON, null).getHeader("ETag");
+        offer("CCH001", 100);
+
+        // 2.Act
+        final MockHttpServletResponse response = getCar(VndMediaType.CAR_SUMMARY_V1_JSON, etag);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testTheSummaryIsSentAgainWhenOtherCarsMoveItsPlaceInTheMarket() throws Exception {
+        // 1.Arrange — nothing to compare the car with at the first read, two cars of its model at the second
+        offer("CCH001", 100);
+        final String etag = getCar(VndMediaType.CAR_SUMMARY_V1_JSON, null).getHeader("ETag");
+        insertCar("CCH002");
+        offer("CCH002", 300);
+        insertCar("CCH003");
+        offer("CCH003", 300);
+
+        // 2.Act
+        final MockHttpServletResponse response = getCar(VndMediaType.CAR_SUMMARY_V1_JSON, etag);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -156,6 +184,23 @@ class CarItemCacheHttpTest {
                 request.addHeader("If-None-Match", ifNoneMatch);
             }
         });
+    }
+
+    private void insertCar(final String plate) {
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, model_id)"
+                        + " SELECT u.id, ?, 'MANUAL', 'GASOLINE', m.id FROM users u, car_models m"
+                        + " WHERE u.email = ? AND m.name = 'Conditional'",
+                plate, OWNER);
+    }
+
+    private void offer(final String plate, final int dayPrice) {
+        jdbcTemplate.update(
+                "INSERT INTO car_availability (car_id, start_date, end_date, created_at, updated_at, day_price,"
+                        + " start_point_street, check_in_time, check_out_time, kind)"
+                        + " SELECT id, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, 'Belgrano', TIME '10:00:00',"
+                        + " TIME '18:00:00', 'offered' FROM cars WHERE plate = ?",
+                Date.valueOf(LocalDate.now()), Date.valueOf(LocalDate.now().plusMonths(2)), dayPrice, plate);
     }
 
     private void insertPhoto(final long pictureId, final int displayOrder) {

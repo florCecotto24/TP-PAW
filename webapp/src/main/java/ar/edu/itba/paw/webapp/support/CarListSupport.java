@@ -322,11 +322,10 @@ public final class CarListSupport {
         if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
-        final Map<Long, Long> covers = coverPictureIds(page);
-        final List<CarSummaryDto> dtos = page.getContent().stream()
-                .map(car -> CarSummaryDto.from(car, covers.get(car.getId()), uriInfo))
-                .collect(Collectors.toList());
-        return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
+        final List<CarCard> cards = carService.findCarCards(
+                page.getContent().stream().map(Car::getId).collect(Collectors.toList()));
+        return pagedSummariesOk(
+                toConsumerBrowseCarSummaries(cards, uriInfo), paging, (int) page.getTotalItems(), uriInfo);
     }
 
     private Response pagedCarsFromEntities(

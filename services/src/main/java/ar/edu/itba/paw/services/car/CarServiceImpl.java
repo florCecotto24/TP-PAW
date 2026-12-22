@@ -239,6 +239,12 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<CarCard> findCarCards(final List<Long> carIds) {
+        return carDao.findCarCards(carIds);
+    }
+
+    @Override
     @Transactional
     public Car.Status toggleCarStatus(final long ownerId, final long carId) {
         carDao.lockForReservationWrite(carId);

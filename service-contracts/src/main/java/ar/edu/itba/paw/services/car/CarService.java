@@ -93,6 +93,12 @@ public interface CarService {
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
     /**
+     * The cards of the given cars, in that order: the same card of each car that the lists return, whatever its
+     * status. Who may see each car is up to the caller.
+     */
+    List<CarCard> findCarCards(List<Long> carIds);
+
+    /**
      * Toggles a car between {@link Car.Status#ACTIVE} and {@link Car.Status#PAUSED}.
      * Validates ownership and CBU when activating.
      *

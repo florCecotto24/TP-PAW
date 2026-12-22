@@ -1023,7 +1023,8 @@ paths:
         con patente); 403 si no sos owner/admin.
         `Accept: application/vnd.paw.car.summary.v1+json` → teaser (`CarSummaryDto`).
         Sin Accept de summary/private explícito se responde el detalle público.
-        Respuestas incluyen `ETag` derivado de `updatedAt`, la foto de portada, el modelo y el MIME negociado.
+        Respuestas incluyen `ETag` derivado de `updatedAt`, la foto de portada, el modelo y el MIME negociado; el del
+        teaser suma el precio desde y su posición en el mercado.
       parameters:
         - name: Accept
           in: header
@@ -1039,7 +1040,7 @@ paths:
           description: Auto.
           headers:
             ETag:
-              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}-{coverPictureId|none}-{modelId|none}`).
+              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}-{coverPictureId|none}-{modelId|none}`; `summary` agrega `-{dayPrice|none}-{position-average-count|none}`).
               schema: { type: string }
             Vary:
               description: Negociación por `Accept`; varía también según quién pide (`Authorization`).
@@ -2972,7 +2973,8 @@ components:
       type: object
       description: >
         Teaser para colecciones (`Accept: application/vnd.paw.car.summary.v1+json`).
-        Browse, favoritos y "mis autos" usan esta vista; el detalle completo es `CarDto`.
+        Browse, similares, favoritos, "mis autos", el catálogo del admin y `GET /cars/{id}` dan el mismo teaser de un
+        auto, con los mismos campos y links; el detalle completo es `CarDto`.
       properties:
         brandName: { type: string }
         modelName: { type: string }

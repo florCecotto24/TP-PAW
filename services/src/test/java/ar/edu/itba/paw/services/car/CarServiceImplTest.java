@@ -910,6 +910,19 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testFindCarCardsReturnsTheCardsOfTheCarsAsked() {
+        // 1. Arrange
+        final List<CarCard> cards = List.of(CarCard.builder().carId(42L).build());
+        Mockito.when(carDao.findCarCards(List.of(42L))).thenReturn(cards);
+
+        // 2. Act
+        final List<CarCard> result = carService.findCarCards(List.of(42L));
+
+        // 3. Assert
+        Assertions.assertEquals(cards, result);
+    }
+
+    @Test
     public void testAUserWithACarOfTheModelOwnsOne() {
         // 1. Arrange
         Mockito.when(carDao.existsByOwnerAndModel(5L, 7L)).thenReturn(true);

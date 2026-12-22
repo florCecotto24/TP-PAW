@@ -37,6 +37,9 @@ public interface CarDao {
     /** All cars for the owner (LEFT JOIN to non-finished listings), with the same filters as the owner listing grid. */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
+    /** The cards of the given cars, in that order and whatever their status; an id without a car is left out. */
+    List<CarCard> findCarCards(List<Long> carIds);
+
     /** Whether the owner has a car, in any status, of that catalog model. */
     boolean existsByOwnerAndModel(long ownerId, long modelId);
 
