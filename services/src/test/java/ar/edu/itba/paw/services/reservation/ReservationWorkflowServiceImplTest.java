@@ -777,7 +777,7 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testEditPendingReservationByRiderRejectsACarWhoseModelIsPending() {
         // 1.Arrange — the model of the car went back to pending after the reservation was made
-        final Reservation pending = pendingReservation(80L, OffsetDateTime.now(ZoneOffset.UTC).plusHours(6));
+        final Reservation pending = pendingReservation(80L, OffsetDateTime.now(CLOCK).plusHours(6));
         Mockito.when(queryService.getRiderReservationById(20L, 80L)).thenReturn(Optional.of(pending));
         Mockito.when(carService.getCarById(1L))
                 .thenReturn(Optional.of(carWithPendingModel(1L, pending.getCar().getOwner())));
