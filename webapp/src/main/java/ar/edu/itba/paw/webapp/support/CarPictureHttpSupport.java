@@ -25,6 +25,7 @@ import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
+import ar.edu.itba.paw.services.car.CarGalleryMediaService;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.file.ImageService;
@@ -43,7 +44,7 @@ public final class CarPictureHttpSupport {
     private final CarPictureService carPictureService;
     private final ImageService imageService;
     private final StoredFileService storedFileService;
-    private final CarGalleryUploadSupport carGalleryUploadSupport;
+    private final CarGalleryMediaService carGalleryMediaService;
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
     private final CarResourceAccess carResourceAccess;
@@ -53,7 +54,7 @@ public final class CarPictureHttpSupport {
             final CarPictureService carPictureService,
             final ImageService imageService,
             final StoredFileService storedFileService,
-            final CarGalleryUploadSupport carGalleryUploadSupport,
+            final CarGalleryMediaService carGalleryMediaService,
             final BinaryPayloadSupport binaryPayloadSupport,
             final UploadLimits uploadLimits,
             final CarResourceAccess carResourceAccess) {
@@ -62,7 +63,7 @@ public final class CarPictureHttpSupport {
         this.carPictureService = carPictureService;
         this.imageService = imageService;
         this.storedFileService = storedFileService;
-        this.carGalleryUploadSupport = carGalleryUploadSupport;
+        this.carGalleryMediaService = carGalleryMediaService;
         this.binaryPayloadSupport = binaryPayloadSupport;
         this.uploadLimits = uploadLimits;
     }
@@ -104,7 +105,7 @@ public final class CarPictureHttpSupport {
         final String contentType = filePart.getMediaType() != null
                 ? filePart.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        final CarPicture created = carGalleryUploadSupport.appendGalleryMedia(
+        final CarPicture created = carGalleryMediaService.appendGalleryMedia(
                 car.getOwnerId(),
                 carId,
                 new GalleryMediaUpload(filename, contentType, bytes));
