@@ -822,7 +822,8 @@ public class ReservationJpaDao implements ReservationDao {
         }
         if (!criteria.getStatusFilters().isEmpty()) {
             sql.append("AND LOWER(r.status) IN (:resStatuses) ");
-            params.put("resStatuses", criteria.getStatusFilters());
+            params.put("resStatuses",
+                    criteria.getStatusFilters().stream().map(Reservation.Status::dbValue).toList());
         }
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {

@@ -698,9 +698,8 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         final long dearest = insertReservation("pending", false, null, null);
         jdbcTemplate.update("UPDATE reservations SET total_price = 200 WHERE id = ?", middle);
         jdbcTemplate.update("UPDATE reservations SET total_price = 300 WHERE id = ?", dearest);
-        final ReservationSearchCriteria secondPageOfTwo = new ReservationSearchCriteria(
-                null, riderId, null, 1, 2, List.of(), List.of(), List.of(), List.of(),
-                null, null, List.of(), "price", "asc", null);
+        final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
+                .riderId(riderId).page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
 
         // 2. Act
         final Page<ReservationCard> page = dao.getRiderReservationCards(secondPageOfTwo);
@@ -716,15 +715,30 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         insertReservation("pending", false, null, null);
         insertReservation("pending", false, null, null);
         insertReservation("pending", false, null, null);
-        final ReservationSearchCriteria secondPageOfTwo = new ReservationSearchCriteria(
-                null, riderId, null, 1, 2, List.of(), List.of(), List.of(), List.of(),
-                null, null, List.of(), "price", "asc", null);
+        final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
+                .riderId(riderId).page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
 
         // 2. Act
         final Page<ReservationCard> page = dao.getRiderReservationCards(secondPageOfTwo);
 
         // 3. Assert
         Assertions.assertEquals(3L, page.getTotalItems());
+    }
+
+    @Test
+    void testGetRiderReservationCardsKeepsOnlyTheRequestedStatuses() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+        final long accepted = insertReservation("accepted", false, null, null);
+        final ReservationSearchCriteria acceptedOnly = ReservationSearchCriteria.builder()
+                .riderId(riderId).pageSize(10).statusFilters(List.of(Reservation.Status.ACCEPTED)).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getRiderReservationCards(acceptedOnly);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(accepted),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
     }
 
     @Test

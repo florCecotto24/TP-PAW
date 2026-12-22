@@ -102,16 +102,13 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
             final String sort,
             final String textQuery,
             final Long carId) {
-        // Spring already validated each enum token via the Web converters; this layer just normalises
-        // the lists. The criteria DTO and ReservationJpaDao expect uppercase Enum.name() for the car
-        // attribute filters and lowercase DB tokens (matching Reservation.StatusConverter) for the
-        // status filter — invalid values now produce 400 before reaching this method.
+        // The resource already rejected unknown tokens with a 400; this layer only normalises the lists. The car
+        // attribute filters travel as Enum.name(), the statuses as the enum itself.
         final List<String> carTypes = enumNames(category);
         final List<String> transmissions = enumNames(transmission);
         final List<String> powertrains = enumNames(powertrain);
         final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
         final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
-        final List<String> statuses = enumDbTokens(statusFilter);
         final ArrayList<String> ratingBands = new ArrayList<>();
         if (rating != null) {
             for (final String r : rating) {
@@ -127,9 +124,23 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
-        return new ReservationSearchCriteria(
-                ownerId, riderId, carId, page, pageSize, statuses,
-                carTypes, transmissions, powertrains, minPrice, maxPrice, ratingBands, sortBy, sortDir, textQuery);
+        return ReservationSearchCriteria.builder()
+                .ownerId(ownerId)
+                .riderId(riderId)
+                .carId(carId)
+                .page(page)
+                .pageSize(pageSize)
+                .statusFilters(statusFilter)
+                .carTypes(carTypes)
+                .transmissions(transmissions)
+                .powertrains(powertrains)
+                .minPrice(minPrice)
+                .maxPrice(maxPrice)
+                .ratingBands(ratingBands)
+                .sortBy(sortBy)
+                .sortDirection(sortDir)
+                .textQuery(textQuery)
+                .build();
     }
 
     private static <E extends Enum<E>> List<String> enumNames(final List<E> raw) {
@@ -140,19 +151,6 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
         for (final E e : raw) {
             if (e != null) {
                 out.add(e.name());
-            }
-        }
-        return new ArrayList<>(out);
-    }
-
-    private static <E extends Enum<E>> List<String> enumDbTokens(final List<E> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (final E e : raw) {
-            if (e != null) {
-                out.add(e.name().toLowerCase(Locale.ROOT));
             }
         }
         return new ArrayList<>(out);
