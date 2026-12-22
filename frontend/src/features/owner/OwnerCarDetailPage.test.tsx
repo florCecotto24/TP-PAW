@@ -243,6 +243,22 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.queryAllByRole('button', { name: 'Elegir modelo' })).toHaveLength(offered ? 1 : 0);
   });
 
+  it.each([
+    ['in use', 'lack_doc', /rechazó la marca o el modelo.*Elegí otros/],
+    ['deactivated', 'deactivated', /rechazó la marca o el modelo que tenía este auto\.$/],
+  ])('testACarWithoutAModelSaysWhyItCannotOfferDays_%s', async (_case, status, reason) => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ ...CAR_WITHOUT_MODEL, status }), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar período' })).not.toBeInTheDocument();
+  });
+
   it('testACarWithoutAModelHasATitleAndNoBadgeOfItsType', async () => {
     // 1.Arrange
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR_WITHOUT_MODEL), { status: 200 }));

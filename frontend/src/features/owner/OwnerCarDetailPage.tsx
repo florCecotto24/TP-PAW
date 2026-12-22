@@ -21,6 +21,7 @@ import ReservationListCard from '../reservations/components/ReservationListCard'
 import AvailabilityManager from './AvailabilityManager';
 import CarAttributesCard from './components/CarAttributesCard';
 import CarEarningsDashboard from './components/CarEarningsDashboard';
+import CarNoticeCard from './components/CarNoticeCard';
 import ChooseModelCard from './components/ChooseModelCard';
 import GalleryManager from './GalleryManager';
 import PublishedNotice from './publish/PublishedNotice';
@@ -258,6 +259,10 @@ export default function OwnerCarDetailPage() {
 
   const modelPending = carModel.data?.validated === false;
   const needsModel = !car.links.model && car.status !== 'deactivated';
+  const noModelHint = [
+    t('owner.detail.noModel.reason'),
+    needsModel && t(currentUser?.blocked ? 'owner.detail.noModel.blocked' : 'owner.detail.noModel.choose'),
+  ].filter(Boolean).join(' ');
   const isPaused = car.status === 'paused';
   // El bloqueo de cuenta (comprobante de devolución
   // vencido) pisa el estado ACTIVE/PAUSED/LACK_DOC en el sidebar, salvo que el
@@ -351,15 +356,7 @@ export default function OwnerCarDetailPage() {
           {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
               ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
           {modelPending ? (
-            <article className="card ry-glass-flat rounded-4 mb-4">
-              <div className="card-body p-4 d-flex flex-column align-items-center text-center gap-3">
-                <i className="bi bi-clock-history fs-2 text-info-emphasis" aria-hidden="true" />
-                <div>
-                  <p className="fw-semibold mb-1">{t('owner.detail.modelPending')}</p>
-                  <p className="small text-secondary mb-0">{t('owner.detail.modelPendingHint')}</p>
-                </div>
-              </div>
-            </article>
+            <CarNoticeCard title={t('owner.detail.modelPending')} hint={t('owner.detail.modelPendingHint')} />
           ) : (
           <>
           {needsModel ? (
@@ -590,7 +587,8 @@ export default function OwnerCarDetailPage() {
         </div>
 
         <div className="col-lg-8">
-          {!modelPending && <AvailabilityManager car={car} onChanged={refreshCar} />}
+          {car.links.model ? null : <CarNoticeCard title={t('owner.availability.title')} hint={noModelHint} />}
+          {car.links.model && !modelPending ? <AvailabilityManager car={car} onChanged={refreshCar} /> : null}
 
           <CarEarningsDashboard earningsLink={car.links.earnings} />
 
