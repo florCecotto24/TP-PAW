@@ -3403,7 +3403,10 @@ components:
         hasPaymentReceipt: { type: boolean }
         hasRefundReceipt: { type: boolean }
         pickupStreet: { type: string, nullable: true, description: Calle de entrega/devolución. }
-        pickupNumber: { type: string, nullable: true }
+        pickupNumber:
+          type: string
+          nullable: true
+          description: Número de puerta del punto de entrega; solo cuando la reserva ya tiene comprobante de pago.
         pickupNeighborhood: { type: string, nullable: true }
         checkInTime: { type: string, nullable: true, example: "10:00" }
         checkOutTime: { type: string, nullable: true, example: "18:00" }
