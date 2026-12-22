@@ -26,6 +26,8 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -43,6 +45,7 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 class CarExhaustionHttpTest {
 
     private static final String OWNER = "exhaustion-owner@example.com";
+    private static final String ADMIN = "exhaustion-admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String PLATE = "EXH001";
     private static final LocalDate TODAY = LocalDate.now(AppTimezone.WALL_ZONE);
@@ -91,6 +94,10 @@ class CarExhaustionHttpTest {
         jdbcTemplate.update(
                 "INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at)"
                         + " SELECT c.id, i.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM cars c, images i");
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Admin', ?, TRUE, DATE '2024-01-01', 'ADMIN')",
+                ADMIN, passwordEncoder.encode(PASSWORD));
         api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
@@ -243,6 +250,33 @@ class CarExhaustionHttpTest {
 
         // 3.Assert
         assertEquals("paused", status());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"unavailable, 20, active", "unavailable, -30, unavailable", "paused, 20, paused"})
+    void testReleasingAnAdminPausePublishesOnlyAnUnavailableCarWithBookableDays(
+            final String interrupted, final int firstDay, final String expected) throws Exception {
+        // 1.Arrange
+        givenStatus(interrupted);
+        insertPeriod(TODAY.plusDays(firstDay), TODAY.plusDays(firstDay + 10));
+        assertEquals(HttpServletResponse.SC_OK, patchStatusAsAdmin("admin_paused").getStatus());
+
+        // 2.Act
+        final MockHttpServletResponse response = patchStatusAsAdmin("active");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(expected, new ObjectMapper().readTree(response.getContentAsString()).get("status").asText());
+        assertEquals(expected, status());
+    }
+
+    private MockHttpServletResponse patchStatusAsAdmin(final String status) throws Exception {
+        return api.patch(
+                "/cars/" + carId(),
+                VndMediaType.CAR_V1_JSON,
+                "{\"status\": \"" + status + "\"}",
+                VndMediaType.CAR_PRIVATE_V1_JSON,
+                ApiHttpClient.basic(ADMIN, PASSWORD));
     }
 
     private MockHttpServletResponse postPeriod(final LocalDate from, final LocalDate to) throws Exception {

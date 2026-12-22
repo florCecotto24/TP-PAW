@@ -1090,13 +1090,15 @@ paths:
           lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto.
         - `unavailable` lo pone el server, no un PATCH: cada noche, un auto `active` sin días
           reservables ni reservas por pagar pasa a ese estado. Vuelve a `active` (o a `lack_doc`)
-          al crear o editar un período con algún día reservable, o la noche siguiente.
+          al crear o editar un período con algún día reservable, al levantar un admin su pausa si tiene
+          alguno, o la noche siguiente.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
           (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
           estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
           Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
           Al despausarlo, un auto que estaba `paused` lo sigue estando. Los demás quedan `lack_doc`
-          si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba, o `active`.
+          si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba y sigue sin
+          días reservables, o `active`.
           El dueño no levanta esa pausa aunque sea admin (403): lo hace otro.
           Un admin no hace en un auto ajeno los cambios del dueño (`paused`, o `active` sobre `paused`): 403.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH

@@ -937,6 +937,9 @@ public class CarServiceImpl implements CarService {
         }
         car.releaseAdminPause(statusAfterAdminPause(car));
         car.setUpdatedAt(OffsetDateTime.now());
+        if (car.getStatus() == Car.Status.UNAVAILABLE) {
+            republishIfBookable(carId, Instant.now());
+        }
     }
 
     @Override
