@@ -36,8 +36,7 @@ import type {
 export { idFromUri };
 
 // ---- Publisher / prerequisitos (identidad + CBU) ----
-// El viejo flujo exigía, ANTES de publicar, tener (a) identidad cargada y (b) CBU.
-// Replicamos esos dos prerequisitos contra el recurso user.
+// Antes de publicar hay que tener (a) identidad cargada y (b) CBU: los dos salen del recurso user.
 
 /** GET /users/{id} → UserDto (para releer identidad/cbu tras cargarlos). Es el usuario propio
  *  (publisher), así que pide la vista PRIVADA: necesita el cbu, que no viaja en la vista pública. */

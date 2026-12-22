@@ -135,7 +135,7 @@ export default function OwnerCarDetailPage() {
   }
 
   // Reanudar (paused -> active) es directo; pausar (active -> paused) pide
-  // confirmación, igual que el viejo myCarDetail (pauseListingModal).
+  // confirmación.
   function onTogglePauseClick() {
     if (!car) return;
     if (car.status === 'paused') {
@@ -361,8 +361,8 @@ export default function OwnerCarDetailPage() {
             </div>
           </article>
 
-          {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
-              ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
+          {/* Mientras la marca/modelo está pendiente de aprobación se ocultan
+              edición, galería y disponibilidad, y queda solo un aviso. */}
           {modelPending ? (
             <CarNoticeCard title={t('owner.detail.modelPending')} hint={t('owner.detail.modelPendingHint')} />
           ) : (

@@ -69,7 +69,7 @@ export default function PublishCarForm({
   const insuranceInputRef = useRef<HTMLInputElement>(null);
 
   const [error, setError] = useState<string | null>(null);
-  /** Under-field errors (paridad con {@code form:errors path="…"}). */
+  /** Errors shown under each field. */
   const [plateError, setPlateError] = useState<string | null>(null);
   const [yearError, setYearError] = useState<string | null>(null);
   const [minDaysError, setMinDaysError] = useState<string | null>(null);
