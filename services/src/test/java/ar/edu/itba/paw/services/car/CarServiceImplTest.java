@@ -366,6 +366,35 @@ public class CarServiceImplTest {
         Assertions.assertEquals(messageKey, thrown.getMessageCode());
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"ACTIVE", "LACK_DOC", "UNAVAILABLE"})
+    public void testToggleCarStatusPausesACarThatIsNotPausedYet(final Car.Status current) {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(current);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final Car.Status next = carService.toggleCarStatus(2L, 1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.PAUSED, next);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"ADMIN_PAUSED", "DEACTIVATED"})
+    public void testPatchCarRejectsTheOwnersPauseOfACarTheyDoNotControl(final Car.Status current) {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(current);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.findRolesForUser(2L)).thenReturn(List.of(UserRole.USER));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
+
+        // 2.Act and 3.Assert
+        Assertions.assertThrows(CarStatusTransitionConflictException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
     @Test
     public void testLockForStatusWriteLocksTheOwnerBeforeTheCar() {
         // 1.Arrange

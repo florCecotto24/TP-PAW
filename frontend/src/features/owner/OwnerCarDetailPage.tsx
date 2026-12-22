@@ -26,7 +26,7 @@ import {
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
 import GalleryManager from './GalleryManager';
-import { STATUS_BADGE, type CarDto, type PictureDto } from './types';
+import { STATUS_BADGE, TOGGLEABLE_STATUSES, type CarDto, type PictureDto } from './types';
 import { paths, ownerReservationsCar } from '../../routes/paths';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { carDetailTo, type OwnerCarDetailLocationState } from '../../routes/navigationState';
@@ -321,7 +321,7 @@ export default function OwnerCarDetailPage() {
   // auto ya esté desactivado o pausado por un admin (esos estados mandan).
   const ownerBlocked = !!currentUser?.blocked && car.status !== 'deactivated' && car.status !== 'admin_paused';
   // Solo el owner puede pausar/despausar; admin_paused no es revertible por el owner.
-  const canTogglePause = !ownerBlocked && (car.status === 'active' || car.status === 'paused');
+  const canTogglePause = !ownerBlocked && TOGGLEABLE_STATUSES.includes(car.status);
   // admin_paused y deactivated no tienen ninguna acción disponible para el owner
   // (el admin_paused solo se revierte por soporte); antes se mostraba "Desactivar"
   // también en admin_paused, que no corresponde.

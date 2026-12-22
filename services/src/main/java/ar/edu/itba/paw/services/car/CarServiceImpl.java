@@ -70,6 +70,9 @@ public class CarServiceImpl implements CarService {
     private static final Set<Car.Status> NOT_DEACTIVATED_STATUSES =
             Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(Car.Status.DEACTIVATED)));
 
+    private static final Set<Car.Status> PAUSABLE_BY_OWNER_STATUSES = Collections.unmodifiableSet(
+            EnumSet.of(Car.Status.ACTIVE, Car.Status.LACK_DOC, Car.Status.UNAVAILABLE));
+
     private final CarDao carDao;
     private final CarSearchDao carSearchDao;
     private final UserService userService;
@@ -264,7 +267,7 @@ public class CarServiceImpl implements CarService {
         final Car car = carOpt.get();
         final Car.Status current = car.getStatus();
         final Car.Status newCarStatus;
-        if (current == Car.Status.ACTIVE) {
+        if (PAUSABLE_BY_OWNER_STATUSES.contains(current)) {
             newCarStatus = Car.Status.PAUSED;
         } else if (current == Car.Status.PAUSED) {
             final User owner = car.getOwner();
@@ -351,7 +354,7 @@ public class CarServiceImpl implements CarService {
                 }
             }
             case PAUSED -> {
-                if (car.getStatus() != Car.Status.ACTIVE) {
+                if (!PAUSABLE_BY_OWNER_STATUSES.contains(car.getStatus())) {
                     throw new CarStatusTransitionConflictException(carId);
                 }
                 toggleCarStatus(actingUserId, carId);

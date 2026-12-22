@@ -26,6 +26,7 @@ import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
@@ -48,12 +49,15 @@ class CarPatchHttpTest {
     private static final String ADMIN = "admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String PLATE = "PAT001";
+    private static final String DOCUMENT = "document.pdf";
     private static final long BRAND_ID = 9001;
 
     @Autowired
     private DataSource dataSource;
     @Autowired
     private CarService carService;
+    @Autowired
+    private UserService userService;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -84,7 +88,7 @@ class CarPatchHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "car_models", "car_brands", "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "car_models", "car_brands", "stored_files", "users");
     }
 
     @ParameterizedTest
@@ -188,6 +192,21 @@ class CarPatchHttpTest {
     }
 
     @Test
+    void testACarPausedWithoutDocumentsStaysPausedWhenTheyAreCompleted() throws Exception {
+        // 1.Arrange - only the CBU is missing
+        final long documentId = insertDocumentOf(OWNER);
+        jdbcTemplate.update("UPDATE users SET identity_file_id = ? WHERE email = ?", documentId, OWNER);
+        jdbcTemplate.update("UPDATE cars SET status = 'lack_doc', insurance_file_id = ?", documentId);
+        assertEquals(HttpServletResponse.SC_OK, patch("{\"status\": \"paused\"}", OWNER).getStatus());
+
+        // 2.Act
+        userService.updateCbu(idOf(OWNER), "0".repeat(22));
+
+        // 3.Assert
+        assertEquals("paused", carColumn("status"));
+    }
+
+    @Test
     void testADescriptionLongerThanTheModelLimitIsAccepted() throws Exception {
         // 1.Arrange — the description and the model name have been validated once each, model last
         final String description = "A".repeat(39);
@@ -207,6 +226,14 @@ class CarPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals(description, carColumn("description"));
+    }
+
+    private long insertDocumentOf(final String email) {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at)"
+                        + " VALUES (?, ?, 'application/pdf', ?, 1, CURRENT_TIMESTAMP)",
+                idOf(email), DOCUMENT, new byte[] {1});
+        return jdbcTemplate.queryForObject("SELECT id FROM stored_files WHERE file_name = ?", Long.class, DOCUMENT);
     }
 
     private MockHttpServletResponse patch(final String body, final String signedInAs) throws Exception {

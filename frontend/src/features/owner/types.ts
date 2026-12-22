@@ -26,6 +26,9 @@ export type CarStatus =
   | 'unavailable'
   | 'deactivated';
 
+/** The statuses the owner can pause, plus the paused one they can resume. */
+export const TOGGLEABLE_STATUSES: readonly CarStatus[] = ['active', 'lack_doc', 'unavailable', 'paused'];
+
 /**
  * Maps each car status to a Bootstrap badge class (active=success, paused/lack_doc=warning,
  * admin_paused=danger). Shared by MyCarsPage and OwnerCarDetailPage so the classes stay in sync.

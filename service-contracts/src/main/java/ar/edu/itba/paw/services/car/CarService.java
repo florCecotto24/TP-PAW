@@ -105,11 +105,12 @@ public interface CarService {
     List<CarCard> findCarCards(List<Long> carIds);
 
     /**
-     * Toggles a car between {@link Car.Status#ACTIVE} and {@link Car.Status#PAUSED}.
-     * Validates ownership and CBU when activating.
+     * The owner's pause: a {@link Car.Status#PAUSED} car goes back to {@link Car.Status#ACTIVE} if it has every
+     * {@link CarActivationRequirement}; an {@link Car.Status#ACTIVE}, {@link Car.Status#LACK_DOC} or
+     * {@link Car.Status#UNAVAILABLE} one is paused, and stays so until its owner resumes it.
      *
      * @return the new {@link Car.Status} after the toggle
-     * @throws ar.edu.itba.paw.exception.car.CarValidationException when CBU is required or the
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when a requirement is missing or the
      *         car's current status does not allow toggling (e.g. {@code DEACTIVATED}, {@code ADMIN_PAUSED})
      */
     Car.Status toggleCarStatus(long ownerId, long carId);

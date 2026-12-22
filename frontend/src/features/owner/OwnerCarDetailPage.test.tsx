@@ -100,6 +100,38 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.getByLabelText('Días mínimos de alquiler')).not.toHaveAttribute('aria-invalid');
   });
 
+  function stubCarWithStatus(status: string) {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...CAR, status }), { status: 200 }));
+  }
+
+  it.each([
+    ['active', 'Pausar'],
+    ['lack_doc', 'Pausar'],
+    ['unavailable', 'Pausar'],
+    ['paused', 'Despausar'],
+  ])('testTheOwnerCanPauseOrResumeACar_%s', async (status, action) => {
+    // 1.Arrange
+    stubCarWithStatus(status);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: action })).toBeInTheDocument();
+  });
+
+  it.each(['admin_paused', 'deactivated'])('testTheOwnerCannotPauseOrResumeACar_%s', async (status) => {
+    // 1.Arrange
+    stubCarWithStatus(status);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t(`owner.enums.status.${status}`))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pausar$/i })).not.toBeInTheDocument();
+  });
+
   it('testACarOfAPendingModelCannotBeEditedYet', async () => {
     // 1.Arrange
     stubCarWithModel(200, { name: 'Cronos', validated: false });

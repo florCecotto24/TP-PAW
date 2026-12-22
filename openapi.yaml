@@ -1084,7 +1084,9 @@ paths:
       summary: Transiciones de estado y campos editables del auto
       description: >
         Absorbe las "acciones" del MVC sobre el auto vía atributos del body:
-        - Owner pausa/despausa → { "status": "paused" | "active" }.
+        - Owner pausa/despausa → { "status": "paused" | "active" }. Se pausa un auto `active`,
+          `lack_doc` o `unavailable`, y sólo el owner lo despausa: completar los documentos no
+          lo reactiva. Despausar pide seguro, CBU e identidad.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
           (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
           estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
