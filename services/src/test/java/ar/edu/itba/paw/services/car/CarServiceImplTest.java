@@ -874,6 +874,20 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testFindSimilarCarCardsLooksFromTheFirstBookableDay() {
+        // 1. Arrange
+        final Page<CarCard> similar = new Page<>(List.of(), 1, 4, 5);
+        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
+        Mockito.when(carSearchDao.findSimilarCarCards(7L, 1, 4, BROWSE_DATE)).thenReturn(similar);
+
+        // 2. Act
+        final Page<CarCard> result = carService.findSimilarCarCards(7L, 1, 4);
+
+        // 3. Assert
+        Assertions.assertSame(similar, result);
+    }
+
+    @Test
     public void testAFilteredBrowseUsesTheFullSearch() {
         // 1. Arrange — choosing two of the three market bands is a filter
         final CarSearchRequest request = CarSearchRequest.builder()

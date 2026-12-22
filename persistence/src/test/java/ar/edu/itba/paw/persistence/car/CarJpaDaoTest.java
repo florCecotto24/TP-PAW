@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -361,12 +362,44 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 t.plusDays(1));
 
         // 2. Act
-        final List<CarCard> similar =
-                searchDao.findSimilarCarCards(referenceId, 10, LocalDate.of(2026, 6, 2), null);
+        final Page<CarCard> similar =
+                searchDao.findSimilarCarCards(referenceId, 0, 10, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
         Assertions.assertEquals(List.of(offeredId),
-                similar.stream().map(CarCard::getCarId).collect(Collectors.toList()));
+                similar.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(1L, similar.getTotalItems());
+    }
+
+    @Test
+    void testFindSimilarCarCardsBringsOnePageAndTheTotalOfTheType() {
+        // 1. Arrange — three similar cars, rated from the last to the first, and one of another type.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        final long referenceId = insertCar(
+                ownerId, "COR000", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final List<Long> similarIds = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            final long id = insertCar(
+                    ownerId, "COR00" + i, modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+            jdbcTemplate.update("UPDATE cars SET rating_avg = ? WHERE id = ?", i, id);
+            insertAvailability(id, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+            similarIds.add(id);
+        }
+        final long otherModelId = insertModel("Ford", "Ranger");
+        jdbcTemplate.update("UPDATE car_models SET type = 'PICKUP' WHERE id = ?", otherModelId);
+        final long otherTypeId = insertCar(
+                ownerId, "RAN001", otherModelId, 2020, Car.Powertrain.DIESEL, Car.Transmission.MANUAL);
+        insertAvailability(otherTypeId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+
+        // 2. Act
+        final Page<CarCard> secondPage =
+                searchDao.findSimilarCarCards(referenceId, 1, 2, LocalDate.of(2026, 6, 2));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(similarIds.get(0)),
+                secondPage.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(3L, secondPage.getTotalItems());
     }
 
     @Test
@@ -382,16 +415,16 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 OffsetDateTime.parse("2026-04-01T10:00:00Z"));
 
         // 2. Act
-        final List<CarCard> similar =
-                searchDao.findSimilarCarCards(referenceId, 10, LocalDate.of(2026, 6, 2), null);
+        final Page<CarCard> similar =
+                searchDao.findSimilarCarCards(referenceId, 0, 10, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
-        Assertions.assertEquals(1, similar.size());
-        Assertions.assertEquals(Long.valueOf(ownerId), similar.get(0).getOwnerId());
-        Assertions.assertEquals(4, similar.get(0).getMinimumRentalDays());
-        Assertions.assertFalse(similar.get(0).isModelPendingValidation());
-        Assertions.assertEquals(Long.valueOf(modelId), similar.get(0).getModelId());
-        Assertions.assertEquals(new BigDecimal("100.00"), similar.get(0).getDayPrice());
+        Assertions.assertEquals(1, similar.getContent().size());
+        Assertions.assertEquals(Long.valueOf(ownerId), similar.getContent().get(0).getOwnerId());
+        Assertions.assertEquals(4, similar.getContent().get(0).getMinimumRentalDays());
+        Assertions.assertFalse(similar.getContent().get(0).isModelPendingValidation());
+        Assertions.assertEquals(Long.valueOf(modelId), similar.getContent().get(0).getModelId());
+        Assertions.assertEquals(new BigDecimal("100.00"), similar.getContent().get(0).getDayPrice());
     }
 
     @Test

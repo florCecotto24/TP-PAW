@@ -17,11 +17,8 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
  */
 public interface CarSearchDao {
 
-    /**
-     * Returns at most {@code limit} bookable cars of the same type as the reference car, best rated first,
-     * excluding the reference car and optionally the cars of one owner.
-     */
-    List<CarCard> findSimilarCarCards(long carId, int limit, LocalDate browseWallDate, Long excludeOwnerUserId);
+    /** Public browse: page of the cars of the same type as {@code carId}, without it, best rated first. */
+    Page<CarCard> findSimilarCarCards(long carId, int page, int pageSize, LocalDate browseWallDate);
 
     /**
      * Public browse: page of cheapest cars. Pagination (offset/limit) and total count are computed

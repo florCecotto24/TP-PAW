@@ -26,6 +26,14 @@ public final class PaginationSupport {
                 paginationProperties.getMaxPageSize());
     }
 
+    public PaginationParams forSimilarCars(final int page, final Integer pageSizeParam) {
+        return PaginationParams.resolve(
+                page,
+                pageSizeParam,
+                paginationProperties.getSimilarCarsPageSize(),
+                paginationProperties.getSimilarCarsPageSize());
+    }
+
     public PaginationParams forDefaultCollection(final int page, final Integer pageSizeParam) {
         return PaginationParams.resolve(
                 page,

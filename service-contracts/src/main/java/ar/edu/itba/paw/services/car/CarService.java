@@ -8,7 +8,6 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
@@ -125,11 +124,10 @@ public interface CarService {
     void deactivateAllCarsOfOwner(long ownerId);
 
     /**
-     * Returns a list of at most {@code limit} active cars in the same body type / category as the
-     * reference car, bookable on or after {@code browseWallDate}, excluding the reference car and
-     * optionally the owner's own cars.
+     * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
+     * browse: active cars with some day still offered.
      */
-    List<CarCard> findSimilarCarCards(long carId, int limit, User viewer);
+    Page<CarCard> findSimilarCarCards(long carId, int page, int pageSize);
 
     /**
      * Public browse: active cars with at least one bookable wall day, ordered by ascending minimum

@@ -95,7 +95,7 @@ public final class CarListSupport {
 
         return switch (listing) {
             case SIMILAR_CARS ->
-                    listSimilarCars(RestUriPaths.parseCarId(query.getSimilarTo()), paging, viewer, uriInfo);
+                    listSimilarCars(RestUriPaths.parseCarId(query.getSimilarTo()), query, viewer, uriInfo);
             case FAVORITE_CARS -> listFavoriteCars(RestUriPaths.parseUserId(query.getFavoriteOf()), paging, uriInfo);
             case OWNER_CARS -> listOwnerCars(query, query.getOwnerId(), paging, uriInfo);
             default -> listPublicBrowse(query, paging, uriInfo);
@@ -266,15 +266,14 @@ public final class CarListSupport {
 
     private Response listSimilarCars(
             final long carId,
-            final PaginationParams paging,
+            final CarListQueryForm query,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         carResourceAccess.requireViewableCar(carId, viewer);
-        final List<CarCard> cards = carService.findSimilarCarCards(carId, paging.getPageSize(), null);
-        if (cards.isEmpty()) {
-            return Response.noContent().build();
-        }
-        return pagedSummariesOk(toConsumerBrowseCarSummaries(cards, uriInfo), paging, cards.size(), uriInfo);
+        final PaginationParams paging = paginationSupport.forSimilarCars(query.getPage(), query.getPageSize());
+        final Page<CarCard> similar =
+                carService.findSimilarCarCards(carId, paging.getZeroBasedPage(), paging.getPageSize());
+        return pagedCarSummariesFromCards(similar, paging, uriInfo);
     }
 
     private List<Car.Status> toCarStatuses(final List<String> raw) {

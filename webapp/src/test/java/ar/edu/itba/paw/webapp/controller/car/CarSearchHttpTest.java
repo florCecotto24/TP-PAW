@@ -70,6 +70,9 @@ class CarSearchHttpTest {
         jdbcTemplate = new JdbcTemplate(dataSource);
         insertAccount(OWNER, "USER");
         insertAccount(ADMIN, "ADMIN");
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Brand S', TRUE)");
+        jdbcTemplate.update("INSERT INTO car_models (brand_id, name, validated, type)"
+                + " SELECT id, 'Model S', TRUE, 'SEDAN' FROM car_brands WHERE name = 'Brand S'");
         insertCar("ACT001", "active");
         api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
@@ -77,7 +80,9 @@ class CarSearchHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "car_availability", "cars", "users");
+        JdbcTestUtils.deleteFromTableWhere(jdbcTemplate, "car_models", "name = 'Model S'");
+        JdbcTestUtils.deleteFromTableWhere(jdbcTemplate, "car_brands", "name = 'Brand S'");
     }
 
     @ParameterizedTest
@@ -221,6 +226,34 @@ class CarSearchHttpTest {
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
     }
 
+    @Test
+    void testTheSimilarCarsArePagedWithTheirRealTotal() throws Exception {
+        // 1.Arrange — five cars like ACT001, one more than the car page shows
+        giveAnOfferedPeriod("ACT001");
+        for (int i = 1; i <= 5; i++) {
+            insertCar("SIM00" + i, "active");
+            giveAnOfferedPeriod("SIM00" + i);
+        }
+
+        // 2.Act
+        final MockHttpServletResponse firstPage = search("similarTo=" + CAR_URN + "&pageSize=50", null);
+        final MockHttpServletResponse secondPage = search("similarTo=" + CAR_URN + "&page=2", null);
+
+        // 3.Assert
+        assertEquals("5", firstPage.getHeader("X-Total-Count"));
+        assertEquals(4, JSON.readTree(firstPage.getContentAsString(StandardCharsets.UTF_8)).size());
+        assertEquals(1, JSON.readTree(secondPage.getContentAsString(StandardCharsets.UTF_8)).size());
+    }
+
+    private void giveAnOfferedPeriod(final String plate) {
+        jdbcTemplate.update(
+                "INSERT INTO car_availability (car_id, start_date, end_date, created_at, updated_at, day_price,"
+                        + " start_point_street, check_in_time, check_out_time, kind)"
+                        + " SELECT id, DATE '2024-01-01', DATE '2090-01-01', created_at, created_at, 100, 'Belgrano',"
+                        + " TIME '10:00:00', TIME '20:00:00', 'offered' FROM cars WHERE plate = ?",
+                plate);
+    }
+
     private MockHttpServletResponse search(final String queryString, final String signedInAs) throws Exception {
         return api.get(
                 "/cars",
@@ -253,8 +286,8 @@ class CarSearchHttpTest {
 
     private void insertCar(final String plate, final String status) {
         jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain, status)"
-                        + " VALUES (?, ?, 'MANUAL', 'GASOLINE', ?)",
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, status, model_id)"
+                        + " VALUES (?, ?, 'MANUAL', 'GASOLINE', ?, (SELECT id FROM car_models WHERE name = 'Model S'))",
                 idOf(OWNER), plate, status);
     }
 

@@ -72,12 +72,14 @@ class CarListSupportTest {
 
     private CarListSupport support;
     private int pageSize;
+    private int similarPageSize;
 
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
         final AppPaginationProperties paginationProperties = new AppPaginationProperties(new MockEnvironment());
         pageSize = paginationProperties.getUiPageSize();
+        similarPageSize = paginationProperties.getSimilarCarsPageSize();
         support = new CarListSupport(
                 carService,
                 carMarketInsightService,
@@ -171,7 +173,8 @@ class CarListSupportTest {
         Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
                 .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
         Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(car));
-        Mockito.when(carService.findSimilarCarCards(42L, pageSize, null)).thenReturn(List.of());
+        Mockito.when(carService.findSimilarCarCards(42L, 0, similarPageSize))
+                .thenReturn(new Page<>(List.of(), 0, similarPageSize, 0L));
 
         // 2.Act
         final Response response = listSimilarTo("http://localhost/paw-2026a-08/api/cars/42");

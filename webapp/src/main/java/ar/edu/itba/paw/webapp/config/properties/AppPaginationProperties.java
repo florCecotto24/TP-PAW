@@ -22,6 +22,7 @@ public final class AppPaginationProperties {
     private static final String MANAGE_PERIODS_PAGE_SIZE = "app.pagination.manage-periods-page-size";
     private static final String CAR_GALLERY_PAGE_SIZE = "app.pagination.car-gallery-page-size";
     private static final String CATALOG_PAGE_SIZE = "app.pagination.catalog-page-size";
+    private static final String SIMILAR_CARS_PAGE_SIZE = "app.pagination.similar-cars-page-size";
     private static final String MAX_PAGE_SIZE = "app.pagination.max-page-size";
 
     private static final int FALLBACK_UI_PAGE_SIZE = 8;
@@ -30,6 +31,7 @@ public final class AppPaginationProperties {
     private static final int FALLBACK_MANAGE_PERIODS_PAGE_SIZE = 4;
     private static final int FALLBACK_CAR_GALLERY_PAGE_SIZE = 8;
     private static final int FALLBACK_CATALOG_PAGE_SIZE = 100;
+    private static final int FALLBACK_SIMILAR_CARS_PAGE_SIZE = 4;
     private static final int FALLBACK_MAX_PAGE_SIZE = 100;
 
     private final int uiPageSize;
@@ -39,6 +41,7 @@ public final class AppPaginationProperties {
     private final int managePeriodsPageSize;
     private final int carGalleryPageSize;
     private final int catalogPageSize;
+    private final int similarCarsPageSize;
     private final int maxPageSize;
 
     @Autowired
@@ -55,6 +58,8 @@ public final class AppPaginationProperties {
         this.carGalleryPageSize = readPositiveInt(
                 environment, CAR_GALLERY_PAGE_SIZE, FALLBACK_CAR_GALLERY_PAGE_SIZE);
         this.catalogPageSize = readPositiveInt(environment, CATALOG_PAGE_SIZE, FALLBACK_CATALOG_PAGE_SIZE);
+        this.similarCarsPageSize = readPositiveInt(
+                environment, SIMILAR_CARS_PAGE_SIZE, FALLBACK_SIMILAR_CARS_PAGE_SIZE);
         this.maxPageSize = readPositiveInt(environment, MAX_PAGE_SIZE, FALLBACK_MAX_PAGE_SIZE);
     }
 
@@ -91,6 +96,11 @@ public final class AppPaginationProperties {
     /** Brands and models: a picker loads the whole catalog, so its pages are larger. */
     public int getCatalogPageSize() {
         return catalogPageSize;
+    }
+
+    /** Similar cars of the car detail: what the page shows, and also its ceiling. */
+    public int getSimilarCarsPageSize() {
+        return similarCarsPageSize;
     }
 
     /** Upper bound for {@code pageSize} query params (anti-abuse clamp). */

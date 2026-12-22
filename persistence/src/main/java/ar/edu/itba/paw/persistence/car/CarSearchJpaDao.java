@@ -61,11 +61,8 @@ public class CarSearchJpaDao implements CarSearchDao {
     }
 
     @Override
-    public List<CarCard> findSimilarCarCards(
-            final long carId,
-            final int limit,
-            final LocalDate browseWallDate,
-            final Long excludeOwnerUserId) {
+    public Page<CarCard> findSimilarCarCards(
+            final long carId, final int page, final int pageSize, final LocalDate browseWallDate) {
         final Optional<Car> anchorOpt = em.createQuery(
                         "FROM Car c LEFT JOIN FETCH c.carModel m LEFT JOIN FETCH m.brand WHERE c.id = :id", Car.class)
                 .setParameter("id", carId)
@@ -73,21 +70,19 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .stream()
                 .findFirst();
         if (anchorOpt.isEmpty()) {
-            return List.of();
+            return new Page<>(List.of(), Math.max(0, page), Math.max(1, pageSize), 0L);
         }
         final Car.Type refType = anchorOpt.get().getType();
         final Map<String, Object> params = new HashMap<>();
-        final StringBuilder sql = new StringBuilder("SELECT c.id, from_price.min_price ")
-                .append(browseFromWhere(params, browseWallDate, excludeOwnerUserId, null))
+        final StringBuilder fromWhere = new StringBuilder(browseFromWhere(params, browseWallDate, null, null))
                 .append("AND c.id <> :carId ");
         params.put("carId", carId);
         if (refType != null) {
-            sql.append("AND UPPER(cm.type) = :refType ");
+            fromWhere.append("AND UPPER(cm.type) = :refType ");
             params.put("refType", refType.name());
         }
-        sql.append("ORDER BY c.rating_avg DESC NULLS LAST, c.id ASC LIMIT :limit");
-        params.put("limit", Math.max(1, limit));
-        return loadCarCards(sql.toString(), params);
+        return loadCarCardsPage(
+                fromWhere.toString(), params, "c.rating_avg DESC NULLS LAST, c.id ASC", page, pageSize);
     }
 
     @Override
@@ -231,10 +226,19 @@ public class CarSearchJpaDao implements CarSearchDao {
             final LocalDate browseWallDate,
             final Long excludeOwnerUserId,
             final CarSearchCriteria searchCriteria) {
-        final int safePage = Math.max(0, page);
-        final int safePageSize = Math.max(1, pageSize);
         final Map<String, Object> params = new HashMap<>();
         final String fromWhere = browseFromWhere(params, browseWallDate, excludeOwnerUserId, searchCriteria);
+        return loadCarCardsPage(fromWhere, params, orderBy, page, pageSize);
+    }
+
+    private Page<CarCard> loadCarCardsPage(
+            final String fromWhere,
+            final Map<String, Object> params,
+            final String orderBy,
+            final int page,
+            final int pageSize) {
+        final int safePage = Math.max(0, page);
+        final int safePageSize = Math.max(1, pageSize);
         final long total = ((Number) bindParams(
                 em.createNativeQuery("SELECT COUNT(*) " + fromWhere), params).getSingleResult()).longValue();
         params.put("limit", safePageSize);

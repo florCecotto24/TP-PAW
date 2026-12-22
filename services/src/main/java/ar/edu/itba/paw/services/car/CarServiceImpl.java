@@ -391,14 +391,9 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarCard> findSimilarCarCards(final long carId, final int limit, final User viewer) {
-        if (limit <= 0) {
-            return List.of();
-        }
-        final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
-        return BookableBrowseSupport.retainBookableCards(
-                carSearchDao.findSimilarCarCards(carId, limit, minBookableWallDate, null),
-                carAvailabilityService);
+    public Page<CarCard> findSimilarCarCards(final long carId, final int page, final int pageSize) {
+        return carSearchDao.findSimilarCarCards(
+                carId, page, pageSize, carSearchService.publicBrowseMinBookableWallDate());
     }
 
     @Override
