@@ -49,8 +49,13 @@ public interface CarBrandService {
     // (model dependency checks, notification emails, etc.).
     // -----------------------------------------------------------------------------------------------------------
 
-    /** Admin-only: sets {@code validated = true} on the brand row. No-op when brand is missing. */
-    void markAsValidated(long brandId);
+    /**
+     * Admin-only: sets {@code validated = true} on the brand row.
+     *
+     * @return the approved brand
+     * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
+     */
+    CarBrand markAsValidated(long brandId);
 
     /** Admin-only: removes a (typically pending) brand. Cascades follow database FK rules. */
     void deleteById(long brandId);

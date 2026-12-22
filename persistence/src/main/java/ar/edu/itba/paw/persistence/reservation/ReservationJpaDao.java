@@ -36,6 +36,7 @@ import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarCoverPictures;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
@@ -843,15 +844,15 @@ public class ReservationJpaDao implements ReservationDao {
         if (!criteria.getCarTypes().isEmpty()) {
             sql.append("AND EXISTS (SELECT 1 FROM car_models cm "
                     + "WHERE cm.id = c.model_id AND cm.type IN (:resCarTypes)) ");
-            params.put("resCarTypes", criteria.getCarTypes());
+            params.put("resCarTypes", enumNames(criteria.getCarTypes()));
         }
         if (!criteria.getTransmissions().isEmpty()) {
             sql.append("AND c.transmission IN (:resTransmissions) ");
-            params.put("resTransmissions", criteria.getTransmissions());
+            params.put("resTransmissions", enumNames(criteria.getTransmissions()));
         }
         if (!criteria.getPowertrains().isEmpty()) {
             sql.append("AND c.powertrain IN (:resPowertrains) ");
-            params.put("resPowertrains", criteria.getPowertrains());
+            params.put("resPowertrains", enumNames(criteria.getPowertrains()));
         }
         if (criteria.getMinPrice() != null) {
             sql.append("AND r.total_price >= :resMinPrice ");
@@ -861,25 +862,10 @@ public class ReservationJpaDao implements ReservationDao {
             sql.append("AND r.total_price <= :resMaxPrice ");
             params.put("resMaxPrice", criteria.getMaxPrice());
         }
-        final List<String> ratingBands = criteria.getRatingBands();
-        if (!ratingBands.isEmpty()) {
-            final List<String> conditions = new ArrayList<>();
-            if (ratingBands.contains("UNDER_2")) {
-                conditions.add("c.rating_avg < 2");
-            }
-            if (ratingBands.contains("2_TO_3")) {
-                conditions.add("(c.rating_avg >= 2 AND c.rating_avg < 3)");
-            }
-            if (ratingBands.contains("3_TO_4")) {
-                conditions.add("(c.rating_avg >= 3 AND c.rating_avg < 4)");
-            }
-            if (ratingBands.contains("OVER_4")) {
-                conditions.add("c.rating_avg >= 4");
-            }
-            if (!conditions.isEmpty()) {
-                sql.append("AND (").append(String.join(" OR ", conditions)).append(") ");
-            }
-        }
+        criteria.getMinimumRating().ifPresent(rating -> {
+            sql.append("AND c.rating_avg >= :resMinRating ");
+            params.put("resMinRating", rating.getStars());
+        });
     }
 
     private static String buildReservationOrderBy(final String sortBy, final String sortDirection) {

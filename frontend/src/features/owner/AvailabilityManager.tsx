@@ -13,12 +13,11 @@ import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallToda
 import { useClientConfig } from '../../api/clientConfig';
 import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
 import {
-  availabilityIdentity,
   createAvailability,
-  fetchAvailabilities,
   fetchAvailability,
   fetchNeighborhoods,
   fetchOfferedStretchesInRange,
+  stretchIdentity,
   updateAvailability,
   withdrawStretch,
 } from './api';
@@ -29,6 +28,7 @@ import type {
   AvailabilityDto,
   CarDto,
   NeighborhoodDto,
+  OfferedStretchDto,
 } from './types';
 
 // Calendario de disponibilidad (reimplementa el viejo managePeriods/ownerCalendar):
@@ -41,6 +41,11 @@ import type {
 function currentMonth(): string {
   const ymd = wallTodayYmd();
   return ymd.slice(0, 7);
+}
+
+function lastDayOfMonth(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return ymd(new Date(year, monthNumber, 0));
 }
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -83,14 +88,14 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     },
     [setSearchParams, location.state],
   );
-  const [periods, setPeriods] = useState<AvailabilityDto[]>([]);
+  const [periods, setPeriods] = useState<OfferedStretchDto[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
   const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);
   // Período guardado que se edita, y el tramo desde el que se abrió la edición.
   const [editing, setEditing] = useState<AvailabilityDto | null>(null);
-  const [editingStretch, setEditingStretch] = useState<AvailabilityDto | null>(null);
-  const [withdrawTarget, setWithdrawTarget] = useState<AvailabilityDto | null>(null);
-  const [overlapping, setOverlapping] = useState<AvailabilityDto[] | null>(null);
+  const [editingStretch, setEditingStretch] = useState<OfferedStretchDto | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<OfferedStretchDto | null>(null);
+  const [overlapping, setOverlapping] = useState<OfferedStretchDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<
     'dates' | 'dayPrice' | 'street' | 'number' | 'neighborhood' | 'checkOut',
@@ -218,8 +223,8 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   useEffect(() => {
     let active = true;
     setError(null);
-    fetchAvailabilities(car, month)
-      .then((res) => { if (active) setPeriods((res.data ?? []).filter((p) => p.kind === 'offered')); })
+    fetchOfferedStretchesInRange(car, `${month}-01`, lastDayOfMonth(month))
+      .then((stretches) => { if (active) setPeriods(stretches); })
       .catch((err) => { if (active) setError(errorMessage(err)); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -315,14 +320,14 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   const ownerCalendarOptions = useMemo<Options>(() => {
     const enable = periods
       .map((p) => {
-        const from = dayStartFromYmd(p.startDate);
-        const to = dayEndFromYmd(p.endDate);
+        const from = dayStartFromYmd(p.from);
+        const to = dayEndFromYmd(p.to);
         return from && to ? { from, to } : null;
       })
       .filter((r): r is { from: Date; to: Date } => r != null);
     const monthStart = `${month}-01`;
     const firstDay = periods
-      .map((p) => (p.startDate < monthStart ? monthStart : p.startDate))
+      .map((p) => (p.from < monthStart ? monthStart : p.from))
       .sort()[0];
     // OJO: flatpickr rompe si enable/disable llegan === undefined (parseDateRules
     // hace .slice sobre undefined). Sólo seteamos la clave que corresponde.
@@ -343,7 +348,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         const date = (dayElem as HTMLElement & { dateObj?: Date }).dateObj;
         if (!date) return;
         const d = ymd(date);
-        const seg = periods.find((p) => p.startDate <= d && d <= p.endDate);
+        const seg = periods.find((p) => p.from <= d && d <= p.to);
         if (seg) {
           const priceEl = document.createElement('span');
           priceEl.className = 'fp-day-price';
@@ -384,15 +389,15 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     if (dates.length === 0) return;
     const d = ymd(dates[0]);
     // Si varios períodos cubren el día, gana el más reciente (último en la lista).
-    const covering = periods.filter((p) => p.startDate <= d && d <= p.endDate);
+    const covering = periods.filter((p) => p.from <= d && d <= p.to);
     const best = covering.length > 0 ? covering[covering.length - 1] : null;
-    setHighlightedKey(best ? availabilityIdentity(best) : null);
+    setHighlightedKey(best ? stretchIdentity(best) : null);
   }, [periods]);
 
   // El tramo trae sus propias fechas y la ubicación pública (sin número): el
   // formulario se llena con el período guardado, que es el recurso que se edita.
-  async function startEdit(stretch: AvailabilityDto) {
-    const link = stretch.links.availability ?? stretch.links.self;
+  async function startEdit(stretch: OfferedStretchDto) {
+    const link = stretch.links.availability;
     if (!link) return;
     setError(null);
     setNotice(null);
@@ -429,7 +434,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   }
 
   const editingCoversMore = editing != null && editingStretch != null
-    && (editing.startDate !== editingStretch.startDate || editing.endDate !== editingStretch.endDate);
+    && (editing.startDate !== editingStretch.from || editing.endDate !== editingStretch.to);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -488,14 +493,14 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     }
   }
 
-  async function onWithdraw(stretch: AvailabilityDto) {
+  async function onWithdraw(stretch: OfferedStretchDto) {
     setWithdrawTarget(null);
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
       await withdrawStretch(car, stretch);
-      if (editingStretch && availabilityIdentity(editingStretch) === availabilityIdentity(stretch)) resetForm();
+      if (editingStretch && stretchIdentity(editingStretch) === stretchIdentity(stretch)) resetForm();
       setNotice(t('owner.availability.withdrawnNotice'));
       setReloadTick((n) => n + 1);
     } catch (err) {
@@ -552,7 +557,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         ) : (
           <div className="d-flex flex-column gap-2 mb-4">
             {periods.map((p) => {
-              const key = availabilityIdentity(p);
+              const key = stretchIdentity(p);
               return (
               <div
                 key={key}
@@ -562,9 +567,9 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                 <div className="d-flex align-items-center gap-2 min-w-0">
                   <i className="bi bi-calendar-range text-primary flex-shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
-                    <span className="fw-medium d-block">{formatDateRange(p.startDate, p.endDate, i18n.language)}</span>
+                    <span className="fw-medium d-block">{formatDateRange(p.from, p.to, i18n.language)}</span>
                     <span className="small text-secondary">
-                      {formatCurrency(p.dayPrice)}/{t('owner.availability.perDay')} · {p.startPointStreet} {p.startPointNumber ?? ''} · {p.checkInTime}&ndash;{p.checkOutTime}
+                      {formatCurrency(p.dayPrice)}/{t('owner.availability.perDay')} · {p.location} · {p.checkInTime}&ndash;{p.checkOutTime}
                     </span>
                   </div>
                 </div>
@@ -792,7 +797,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         title={t('owner.availability.withdrawTitle')}
         message={withdrawTarget
           ? t('owner.availability.withdrawConfirm', {
-            range: formatDateRange(withdrawTarget.startDate, withdrawTarget.endDate, i18n.language),
+            range: formatDateRange(withdrawTarget.from, withdrawTarget.to, i18n.language),
           })
           : ''}
         action="#"
@@ -814,7 +819,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         message={overlapping
           ? t('owner.availability.overlapConfirm', {
             ranges: overlapping
-              .map((s) => formatDateRange(s.startDate, s.endDate, i18n.language))
+              .map((s) => formatDateRange(s.from, s.to, i18n.language))
               .join(', '),
           })
           : ''}

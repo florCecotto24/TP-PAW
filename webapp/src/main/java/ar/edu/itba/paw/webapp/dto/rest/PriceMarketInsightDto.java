@@ -5,9 +5,8 @@ import java.math.BigDecimal;
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
-import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
-/** REST view of comparable day-price statistics for a brand/model pair. */
+/** REST view of the day-price statistics of the cars of a model. */
 public final class PriceMarketInsightDto {
 
     private BigDecimal minPrice;
@@ -19,17 +18,14 @@ public final class PriceMarketInsightDto {
     public PriceMarketInsightDto() {
     }
 
-    public static PriceMarketInsightDto from(
-            final CarPriceMarketInsight insight,
-            final long modelId,
-            final UriInfo uriInfo) {
+    /** {@code self} is the requested URL: its query says which car the statistics leave out. */
+    public static PriceMarketInsightDto from(final CarPriceMarketInsight insight, final UriInfo uriInfo) {
         final PriceMarketInsightDto dto = new PriceMarketInsightDto();
         dto.minPrice = insight.getMinPrice();
         dto.maxPrice = insight.getMaxPrice();
         dto.averagePrice = insight.getAveragePrice();
         dto.sampleCount = insight.getSampleCount();
-        dto.links = SelfLinksDto.ofSelf(
-                RestUriUtils.modelPriceInsightUri(uriInfo, modelId).toString());
+        dto.links = SelfLinksDto.ofSelf(uriInfo.getRequestUri().toString());
         return dto;
     }
 

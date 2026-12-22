@@ -15,7 +15,8 @@ import {
   patchCar,
   uploadInsurance,
 } from './api';
-import { hasCbu, useApiErrorMessage, useCarReservationPreview, useCurrentUserId } from './hooks';
+import { carName } from './carName';
+import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
 import { LoadingBlock, FieldView, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import {
   validatePublishDescription,
@@ -26,8 +27,10 @@ import {
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
 import CarEarningsDashboard from './components/CarEarningsDashboard';
+import ChooseModelCard from './components/ChooseModelCard';
 import GalleryManager from './GalleryManager';
-import { STATUS_BADGE, type CarDto, type PictureDto } from './types';
+import PublishedNotice from './publish/PublishedNotice';
+import { STATUS_BADGE, TOGGLEABLE_STATUSES, type CarDto, type PictureDto } from './types';
 import { paths, ownerReservationsCar } from '../../routes/paths';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { carDetailTo, type OwnerCarDetailLocationState } from '../../routes/navigationState';
@@ -58,12 +61,14 @@ export default function OwnerCarDetailPage() {
   const [showPause, setShowPause] = useState(false);
   const [showRemoveInsurance, setShowRemoveInsurance] = useState(false);
   const [showReplaceInsurance, setShowReplaceInsurance] = useState(false);
+  const [modelSaved, setModelSaved] = useState(false);
   const [insuranceSuccess, setInsuranceSuccess] = useState(false);
   const [insuranceRemoved, setInsuranceRemoved] = useState(false);
   const [insuranceViewError, setInsuranceViewError] = useState(false);
   const [insuranceViewBusy, setInsuranceViewBusy] = useState(false);
 
   const reservationsPreview = useCarReservationPreview(carSelfUri);
+  const carModel = useCarModel(car?.links.model);
 
   // Edición de atributos (mismo patrón que perfil: vista → Editar → Cancelar/Guardar).
   const [editingAttributes, setEditingAttributes] = useState(false);
@@ -84,6 +89,7 @@ export default function OwnerCarDetailPage() {
     setError(null);
     setEditingAttributes(false);
     setAttributesSaved(false);
+    setModelSaved(false);
     fetchCar(carSelfUri)
       .then((res) => {
         if (!active) return;
@@ -258,6 +264,18 @@ export default function OwnerCarDetailPage() {
     }
   }
 
+  function onModelChosen(updated: CarDto) {
+    setCar(updated);
+    setModelSaved(true);
+  }
+
+  function onPhotoAdded() {
+    if (car?.status !== 'lack_doc') return;
+    fetchCar(car.links.self)
+      .then((res) => setCar(res.data))
+      .catch((err) => setError(errorMessage(err, 'owner.detail.errors.loadFailed')));
+  }
+
   async function onDeleteInsurance() {
     if (!car) return;
     const self = car.links.self ?? carSelfUri;
@@ -303,7 +321,7 @@ export default function OwnerCarDetailPage() {
     );
   }
 
-  if (!car) {
+  if (!car || carModel.isLoading) {
     return (
       <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
@@ -314,19 +332,22 @@ export default function OwnerCarDetailPage() {
     );
   }
 
+  const modelPending = carModel.data?.validated === false;
+  const needsModel = !car.links.model && car.status !== 'deactivated';
   const isPaused = car.status === 'paused';
   // El bloqueo de cuenta (comprobante de devolución
   // vencido) pisa el estado ACTIVE/PAUSED/LACK_DOC en el sidebar, salvo que el
   // auto ya esté desactivado o pausado por un admin (esos estados mandan).
   const ownerBlocked = !!currentUser?.blocked && car.status !== 'deactivated' && car.status !== 'admin_paused';
   // Solo el owner puede pausar/despausar; admin_paused no es revertible por el owner.
-  const canTogglePause = !ownerBlocked && (car.status === 'active' || car.status === 'paused');
+  const canTogglePause = !ownerBlocked && TOGGLEABLE_STATUSES.includes(car.status);
   // admin_paused y deactivated no tienen ninguna acción disponible para el owner
   // (el admin_paused solo se revierte por soporte); antes se mostraba "Desactivar"
   // también en admin_paused, que no corresponde.
   const canDeactivate = car.status !== 'deactivated' && car.status !== 'admin_paused';
   const missingCbu = car.status === 'lack_doc' && !hasCbu(currentUser);
   const missingIdentity = car.status === 'lack_doc' && !currentUser?.identityUploaded;
+  const missingPhoto = car.status === 'lack_doc' && !modelPending && !car.links.cover;
   const publicCarLink = id ? carDetailTo(id, car.links.self) : null;
 
   return (
@@ -337,12 +358,15 @@ export default function OwnerCarDetailPage() {
             <Link to={paths.myCars}>{t('owner.myCars.title')}</Link>
           </li>
           <li className="breadcrumb-item active" aria-current="page">
-            {car.brandName} {car.modelName}
+            {carName(car, t)}
           </li>
         </ol>
       </nav>
 
       {error && <Alert variant="danger" role="alert">{error}</Alert>}
+      {modelSaved && <Alert variant="success" role="status">{t('owner.detail.noModel.saved')}</Alert>}
+
+      <PublishedNotice car={car} modelPending={modelPending} />
 
       <div className="row g-4 align-items-start">
         {/* Columna principal */}
@@ -357,7 +381,7 @@ export default function OwnerCarDetailPage() {
                       src={coverMedia.links.self}
                       size="thumb"
                       preferVideo={coverMedia.kind === 'video'}
-                      alt={`${car.brandName} ${car.modelName}`}
+                      alt={carName(car, t)}
                       className="w-100 h-100 bg-dark"
                       style={{ objectFit: 'cover' }}
                       fallback={
@@ -374,11 +398,13 @@ export default function OwnerCarDetailPage() {
                 </div>
                 <div className="flex-grow-1 min-w-0">
                   <h2 className="h5 fw-semibold mb-2 ryden-text-break">
-                    {car.brandName} {car.modelName}
+                    {carName(car, t)}
                     {car.year ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                   </h2>
                   <div className="d-flex flex-wrap gap-2 mb-3">
-                    <span className="badge text-bg-light border">{t(`owner.enums.type.${car.type}`)}</span>
+                    {car.type ? (
+                      <span className="badge text-bg-light border">{t(`owner.enums.type.${car.type}`)}</span>
+                    ) : null}
                     <span className="badge text-bg-light border">{t(`owner.enums.transmission.${car.transmission}`)}</span>
                     <span className="badge text-bg-light border">{t(`owner.enums.powertrain.${car.powertrain}`)}</span>
                   </div>
@@ -386,7 +412,7 @@ export default function OwnerCarDetailPage() {
                     <span className="small text-secondary">{t('owner.publish.plate')}:</span>
                     <span className="small fw-medium">{car.plate}</span>
                   </div>
-                  {!car.modelValidated && (
+                  {modelPending && (
                     <p className="small text-info-emphasis mt-3 mb-0">
                       <i className="bi bi-clock-history me-1" aria-hidden="true" />
                       {t('owner.detail.modelPending')}
@@ -399,7 +425,7 @@ export default function OwnerCarDetailPage() {
 
           {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
               ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
-          {!car.modelValidated ? (
+          {modelPending ? (
             <article className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-column align-items-center text-center gap-3">
                 <i className="bi bi-clock-history fs-2 text-info-emphasis" aria-hidden="true" />
@@ -411,6 +437,10 @@ export default function OwnerCarDetailPage() {
             </article>
           ) : (
           <>
+          {needsModel ? (
+            <ChooseModelCard car={car} blocked={!!currentUser?.blocked} onChosen={onModelChosen} />
+          ) : null}
+
           {/* Datos del auto: vista → Editar → Cancelar/Guardar (como perfil). */}
           <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
@@ -512,7 +542,7 @@ export default function OwnerCarDetailPage() {
             </div>
           </article>
 
-          <GalleryManager car={car} />
+          <GalleryManager car={car} onPhotoAdded={onPhotoAdded} />
           </>
           )}
         </div>
@@ -590,6 +620,14 @@ export default function OwnerCarDetailPage() {
                     {t('owner.detail.missingIdentityCta')}
                   </Link>
                 </div>
+              )}
+
+              {missingPhoto && (
+                <p className="text-secondary small mb-0">{t('owner.detail.missingPhotoHint')}</p>
+              )}
+
+              {car.status === 'unavailable' && !ownerBlocked && (
+                <p className="text-secondary small mb-0">{t('owner.detail.unavailableHint')}</p>
               )}
 
               {car.status === 'admin_paused' && (
@@ -722,7 +760,7 @@ export default function OwnerCarDetailPage() {
         </div>
 
         <div className="col-lg-8">
-          {car.modelValidated && <AvailabilityManager car={car} />}
+          {!modelPending && <AvailabilityManager car={car} />}
 
           <CarEarningsDashboard earningsLink={car.links.earnings} />
 

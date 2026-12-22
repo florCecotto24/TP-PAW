@@ -13,7 +13,6 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -26,7 +25,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.car.AvailabilityCreateForm;
 import ar.edu.itba.paw.webapp.support.CarAvailabilityHttpSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
-import ar.edu.itba.paw.webapp.validation.constraint.common.ValidYearMonth;
+import ar.edu.itba.paw.webapp.validation.constraint.user.ValidIsoLocalDate;
 
 /** Car availability sub-resource ({@code /cars/{id}/availabilities}). HTTP routing only. */
 @Path("/cars/{id}/availabilities")
@@ -38,9 +37,6 @@ public class CarAvailabilityController {
 
     @Context
     private UriInfo uriInfo;
-
-    @Context
-    private HttpHeaders httpHeaders;
 
     @Autowired
     public CarAvailabilityController(
@@ -54,12 +50,14 @@ public class CarAvailabilityController {
     @Produces(VndMediaType.AVAILABILITY_V1_JSON)
     public Response listAvailabilities(
             @PathParam("id") final long carId,
-            @QueryParam("month") @ValidYearMonth final String month,
+            @QueryParam("from") @ValidIsoLocalDate(message = "{validation.isoDate.invalid}") final String from,
+            @QueryParam("until") @ValidIsoLocalDate(message = "{validation.isoDate.invalid}") final String until,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return carAvailabilityHttpSupport.list(
                 carId,
-                month,
+                from,
+                until,
                 page,
                 pageSizeParam,
                 currentUserResolver.currentPrincipalOrNull(),
@@ -79,12 +77,23 @@ public class CarAvailabilityController {
 
     @GET
     @Path("/{availabilityId}")
-    @Produces({VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON})
+    @Produces(VndMediaType.AVAILABILITY_V1_JSON)
     public Response getAvailability(
             @PathParam("id") final long carId,
             @PathParam("availabilityId") final long availabilityId) {
         return carAvailabilityHttpSupport.get(
-                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), httpHeaders, uriInfo);
+                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+    }
+
+    // The lower qs keeps a wildcard or missing Accept on getAvailability.
+    @GET
+    @Path("/{availabilityId}")
+    @Produces(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON + ";qs=0.5")
+    public Response getPrivateAvailability(
+            @PathParam("id") final long carId,
+            @PathParam("availabilityId") final long availabilityId) {
+        return carAvailabilityHttpSupport.getPrivate(
+                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
     @PATCH
@@ -98,15 +107,6 @@ public class CarAvailabilityController {
             @NotNull @Valid final AvailabilityCreateForm form) {
         return carAvailabilityHttpSupport.patch(
                 carId, availabilityId, form, currentUserResolver.currentPrincipalOrNull(), uriInfo);
-    }
-
-    @DELETE
-    @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response deleteAvailabilityRange(
-            @P("id") @PathParam("id") final long carId,
-            @QueryParam("from") final String from,
-            @QueryParam("until") final String until) {
-        return carAvailabilityHttpSupport.deleteRange(carId, from, until);
     }
 
     @DELETE

@@ -17,12 +17,6 @@ public interface CarModelDao {
     /** All models for a brand, ordered with validated first then alphabetical name. */
     List<CarModel> findByBrandIdOrdered(long brandId);
 
-    /** Only validated models for a brand, alphabetical. */
-    List<CarModel> findValidatedByBrandIdOrdered(long brandId);
-
-    /** All models in the catalog ordered by brand id, then validated-first, then name. */
-    List<CarModel> findAllOrderedGroupedByBrand();
-
     /** Single model by id when present. */
     Optional<CarModel> findById(long modelId);
 
@@ -32,8 +26,11 @@ public interface CarModelDao {
     /** Inserts a new model under the given brand with the given validation flag and body type. */
     CarModel create(long brandId, String name, boolean validated, Car.Type type);
 
-    /** SQL-paginated unvalidated models ordered alphabetically by brand then name. */
-    Page<CarModel> findPendingPage(int page, int pageSize);
+    /**
+     * SQL-paginated validated or pending models, of one brand or of every brand when {@code brandId} is null,
+     * ordered by brand id, then name, with each model's brand loaded.
+     */
+    Page<CarModel> findPage(Long brandId, boolean validated, int page, int pageSize);
 
     /** Removes a model row by id. */
     void deleteById(long modelId);

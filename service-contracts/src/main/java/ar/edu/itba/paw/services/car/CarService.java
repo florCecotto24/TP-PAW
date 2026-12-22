@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -8,15 +9,16 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 
 /**
@@ -64,6 +66,12 @@ public interface CarService {
     /** Returns true if the owner already has a car registered with the given plate. */
     boolean existsByOwnerAndPlate(long ownerId, String plate);
 
+    /** Whether the user owns a car, in any status, of that catalog model. */
+    boolean ownsCarOfModel(long ownerId, long modelId);
+
+    /** Whether the user owns a car, in any status, of some model of that brand. */
+    boolean ownsCarOfBrand(long ownerId, long brandId);
+
     /** Loads a car by primary key when present. */
     Optional<Car> getCarById(final long id);
 
@@ -74,29 +82,58 @@ public interface CarService {
     void lockForReservationWrite(long carId);
 
     /**
+     * Locks the owner and then the car, the order every change of the owner's documents uses, before reading what
+     * decides whether the car may be on the market. Does nothing when the car does not exist.
+     */
+    void lockForStatusWrite(long carId);
+
+    /**
      * Locks the car row until the transaction ends, so gallery uploads for that car run one at a time
      * (each reads the last {@code displayOrder} and inserts the next one). Locks the owner's row first:
      * storing a video share-locks it, and whoever locks both takes the user before the car.
      */
     void lockForGalleryWrite(long ownerId, long carId);
 
-    /** All cars for the owner (with or without an active/paused listing), paginated and filtered. */
+    /**
+     * Cars of the owner that match the filters, paginated. The public listing (only {@code ACTIVE} cars) is
+     * empty while the owner is blocked.
+     */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
     /**
-     * Toggles a car between {@link Car.Status#ACTIVE} and {@link Car.Status#PAUSED}.
-     * Validates ownership and CBU when activating.
+     * The cards of the given cars, in that order: the same card of each car that the lists return, whatever its
+     * status. Who may see each car is up to the caller.
+     */
+    List<CarCard> findCarCards(List<Long> carIds);
+
+    /**
+     * The owner's pause: a {@link Car.Status#PAUSED} car goes back to {@link Car.Status#ACTIVE} if it has every
+     * {@link CarActivationRequirement}; an {@link Car.Status#ACTIVE}, {@link Car.Status#LACK_DOC} or
+     * {@link Car.Status#UNAVAILABLE} one is paused, and stays so until its owner resumes it.
      *
      * @return the new {@link Car.Status} after the toggle
-     * @throws ar.edu.itba.paw.exception.car.CarValidationException when CBU is required or the
+     * @throws ar.edu.itba.paw.exception.car.CarLastPictureException when the car to resume has no photo
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when another requirement is missing or the
      *         car's current status does not allow toggling (e.g. {@code DEACTIVATED}, {@code ADMIN_PAUSED})
      */
     Car.Status toggleCarStatus(long ownerId, long carId);
 
     /**
+     * Puts an {@link Car.Status#UNAVAILABLE} car that has a bookable day again on the market, or in
+     * {@link Car.Status#LACK_DOC} when it misses a {@link CarActivationRequirement}. Any other car stays as it is.
+     */
+    void republishIfBookable(long carId, Instant now);
+
+    /**
+     * Moves a {@link Car.Status#LACK_DOC} car to {@link Car.Status#ACTIVE} when it has every
+     * {@link CarActivationRequirement} and its owner is not blocked. Any other car stays as it is.
+     */
+    void activateIfComplete(long carId);
+
+    /**
      * Permanently deactivates a car (owner-initiated terminal state).
      *
-     * @return {@code true} when the car existed and belonged to the owner
+     * @return {@code false} when the car does not exist, is not of that owner or is already deactivated
      * @throws ar.edu.itba.paw.exception.car.CarHasActiveReservationsException when the car still has pending,
      *     accepted or started reservations (the owner must cancel them first)
      */
@@ -109,11 +146,10 @@ public interface CarService {
     void deactivateAllCarsOfOwner(long ownerId);
 
     /**
-     * Returns a list of at most {@code limit} active cars in the same body type / category as the
-     * reference car, bookable on or after {@code browseWallDate}, excluding the reference car and
-     * optionally the owner's own cars.
+     * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
+     * browse: active cars with some day still offered.
      */
-    List<CarCard> findSimilarCarCards(long carId, int limit, User viewer);
+    Page<CarCard> findSimilarCarCards(long carId, int page, int pageSize);
 
     /**
      * Public browse: active cars with at least one bookable wall day, ordered by ascending minimum
@@ -151,10 +187,11 @@ public interface CarService {
     CarSearchCriteria buildSearchCriteria(CarSearchRequest request);
 
     /**
-     * Sweeps active cars that have no future bookable wall day and transitions them to
-     * {@link Car.Status#PAUSED} so the wall stops surfacing exhausted vehicles.
+     * Moves every {@link Car.Status#ACTIVE} car without a bookable day from {@code now} on to
+     * {@link Car.Status#UNAVAILABLE}, unless a reservation of it waits for its payment, and applies
+     * {@link #republishIfBookable} to every unavailable one. The owner's {@link Car.Status#PAUSED} cars are left alone.
      */
-    void refreshExhaustedCarsToPaused();
+    void refreshExhaustedCars(Instant now);
 
     /**
      * Builds {@link OwnerCarSearchCriteria} from raw owner-hub form parameters
@@ -168,7 +205,7 @@ public interface CarService {
             BigDecimal priceMin,
             BigDecimal priceMax,
             List<Car.Status> carStatus,
-            List<String> rating,
+            List<MinimumRating> rating,
             String textQuery,
             int page,
             int pageSize,
@@ -187,30 +224,12 @@ public interface CarService {
             BigDecimal priceMin,
             BigDecimal priceMax,
             List<Car.Status> carStatus,
-            List<String> rating,
+            List<MinimumRating> rating,
             String textQuery,
             int page,
             int pageSize,
             String sort,
             Long excludeCarId);
-
-    /**
-     * Resolves which car statuses are visible for an owner-scoped listing ({@code GET /cars?ownerId=}):
-     * the caller's own explicit filter when present (assumes the caller already checked the viewer is
-     * allowed to filter by status), or {@code null} (no filter, i.e. every status) for the owner/admin
-     * default view, or {@code ACTIVE}-only for any other viewer — browsing "cars owned by X" publicly
-     * only shows currently-active listings, paused/deactivated/pending cars stay private to their owner.
-     * Delegates to {@link CarListingPolicyService}.
-     */
-    List<Car.Status> resolveOwnerListingStatuses(List<Car.Status> requestedStatuses, boolean viewerIsSelfOrAdmin);
-
-    /**
-     * Market price stats (min / max / average) for active cars with the same brand and model.
-     * {@code excludeCarId} omits one car when editing (typically the current one).
-     * Delegates to {@link CarMarketInsightService}.
-     */
-    Optional<CarPriceMarketInsight> getPriceMarketInsightForCar(
-            Car car, Long excludeCarId);
 
     /**
      * Market badge context per car id for consumer browse cards. Missing keys mean no badge for that card.
@@ -260,9 +279,18 @@ public interface CarService {
     void resumeCarsForRestoredIdentity(long ownerId);
 
     /**
+     * The insurance document of the car, or empty when it has none.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     */
+    Optional<BinaryContent> findCarInsuranceDocument(long carId);
+
+    /**
      * Stores an insurance document for the car (one slot per car). Re-uploading replaces any previous file.
      * When the car is in {@link Car.Status#LACK_DOC} solely because of the missing insurance, it transitions
      * back to {@link Car.Status#ACTIVE}.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
     void uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
 
@@ -270,6 +298,8 @@ public interface CarService {
      * Clears the insurance file reference for the car. When the car is {@link Car.Status#ACTIVE},
      * demotes it to {@link Car.Status#LACK_DOC}; {@link Car.Status#PAUSED} and other non-market
      * statuses are left as-is.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
     void clearCarInsuranceDocument(long ownerId, long carId);
 
@@ -315,16 +345,30 @@ public interface CarService {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** Admin-only: transitions the car to {@link Car.Status#ADMIN_PAUSED}. Throws when the car does not exist. */
-    void markCarAsAdminPaused(long carId);
+    /**
+     * Admin-only: transitions the car to {@link Car.Status#ADMIN_PAUSED}, keeping the status it had. Throws when
+     * the car does not exist.
+     *
+     * @return {@code false} when an admin had already paused it, and nothing changed
+     */
+    boolean markCarAsAdminPaused(long carId);
 
-    /** Admin-only: transitions a car from {@link Car.Status#ADMIN_PAUSED} back to {@link Car.Status#ACTIVE}.
-     *  Throws when the car is not currently admin-paused. */
+    /**
+     * Admin-only: takes a car out of {@link Car.Status#ADMIN_PAUSED}, back to {@link Car.Status#PAUSED} or
+     * {@link Car.Status#UNAVAILABLE} if that is how the admin found it; otherwise to {@link Car.Status#ACTIVE}. A car
+     * that misses a {@link CarActivationRequirement}, unless paused, goes to {@link Car.Status#LACK_DOC}. Throws when
+     * the car is not currently admin-paused.
+     */
     void releaseAdminCarPause(long carId);
 
-    /** Admin-only: orphans every car of the models from its catalog model (used when they are rejected and removed),
-     *  moving {@code updatedAt}; returns those cars. */
-    List<Car> clearCarModels(Collection<Long> modelIds);
+    /**
+     * Admin-only: takes the rejected models away from their cars, moving {@code updatedAt}. An
+     * {@link Car.Status#ACTIVE} or {@link Car.Status#UNAVAILABLE} car goes to {@link Car.Status#LACK_DOC}; any other
+     * keeps its status. Locks only the cars, in id order.
+     *
+     * @return the cars that lost their model, by the id of that model
+     */
+    Map<Long, List<Car>> clearCarModels(Collection<Long> modelIds);
 
     /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
      *  conditional GET no longer answers 304; returns those cars. */

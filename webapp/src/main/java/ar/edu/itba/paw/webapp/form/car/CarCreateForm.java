@@ -46,8 +46,16 @@ public final class CarCreateForm {
     @ListingMinimumRentalDays(groups = ValidationGroups.OnPublishCar.class)
     private Integer minimumRentalDays = 1;
 
+    @CarValidationSize(
+            kind = CarValidationSize.Kind.BRAND,
+            messageKey = "validation.brand.size",
+            groups = ValidationGroups.OnPublishCar.class)
     private String brandName;
 
+    @CarValidationSize(
+            kind = CarValidationSize.Kind.MODEL,
+            messageKey = "validation.model.size",
+            groups = ValidationGroups.OnPublishCar.class)
     private String modelName;
 
     @ValidCarType(groups = ValidationGroups.OnPublishCar.class)

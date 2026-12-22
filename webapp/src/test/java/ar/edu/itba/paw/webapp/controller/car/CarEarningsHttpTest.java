@@ -49,6 +49,7 @@ class CarEarningsHttpTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String OWNER = "earnings-owner@example.com";
     private static final String RIDER = "earnings-rider@example.com";
+    private static final String STRANGER = "earnings-stranger@example.com";
     private static final String ADMIN = "earnings-admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final long MISSING_ID = 999_999L;
@@ -158,6 +159,20 @@ class CarEarningsHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
         assertNull(response.getHeader("WWW-Authenticate"));
+    }
+
+    @Test
+    void testCarEarningsOfACarTheUserCannotSeeAreNotFound() throws Exception {
+        // 1.Arrange
+        insertAccount(STRANGER, "USER");
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", carId);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(earningsPath(carId), VndMediaType.CAR_EARNINGS_V1_JSON, basic(STRANGER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
     @Test

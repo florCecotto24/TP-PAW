@@ -48,6 +48,20 @@ export function totalPagesOf(total: number | undefined, pageSize: number): numbe
   return Math.ceil(total / pageSize);
 }
 
+function positiveIntParam(params: URLSearchParams, name: string): number | undefined {
+  const n = Number(params.get(name));
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+/**
+ * Number of pages and page size the server used, read from its `last` link: a screen that leaves
+ * `pageSize` out needs no copy of the server's default.
+ */
+export function pagingFromLinks(page: PageLinks): { totalPages: number; pageSize?: number } {
+  const params = new URLSearchParams(page.last?.split('?')[1] ?? '');
+  return { totalPages: positiveIntParam(params, 'page') ?? 1, pageSize: positiveIntParam(params, 'pageSize') };
+}
+
 /** URL of the current screen without one page param, as the `baseUrl` of the shared pagination. */
 export function pagelessUrl(pathname: string, params: URLSearchParams, paramName: string = PAGE_PARAM): string {
   const next = new URLSearchParams(params);

@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.models.util.time;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -82,61 +81,6 @@ public final class WallDateTimeParsing {
             LOG.atDebug()
                     .setMessage("Unparseable wall date-time [{}]")
                     .addArgument(value)
-                    .setCause(e)
-                    .log();
-            return null;
-        }
-    }
-
-    /**
-     * Search filter: start of the inclusive range as an instant in UTC (wall zone).
-     * Accepts ISO date or {@link #WALL_INPUT_DATE_TIME}.
-     *
-     * @return {@code null} if blank or unparseable
-     */
-    public static Instant parseSearchFilterRangeStartInstant(final String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        final String t = raw.trim();
-        try {
-            if (!t.contains("T")) {
-                return LocalDate.parse(t, WALL_INPUT_DATE).atStartOfDay(AppTimezone.WALL_ZONE).toInstant();
-            }
-            return LocalDateTime.parse(t, WALL_INPUT_DATE_TIME).atZone(AppTimezone.WALL_ZONE).toInstant();
-        } catch (final DateTimeParseException e) {
-            LOG.atDebug()
-                    .setMessage("Unparseable search filter range start [{}]")
-                    .addArgument(t)
-                    .setCause(e)
-                    .log();
-            return null;
-        }
-    }
-
-    /**
-     * Search filter: exclusive end of the range as an instant in UTC (wall zone).
-     * Date-only inputs use start of next day; date-time inputs use start of the minute after {@code t}.
-     *
-     * @return {@code null} if blank or unparseable
-     */
-    public static Instant parseSearchFilterRangeEndExclusiveInstant(final String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        final String t = raw.trim();
-        try {
-            if (!t.contains("T")) {
-                return LocalDate.parse(t, WALL_INPUT_DATE).plusDays(1).atStartOfDay(AppTimezone.WALL_ZONE).toInstant();
-            }
-            return LocalDateTime.parse(t, WALL_INPUT_DATE_TIME)
-                    .atZone(AppTimezone.WALL_ZONE)
-                    .plusMinutes(1)
-                    .toInstant();
-        } catch (final DateTimeParseException e) {
-            LOG.atDebug()
-                    .setMessage("Unparseable search filter range end [{}]")
-                    .addArgument(t)
                     .setCause(e)
                     .log();
             return null;

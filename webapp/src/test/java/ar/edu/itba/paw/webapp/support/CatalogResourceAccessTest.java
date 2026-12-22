@@ -23,6 +23,8 @@ import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarModelService;
+import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 @ExtendWith(MockitoExtension.class)
 class CatalogResourceAccessTest {
@@ -31,12 +33,15 @@ class CatalogResourceAccessTest {
     private CarBrandService carBrandService;
     @Mock
     private CarModelService carModelService;
+    @Mock
+    private CarService carService;
 
     private CatalogResourceAccess access;
 
     @BeforeEach
     void setUp() {
-        access = new CatalogResourceAccess(carBrandService, carModelService);
+        access = new CatalogResourceAccess(
+                carBrandService, carModelService, carService, new CurrentUserResolver());
         SecurityContextHolder.clearContext();
     }
 
@@ -48,6 +53,13 @@ class CatalogResourceAccessTest {
     private static void signInAsAdmin() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 "admin", null, List.of(new SimpleGrantedAuthority(UserRole.ADMIN.springAuthorityName()))));
+    }
+
+    private static void signInAsUser(final long userId) {
+        final RydenUserDetails user = RydenUserDetails.builder()
+                .userId(userId).email("u@example.com").authorities(List.of()).build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }
 
     private void stubModel(final long id, final boolean validated) {
@@ -64,7 +76,7 @@ class CatalogResourceAccessTest {
     }
 
     @Test
-    void testCanViewModelByIdHidesAPendingModelFromNonAdmins() {
+    void testCanViewModelByIdHidesAPendingModelFromAnonymousCallers() {
         // 1. Arrange
         stubModel(5L, false);
 
@@ -110,7 +122,7 @@ class CatalogResourceAccessTest {
     }
 
     @Test
-    void testCanViewBrandByIdHidesAPendingBrandFromNonAdmins() {
+    void testCanViewBrandByIdHidesAPendingBrandFromAnonymousCallers() {
         // 1. Arrange
         stubBrand(3L, false);
 
@@ -119,7 +131,7 @@ class CatalogResourceAccessTest {
     }
 
     @Test
-    void testRequireViewableBrandHidesAPendingBrandFromNonAdmins() {
+    void testRequireViewableBrandHidesAPendingBrandFromAnonymousCallers() {
         // 1. Arrange
         stubBrand(3L, false);
 
@@ -134,5 +146,55 @@ class CatalogResourceAccessTest {
 
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> access.requireViewableBrand(3L));
+    }
+
+    @Test
+    void testCanViewModelByIdShowsAPendingModelToTheOwnerOfACarOfIt() {
+        // 1. Arrange
+        stubModel(5L, false);
+        signInAsUser(10L);
+        Mockito.when(carService.ownsCarOfModel(10L, 5L)).thenReturn(true);
+
+        // 2. Act
+        final boolean allowed = access.canViewModelById(5L);
+
+        // 3. Assert
+        Assertions.assertTrue(allowed);
+    }
+
+    @Test
+    void testCanViewModelByIdHidesAPendingModelFromAUserWithoutACarOfIt() {
+        // 1. Arrange
+        stubModel(5L, false);
+        signInAsUser(10L);
+        Mockito.when(carService.ownsCarOfModel(10L, 5L)).thenReturn(false);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> access.canViewModelById(5L));
+    }
+
+    @Test
+    void testRequireViewableBrandShowsAPendingBrandToTheOwnerOfACarOfIt() {
+        // 1. Arrange
+        stubBrand(3L, false);
+        signInAsUser(10L);
+        Mockito.when(carService.ownsCarOfBrand(10L, 3L)).thenReturn(true);
+
+        // 2. Act
+        final CarBrand brand = access.requireViewableBrand(3L);
+
+        // 3. Assert
+        Assertions.assertEquals(3L, brand.getId());
+    }
+
+    @Test
+    void testCanViewBrandByIdHidesAPendingBrandFromAUserWithoutACarOfIt() {
+        // 1. Arrange
+        stubBrand(3L, false);
+        signInAsUser(10L);
+        Mockito.when(carService.ownsCarOfBrand(10L, 3L)).thenReturn(false);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarBrandNotFoundException.class, () -> access.canViewBrandById(3L));
     }
 }

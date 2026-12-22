@@ -14,9 +14,10 @@ import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.dto.rest.CarDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.util.ModelUriSupport;
 
 /**
  * Translates {@code PATCH /cars/{id}} into one {@link CarService#patchCar} call and answers the updated car.
@@ -41,6 +42,7 @@ public final class CarPatchSupport {
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         final CarPatchCommand command = CarPatchCommand.builder()
+                .modelId(patch.getModelUri() == null ? null : ModelUriSupport.parseModelId(patch.getModelUri()))
                 .status(patch.getStatus() == null ? null : CarRestEnums.parseStatus(patch.getStatus()))
                 .description(patch.getDescription())
                 .minimumRentalDays(patch.getMinimumRentalDays())
@@ -49,7 +51,7 @@ public final class CarPatchSupport {
 
         final Car updated = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        return Response.ok(CarDto.fromPrivate(updated, carPictureService.findCoverPictureIdsByCarIds(List.of(updated.getId())).get(updated.getId()), uriInfo))
+        return Response.ok(CarPrivateDto.from(updated, carPictureService.findCoverPictureIdsByCarIds(List.of(updated.getId())).get(updated.getId()), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
                 .build();
     }

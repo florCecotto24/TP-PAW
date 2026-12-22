@@ -10,11 +10,11 @@ import type { ApiResponse } from '../../api/client';
 import { followAllPages } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import type { UserDto } from '../../api/types';
-import { idFromUri } from '../../api/uri';
-import { shiftMonth } from '../../i18n/dateFormat';
+import { idFromUri, withoutQueryParam } from '../../api/uri';
 import type {
   AvailabilityCreateDto,
   AvailabilityDto,
+  AvailabilityWithdrawDto,
   BrandDto,
   CarCreateDto,
   CarDto,
@@ -24,6 +24,7 @@ import type {
   CarStatus,
   ModelDto,
   NeighborhoodDto,
+  OfferedStretchDto,
   PictureDto,
 } from './types';
 
@@ -72,32 +73,14 @@ export function uploadIdentityDocument(
 }
 
 // ---- Catálogo ----
-/**
- * Todas las marcas del catálogo. {@code GET /brands} pagina (máx. 100); hay ~190+
- * en la DB local, así que se siguen los {@code Link: next} hasta completar.
- */
-export async function fetchBrands(): Promise<ApiResponse<BrandDto[]>> {
-  const first = await sessionClient.get<BrandDto[]>(getCollectionPath('brands'), {
-    accept: MediaTypes.brand,
-    query: { page: 1, pageSize: 100 },
-  });
-  if (!first.page.next) {
-    return { ...first, data: first.data ?? [] };
-  }
-  const rest = await followAllPages<BrandDto>(sessionClient, first.page.next, {
-    accept: MediaTypes.brand,
-  });
-  return {
-    ...rest,
-    data: [...(first.data ?? []), ...(rest.data ?? [])],
-  };
+/** Every brand of the catalog, page after page: the picker shows the whole list. */
+export function fetchBrands(): Promise<ApiResponse<BrandDto[]>> {
+  return followAllPages<BrandDto>(sessionClient, getCollectionPath('brands'), { accept: MediaTypes.brand });
 }
 
-/** Modelos de una marca: se navega su link `models` (hipervínculo, no URL armada). */
+/** Every model of a brand, page after page from its `models` link. */
 export function fetchModels(brand: BrandDto): Promise<ApiResponse<ModelDto[]>> {
-  return sessionClient.follow<ModelDto[]>(brand.links.models, {
-    accept: MediaTypes.model,
-  });
+  return followAllPages<ModelDto>(sessionClient, brand.links.models, { accept: MediaTypes.model });
 }
 
 export function createBrand(name: string): Promise<ApiResponse<BrandDto>> {
@@ -121,7 +104,6 @@ export function createModel(
 // ---- Cars ----
 export interface OwnerCarsQuery {
   page?: number;
-  pageSize?: number;
   q?: string;
   status?: CarStatus[];
   category?: string[];
@@ -133,15 +115,16 @@ export interface OwnerCarsQuery {
   sort?: string;
 }
 
+/** `carsLink` (`owned-cars`) asks for every status; the statuses chosen in the filter replace that. */
 export function fetchOwnerCars(
   carsLink: string,
   opts: OwnerCarsQuery = {},
 ): Promise<ApiResponse<CarSummaryDto[]>> {
-  return sessionClient.get<CarSummaryDto[]>(carsLink, {
+  const link = opts.status?.length ? withoutQueryParam(carsLink, 'status') : carsLink;
+  return sessionClient.get<CarSummaryDto[]>(link, {
     accept: MediaTypes.carSummary,
     query: {
       page: opts.page ?? 1,
-      pageSize: opts.pageSize ?? 12,
       q: opts.q || undefined,
       status: opts.status?.length ? opts.status : undefined,
       category: opts.category?.length ? opts.category : undefined,
@@ -215,14 +198,22 @@ export function fetchCarEarnings(earningsLink: string): Promise<ApiResponse<CarE
 }
 
 // ---- Availabilities (sub-recurso) ----
-export function fetchAvailabilities(
+/**
+ * The stretches offered in a range, reserved days and a paused car included (`offered=true`, for the owner):
+ * one GET, each stretch whole even when it goes past the range.
+ */
+export async function fetchOfferedStretchesInRange(
   car: CarDto,
-  month?: string,
-): Promise<ApiResponse<AvailabilityDto[]>> {
-  return sessionClient.follow<AvailabilityDto[]>(car.links.availabilities, {
-    accept: MediaTypes.availability,
-    query: { month: month || undefined, pageSize: 100 },
+  from: string,
+  until: string,
+): Promise<OfferedStretchDto[]> {
+  const segments = car.links['bookable-segments'];
+  if (!segments) throw new Error('owner.availability.missingSegmentsLink');
+  const res = await sessionClient.follow<OfferedStretchDto[]>(segments, {
+    accept: MediaTypes.bookableSegment,
+    query: { offered: true, from, until },
   });
+  return res.data ?? [];
 }
 
 export function createAvailability(
@@ -237,18 +228,15 @@ export function createAvailability(
   });
 }
 
-/** Stable UI key: a stored period by its `self`; a month stretch (no `self`) by its kind and dates. */
-export function availabilityIdentity(
-  a: Pick<AvailabilityDto, 'startDate' | 'endDate' | 'kind' | 'links'>,
-): string {
-  if (a.links.self) return a.links.self;
-  return `${a.kind}:${a.startDate}:${a.endDate}`;
+/** Stable UI key of a stretch: a computed value with no URN of its own, but its days belong to no other. */
+export function stretchIdentity(stretch: Pick<OfferedStretchDto, 'from' | 'to'>): string {
+  return `${stretch.from}:${stretch.to}`;
 }
 
 /**
- * The stored period a month stretch comes from (`links.availability`): the resource that is edited. The
- * stretch only has the stretch's dates and the public location; the owner's copy of the period
- * (`availability.private`) adds the street number.
+ * The stored period a stretch comes from (`links.availability`): the resource that is edited. The stretch only
+ * has its own dates and the public location; the owner's copy of the period (`availability.private`) adds the
+ * street number.
  */
 export function fetchAvailability(link: string): Promise<ApiResponse<AvailabilityDto>> {
   return sessionClient.follow<AvailabilityDto>(link, { accept: MediaTypes.availabilityPrivate });
@@ -259,46 +247,24 @@ export function updateAvailability(
   period: AvailabilityDto,
   body: AvailabilityCreateDto,
 ): Promise<ApiResponse<AvailabilityDto>> {
-  const self = period.links.self;
-  if (!self) {
-    throw new Error('owner.availability.missingSelfLink');
-  }
-  return sessionClient.patch<AvailabilityDto>(self, body, {
+  return sessionClient.patch<AvailabilityDto>(period.links.self, body, {
     accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
   });
 }
 
-/** Withdraws exactly the days of a month stretch: DELETE on the car's collection with its range. */
+/** Withdraws exactly the days of a stretch: a POST that creates a withdrawn row over them. */
 export function withdrawStretch(
   car: CarDto,
-  stretch: AvailabilityDto,
-): Promise<ApiResponse<unknown>> {
-  const collection = car.links.availabilities;
-  if (!collection) {
-    throw new Error('owner.availability.missingCollectionLink');
-  }
-  return sessionClient.del(collection, {
-    accept: MediaTypes.availability,
-    query: { from: stretch.startDate, until: stretch.endDate },
+  stretch: OfferedStretchDto,
+): Promise<ApiResponse<AvailabilityDto>> {
+  const body: AvailabilityWithdrawDto = { kind: 'withdrawn', startDate: stretch.from, endDate: stretch.to };
+  return sessionClient.request<AvailabilityDto>(car.links.availabilities, {
+    method: 'POST',
+    accept: MediaTypes.availabilityPrivate,
+    contentType: MediaTypes.availability,
+    body,
   });
-}
-
-/** Offered stretches of every month the range touches, to warn before a new period covers them. */
-export async function fetchOfferedStretchesInRange(
-  car: CarDto,
-  startYmd: string,
-  endYmd: string,
-): Promise<AvailabilityDto[]> {
-  const months: string[] = [];
-  const lastMonth = endYmd.slice(0, 7);
-  for (let m = startYmd.slice(0, 7); m <= lastMonth && months.length < 24; m = shiftMonth(m, 1)) {
-    months.push(m);
-  }
-  const pages = await Promise.all(months.map((m) => fetchAvailabilities(car, m)));
-  return pages
-    .flatMap((res) => res.data ?? [])
-    .filter((s) => s.kind === 'offered' && s.startDate <= endYmd && startYmd <= s.endDate);
 }
 
 // ---- Gallery (sub-recurso débil) ----
@@ -370,4 +336,9 @@ export function fetchNeighborhoods(): Promise<ApiResponse<NeighborhoodDto[]>> {
   return sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
     accept: MediaTypes.neighborhood,
   });
+}
+
+/** The catalog model a car links to (`links.model`); a pending one is for admins and the owner of a car of it. */
+export function fetchModel(modelLink: string): Promise<ApiResponse<ModelDto>> {
+  return sessionClient.follow<ModelDto>(modelLink, { accept: MediaTypes.model });
 }

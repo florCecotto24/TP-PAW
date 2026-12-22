@@ -7,9 +7,24 @@ import type { UserDto } from '../../api/types';
 import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import OwnerCarDetailPage from './OwnerCarDetailPage';
+import type { CarDto } from './types';
 
 vi.mock('./AvailabilityManager', () => ({ default: () => null }));
-vi.mock('./GalleryManager', () => ({ default: () => null }));
+vi.mock('./components/ChooseModelCard', () => ({
+  default: ({ car, onChosen }: { car: CarDto; onChosen: (updated: CarDto) => void }) => (
+    <button
+      type="button"
+      onClick={() => onChosen({ ...car, brandName: 'Tesla', modelName: 'Model 3', links: { ...car.links, model: '/models/9' } })}
+    >
+      Elegir modelo
+    </button>
+  ),
+}));
+vi.mock('./GalleryManager', () => ({
+  default: ({ onPhotoAdded }: { onPhotoAdded: () => void }) => (
+    <button type="button" onClick={onPhotoAdded}>Subir foto</button>
+  ),
+}));
 
 const CAR = {
   plate: 'AA123BB',
@@ -18,17 +33,20 @@ const CAR = {
   minimumRentalDays: 1,
   brandName: 'Fiat',
   modelName: 'Cronos',
-  modelValidated: true,
-  links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities' },
+  links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities', model: '/models/7' },
 };
 
-async function saveAnswered(status: number, body: unknown) {
-  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-    init.method === 'PATCH'
-      ? new Response(JSON.stringify(body), { status })
-      : new Response(JSON.stringify(CAR), { status: 200 }));
+const CAR_WITHOUT_MODEL = {
+  ...CAR,
+  brandName: null,
+  modelName: null,
+  type: null,
+  links: { ...CAR.links, model: undefined },
+};
+
+function renderDetail() {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/my-cars/33?self=/cars/33']}>
         <Routes>
           <Route path="/my-cars/:id" element={<OwnerCarDetailPage />} />
@@ -36,6 +54,22 @@ async function saveAnswered(status: number, body: unknown) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/** The request of the car's model gets this answer. */
+function stubCarWithModel(status: number, model: unknown) {
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.includes('/models/7')
+      ? new Response(JSON.stringify(model), { status })
+      : new Response(JSON.stringify(CAR), { status: 200 }));
+}
+
+async function saveAnswered(status: number, body: unknown) {
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+    init.method === 'PATCH'
+      ? new Response(JSON.stringify(body), { status })
+      : new Response(JSON.stringify(CAR), { status: 200 }));
+  renderDetail();
   fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
   fireEvent.change(screen.getByLabelText('Días mínimos de alquiler'), { target: { value: '400' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -86,5 +120,153 @@ describe('OwnerCarDetailPage', () => {
     // 3.Assert
     expect(alert).toHaveTextContent('No se pudieron guardar los cambios.');
     expect(screen.getByLabelText('Días mínimos de alquiler')).not.toHaveAttribute('aria-invalid');
+  });
+
+  function stubCarWithStatus(status: string) {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...CAR, status }), { status: 200 }));
+  }
+
+  it.each([
+    ['active', 'Pausar'],
+    ['lack_doc', 'Pausar'],
+    ['unavailable', 'Pausar'],
+    ['paused', 'Despausar'],
+  ])('testTheOwnerCanPauseOrResumeACar_%s', async (status, action) => {
+    // 1.Arrange
+    stubCarWithStatus(status);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: action })).toBeInTheDocument();
+  });
+
+  it.each(['admin_paused', 'deactivated'])('testTheOwnerCannotPauseOrResumeACar_%s', async (status) => {
+    // 1.Arrange
+    stubCarWithStatus(status);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t(`owner.enums.status.${status}`))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pausar$/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['without photos', {}, true],
+    ['with a photo', { cover: '/cars/33/pictures/1' }, false],
+  ])('testACarThatLacksSomethingSaysIfItIsThePhoto_%s', async (_case, cover, shown) => {
+    // 1.Arrange
+    const car = { ...CAR, status: 'lack_doc', links: { ...CAR.links, ...cover } };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(car), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    await screen.findByText(i18n.t('owner.enums.status.lack_doc'));
+    expect(screen.queryAllByText(i18n.t('owner.detail.missingPhotoHint'))).toHaveLength(shown ? 1 : 0);
+  });
+
+  it.each([
+    ['unavailable', true],
+    ['active', false],
+    ['paused', false],
+  ])('testOnlyAnUnavailableCarExplainsHowItComesBack_%s', async (status, shown) => {
+    // 1.Arrange
+    stubCarWithStatus(status);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    await screen.findByText(i18n.t(`owner.enums.status.${status}`));
+    expect(screen.queryAllByText(i18n.t('owner.detail.unavailableHint'))).toHaveLength(shown ? 1 : 0);
+  });
+
+  it('testAPhotoThatCompletesTheCarShowsItsNewStatus', async () => {
+    // 1.Arrange
+    stubCarWithStatus('lack_doc');
+    renderDetail();
+    const upload = await screen.findByRole('button', { name: 'Subir foto' });
+    stubCarWithStatus('active');
+
+    // 2.Act
+    fireEvent.click(upload);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.enums.status.active'))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['without a model', CAR_WITHOUT_MODEL, true],
+    ['with a model', CAR, false],
+    ['deactivated', { ...CAR_WITHOUT_MODEL, status: 'deactivated' }, false],
+  ])('testOnlyACarInUseWithoutAModelLetsItsOwnerChooseOne_%s', async (_case, car, offered) => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(car), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    await screen.findByRole('button', { name: 'Editar' });
+    expect(screen.queryAllByRole('button', { name: 'Elegir modelo' })).toHaveLength(offered ? 1 : 0);
+  });
+
+  it('testACarWithoutAModelHasATitleAndNoBadgeOfItsType', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR_WITHOUT_MODEL), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Auto sin marca ni modelo' })).toBeInTheDocument();
+    expect(screen.queryByText(/owner\.enums\.type/)).not.toBeInTheDocument();
+  });
+
+  it('testTheChosenModelReplacesTheFormAndNamesTheCar', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR_WITHOUT_MODEL), { status: 200 }));
+    renderDetail();
+    const choose = await screen.findByRole('button', { name: 'Elegir modelo' });
+
+    // 2.Act
+    fireEvent.click(choose);
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Tesla Model 3' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Marca y modelo guardados.');
+    expect(screen.queryByRole('button', { name: 'Elegir modelo' })).not.toBeInTheDocument();
+  });
+
+  it('testACarOfAPendingModelCannotBeEditedYet', async () => {
+    // 1.Arrange
+    stubCarWithModel(200, { name: 'Cronos', validated: false });
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.detail.modelPendingHint'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['validated', 200, { name: 'Cronos', validated: true }],
+    ['not readable', 404, { status: 404 }],
+  ])('testACarWhoseModelIsNotPendingCanBeEdited_%s', async (_case, status, model) => {
+    // 1.Arrange
+    stubCarWithModel(status, model);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('owner.detail.modelPendingHint'))).not.toBeInTheDocument();
   });
 });

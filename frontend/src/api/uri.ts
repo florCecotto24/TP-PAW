@@ -165,6 +165,15 @@ export function apiAssetUrl(uri: string): string {
  * `thumb` (longest side up to 320 px: cards, avatars, strips) and `medium` (up to 1024 px: a detail's
  * main picture). Without it the API serves the original.
  */
+/** The same link without one of its query params, to replace a filter the link already carries. */
+export function withoutQueryParam(uri: string, param: string): string {
+  const [path, query = ''] = uri.split('?', 2);
+  const params = new URLSearchParams(query);
+  params.delete(param);
+  const rest = params.toString();
+  return rest ? `${path}?${rest}` : path;
+}
+
 export type ImageSize = 'thumb' | 'medium';
 
 /**

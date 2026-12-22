@@ -133,6 +133,15 @@ public final class ApiHttpClient {
         return sendBody("POST", path, contentType, body, accept, authorization, customize);
     }
 
+    public MockHttpServletResponse post(
+            final String path,
+            final String contentType,
+            final byte[] body,
+            final String accept,
+            final String authorization) throws Exception {
+        return sendBody("POST", path, contentType, body, accept, authorization, request -> { });
+    }
+
     public MockHttpServletResponse patch(
             final String path,
             final String contentType,

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 
@@ -40,7 +41,7 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
 
     private CarSearchCriteria(final Builder b) {
         super(b.page, b.uiPageSize, b.carTypes, b.transmissions, b.powertrains,
-                b.minPrice, b.maxPrice, b.ratingBands, b.sortBy, b.sortDirection);
+                b.minPrice, b.maxPrice, b.minimumRatings, b.sortBy, b.sortDirection);
         this.query = b.query != null && !b.query.isBlank() ? b.query.trim() : null;
         this.availabilityRangeStart = b.availabilityRangeStart;
         this.availabilityRangeEndExclusive = b.availabilityRangeEndExclusive;
@@ -63,12 +64,12 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
     public static final class Builder {
 
         private String query;
-        private List<String> transmissions = List.of();
-        private List<String> powertrains = List.of();
-        private List<String> carTypes = List.of();
+        private List<Car.Transmission> transmissions = List.of();
+        private List<Car.Powertrain> powertrains = List.of();
+        private List<Car.Type> carTypes = List.of();
         private BigDecimal minPrice;
         private BigDecimal maxPrice;
-        private List<String> ratingBands = List.of();
+        private List<MinimumRating> minimumRatings = List.of();
         private Instant availabilityRangeStart;
         private Instant availabilityRangeEndExclusive;
         private int page;
@@ -88,17 +89,17 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder transmissions(final List<String> transmissions) {
+        public Builder transmissions(final List<Car.Transmission> transmissions) {
             this.transmissions = transmissions == null ? List.of() : List.copyOf(transmissions);
             return this;
         }
 
-        public Builder powertrains(final List<String> powertrains) {
+        public Builder powertrains(final List<Car.Powertrain> powertrains) {
             this.powertrains = powertrains == null ? List.of() : List.copyOf(powertrains);
             return this;
         }
 
-        public Builder carTypes(final List<String> carTypes) {
+        public Builder carTypes(final List<Car.Type> carTypes) {
             this.carTypes = carTypes == null ? List.of() : List.copyOf(carTypes);
             return this;
         }
@@ -113,8 +114,8 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder ratingBands(final List<String> ratingBands) {
-            this.ratingBands = ratingBands == null ? List.of() : List.copyOf(ratingBands);
+        public Builder minimumRatings(final List<MinimumRating> minimumRatings) {
+            this.minimumRatings = minimumRatings == null ? List.of() : List.copyOf(minimumRatings);
             return this;
         }
 

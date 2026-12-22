@@ -3,10 +3,12 @@ package ar.edu.itba.paw.models.util.search;
 import java.math.BigDecimal;
 import java.util.List;
 
+import ar.edu.itba.paw.models.domain.car.Car;
+
 /**
  * Immutable filters and paging for rider or owner reservation card lists (status, vehicle facets, price, rating, sort).
  *
- * Paging, vehicle facets, price range, rating bands and sort are normalized by
+ * Paging, vehicle facets, price range, minimum rating and sort are normalized by
  * {@link BaseSearchCriteria} (as in its sibling criteria types); this subclass only adds the
  * reservation-specific scope: participant ids, car id, status filters and free-text query.
  */
@@ -25,16 +27,16 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
             final int page,
             final int pageSize,
             final List<String> statusFilters,
-            final List<String> carTypes,
-            final List<String> transmissions,
-            final List<String> powertrains,
+            final List<Car.Type> carTypes,
+            final List<Car.Transmission> transmissions,
+            final List<Car.Powertrain> powertrains,
             final BigDecimal minPrice,
             final BigDecimal maxPrice,
-            final List<String> ratingBands,
+            final List<MinimumRating> minimumRatings,
             final String sortBy,
             final String sortDirection,
             final String textQuery) {
-        super(page, pageSize, carTypes, transmissions, powertrains, minPrice, maxPrice, ratingBands,
+        super(page, pageSize, carTypes, transmissions, powertrains, minPrice, maxPrice, minimumRatings,
                 sortBy, sortDirection);
         this.ownerId = ownerId;
         this.riderId = riderId;

@@ -26,6 +26,9 @@ export type CarStatus =
   | 'unavailable'
   | 'deactivated';
 
+/** The statuses the owner can pause, plus the paused one they can resume. */
+export const TOGGLEABLE_STATUSES: readonly CarStatus[] = ['active', 'lack_doc', 'unavailable', 'paused'];
+
 /**
  * Maps each car status to a Bootstrap badge class (active=success, paused/lack_doc=warning,
  * admin_paused=danger). Shared by MyCarsPage and OwnerCarDetailPage so the classes stay in sync.
@@ -41,14 +44,14 @@ export const STATUS_BADGE: Record<CarStatus, string> = {
 
 /** Teaser de auto para colecciones (mis autos, favoritos). */
 export interface CarSummaryDto {
-  brandName: string;
-  modelName: string;
+  /** Null, like the model, once an admin rejected them. */
+  brandName: string | null;
+  modelName: string | null;
   year?: number | null;
   status: CarStatus;
   minimumRentalDays: number;
   ratingAvg?: number | null;
   dayPrice?: number | null;
-  modelValidated: boolean;
   links: Links;
 }
 
@@ -58,14 +61,15 @@ export interface CarDto {
   year?: number | null;
   powertrain: Powertrain;
   transmission: Transmission;
-  type: CarType;
+  /** Null without a model. */
+  type: CarType | null;
   status: CarStatus;
   description?: string | null;
   minimumRentalDays: number;
   ratingAvg?: number | null;
-  brandName: string;
-  modelName: string;
-  modelValidated: boolean;
+  /** Null, like the model, once an admin rejected them. */
+  brandName: string | null;
+  modelName: string | null;
   hasInsurance?: boolean;
   createdAt: string;
   links: Links & {
@@ -100,6 +104,8 @@ export interface CarCreateDto {
 
 /** Cuerpo del PATCH /cars/{id}: transición de estado y/o edición parcial. */
 export interface CarPatchDto {
+  /** Only for a car without a model. */
+  modelUri?: string;
   status?: CarStatus;
   description?: string;
   minimumRentalDays?: number;
@@ -107,21 +113,7 @@ export interface CarPatchDto {
 
 export type AvailabilityKind = 'offered' | 'withdrawn';
 
-/**
- * Links de availability.
- * - Período guardado: `self` dereferenciable (PATCH/DELETE por id).
- * - Tramo de la vista mensual (`?month=`): sin `self`; `availability` es el período del que sale
- *   (el que se edita). Retirar el tramo va por la colección del auto (`from`/`until`).
- */
-export interface AvailabilityLinks {
-  self?: string;
-  availability?: string;
-  car?: string;
-  neighborhood?: string;
-  [rel: string]: string | undefined;
-}
-
-/** DTO de período de disponibilidad. */
+/** Período guardado, en la representación del dueño (`availability.private`). `links`: self, car, neighborhood. */
 export interface AvailabilityDto {
   startDate: string;
   endDate: string;
@@ -131,7 +123,28 @@ export interface AvailabilityDto {
   checkInTime: string;
   checkOutTime: string;
   kind: AvailabilityKind;
-  links: AvailabilityLinks;
+  links: Links & { car?: string; neighborhood?: string };
+}
+
+/**
+ * Tramo ofrecido del calendario: días seguidos que decide un mismo período. Es un valor calculado, sin `self`;
+ * `links.availability` es el período del que sale, que es el que se edita.
+ */
+export interface OfferedStretchDto {
+  from: string;
+  to: string;
+  dayPrice: number;
+  checkInTime: string;
+  checkOutTime: string;
+  location: string;
+  links: { availability?: string; car?: string; neighborhood?: string };
+}
+
+/** Cuerpo del POST availabilities que retira días. */
+export interface AvailabilityWithdrawDto {
+  kind: 'withdrawn';
+  startDate: string;
+  endDate: string;
 }
 
 /** Cuerpo del POST/PATCH availabilities. */

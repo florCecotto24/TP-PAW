@@ -5,11 +5,13 @@ import javax.validation.constraints.NotBlank;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize.Kind;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarType;
+import ar.edu.itba.paw.webapp.validation.constraint.catalog.ValidBrandUri;
 
 /** Body for {@code POST /models} ({@code openapi.yaml} {@code ModelCreateDto}): the brand comes as a URN. */
 public final class ModelCreateForm {
 
     @NotBlank(message = "{validation.brand.notBlank}")
+    @ValidBrandUri
     private String brand;
 
     @NotBlank(message = "{validation.model.notBlank}")

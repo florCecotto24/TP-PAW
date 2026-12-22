@@ -93,7 +93,10 @@ public final class MessageKeys {
     // car
     public static final String CAR_PLATE_ALREADY_EXISTS = "car.plate.alreadyExists";
     public static final String CAR_NOT_FOUND = "car.notFound";
+    public static final String CAR_PICTURE_NOT_FOUND = "car.picture.notFound";
+    public static final String CAR_PICTURE_LAST_OF_ACTIVE_CAR = "car.picture.lastOfActiveCar";
     public static final String CAR_INVALID_STATUS_TRANSITION = "car.invalidStatusTransition";
+    public static final String CAR_STATUS_TRANSITION_FORBIDDEN = "car.statusTransition.forbidden";
     public static final String CAR_DEACTIVATE_ACTIVE_RESERVATIONS = "car.deactivate.activeReservations";
     public static final String CAR_INSURANCE_INVALID = "car.insurance.invalid";
     public static final String CAR_INSURANCE_TOO_LARGE = "car.insurance.tooLarge";
@@ -104,27 +107,28 @@ public final class MessageKeys {
     public static final String FAV_CAR_ALREADY_FAVORITED = "favCar.alreadyFavorited";
 
     // car availability (period of offering for a car)
-    public static final String CAR_AVAILABILITY_REQUIRED = "carAvailability.required";
     public static final String CAR_AVAILABILITY_INVALID_ORDER = "carAvailability.invalidOrder";
     public static final String CAR_AVAILABILITY_INCLUDES_PAST_DATES = "carAvailability.includesPastDates";
     public static final String CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON = "carAvailability.beyondPublishHorizon";
     public static final String CAR_AVAILABILITY_EDIT_CONFLICT = "carAvailability.editConflict";
     public static final String CAR_AVAILABILITY_EDIT_HIDDEN = "carAvailability.editHidden";
     public static final String CAR_AVAILABILITY_WITHDRAW_CONFLICT = "carAvailability.withdrawConflict";
+    public static final String CAR_AVAILABILITY_NOTHING_TO_WITHDRAW = "carAvailability.nothingToWithdraw";
     public static final String CAR_AVAILABILITY_PUBLISH_CONFLICT = "carAvailability.publishConflict";
     public static final String CAR_AVAILABILITY_NOT_FOUND = "carAvailability.notFound";
-    public static final String CAR_AVAILABILITY_NOT_OWNED = "carAvailability.notOwned";
-    public static final String CAR_AVAILABILITY_NOT_OFFERED = "carAvailability.notOffered";
     public static final String CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN = "carAvailability.times.checkOutNotAfterCheckIn";
     public static final String CAR_AVAILABILITY_CHECKINOUT_MIN_GAP = "carAvailability.times.minGapHours";
     public static final String PAGINATION_LIMIT_POSITIVE = "pagination.limit.positive";
+    public static final String CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME = "validation.availabilityRow.from.riderLeadTime";
     public static final String CAR_AVAILABILITY_PICKUP_LOCATION_REQUIRED = "carAvailability.pickupLocation.required";
     public static final String CAR_AVAILABILITY_PICKUP_STREET_NUMBER_DIGITS_ONLY = "carAvailability.pickupStreetNumber.digitsOnly";
     public static final String CAR_AVAILABILITY_PICKUP_STREET_NUMBER_MAX_DIGITS = "carAvailability.pickupStreetNumber.maxDigits";
     public static final String CAR_PUBLISH_CBU_REQUIRED = "car.publish.cbuRequired";
     public static final String CAR_ACTIVATE_CBU_REQUIRED = "car.activate.cbuRequired";
     public static final String CAR_ACTIVATE_IDENTITY_REQUIRED = "car.activate.identityRequired";
+    public static final String CAR_ACTIVATE_MODEL_REQUIRED = "car.activate.modelRequired";
     public static final String CAR_ACTIVATE_OWNER_BLOCKED = "car.activate.ownerBlocked";
+    public static final String CAR_MODEL_ALREADY_SET = "car.model.alreadySet";
     public static final String CAR_CREATE_MODEL_PENDING = "car.create.modelPending";
     // Owner-blocked guards for owner-side mutations that could re-introduce bookability.
     // Reused across publishCar, createCarAvailabilityPeriods, applyOwnerEditByCar, and insurance upload —
@@ -141,7 +145,6 @@ public final class MessageKeys {
 
     // publish form
     public static final String PUBLISH_IMAGES_READ = "publish.images.read";
-    public static final String PUBLISH_FAILED = "publish.failed";
     public static final String PUBLISH_PREREQUISITES_MISSING = "publish.prerequisites.missing";
 
     // admin
@@ -152,12 +155,15 @@ public final class MessageKeys {
     public static final String ADMIN_PROMOTE_NOT_ADMIN = "admin.promote.notAdmin";
     public static final String ADMIN_PROMOTE_ALREADY_ADMIN = "admin.promote.alreadyAdmin";
     public static final String ADMIN_PAUSE_CANNOT_PAUSE_ADMIN_CAR = "admin.pause.cannotPauseAdminCar";
+    public static final String ADMIN_RESUME_CANNOT_RESUME_OWN_CAR = "admin.resume.cannotResumeOwnCar";
 
     // catalog
     public static final String CATALOG_BRAND_NOT_FOUND = "catalog.brand.notFound";
     public static final String CATALOG_MODEL_NOT_FOUND = "catalog.model.notFound";
     public static final String CATALOG_BRAND_ALREADY_EXISTS = "catalog.brand.alreadyExists";
     public static final String CATALOG_MODEL_ALREADY_EXISTS = "catalog.model.alreadyExists";
+    public static final String CATALOG_BRAND_VALIDATED = "catalog.brand.validated";
+    public static final String CATALOG_MODEL_VALIDATED = "catalog.model.validated";
 
     // car (extra)
     public static final String CAR_RESUME_NOT_ADMIN_PAUSED = "car.resume.notAdminPaused";

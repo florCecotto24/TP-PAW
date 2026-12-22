@@ -31,12 +31,17 @@ public interface CarAvailabilityDao {
     /**
      * All availability rows for {@code carId} whose window overlaps {@code [from, to]}. The caller is
      * expected to resolve the "winner" per day in memory by ordering by {@code createdAt} desc.
+     *
+     * <p>The rows have the values the database has now, even those the request had loaded: a booking reads them
+     * again once it has locked the car, and the owner may have changed them while it waited.</p>
      */
     List<CarAvailability> findOverlappingRangeByCar(long carId, LocalDate from, LocalDate to);
 
-    /** Updates price, meeting point and times of an existing row in place; its dates stay the same. */
-    CarAvailability updateTerms(
+    /** Changes a row in place, keeping its id and {@code createdAt}. Empty when it does not exist. */
+    Optional<CarAvailability> update(
             long availabilityId,
+            LocalDate startInclusive,
+            LocalDate endInclusive,
             BigDecimal dayPrice,
             String startPointStreet,
             String startPointNumber,
@@ -61,6 +66,24 @@ public interface CarAvailabilityDao {
             LocalTime checkOutTime,
             CarAvailability.Kind kind);
 
+    /**
+     * The offered rows of the car that still decide at least one day, ordered by start date. {@code from} and
+     * {@code until} may be null; with them, only the rows whose window shares a day with that range.
+     */
+    Page<CarAvailability> findCurrentByCar(long carId, LocalDate from, LocalDate until, int page, int pageSize);
+
+    /** The row, when {@link #findCurrentByCar} would list it. */
+    Optional<CarAvailability> findCurrentById(long carId, long availabilityId);
+
+    /**
+     * {@link #findCurrentById} with the values the database has now. For a write that has just locked the car:
+     * the request may have loaded the row before the lock, and another write may have changed it since.
+     */
+    Optional<CarAvailability> reloadCurrentById(long carId, long availabilityId);
+
+    /** Deletes the row, if it exists. A row that a reservation references cannot be deleted. */
+    void delete(long availabilityId);
+
     /** All availability segments for the car (typically ordered by start date ascending). */
     List<CarAvailability> findByCarId(long carId);
 
@@ -71,9 +94,9 @@ public interface CarAvailabilityDao {
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
 
     /**
-     * Minimum {@link CarAvailability.Kind#OFFERED OFFERED} day price for each given car. Cars
-     * without any offered availability are absent from the returned map. Useful for "from" pricing
-     * displays.
+     * "From" price of each given car: the lowest day price among its {@link CarAvailability.Kind#OFFERED OFFERED}
+     * rows that still decide some day from today on (wall zone). Expired rows and rows fully covered by newer ones
+     * do not count. Cars without such a row are absent from the returned map.
      */
     Map<Long, BigDecimal> findMinOfferedDayPriceByCarIds(Collection<Long> carIds);
 }

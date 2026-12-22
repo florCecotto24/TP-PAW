@@ -13,6 +13,9 @@ public final class CarPriceMarketInsight {
     /** Day price above this fraction of peer average → {@link PriceMarketPosition#ABOVE_MARKET}. */
     public static final BigDecimal ABOVE_MARKET_THRESHOLD = new BigDecimal("1.10");
 
+    /** With fewer comparable cars, their average says nothing about the market. */
+    public static final int MIN_COMPARABLE_CARS = 2;
+
     private final BigDecimal minPrice;
     private final BigDecimal maxPrice;
     private final BigDecimal averagePrice;
@@ -46,10 +49,10 @@ public final class CarPriceMarketInsight {
     }
 
     /**
-     * Classifies {@code dayPrice} against {@link #getAveragePrice()} when at least two comparable cars exist.
+     * Classifies {@code dayPrice} against {@link #getAveragePrice()} when at least {@link #MIN_COMPARABLE_CARS} exist.
      */
     public Optional<PriceMarketPosition> classifyDayPrice(final BigDecimal dayPrice) {
-        if (dayPrice == null || averagePrice == null || sampleCount < 2) {
+        if (dayPrice == null || averagePrice == null || sampleCount < MIN_COMPARABLE_CARS) {
             return Optional.empty();
         }
         final BigDecimal scaledDayPrice = dayPrice.setScale(2, RoundingMode.HALF_UP);

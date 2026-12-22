@@ -1,13 +1,11 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.util.Locale;
 import java.util.Optional;
 
 import javax.ws.rs.core.Response;
 
 import javax.ws.rs.BadRequestException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,28 +47,10 @@ class ModelCatalogSupportTest {
     @BeforeEach
     void setUp() {
         support = new ModelCatalogSupport(
-                carBrandService, carModelService, carMarketInsightService, adminService,
-                new CatalogResourceAccess(carBrandService, carModelService),
+                carModelService, carMarketInsightService, adminService,
+                new CatalogResourceAccess(
+                        carBrandService, carModelService, carService, new CurrentUserResolver()),
                 new CarResourceAccess(carService, reservationService));
-    }
-
-    @Test
-    void testPriceInsightRejectsExcludeCarFromOtherModel() {
-        // 1.Arrange
-        final long brandId = 1L;
-        final long modelId = 10L;
-        final long excludeCarId = 55L;
-        stubModel(modelId);
-        final Car car = Mockito.mock(Car.class);
-        final CarModel otherModel = Mockito.mock(CarModel.class);
-        Mockito.when(otherModel.getId()).thenReturn(99L);
-        Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
-        Mockito.when(car.getCarModel()).thenReturn(Optional.of(otherModel));
-        Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(CarNotFoundException.class,
-                () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
     }
 
     @Test
@@ -78,7 +58,6 @@ class ModelCatalogSupportTest {
         // 1.Arrange: a paused car of this very model, asked for anonymously
         final long modelId = 10L;
         final long excludeCarId = 55L;
-        stubModel(modelId);
         final Car car = Mockito.mock(Car.class);
         Mockito.when(car.getStatus()).thenReturn(Car.Status.PAUSED);
         Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
@@ -86,20 +65,6 @@ class ModelCatalogSupportTest {
         // 2.Act / 3.Assert: the same 404 as a car that does not exist
         Assertions.assertThrows(CarNotFoundException.class,
                 () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
-    }
-
-    @Test
-    void testPriceInsightNoContentWhenExcludeCarMissing() {
-        // 1.Arrange
-        final long brandId = 1L;
-        final long modelId = 10L;
-        stubModel(modelId);
-
-        // 2.Act
-        final Response response = support.priceInsightResponse(modelId, null, null, null);
-
-        // 3.Assert
-        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
     }
 
     @Test
@@ -139,16 +104,5 @@ class ModelCatalogSupportTest {
         // 2.Act / 3.Assert: the same 404 as a brand that does not exist
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> support.listModels(
                 "http://localhost/paw-2026a-08/api/brands/3", null, PaginationParams.resolve(1, null, 10, 10), null));
-    }
-
-    @Test
-    void testCreateModelRequiresTheBrandUrn() {
-        // 1.Arrange
-        final ModelCreateForm form = new ModelCreateForm();
-        form.setName("Cronos");
-        form.setType("sedan");
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> support.createModel(form, null));
     }
 }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -20,9 +21,11 @@ import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -200,7 +203,9 @@ public class AdminServiceImpl implements AdminService {
         if (car.getOwner().isAdmin()) {
             throw new AdminCannotPauseAdminCarException(carId);
         }
-        carService.markCarAsAdminPaused(carId);
+        if (!carService.markCarAsAdminPaused(carId)) {
+            return;
+        }
         reservationWorkflowService.cancelBlockingReservationsForAdminCarPause(carId);
         LOGGER.atInfo().addArgument(actingAdminId).addArgument(carId).log("Admin {} paused car {}");
         final User owner = car.getOwner();
@@ -221,43 +226,38 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void adminResumeCar(final long carId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
+        final Car car = carService.getCarById(carId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
+        if (car.getOwnerId() == actingAdminId) {
+            throw new AdminCannotResumeOwnCarException(carId);
+        }
         carService.releaseAdminCarPause(carId);
         LOGGER.atInfo().addArgument(actingAdminId).addArgument(carId).log("Admin {} resumed car {}");
     }
 
     @Override
     @Transactional
-    public void validateCarBrand(final long brandId, final long actingAdminId) {
+    public CarBrand validateCarBrand(final long brandId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        if (carBrandService.findById(brandId).isEmpty()) {
-            throw new CarBrandNotFoundException(brandId);
-        }
-        carBrandService.markAsValidated(brandId);
+        return carBrandService.markAsValidated(brandId);
     }
 
     @Override
     @Transactional
     public void rejectCarBrand(final long brandId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        carBrandService.findById(brandId).ifPresent(brand -> {
-            LOGGER.atWarn()
-                    .addArgument(brandId)
-                    .addArgument(brand.getName())
-                    .log("Admin rejecting brand id={} name='{}'; clearing car model FKs before delete");
-            // Mirror rejectCatalogEntry: clear cars.model_id before deleting models/brand,
-            // otherwise FK fk_cars_model_id (no ON DELETE SET NULL) yields 500.
-            final List<CarModel> models = carModelService.findByBrandIdOrdered(brandId);
-            carService.clearCarModels(models.stream().map(CarModel::getId).collect(Collectors.toList()));
-            for (final CarModel model : models) {
-                carModelService.deleteById(model.getId());
-            }
-            carBrandService.deleteById(brandId);
-        });
+        final CarBrand brand = carBrandService.findById(brandId)
+                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
+        if (brand.isValidated()) {
+            throw CatalogEntryValidatedException.brand();
+        }
+        LOGGER.atWarn().addArgument(brandId).addArgument(brand.getName()).log("Admin rejecting brand id={} name='{}'");
+        rejectModels(brand, carModelService.findByBrandIdOrdered(brandId), true);
     }
 
     @Override
     @Transactional
-    public void validateCatalogEntry(final long modelId, final long actingAdminId) {
+    public CarModel validateCatalogEntry(final long modelId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
         final CarModel model = carModelService.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
@@ -289,6 +289,7 @@ public class AdminServiceImpl implements AdminService {
                             .brandValidated(brandWillBeValidated)
                             .build());
         }
+        return model;
     }
 
     @Override
@@ -297,37 +298,50 @@ public class AdminServiceImpl implements AdminService {
         assertAdminCaller(actingAdminId);
         final CarModel model = carModelService.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
-        final CarBrand brand = model.getBrand();
-        final boolean brandIsPending = !brand.isValidated();
-        final boolean isLastModelForBrand = carModelService.countByBrandId(brand.getId()) == 1;
-        final boolean brandWillBeRejected = brandIsPending && isLastModelForBrand;
-        final String brandName = brand.getName();
-        final String modelName = model.getName();
-        final List<Car> affectedCars = carService.clearCarModels(List.of(modelId));
-        final List<CarRejectedByAdminOwnerEmailPayload> notifications = new ArrayList<>(affectedCars.size());
-        for (final Car car : affectedCars) {
-            final User owner = car.getOwner();
-            final String vehicleLabel = brandName + " " + modelName;
-            notifications.add(
-                    CarRejectedByAdminOwnerEmailPayload.builder()
-                            .messageLocale(userLocaleService.resolveMailLocaleFor(owner))
-                            .ownerEmail(owner.getEmail())
-                            .ownerFullName(owner.getForename() + " " + owner.getSurname())
-                            .vehicleLabel(vehicleLabel)
-                            .carId(car.getId())
-                            .brandName(brandName)
-                            .modelName(modelName)
-                            .brandRejected(brandWillBeRejected)
-                            .modelRejected(true)
-                            .build());
+        if (model.isValidated()) {
+            throw CatalogEntryValidatedException.model();
         }
-        carModelService.deleteById(modelId);
-        if (brandWillBeRejected) {
+        final CarBrand brand = model.getBrand();
+        final boolean isLastModelOfBrand = carModelService.countByBrandId(brand.getId()) == 1;
+        rejectModels(brand, List.of(model), !brand.isValidated() && isLastModelOfBrand);
+    }
+
+    /**
+     * Deletes the models, and the brand when it is rejected too, and mails the owner of each car once. A deactivated
+     * car gets no mail: it cannot be given another model.
+     */
+    private void rejectModels(final CarBrand brand, final List<CarModel> models, final boolean brandRejected) {
+        // Before the deletes: fk_cars_model_id has no ON DELETE SET NULL.
+        final Map<Long, List<Car>> carsByModel =
+                carService.clearCarModels(models.stream().map(CarModel::getId).collect(Collectors.toList()));
+        final List<CarRejectedByAdminOwnerEmailPayload> mails = new ArrayList<>();
+        for (final CarModel model : models) {
+            carsByModel.getOrDefault(model.getId(), List.of()).stream()
+                    .filter(car -> car.getStatus() != Car.Status.DEACTIVATED)
+                    .forEach(car -> mails.add(rejectionMail(car, brand, model, brandRejected)));
+            carModelService.deleteById(model.getId());
+        }
+        if (brandRejected) {
             carBrandService.deleteById(brand.getId());
         }
-        for (final CarRejectedByAdminOwnerEmailPayload payload : notifications) {
-            emailService.sendCarRejectedByAdmin(payload);
-        }
+        mails.forEach(emailService::sendCarRejectedByAdmin);
+    }
+
+    private CarRejectedByAdminOwnerEmailPayload rejectionMail(
+            final Car car, final CarBrand brand, final CarModel model, final boolean brandRejected) {
+        final User owner = car.getOwner();
+        return CarRejectedByAdminOwnerEmailPayload.builder()
+                .messageLocale(userLocaleService.resolveMailLocaleFor(owner))
+                .ownerEmail(owner.getEmail())
+                .ownerFullName(owner.getForename() + " " + owner.getSurname())
+                .vehicleLabel(brand.getName() + " " + model.getName())
+                .carId(car.getId())
+                .brandName(brand.getName())
+                .modelName(model.getName())
+                .brandRejected(brandRejected)
+                .modelRejected(true)
+                .carPaused(car.getStatus() == Car.Status.PAUSED || car.getStatus() == Car.Status.ADMIN_PAUSED)
+                .build();
     }
 
     @Override

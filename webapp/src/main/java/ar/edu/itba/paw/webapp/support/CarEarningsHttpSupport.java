@@ -16,7 +16,7 @@ import ar.edu.itba.paw.webapp.dto.rest.CarEarningsDto;
 
 /**
  * HTTP binding for {@code GET /cars/{id}/earnings}. Access control runs on the controller via
- * {@code @PreAuthorize} on {@link CarResourceAccess#canViewEarningsById}.
+ * {@code @PreAuthorize} on {@link CarResourceAccess#isOwnerOrAdminById}.
  */
 @Component
 public final class CarEarningsHttpSupport {

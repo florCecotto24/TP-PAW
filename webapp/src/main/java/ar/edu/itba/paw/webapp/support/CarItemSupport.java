@@ -13,10 +13,13 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -54,29 +57,40 @@ public final class CarItemSupport {
             final UriInfo uriInfo) {
         final Car car = carResourceAccess.requireViewableCar(carId, viewer);
         if (carRepresentationSupport.acceptsCarSummary(httpHeaders)) {
-            return ConditionalJsonResponses.okOrNotModified(
-                    request,
-                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY),
-                    VndMediaType.CAR_SUMMARY_V1_JSON,
-                    () -> CarSummaryDto.from(car, coverPictureId(car.getId()), uriInfo));
+            return getSummary(car, request, uriInfo);
         }
-        // Same pattern as user.private: explicit Accept opts into the plate-bearing MIME;
-        // non-owner/admin get 403 (not a public car.v1 with plate=null).
+        final Long coverPictureId = coverPictureId(carId);
+        // Same pattern as user.private: explicit Accept opts into the plate-bearing MIME; non-owner/admin get 403.
         if (carRepresentationSupport.acceptsPrivateCar(httpHeaders)) {
             if (!carResourceAccess.isOwnerOrAdmin(car, viewer)) {
                 throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
             }
             return ConditionalJsonResponses.okOrNotModified(
                     request,
-                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.PRIVATE),
+                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.PRIVATE, coverPictureId),
                     VndMediaType.CAR_PRIVATE_V1_JSON,
-                    () -> CarDto.fromPrivate(car, coverPictureId(car.getId()), uriInfo));
+                    () -> CarPrivateDto.from(car, coverPictureId, uriInfo));
         }
         return ConditionalJsonResponses.okOrNotModified(
                 request,
-                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL),
+                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, coverPictureId),
                 VndMediaType.CAR_V1_JSON,
-                () -> CarDto.fromPublic(car, coverPictureId(car.getId()), uriInfo));
+                () -> CarDto.from(car, coverPictureId, uriInfo));
+    }
+
+    private Response getSummary(final Car car, final Request request, final UriInfo uriInfo) {
+        final List<CarCard> cards = carService.findCarCards(List.of(car.getId()));
+        if (cards.isEmpty()) {
+            throw new CarNotFoundException(car.getId());
+        }
+        final CarCard card = cards.get(0);
+        final ConsumerCarCardMarketContext marketContext =
+                carService.resolveConsumerPriceMarketContexts(cards).get(car.getId());
+        return ConditionalJsonResponses.okOrNotModified(
+                request,
+                CarRepresentationVersions.summaryEtagValue(car, card, marketContext),
+                VndMediaType.CAR_SUMMARY_V1_JSON,
+                () -> CarSummaryDto.fromCarCard(card, uriInfo, marketContext));
     }
 
     public Response deactivate(final long carId) {

@@ -5,8 +5,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,6 +19,8 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
@@ -75,7 +80,7 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(reservationService.findBlockingReservationsByCarId(CAR_ID)).thenReturn(List.of());
 
         final List<BookableSegmentProjection> result =
-                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, Instant.now());
+                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, Instant.now());
 
         Assertions.assertTrue(result.isEmpty());
     }
@@ -94,7 +99,7 @@ public class CarAvailabilityCalendarServiceImplTest {
 
         // 2. Act
         final List<BookableSegmentProjection> result =
-                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, farFutureInstant(start));
+                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(start));
 
         // 3. Assert
         Assertions.assertEquals(1, result.size());
@@ -120,7 +125,7 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(b)).thenReturn("Av. Centro");
 
         final List<BookableSegmentProjection> result =
-                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, farFutureInstant(aStart));
+                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(aStart));
 
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(20L, result.get(0).getAvailabilityId());
@@ -145,7 +150,7 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(b)).thenReturn("Av. Centro");
 
         final List<BookableSegmentProjection> result =
-                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, farFutureInstant(aStart));
+                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(aStart));
 
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(aStart, result.get(0).getFrom());
@@ -173,10 +178,98 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(b)).thenReturn("Av. Centro");
 
         final List<BookableSegmentProjection> result =
-                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, farFutureInstant(aStart));
+                calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(aStart));
 
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(CHECK_IN, result.get(0).getCheckInTime());
         Assertions.assertEquals(LocalTime.of(8, 0), result.get(1).getCheckInTime());
+    }
+
+    private static CarAvailability layer(
+            final long id, final LocalDate start, final LocalDate end,
+            final CarAvailability.Kind kind, final OffsetDateTime createdAt) {
+        final Car carRef = Mockito.mock(Car.class);
+        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
+        return CarAvailability.builder()
+                .id(id).car(carRef).startInclusive(start).endInclusive(end)
+                .dayPrice(PRICE).startPointStreet("Av. Centro").checkInTime(CHECK_IN).checkOutTime(CHECK_OUT)
+                .kind(kind).createdAt(createdAt)
+                .build();
+    }
+
+    private static final OffsetDateTime OLDER = OffsetDateTime.of(2030, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC);
+
+    @Test
+    public void testOfferedSegmentsKeepOnlyTheOnesThatTouchTheRange() {
+        // 1. Arrange — a withdrawn row splits the period into 1-9 and 21-30
+        final CarAvailability period = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
+                CarAvailability.Kind.OFFERED, OLDER);
+        final CarAvailability withdrawn = layer(2L, LocalDate.of(2030, 9, 10), LocalDate.of(2030, 9, 20),
+                CarAvailability.Kind.WITHDRAWN, OLDER.plusDays(1));
+        Mockito.when(carAvailabilityService.findByCarId(CAR_ID)).thenReturn(List.of(period, withdrawn));
+        Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(period)).thenReturn("Av. Centro");
+
+        // 2. Act
+        final List<BookableSegmentProjection> result = calendarService.getOfferedSegmentsByCar(
+                CAR_ID, LocalDate.of(2030, 9, 15), LocalDate.of(2030, 9, 25));
+
+        // 3. Assert — the second stretch, whole
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(LocalDate.of(2030, 9, 21), result.get(0).getFrom());
+        Assertions.assertEquals(LocalDate.of(2030, 9, 30), result.get(0).getTo());
+    }
+
+    @Test
+    public void testBookableSegmentsKeepOnlyTheOnesThatTouchTheRange() {
+        // 1. Arrange
+        final CarAvailability early = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 5),
+                CarAvailability.Kind.OFFERED, OLDER);
+        final CarAvailability late = layer(2L, LocalDate.of(2030, 9, 20), LocalDate.of(2030, 9, 25),
+                CarAvailability.Kind.OFFERED, OLDER);
+        Mockito.when(carAvailabilityService.findByCarId(CAR_ID)).thenReturn(List.of(early, late));
+        Mockito.when(reservationService.findBlockingReservationsByCarId(CAR_ID)).thenReturn(List.of());
+        Mockito.when(reservationService.getConfiguredPickupLeadHours()).thenReturn(24);
+        Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(early)).thenReturn("Av. Centro");
+        Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(late)).thenReturn("Av. Centro");
+
+        // 2. Act
+        final List<BookableSegmentProjection> result = calendarService.getBookableSegmentsForRiderDatePickerByCar(
+                CAR_ID, null, LocalDate.of(2030, 9, 19), OLDER.toInstant());
+
+        // 3. Assert
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(1L, result.get(0).getAvailabilityId());
+    }
+
+    @Test
+    public void testARangeThatEndsBeforeItStartsIsRejected() {
+        // 1. Arrange
+        final LocalDate from = LocalDate.of(2030, 9, 10);
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> calendarService.getOfferedSegmentsByCar(CAR_ID, from, from.minusDays(1)));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER, ex.getMessageCode());
+    }
+
+    @Test
+    public void testACarWhoseDaysWereAllWithdrawnIsNotBookable() {
+        // 1. Arrange
+        final CarAvailability period = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
+                CarAvailability.Kind.OFFERED, OLDER);
+        final CarAvailability withdrawn = layer(2L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
+                CarAvailability.Kind.WITHDRAWN, OLDER.plusDays(1));
+        Mockito.when(carAvailabilityService.findByCarIdsEndingOnOrAfter(List.of(CAR_ID), LocalDate.of(2030, 1, 1)))
+                .thenReturn(List.of(period, withdrawn));
+        Mockito.when(reservationService.findBlockingReservationsByCarIds(List.of(CAR_ID))).thenReturn(Map.of());
+
+        // 2. Act
+        final Map<Long, Boolean> bookable =
+                calendarService.hasRiderBookableSegmentsByCarIds(List.of(CAR_ID), OLDER.toInstant());
+
+        // 3. Assert
+        Assertions.assertEquals(Map.of(CAR_ID, false), bookable);
     }
 }

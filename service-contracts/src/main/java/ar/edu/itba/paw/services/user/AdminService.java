@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
@@ -50,17 +52,28 @@ public interface AdminService {
      */
     void deleteUser(long targetUserId, long actingAdminId);
 
+    /**
+     * Takes the car off the market, cancels its pending and accepted reservations and mails its owner. Does
+     * nothing when an admin had already paused it.
+     */
     void adminPauseCar(long carId, long actingAdminId);
 
+    /**
+     * Releases the admin pause of the car.
+     *
+     * @throws ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException when the admin owns the car
+     */
     void adminResumeCar(long carId, long actingAdminId);
 
     /**
      * Validates a pending brand.
      *
+     * @return the approved brand
+     * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
      *         an admin
      */
-    void validateCarBrand(long brandId, long actingAdminId);
+    CarBrand validateCarBrand(long brandId, long actingAdminId);
 
     /**
      * Rejects a pending brand.
@@ -75,10 +88,12 @@ public interface AdminService {
      * Notifies by email each affected car owner (in each owner's mail locale) indicating whether only the model or
      * both brand and model were validated.
      *
+     * @return the approved model
+     * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
      *         an admin
      */
-    void validateCatalogEntry(long modelId, long actingAdminId);
+    CarModel validateCatalogEntry(long modelId, long actingAdminId);
 
     /**
      * Rejects a pending catalog entry: removes the model and, if its brand is pending and has no remaining models,

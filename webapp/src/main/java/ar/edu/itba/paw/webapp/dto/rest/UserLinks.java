@@ -23,6 +23,7 @@ final class UserLinks {
         return UserLinksDto.ofSelf(RestUriUtils.userUri(uriInfo, user.getId()).toString())
                 .withProfilePicture(profilePictureUri(user, uriInfo))
                 .withCars(RestUriUtils.userCarsUri(uriInfo, user.getId()).toString())
+                .withOwnedCars(RestUriUtils.userOwnedCarsUri(uriInfo, user.getId()).toString())
                 .withReservations(RestUriUtils.userReservationsUri(uriInfo, user.getId()).toString())
                 .withOwnedReservations(RestUriUtils.userOwnedReservationsUri(uriInfo, user.getId()).toString())
                 .withFavorites(RestUriUtils.userFavoritesUri(uriInfo, user.getId()).toString())

@@ -16,17 +16,19 @@ public interface CarPictureDao {
 
     Optional<CarPicture> getCarPictureById(final long id);
 
-    List<CarPicture> getCarPicturesByCarId(final long carId);
-
     long countByCarId(long carId);
 
-    List<CarPicture> findByCarIdOrderByDisplayOrderAsc(long carId, int offset, int limit);
+    /** Pictures of the car that are photos, not videos. */
+    long countPhotosByCarId(long carId);
 
     /**
      * Metadata-only projection of a gallery page (no blobs materialized). Used by the paginated list
      * endpoint, which only needs id/order/content-type. The bytes are served separately per picture.
      */
     List<CarPictureSummary> findSummariesByCarIdOrderByDisplayOrderAsc(long carId, int offset, int limit);
+
+    /** The same projection for one picture; empty when the gallery of {@code carId} does not have it. */
+    Optional<CarPictureSummary> findSummaryByCarIdAndId(long carId, long pictureId);
 
     Optional<CarPicture> findFirstByCarIdOrderByDisplayOrderAsc(long carId);
 

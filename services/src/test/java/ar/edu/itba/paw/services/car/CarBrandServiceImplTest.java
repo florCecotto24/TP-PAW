@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.exception.car.CarBrandConflictException;
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.persistence.car.CarBrandDao;
 
@@ -110,5 +111,28 @@ class CarBrandServiceImplTest {
 
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarBrandConflictException.class, () -> carBrandService.createUnvalidated("Lucid"));
+    }
+
+    @Test
+    void testMarkAsValidatedApprovesThePendingBrand() {
+        // 1. Arrange
+        final CarBrand pending = CarBrand.builder().id(3L).name("Rivian").validated(false).build();
+        Mockito.when(carBrandDao.findById(3L)).thenReturn(Optional.of(pending));
+
+        // 2. Act
+        final CarBrand approved = carBrandService.markAsValidated(3L);
+
+        // 3. Assert
+        Assertions.assertSame(pending, approved);
+        Assertions.assertTrue(approved.isValidated());
+    }
+
+    @Test
+    void testMarkAsValidatedRejectsAnUnknownBrand() {
+        // 1. Arrange
+        Mockito.when(carBrandDao.findById(3L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarBrandNotFoundException.class, () -> carBrandService.markAsValidated(3L));
     }
 }

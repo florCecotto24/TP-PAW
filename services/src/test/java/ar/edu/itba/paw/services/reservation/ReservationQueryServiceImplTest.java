@@ -17,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /**
  * Sanity coverage for {@link ReservationQueryServiceImpl}: focuses on small pure-logic
@@ -108,5 +110,18 @@ class ReservationQueryServiceImplTest {
                 .thenReturn(Optional.empty());
 
         Assertions.assertTrue(queryService.getRiderReservationById(riderId, reservationId).isEmpty());
+    }
+
+    @Test
+    void testBuildReservationSearchCriteriaReadsTheMinimumRating() {
+        // 1.Arrange
+        final List<String> rating = List.of("5", "4");
+
+        // 2.Act
+        final ReservationSearchCriteria criteria = queryService.buildReservationSearchCriteria(
+                null, 7L, null, null, null, null, null, rating, null, 0, 10, null, null, null);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(MinimumRating.FOUR), criteria.getMinimumRating());
     }
 }

@@ -18,6 +18,8 @@ export interface CarDetailLocationState {
 
 export interface OwnerCarDetailLocationState {
   carSelf?: string;
+  /** The owner has just published the car: its page says how it was left. */
+  published?: boolean;
 }
 
 export interface NewReservationLocationState {

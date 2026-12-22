@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.integration;
 
+import java.time.Clock;
 import java.util.Properties;
 
 import javax.persistence.EntityManagerFactory;
@@ -50,6 +51,11 @@ public class PostgresCarSearchTestConfig {
         final PostgreSQLContainer<?> container = requirePostgres();
         return RydenDataSourceFactory.createWithSchemaAndMigrations(
                 container.getJdbcUrl(), container.getUsername(), container.getPassword());
+    }
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 
     @Bean

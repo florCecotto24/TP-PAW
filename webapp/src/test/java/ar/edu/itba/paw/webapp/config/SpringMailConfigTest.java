@@ -14,6 +14,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -114,5 +116,30 @@ class SpringMailConfigTest {
         assertTrue(verificationEs.contains("válido por 7 minutos"));
         assertTrue(resetEn.contains("valid for 7 minutes"));
         assertTrue(resetEs.contains("válido por 7 minutos"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "en, false, does not receive new bookings, still paused",
+            "en, true, still paused, does not receive new bookings",
+            "es, false, no recibe reservas nuevas, sigue pausado",
+            "es, true, sigue pausado, no recibe reservas nuevas"
+    })
+    void testTheCarRejectionMailSaysWhatHappenedToTheCar(
+            final String language, final boolean paused, final String said, final String notSaid) throws IOException {
+        // 1.Arrange
+        final Context ctx = new Context(new Locale(language));
+        ctx.setVariable("vehicleLabel", "Fiat Cronos");
+        ctx.setVariable("modelName", "Cronos");
+        ctx.setVariable("brandRejected", false);
+        ctx.setVariable("modelRejected", true);
+        ctx.setVariable("carPaused", paused);
+
+        // 2.Act
+        final String html = configFor().emailTemplateEngine().process("html/car-rejected-by-admin-owner", ctx);
+
+        // 3.Assert
+        assertTrue(html.contains(said));
+        assertFalse(html.contains(notSaid));
     }
 }

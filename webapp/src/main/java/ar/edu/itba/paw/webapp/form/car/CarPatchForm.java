@@ -4,6 +4,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.CarPatchHasField;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ListingMinimumRentalDays;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatus;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ValidModelUri;
 import ar.edu.itba.paw.webapp.validation.constraint.common.NullOrNotBlank;
 
 /** REST body for {@code PATCH /cars/{id}} ({@code CarPatchDto}). */
@@ -17,6 +18,10 @@ public final class CarPatchForm {
     private String description;
     @ListingMinimumRentalDays
     private Integer minimumRentalDays;
+    /** URN of the catalog model; only a car without a model takes one. */
+    @NullOrNotBlank
+    @ValidModelUri
+    private String modelUri;
 
     public String getStatus() {
         return status;
@@ -32,6 +37,14 @@ public final class CarPatchForm {
 
     public void setDescription(final String description) {
         this.description = description;
+    }
+
+    public String getModelUri() {
+        return modelUri;
+    }
+
+    public void setModelUri(final String modelUri) {
+        this.modelUri = modelUri;
     }
 
     public Integer getMinimumRentalDays() {

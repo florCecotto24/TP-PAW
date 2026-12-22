@@ -5,7 +5,8 @@ import { AuthenticatedImg, AuthenticatedVideo, FileInputField, ConfirmModal } fr
 import { useApiErrorMessage } from './hooks';
 import type { CarDto, PictureDto } from './types';
 
-export default function GalleryManager({ car }: { car: CarDto }) {
+/** `onPhotoAdded` runs after each upload, also a partial one: the first photo can change the status of the car. */
+export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onPhotoAdded?: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
 
@@ -31,10 +32,11 @@ export default function GalleryManager({ car }: { car: CarDto }) {
     setBusy(true);
     try {
       for (const f of files) await addPicture(car, f);
-      setTick((n) => n + 1);
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
+      onPhotoAdded?.();
+      setTick((n) => n + 1);
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
     }
@@ -55,6 +57,9 @@ export default function GalleryManager({ car }: { car: CarDto }) {
       setBusy(false);
     }
   }
+
+  const photos = pictures.filter((p) => p.kind === 'image');
+  const lastPhoto = car.status === 'active' && photos.length === 1 ? photos[0] : null;
 
   return (
     <article className="card ry-glass-flat rounded-4 mb-4">
@@ -105,8 +110,9 @@ export default function GalleryManager({ car }: { car: CarDto }) {
                     type="button"
                     className="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
                     onClick={() => setPendingDelete(p)}
-                    disabled={busy}
+                    disabled={busy || p === lastPhoto}
                     aria-label={t('owner.gallery.delete')}
+                    aria-describedby={p === lastPhoto ? 'galleryLastPhotoReason' : undefined}
                   >
                     <i className="bi bi-trash" aria-hidden="true" />
                   </button>
@@ -114,6 +120,9 @@ export default function GalleryManager({ car }: { car: CarDto }) {
               </div>
             ))}
           </div>
+        )}
+        {lastPhoto && (
+          <p className="small text-secondary mb-3" id="galleryLastPhotoReason">{t('owner.gallery.lastPhoto')}</p>
         )}
 
         <label className="form-label d-block" htmlFor="galleryAdd">{t('owner.gallery.add')}</label>

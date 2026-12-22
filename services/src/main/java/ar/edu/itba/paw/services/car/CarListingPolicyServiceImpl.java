@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,28 +12,24 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
+import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 
 @Service
 public class CarListingPolicyServiceImpl implements CarListingPolicyService {
 
     private final UserService userService;
+    private final UserReadinessService userReadinessService;
+    private final CarPictureService carPictureService;
 
     @Autowired
-    public CarListingPolicyServiceImpl(final UserService userService) {
+    public CarListingPolicyServiceImpl(
+            final UserService userService,
+            final UserReadinessService userReadinessService,
+            final CarPictureService carPictureService) {
         this.userService = userService;
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: pure in-memory default status filter (no persistence).
-     */
-    @Override
-    public List<Car.Status> resolveOwnerListingStatuses(
-            final List<Car.Status> requestedStatuses, final boolean viewerIsSelfOrAdmin) {
-        if (requestedStatuses != null && !requestedStatuses.isEmpty()) {
-            return requestedStatuses;
-        }
-        return viewerIsSelfOrAdmin ? null : List.of(Car.Status.ACTIVE);
+        this.userReadinessService = userReadinessService;
+        this.carPictureService = carPictureService;
     }
 
     @Override
@@ -44,6 +39,27 @@ public class CarListingPolicyServiceImpl implements CarListingPolicyService {
         if (ownerOpt.isPresent() && ownerOpt.get().isBlocked()) {
             throw new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CarActivationRequirement> findMissingActivationRequirement(final Car car, final User owner) {
+        if (!userReadinessService.hasValidCbu(owner)) {
+            return Optional.of(CarActivationRequirement.CBU);
+        }
+        if (owner.getIdentityFileId().isEmpty()) {
+            return Optional.of(CarActivationRequirement.IDENTITY);
+        }
+        if (car.getInsuranceFileId().isEmpty()) {
+            return Optional.of(CarActivationRequirement.INSURANCE);
+        }
+        if (car.getCarModel().isEmpty()) {
+            return Optional.of(CarActivationRequirement.MODEL);
+        }
+        if (carPictureService.countPhotosByCarId(car.getId()) == 0) {
+            return Optional.of(CarActivationRequirement.PHOTO);
+        }
+        return Optional.empty();
     }
 
     /**

@@ -2,6 +2,7 @@ package ar.edu.itba.paw.persistence.car;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -24,14 +25,15 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
+import ar.edu.itba.paw.models.util.time.AppTimezone;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
@@ -94,6 +96,26 @@ public class CarJpaDao implements CarDao {
     }
 
     @Override
+    public boolean existsByOwnerAndModel(final long ownerId, final long modelId) {
+        final Long count = (Long) em.createQuery(
+                        "SELECT COUNT(c) FROM Car c WHERE c.owner.id = :ownerId AND c.carModel.id = :modelId")
+                .setParameter("ownerId", ownerId)
+                .setParameter("modelId", modelId)
+                .getSingleResult();
+        return count > 0;
+    }
+
+    @Override
+    public boolean existsByOwnerAndBrand(final long ownerId, final long brandId) {
+        final Long count = (Long) em.createQuery(
+                        "SELECT COUNT(c) FROM Car c WHERE c.owner.id = :ownerId AND c.carModel.brand.id = :brandId")
+                .setParameter("ownerId", ownerId)
+                .setParameter("brandId", brandId)
+                .getSingleResult();
+        return count > 0;
+    }
+
+    @Override
     public Optional<Car> getCarById(final long id) {
         return em.createQuery(
                         "FROM Car c LEFT JOIN FETCH c.carModel m LEFT JOIN FETCH m.brand LEFT JOIN FETCH c.owner WHERE c.id = :id",
@@ -140,49 +162,43 @@ public class CarJpaDao implements CarDao {
         final int page  = criteria.getPage();
         final int pageSize = criteria.getPageSize();
 
-        // Step 1: COUNT via JPQL (no native SQL)
-        final Map<String, Object> countParams = new HashMap<>();
-        countParams.put("ownerId", criteria.getOwnerId());
-        final StringBuilder countJpql = new StringBuilder(
-                "SELECT COUNT(DISTINCT c.id) FROM Car c "
-                + "WHERE c.owner.id = :ownerId ");
-        appendOwnerCarJpqlFilters(countJpql, countParams, criteria);
-        final long total = (Long) bindParams(em.createQuery(countJpql.toString()), countParams).getSingleResult();
+        // The COUNT and the page of ids share the same FROM … WHERE, so the total always matches the content.
+        final Map<String, Object> params = new HashMap<>();
+        params.put("ownerId", criteria.getOwnerId());
+        params.put("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)));
+        final StringBuilder fromWhere = new StringBuilder(
+                "FROM cars c "
+                + "LEFT JOIN " + CarQueries.fromPrices("today") + " from_price ON from_price.car_id = c.id "
+                + "LEFT JOIN car_models cm ON cm.id = c.model_id "
+                + "LEFT JOIN car_brands cb ON cb.id = cm.brand_id "
+                + "WHERE c.owner_id = :ownerId ");
+        appendOwnerCarFilters(fromWhere, params, criteria);
+        final long total = ((Number) bindParams(
+                em.createNativeQuery("SELECT COUNT(*) " + fromWhere), params).getSingleResult()).longValue();
 
-        // Step 2: paginated car IDs + min price via native SQL (LEFT JOIN car_availability for ordering/price)
-        final int offset = page * pageSize;
-        final Map<String, Object> idsParams = new HashMap<>();
-        idsParams.put("ownerId", criteria.getOwnerId());
-        idsParams.put("limit", pageSize);
-        idsParams.put("offset", offset);
         // When prioritizeRefundPending is set, expose a 0/1 column via EXISTS on the reservations table
         // and prepend it to the ORDER BY. The EXISTS subquery only touches reservations rows for this
         // car so it stays cheap with the (car_id, status) index. Keeping it in the same paginated query
         // (rather than a separate fetch + in-memory shuffle) preserves correctness across pages.
         final String pendingRefundProjection = criteria.isPrioritizeRefundPending()
-                ? ", MAX(CASE WHEN EXISTS (SELECT 1 FROM reservations r WHERE r.car_id = c.id "
+                ? ", CASE WHEN EXISTS (SELECT 1 FROM reservations r WHERE r.car_id = c.id "
                         + "AND r.payment_refund_required = TRUE "
                         + "AND r.payment_refund_receipt_file_id IS NULL "
-                        + "AND r.status IN (" + CarQueries.CANCELLED_BY_PARTICIPANT_STATUS_CSV + ")) THEN 1 ELSE 0 END) AS pending_refund "
+                        + "AND r.status IN (" + CarQueries.CANCELLED_BY_PARTICIPANT_STATUS_CSV + ")) THEN 1 ELSE 0 END AS pending_refund "
                 : "";
-        final StringBuilder idsSql = new StringBuilder(
-                "SELECT c.id, MIN(la.day_price) AS min_price")
+        final StringBuilder idsSql = new StringBuilder("SELECT c.id, from_price.min_price")
                 .append(pendingRefundProjection)
-                .append(" FROM cars c "
-                + "LEFT JOIN car_availability la ON la.car_id = c.id AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
-                + "LEFT JOIN car_models cm ON cm.id = c.model_id "
-                + "LEFT JOIN car_brands cb ON cb.id = cm.brand_id "
-                + "WHERE c.owner_id = :ownerId ");
-        appendOwnerCarNativeSqlFilters(idsSql, idsParams, criteria);
-        idsSql.append("GROUP BY c.id, c.created_at, c.rating_avg ")
-              .append("ORDER BY ");
+                .append(" ").append(fromWhere)
+                .append("ORDER BY ");
         if (criteria.isPrioritizeRefundPending()) {
             idsSql.append("pending_refund DESC, ");
         }
         idsSql.append(buildCarOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
               .append(" LIMIT :limit OFFSET :offset");
+        params.put("limit", pageSize);
+        params.put("offset", page * pageSize);
         @SuppressWarnings("unchecked")
-        final List<Object[]> rows = bindParams(em.createNativeQuery(idsSql.toString()), idsParams).getResultList();
+        final List<Object[]> rows = bindParams(em.createNativeQuery(idsSql.toString()), params).getResultList();
         final List<Long> orderedCarIds = new ArrayList<>();
         final Map<Long, BigDecimal> priceById = new HashMap<>();
         for (final Object[] row : rows) {
@@ -193,11 +209,26 @@ public class CarJpaDao implements CarDao {
             }
         }
 
-        // Step 3: load entities and assemble cards
         final List<CarCard> content = orderedCarIds.isEmpty()
                 ? List.of()
                 : cardAssembler.assemble(orderedCarIds, priceById, criteria.getOwnerId());
         return new Page<>(content, page, pageSize, total);
+    }
+
+    @Override
+    public List<CarCard> findCarCards(final List<Long> carIds) {
+        if (carIds.isEmpty()) {
+            return List.of();
+        }
+        @SuppressWarnings("unchecked")
+        final List<Object[]> rows = bindParams(
+                em.createNativeQuery("SELECT from_price.car_id, from_price.min_price FROM "
+                        + CarQueries.fromPrices("today") + " from_price WHERE from_price.car_id IN (:carIds)"),
+                Map.of("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)), "carIds", carIds))
+                .getResultList();
+        final Map<Long, BigDecimal> priceById = rows.stream().collect(Collectors.toMap(
+                row -> ((Number) row[0]).longValue(), row -> CarQueries.toBigDecimal(row[1])));
+        return cardAssembler.assemble(carIds, priceById);
     }
 
     // -------------------------------------------------------------------------
@@ -205,7 +236,7 @@ public class CarJpaDao implements CarDao {
     // -------------------------------------------------------------------------
 
     private static final Map<String, String> CAR_SORT_COLUMNS = Map.of(
-            "price",  "min_price",
+            "price",  "from_price.min_price",
             "date",   "c.id",
             "rating", "c.rating_avg"
     );
@@ -213,108 +244,15 @@ public class CarJpaDao implements CarDao {
     private static String buildCarOrderBy(final String sortBy, final String sortDirection) {
         final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
         if ("name".equals(sortBy)) {
-            // Aggregates are required because the owner-cards ID query groups by car id.
-            return "LOWER(COALESCE(MAX(cb.name), '')) " + dir
-                    + ", LOWER(COALESCE(MAX(cm.name), '')) " + dir
+            return "LOWER(COALESCE(cb.name, '')) " + dir
+                    + ", LOWER(COALESCE(cm.name, '')) " + dir
                     + ", c.id ASC";
         }
         final String col = CAR_SORT_COLUMNS.getOrDefault(sortBy, "c.id");
         return col + " " + dir + " NULLS LAST, c.id ASC";
     }
 
-    /** Filters appended to the JPQL COUNT query. Uses JPQL navigation paths. */
-    private static void appendOwnerCarJpqlFilters(
-            final StringBuilder jpql,
-            final Map<String, Object> params,
-            final OwnerCarSearchCriteria criteria) {
-        if (!criteria.getCarStatusFilters().isEmpty()) {
-            jpql.append("AND c.status IN (:ownerCarStatuses) ");
-            params.put("ownerCarStatuses", criteria.getCarStatusFilters().stream()
-                    .map(s -> Car.Status.valueOf(s.toUpperCase(Locale.ROOT)))
-                    .collect(Collectors.toList()));
-        }
-        final String textQuery = criteria.getTextQuery();
-        if (textQuery != null) {
-            final String q = "%" + escapeLike(textQuery) + "%";
-            jpql.append("AND (LOWER(c.carModel.brand.name) LIKE LOWER(:ownerCarSearch) ESCAPE '\\' "
-                    + "OR LOWER(c.carModel.name) LIKE LOWER(:ownerCarSearch) ESCAPE '\\') ");
-            params.put("ownerCarSearch", q);
-        }
-        if (!criteria.getCarTypes().isEmpty()) {
-            jpql.append("AND c.carModel.type IN (:ownerCarTypes) ");
-            params.put("ownerCarTypes", criteria.getCarTypes().stream()
-                    .map(s -> Car.Type.valueOf(s.toUpperCase(Locale.ROOT)))
-                    .collect(Collectors.toList()));
-        }
-        if (!criteria.getTransmissions().isEmpty()) {
-            jpql.append("AND c.transmission IN (:ownerTransmissions) ");
-            params.put("ownerTransmissions", criteria.getTransmissions().stream()
-                    .map(s -> Car.Transmission.valueOf(s.toUpperCase(Locale.ROOT)))
-                    .collect(Collectors.toList()));
-        }
-        if (!criteria.getPowertrains().isEmpty()) {
-            jpql.append("AND c.powertrain IN (:ownerPowertrains) ");
-            params.put("ownerPowertrains", criteria.getPowertrains().stream()
-                    .map(s -> Car.Powertrain.valueOf(s.toUpperCase(Locale.ROOT)))
-                    .collect(Collectors.toList()));
-        }
-        if (criteria.getMinPrice() != null || criteria.getMaxPrice() != null) {
-            params.put("ownerOfferedKind", CarAvailability.Kind.OFFERED);
-            jpql.append("AND EXISTS (SELECT 1 FROM CarAvailability la WHERE la.car = c "
-                    + "AND la.kind = :ownerOfferedKind ");
-            if (criteria.getMinPrice() != null) {
-                jpql.append("AND la.dayPrice >= :ownerMinPrice ");
-                params.put("ownerMinPrice", criteria.getMinPrice());
-            }
-            if (criteria.getMaxPrice() != null) {
-                jpql.append("AND la.dayPrice <= :ownerMaxPrice ");
-                params.put("ownerMaxPrice", criteria.getMaxPrice());
-            }
-            jpql.append(") ");
-        }
-        // Must mirror the native content query's excludeCarId (see appendOwnerCarNativeSqlFilters): without
-        // it the COUNT overcounts by one whenever a car is excluded, so the total diverges from the page.
-        if (criteria.getExcludeCarId() != null) {
-            jpql.append("AND c.id <> :excludeCarId ");
-            params.put("excludeCarId", criteria.getExcludeCarId());
-        }
-        appendOwnerCarJpqlRatingBandFilter(jpql, criteria.getRatingBands());
-    }
-
-    private static void appendOwnerCarJpqlRatingBandFilter(
-            final StringBuilder jpql, final List<String> ratingBands) {
-        if (ratingBands.isEmpty()) {
-            return;
-        }
-        final List<String> conditions = new ArrayList<>();
-        if (ratingBands.contains("UNDER_2")) {
-            conditions.add("c.ratingAvg < 2");
-        }
-        if (ratingBands.contains("2_TO_3")) {
-            conditions.add("(c.ratingAvg >= 2 AND c.ratingAvg < 3)");
-        }
-        if (ratingBands.contains("3_TO_4")) {
-            conditions.add("(c.ratingAvg >= 3 AND c.ratingAvg < 4)");
-        }
-        if (ratingBands.contains("OVER_4")) {
-            conditions.add("c.ratingAvg >= 4");
-        }
-        if (ratingBands.contains("5")) {
-            conditions.add("c.ratingAvg >= 5");
-        }
-        if (ratingBands.contains("4")) {
-            conditions.add("c.ratingAvg >= 4");
-        }
-        if (ratingBands.contains("3")) {
-            conditions.add("c.ratingAvg >= 3");
-        }
-        if (!conditions.isEmpty()) {
-            jpql.append("AND (").append(String.join(" OR ", conditions)).append(") ");
-        }
-    }
-
-    /** Filters appended to the native SQL IDs query. Uses SQL column names. */
-    private static void appendOwnerCarNativeSqlFilters(
+    private static void appendOwnerCarFilters(
             final StringBuilder sql,
             final Map<String, Object> params,
             final OwnerCarSearchCriteria criteria) {
@@ -331,61 +269,32 @@ public class CarJpaDao implements CarDao {
         }
         if (!criteria.getCarTypes().isEmpty()) {
             sql.append("AND cm.type IN (:ownerCarTypes) ");
-            params.put("ownerCarTypes", criteria.getCarTypes());
+            params.put("ownerCarTypes", enumNames(criteria.getCarTypes()));
         }
         if (!criteria.getTransmissions().isEmpty()) {
             sql.append("AND c.transmission IN (:ownerTransmissions) ");
-            params.put("ownerTransmissions", criteria.getTransmissions());
+            params.put("ownerTransmissions", enumNames(criteria.getTransmissions()));
         }
         if (!criteria.getPowertrains().isEmpty()) {
             sql.append("AND c.powertrain IN (:ownerPowertrains) ");
-            params.put("ownerPowertrains", criteria.getPowertrains());
+            params.put("ownerPowertrains", enumNames(criteria.getPowertrains()));
         }
         if (criteria.getMinPrice() != null) {
-            sql.append("AND la.day_price >= :ownerMinPrice ");
+            sql.append("AND from_price.min_price >= :ownerMinPrice ");
             params.put("ownerMinPrice", criteria.getMinPrice());
         }
         if (criteria.getMaxPrice() != null) {
-            sql.append("AND la.day_price <= :ownerMaxPrice ");
+            sql.append("AND from_price.min_price <= :ownerMaxPrice ");
             params.put("ownerMaxPrice", criteria.getMaxPrice());
         }
         if (criteria.getExcludeCarId() != null) {
             sql.append("AND c.id <> :excludeCarId ");
             params.put("excludeCarId", criteria.getExcludeCarId());
         }
-        appendOwnerCarNativeSqlRatingBandFilter(sql, criteria.getRatingBands());
-    }
-
-    private static void appendOwnerCarNativeSqlRatingBandFilter(
-            final StringBuilder sql, final List<String> ratingBands) {
-        if (ratingBands.isEmpty()) {
-            return;
-        }
-        final List<String> conditions = new ArrayList<>();
-        if (ratingBands.contains("UNDER_2")) {
-            conditions.add("c.rating_avg < 2");
-        }
-        if (ratingBands.contains("2_TO_3")) {
-            conditions.add("(c.rating_avg >= 2 AND c.rating_avg < 3)");
-        }
-        if (ratingBands.contains("3_TO_4")) {
-            conditions.add("(c.rating_avg >= 3 AND c.rating_avg < 4)");
-        }
-        if (ratingBands.contains("OVER_4")) {
-            conditions.add("c.rating_avg >= 4");
-        }
-        if (ratingBands.contains("5")) {
-            conditions.add("c.rating_avg >= 5");
-        }
-        if (ratingBands.contains("4")) {
-            conditions.add("c.rating_avg >= 4");
-        }
-        if (ratingBands.contains("3")) {
-            conditions.add("c.rating_avg >= 3");
-        }
-        if (!conditions.isEmpty()) {
-            sql.append("AND (").append(String.join(" OR ", conditions)).append(") ");
-        }
+        criteria.getMinimumRating().ifPresent(rating -> {
+            sql.append("AND c.rating_avg >= :ownerMinRating ");
+            params.put("ownerMinRating", rating.getStars());
+        });
     }
 
     @Override

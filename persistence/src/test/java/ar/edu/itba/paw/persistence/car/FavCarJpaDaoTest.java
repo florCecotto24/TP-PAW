@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.FavCar;
+import ar.edu.itba.paw.models.domain.car.FavCarId;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
@@ -178,16 +179,17 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testRemoveFavoriteIsNoOpWhenPairAbsent() {
-        // 1. Arrange — car exists but the (car, user) favorite does not.
+    void testRemoveFavoriteKeepsTheMarkOfAnotherUserOnTheSameCar() {
+        // 1. Arrange — the viewer has no mark of their own on the car.
         final long carId = insertCar("FAV020", "active");
+        insertFavorite(carId, ownerId, OffsetDateTime.now(ZoneOffset.UTC));
 
         // 2. Act
         dao.removeFavorite(carId, viewerId);
         em.flush();
 
-        // 3. Assert — no row was ever there, and none was inadvertently created.
-        Assertions.assertEquals(0L, countFavoriteRows(carId, viewerId));
+        // 3. Assert
+        Assertions.assertEquals(1L, countFavoriteRows(carId, ownerId));
     }
 
     @Test
@@ -208,15 +210,27 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> page = dao.findFavoriteCarCards(viewerId, allowed, 0, 10);
 
         // 3. Assert
-        final List<CarCard> content = page.getContent();
-        Assertions.assertEquals(2, content.size());
-        Assertions.assertEquals(2L, page.getTotalItems(),
-                "DAO must compute total ignoring filtered statuses (DEACTIVATED)");
-        Assertions.assertEquals(pausedCarId, content.get(0).getCarId(),
-                "Most recently favorited (PAUSED) must come first");
-        Assertions.assertEquals(activeCarId, content.get(1).getCarId(),
-                "Earlier-favorited ACTIVE comes second");
-        Assertions.assertEquals(Long.valueOf(ownerId), content.get(0).getOwnerId());
+        Assertions.assertEquals(List.of(pausedCarId, activeCarId),
+                page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindFavoriteCarCardsBringTheOwnerAndMinimumRentalDays() {
+        // 1. Arrange
+        final long carId = insertCar("FAV006", "active");
+        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = 4 WHERE id = ?", carId);
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE WHERE id = ?", modelId);
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act
+        final Page<CarCard> page = dao.findFavoriteCarCards(viewerId, Set.of(Car.Status.ACTIVE), 0, 10);
+
+        // 3. Assert
+        final CarCard card = page.getContent().get(0);
+        Assertions.assertEquals(Long.valueOf(ownerId), card.getOwnerId());
+        Assertions.assertEquals(4, card.getMinimumRentalDays());
+        Assertions.assertTrue(card.isModelPendingValidation());
+        Assertions.assertEquals(Long.valueOf(modelId), card.getModelId());
     }
 
     @Test
@@ -237,8 +251,8 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindFavoriteCarCardsPaginatesAtSqlLevel() {
-        // 1. Arrange — three favorites with ascending timestamps so the desired order is C, B, A.
+    void testFindFavoriteCarCardsBringsTheFirstPageAndTheWholeTotal() {
+        // 1. Arrange — marked in the order A, B, C, so they are listed C, B, A.
         final long carA = insertCar("FAVP01", "active");
         final long carB = insertCar("FAVP02", "active");
         final long carC = insertCar("FAVP03", "active");
@@ -246,18 +260,34 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         insertFavorite(carA, viewerId, base);
         insertFavorite(carB, viewerId, base.plusMinutes(5));
         insertFavorite(carC, viewerId, base.plusMinutes(10));
-        final Set<Car.Status> allowed = Set.of(Car.Status.ACTIVE, Car.Status.PAUSED);
 
-        // 2. Act — page numbers (not offsets) are what the DAO API exposes now.
-        final Page<CarCard> firstPage = dao.findFavoriteCarCards(viewerId, allowed, 0, 2);
-        final Page<CarCard> secondPage = dao.findFavoriteCarCards(viewerId, allowed, 1, 2);
+        // 2. Act
+        final Page<CarCard> page = dao.findFavoriteCarCards(viewerId, Set.of(Car.Status.ACTIVE), 0, 2);
 
         // 3. Assert
-        Assertions.assertEquals(3L, firstPage.getTotalItems());
         Assertions.assertEquals(List.of(carC, carB),
-                firstPage.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+                page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(3L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindFavoriteCarCardsBringsTheSecondPageAndTheWholeTotal() {
+        // 1. Arrange — marked in the order A, B, C, so they are listed C, B, A.
+        final long carA = insertCar("FAVP01", "active");
+        final long carB = insertCar("FAVP02", "active");
+        final long carC = insertCar("FAVP03", "active");
+        final OffsetDateTime base = OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(30);
+        insertFavorite(carA, viewerId, base);
+        insertFavorite(carB, viewerId, base.plusMinutes(5));
+        insertFavorite(carC, viewerId, base.plusMinutes(10));
+
+        // 2. Act
+        final Page<CarCard> page = dao.findFavoriteCarCards(viewerId, Set.of(Car.Status.ACTIVE), 1, 2);
+
+        // 3. Assert
         Assertions.assertEquals(List.of(carA),
-                secondPage.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+                page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(3L, page.getTotalItems());
     }
 
     @Test
@@ -291,7 +321,7 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
                 dao.findFavorite(carId, viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED));
 
         // 3. Assert
-        Assertions.assertTrue(favorite.isPresent());
+        Assertions.assertEquals(new FavCarId(carId, viewerId), favorite.orElseThrow().getId());
     }
 
     @Test

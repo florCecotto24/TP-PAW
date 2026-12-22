@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -14,6 +15,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,27 +24,37 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
-import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
-import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
-import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.persistence.config.TestClock;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /** Car JPA mapping for status, description, timestamps, and rating columns. */
 class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
+    private static final Instant TODAY = Instant.parse("2026-06-01T15:00:00Z");
+
     @Autowired
     private CarDao dao;
 
     @Autowired
-    private CarSearchDao searchDao;
+    private TestClock clock;
 
     @PersistenceContext
     private EntityManager em;
 
     private long ownerId;
+
+    @BeforeEach
+    void fixToday() {
+        clock.fixAt(TODAY);
+    }
+
+    @AfterEach
+    void restoreClock() {
+        clock.useSystemTime();
+    }
 
     @BeforeEach
     void seedOwner() {
@@ -79,8 +91,8 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         final OffsetDateTime updatedAt = jdbcTemplate.queryForObject(
                 "SELECT updated_at FROM cars WHERE id = ?", OffsetDateTime.class, created.getId());
         Assertions.assertEquals("active", status);
-        Assertions.assertNotNull(createdAt);
-        Assertions.assertNotNull(updatedAt);
+        Assertions.assertEquals(TODAY, createdAt.toInstant());
+        Assertions.assertEquals(TODAY, updatedAt.toInstant());
     }
 
     @Test
@@ -109,172 +121,6 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testEntityMutationFlushesStatusToLowercaseInDb() {
-        // 1. Arrange — seed via JdbcTemplate, then load through the EntityManager (not the DAO under test).
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain, status, created_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                ownerId, "CCC333", "MANUAL", "GASOLINE",
-                "active", now, now);
-        final long carId = jdbcTemplate.queryForObject(
-                "SELECT id FROM cars WHERE plate = ?", Long.class, "CCC333");
-        final Car managed = em.find(Car.class, carId);
-
-        // 2. Act
-        managed.setStatus(Car.Status.LACK_DOC);
-        em.flush();
-
-        // 3. Assert
-        final String status = jdbcTemplate.queryForObject(
-                "SELECT status FROM cars WHERE id = ?", String.class, carId);
-        Assertions.assertEquals("lack_doc", status);
-    }
-
-    /**
-     * Seeds the market-insight fixture: catalog + three active cars (two Corolla peers, one
-     * Ford Ka outlier). Corolla A has segment prices 80/50 (per-car MIN = 50), Corolla B has
-     * 120, and the Ka has 200 (must never leak into Corolla stats). Returns Corolla A's id so
-     * the exclusion variant can leave it out.
-     */
-    private long seedCorollaMarketInsightFixture() {
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Toyota", true);
-        final long toyotaBrandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Toyota");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                toyotaBrandId, "Corolla", true, "SEDAN");
-        final long corollaModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Corolla");
-
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Ford", true);
-        final long fordBrandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Ford");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                fordBrandId, "Ka", true, "HATCHBACK");
-        final long kaModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Ka");
-
-        final long corollaAId = insertCar(
-                ownerId, "COR001", corollaModelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        final long corollaBId = insertCar(
-                ownerId, "COR002", corollaModelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
-        final long kaId = insertCar(
-                ownerId, "KA0001", kaModelId,
-                2018, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertOfferedAvailability(corollaAId, new BigDecimal("80.00"), t);
-        insertOfferedAvailability(corollaAId, new BigDecimal("50.00"), t.plusDays(1));
-        insertOfferedAvailability(corollaBId, new BigDecimal("120.00"), t);
-        insertOfferedAvailability(kaId, new BigDecimal("200.00"), t);
-        return corollaAId;
-    }
-
-    @Test
-    void testFindActiveDayPriceMarketInsightByBrandAndModelAggregatesPerCarMinPrice() {
-        // 1. Arrange
-        seedCorollaMarketInsightFixture();
-
-        // 2. Act — market stats for Toyota Corolla (two cars, per-car min prices 50 and 120).
-        final Optional<CarPriceMarketInsight> market = searchDao.findActiveDayPriceMarketInsightByBrandAndModel(
-                "Toyota", "Corolla", null);
-
-        // 3. Assert — per-car MIN aggregation (not raw segment count), Ka excluded by model.
-        Assertions.assertTrue(market.isPresent());
-        final CarPriceMarketInsight insight = market.get();
-        Assertions.assertEquals(0, new BigDecimal("50.00").compareTo(insight.getMinPrice()));
-        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(insight.getMaxPrice()));
-        Assertions.assertEquals(0, new BigDecimal("85.00").compareTo(insight.getAveragePrice()));
-        Assertions.assertEquals(2L, insight.getSampleCount());
-    }
-
-    @Test
-    void testFindActiveDayPriceMarketInsightByBrandAndModelExcludesGivenCar() {
-        // 1. Arrange
-        final long corollaAId = seedCorollaMarketInsightFixture();
-
-        // 2. Act — same pair but excluding Corolla A: only Corolla B (min price 120) remains.
-        final Optional<CarPriceMarketInsight> excludingCorollaA = searchDao.findActiveDayPriceMarketInsightByBrandAndModel(
-                "Toyota", "Corolla", corollaAId);
-
-        // 3. Assert
-        Assertions.assertTrue(excludingCorollaA.isPresent());
-        final CarPriceMarketInsight excluded = excludingCorollaA.get();
-        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(excluded.getMinPrice()));
-        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(excluded.getMaxPrice()));
-        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(excluded.getAveragePrice()));
-        Assertions.assertEquals(1L, excluded.getSampleCount());
-    }
-
-    @Test
-    void testFindActiveDayPricesForBrandModelPairsReturnsOneRowPerEligibleCarAcrossPairs() {
-        // 1. Arrange — same fixture shape as the single-pair insight test, but requesting both
-        // brand/model pairs in one batched call.
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Toyota", true);
-        final long toyotaBrandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Toyota");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                toyotaBrandId, "Corolla", true, "SEDAN");
-        final long corollaModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Corolla");
-
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Ford", true);
-        final long fordBrandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Ford");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                fordBrandId, "Ka", true, "HATCHBACK");
-        final long kaModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Ka");
-
-        final long corollaAId = insertCar(
-                ownerId, "COR001", corollaModelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        final long corollaBId = insertCar(
-                ownerId, "COR002", corollaModelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
-        final long kaId = insertCar(
-                ownerId, "KA0001", kaModelId,
-                2018, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertOfferedAvailability(corollaAId, new BigDecimal("80.00"), t);
-        insertOfferedAvailability(corollaAId, new BigDecimal("50.00"), t.plusDays(1));
-        insertOfferedAvailability(corollaBId, new BigDecimal("120.00"), t);
-        insertOfferedAvailability(kaId, new BigDecimal("200.00"), t);
-
-        // 2. Act — one call for both pairs at once (this is what replaced the former per-card N+1 loop).
-        final List<CarModelPriceSample> samples =
-                searchDao.findActiveDayPricesForBrandModelPairs(List.of("Toyota", "Ford"), List.of("Corolla", "Ka"));
-
-        // 3. Assert — one row per eligible car (its per-car MIN(day_price)), across both pairs.
-        Assertions.assertEquals(3, samples.size());
-        final var byCarId = samples.stream()
-                .collect(Collectors.toMap(CarModelPriceSample::getCarId, s -> s));
-        Assertions.assertEquals(0, new BigDecimal("50.00").compareTo(byCarId.get(corollaAId).getMinPrice()));
-        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(byCarId.get(corollaBId).getMinPrice()));
-        Assertions.assertEquals(0, new BigDecimal("200.00").compareTo(byCarId.get(kaId).getMinPrice()));
-        Assertions.assertEquals("Ka", byCarId.get(kaId).getModel());
-    }
-
-    @Test
-    void testFindActiveDayPricesForBrandModelPairsReturnsEmptyForEmptyInput() {
-        // 1. Arrange — no fixtures needed.
-
-        // 2. Act
-        final List<CarModelPriceSample> samples =
-                searchDao.findActiveDayPricesForBrandModelPairs(List.of(), List.of());
-
-        // 3. Assert
-        Assertions.assertTrue(samples.isEmpty());
-    }
-
-    @Test
     void testUpdateMinimumRentalDaysPersistsValueViaJdbcTemplate() {
         // 1. Arrange — seed catalog + a car directly via JdbcTemplate (no DAO call).
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", true);
@@ -298,116 +144,6 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         final int persisted = jdbcTemplate.queryForObject(
                 "SELECT minimum_rental_days FROM cars WHERE id = ?", Integer.class, carId);
         Assertions.assertEquals(3, persisted);
-    }
-
-    @Test
-    void testSearchCarCardsExcludesCarsWhoseMinimumRentalDaysExceedsRangeLength() {
-        // 1. Arrange — seed catalog + two cars directly via JdbcTemplate (no DAO call).
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Hyundai", true);
-        final long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Hyundai");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Elantra", true, "SEDAN");
-        final long modelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Elantra");
-
-        final long fitsMinId = insertCar(
-                ownerId, "HYU001", modelId,
-                2022, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
-        final long exceedsMinId = insertCar(
-                ownerId, "HYU002", modelId,
-                2022, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2030-01-01T00:00:00Z");
-        insertOfferedAvailability(fitsMinId, LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 30),
-                new BigDecimal("50.00"), createdAt);
-        insertOfferedAvailability(exceedsMinId, LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 30),
-                new BigDecimal("50.00"), createdAt);
-
-        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = ? WHERE id = ?", 1, fitsMinId);
-        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = ? WHERE id = ?", 5, exceedsMinId);
-
-        // Search range of 1 day: only fitsMin (minDays=1) should appear; exceedsMin (minDays=5) excluded.
-        final Instant rangeStart = LocalDate.of(2030, 6, 10)
-                .atStartOfDay(AppTimezone.WALL_ZONE).toInstant();
-        final Instant rangeEndExclusive = LocalDate.of(2030, 6, 11)
-                .atStartOfDay(AppTimezone.WALL_ZONE).toInstant();
-        final CarSearchCriteria criteria = CarSearchCriteria.builder()
-                .availabilityRange(rangeStart, rangeEndExclusive)
-                .browseWallDate(LocalDate.of(2030, 6, 1))
-                .page(0)
-                .uiPageSize(10)
-                .sortBy("date")
-                .sortDirection("desc")
-                .build();
-
-        // 2. Act
-        final Page<CarCard> result = searchDao.searchCarCards(criteria);
-
-        // 3. Assert
-        final List<Long> ids = result.getContent().stream()
-                .map(CarCard::getCarId)
-                .collect(Collectors.toList());
-        Assertions.assertTrue(ids.contains(fitsMinId), "Car with minDays=1 should be included");
-        Assertions.assertFalse(ids.contains(exceedsMinId), "Car with minDays=5 should be excluded for 1-day range");
-    }
-
-    @Test
-    void testSearchCarCardsWithAvailabilityRangeReturnsOnlyCarsCoveringWholeWallRange() {
-        // 1. Arrange — seed catalog + two cars directly via JdbcTemplate (no DAO call).
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Toyota", true);
-        final long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Toyota");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Corolla", true, "SEDAN");
-        final long modelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Corolla");
-
-        final long outsideRangeId = insertCar(
-                ownerId, "OUT111", modelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        final long coversRangeId = insertCar(
-                ownerId, "IN1111", modelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
-
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-06-01T10:00:00Z");
-        insertOfferedAvailability(
-                outsideRangeId,
-                LocalDate.of(2026, 6, 1),
-                LocalDate.of(2026, 6, 10),
-                new BigDecimal("20.00"),
-                createdAt);
-        insertOfferedAvailability(
-                coversRangeId,
-                LocalDate.of(2026, 6, 15),
-                LocalDate.of(2026, 6, 30),
-                new BigDecimal("25.00"),
-                createdAt.plusMinutes(1));
-
-        final Instant rangeStart = LocalDate.of(2026, 6, 15)
-                .atStartOfDay(AppTimezone.WALL_ZONE)
-                .toInstant();
-        final Instant rangeEndExclusive = LocalDate.of(2026, 6, 19)
-                .atStartOfDay(AppTimezone.WALL_ZONE)
-                .toInstant();
-        final CarSearchCriteria criteria = CarSearchCriteria.builder()
-                .availabilityRange(rangeStart, rangeEndExclusive)
-                .browseWallDate(LocalDate.of(2026, 6, 1))
-                .page(0)
-                .uiPageSize(10)
-                .sortBy("date")
-                .sortDirection("desc")
-                .build();
-
-        // 2. Act
-        final Page<CarCard> result = searchDao.searchCarCards(criteria);
-
-        // 3. Assert
-        Assertions.assertEquals(1, result.getContent().size());
-        Assertions.assertEquals(coversRangeId, result.getContent().get(0).getCarId());
-        Assertions.assertEquals(1L, result.getTotalItems());
     }
 
     @Test
@@ -485,82 +221,135 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(coverPictureId, card.get().getCoverPictureId());
     }
 
-    /**
-     * Seeds two cars (one of a regular owner, one of a blocked owner) sharing brand/model and
-     * availability period so the catalog visibility contract can be exercised in isolation by
-     * each consumer of the blocked-owner filter.
-     */
-    private long[] seedBlockedOwnerCatalogFixture() {
-        jdbcTemplate.update(
-                "INSERT INTO users (email, forename, surname, member_since, blocked, block_reason)"
-                        + " VALUES (?, ?, ?, CURRENT_DATE, ?, ?)",
-                "blocked-owner@test.com", "Bad", "Owner", true, "ADMIN");
-        final long blockedOwnerId = jdbcTemplate.queryForObject(
-                "SELECT id FROM users WHERE email = ?", Long.class, "blocked-owner@test.com");
+    @Test
+    void testGetOwnerCarCardsPricesCarsWithoutExpiredPeriods() {
+        // 1. Arrange — the second car has nothing left to offer, so it stays in the list without a price.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long offeredId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long expiredId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(offeredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
+        insertAvailability(expiredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10).sortBy("price").sortDirection("asc").prioritizeRefundPending(true).build();
 
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Volkswagen", true);
-        final long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Volkswagen");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Gol", true, "HATCHBACK");
-        final long modelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Gol");
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
 
-        final long visibleCarId = insertCar(
-                ownerId, "VIS001", modelId,
-                2022, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        final long hiddenCarId = insertCar(
-                blockedOwnerId, "HID001", modelId,
-                2022, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2030-01-01T00:00:00Z");
-        insertOfferedAvailability(visibleCarId, LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 30),
-                new BigDecimal("40.00"), createdAt);
-        insertOfferedAvailability(hiddenCarId, LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 30),
-                new BigDecimal("40.00"), createdAt);
-
-        return new long[] {visibleCarId, hiddenCarId};
+        // 3. Assert
+        Assertions.assertEquals(List.of(offeredId, expiredId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(new BigDecimal("80.00"), result.getContent().get(0).getDayPrice());
+        Assertions.assertNull(result.getContent().get(1).getDayPrice());
+        Assertions.assertEquals(2L, result.getTotalItems());
     }
 
     @Test
-    void testSearchCarCardsExcludesCarsOfBlockedOwners() {
+    void testGetOwnerCarCardsBringTheIdsOfAPendingModelAndItsBrand() {
         // 1. Arrange
-        final long[] ids = seedBlockedOwnerCatalogFixture();
-        final long visibleCarId = ids[0];
-        final long hiddenCarId = ids[1];
-        final CarSearchCriteria criteria = CarSearchCriteria.builder()
-                .browseWallDate(LocalDate.of(2030, 6, 1))
-                .sortBy("date").sortDirection("desc")
+        final long modelId = insertModel("Fiat", "Cronos");
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE WHERE id = ?", modelId);
+        insertCar(ownerId, "PEN001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(
+                OwnerCarSearchCriteria.builderFor(ownerId).page(0).pageSize(10).build());
+
+        // 3. Assert
+        final CarCard card = result.getContent().get(0);
+        Assertions.assertEquals(Long.valueOf(modelId), card.getModelId());
+        Assertions.assertEquals(Long.valueOf(brandIdOf(modelId)), card.getBrandId());
+    }
+
+    @Test
+    void testGetOwnerCarCardsBringACarWithoutAModel() {
+        // 1. Arrange — an admin rejected its model
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long carId = insertCar(
+                ownerId, "NOM001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET model_id = NULL WHERE id = ?", carId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(
+                OwnerCarSearchCriteria.builderFor(ownerId).page(0).pageSize(10).build());
+
+        // 3. Assert
+        final CarCard card = result.getContent().get(0);
+        Assertions.assertEquals(carId, card.getCarId());
+        Assertions.assertNull(card.getModelId());
+        Assertions.assertNull(card.getBrandId());
+    }
+
+    @Test
+    void testGetOwnerCarCardsFiltersByThePriceShownOnTheCard() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), "100.00", "offered", t);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10).minPrice(new BigDecimal("80.00")).build();
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
+        Assertions.assertEquals(0L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetOwnerCarCardsCountsOnlyTheCarsThatMatchEveryFilter() {
+        // 1. Arrange
+        final long corollaId = insertModel("Toyota", "Corolla");
+        final long kaId = insertModel("Ford", "Ka");
+        final long matchId = insertCar(
+                ownerId, "COR001", corollaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(ownerId, "COR002", corollaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
+        insertCar(ownerId, "KA0001", kaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10)
+                .carStatusFilters(List.of("active"))
+                .textQuery("corolla")
+                .carTypes(List.of(Car.Type.SEDAN))
+                .transmissions(List.of(Car.Transmission.MANUAL))
+                .powertrains(List.of(Car.Powertrain.GASOLINE))
+                .sortBy("name").sortDirection("asc")
                 .build();
 
-        // 2. Act — Act the public browse pagination API.
-        final Page<CarCard> page = searchDao.searchCarCards(criteria);
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
 
-        // 3. Assert — only the car owned by the non-blocked owner is visible to consumers.
-        final List<Long> visibleIds = page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList());
-        Assertions.assertTrue(visibleIds.contains(visibleCarId), "Car of non-blocked owner must be browse-visible");
-        Assertions.assertFalse(visibleIds.contains(hiddenCarId), "Car of blocked owner must be hidden from the catalog");
+        // 3. Assert
+        Assertions.assertEquals(List.of(matchId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(1L, result.getTotalItems());
     }
 
     @Test
-    void testGetMostRecentCarCardsExcludesCarsOfBlockedOwners() {
+    void testGetOwnerCarCardsKeepsTheCarsThatReachTheMinimumRating() {
         // 1. Arrange
-        seedBlockedOwnerCatalogFixture();
+        final long modelId = insertModel("Toyota", "Corolla");
+        insertRatedCar("COR001", modelId, "3.90");
+        final long ratedFourId = insertRatedCar("COR002", modelId, "4.00");
+        insertRatedCar("COR003", modelId, null);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10)
+                .minimumRatings(List.of(MinimumRating.FIVE, MinimumRating.FOUR))
+                .build();
 
-        // 2. Act — the recent-cars endpoint owns its own COUNT and must apply the same blocked-owner filter.
-        final long browseCount = searchDao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1), null).getTotalItems();
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
 
-        // 3. Assert — only the car owned by the non-blocked owner is counted.
-        Assertions.assertEquals(1L, browseCount, "Recent-cars total must exclude blocked-owner listings");
+        // 3. Assert
+        Assertions.assertEquals(List.of(ratedFourId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
     }
 
-    /**
-     * Seeds a row in {@code cars} via {@link #jdbcTemplate} so DAO tests do not call the DAO
-     * under test in their Arrange. Mirrors the columns {@code CarJpaDao.createCar} would write:
-     * {@code status='active'}, {@code created_at}/{@code updated_at} = now (UTC), and the
-     * {@code minimum_rental_days} default of 1 from the schema.
-     */
     @Test
     void testFindAllCarsPaginatedFiltersByStatus() {
         // 1.Arrange
@@ -685,6 +474,14 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT id FROM cars WHERE plate = ?", Long.class, plate);
     }
 
+    private long insertRatedCar(final String plate, final long carModelId, final String ratingAvg) {
+        final long carId = insertCar(
+                ownerId, plate, carModelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET rating_avg = ? WHERE id = ?",
+                ratingAvg == null ? null : new BigDecimal(ratingAvg), carId);
+        return carId;
+    }
+
     private void insertOfferedAvailability(
             final long carId,
             final BigDecimal dayPrice,
@@ -703,6 +500,16 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
             final LocalDate endDate,
             final BigDecimal dayPrice,
             final OffsetDateTime createdAt) {
+        insertAvailability(carId, startDate, endDate, dayPrice.toPlainString(), "offered", createdAt);
+    }
+
+    private void insertAvailability(
+            final long carId,
+            final LocalDate startDate,
+            final LocalDate endDate,
+            final String dayPrice,
+            final String kind,
+            final OffsetDateTime createdAt) {
         jdbcTemplate.update(
                 "INSERT INTO car_availability (car_id, start_date, end_date, day_price, "
                         + "start_point_street, check_in_time, check_out_time, kind, created_at, updated_at) "
@@ -710,11 +517,11 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 carId,
                 startDate,
                 endDate,
-                dayPrice,
+                new BigDecimal(dayPrice),
                 "Belgrano",
                 LocalTime.of(10, 0),
                 LocalTime.of(18, 0),
-                "offered",
+                kind,
                 createdAt,
                 createdAt);
     }
@@ -722,20 +529,11 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testGetCarByIdForUpdateRereadsACarAlreadyLoadedInMemory() {
         // 1. Arrange — the car is cached in the persistence context, then the row changes underneath.
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Fiat", true);
-        final Long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Fiat");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Cronos", true, "SEDAN");
-        final Long carModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Cronos");
-        final Car created = dao.createCar(
-                ownerId, "LCK001", carModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", created.getId());
+        final Car car = loadedActiveCar("LCK001");
+        jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", car.getId());
 
         // 2. Act
-        final Car locked = dao.getCarByIdForUpdate(created.getId()).orElseThrow();
+        final Car locked = dao.getCarByIdForUpdate(car.getId()).orElseThrow();
 
         // 3. Assert — the locking read sees the current row, not the stale cached value.
         Assertions.assertEquals(Car.Status.PAUSED, locked.getStatus());
@@ -743,17 +541,10 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
     /** An ACTIVE car already loaded into the persistence context. */
     private Car loadedActiveCar(final String plate) {
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Lock" + plate, true);
-        final Long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Lock" + plate);
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Model" + plate, true, "SEDAN");
-        final Long carModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Model" + plate);
-        final Car created = dao.createCar(
-                ownerId, plate, carModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        return dao.getCarById(created.getId()).orElseThrow();
+        final long carId = insertCar(
+                ownerId, plate, insertModel("Lock" + plate, "Model" + plate),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        return em.find(Car.class, carId);
     }
 
     @Test
@@ -794,9 +585,62 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final boolean updated = dao.updateCarStatusIfCurrent(car.getId(), Car.Status.LACK_DOC, Car.Status.ACTIVE);
+        em.flush();
 
         // 3. Assert — the compare-and-set does not overwrite the pause
         Assertions.assertFalse(updated);
+        Assertions.assertEquals("paused", jdbcTemplate.queryForObject(
+                "SELECT status FROM cars WHERE id = ?", String.class, car.getId()));
+    }
+
+    @Test
+    void testUpdateCarStatusIfCurrentStoresTheNewStatusWhenTheRowHasTheExpectedOne() {
+        // 1. Arrange
+        final long carId = insertCar(
+                ownerId, "LCK007", insertModel("Fiat", "Cronos"),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final boolean updated = dao.updateCarStatusIfCurrent(carId, Car.Status.LACK_DOC, Car.Status.ACTIVE);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertTrue(updated);
+        Assertions.assertEquals("lack_doc", jdbcTemplate.queryForObject(
+                "SELECT status FROM cars WHERE id = ?", String.class, carId));
+    }
+
+    @Test
+    void testTheStatusAnAdminPauseInterruptedIsStored() {
+        // 1. Arrange
+        final Car car = loadedActiveCar("LCK005");
+        car.setStatus(Car.Status.PAUSED);
+
+        // 2. Act
+        car.pauseByAdmin();
+        em.flush();
+
+        // 3. Assert
+        final Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT status, status_before_admin_pause FROM cars WHERE id = ?", car.getId());
+        Assertions.assertEquals("admin_paused", row.get("status"));
+        Assertions.assertEquals("paused", row.get("status_before_admin_pause"));
+    }
+
+    @Test
+    void testGetCarByIdReadsTheStatusAnAdminPauseInterrupted() {
+        // 1. Arrange
+        final long carId = insertCar(
+                ownerId, "LCK006", insertModel("Lock6", "Model6"),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update(
+                "UPDATE cars SET status = 'admin_paused', status_before_admin_pause = 'paused' WHERE id = ?", carId);
+
+        // 2. Act
+        final Car car = dao.getCarById(carId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(Car.Status.PAUSED), car.getStatusBeforeAdminPause());
     }
 
     @Test
@@ -829,5 +673,141 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert — a fixed lock order for callers that lock them one by one
         Assertions.assertEquals(List.of(9001L, 9002L), cars.stream().map(Car::getId).toList());
+    }
+
+    @Test
+    void testFindCarCardsKeepsTheOrderAskedAndPricesWithoutExpiredPeriods() {
+        // 1. Arrange — the paused car has nothing left to offer
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long offeredId = insertCar(
+                ownerId, "CRD001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long pausedId = insertCar(
+                ownerId, "CRD002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", pausedId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(offeredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
+        insertAvailability(pausedId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of(pausedId, offeredId));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(pausedId, offeredId), cards.stream().map(CarCard::getCarId).toList());
+        Assertions.assertNull(cards.get(0).getDayPrice());
+        Assertions.assertEquals(new BigDecimal("80.00"), cards.get(1).getDayPrice());
+    }
+
+    @Test
+    void testFindCarCardsBringsACarWithoutAModel() {
+        // 1. Arrange — an admin rejected its model
+        final long carId = insertCar(ownerId, "CRD003", insertModel("Fiat", "Cronos"), 2021,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET model_id = NULL WHERE id = ?", carId);
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of(carId));
+
+        // 3. Assert
+        Assertions.assertEquals(1, cards.size());
+        Assertions.assertNull(cards.get(0).getModelId());
+        Assertions.assertNull(cards.get(0).getBrandId());
+    }
+
+    @Test
+    void testFindCarCardsLeavesOutAMissingCar() {
+        // 1. Arrange — no car has this id
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of(987654L));
+
+        // 3. Assert
+        Assertions.assertTrue(cards.isEmpty());
+    }
+
+    @Test
+    void testFindCarCardsReturnsNoCardsForNoCars() {
+        // 1. Arrange
+        insertCar(ownerId, "CRD004", insertModel("Fiat", "Cronos"), 2021,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final List<CarCard> cards = dao.findCarCards(List.of());
+
+        // 3. Assert
+        Assertions.assertTrue(cards.isEmpty());
+    }
+
+    @Test
+    void testExistsByOwnerAndModelFindsADeactivatedCarOfTheModel() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long carId = insertCar(
+                ownerId, "EXM001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", carId);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndModel(ownerId, modelId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsByOwnerAndModelIgnoresOtherModelsAndOtherOwners() {
+        // 1. Arrange — the owner has a car of another model, and someone else one of this model
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long otherModelId = insertModel("Ford", "Ka");
+        insertCar(ownerId, "EXM002", otherModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(insertOtherOwner(), "EXM003", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndModel(ownerId, modelId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
+    void testExistsByOwnerAndBrandFindsACarOfAnyModelOfTheBrand() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        insertCar(ownerId, "EXB001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndBrand(ownerId, brandIdOf(modelId));
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsByOwnerAndBrandIgnoresOtherBrandsOtherOwnersAndCarsWithoutAModel() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long otherModelId = insertModel("Ford", "Ka");
+        insertCar(ownerId, "EXB002", otherModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(insertOtherOwner(), "EXB003", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, 'EXB004', 'MANUAL', 'GASOLINE')",
+                ownerId);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndBrand(ownerId, brandIdOf(modelId));
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    private long brandIdOf(final long modelId) {
+        return jdbcTemplate.queryForObject("SELECT brand_id FROM car_models WHERE id = ?", Long.class, modelId);
+    }
+
+    private long insertOtherOwner() {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "other-owner@test.com", "Other", "Owner");
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "other-owner@test.com");
     }
 }

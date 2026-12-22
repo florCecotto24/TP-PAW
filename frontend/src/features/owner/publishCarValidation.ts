@@ -107,61 +107,6 @@ function isImageFile(file: File): boolean {
   return isGalleryImageFile(file);
 }
 
-export type PublishCarValidationInput = {
-  brandSel: string;
-  modelSel: string;
-  newBrandName: string;
-  newModelName: string;
-  plate: string;
-  year: string;
-  description: string;
-  pictures: File[];
-  insurance: File | null;
-};
-
-export const PUBLISH_GALLERY_ERROR_KEYS: ReadonlySet<string> = new Set([
-  'owner.publish.errors.picturesRequired',
-  'owner.publish.errors.picturesMax',
-  'owner.publish.errors.notGalleryMedia',
-  'owner.publish.errors.imageTooLarge',
-  'owner.publish.errors.videoTooLarge',
-  'owner.publish.errors.photoRequired',
-]);
-
-/** Every i18n key (`owner.publish.errors.*`) that fails, in form order; empty when OK. */
-export function publishCarValidationErrors(input: PublishCarValidationInput): string[] {
-  const upload = uploadLimits();
-  const maxImageBytes = megabytesToBytes(upload.maxImageMegabytes);
-  const maxVideoBytes = megabytesToBytes(upload.maxCarGalleryVideoMegabytes);
-  const maxInsuranceBytes = megabytesToBytes(upload.maxProfileDocumentMegabytes);
-  const OTHER = '__other__';
-  const errors: string[] = [];
-  const add = (key: string | null) => {
-    if (key) errors.push(key);
-  };
-
-  if (!input.brandSel) {
-    errors.push('owner.publish.errors.brandRequired');
-  } else if (input.brandSel === OTHER) {
-    add(validatePublishNewBrandName(input.newBrandName));
-  }
-
-  if (input.brandSel === OTHER) {
-    if (input.modelSel !== OTHER) errors.push('owner.publish.errors.modelRequired');
-  } else if (!input.modelSel) {
-    errors.push('owner.publish.errors.modelSelectRequired');
-  }
-
-  if (input.modelSel === OTHER) add(validatePublishNewModelName(input.newModelName));
-
-  add(validatePublishPlate(input.plate));
-  add(validatePublishCarYear(input.year));
-  add(validatePublishDescription(input.description));
-  add(validateGalleryFiles(input.pictures, maxImageBytes, maxVideoBytes));
-  add(validateInsuranceFile(input.insurance, maxInsuranceBytes));
-  return errors;
-}
-
 export type ValidateGalleryOptions = {
   /**
    * When false, skips the “at least one photo” rule so the picker can accept
@@ -203,12 +148,19 @@ export function galleryNeedsPhoto(files: File[]): boolean {
   return files.length > 0 && !files.some(isImageFile);
 }
 
-export function validateInsuranceFile(
-  file: File | null,
-  maxInsuranceBytes = megabytesToBytes(uploadLimits().maxProfileDocumentMegabytes),
-): string | null {
+/** The content types the server takes for an insurance document. */
+export const INSURANCE_CONTENT_TYPES: readonly string[] = [
+  'application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+];
+
+/** Type and size of the insurance document, as the server checks them. Without a file there is nothing to check. */
+export function validateInsuranceFile(file: File | null): string | null {
   if (!file) return null;
-  if (file.size > maxInsuranceBytes) return 'owner.publish.errors.insuranceTooLarge';
+  if (!INSURANCE_CONTENT_TYPES.includes(file.type.toLowerCase())) return 'owner.publish.errors.insuranceInvalid';
+  if (file.size === 0) return 'owner.publish.errors.insuranceEmpty';
+  if (file.size > megabytesToBytes(uploadLimits().maxProfileDocumentMegabytes)) {
+    return 'owner.publish.errors.insuranceTooLarge';
+  }
   return null;
 }
 
@@ -252,12 +204,11 @@ export function publishValidationMessage(t: TFunction, raw: string | undefined):
 }
 
 /** UI maxlength / size hints for the publish form (from client config). */
-export function carValidationLimits({ car: limits, upload }: ClientConfigDto) {
+export function carValidationLimits({ car: limits }: ClientConfigDto) {
   return {
     brandMaxLength: limits.brandMaxLength,
     modelMaxLength: limits.modelMaxLength,
     plateMaxLength: limits.plateMaxLength,
     descriptionMaxLength: limits.descriptionMaxLength,
-    maxInsuranceBytes: megabytesToBytes(upload.maxProfileDocumentMegabytes),
   };
 }

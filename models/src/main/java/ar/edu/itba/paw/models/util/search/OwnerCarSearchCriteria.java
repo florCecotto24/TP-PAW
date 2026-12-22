@@ -3,6 +3,8 @@ package ar.edu.itba.paw.models.util.search;
 import java.math.BigDecimal;
 import java.util.List;
 
+import ar.edu.itba.paw.models.domain.car.Car;
+
 /**
  * Immutable filters and paging for an owner's "my cars" grid (status, text query, vehicle facets, price,
  * sort, refund-priority).
@@ -25,6 +27,8 @@ import java.util.List;
  */
 public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
+    private static final List<String> PUBLIC_STATUS_FILTERS = List.of("active");
+
     private final long ownerId;
     private final List<String> carStatusFilters;
     private final String textQuery;
@@ -33,19 +37,19 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
     /**
      * When true, the DAO pre-sorts the result so cars with at least one reservation pending a refund-proof
      * upload come first (then the user-selected sort applies as a secondary criterion). Only the owner's
-     * own /my-cars hub uses this — counterparty-profile grids leave it false because the visiting user
-     * has no need to see the owner's refund obligations.
+     * own /my-cars hub uses this: it is always false in a public listing, whose order must not tell
+     * visitors about the owner's refund obligations.
      */
     private final boolean prioritizeRefundPending;
 
     private OwnerCarSearchCriteria(final Builder b) {
         super(b.page, b.pageSize, b.carTypes, b.transmissions, b.powertrains,
-                b.minPrice, b.maxPrice, b.ratingBands, b.sortBy, b.sortDirection);
+                b.minPrice, b.maxPrice, b.minimumRatings, b.sortBy, b.sortDirection);
         this.ownerId = b.ownerId;
         this.carStatusFilters = b.carStatusFilters == null ? List.of() : List.copyOf(b.carStatusFilters);
         this.textQuery = b.textQuery != null && !b.textQuery.isBlank() ? b.textQuery.trim() : null;
         this.excludeCarId = b.excludeCarId;
-        this.prioritizeRefundPending = b.prioritizeRefundPending;
+        this.prioritizeRefundPending = b.prioritizeRefundPending && !isPublicListing();
     }
 
     /** Entry point for the builder; {@code ownerId} is the only mandatory field. */
@@ -59,6 +63,11 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
     public List<String> getCarStatusFilters() {
         return carStatusFilters;
+    }
+
+    /** The listing anyone may read: only {@code active} cars. */
+    public boolean isPublicListing() {
+        return carStatusFilters.equals(PUBLIC_STATUS_FILTERS);
     }
 
     public String getTextQuery() {
@@ -85,12 +94,12 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         private int pageSize;
         private List<String> carStatusFilters;
         private String textQuery;
-        private List<String> carTypes;
-        private List<String> transmissions;
-        private List<String> powertrains;
+        private List<Car.Type> carTypes;
+        private List<Car.Transmission> transmissions;
+        private List<Car.Powertrain> powertrains;
         private BigDecimal minPrice;
         private BigDecimal maxPrice;
-        private List<String> ratingBands;
+        private List<MinimumRating> minimumRatings;
         private String sortBy = "date";
         private String sortDirection = "desc";
         private Long excludeCarId;
@@ -120,17 +129,17 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder carTypes(final List<String> carTypes) {
+        public Builder carTypes(final List<Car.Type> carTypes) {
             this.carTypes = carTypes;
             return this;
         }
 
-        public Builder transmissions(final List<String> transmissions) {
+        public Builder transmissions(final List<Car.Transmission> transmissions) {
             this.transmissions = transmissions;
             return this;
         }
 
-        public Builder powertrains(final List<String> powertrains) {
+        public Builder powertrains(final List<Car.Powertrain> powertrains) {
             this.powertrains = powertrains;
             return this;
         }
@@ -145,8 +154,8 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder ratingBands(final List<String> ratingBands) {
-            this.ratingBands = ratingBands;
+        public Builder minimumRatings(final List<MinimumRating> minimumRatings) {
+            this.minimumRatings = minimumRatings;
             return this;
         }
 

@@ -10,13 +10,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.file.StoredFileService;
 
@@ -38,12 +44,24 @@ class CarGalleryMediaServiceImplTest {
     private CarPictureService carPictureService;
     @Mock
     private CarService carService;
+    @Mock
+    private CarGalleryUploadPolicy carGalleryUploadPolicy;
 
     private CarGalleryMediaServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new CarGalleryMediaServiceImpl(imageService, storedFileService, carPictureService, carService);
+        service = new CarGalleryMediaServiceImpl(
+                imageService, storedFileService, carPictureService, carService, carGalleryUploadPolicy);
+        Mockito.lenient().when(carGalleryUploadPolicy.getMaxItems()).thenReturn(8);
+        final Car car = Car.builder()
+                .id(CAR_ID)
+                .owner(User.identities(OWNER_ID, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
     }
 
     private void givenThePngIsStored() {
@@ -84,6 +102,42 @@ class CarGalleryMediaServiceImplTest {
     }
 
     @Test
+    void testAppendGalleryMediaFillsTheLastPlaceOfTheGallery() {
+        // 1. Arrange
+        givenThePngIsStored();
+        final CarPicture expected = Mockito.mock(CarPicture.class);
+        Mockito.when(carPictureService.countByCarId(CAR_ID)).thenReturn(7L);
+        Mockito.when(carPictureService.findMaxDisplayOrderByCarId(CAR_ID)).thenReturn(7);
+        Mockito.when(carPictureService.createCarPicture(CAR_ID, IMAGE_ID, 8)).thenReturn(expected);
+
+        // 2. Act
+        final CarPicture created = service.appendGalleryMedia(
+                OWNER_ID, CAR_ID, new GalleryMediaUpload("car.png", "image/png", PNG));
+
+        // 3. Assert
+        Assertions.assertSame(expected, created);
+    }
+
+    @Test
+    void testAppendGalleryMediaCountsTheGalleryUnderTheLock() {
+        // 1. Arrange — another upload took the last place before this one got the lock
+        final AtomicLong items = new AtomicLong(7);
+        Mockito.doAnswer(invocation -> {
+            items.set(8);
+            return null;
+        }).when(carService).lockForGalleryWrite(OWNER_ID, CAR_ID);
+        Mockito.when(carPictureService.countByCarId(CAR_ID)).thenAnswer(invocation -> items.get());
+        final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
+
+        // 2. Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> service.appendGalleryMedia(OWNER_ID, CAR_ID, photo));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_GALLERY_TOO_MANY_ITEMS, thrown.getMessageCode());
+    }
+
+    @Test
     void testAppendGalleryMediaStoresTheVideoWithTheTypeReadFromItsBytes() {
         // 1. Arrange — the browser did not know the type of the file and sent a generic one.
         final StoredFile video = StoredFile.identified(VIDEO_ID, User.identities(OWNER_ID, "o@test.com", "O", "O"),
@@ -98,6 +152,27 @@ class CarGalleryMediaServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(expected, created);
+    }
+
+    @Test
+    void testAppendGalleryMediaToAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+        final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(
+                CarNotFoundException.class, () -> service.appendGalleryMedia(OWNER_ID, CAR_ID, photo));
+    }
+
+    @Test
+    void testAppendGalleryMediaToACarOfSomeoneElseIsNotFound() {
+        // 1. Arrange
+        final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(
+                CarNotFoundException.class, () -> service.appendGalleryMedia(OWNER_ID + 1, CAR_ID, photo));
     }
 
     @Test
