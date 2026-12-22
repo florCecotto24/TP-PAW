@@ -811,6 +811,7 @@ class OpenApiContractTest {
         dto.setRatingAvg(new BigDecimal("4.50"));
         dto.setDayPrice(new BigDecimal("12000.00"));
         dto.setModelValidated(true);
+        dto.setPriceMarketPosition("at_market");
         dto.setPriceMarketPositionModifier("at_market");
         dto.setMarketAveragePrice(new BigDecimal("11800.00"));
         dto.setMarketSampleCount(12L);

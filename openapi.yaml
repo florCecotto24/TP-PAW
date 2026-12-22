@@ -3025,7 +3025,7 @@ components:
     PriceMarketPosition:
       type: string
       enum: [below_market, at_market, above_market]
-      description: Consumer browse card badge relative to same brand/model market average.
+      description: Precio de un auto frente al promedio de los de su marca y modelo (por debajo, en línea, por encima).
 
     CarSummaryDto:
       type: object
@@ -3045,12 +3045,30 @@ components:
           nullable: true
           description: Lowest active day price when published.
         modelValidated: { type: boolean }
+        priceMarketPosition:
+          allOf:
+            - $ref: "#/components/schemas/PriceMarketPosition"
+          nullable: true
+          description: >
+            Posición del precio desde de este auto frente al promedio de su marca y modelo; null sin precio o
+            sin autos con los que compararlo. Las cifras son de `price-insight`.
         priceMarketPositionModifier:
           allOf:
             - $ref: "#/components/schemas/PriceMarketPosition"
           nullable: true
-        marketAveragePrice: { type: number, nullable: true }
-        marketSampleCount: { type: integer, format: int64, nullable: true }
+          deprecated: true
+          description: Mismo valor que `priceMarketPosition`.
+        marketAveragePrice:
+          type: number
+          nullable: true
+          deprecated: true
+          description: Es de `price-insight` (`links.price-insight`).
+        marketSampleCount:
+          type: integer
+          format: int64
+          nullable: true
+          deprecated: true
+          description: Es de `price-insight` (`links.price-insight`).
         links:
           allOf:
             - $ref: "#/components/schemas/CarLinks"

@@ -10,7 +10,6 @@ import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
-import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 
 /**
@@ -26,6 +25,7 @@ public final class CarSummaryDto {
     private BigDecimal ratingAvg;
     private BigDecimal dayPrice;
     private boolean modelValidated;
+    private String priceMarketPosition;
     private String priceMarketPositionModifier;
     private BigDecimal marketAveragePrice;
     private Long marketSampleCount;
@@ -69,8 +69,8 @@ public final class CarSummaryDto {
         if (marketContext == null) {
             return;
         }
-        final PriceMarketPosition position = marketContext.getPosition();
-        dto.priceMarketPositionModifier = position.name().toLowerCase(Locale.ROOT);
+        dto.priceMarketPosition = marketContext.getPosition().name().toLowerCase(Locale.ROOT);
+        dto.priceMarketPositionModifier = dto.priceMarketPosition;
         dto.marketAveragePrice = marketContext.getInsight().getAveragePrice();
         dto.marketSampleCount = marketContext.getInsight().getSampleCount();
     }
@@ -137,6 +137,14 @@ public final class CarSummaryDto {
 
     public void setModelValidated(final boolean modelValidated) {
         this.modelValidated = modelValidated;
+    }
+
+    public String getPriceMarketPosition() {
+        return priceMarketPosition;
+    }
+
+    public void setPriceMarketPosition(final String priceMarketPosition) {
+        this.priceMarketPosition = priceMarketPosition;
     }
 
     public String getPriceMarketPositionModifier() {

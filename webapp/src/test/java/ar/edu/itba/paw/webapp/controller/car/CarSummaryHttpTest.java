@@ -142,7 +142,7 @@ class CarSummaryHttpTest {
 
         // 3.Assert
         assertEquals(50, item.get("dayPrice").asInt());
-        assertEquals("below_market", item.get("priceMarketPositionModifier").asText());
+        assertEquals("below_market", item.get("priceMarketPosition").asText());
     }
 
     @ParameterizedTest
