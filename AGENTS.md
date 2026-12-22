@@ -69,7 +69,7 @@ webapp compiles against service-contracts only; services and persistence are run
 
 - **models** — JPA entities (`domain/`), transport DTOs by domain (`dto/car/`, `dto/reservation/`, …; REST wire DTOs live in `webapp/.../dto/rest/`), mail payloads (`email/`), `security/UserRole` and `util/` by concern. `util/time/AppTimezone.WALL_ZONE` is the single source of the business timezone; UI page sizes live in `AppPaginationProperties` (webapp), never in services.
 - **persistence-contracts** — DAO interfaces (`CarDao`, `ReservationDao`, …).
-- **persistence** — JPA DAOs under feature packages (`persistence/car/`, `persistence/reservation/`, …) as `*JpaDao` (`LocationDao` is `CabaNeighborhoodCatalog`, loaded once at startup). Tests run against HSQLDB.
+- **persistence** — JPA DAOs under feature packages (`persistence/car/`, `persistence/reservation/`, …) as `*JpaDao` (`LocationDao` is `CabaNeighborhoodCatalog`, loaded once at startup; its public pages come from the table). Tests run against HSQLDB.
 - **service-contracts** — Service interfaces, shared exceptions, `MessageKeys` for i18n codes.
 - **services** — Business logic, email, async mail tasks, scheduling.
 - **frontend** — Vite + React 18 + TypeScript SPA (`ryden-spa`). Feature-sliced UI under `frontend/src/features/`; hypermedia client under `frontend/src/api/`.
@@ -214,9 +214,9 @@ Domain / validation exception copy: **`exception-messages.properties`** (+ `_es`
 ### Key services and DAOs (orientation)
 
 - **User**: `UserService` / `UserDao`.
-- **Car & availability**: `CarService` / `CarDao` (rows, status, locks, the owner's cards) and `CarSearchDao` (public browse, similar cars, market prices), `CarAvailabilityService` / `CarAvailabilityDao`. These DAOs and `FavCarDao` build `CarCard`s only through the package-private `CarCardAssembler` (one `JOIN FETCH` plus a batch cover lookup per page); shared SQL fragments live in `CarQueries`.
+- **Car & availability**: `CarService` / `CarDao` (rows, status, locks, the owner's cards), `CarSearchService` / `CarSearchDao` (public browse, similar cars, market prices), `CarExhaustionService` (the daily sweep of the cars left without days to offer) and `CarAvailabilityService` / `CarAvailabilityDao`. These DAOs and `FavCarDao` build `CarCard`s only through the package-private `CarCardAssembler` (one `JOIN FETCH` plus a batch cover lookup per page); shared SQL fragments live in `CarQueries`.
 - **Reservation**: `ReservationService` (and related workflow/pricing services) / `ReservationDao` (rows, locked writes and lists), plus one DAO per read-only query family: `ReservationCarStatsDao` (a car's figures), `ReservationNotificationDao` (reservations due for a scheduled email or step; the locked `claim*` writes stay in `ReservationDao`) and `ReservationRefundProofDao` (owed refund receipts). Shared JPQL fragments live in the package-private `ReservationQueries`.
-- **Email & verification**: `EmailService`, `EmailVerificationService`, `PasswordResetService` and related DAOs.
+- **Email & verification**: `EmailService` (the one mail service: it sends after the commit), `EmailVerificationService`, `PasswordResetService` and related DAOs.
 - **Images**: `ImageService` / `ImageDao` (also the reduced copies in `image_variants`, built by `ImageResizer` on upload and served with `?size=thumb|medium` on each image URN; images uploaded before them have none and are served whole), `CarPictureService` / `CarPictureDao`.
 - **Reviews / favorites / location**: matching `*Service` / `*Dao` pairs under the same feature packages.
 
@@ -330,7 +330,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 | `GET /cars/{id}/availabilities` | `availability` | The car's current periods; dates and prices needed together. |
 | `GET /cars/{id}/bookable-segments` | `bookablesegment` | Computed segments; no per-item REST URI. |
 | `GET /reservations/{id}/messages` | `message` | Chat/polling; body needed in list. |
-| `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. Models have one collection (`/models`, item `/models/{id}`); a brand's models are the `brand=<brand URN>` filter (`brand.links.models`), never a nested collection (one canonical URN per entity). `/brands` and `/models` are paginated: a picker that needs the whole list follows `Link: rel=next`. |
+| `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. Models have one collection (`/models`, item `/models/{id}`); a brand's models are the `brand=<brand URN>` filter (`brand.links.models`), never a nested collection (one canonical URN per entity). All three are paginated: a picker that needs the whole list follows `Link: rel=next`. |
 | `GET /users` (admin) | `user.private` | Admin roster of the collection itself. |
 
 When adding a collection of **existing canonical resources** referenced from another aggregate, use **pattern B**: DTOs with content and `links.self` to the canonical URN, documented in OpenAPI.
