@@ -209,9 +209,6 @@ describe('openapi.yaml contract (frontend)', () => {
       'dayPrice',
       'modelValidated',
       'priceMarketPosition',
-      'priceMarketPositionModifier',
-      'marketAveragePrice',
-      'marketSampleCount',
       'links',
     ];
 

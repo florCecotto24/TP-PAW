@@ -855,9 +855,6 @@ class OpenApiContractTest {
         dto.setDayPrice(new BigDecimal("12000.00"));
         dto.setModelValidated(true);
         dto.setPriceMarketPosition("at_market");
-        dto.setPriceMarketPositionModifier("at_market");
-        dto.setMarketAveragePrice(new BigDecimal("11800.00"));
-        dto.setMarketSampleCount(12L);
         dto.setLinks(CarLinksDto.ofSelf("/cars/10")
                 .withOwner("/users/3")
                 .withCover("/cars/10/pictures/4"));

@@ -24,9 +24,6 @@ public final class CarSummaryDto {
     private BigDecimal dayPrice;
     private boolean modelValidated;
     private String priceMarketPosition;
-    private String priceMarketPositionModifier;
-    private BigDecimal marketAveragePrice;
-    private Long marketSampleCount;
     private CarLinksDto links;
 
     public CarSummaryDto() {
@@ -57,9 +54,6 @@ public final class CarSummaryDto {
             return;
         }
         dto.priceMarketPosition = marketContext.getPosition().name().toLowerCase(Locale.ROOT);
-        dto.priceMarketPositionModifier = dto.priceMarketPosition;
-        dto.marketAveragePrice = marketContext.getInsight().getAveragePrice();
-        dto.marketSampleCount = marketContext.getInsight().getSampleCount();
     }
 
     public String getBrandName() {
@@ -134,29 +128,6 @@ public final class CarSummaryDto {
         this.priceMarketPosition = priceMarketPosition;
     }
 
-    public String getPriceMarketPositionModifier() {
-        return priceMarketPositionModifier;
-    }
-
-    public void setPriceMarketPositionModifier(final String priceMarketPositionModifier) {
-        this.priceMarketPositionModifier = priceMarketPositionModifier;
-    }
-
-    public BigDecimal getMarketAveragePrice() {
-        return marketAveragePrice;
-    }
-
-    public void setMarketAveragePrice(final BigDecimal marketAveragePrice) {
-        this.marketAveragePrice = marketAveragePrice;
-    }
-
-    public Long getMarketSampleCount() {
-        return marketSampleCount;
-    }
-
-    public void setMarketSampleCount(final Long marketSampleCount) {
-        this.marketSampleCount = marketSampleCount;
-    }
 
     public CarLinksDto getLinks() {
         return links;

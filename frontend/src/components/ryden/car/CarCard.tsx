@@ -21,9 +21,7 @@ export interface CarCardProps {
   year?: number | null;
   ratingAvg?: number | null;
   reviewCount?: number | null;
-  priceMarketPositionModifier?: PriceMarketPosition | null;
-  marketAveragePrice?: number | null;
-  marketSampleCount?: number | null;
+  priceMarketPosition?: PriceMarketPosition | null;
   minimumRentalDays?: number | null;
   carId?: number | null;
   showFavoriteButton?: boolean;
@@ -51,9 +49,7 @@ export default function CarCard({
   year,
   ratingAvg,
   reviewCount,
-  priceMarketPositionModifier,
-  marketAveragePrice,
-  marketSampleCount,
+  priceMarketPosition,
   minimumRentalDays,
   carId,
   showFavoriteButton = false,
@@ -75,12 +71,12 @@ export default function CarCard({
   const pricePeriodLabel = pricePeriod === 'day' ? t('common.day') : t('common.hour');
   const hasReviews = reviewCount != null && reviewCount > 0;
 
-  const marketBadgeKey = priceMarketPositionModifier
+  const marketBadgeKey = priceMarketPosition
     ? ({
         below_market: 'carCard.priceMarket.below',
         at_market: 'carCard.priceMarket.at',
         above_market: 'carCard.priceMarket.above',
-      }[priceMarketPositionModifier] ?? null)
+      }[priceMarketPosition] ?? null)
     : null;
 
   return (
@@ -96,13 +92,10 @@ export default function CarCard({
               </div>
             ))}
         </div>
-        {priceMarketPositionModifier && marketBadgeKey ? (
+        {priceMarketPosition && marketBadgeKey ? (
           <span
-            className={`carcard-market-badge carcard-market-badge--${priceMarketPositionModifier}`}
-            title={t('carCard.priceMarket.tooltip', {
-              avg: formatCurrency(marketAveragePrice ?? 0),
-              count: marketSampleCount ?? 0,
-            })}
+            className={`carcard-market-badge carcard-market-badge--${priceMarketPosition}`}
+            title={t('carCard.priceMarket.tooltip')}
           >
             {t(marketBadgeKey)}
           </span>
