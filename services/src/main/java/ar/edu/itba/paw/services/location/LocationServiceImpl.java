@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.location;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.location.LocationDao;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,12 @@ public class LocationServiceImpl implements LocationService {
     @Transactional(readOnly = true)
     public List<Neighborhood> findAllNeighborhoods() {
         return locationDao.findAllNeighborhoods();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Neighborhood> findPage(final int page, final int pageSize) {
+        return locationDao.findPage(page, pageSize);
     }
 
     @Override

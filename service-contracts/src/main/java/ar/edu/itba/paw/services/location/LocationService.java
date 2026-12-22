@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.location;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
 
 import java.util.List;
 import java.util.Optional;
@@ -11,8 +12,11 @@ import java.util.Optional;
  */
 public interface LocationService {
 
-    /** All neighborhoods for pickers and filters. */
+    /** Every neighborhood, for the matches by name. */
     List<Neighborhood> findAllNeighborhoods();
+
+    /** One page of the catalog by name; {@code page} counts from 0. */
+    Page<Neighborhood> findPage(int page, int pageSize);
 
     /** Single catalog row by id when present. */
     Optional<Neighborhood> findNeighborhoodById(long neighborhoodId);

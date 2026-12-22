@@ -323,7 +323,7 @@ export function deleteInsurance(car: CarDto): Promise<ApiResponse<unknown>> {
 
 // Neighborhoods
 export function fetchNeighborhoods(): Promise<ApiResponse<NeighborhoodDto[]>> {
-  return sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
+  return followAllPages<NeighborhoodDto>(sessionClient, getCollectionPath('neighborhoods'), {
     accept: MediaTypes.neighborhoodList,
   });
 }

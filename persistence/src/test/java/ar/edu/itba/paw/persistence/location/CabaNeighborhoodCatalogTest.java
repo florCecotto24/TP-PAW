@@ -2,12 +2,14 @@ package ar.edu.itba.paw.persistence.location;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 class CabaNeighborhoodCatalogTest extends DaoIntegrationTestSupport {
@@ -42,6 +44,32 @@ class CabaNeighborhoodCatalogTest extends DaoIntegrationTestSupport {
                     String.CASE_INSENSITIVE_ORDER.compare(previous, current) <= 0,
                     "out of order at index " + i + ": '" + previous + "' should not follow '" + current + "'");
         }
+    }
+
+    @Test
+    void testFindPageBringsTheRowsOfTheAskedPageByName() {
+        // 1.Arrange
+        final List<Long> expectedIds = jdbcTemplate.queryForList(
+                "SELECT id FROM neighborhoods ORDER BY LOWER(name), id LIMIT 5 OFFSET 5", Long.class);
+
+        // 2.Act
+        final Page<Neighborhood> page = catalog.findPage(1, 5);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                expectedIds, page.getContent().stream().map(Neighborhood::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindPageCountsEveryRow() {
+        // 1.Arrange
+        final Long expectedTotal = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM neighborhoods", Long.class);
+
+        // 2.Act
+        final Page<Neighborhood> page = catalog.findPage(0, 5);
+
+        // 3.Assert
+        Assertions.assertEquals(expectedTotal, page.getTotalItems());
     }
 
     @Test

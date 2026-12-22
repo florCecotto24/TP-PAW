@@ -181,7 +181,7 @@ export function useNeighborhoods() {
     queryKey: ['browse', 'neighborhoods'],
     staleTime: 60 * 60 * 1000, // the catalog hardly changes
     queryFn: async () => {
-      const res = await sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
+      const res = await followAllPages<NeighborhoodDto>(sessionClient, getCollectionPath('neighborhoods'), {
         accept: MediaTypes.neighborhoodList,
       });
       return res.data ?? [];

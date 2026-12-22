@@ -2357,20 +2357,26 @@ paths:
       summary: Listar barrios (catálogo para selects de ubicación)
       description: >
         **Representación embebida (patrón B):** catálogo de referencia para
-        filtros y formularios; lista completa sin paginación; cada ítem con
-        `links.self`.
+        filtros y formularios; cada ítem con `links.self`.
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSizeCatalog"
       security: []
       responses:
         "200":
           description: Barrios.
           headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
             application/vnd.paw.neighborhood.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/NeighborhoodDto" }
-        "204": { description: Catálogo vacío. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
 
   /neighborhoods/{id}:
     parameters:
@@ -2465,7 +2471,7 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
       description: >
-        Default 100 — marcas y modelos: un selector recorre el catálogo entero
+        Default 100 — marcas, modelos y barrios: un selector recorre el catálogo entero
         por `Link: rel=next`.
     pageSizeBrowse:
       name: pageSize

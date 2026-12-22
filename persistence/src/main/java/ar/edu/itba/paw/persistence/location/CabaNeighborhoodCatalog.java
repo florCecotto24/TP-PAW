@@ -16,11 +16,13 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.location.LocationDao;
 
 /**
  * Neighborhood catalog in memory: a single query on bean init (Spring context startup).
- * The data comes from the {@code neighborhoods} table.
+ * The data comes from the {@code neighborhoods} table, which only a migration changes. The pages of the
+ * public catalog are read from the database.
  */
 @Component
 @Primary
@@ -54,6 +56,18 @@ public final class CabaNeighborhoodCatalog implements LocationDao {
     @Override
     public List<Neighborhood> findAllNeighborhoods() {
         return allSortedByName;
+    }
+
+    @Override
+    public Page<Neighborhood> findPage(final int page, final int pageSize) {
+        final int safePage = Math.max(0, page);
+        final int safePageSize = Math.max(1, pageSize);
+        final List<Neighborhood> content = em.createQuery(
+                "FROM Neighborhood n ORDER BY LOWER(n.name), n.id", Neighborhood.class)
+                .setFirstResult(safePage * safePageSize)
+                .setMaxResults(safePageSize)
+                .getResultList();
+        return new Page<>(content, safePage, safePageSize, byId.size());
     }
 
     @Override
