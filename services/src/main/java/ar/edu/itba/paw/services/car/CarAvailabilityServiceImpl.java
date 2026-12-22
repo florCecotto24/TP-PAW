@@ -162,48 +162,10 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarAvailability> findEffectiveOfferedByCarPaginated(
-            final long carId, final int page, final int pageSize) {
-        return slicePage(effectiveOfferedAvailabilityFor(carId), page, pageSize);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<BookableSegmentProjection> getEffectiveSegmentsForOwnerCalendarInRangePaginated(
-            final long carId,
-            final LocalDate from,
-            final LocalDate to,
-            final int page,
-            final int pageSize) {
-        final List<BookableSegmentProjection> segments =
-                carAvailabilityCalendarService.getEffectiveSegmentsForOwnerCalendarInRange(carId, from, to);
-        return slicePage(segments, page, pageSize);
-    }
-
-    /**
-     * In-memory page slice for effective/calendar projections.
-     * Month-scoped lists are already bounded (typically tens of rows after merge).
-     * Pushing {@code computeEffectiveOffered} into SQL is intentionally deferred:
-     * effective rows are a JVM merge of overlapping OFFERED/WITHDRAWN intervals,
-     * not a simple OFFSET query.
-     */
-    private static <T> Page<T> slicePage(final List<T> all, final int page, final int pageSize) {
-        final int safePage = Math.max(0, page);
-        final int safePageSize = Math.max(1, pageSize);
-        final int total = all.size();
-        final int fromIndex = Math.min(safePage * safePageSize, total);
-        final int toIndex = Math.min(fromIndex + safePageSize, total);
-        final List<T> content = fromIndex < toIndex ? all.subList(fromIndex, toIndex) : List.of();
-        return new Page<>(content, safePage, safePageSize, total);
-    }
-
-    /**
-     * Private helper that resolves the currently-effective OFFERED rows for the car via the
-     * calendar service. Kept separate from the paginated public method so the resolution logic
-     * has a single call site.
-     */
-    private List<CarAvailability> effectiveOfferedAvailabilityFor(final long carId) {
-        return carAvailabilityCalendarService.findEffectiveOfferedByCar(carId);
+    public Page<CarAvailability> findCurrentByCar(
+            final long carId, final LocalDate from, final LocalDate until, final int page, final int pageSize) {
+        CarAvailabilityCalendarMath.requireOrderedRange(from, until);
+        return carAvailabilityDao.findCurrentByCar(carId, from, until, page, pageSize);
     }
 
     @Override

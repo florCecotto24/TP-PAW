@@ -102,18 +102,46 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
-    void testAMonthStretchLinksItsStoredPeriodInsteadOfBeingOne() throws Exception {
-        // 1.Arrange — one period for the whole month, with a street number
-        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
+    void testTheListHasOnlyTheCurrentPeriodsEachWithItsUrn() throws Exception {
+        // 1.Arrange - the newer period covers the first one entirely
+        insertPeriod(5, 10, 0);
+        final long periodId = insertPeriod(1, 20, 1);
 
         // 2.Act
-        final JsonNode stretch = getJson("/cars/" + carId() + "/availabilities",
-                request -> monthQuery(request)).get(0);
+        final JsonNode periods = getJsonAnonymously("/cars/" + carId() + "/availabilities");
 
-        // 3.Assert — no self, the period as `availability`, and no street number in the public stretch
-        assertFalse(stretch.get("links").has("self"));
-        assertTrue(stretch.get("links").get("availability").asText().endsWith("/availabilities/" + periodId));
-        assertFalse(stretch.has("startPointNumber"));
+        // 3.Assert
+        assertEquals(1, periods.size());
+        assertTrue(periods.get(0).get("links").get("self").asText().endsWith("/availabilities/" + periodId));
+        assertFalse(periods.get(0).has("kind"));
+    }
+
+    @Test
+    void testTheListTakesARangeOfDays() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 5, 0);
+        insertPeriod(10, 15, 1);
+
+        // 2.Act
+        final MockHttpServletResponse response = list("from=" + month.atDay(6) + "&until=" + month.atDay(10));
+
+        // 3.Assert
+        assertEquals("1", response.getHeader("X-Total-Count"));
+        assertEquals(month.atDay(10).toString(),
+                JSON.readTree(response.getContentAsString()).get(0).get("startDate").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"from=2030-13-45", "until=tomorrow", "from=2030-02-10&until=2030-02-01"})
+    void testTheListRejectsAnInvalidRange(final String query) throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = list(query);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
     @Test
@@ -447,9 +475,9 @@ class CarAvailabilityHttpTest {
                         + " SELECT MAX(id), ? FROM reservations", periodId);
     }
 
-    private void monthQuery(final org.springframework.mock.web.MockHttpServletRequest request) {
-        request.setQueryString("month=" + month);
-        request.setParameter("month", month.toString());
+    private MockHttpServletResponse list(final String query) throws Exception {
+        return api.get("/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_V1_JSON,
+                null, request -> request.setQueryString(query));
     }
 
     private JsonNode getJson(

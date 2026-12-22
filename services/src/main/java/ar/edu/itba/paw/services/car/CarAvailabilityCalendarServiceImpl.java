@@ -3,17 +3,13 @@ package ar.edu.itba.paw.services.car;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -112,69 +108,6 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
         // it, on days a row beyond the range decides.
         return CarAvailabilityCalendarMath.segmentsTouchingRange(
                 computeEffectiveSegmentsForOwnerCalendar(carAvailabilityService.findByCarId(carId)), from, until);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CarAvailability> findEffectiveOfferedByCar(final long carId) {
-        return computeEffectiveOffered(carAvailabilityService.findByCarId(carId));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<BookableSegmentProjection> getEffectiveSegmentsForOwnerCalendarInRange(
-            final long carId, final LocalDate from, final LocalDate to) {
-        return computeEffectiveSegmentsForOwnerCalendar(
-                carAvailabilityService.findOverlappingRangeByCar(carId, from, to));
-    }
-
-    /**
-     * Rows with the same createdAt are co-created "peers" (same batch/operation) and
-     * must not supersede each other — otherwise a larger peer could absorb a smaller one
-     * created in the same publish form.  We therefore process rows in groups of identical
-     * createdAt (newest group first).  Within a group every OFFERED row is checked
-     * against days claimed by *previous* (newer) groups only; peers are independent.
-     * WITHDRAWN rows participate in claiming days so that edits — which always produce
-     * WITHDRAWN rows for removed chunks — correctly invalidate overlapping older OFFERED rows.
-     */
-    static List<CarAvailability> computeEffectiveOffered(final List<CarAvailability> rows) {
-        if (rows.isEmpty()) {
-            return List.of();
-        }
-        final Map<OffsetDateTime, List<CarAvailability>> byTime = rows.stream()
-                .collect(Collectors.groupingBy(CarAvailability::getCreatedAt));
-        final List<OffsetDateTime> times = byTime.keySet().stream()
-                .sorted(Comparator.reverseOrder())
-                .collect(Collectors.toList());
-        final Set<LocalDate> claimed = new HashSet<>();
-        final Set<Long> effectiveIds = new HashSet<>();
-        for (final OffsetDateTime time : times) {
-            final List<CarAvailability> group = byTime.get(time);
-            for (final CarAvailability la : group) {
-                if (la.getKind() != CarAvailability.Kind.OFFERED) {
-                    continue;
-                }
-                LocalDate d = la.getStartInclusive();
-                while (!d.isAfter(la.getEndInclusive())) {
-                    if (!claimed.contains(d)) {
-                        effectiveIds.add(la.getId());
-                        break;
-                    }
-                    d = d.plusDays(1);
-                }
-            }
-            for (final CarAvailability la : group) {
-                LocalDate d = la.getStartInclusive();
-                while (!d.isAfter(la.getEndInclusive())) {
-                    claimed.add(d);
-                    d = d.plusDays(1);
-                }
-            }
-        }
-        return rows.stream()
-                .filter(la -> effectiveIds.contains(la.getId()))
-                .sorted(Comparator.comparing(CarAvailability::getStartInclusive))
-                .collect(Collectors.toList());
     }
 
     private List<BookableSegmentProjection> computeEffectiveSegmentsForOwnerCalendar(
@@ -321,7 +254,7 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
      * reservations. Lives here so the per-car and per-batch paths cannot drift.
      *
      * <p>In-memory day expansion is intentional and bounded: each availability row is a single
-     * period (owner calendar is month-scoped at the HTTP layer; bookable checks operate on the
+     * period (bookable checks operate on the
      * car's offered rows + blocking projections, not the global catalogue). Global browse/search
      * pagination remains in SQL.</p>
      */

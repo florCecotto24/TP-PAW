@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
-import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 
 /**
@@ -43,16 +42,4 @@ public interface CarAvailabilityCalendarService {
      * pickup lead included. Same range rule as {@link #getBookableSegmentsForRiderDatePickerByCar}.
      */
     List<BookableSegmentProjection> getOfferedSegmentsByCar(long carId, LocalDate from, LocalDate until);
-
-    /**
-     * Currently-effective {@link CarAvailability.Kind#OFFERED} rows for the car
-     * (most recent {@code createdAt} wins per day).
-     */
-    List<CarAvailability> findEffectiveOfferedByCar(long carId);
-
-    /**
-     * Owner-calendar segments overlapping {@code [from, to]} (no reservation clipping).
-     */
-    List<BookableSegmentProjection> getEffectiveSegmentsForOwnerCalendarInRange(
-            long carId, LocalDate from, LocalDate to);
 }

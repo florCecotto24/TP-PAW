@@ -46,16 +46,12 @@ public interface CarAvailabilityService {
     List<CarAvailability> findByCarId(long carId);
 
     /**
-     * Paginated effective OFFERED rows for the whole car (no month filter).
-     * Effectiveness is resolved in memory on the car's availability rows (bounded per car).
+     * The current periods of the car: its offered rows that still decide at least one day, ordered by start date.
+     * {@code from} and {@code until} may be null; with them, only the periods that share a day with that range.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code until} is before {@code from}
      */
-    Page<CarAvailability> findEffectiveOfferedByCarPaginated(long carId, int page, int pageSize);
-
-    /**
-     * Paginated owner-calendar segments overlapping {@code [from, to]} (e.g. one calendar month).
-     */
-    Page<BookableSegmentProjection> getEffectiveSegmentsForOwnerCalendarInRangePaginated(
-            long carId, LocalDate from, LocalDate to, int page, int pageSize);
+    Page<CarAvailability> findCurrentByCar(long carId, LocalDate from, LocalDate until, int page, int pageSize);
 
     /** Batch load: rows for the given car ids whose {@code end_inclusive} is on or after {@code minEndDate}. */
     /**

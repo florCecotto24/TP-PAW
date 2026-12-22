@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
 import java.time.Instant;
-import java.time.YearMonth;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -19,7 +18,6 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
-import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -32,7 +30,7 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
- * HTTP binding for car availability sub-resource (list month vs offered, create/patch mapping).
+ * HTTP binding for car availability sub-resource (paged list, create/patch mapping).
  */
 @Component
 public final class CarAvailabilityHttpSupport {
@@ -61,33 +59,17 @@ public final class CarAvailabilityHttpSupport {
 
     public Response list(
             final long carId,
-            final String month,
+            final String from,
+            final String until,
             final int page,
             final Integer pageSizeParam,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         carResourceAccess.requireViewableCar(carId, viewer);
         final PaginationParams paging = paginationSupport.forAvailabilities(page, pageSizeParam);
-        if (month != null && !month.isBlank()) {
-            final YearMonth yearMonth = YearMonth.parse(month);
-            final Page<BookableSegmentProjection> segmentPage =
-                    carAvailabilityService.getEffectiveSegmentsForOwnerCalendarInRangePaginated(
-                            carId,
-                            yearMonth.atDay(1),
-                            yearMonth.atEndOfMonth(),
-                            paging.getZeroBasedPage(),
-                            paging.getPageSize());
-            return pagedAvailabilityDtos(
-                    segmentPage.getContent().stream()
-                            .map(segment -> AvailabilityDto.fromSegment(segment, carId, uriInfo))
-                            .collect(Collectors.toList()),
-                    paging,
-                    (int) segmentPage.getTotalItems(),
-                    uriInfo);
-        }
-
-        final Page<CarAvailability> availabilityPage = carAvailabilityService.findEffectiveOfferedByCarPaginated(
-                carId, paging.getZeroBasedPage(), paging.getPageSize());
+        final Page<CarAvailability> availabilityPage = carAvailabilityService.findCurrentByCar(
+                carId, WallDateParams.parse(from), WallDateParams.parse(until),
+                paging.getZeroBasedPage(), paging.getPageSize());
         return pagedAvailabilityDtos(
                 availabilityPage.getContent().stream()
                         .map(row -> AvailabilityDto.fromPublic(row, uriInfo))

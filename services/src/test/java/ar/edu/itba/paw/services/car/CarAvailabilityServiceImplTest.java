@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -118,6 +119,31 @@ public class CarAvailabilityServiceImplTest {
 
         Assertions.assertEquals(1, result.size());
         Assertions.assertEquals(row, result.get(0));
+    }
+
+    @Test
+    public void testFindCurrentByCarReturnsThePageOfTheDao() {
+        // 1.Arrange
+        final CarAvailability row = buildAvailability(3L, CAR_ID, aug(1), aug(10), CarAvailability.Kind.OFFERED);
+        Mockito.when(carAvailabilityDao.findCurrentByCar(CAR_ID, aug(5), aug(20), 1, 4))
+                .thenReturn(new Page<>(List.of(row), 1, 4, 5));
+
+        // 2.Act
+        final Page<CarAvailability> page = carAvailabilityService.findCurrentByCar(CAR_ID, aug(5), aug(20), 1, 4);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(row), page.getContent());
+        Assertions.assertEquals(5, page.getTotalItems());
+    }
+
+    @Test
+    public void testFindCurrentByCarRejectsARangeThatEndsBeforeItStarts() {
+        // 1.Arrange + 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.findCurrentByCar(CAR_ID, aug(5), aug(4), 0, 4));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER, thrown.getMessageCode());
     }
 
     // ---- Edits and withdrawals of a period that a newer period partly covers ----

@@ -2,7 +2,7 @@ package ar.edu.itba.paw.webapp.dto.rest;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** Links of an availability period, or of a month stretch or bookable segment (no {@code self}: they point to the period they come from). */
+/** Links of an availability period, or of a bookable segment (no {@code self}: it points to the period it comes from). */
 public final class AvailabilityLinksDto extends ResourceLinksDto {
 
     private String availability;

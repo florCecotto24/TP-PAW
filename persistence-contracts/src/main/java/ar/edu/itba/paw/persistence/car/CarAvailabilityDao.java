@@ -61,6 +61,12 @@ public interface CarAvailabilityDao {
             LocalTime checkOutTime,
             CarAvailability.Kind kind);
 
+    /**
+     * The offered rows of the car that still decide at least one day, ordered by start date. {@code from} and
+     * {@code until} may be null; with them, only the rows whose window shares a day with that range.
+     */
+    Page<CarAvailability> findCurrentByCar(long carId, LocalDate from, LocalDate until, int page, int pageSize);
+
     /** All availability segments for the car (typically ordered by start date ascending). */
     List<CarAvailability> findByCarId(long carId);
 

@@ -17,9 +17,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.persistence.config.TestClock;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
@@ -398,5 +401,155 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         final PersistenceUnitUtil persistenceUnitUtil = em.getEntityManagerFactory().getPersistenceUnitUtil();
         Assertions.assertTrue(persistenceUnitUtil.isLoaded(result.get(0), "neighborhood"));
         Assertions.assertEquals("Belgrano", result.get(0).getNeighborhood().getName());
+    }
+
+    private static final OffsetDateTime FIRST = OffsetDateTime.parse("2026-07-01T10:00:00Z");
+
+    private static LocalDate sep(final int day) {
+        return LocalDate.of(2026, 9, day);
+    }
+
+    /** A row of September, created {@code order} minutes after the first one. */
+    private long insertLayer(final int fromDay, final int toDay, final String kind, final int order) {
+        return insertAvailability(
+                sep(fromDay), sep(toDay), new BigDecimal("100.00"), kind, FIRST.plusMinutes(order));
+    }
+
+    private List<Long> currentIds(final LocalDate from, final LocalDate until) {
+        return dao.findCurrentByCar(carId, from, until, 0, 10).getContent().stream()
+                .map(CarAvailability::getId)
+                .toList();
+    }
+
+    @Test
+    void testFindCurrentLeavesOutARowANewerOneCoversEntirely() {
+        // 1. Arrange
+        insertLayer(5, 10, "offered", 0);
+        final long newer = insertLayer(1, 20, "offered", 1);
+
+        // 2. Act
+        final List<Long> ids = currentIds(null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(newer), ids);
+    }
+
+    @Test
+    void testFindCurrentLeavesOutARowTwoNewerOnesCoverTogether() {
+        // 1. Arrange - days 1 to 5 and 6 to 10 leave nothing of 1 to 10
+        insertLayer(1, 10, "offered", 0);
+        final long firstHalf = insertLayer(1, 5, "offered", 1);
+        final long secondHalf = insertLayer(6, 10, "offered", 2);
+
+        // 2. Act
+        final List<Long> ids = currentIds(null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(firstHalf, secondHalf), ids);
+    }
+
+    @Test
+    void testFindCurrentKeepsARowThatOnlyDecidesADayInTheMiddle() {
+        // 1. Arrange - only day 6 is left
+        final long older = insertLayer(1, 10, "offered", 0);
+        insertLayer(1, 5, "withdrawn", 1);
+        insertLayer(7, 10, "withdrawn", 2);
+
+        // 2. Act
+        final List<Long> ids = currentIds(null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(older), ids);
+    }
+
+    @Test
+    void testFindCurrentKeepsARowThatOnlyDecidesItsLastDay() {
+        // 1. Arrange
+        final long older = insertLayer(1, 10, "offered", 0);
+        insertLayer(1, 9, "withdrawn", 1);
+
+        // 2. Act
+        final List<Long> ids = currentIds(null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(older), ids);
+    }
+
+    @Test
+    void testFindCurrentIgnoresAnOlderRowThatCoversIt() {
+        // 1. Arrange
+        insertLayer(1, 20, "withdrawn", 0);
+        final long newer = insertLayer(5, 10, "offered", 1);
+
+        // 2. Act
+        final List<Long> ids = currentIds(null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(newer), ids);
+    }
+
+    @Test
+    void testFindCurrentBreaksATieOfCreatedAtById() {
+        // 1. Arrange - same instant: the higher id is the newer row
+        insertLayer(5, 10, "offered", 0);
+        final long higherId = insertLayer(1, 20, "offered", 0);
+
+        // 2. Act
+        final List<Long> ids = currentIds(null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(higherId), ids);
+    }
+
+    @Test
+    void testFindCurrentKeepsOnlyTheRowsThatTouchTheRange() {
+        // 1. Arrange
+        insertLayer(1, 5, "offered", 0);
+        final long endsInside = insertLayer(6, 10, "offered", 1);
+        final long startsInside = insertLayer(15, 20, "offered", 2);
+        insertLayer(21, 25, "offered", 3);
+
+        // 2. Act
+        final List<Long> ids = currentIds(sep(10), sep(15));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(endsInside, startsInside), ids);
+    }
+
+    @Test
+    void testFindCurrentPaginatesByStartDateAndCountsEveryRow() {
+        // 1. Arrange - inserted out of order, with a withdrawn row that is not listed
+        final long last = insertLayer(20, 22, "offered", 0);
+        insertLayer(1, 3, "offered", 1);
+        insertLayer(10, 12, "offered", 2);
+        insertLayer(25, 26, "withdrawn", 3);
+
+        // 2. Act
+        final Page<CarAvailability> secondPage = dao.findCurrentByCar(carId, null, null, 1, 2);
+
+        // 3. Assert
+        Assertions.assertEquals(3, secondPage.getTotalItems());
+        Assertions.assertEquals(List.of(last),
+                secondPage.getContent().stream().map(CarAvailability::getId).toList());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5, 1", "6, 1", "7, 0", "11, 0"})
+    void testDecidesSomeDayOnOrAfterADate(final int notBeforeDay, final int expectedRows) {
+        // 1. Arrange - days 1, 2 and 6 are the ones the first row decides
+        final long older = insertLayer(1, 10, "offered", 0);
+        insertLayer(3, 5, "withdrawn", 1);
+        insertLayer(7, 10, "withdrawn", 2);
+
+        // 2. Act
+        final Number rows = (Number) em.createNativeQuery(
+                        "SELECT COUNT(*) FROM car_availability ca WHERE ca.id = :id AND "
+                                + CarQueries.decidesSomeDay("ca", "today"))
+                .setParameter("id", older)
+                .setParameter("today", sep(notBeforeDay))
+                .getSingleResult();
+
+        // 3. Assert
+        Assertions.assertEquals(expectedRows, rows.intValue());
     }
 }

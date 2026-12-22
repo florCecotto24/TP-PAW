@@ -11,9 +11,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,12 +23,16 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 
 @Transactional(readOnly = true)
 @Repository
 public class CarAvailabilityJpaDao implements CarAvailabilityDao {
+
+    private static final String IS_CURRENT =
+            "AND ca.kind = :offeredKind AND " + CarQueries.decidesSomeDay("ca", null) + " ";
 
     @PersistenceContext
     private EntityManager em;
@@ -148,6 +154,47 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
                         CarAvailability.class)
                 .setParameter("carId", carId)
                 .getResultList();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Page<CarAvailability> findCurrentByCar(
+            final long carId, final LocalDate from, final LocalDate until, final int page, final int pageSize) {
+        final int safePage = Math.max(0, page);
+        final int safePageSize = Math.max(1, pageSize);
+        final String where = "WHERE ca.car_id = :carId " + IS_CURRENT
+                + (from == null ? "" : "AND ca.end_date >= :from ")
+                + (until == null ? "" : "AND ca.start_date <= :until ");
+        final Query countQuery = em.createNativeQuery("SELECT COUNT(*) FROM car_availability ca " + where);
+        final Query idQuery = em.createNativeQuery(
+                        "SELECT ca.id FROM car_availability ca " + where
+                                + "ORDER BY ca.start_date ASC, ca.id ASC "
+                                + "LIMIT :limit OFFSET :offset")
+                .setParameter("limit", safePageSize)
+                .setParameter("offset", safePage * safePageSize);
+        for (final Query query : List.of(countQuery, idQuery)) {
+            query.setParameter("carId", carId).setParameter("offeredKind", CarQueries.KIND_OFFERED);
+            if (from != null) {
+                query.setParameter("from", from);
+            }
+            if (until != null) {
+                query.setParameter("until", until);
+            }
+        }
+        final long total = ((Number) countQuery.getSingleResult()).longValue();
+        final List<Long> ids = ((List<Number>) idQuery.getResultList()).stream()
+                .map(Number::longValue)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new Page<>(List.of(), safePage, safePageSize, total);
+        }
+        final List<CarAvailability> rows = em.createQuery(
+                        "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood WHERE la.id IN :ids "
+                                + "ORDER BY la.startInclusive ASC, la.id ASC",
+                        CarAvailability.class)
+                .setParameter("ids", ids)
+                .getResultList();
+        return new Page<>(rows, safePage, safePageSize, total);
     }
 
     @Override

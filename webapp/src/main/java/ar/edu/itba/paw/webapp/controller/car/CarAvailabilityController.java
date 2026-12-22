@@ -26,7 +26,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.car.AvailabilityCreateForm;
 import ar.edu.itba.paw.webapp.support.CarAvailabilityHttpSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
-import ar.edu.itba.paw.webapp.validation.constraint.common.ValidYearMonth;
+import ar.edu.itba.paw.webapp.validation.constraint.user.ValidIsoLocalDate;
 
 /** Car availability sub-resource ({@code /cars/{id}/availabilities}). HTTP routing only. */
 @Path("/cars/{id}/availabilities")
@@ -54,12 +54,14 @@ public class CarAvailabilityController {
     @Produces(VndMediaType.AVAILABILITY_V1_JSON)
     public Response listAvailabilities(
             @PathParam("id") final long carId,
-            @QueryParam("month") @ValidYearMonth final String month,
+            @QueryParam("from") @ValidIsoLocalDate(message = "{validation.isoDate.invalid}") final String from,
+            @QueryParam("until") @ValidIsoLocalDate(message = "{validation.isoDate.invalid}") final String until,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return carAvailabilityHttpSupport.list(
                 carId,
-                month,
+                from,
+                until,
                 page,
                 pageSizeParam,
                 currentUserResolver.currentPrincipalOrNull(),
