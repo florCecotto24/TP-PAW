@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.services.location.LocationService;
+import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.NeighborhoodDto;
 
 /**

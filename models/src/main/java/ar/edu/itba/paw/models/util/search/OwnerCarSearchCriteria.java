@@ -27,10 +27,10 @@ import ar.edu.itba.paw.models.domain.car.Car;
  */
 public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
-    private static final List<String> PUBLIC_STATUS_FILTERS = List.of("active");
+    private static final List<Car.Status> PUBLIC_STATUS_FILTERS = List.of(Car.Status.ACTIVE);
 
     private final long ownerId;
-    private final List<String> carStatusFilters;
+    private final List<Car.Status> carStatusFilters;
     private final String textQuery;
     /**
      * When true, the DAO pre-sorts the result so cars with at least one reservation pending a refund-proof
@@ -58,7 +58,7 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         return ownerId;
     }
 
-    public List<String> getCarStatusFilters() {
+    public List<Car.Status> getCarStatusFilters() {
         return carStatusFilters;
     }
 
@@ -85,7 +85,7 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         private final long ownerId;
         private int page;
         private int pageSize;
-        private List<String> carStatusFilters;
+        private List<Car.Status> carStatusFilters;
         private String textQuery;
         private List<Car.Type> carTypes;
         private List<Car.Transmission> transmissions;
@@ -111,7 +111,7 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder carStatusFilters(final List<String> carStatusFilters) {
+        public Builder carStatusFilters(final List<Car.Status> carStatusFilters) {
             this.carStatusFilters = carStatusFilters;
             return this;
         }

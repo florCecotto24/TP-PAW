@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -256,7 +255,8 @@ public class CarJpaDao implements CarDao {
             final OwnerCarSearchCriteria criteria) {
         if (!criteria.getCarStatusFilters().isEmpty()) {
             sql.append("AND LOWER(c.status) IN (:ownerCarStatuses) ");
-            params.put("ownerCarStatuses", criteria.getCarStatusFilters());
+            params.put("ownerCarStatuses",
+                    criteria.getCarStatusFilters().stream().map(CarQueries::enumDbValue).toList());
         }
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {
@@ -347,8 +347,8 @@ public class CarJpaDao implements CarDao {
                 .setParameter("offset", safePage * safePageSize);
         if (filtered) {
             final List<String> statusValues = statuses.stream()
-                    .map(status -> status.name().toLowerCase(Locale.ROOT))
-                    .collect(Collectors.toList());
+                    .map(CarQueries::enumDbValue)
+                    .toList();
             countQuery.setParameter("statuses", statusValues);
             idQuery.setParameter("statuses", statusValues);
         }

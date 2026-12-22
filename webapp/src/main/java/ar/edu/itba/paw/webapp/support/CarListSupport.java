@@ -132,19 +132,22 @@ public final class CarListSupport {
         final List<Car.Status> statuses = query.getStatus().isEmpty()
                 ? List.of(Car.Status.ACTIVE)
                 : toCarStatuses(query.getStatus());
-        final OwnerCarSearchCriteria criteria = carSearchService.buildOwnerCarSearchCriteria(
-                ownerId,
-                query.getCategories(),
-                query.getTransmissions(),
-                query.getPowertrains(),
-                query.getPriceMin(),
-                query.getPriceMax(),
-                statuses,
-                query.getMinimumRatings(),
-                query.getQ(),
-                paging.getZeroBasedPage(),
-                paging.getPageSize(),
-                RestCarSortMapper.toInternalSort(query.getSort()));
+        final String[] order = RestCarSortMapper.toInternalSort(query.getSort()).split(",");
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .carStatusFilters(statuses)
+                .textQuery(query.getQ())
+                .carTypes(query.getCategories())
+                .transmissions(query.getTransmissions())
+                .powertrains(query.getPowertrains())
+                .minPrice(query.getPriceMin())
+                .maxPrice(query.getPriceMax())
+                .minimumRatings(query.getMinimumRatings())
+                .page(paging.getZeroBasedPage())
+                .pageSize(paging.getPageSize())
+                .sortBy(order[0])
+                .sortDirection(order[1])
+                .prioritizeRefundPending(true)
+                .build();
         return pagedCarSummaries(carService.getOwnerCarCards(criteria), paging, uriInfo);
     }
 

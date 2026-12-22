@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
@@ -15,7 +14,6 @@ import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /**
@@ -55,27 +53,6 @@ public interface ReservationService {
 
     /** Paginated owner “my reservations” cards from sanitized criteria. */
     Page<ReservationCard> getOwnerReservationCards(ReservationSearchCriteria criteria);
-
-    /**
-     * Builds {@link ReservationSearchCriteria} from list/search parameters (filters, sort,
-     * page index and page size supplied by the caller). Pass {@code carId} to restrict to a
-     * single car (owner hub); pass {@code null} for all cars.
-     */
-    ReservationSearchCriteria buildReservationSearchCriteria(
-            Long ownerId,
-            Long riderId,
-            List<Car.Type> category,
-            List<Car.Transmission> transmission,
-            List<Car.Powertrain> powertrain,
-            BigDecimal priceMin,
-            BigDecimal priceMax,
-            List<MinimumRating> minimumRatings,
-            List<Reservation.Status> statusFilter,
-            int page,
-            int pageSize,
-            String sort,
-            String textQuery,
-            Long carId);
 
     /**
      * Rider reservation from the web form: validate {@code riderId}, car/dates/availability, then create the reservation.
@@ -255,7 +232,7 @@ public interface ReservationService {
     // -----------------------------------------------------------------------------------------------------------
     // Sub-service-orchestrated operations on reservation rows.
     //
-    // These methods exist so that {@link ReservationQueryService}, {@link ReservationWorkflowService},
+    // These methods exist so that {@link ReservationWorkflowService},
     // {@link ReservationPaymentService}, and {@link ReservationLifecycleSchedulerService} can mutate / read
     // reservation rows without bypassing the layering rule "each ServiceImpl may only call its own DAO".
     // They are intentionally narrow pass-throughs to {@code ReservationDao} (no business rules, no policy

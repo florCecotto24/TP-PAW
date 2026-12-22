@@ -23,12 +23,6 @@ import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 public interface CarService {
 
     /**
-     * Sort argument for {@link #buildOwnerCarSearchCriteria} when loading the counterparty profile
-     * "other active cars" grid (initial page and load-more): higher average rating first, then newer car.
-     */
-    String COUNTERPARTY_OTHER_ACTIVE_CARS_SORT = "rating,desc";
-
-    /**
      * Creates a car (linked to the given catalog model), saves its pictures, and optionally stores an
      * insurance document in one transaction (step 1 of the two-step publish flow). Duplicate plate
      * check is performed here. When {@code insuranceData} is {@code null}/empty the car is created in

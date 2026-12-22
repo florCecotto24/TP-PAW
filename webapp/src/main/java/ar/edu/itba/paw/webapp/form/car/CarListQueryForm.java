@@ -5,9 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 
 import javax.validation.GroupSequence;
 import javax.validation.constraints.DecimalMin;
@@ -19,6 +17,7 @@ import javax.ws.rs.QueryParam;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.webapp.form.common.QueryTokens;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.validation.constraint.car.SupportedCarListFilters;
@@ -190,15 +189,15 @@ public final class CarListQueryForm {
     }
 
     public List<Car.Type> getCategories() {
-        return parsed(category, CarRestEnums::parseType);
+        return QueryTokens.parsed(category, CarRestEnums::parseType);
     }
 
     public List<Car.Transmission> getTransmissions() {
-        return parsed(transmission, CarRestEnums::parseTransmission);
+        return QueryTokens.parsed(transmission, CarRestEnums::parseTransmission);
     }
 
     public List<Car.Powertrain> getPowertrains() {
-        return parsed(powertrain, CarRestEnums::parsePowertrain);
+        return QueryTokens.parsed(powertrain, CarRestEnums::parsePowertrain);
     }
 
     public BigDecimal getPriceMin() {
@@ -210,15 +209,15 @@ public final class CarListQueryForm {
     }
 
     public List<PriceMarketPosition> getPriceMarketPositions() {
-        return parsed(priceMarket, CarRestEnums::parsePriceMarketPosition);
+        return QueryTokens.parsed(priceMarket, CarRestEnums::parsePriceMarketPosition);
     }
 
     public List<MinimumRating> getMinimumRatings() {
-        return parsed(rating, CarRestEnums::parseMinimumRating);
+        return QueryTokens.parsed(rating, CarRestEnums::parseMinimumRating);
     }
 
     public List<Long> getNeighborhoodIds() {
-        return parsed(neighborhood, uri -> RestUriPaths.optionalId(uri, "neighborhoods"));
+        return QueryTokens.parsed(neighborhood, uri -> RestUriPaths.optionalId(uri, "neighborhoods"));
     }
 
     public LocalDate getFrom() {
@@ -312,12 +311,5 @@ public final class CarListQueryForm {
 
     private static boolean isBlank(final String value) {
         return value == null || value.isBlank();
-    }
-
-    /** A blank token counts as absent. */
-    private static <E> List<E> parsed(final List<String> tokens, final Function<String, E> parser) {
-        return tokens == null
-                ? List.of()
-                : tokens.stream().map(parser).filter(Objects::nonNull).distinct().toList();
     }
 }

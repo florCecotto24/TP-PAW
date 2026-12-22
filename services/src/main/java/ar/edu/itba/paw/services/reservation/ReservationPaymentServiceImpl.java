@@ -39,8 +39,7 @@ import ar.edu.itba.paw.services.user.UserService;
  * Money side of the reservation lifecycle: rider payment receipt uploads, owner refund
  * receipt uploads, the reminder jobs that chase missing receipts, the sweep that cancels
  * reservations whose payment-proof deadline lapsed, and the refund-overdue sweep that blocks
- * owners. Read queries come from {@link ReservationQueryService}; emails from
- * {@link ReservationMailComposer}.
+ * owners. Emails come from {@link ReservationMailComposer}.
  *
  * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
  * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
@@ -55,7 +54,6 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     private final StoredFileService storedFileService;
     private final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy;
     private final ReservationServiceSupport support;
-    private final ReservationQueryService queryService;
     private final ReservationMailComposer mailComposer;
     private final ExpiredPaymentProofRowCanceller expiredPaymentProofRowCanceller;
     private final ReservationSweepRowProcessor sweepRowProcessor;
@@ -70,7 +68,6 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             final StoredFileService storedFileService,
             final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
             final ReservationServiceSupport support,
-            final ReservationQueryService queryService,
             final ReservationMailComposer mailComposer,
             final ExpiredPaymentProofRowCanceller expiredPaymentProofRowCanceller,
             final ReservationSweepRowProcessor sweepRowProcessor,
@@ -80,7 +77,6 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         this.storedFileService = storedFileService;
         this.paymentReceiptUploadPolicy = paymentReceiptUploadPolicy;
         this.support = support;
-        this.queryService = queryService;
         this.mailComposer = mailComposer;
         this.expiredPaymentProofRowCanceller = expiredPaymentProofRowCanceller;
         this.sweepRowProcessor = sweepRowProcessor;
@@ -158,7 +154,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             final byte[] data) {
         validateReceiptUpload(originalFilename, contentType, data, MessageKeys.RESERVATION_PAYMENT_RECEIPT_INVALID,
                 MessageKeys.RESERVATION_PAYMENT_RECEIPT_TOO_LARGE);
-        final Reservation r = queryService.getRiderReservationById(riderId, reservationId)
+        final Reservation r = reservationService.getRiderReservationById(riderId, reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         final OffsetDateTime now = OffsetDateTime.now(clock);
         if (r.getPaymentProofDeadlineAt().isPresent() && now.isAfter(r.getPaymentProofDeadlineAt().get())) {
@@ -183,7 +179,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Transactional
     public Reservation acceptWithPaymentReceipt(final long riderId, final long reservationId) {
         final OffsetDateTime now = OffsetDateTime.now(clock);
-        final Reservation pending = queryService.getRiderReservationById(riderId, reservationId)
+        final Reservation pending = reservationService.getRiderReservationById(riderId, reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Locks the rider and the car before the reservation, the order every booking step takes.
         bookingChecks.lockBookable(riderId, pending.getCarId());
@@ -191,7 +187,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         switch (outcome) {
             case ACCEPTED -> {
                 // Accepting reached the row, so it exists.
-                final Reservation accepted = queryService.getRiderReservationById(riderId, reservationId)
+                final Reservation accepted = reservationService.getRiderReservationById(riderId, reservationId)
                         .orElseThrow();
                 mailComposer.sendOwnerPaymentProofReceived(reservationId, riderId, accepted);
                 mailComposer.sendRiderReservationConfirmedAfterPaymentProof(riderId, accepted);
@@ -232,7 +228,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Override
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findPaymentReceiptContentForAdmin(final long reservationId) {
-        return queryService.getReservationById(reservationId)
+        return reservationService.getReservationById(reservationId)
                 .flatMap(Reservation::getPaymentReceiptFileId)
                 .flatMap(storedFileService::findById)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
@@ -254,7 +250,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
                 MessageKeys.RESERVATION_REFUND_RECEIPT_TOO_LARGE);
         // Before the file insert, which share-locks the owner: two uploads upgrading that lock would deadlock.
         userService.getUserByIdForUpdate(ownerUserId);
-        final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
+        final Reservation r = reservationService.getOwnerReservationById(ownerUserId, reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (r.getStatus() != Reservation.Status.CANCELLED_BY_OWNER
                 && r.getStatus() != Reservation.Status.CANCELLED_BY_RIDER) {
@@ -273,7 +269,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         attachment.getReplacedFileId().ifPresent(storedFileService::deleteById);
         // The upload only stores the receipt: the REFUND_OVERDUE block is lifted by the refund sweep.
         if (attachment.isCreated()) {
-            final Reservation after = queryService.getOwnerReservationById(ownerUserId, reservationId).orElse(r);
+            final Reservation after = reservationService.getOwnerReservationById(ownerUserId, reservationId).orElse(r);
             mailComposer.sendRiderRefundProofReceived(reservationId, after);
         }
         LOGGER.atInfo().addArgument(ownerUserId).addArgument(reservationId)
@@ -315,15 +311,15 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Override
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findRefundReceiptContentForAdmin(final long reservationId) {
-        return queryService.getReservationById(reservationId)
+        return reservationService.getReservationById(reservationId)
                 .flatMap(Reservation::getPaymentRefundReceiptFileId)
                 .flatMap(storedFileService::findById)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }
 
     private Optional<Reservation> findReservationForParticipant(final long userId, final long reservationId) {
-        final Optional<Reservation> asRider = queryService.getRiderReservationById(userId, reservationId);
-        return asRider.isPresent() ? asRider : queryService.getOwnerReservationById(userId, reservationId);
+        final Optional<Reservation> asRider = reservationService.getRiderReservationById(userId, reservationId);
+        return asRider.isPresent() ? asRider : reservationService.getOwnerReservationById(userId, reservationId);
     }
 
     private void validateReceiptUpload(

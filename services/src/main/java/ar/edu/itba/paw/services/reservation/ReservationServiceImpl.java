@@ -14,7 +14,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
@@ -22,7 +21,6 @@ import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.reservation.ReservationCarStatsDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationDao;
@@ -30,10 +28,9 @@ import ar.edu.itba.paw.persistence.reservation.ReservationNotificationDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
 
 /**
- * Facade over the split reservation services. The implementation lives in five focused services:
+ * Facade over the split reservation services. The implementation lives in four focused services:
  *
  * <ul>
- *   <li>{@link ReservationQueryService} — reads by id and search criteria.</li>
  *   <li>{@link ReservationPricingService} — pricing, billable day math, timing-policy
  *       getters, rider input validations.</li>
  *   <li>{@link ReservationWorkflowService} — submit, edit, cancel, markCarReturned.</li>
@@ -64,7 +61,6 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationCarStatsDao reservationCarStatsDao;
     private final ReservationNotificationDao reservationNotificationDao;
     private final ReservationRefundProofDao reservationRefundProofDao;
-    private final ReservationQueryService queryService;
     private final ReservationPricingService pricingService;
     private final ReservationWorkflowService workflowService;
     private final ReservationLifecycleSchedulerService schedulerService;
@@ -77,7 +73,6 @@ public class ReservationServiceImpl implements ReservationService {
             final ReservationCarStatsDao reservationCarStatsDao,
             final ReservationNotificationDao reservationNotificationDao,
             final ReservationRefundProofDao reservationRefundProofDao,
-            @Lazy final ReservationQueryService queryService,
             @Lazy final ReservationPricingService pricingService,
             @Lazy final ReservationWorkflowService workflowService,
             @Lazy final ReservationLifecycleSchedulerService schedulerService,
@@ -87,7 +82,6 @@ public class ReservationServiceImpl implements ReservationService {
         this.reservationCarStatsDao = reservationCarStatsDao;
         this.reservationNotificationDao = reservationNotificationDao;
         this.reservationRefundProofDao = reservationRefundProofDao;
-        this.queryService = queryService;
         this.pricingService = pricingService;
         this.workflowService = workflowService;
         this.schedulerService = schedulerService;
@@ -118,7 +112,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public Optional<Reservation> getRiderReservationById(final long riderId, final long reservationId) {
-        // Rider-scope filter applied here (DAO has no rider-scoped variant); see queryService docs.
+        // Rider-scope filter applied here (DAO has no rider-scoped variant).
         return reservationDao.getReservationById(reservationId)
                 .filter(reservation -> reservation.getRiderId() == riderId);
     }
@@ -151,20 +145,6 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public Page<ReservationCard> getOwnerReservationCards(final ReservationSearchCriteria criteria) {
         return reservationDao.getOwnerReservationCards(criteria);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public ReservationSearchCriteria buildReservationSearchCriteria(
-            final Long ownerId, final Long riderId,
-            final List<Car.Type> category, final List<Car.Transmission> transmission,
-            final List<Car.Powertrain> powertrain,
-            final BigDecimal priceMin, final BigDecimal priceMax,
-            final List<MinimumRating> minimumRatings, final List<Reservation.Status> statusFilter,
-            final int page, final int pageSize, final String sort, final String textQuery, final Long carId) {
-        return queryService.buildReservationSearchCriteria(
-                ownerId, riderId, category, transmission, powertrain,
-                priceMin, priceMax, minimumRatings, statusFilter, page, pageSize, sort, textQuery, carId);
     }
 
     @Override
@@ -388,7 +368,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     // -----------------------------------------------------------------------------------------------------------
     // Sub-service-orchestrated operations on reservation rows (see contract Javadoc). Each method below is a thin
-    // transactional pass-through to {@code ReservationDao} so that {@link ReservationQueryService},
+    // transactional pass-through to {@code ReservationDao} so that
     // {@link ReservationWorkflowService}, {@link ReservationPaymentService}, and
     // {@link ReservationLifecycleSchedulerService} can mutate / read reservation rows without injecting the DAO.
     // -----------------------------------------------------------------------------------------------------------

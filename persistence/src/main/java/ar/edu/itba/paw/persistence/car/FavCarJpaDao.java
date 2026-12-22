@@ -4,11 +4,9 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -227,6 +225,6 @@ public class FavCarJpaDao implements FavCarDao {
 
     private static List<String> toStatusDbValues(final Collection<Car.Status> statuses) {
         // Car.StatusConverter stores enum names as lowercase; the IN clause must match that format.
-        return statuses.stream().map(s -> s.name().toLowerCase(Locale.ROOT)).collect(Collectors.toList());
+        return statuses.stream().map(CarQueries::enumDbValue).toList();
     }
 }

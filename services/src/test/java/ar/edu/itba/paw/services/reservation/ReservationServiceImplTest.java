@@ -49,8 +49,6 @@ class ReservationServiceImplTest {
     @Mock
     private ReservationRefundProofDao reservationRefundProofDao;
 
-    @Mock
-    private ReservationQueryService queryService;
 
     @Mock
     private ReservationPricingService pricingService;
@@ -76,7 +74,7 @@ class ReservationServiceImplTest {
     void setUp() {
         reservationService = new ReservationServiceImpl(
                 reservationDao, reservationCarStatsDao, reservationNotificationDao, reservationRefundProofDao,
-                queryService, pricingService, workflowService, schedulerService, paymentService, CLOCK);
+                pricingService, workflowService, schedulerService, paymentService, CLOCK);
     }
 
     private static Car car(final long carId) {
