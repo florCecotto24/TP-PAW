@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Modal } from 'react-bootstrap';
+import { Button, Form } from 'react-bootstrap';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, BreadcrumbTrail, LoadingBlock, FieldView, ReceiptUploadPicker, FlatpickrDateInput } from '../../components/ryden';
+import { Avatar, BreadcrumbTrail, LoadingBlock, FieldView, ReceiptUploadPicker, FlatpickrDateInput, ConfirmModal } from '../../components/ryden';
 import { profilePictureAssetUrl } from '../../api/uri';
 import { useClientConfig } from '../../api/clientConfig';
 import type { UserDto as SessionUserDto } from '../../api/types';
@@ -726,30 +726,26 @@ function DocumentRow({
         </div>
       )}
 
-      <Modal show={showRemoveConfirm} onHide={() => setShowRemoveConfirm(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title className="fs-5 fw-semibold">{t('profile.docs.remove')}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-0 text-secondary">{t('profile.docs.removeConfirm', { label })}</p>
-        </Modal.Body>
-        <Modal.Footer className="border-0 pt-0">
-          <Button
-            variant="outline-secondary"
-            onClick={() => setShowRemoveConfirm(false)}
-            disabled={remove.isPending}
-          >
-            {t('profile.common.cancel')}
-          </Button>
-          <Button
-            variant="danger"
-            onClick={confirmRemoveDocument}
-            disabled={remove.isPending}
-          >
-            {t('profile.docs.remove')}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <ConfirmModal
+        id="profileRemoveDocumentModal"
+        title={t('profile.docs.remove')}
+        message={t('profile.docs.removeConfirm', { label })}
+        action="#"
+        cancelLabel={t('profile.common.cancel')}
+        confirmLabel={t('profile.docs.remove')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        focusCancel
+        busy={remove.isPending}
+        open={showRemoveConfirm}
+        onOpenChange={(open) => {
+          if (!open) setShowRemoveConfirm(false);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          confirmRemoveDocument();
+        }}
+      />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sameResource } from '../../api/uri';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Modal } from 'react-bootstrap';
+import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
 import { useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
@@ -16,7 +16,7 @@ import {
   uploadInsurance,
 } from './api';
 import { hasCbu, useApiErrorMessage, useCarReservationPreview, useCurrentUserId } from './hooks';
-import { LoadingBlock, FieldView, ReceiptUploadPicker, AuthenticatedCoverMedia } from '../../components/ryden';
+import { LoadingBlock, FieldView, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import {
   validatePublishDescription,
   validatePublishMinimumRentalDays,
@@ -753,62 +753,68 @@ export default function OwnerCarDetailPage() {
         </div>
       </div>
 
-      <Modal show={showDeactivate} onHide={() => setShowDeactivate(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title className="fs-5 fw-semibold">{t('owner.detail.deactivate')}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-0 text-secondary">{t('owner.detail.confirmDeactivate')}</p>
-        </Modal.Body>
-        <Modal.Footer className="border-0 pt-0">
-          <Button variant="outline-secondary" onClick={() => setShowDeactivate(false)} disabled={busy}>
-            {t('owner.detail.cancel')}
-          </Button>
-          <Button variant="danger" onClick={onDeactivate} disabled={busy}>
-            {t('owner.detail.deactivate')}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <ConfirmModal
+        id="ownerCarDeactivateModal"
+        title={t('owner.detail.deactivate')}
+        message={t('owner.detail.confirmDeactivate')}
+        action="#"
+        cancelLabel={t('owner.detail.cancel')}
+        confirmLabel={t('owner.detail.deactivate')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        focusCancel
+        busy={busy}
+        open={showDeactivate}
+        onOpenChange={(open) => {
+          if (!open) setShowDeactivate(false);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onDeactivate();
+        }}
+      />
 
-      <Modal show={showPause} onHide={() => setShowPause(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title className="fs-5 fw-semibold">{t('owner.detail.pause')}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-0 text-secondary">{t('owner.detail.confirmPause')}</p>
-        </Modal.Body>
-        <Modal.Footer className="border-0 pt-0">
-          <Button variant="outline-secondary" onClick={() => setShowPause(false)} disabled={busy}>
-            {t('owner.detail.cancel')}
-          </Button>
-          <Button variant="warning" onClick={confirmPause} disabled={busy}>
-            {t('owner.detail.pause')}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <ConfirmModal
+        id="ownerCarPauseModal"
+        title={t('owner.detail.pause')}
+        message={t('owner.detail.confirmPause')}
+        action="#"
+        cancelLabel={t('owner.detail.cancel')}
+        confirmLabel={t('owner.detail.pause')}
+        variant="warning"
+        confirmButtonClass="btn btn-warning"
+        focusCancel
+        busy={busy}
+        open={showPause}
+        onOpenChange={(open) => {
+          if (!open) setShowPause(false);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void confirmPause();
+        }}
+      />
 
-      <Modal show={showRemoveInsurance} onHide={() => setShowRemoveInsurance(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title className="fs-5 fw-semibold">
-            {t('owner.detail.insurance.removeDocument')}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-0 text-secondary">{t('owner.detail.insurance.removeConfirm')}</p>
-        </Modal.Body>
-        <Modal.Footer className="border-0 pt-0">
-          <Button
-            variant="outline-secondary"
-            onClick={() => setShowRemoveInsurance(false)}
-            disabled={busy}
-          >
-            {t('owner.detail.cancel')}
-          </Button>
-          <Button variant="danger" onClick={() => void onDeleteInsurance()} disabled={busy}>
-            {t('owner.detail.insurance.removeDocument')}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <ConfirmModal
+        id="ownerCarRemoveInsuranceModal"
+        title={t('owner.detail.insurance.removeDocument')}
+        message={t('owner.detail.insurance.removeConfirm')}
+        action="#"
+        cancelLabel={t('owner.detail.cancel')}
+        confirmLabel={t('owner.detail.insurance.removeDocument')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        focusCancel
+        busy={busy}
+        open={showRemoveInsurance}
+        onOpenChange={(open) => {
+          if (!open) setShowRemoveInsurance(false);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onDeleteInsurance();
+        }}
+      />
     </div>
   );
 }
