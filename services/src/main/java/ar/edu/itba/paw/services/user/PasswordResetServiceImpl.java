@@ -122,7 +122,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     }
 
     private static boolean hasVerifiedEmail(final User user) {
-        return Boolean.TRUE.equals(user.getEmailValidated().orElse(false));
+        return user.isEmailValidated();
     }
 
     private boolean hasActiveCode(final User user, final Instant now) {

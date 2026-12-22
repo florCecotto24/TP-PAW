@@ -9,12 +9,13 @@ import javax.ws.rs.GET;
 import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
+import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.method.P;
@@ -22,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.webapp.api.common.BinaryMediaTypes;
 import ar.edu.itba.paw.webapp.support.UserProfilePictureHttpSupport;
 
 /**
@@ -29,7 +31,7 @@ import ar.edu.itba.paw.webapp.support.UserProfilePictureHttpSupport;
  *
  * Mutations are gated declaratively ({@code @PreAuthorize}, backed by the
  * {@code userResourceAccess}/{@code currentUserResolver} beans referenced by name); GET is public.
- * PUT accepts a raw {@code image/*} body (see {@code openapi.yaml}), not multipart.
+ * PUT accepts the raw image as the body (JPEG, PNG, GIF or WebP; see {@code openapi.yaml}), not multipart.
  */
 @Path("/users/{id}/profile-picture")
 @Component
@@ -43,6 +45,9 @@ public class UserProfilePictureController {
     @Context
     private HttpHeaders httpHeaders;
 
+    @Context
+    private UriInfo uriInfo;
+
     @Autowired
     public UserProfilePictureController(final UserProfilePictureHttpSupport userProfilePictureHttpSupport) {
         this.userProfilePictureHttpSupport = userProfilePictureHttpSupport;
@@ -50,17 +55,20 @@ public class UserProfilePictureController {
 
     /** {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original. */
     @GET
+    @Produces({BinaryMediaTypes.IMAGE_JPEG, BinaryMediaTypes.IMAGE_PNG, BinaryMediaTypes.IMAGE_GIF,
+            BinaryMediaTypes.IMAGE_WEBP})
     public Response getProfilePicture(@PathParam("id") final long id, @QueryParam("size") final ImageSize size) {
         return userProfilePictureHttpSupport.download(id, size, request);
     }
 
     @PUT
-    @Consumes({"image/*", MediaType.APPLICATION_OCTET_STREAM, MediaType.WILDCARD})
+    @Consumes({BinaryMediaTypes.IMAGE_JPEG, BinaryMediaTypes.IMAGE_PNG, BinaryMediaTypes.IMAGE_GIF,
+            BinaryMediaTypes.IMAGE_WEBP})
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response uploadProfilePicture(
             @P("id") @PathParam("id") final long id,
             final InputStream body) throws IOException {
-        return userProfilePictureHttpSupport.upload(id, body, httpHeaders);
+        return userProfilePictureHttpSupport.upload(id, body, httpHeaders, uriInfo);
     }
 
     @DELETE

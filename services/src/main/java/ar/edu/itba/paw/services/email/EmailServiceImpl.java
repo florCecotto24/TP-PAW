@@ -215,16 +215,49 @@ public class EmailServiceImpl implements EmailService {
         if (skipBecauseNullPayload(payload, "sendReservationConfirmationEmail")) {
             return;
         }
+        sendReservationRequestEmails(payload, RequestMailKeys.CREATED);
+    }
+
+    @Override
+    @Async("mailTaskExecutor")
+    public void sendReservationEditedEmail(final ReservationMailPayload payload) {
+        if (skipBecauseNullPayload(payload, "sendReservationEditedEmail")) {
+            return;
+        }
+        sendReservationRequestEmails(payload, RequestMailKeys.EDITED);
+    }
+
+    /**
+     * The message key prefixes of the request mails: the rider's ({@code emailTitle}, {@code introRider},
+     * {@code subject}) and the owner's ({@code emailTitle}, {@code introOwner}, {@code subject}). Both share the
+     * templates, which read the title and intro from the prefix.
+     */
+    private enum RequestMailKeys {
+        CREATED("mail.reservationRequestSent", "mail.reservationRequestReceived"),
+        EDITED("mail.reservationRequestEdited", "mail.reservationRequestEditedOwner");
+
+        private final String rider;
+        private final String owner;
+
+        RequestMailKeys(final String rider, final String owner) {
+            this.rider = rider;
+            this.owner = owner;
+        }
+    }
+
+    private void sendReservationRequestEmails(final ReservationMailPayload payload, final RequestMailKeys keys) {
         final Context riderCtx = buildReservationConfirmationMailContext(payload, payload.getMessageLocale());
+        riderCtx.setVariable("requestMailKeys", keys.rider);
         final Context ownerCtx = buildReservationConfirmationMailContext(payload, payload.getOwnerMailLocale());
+        ownerCtx.setVariable("requestMailKeys", keys.owner);
         try {
-            sendReservationConfirmationToClient(payload, riderCtx);
-            sendReservationConfirmationToOwner(payload, ownerCtx);
-            LOGGER.atInfo().addArgument(payload.getReservationId())
-                    .log("Reservation confirmation emails sent to the rider and the owner (reservation id={})");
+            sendReservationConfirmationToClient(payload, riderCtx, keys.rider + ".subject");
+            sendReservationConfirmationToOwner(payload, ownerCtx, keys.owner + ".subject");
+            LOGGER.atInfo().addArgument(keys).addArgument(payload.getReservationId())
+                    .log("Reservation request emails ({}) sent to the rider and the owner (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(payload.getReservationId())
-                    .log("Failed to send reservation confirmation email (reservation id={})");
+            LOGGER.atError().setCause(e).addArgument(keys).addArgument(payload.getReservationId())
+                    .log("Failed to send reservation request email ({}) (reservation id={})");
         }
     }
 
@@ -316,12 +349,17 @@ public class EmailServiceImpl implements EmailService {
 
         final Context riderCtx = buildReservationCancellationRiderMailContext(
                 mail, mail.getMessageLocale(), cancellationStatus);
-        final Context ownerCtx = buildReservationCancellationOwnerMailContext(
-                mail, mail.getOwnerMailLocale(), cancellationStatus);
 
         try {
             sendReservationCancellationToClient(mail, riderCtx, mail.getRecipientEmail());
-            sendReservationCancellationToOwner(mail, ownerCtx);
+            if (!payload.isNotifyOwnerCancellation()) {
+                // The owner learns of the cancellation from the refund obligation mail instead.
+                LOGGER.atInfo().addArgument(mail.getReservationId())
+                        .log("Reservation cancellation email sent to the rider (reservation id={})");
+                return;
+            }
+            sendReservationCancellationToOwner(mail, buildReservationCancellationOwnerMailContext(
+                    mail, mail.getOwnerMailLocale(), cancellationStatus));
             LOGGER.atInfo().addArgument(mail.getReservationId())
                     .log("Reservation cancellation emails sent to the rider and the owner (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {
@@ -483,26 +521,28 @@ public class EmailServiceImpl implements EmailService {
 
     // -------- Reservation send helpers --------
 
-    private void sendReservationConfirmationToClient(final ReservationMailPayload payload, final Context ctx)
+    private void sendReservationConfirmationToClient(
+            final ReservationMailPayload payload, final Context ctx, final String subjectKey)
             throws EmailMessagingException {
         mailDispatch.runMail(() -> {
             final String htmlContent = htmlTemplateEngine.process(RESERVATION_CONFIRMATION_USER_TEMPLATE, ctx);
             final String subject = emailMessageSource.getMessage(
-                    "mail.reservationRequestSent.subject",
+                    subjectKey,
                     new Object[] { payload.getVehicleLabel() },
                     payload.getMessageLocale());
             mailDispatch.sendEmail(payload.getRecipientEmail(), subject, htmlContent);
         });
     }
 
-    private void sendReservationConfirmationToOwner(final ReservationMailPayload payload, final Context ctx)
+    private void sendReservationConfirmationToOwner(
+            final ReservationMailPayload payload, final Context ctx, final String subjectKey)
             throws EmailMessagingException {
         mailDispatch.runMail(() -> {
             ctx.setVariable("riderEmail",
                     mailDispatch.nonBlankEmailForDisplay(payload.getRecipientEmail(), payload.getOwnerMailLocale()));
             final String htmlContent = htmlTemplateEngine.process(RESERVATION_CONFIRMATION_OWNER_TEMPLATE, ctx);
             final String subject = emailMessageSource.getMessage(
-                    "mail.reservationRequestReceived.subject",
+                    subjectKey,
                     new Object[] { payload.getVehicleLabel() },
                     payload.getOwnerMailLocale());
             mailDispatch.sendEmail(payload.getOwnerEmail(), subject, htmlContent);

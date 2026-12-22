@@ -18,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
+import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -130,18 +132,17 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     public Page<ReservationMessageDto> getMessagesForParticipant(
             final long viewerUserId, final long reservationId, final Integer page, final Integer size) {
         final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
-                .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
         final int maxPageSize = chatPolicy.getHistoryPageSize();
         final int safeSize = resolveHistoryPageSize(size, maxPageSize);
         final long totalItems = reservationMessageDao.countByReservationId(reservationId);
         final int requestedPage = page == null ? Integer.MAX_VALUE : page;
         final int safePage = UiPaging.clampZeroBasedPage(requestedPage, totalItems, safeSize);
-        final int offset = safePage * safeSize;
         final List<ReservationMessageDto> content = reservationMessageDao
-                .findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, offset, safeSize)
+                .findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, safePage, safeSize)
                 .stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
@@ -160,9 +161,9 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     public List<ReservationMessageDto> pollMessagesForParticipant(
             final long viewerUserId, final long reservationId, final long afterMessageId) {
         final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
-                .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
         final long safeAfterId = Math.max(0L, afterMessageId);
         final int limit = chatPolicy.getHistoryPageSize();
@@ -178,16 +179,16 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     public Optional<ReservationMessageDto> markSeenUpTo(
             final long viewerUserId, final long reservationId, final long messageId) {
         final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
-                .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
         final Optional<ReservationMessageDto> message = getMessageForParticipant(viewerUserId, reservationId, messageId);
         if (message.isEmpty()) {
             return Optional.empty();
         }
         if (message.get().getSenderUserId() == viewerUserId) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT);
         }
         reservationMessageDao.markSeenByRecipient(reservationId, viewerUserId, messageId);
         return getMessageForParticipant(viewerUserId, reservationId, messageId);
@@ -238,8 +239,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     @Override
     @Transactional(readOnly = true)
     public List<ReservationMessageDto> getAdminChatMessages(
-            final long reservationId, final int offset, final int limit) {
-        return reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, offset, limit)
+            final long reservationId, final int page, final int pageSize) {
+        return reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, page, pageSize)
                 .stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
@@ -269,18 +270,11 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     public Optional<ReservationMessageDto> getMessageForParticipant(
             final long viewerUserId, final long reservationId, final long messageId) {
         final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
-                .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
         return reservationMessageDao.findProjectedByIdAndReservationId(messageId, reservationId).map(this::toDto);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<ReservationMessage> findMessageForAdmin(
-            final long reservationId, final long messageId) {
-        return reservationMessageDao.findByIdAndReservationId(messageId, reservationId);
     }
 
     @Override
@@ -346,39 +340,21 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<StoredFile> findMessageAttachmentForParticipant(
-            final long viewerUserId, final long reservationId, final long messageId) {
-        final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
-                .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
-        if (!isChatAvailable(reservation)) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
-        }
-        final Optional<ReservationMessage> messageOpt =
-                reservationMessageDao.findByIdAndReservationId(messageId, reservationId);
-        if (messageOpt.isEmpty() || messageOpt.get().getAttachment() == null) {
-            return Optional.empty();
-        }
-        return Optional.of(messageOpt.get().getAttachment());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Optional<BinaryContent> findMessageAttachmentContentForParticipant(
             final long viewerUserId, final long reservationId, final long messageId) {
-        // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
-        return findMessageAttachmentForParticipant(viewerUserId, reservationId, messageId)
-                .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
+        final Reservation reservation = findParticipantReservation(viewerUserId, reservationId)
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
+        if (!isChatAvailable(reservation)) {
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+        }
+        return reservationMessageDao.findAttachmentContent(messageId, reservationId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findMessageAttachmentContentForAdmin(
             final long reservationId, final long messageId) {
-        return findMessageForAdmin(reservationId, messageId)
-                .map(ReservationMessage::getAttachment)
-                .filter(attachment -> attachment != null)
-                .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
+        return reservationMessageDao.findAttachmentContent(messageId, reservationId);
     }
 
     /** {@code recipient} comes from the batch lookup; {@code null} when the account no longer exists. */
@@ -440,9 +416,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
             final Reservation reservation = reservationMessages.get(0).getReservation();
             final long reservationId = reservation.getId();
             final String vehicleLabel = resolveVehicleLabel(reservation);
-            final boolean recipientIsOwner = recipient.getId() != reservation.getRiderId();
-            final String roleParam = recipientIsOwner ? "owner" : "rider";
-            final String detailPath = "/my-reservations/" + reservationId + "/chat?role=" + roleParam;
+            // The SPA route of the reservation detail with its chat open; the side comes from the session.
+            final String detailPath = "/my-reservations/" + reservationId + "?chat=open";
             final List<ReservationChatDigestMessageEntry> messageEntries = reservationMessages.stream()
                     .map(message -> toDigestMessageEntry(message, mailLocale))
                     .collect(Collectors.toList());
@@ -522,9 +497,9 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     private Reservation requireChatOpenForParticipant(final long senderUserId, final long reservationId) {
         final Reservation reservation = findParticipantReservation(senderUserId, reservationId)
-                .orElseThrow(() -> new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT));
         if (!isChatAvailable(reservation)) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
         return reservation;
     }
@@ -540,7 +515,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     private ReservationMessageDto toDto(final ReservationMessage message) {
         final User sender = message.getSender();
         if (sender == null) {
-            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT);
         }
         final ReservationMessageAttachmentDto attachmentDto = toAttachmentDto(message);
         return new ReservationMessageDto(

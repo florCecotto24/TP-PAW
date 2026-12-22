@@ -89,7 +89,7 @@ public final class UserPrivateDto {
             dto.cbu = user.getCbu().orElse(null);
             dto.memberSince = user.getMemberSince().map(Object::toString).orElse(null);
             dto.latestLocale = user.getLatestLocale().map(Locale::toLanguageTag).orElse(null);
-            dto.emailVerified = user.getEmailValidated().orElse(Boolean.FALSE);
+            dto.emailVerified = user.isEmailValidated();
             dto.licenseValidated = user.isLicenseValidated();
             dto.identityValidated = user.isIdentityValidated();
             dto.licenseUploaded = user.getLicenseFileId().isPresent();

@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -364,6 +365,157 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                 "accepted",
                 jdbcTemplate.queryForObject(
                         "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testApplyAdminCarPauseCancellationSkipsAStartedReservation() {
+        // 1. Arrange — the car is already with the rider
+        final long reservationId = startedPaidReservation();
+
+        // 2. Act
+        final int updated = dao.applyAdminCarPauseCancellation(
+                reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
+    }
+
+    @Test
+    void testApplyAdminCarPauseCancellationKeepsAStartedReservationGoing() {
+        // 1. Arrange
+        final long reservationId = startedPaidReservation();
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "started",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testFindReservationsCancelledByAdminPauseListsThePendingAndAcceptedOnes() {
+        // 1. Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-06-15T10:00:00Z");
+        final long pending = createAcceptedReservation(start, start.plusDays(2), Reservation.Status.PENDING);
+        final long accepted = createAcceptedReservation(start.plusDays(3), start.plusDays(4));
+        createAcceptedReservation(start.minusDays(5), start.plusDays(5), Reservation.Status.STARTED);
+        createAcceptedReservation(start.minusDays(9), start.minusDays(7), Reservation.Status.FINISHED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final List<Reservation> found = dao.findReservationsCancelledByAdminPause(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(pending, accepted), found.stream().map(Reservation::getId).toList());
+    }
+
+    @Test
+    void testFindReservationsCancelledByAdminPauseFetchesWhatTheMailsRead() {
+        // 1. Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-06-15T10:00:00Z");
+        createAcceptedReservation(start, start.plusDays(2));
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final Reservation found = dao.findReservationsCancelledByAdminPause(carId).get(0);
+
+        // 3. Assert — the mails read the rider, the car and its owner without a query per row
+        final PersistenceUnitUtil loaded = em.getEntityManagerFactory().getPersistenceUnitUtil();
+        Assertions.assertTrue(loaded.isLoaded(found.getRider())
+                && loaded.isLoaded(found.getCar())
+                && loaded.isLoaded(found.getCar().getOwner()));
+    }
+
+    @Test
+    void testFindStartedReservationIdsWithEndOnOrBeforeListsTheOverdueTrips() {
+        // 1. Arrange — cutoff 2026-06-10T12:00Z
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long overdue = createAcceptedReservation(
+                cutoff.minusDays(6), cutoff.minusDays(1), Reservation.Status.STARTED);
+        createAcceptedReservation(cutoff.minusDays(2), cutoff.plusHours(1), Reservation.Status.STARTED);
+        createAcceptedReservation(cutoff.minusDays(9), cutoff.minusDays(8), Reservation.Status.FINISHED);
+        em.flush();
+
+        // 2. Act
+        final List<Long> ids = dao.findStartedReservationIdsWithEndOnOrBefore(cutoff);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(overdue), ids);
+    }
+
+    @Test
+    void testFinishStartedIfOverdueFinishesTheTrip() {
+        // 1. Arrange
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = createAcceptedReservation(
+                cutoff.minusDays(6), cutoff.minusDays(1), Reservation.Status.STARTED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "finished",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testFinishStartedIfOverdueLeavesTheReturnUnmarked() {
+        // 1. Arrange — only the owner says the car came back
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = createAcceptedReservation(
+                cutoff.minusDays(6), cutoff.minusDays(1), Reservation.Status.STARTED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                Boolean.FALSE,
+                jdbcTemplate.queryForObject(
+                        "SELECT car_returned FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testFinishStartedIfOverdueWaitsForTheGracePeriod() {
+        // 1. Arrange — the planned return is after the cutoff
+        final OffsetDateTime cutoff = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final long reservationId = createAcceptedReservation(
+                cutoff.minusDays(2), cutoff.plusHours(1), Reservation.Status.STARTED);
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        final int updated = dao.finishStartedIfOverdue(reservationId, cutoff, cutoff.plusDays(3));
+
+        // 3. Assert
+        Assertions.assertEquals(0, updated);
+    }
+
+    private long startedPaidReservation() {
+        final long reservationId = createAcceptedReservation(
+                OffsetDateTime.parse("2026-06-08T10:00:00Z"),
+                OffsetDateTime.parse("2026-06-20T18:00:00Z"),
+                Reservation.Status.STARTED);
+        jdbcTemplate.update(
+                "UPDATE reservations SET payment_receipt_file_id = ? WHERE id = ?",
+                insertStoredFile("paid.pdf"), reservationId);
+        em.flush();
+        em.clear();
+        return reservationId;
     }
 
     @Test

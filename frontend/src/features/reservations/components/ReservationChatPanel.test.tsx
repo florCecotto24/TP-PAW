@@ -18,14 +18,20 @@ import { useOverdueRefundReservation } from '../hooks/useOverdueRefundReservatio
 import type { MessageDto, ReservationDto } from '../types';
 import ReservationChatPanel from './ReservationChatPanel';
 
-vi.mock('../api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api')>()),
-  getCar: vi.fn(),
-  getReservation: vi.fn(),
-  listMessages: vi.fn(),
-  listMessagesLatestPage: vi.fn(),
-  markMessageSeen: vi.fn(),
-}));
+vi.mock('../api', async (importOriginal) => {
+  const listMessages = vi.fn();
+  return {
+    ...(await importOriginal<typeof import('../api')>()),
+    getCar: vi.fn(),
+    getReservation: vi.fn(),
+    listMessages,
+    listMessagesLatestPage: vi.fn(),
+    markMessageSeen: vi.fn(),
+    // The poll reads through listMessages; these threads never fill a batch, so there is no next link to follow.
+    pollMessagesAfter: async (uri: string, after?: string) =>
+      ((await listMessages(uri, { after })) as ApiResponse<MessageDto[]>).data ?? [],
+  };
+});
 
 vi.mock('../chatUpload', () => ({ sendChatMessage: vi.fn() }));
 
@@ -343,8 +349,10 @@ describe('ReservationChatPanel polling', () => {
   });
 
   it('testAMessageThatArrivesWithTheSeenTicksIsMarkedSeen', async () => {
-    // 1.Arrange — the reply lands between the two reads of one poll: after the "after" read, before the latest page
+    // 1.Arrange — the chat is open (only then is it read); the reply lands between the two reads of one poll:
+    // after the "after" read, before the latest page
     await renderChat();
+    await openWithLauncher();
     let releaseLatestPage = () => {};
     holdLatestPage = new Promise((resolve) => {
       releaseLatestPage = resolve;

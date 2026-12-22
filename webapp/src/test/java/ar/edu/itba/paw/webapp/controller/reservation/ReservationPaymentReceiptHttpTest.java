@@ -163,6 +163,48 @@ class ReservationPaymentReceiptHttpTest {
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
+    @Test
+    void testAReceiptOfAnotherTypeIsUnsupported() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.put(
+                "/reservations/" + reservationId + "/payment-receipt",
+                "application/octet-stream",
+                PDF,
+                null,
+                ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
+    }
+
+    @Test
+    void testTheReceiptIsNotServedToAClientThatOnlyAcceptsJson() throws Exception {
+        // 1.Arrange
+        putReceipt();
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId + "/payment-receipt", "application/json",
+                ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
+    }
+
+    @Test
+    void testTheReceiptIsDownloadedWithTheExtensionOfItsType() throws Exception {
+        // 1.Arrange
+        putReceipt();
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId + "/payment-receipt", "*/*", ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertTrue(response.getHeader("Content-Disposition").contains("payment-receipt.pdf"),
+                response.getHeader("Content-Disposition"));
+    }
+
     private MockHttpServletResponse putReceipt() throws Exception {
         return api.put(
                 "/reservations/" + reservationId + "/payment-receipt",

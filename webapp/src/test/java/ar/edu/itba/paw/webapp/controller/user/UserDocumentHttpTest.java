@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.webapp.controller.user;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
+import javax.ws.rs.core.MediaType;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
@@ -84,20 +86,70 @@ class UserDocumentHttpTest {
     }
 
     @Test
+    void testABodyWithNoTypeOfItsOwnIsAnUnsupportedMediaType() throws Exception {
+        // 1.Arrange — the PDF sent as plain bytes
+
+        // 2.Act
+        final MockHttpServletResponse response = upload(MediaType.APPLICATION_OCTET_STREAM, PDF);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
+    }
+
+    @Test
     void testTheFileItselfIsStored() throws Exception {
+        // 1.Arrange — a user without documents
+
+        // 2.Act
+        upload("application/pdf", PDF);
+
+        // 3.Assert
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "stored_files"));
+    }
+
+    @Test
+    void testAFirstDocumentIsCreatedAtItsOwnUri() throws Exception {
         // 1.Arrange — a user without documents
 
         // 2.Act
         final MockHttpServletResponse response = upload("application/pdf", PDF);
 
         // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertTrue(response.getHeader("Location").endsWith(license()), response.getHeader("Location"));
+    }
+
+    @Test
+    void testReplacingADocumentAnswersNoContent() throws Exception {
+        // 1.Arrange — the user already uploaded a license
+        upload("application/pdf", PDF);
+
+        // 2.Act
+        final MockHttpServletResponse response = upload("application/pdf", PDF);
+
+        // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
-        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "stored_files"));
+    }
+
+    @Test
+    void testAClientThatAcceptsNeitherAnImageNorAPdfIsNotAcceptable() throws Exception {
+        // 1.Arrange — the user uploaded a license and asks for it as JSON
+        upload("application/pdf", PDF);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(license(), MediaType.APPLICATION_JSON, ApiHttpClient.basic(USER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
     }
 
     private MockHttpServletResponse upload(final String contentType, final String body) throws Exception {
+        return api.put(license(), contentType, body, null, ApiHttpClient.basic(USER, PASSWORD));
+    }
+
+    private String license() {
         final long userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, USER);
-        return api.put("/users/" + userId + "/documents/license", contentType, body, null,
-                ApiHttpClient.basic(USER, PASSWORD));
+        return "/users/" + userId + "/documents/license";
     }
 }

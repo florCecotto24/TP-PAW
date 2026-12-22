@@ -20,21 +20,32 @@ public interface ReservationPaymentService {
 
     /**
      * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
-     * policy. The reservation stays pending: {@link #acceptWithPaymentReceipt} confirms the payment.
+     * policy, and the same as booking: the rider is not blocked, the car is still ACTIVE and its owner is not
+     * blocked. The reservation stays pending: {@link #acceptWithPaymentReceipt} confirms the payment.
      *
      * @return true when the reservation had no receipt before
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the file is invalid, the
-     *         reservation is not a pending one of the rider, or its payment deadline passed
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the file is invalid
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the reservation is not
+     *         one of the rider, or its car or rider no longer exists
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the
+     *         owner is blocked
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation is not
+     *         pending, its payment deadline passed or the car is no longer ACTIVE
      */
     boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
 
     /**
      * Rider confirms the payment of a pending reservation with the receipt already stored: the reservation is
-     * accepted and both parties are notified.
+     * accepted and both parties are notified. The rider, the car and its owner are checked as in
+     * {@link #attachPaymentReceipt}.
      *
      * @return the accepted reservation
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the reservation is not a
-     *         pending one of the rider, has no receipt, or its payment deadline passed
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the reservation is not
+     *         one of the rider, or its car or rider no longer exists
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the
+     *         owner is blocked
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation is not
+     *         pending, has no receipt, its payment deadline passed or the car is no longer ACTIVE
      */
     Reservation acceptWithPaymentReceipt(long riderId, long reservationId);
 

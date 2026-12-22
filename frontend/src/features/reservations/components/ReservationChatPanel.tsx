@@ -16,7 +16,14 @@ import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
 import { sessionClient } from '../../../session/sessionStore';
 import { useClientConfig } from '../../../api/clientConfig';
-import { idFromUri, lastUnseenReceived, listMessages, listMessagesLatestPage, markMessageSeen } from '../api';
+import { apiErrorMessage } from '../../../api/apiErrorMessage';
+import {
+  idFromUri,
+  lastUnseenReceived,
+  listMessagesLatestPage,
+  markMessageSeen,
+  pollMessagesAfter,
+} from '../api';
 import {
   CHAT_FILE_ACCEPT,
   chatLimits,
@@ -36,6 +43,7 @@ import { isChatAvailable } from '../reservationChat';
 import { useReservationChatStickyDay } from '../useReservationChatStickyDay';
 import { useStickToLatestMessage } from '../useStickToLatestMessage';
 import { useCurrentUser } from '../useCurrentUser';
+import { usePageVisible } from '../usePageVisible';
 import type { MessageDto, ReservationDto } from '../types';
 import { ChatAttachmentPreview, Avatar } from '../../../components/ryden';
 import { wrapTabTarget } from '../../../components/ryden/primitives/focusTrap';
@@ -216,16 +224,23 @@ export default function ReservationChatPanel({
   const { stickyDayKey, dayBarScrolling, showDayBar, registerSeparator, syncStickyToLastDay } =
     useReservationChatStickyDay(messagesRef, openView, hasMessages);
 
-  const acknowledgeReceipts = useCallback(
-    (loaded: MessageDto[]) => {
-      const target = lastUnseenReceived(loaded, myUri);
-      if (!target?.links.self) return;
-      void markMessageSeen(target.links.self).catch(() => {
-        /* lectura en segundo plano: no bloquear el chat */
-      });
-    },
-    [myUri],
-  );
+  // Messages are read only while the chat is open in a visible tab: then they are polled and marked as seen.
+  const pageVisible = usePageVisible();
+  const reading = expanded && pageVisible;
+  const readingRef = useRef(reading);
+  readingRef.current = reading;
+  const myUriRef = useRef(myUri);
+  myUriRef.current = myUri;
+
+  // Stable on purpose (it reads refs): a new identity would reload the history.
+  const acknowledgeReceipts = useCallback((loaded: MessageDto[]) => {
+    if (!readingRef.current) return;
+    const target = lastUnseenReceived(loaded, myUriRef.current);
+    if (!target?.links.self) return;
+    void markMessageSeen(target.links.self).catch(() => {
+      /* background read receipt: never blocks the chat */
+    });
+  }, []);
 
   const loadLatest = useCallback(async () => {
     if (!messagesUri) return;
@@ -256,18 +271,22 @@ export default function ReservationChatPanel({
     void loadLatest();
   }, [chatAvailable, loadLatest, messagesUri]);
 
+  // Opening the chat (or coming back to its tab) reads what was already loaded.
   useEffect(() => {
-    if (!messagesUri || !onLastPage || !chatAvailable) return;
+    if (reading) acknowledgeReceipts(shownMessagesRef.current);
+  }, [reading, acknowledgeReceipts]);
+
+  useEffect(() => {
+    if (!messagesUri || !onLastPage || !chatAvailable || !reading) return;
     const timer = window.setInterval(() => {
       const shown = shownMessagesRef.current;
       // Poll even when the thread is empty (no cursor: the first page): otherwise the first
       // message from the counterparty never appears until remount/reload.
-      void listMessages(messagesUri, { after: latestMessageUri(shown) })
-        .then((res) => {
-          if (res.data?.length) {
-            setMessages((cur) => mergeMessages(cur, res.data as MessageDto[]));
-            acknowledgeReceipts(res.data as MessageDto[]);
-          }
+      void pollMessagesAfter(messagesUri, latestMessageUri(shown))
+        .then((fresh) => {
+          if (fresh.length === 0) return;
+          setMessages((cur) => mergeMessages(cur, fresh));
+          acknowledgeReceipts(fresh);
         })
         .catch(() => {
           /* background poll: the next tick retries */
@@ -286,7 +305,7 @@ export default function ReservationChatPanel({
       }
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [messagesUri, onLastPage, chatAvailable, acknowledgeReceipts, myUri]);
+  }, [messagesUri, onLastPage, chatAvailable, reading, acknowledgeReceipts, myUri]);
 
   useEffect(() => {
     if (onLastPage) {
@@ -481,7 +500,7 @@ export default function ReservationChatPanel({
       if (err instanceof Error && err.message === 'timeout') {
         setSendError(t('res.chat.uploadTimeout'));
       } else if (err instanceof ApiError) {
-        setSendError(err.message || t('res.chat.sendError'));
+        setSendError(apiErrorMessage(t, err, 'res.chat.sendError'));
       } else {
         setSendError(t('res.chat.sendError'));
       }

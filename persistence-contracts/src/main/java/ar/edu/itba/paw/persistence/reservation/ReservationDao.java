@@ -129,6 +129,19 @@ public interface ReservationDao {
      */
     int transitionAcceptedToStartedIfDue(long reservationId, OffsetDateTime now);
 
+    /**
+     * Ids of {@link Reservation.Status#STARTED} rows whose planned return ({@code end_date}) is on or before
+     * {@code cutoff}, oldest return first. Used by the scheduled job that finishes trips nobody closed.
+     */
+    List<Long> findStartedReservationIdsWithEndOnOrBefore(OffsetDateTime cutoff);
+
+    /**
+     * When the locked row is still {@link Reservation.Status#STARTED} and its {@code endDate} is on or before
+     * {@code cutoff}, sets {@link Reservation.Status#FINISHED}. The return stays unmarked: only the owner says
+     * the car came back. Returns 0 if the row is absent, no longer started, or not yet due.
+     */
+    int finishStartedIfOverdue(long reservationId, OffsetDateTime cutoff, OffsetDateTime now);
+
     Page<ReservationCard> getOwnerReservationCards(ReservationSearchCriteria criteria);
 
     int updateReservationStatus(long reservationId, String status);
@@ -198,11 +211,18 @@ public interface ReservationDao {
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * Admin car-pause cascade: cancels a PENDING, ACCEPTED or STARTED reservation as {@code cancelled_by_owner}.
+     * Admin car-pause cascade: cancels a PENDING or ACCEPTED reservation as {@code cancelled_by_owner}. A STARTED
+     * one is left alone: the car is already with the rider, and the trip ends as usual.
      * The refund obligation is decided on the locked row (a payment receipt is attached), and
      * {@code refundProofDeadlineIfPaid} is stored only when a refund is required. Returns 0 otherwise.
      */
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
+
+    /**
+     * The reservations of {@code carId} an admin pause cancels (PENDING or ACCEPTED), by id, with the rider, the
+     * car, its owner, model and brand fetched for the cancellation mails.
+     */
+    List<Reservation> findReservationsCancelledByAdminPause(long carId);
 
     /**
      * Stores {@code storedFileId} as the refund receipt of a cancelled reservation of a car of

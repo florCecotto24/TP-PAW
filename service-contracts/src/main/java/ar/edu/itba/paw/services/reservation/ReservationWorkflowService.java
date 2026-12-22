@@ -20,10 +20,14 @@ public interface ReservationWorkflowService {
      * Rider reservation from the web form: validate {@code riderId}, car/dates/availability,
      * then create the reservation.
      *
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for validation
-     *         errors (message key in {@link ar.edu.itba.paw.exception.MessageKeys})
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the
-     *         interval overlaps existing reservations
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or
+     *         times (message key in {@link ar.edu.itba.paw.exception.MessageKeys})
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the car or the
+     *         rider does not exist
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or
+     *         the owner is blocked, the rider owns the car or lacks the documents to reserve
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the car is not
+     *         ACTIVE or the interval overlaps existing reservations
      */
     Reservation submitRiderReservationByCar(
             long riderId,
@@ -44,9 +48,9 @@ public interface ReservationWorkflowService {
             String untilDateTime);
 
     /**
-     * Cancels every blocking reservation on {@code carId} when an admin pauses the listing.
-     * Pending unpaid and confirmed rows become {@code cancelled_by_owner}; refund metadata applies
-     * when a payment receipt was already uploaded.
+     * Cancels the reservations on {@code carId} that have not started when an admin pauses the listing.
+     * Pending and accepted rows become {@code cancelled_by_owner}; refund metadata applies when a payment
+     * receipt was already uploaded. A started reservation is left to end as usual.
      */
     void cancelBlockingReservationsForAdminCarPause(long carId);
 

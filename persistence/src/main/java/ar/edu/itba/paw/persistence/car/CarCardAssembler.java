@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.persistence.car;
 
 import java.math.BigDecimal;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,12 +29,6 @@ class CarCardAssembler {
     @PersistenceContext
     private EntityManager em;
 
-    /** Cover pictures belong to {@code CarPicture}, so their query is that DAO's. */
-    private final CarPictureDao carPictureDao;
-
-    CarCardAssembler(final CarPictureDao carPictureDao) {
-        this.carPictureDao = carPictureDao;
-    }
     List<CarCard> assemble(
             final List<Long> orderedCarIds, final Map<Long, BigDecimal> priceById) {
         return assemble(orderedCarIds, priceById, null);
@@ -52,7 +45,7 @@ class CarCardAssembler {
                 Car.class), Map.of("ids", orderedCarIds)).getResultList();
         final Map<Long, Car> byId = cars.stream()
                 .collect(Collectors.toMap(Car::getId, Function.identity(), (a, b) -> a));
-        final Map<Long, Long> imageByCar = loadCoverPictureIdByCarIds(orderedCarIds);
+        final Map<Long, Long> imageByCar = CarCoverPictures.byCarIds(em, orderedCarIds);
         return orderedCarIds.stream()
                 .map(byId::get)
                 .filter(Objects::nonNull)
@@ -70,8 +63,5 @@ class CarCardAssembler {
                         .ownerId(knownOwnerId != null ? knownOwnerId : c.getOwnerId())
                         .build())
                 .collect(Collectors.toList());
-    }
-    private Map<Long, Long> loadCoverPictureIdByCarIds(final Collection<Long> carIds) {
-        return carPictureDao.findCoverPictureIdsByCarIds(carIds);
     }
 }

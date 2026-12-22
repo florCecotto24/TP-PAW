@@ -30,6 +30,9 @@ public interface EmailService {
     /** Rider and owner copies after a new reservation is created. */
     void sendReservationConfirmationEmail(ReservationMailPayload payload);
 
+    /** Rider and owner copies after the rider changes the dates of a pending reservation. */
+    void sendReservationEditedEmail(ReservationMailPayload payload);
+
     /** Rider only: after uploading payment proof; includes full pickup address (street number). */
     void sendRiderReservationConfirmedAfterPaymentProof(ReservationMailPayload payload);
 

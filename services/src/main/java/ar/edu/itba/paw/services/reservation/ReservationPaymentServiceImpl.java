@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
@@ -31,6 +33,7 @@ import ar.edu.itba.paw.util.ReservationMailComposer;
 import ar.edu.itba.paw.util.ReservationServiceSupport;
 
 import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.user.UserService;
 /**
  * Money side of the reservation lifecycle: rider payment receipt uploads, owner refund
@@ -57,11 +60,13 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     private final ExpiredPaymentProofRowCanceller expiredPaymentProofRowCanceller;
     private final ReservationSweepRowProcessor sweepRowProcessor;
     private final Clock clock;
+    private final ReservationBookingChecks bookingChecks;
 
     @Autowired
     public ReservationPaymentServiceImpl(
             @Lazy final ReservationService reservationService,
             final UserService userService,
+            final CarService carService,
             final StoredFileService storedFileService,
             final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,
             final ReservationServiceSupport support,
@@ -80,6 +85,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         this.expiredPaymentProofRowCanceller = expiredPaymentProofRowCanceller;
         this.sweepRowProcessor = sweepRowProcessor;
         this.clock = clock;
+        this.bookingChecks = new ReservationBookingChecks(userService, carService);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -153,17 +159,19 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         validateReceiptUpload(originalFilename, contentType, data, MessageKeys.RESERVATION_PAYMENT_RECEIPT_INVALID,
                 MessageKeys.RESERVATION_PAYMENT_RECEIPT_TOO_LARGE);
         final Reservation r = queryService.getRiderReservationById(riderId, reservationId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         final OffsetDateTime now = OffsetDateTime.now(clock);
         if (r.getPaymentProofDeadlineAt().isPresent() && now.isAfter(r.getPaymentProofDeadlineAt().get())) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
+        // The same checks as booking it: no payment goes to a car or an owner that stopped being bookable.
+        bookingChecks.lockBookable(riderId, r.getCarId());
         final StoredFile file = storedFileService.create(riderId, originalFilename, contentType, data);
         // The status and the deadline are checked again on the locked row.
         final ReceiptAttachment attachment =
                 reservationService.attachPaymentReceipt(reservationId, riderId, file.getId(), now);
         if (!attachment.isAttached()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_CONFLICT);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_CONFLICT);
         }
         attachment.getReplacedFileId().ifPresent(storedFileService::deleteById);
         LOGGER.atInfo().addArgument(riderId).addArgument(reservationId)
@@ -175,6 +183,10 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Transactional
     public Reservation acceptWithPaymentReceipt(final long riderId, final long reservationId) {
         final OffsetDateTime now = OffsetDateTime.now(clock);
+        final Reservation pending = queryService.getRiderReservationById(riderId, reservationId)
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+        // Locks the rider and the car before the reservation, the order every booking step takes.
+        bookingChecks.lockBookable(riderId, pending.getCarId());
         final PaymentConfirmation outcome = reservationService.acceptWithPaymentReceipt(reservationId, riderId, now);
         switch (outcome) {
             case ACCEPTED -> {
@@ -187,12 +199,12 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
                         .log("Rider riderId={} confirmed the payment of reservation id={}");
                 return accepted;
             }
-            case NOT_FOUND -> throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND);
-            case NOT_PENDING -> throw new RiderReservationException(MessageKeys.RESERVATION_ACCEPT_NOT_PENDING);
+            case NOT_FOUND -> throw new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND);
+            case NOT_PENDING -> throw new ReservationConflictException(MessageKeys.RESERVATION_ACCEPT_NOT_PENDING);
             case RECEIPT_MISSING ->
-                    throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_REQUIRED);
+                    throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_REQUIRED);
             case DEADLINE_PASSED ->
-                    throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
+                    throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
             default -> throw new IllegalStateException("Unhandled payment confirmation " + outcome);
         }
     }
@@ -246,20 +258,20 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         // Before the file insert, which share-locks the owner: two uploads upgrading that lock would deadlock.
         userService.getUserByIdForUpdate(ownerUserId);
         final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (r.getStatus() != Reservation.Status.CANCELLED_BY_OWNER
                 && r.getStatus() != Reservation.Status.CANCELLED_BY_RIDER) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
         if (!r.isPaymentRefundRequired()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
         final OffsetDateTime now = OffsetDateTime.now(clock);
         final StoredFile file = storedFileService.create(ownerUserId, originalFilename, contentType, data);
         final ReceiptAttachment attachment =
                 reservationService.attachRefundReceipt(reservationId, ownerUserId, file.getId(), now);
         if (!attachment.isAttached()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
         attachment.getReplacedFileId().ifPresent(storedFileService::deleteById);
         // The upload only stores the receipt: the REFUND_OVERDUE block is lifted by the refund sweep.

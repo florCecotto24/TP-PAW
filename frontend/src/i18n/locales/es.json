@@ -164,6 +164,8 @@
       "reservation.paymentProof.deadlinePassed": "Ya venció el plazo para pagar esta reserva.",
       "reservation.paymentReceipt.required": "Subí el comprobante de pago antes de confirmar la reserva.",
       "reservation.accept.notPending": "Solo se puede confirmar una reserva pendiente.",
+      "error.invalidPage": "La página tiene que ser 1 o mayor.",
+      "error.unknownSort": "Ese orden no está disponible para este listado.",
       "reservation.carReturned.notAllowed": "No se puede marcar como devuelto en este estado.",
       "reservation.rider.cannotReserveOwnListing": "No podés reservar tu propio auto.",
       "reservation.rider.documentationRequired": "Necesitás validar tus documentos para reservar.",

@@ -93,8 +93,14 @@ public interface ReservationService {
     /**
      * Rider reservation from the web form: validate {@code riderId}, car/dates/availability, then create the reservation.
      *
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for validation errors (message key in {@link ar.edu.itba.paw.exception.MessageKeys})
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the interval overlaps existing reservations
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or times
+     *         (message key in {@link ar.edu.itba.paw.exception.MessageKeys})
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationNotFoundException when the car or the rider does
+     *         not exist
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the owner
+     *         is blocked, the rider owns the car or lacks the documents to reserve
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the car is not ACTIVE or
+     *         the interval overlaps existing reservations
      */
     Reservation submitRiderReservationByCar(
             long riderId,
@@ -112,9 +118,10 @@ public interface ReservationService {
      * total price from the per-day plan, replaces the covering availability links and resets the
      * payment-proof deadline relative to the moment of the edit.
      *
-     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for validation errors
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the new interval
-     *         overlaps another blocking reservation for the same car
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or times
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the owner is blocked
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation can no
+     *         longer be edited or the new interval overlaps another blocking reservation for the same car
      */
     Reservation editPendingReservationByRider(
             long riderId,
@@ -176,6 +183,12 @@ public interface ReservationService {
      * {@link Reservation.Status#STARTED} once their pickup {@code start_date} is reached (UTC).
      */
     int transitionAcceptedReservationsToStarted();
+
+    /**
+     * Batch job: finishes the {@link Reservation.Status#STARTED} reservations whose planned return passed more
+     * than {@code app.reservation.auto-finish-days-after-end} days ago, without marking the return.
+     */
+    int finishOverdueStartedReservations();
 
     /**
      * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
@@ -431,6 +444,12 @@ public interface ReservationService {
      */
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
+    /**
+     * The reservations of {@code carId} an admin pause cancels (pending or accepted), with the rider, the car,
+     * its owner, model and brand loaded for the cancellation mails.
+     */
+    List<Reservation> findReservationsCancelledByAdminPause(long carId);
+
     /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
     int markCarReturned(long reservationId, long ownerUserId);
 
@@ -469,6 +488,15 @@ public interface ReservationService {
      * {@link Reservation.Status#STARTED}. Returns rows updated (0 or 1).
      */
     int transitionAcceptedToStartedIfDue(long reservationId, OffsetDateTime now);
+
+    /** {@link Reservation.Status#STARTED} reservations whose planned return is on or before {@code cutoff}. */
+    List<Long> findStartedReservationIdsWithEndOnOrBefore(OffsetDateTime cutoff);
+
+    /**
+     * When still {@link Reservation.Status#STARTED} and {@code endDate <= cutoff}, sets
+     * {@link Reservation.Status#FINISHED}, leaving the return unmarked. Returns rows updated (0 or 1).
+     */
+    int finishStartedIfOverdue(long reservationId, OffsetDateTime cutoff, OffsetDateTime now);
 
     /** Reservations that should receive the return-reminder email within the configured hours-before-checkout. */
     List<Reservation> findReservationsForReturnReminderEmail(OffsetDateTime now, int hoursBeforeCheckout);

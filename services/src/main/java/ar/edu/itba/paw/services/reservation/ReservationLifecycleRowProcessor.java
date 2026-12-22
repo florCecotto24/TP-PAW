@@ -63,6 +63,12 @@ public class ReservationLifecycleRowProcessor {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int finishStartedIfOverdue(
+            final long reservationId, final java.time.OffsetDateTime cutoff, final java.time.OffsetDateTime now) {
+        return reservationService.finishStartedIfOverdue(reservationId, cutoff, now);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void autoSkipRiderReview(final long riderId, final long reservationId) {
         reservationService.lockReservation(reservationId);
         reviewService.submitRiderReviewOfOwner(riderId, reservationId, null, null);

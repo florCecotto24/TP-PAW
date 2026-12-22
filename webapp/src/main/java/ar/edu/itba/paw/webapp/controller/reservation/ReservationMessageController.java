@@ -67,7 +67,7 @@ public class ReservationMessageController {
         return reservationMessageHttpSupport.list(
                 reservationId,
                 paginationSupport.forMessages(page, pageSizeParam),
-                RestUriPaths.optionalId(after, "messages"),
+                RestUriPaths.optionalMessageId(after, reservationId),
                 currentUserResolver.currentPrincipalOrNull(),
                 uriInfo);
     }

@@ -1,7 +1,12 @@
 package ar.edu.itba.paw.services.email;
 
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -12,6 +17,7 @@ import javax.mail.MessagingException;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
 import javax.mail.internet.MimeMultipart;
+import javax.mail.internet.MimeUtility;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,12 +27,17 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
+import org.thymeleaf.context.ITemplateContext;
+import org.thymeleaf.messageresolver.IMessageResolver;
+import org.thymeleaf.templatemode.TemplateMode;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.email.reservation.ReservationCancellationEmailPayload;
@@ -311,6 +322,154 @@ public class EmailServiceImplTest {
         Assertions.assertTrue(
                 log.startsWith("ERROR Failed to send reservation reminder email (reservation id=41)"), log);
         Assertions.assertFalse(log.contains("rider@test.com"), log);
+    }
+
+    @Test
+    public void testACancellationIsMailedToTheRiderAndTheOwner() {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceSendingWith(sender).sendReservationCancellationEmail(cancellationPayload(true));
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("rider@test.com", "owner@test.com"), recipients(sender));
+    }
+
+    @Test
+    public void testACancellationWithARefundIsNotMailedTwiceToTheOwner() {
+        // 1.Arrange — the owner gets the refund obligation mail instead
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceSendingWith(sender).sendReservationCancellationEmail(cancellationPayload(false));
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("rider@test.com"), recipients(sender));
+    }
+
+    @Test
+    public void testAnEditedReservationIsMailedAsAChange() throws Exception {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceRenderingTemplatesWith(sender).sendReservationEditedEmail(reminderPayload());
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of("Reservation request changed — brandTest modelTest",
+                        "Reservation request changed — brandTest modelTest"),
+                subjects(sender));
+    }
+
+    @Test
+    public void testAnEditedReservationTellsBothSidesTheDatesChanged() throws Exception {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceRenderingTemplatesWith(sender).sendReservationEditedEmail(reminderPayload());
+
+        // 3.Assert
+        final List<String> bodies = bodies(sender);
+        Assertions.assertTrue(bodies.get(0).contains("You changed the dates of your reservation request"));
+        Assertions.assertTrue(bodies.get(1).contains("The rider changed the dates of a reservation request"));
+    }
+
+    @Test
+    public void testANewReservationIsStillMailedAsARequest() throws Exception {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+
+        // 2.Act
+        serviceRenderingTemplatesWith(sender).sendReservationConfirmationEmail(reminderPayload());
+
+        // 3.Assert
+        final List<String> bodies = bodies(sender);
+        Assertions.assertTrue(bodies.get(0).contains("We received your reservation request"));
+        Assertions.assertTrue(bodies.get(1).contains("You have a new reservation request"));
+    }
+
+    /** Renders the real templates with the real mail bundle, as the production engine does. */
+    private static EmailServiceImpl serviceRenderingTemplatesWith(final JavaMailSender sender) {
+        final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("mail/messages/MailMessages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setFallbackToSystemLocale(false);
+        final ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("mail/");
+        resolver.setSuffix(".html");
+        resolver.setTemplateMode(TemplateMode.HTML);
+        resolver.setCharacterEncoding("UTF-8");
+        final TemplateEngine engine = new TemplateEngine();
+        engine.setTemplateResolver(resolver);
+        engine.setMessageResolver(new IMessageResolver() {
+            @Override
+            public String getName() {
+                return "mail-bundle";
+            }
+
+            @Override
+            public Integer getOrder() {
+                return 0;
+            }
+
+            @Override
+            public String resolveMessage(final ITemplateContext context, final Class<?> origin, final String key,
+                                         final Object[] params) {
+                return messages.getMessage(key, params, context.getLocale());
+            }
+
+            @Override
+            public String createAbsentMessageRepresentation(final ITemplateContext context, final Class<?> origin,
+                                                            final String key, final Object[] params) {
+                return "??" + key + "??";
+            }
+        });
+        final MailPublicUrls urls = new MailPublicUrls(new StandardEnvironment());
+        return new EmailServiceImpl(
+                new MailDispatchSupport(new StandardEnvironment(), sender, messages, urls),
+                urls, messages, engine, null, null, null);
+    }
+
+    private static List<String> subjects(final RecordingJavaMailSender sender) throws MessagingException {
+        final List<String> subjects = new ArrayList<>();
+        for (final MimeMessage message : sender.sent()) {
+            subjects.add(message.getSubject());
+        }
+        return subjects;
+    }
+
+    private static List<String> bodies(final RecordingJavaMailSender sender) throws Exception {
+        final List<String> bodies = new ArrayList<>();
+        for (final MimeMessage message : sender.sent()) {
+            final ByteArrayOutputStream raw = new ByteArrayOutputStream();
+            try (InputStream decoded = MimeUtility.decode(
+                    new ByteArrayInputStream(rawBytes(message)), "quoted-printable")) {
+                decoded.transferTo(raw);
+            }
+            bodies.add(raw.toString(StandardCharsets.UTF_8));
+        }
+        return bodies;
+    }
+
+    private static byte[] rawBytes(final MimeMessage message) throws Exception {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        message.writeTo(out);
+        return out.toByteArray();
+    }
+
+    private static ReservationCancellationEmailPayload cancellationPayload(final boolean notifyOwner) {
+        return ReservationCancellationEmailPayload.builder()
+                .mail(reminderPayload())
+                .cancellationStatus(Reservation.Status.CANCELLED_BY_RIDER)
+                .notifyOwnerCancellation(notifyOwner)
+                .build();
+    }
+
+    private static List<String> recipients(final RecordingJavaMailSender sender) {
+        return sender.sent().stream().map(EmailServiceImplTest::toSentMail).map(SentMail::to).toList();
     }
 
     private static EmailServiceImpl serviceSendingWith(final JavaMailSender sender) {

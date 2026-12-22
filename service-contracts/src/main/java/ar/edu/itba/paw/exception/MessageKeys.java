@@ -196,6 +196,12 @@ public final class MessageKeys {
     /** Invalid path/query/header parameter (Jersey {@code ParamException}). */
     public static final String ERROR_INVALID_REQUEST_PARAMETER = "error.invalidRequestParameter";
 
+    /** A {@code page} query param below 1. */
+    public static final String ERROR_INVALID_PAGE = "error.invalidPage";
+
+    /** A {@code sort} query param that is not one of the orders the collection supports. */
+    public static final String ERROR_UNKNOWN_SORT = "error.unknownSort";
+
     /** The request conflicts with the current state (for example, a unique constraint hit by a race). */
     public static final String ERROR_CONFLICT = "error.conflict";
 

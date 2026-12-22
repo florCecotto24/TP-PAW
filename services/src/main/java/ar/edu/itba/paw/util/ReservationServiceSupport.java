@@ -59,16 +59,6 @@ public final class ReservationServiceSupport {
                 .orElse("");
     }
 
-    /** Single-line handover address built from the availability start point. */
-    public static String formatHandoverLocation(final CarAvailability availability) {
-        if (availability == null) {
-            return null;
-        }
-        final StringBuilder sb = new StringBuilder(availability.getStartPointStreet());
-        availability.getStartPointNumber().ifPresent(n -> sb.append(" ").append(n));
-        return sb.toString().trim();
-    }
-
     public static String trimToNull(final String value) {
         if (value == null) {
             return null;

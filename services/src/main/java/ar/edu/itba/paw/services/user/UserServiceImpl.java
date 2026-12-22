@@ -351,12 +351,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void updateProfilePicture(
+    public boolean updateProfilePicture(
             final long userId,
             final String originalFilename,
             final String contentType,
             final byte[] data) {
-        userProfileMediaService.updateProfilePicture(userId, originalFilename, contentType, data);
+        return userProfileMediaService.updateProfilePicture(userId, originalFilename, contentType, data);
     }
 
     @Override
@@ -367,13 +367,13 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void uploadProfileDocument(
+    public boolean uploadProfileDocument(
             final long userId,
             final UserDocumentType documentType,
             final String originalFilename,
             final String contentType,
             final byte[] data) {
-        userProfileMediaService.uploadProfileDocument(userId, documentType, originalFilename, contentType, data);
+        return userProfileMediaService.uploadProfileDocument(userId, documentType, originalFilename, contentType, data);
     }
 
     @Override

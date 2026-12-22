@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.policy;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -7,12 +9,28 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 
 @ExtendWith(MockitoExtension.class)
 class ReservationTimingPolicyTest {
 
     @Mock
     private Environment environment;
+
+    @Test
+    void testTheAutoFinishGraceComesFromItsProperty() {
+        // 1.Arrange
+        final StandardEnvironment configured = new StandardEnvironment();
+        configured.getPropertySources().addFirst(new MapPropertySource(
+                "test", Map.of("app.reservation.auto-finish-days-after-end", "5")));
+
+        // 2.Act
+        final ReservationTimingPolicy policy = new ReservationTimingPolicyImpl(configured);
+
+        // 3.Assert
+        Assertions.assertEquals(5, policy.getAutoFinishDaysAfterEnd());
+    }
 
     @Test
     void testConstructorAppliesDefaultsWhenAllPropertiesMissing() {

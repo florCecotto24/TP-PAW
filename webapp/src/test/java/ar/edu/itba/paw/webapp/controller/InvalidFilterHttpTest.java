@@ -2,11 +2,14 @@ package ar.edu.itba.paw.webapp.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.charset.StandardCharsets;
+
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,9 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.web.context.WebApplicationContext;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
@@ -67,5 +73,20 @@ class InvalidFilterHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus(), name);
+    }
+
+    @Test
+    void testAPageBelowOneNamesItsErrorInTheLanguageOfTheRequest() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null,
+                request -> {
+                    request.setQueryString("page=0");
+                    request.addHeader("Accept-Language", "es");
+                });
+
+        // 3.Assert
+        final JsonNode error = new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals("error.invalidPage", error.path("code").asText());
+        assertEquals("La página tiene que ser 1 o mayor.", error.path("message").asText());
     }
 }

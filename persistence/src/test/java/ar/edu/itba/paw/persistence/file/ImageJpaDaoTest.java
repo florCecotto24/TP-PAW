@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.file;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 import javax.persistence.EntityManager;
@@ -125,5 +126,57 @@ class ImageJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert
         Assertions.assertEquals(0, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM image_variants WHERE image_id = ?", Integer.class, imageId));
+    }
+
+    @Test
+    void testCreateImageMarksTheUploadChecked() {
+        // 2. Act
+        final Image created = dao.createImage("new.png", "image/png", new byte[] {1});
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertTrue(jdbcTemplate.queryForObject(
+                "SELECT variants_checked FROM images WHERE id = ?", Boolean.class, created.getId()));
+    }
+
+    @Test
+    void testFindImageIdsWithUncheckedVariantsAfterSkipsCheckedImages() {
+        // 1. Arrange
+        final long unchecked = insertImage();
+        final long checked = insertImage();
+        jdbcTemplate.update("UPDATE images SET variants_checked = TRUE WHERE id = ?", checked);
+
+        // 2. Act
+        final var ids = dao.findImageIdsWithUncheckedVariantsAfter(0L, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(unchecked), ids);
+    }
+
+    @Test
+    void testFindImageIdsWithUncheckedVariantsAfterStartsPastTheCursor() {
+        // 1. Arrange
+        final long first = insertImage();
+        final long second = insertImage();
+
+        // 2. Act
+        final var ids = dao.findImageIdsWithUncheckedVariantsAfter(first, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(second), ids);
+    }
+
+    @Test
+    void testMarkVariantsCheckedStoresTheFlag() {
+        // 1. Arrange
+        final long imageId = insertImage();
+
+        // 2. Act
+        dao.markVariantsChecked(imageId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertTrue(jdbcTemplate.queryForObject(
+                "SELECT variants_checked FROM images WHERE id = ?", Boolean.class, imageId));
     }
 }

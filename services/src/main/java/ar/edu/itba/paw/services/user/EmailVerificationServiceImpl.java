@@ -86,7 +86,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         }
         final User user = userOpt.get();
         final long userId = user.getId();
-        if (Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
+        if (user.isEmailValidated()) {
             LOGGER.atDebug().addArgument(userId)
                     .log("Verification-code request for already verified user id={} (no-op)");
             return;
@@ -146,7 +146,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         final String normalized = EmailNormalizer.normalize(email);
         final Optional<User> pending = userService.findByEmail(normalized)
                 .filter(user -> !user.isDeleted())
-                .filter(user -> !Boolean.TRUE.equals(user.getEmailValidated().orElse(false)));
+                .filter(user -> !user.isEmailValidated());
         if (pending.isEmpty() || !emailVerificationCodeDao.hasActiveCode(pending.get().getId(), Instant.now(clock))) {
             return false;
         }

@@ -35,6 +35,7 @@ import {
   showRiderFilterClear,
   type RiderReservationFilters,
 } from '../riderReservationFilters';
+import { reservationListError } from '../reservationError';
 import { useCurrentUser } from '../useCurrentUser';
 import { paths } from '../../../routes/paths';
 
@@ -124,7 +125,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
         <p className="text-secondary mb-0">{t('myReservations.subheading')}</p>
       </section>
 
-      {list.isError ? <div className="alert alert-danger">{t('res.list.error')}</div> : null}
+      {list.isError ? <div className="alert alert-danger">{reservationListError(t, list.error)}</div> : null}
       {showFilters ? (
         <>
           <MyReservationsRiderFilterForm
@@ -284,7 +285,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
         <p className="text-secondary mb-0">{carTitle ?? t('res.list.ownerSubheading')}</p>
       </section>
 
-      {list.isError ? <div className="alert alert-danger">{t('res.list.error')}</div> : null}
+      {list.isError ? <div className="alert alert-danger">{reservationListError(t, list.error)}</div> : null}
       {showFilters ? (
         <>
           <MyReservationsOwnerFilterForm

@@ -29,7 +29,8 @@ import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
         "spring.profiles.active=test",
         "mail.server.password=smoke-test-not-used",
         "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
-        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long",
+        "app.reservation.review-auto-skip-days=9"
 })
 class ClientConfigHttpTest {
 
@@ -107,6 +108,17 @@ class ClientConfigHttpTest {
         assertTrue(config.path("maxBillableDays").asInt() > 0, config::toString);
         assertTrue(config.path("pickupLeadHours").asInt() >= 0, config::toString);
         assertFalse(config.path("supportEmail").asText().isBlank());
+    }
+
+    @Test
+    void testTheConfigCarriesTheReviewWindowOfTheServer() throws Exception {
+        // 1.Arrange — app.reservation.review-auto-skip-days=9 in the properties of this test
+
+        // 2.Act
+        final JsonNode review = json(api.get("/config", VndMediaType.CLIENT_CONFIG_V1_JSON, null)).path("review");
+
+        // 3.Assert
+        assertEquals(9, review.path("autoSkipDays").asInt(-1), review::toString);
     }
 
     @Test

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { ApiError } from '../../api/client';
-import { receiptUploadError, reservationActionError } from './reservationError';
+import { receiptUploadError, reservationActionError, reservationListError } from './reservationError';
 
 describe('reservation errors', () => {
   let previousLanguage: string;
@@ -61,5 +61,27 @@ describe('reservation errors', () => {
 
     // 2.Act / 3.Assert
     expect(receiptUploadError(i18n.t, err)).toBe(i18n.t('res.confirmation.uploadError'));
+  });
+
+  it('testAListTheApiRejectsWithAKnownCodeSaysWhy', () => {
+    // 1.Arrange
+    const err = new ApiError(400, { status: 400, code: 'error.unknownSort', message: 'server text' });
+
+    // 2.Act
+    const message = reservationListError(i18n.t, err);
+
+    // 3.Assert
+    expect(message).toBe('Ese orden no está disponible para este listado.');
+  });
+
+  it.each([
+    ['an error code with no translation', new ApiError(500, { status: 500, code: 'not.a.known.code', message: 'x' })],
+    ['a network failure', new TypeError('Failed to fetch')],
+  ])('testAListThatFailsWith %s KeepsTheListMessage', (_case, err) => {
+    // 2.Act
+    const message = reservationListError(i18n.t, err);
+
+    // 3.Assert
+    expect(message).toBe('No se pudieron cargar las reservas.');
   });
 });

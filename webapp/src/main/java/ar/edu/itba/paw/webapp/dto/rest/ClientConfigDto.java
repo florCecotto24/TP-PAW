@@ -50,7 +50,7 @@ public final class ClientConfigDto {
         dto.money = MoneyLimits.from(moneyProps);
         dto.user = UserLimits.from(validation);
         dto.chat = ChatLimits.from(validation, chatAttachmentUploadPolicy, environment);
-        dto.review = ReviewLimits.from(validation);
+        dto.review = ReviewLimits.from(validation, reservationTiming);
         dto.listing = ListingLimits.from(validation);
         return dto;
     }
@@ -467,14 +467,26 @@ public final class ClientConfigDto {
 
     public static final class ReviewLimits {
         private int commentMaxLength;
+        private int autoSkipDays;
 
         public ReviewLimits() {
         }
 
-        private static ReviewLimits from(final AppValidationProperties validation) {
+        private static ReviewLimits from(
+                final AppValidationProperties validation, final ReservationTimingPolicy reservationTiming) {
             final ReviewLimits limits = new ReviewLimits();
             limits.commentMaxLength = validation.reviewCommentMaxLength();
+            limits.autoSkipDays = reservationTiming.getReviewAutoSkipDays();
             return limits;
+        }
+
+        /** Days after the end (or the return) during which a reservation can be reviewed. */
+        public int getAutoSkipDays() {
+            return autoSkipDays;
+        }
+
+        public void setAutoSkipDays(final int autoSkipDays) {
+            this.autoSkipDays = autoSkipDays;
         }
 
         public int getCommentMaxLength() {

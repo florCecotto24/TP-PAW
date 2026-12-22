@@ -1,22 +1,20 @@
-// Lógica del log de chat: merge de mensajes para el polling incremental.
-// Aislada de React para poder testearla sin montar componentes.
+// Chat log logic: merging messages for the incremental poll.
+// Kept apart from React so it can be tested without mounting components.
 import { sameResource } from '../../api/uri';
-import { idFromUri } from './api';
 import { formatDateLong } from '../../i18n/dateFormat';
 import type { MessageDto } from './types';
 
-/** id numérico (como número) de un mensaje a partir de su URN `self`. */
-export function messageId(msg: MessageDto): number {
-  const raw = idFromUri(msg.links?.self);
-  const n = raw != null ? Number(raw) : NaN;
-  return Number.isNaN(n) ? -1 : n;
+function createdAtMs(msg: MessageDto): number {
+  const ms = Date.parse(msg.createdAt);
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
 }
 
-/** URN (`links.self`) del mensaje más nuevo de la lista, o `undefined` si está vacía: es el cursor `after`. */
+/** URN ({@code links.self}) of the newest message, or {@code undefined} when there is none: the {@code after} cursor. */
 export function latestMessageUri(messages: MessageDto[]): string | undefined {
   let latest: MessageDto | undefined;
   for (const m of messages) {
-    if (latest === undefined || messageId(m) > messageId(latest)) latest = m;
+    // `>=`: of two messages sent in the same instant, the later in the (server-ordered) list is newer.
+    if (latest === undefined || createdAtMs(m) >= createdAtMs(latest)) latest = m;
   }
   return latest?.links?.self;
 }
@@ -26,34 +24,33 @@ export function awaitsSeenReceipt(messages: MessageDto[], myUri: string | null |
   let newestMine: MessageDto | undefined;
   for (const m of messages) {
     if (!sameResource(m.links?.sender, myUri)) continue;
-    if (newestMine === undefined || messageId(m) > messageId(newestMine)) newestMine = m;
+    // `>=` as in latestMessageUri: of two sent in the same instant, the later in the list is newer.
+    if (newestMine === undefined || createdAtMs(m) >= createdAtMs(newestMine)) newestMine = m;
   }
   return newestMine !== undefined && !newestMine.seen;
 }
 
 /**
- * Mezcla los mensajes existentes con los recién llegados (polling con `after`).
- * - Deduplica por id (el server podría reenviar el límite).
- * - Mantiene orden ascendente por id (cronológico).
- * El resultado es una lista nueva (inmutable) apta para setState.
+ * Merges the loaded messages with the ones just polled ({@code after}).
+ * - Deduplicates by {@code links.self}; an incoming copy replaces the loaded one (e.g. {@code seen} flipped).
+ * - Keeps them in chronological order by {@code createdAt}; ties keep their order.
+ * Returns the same array when nothing changed, so it is safe for setState.
  */
 export function mergeMessages(existing: MessageDto[], incoming: MessageDto[]): MessageDto[] {
   if (incoming.length === 0) return existing;
 
-  const byId = new Map<number, MessageDto>();
-  for (const m of existing) byId.set(messageId(m), m);
+  const bySelf = new Map<string, MessageDto>();
+  for (const m of existing) bySelf.set(m.links.self, m);
   let changed = false;
   for (const m of incoming) {
-    const id = messageId(m);
-    const prev = byId.get(id);
-    // Nuevo id, o el entrante trae estado más fresco (p.ej. `seen` flipea).
+    const prev = bySelf.get(m.links.self);
     if (!prev || prev.seen !== m.seen || prev.body !== m.body) changed = true;
-    byId.set(id, m); // incoming pisa.
+    bySelf.set(m.links.self, m);
   }
-  // Si no entró nada nuevo y nada cambió de identidad, devolvemos lo mismo.
-  if (!changed && byId.size === existing.length) return existing;
+  if (!changed && bySelf.size === existing.length) return existing;
 
-  return [...byId.values()].sort((a, b) => messageId(a) - messageId(b));
+  // Array#sort is stable, so messages of the same instant keep their order.
+  return [...bySelf.values()].sort((a, b) => createdAtMs(a) - createdAtMs(b));
 }
 
 function dayKeyFromDate(d: Date): string {

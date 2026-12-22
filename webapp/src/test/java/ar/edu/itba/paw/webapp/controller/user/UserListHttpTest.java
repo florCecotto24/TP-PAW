@@ -221,6 +221,31 @@ class UserListHttpTest {
     }
 
     @Test
+    void testARosterPagePastTheLastIsNoContent() throws Exception {
+        // 1.Arrange — three live accounts fill two pages of two
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=5&pageSize=2");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
+    void testARosterPagePastTheLastLinksBackToTheLastPage() throws Exception {
+        // 1.Arrange — three live accounts fill two pages of two
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=5&pageSize=2");
+
+        // 3.Assert
+        final String links = String.join(",", response.getHeaders("Link"));
+        assertTrue(links.contains("pageSize=2&page=2>; rel=\"prev\""), links);
+    }
+
+    @Test
     void testTheRosterIsPagedWithItsTotalAndALinkToTheNextPage() throws Exception {
         // 1.Arrange — three live accounts, a page of two
 

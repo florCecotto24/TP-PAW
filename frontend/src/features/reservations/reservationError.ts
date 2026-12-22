@@ -20,3 +20,8 @@ export function reservationActionError(
 export function receiptUploadError(t: TFunction, err: unknown): string {
   return apiErrorMessage(t, err, 'res.confirmation.uploadError');
 }
+
+/** A reservation list that failed to load: what the API says, else the list's own message. */
+export function reservationListError(t: TFunction, err: unknown): string {
+  return apiErrorMessage(t, err, 'res.list.error');
+}

@@ -1,15 +1,25 @@
 package ar.edu.itba.paw.webapp.support;
 
+import java.net.URI;
+
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.webapp.util.DownloadFileNameSanitizer;
 
-/** Builds Jersey {@link Response} bodies for inline binary downloads. */
+/** Builds Jersey {@link Response} bodies for binary uploads and inline binary downloads. */
 public final class BinaryContentResponses {
 
     private BinaryContentResponses() {
+    }
+
+    /**
+     * The answer to a binary {@code PUT}, which stores or replaces the file at its own URI: {@code 201} with
+     * {@code Location} when it created it, {@code 204} when it replaced one. The service says which.
+     */
+    public static Response stored(final boolean created, final URI location) {
+        return created ? Response.created(location).build() : Response.noContent().build();
     }
 
     public static Response inline(final BinaryContent content, final String fallbackFileName) {
