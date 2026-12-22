@@ -1019,7 +1019,7 @@ paths:
         con patente); 403 si no sos owner/admin.
         `Accept: application/vnd.paw.car.summary.v1+json` → teaser (`CarSummaryDto`).
         Sin Accept de summary/private explícito se responde el detalle público.
-        Respuestas incluyen `ETag` derivado de `updatedAt` y el MIME negociado.
+        Respuestas incluyen `ETag` derivado de `updatedAt`, la foto de portada y el MIME negociado.
       parameters:
         - name: Accept
           in: header
@@ -1035,7 +1035,7 @@ paths:
           description: Auto.
           headers:
             ETag:
-              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}`).
+              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}-{coverPictureId|none}`).
               schema: { type: string }
             Vary:
               description: Negociación por `Accept`; varía también según quién pide (`Authorization`).

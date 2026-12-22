@@ -61,7 +61,7 @@ class ConditionalJsonResponsesTest {
     }
 
     @Test
-    void testCarRepresentationVersionsUsesUpdatedAtMillis() {
+    void testCarRepresentationVersionsUsesUpdatedAtMillisAndTheCover() {
         // 1.Arrange
         final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-07-12T12:34:56-03:00");
         final Car car = mock(Car.class);
@@ -69,11 +69,11 @@ class ConditionalJsonResponsesTest {
         when(car.getUpdatedAt()).thenReturn(updatedAt);
 
         // 2.Act
-        final String summaryTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY);
-        final String detailTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL);
+        final String summaryTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY, 7L);
+        final String detailTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, null);
 
         // 3.Assert
-        assertEquals("car-12-summary-" + updatedAt.toInstant().toEpochMilli(), summaryTag);
-        assertEquals("car-12-detail-" + updatedAt.toInstant().toEpochMilli(), detailTag);
+        assertEquals("car-12-summary-" + updatedAt.toInstant().toEpochMilli() + "-7", summaryTag);
+        assertEquals("car-12-detail-" + updatedAt.toInstant().toEpochMilli() + "-none", detailTag);
     }
 }

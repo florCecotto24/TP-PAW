@@ -13,13 +13,16 @@ public final class CarRepresentationVersions {
     }
 
     /**
-     * Stable ETag value from car id, representation key and {@link Car#getUpdatedAt()}.
+     * Stable ETag value from car id, representation key, {@link Car#getUpdatedAt()} and the cover picture
+     * ({@code null} without one), which can change without touching the car row.
      * Distinct MIME shapes on the same URI get distinct tags via {@code representationKey}.
      */
-    public static String etagValue(final Car car, final String representationKey) {
+    public static String etagValue(
+            final Car car, final String representationKey, final Long coverPictureId) {
         final long versionMillis = car.getUpdatedAt() == null
                 ? 0L
                 : car.getUpdatedAt().toInstant().toEpochMilli();
-        return "car-" + car.getId() + "-" + representationKey + "-" + versionMillis;
+        return "car-" + car.getId() + "-" + representationKey + "-" + versionMillis
+                + "-" + (coverPictureId == null ? "none" : coverPictureId);
     }
 }

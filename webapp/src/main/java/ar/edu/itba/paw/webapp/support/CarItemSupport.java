@@ -51,12 +51,13 @@ public final class CarItemSupport {
             final Request request,
             final UriInfo uriInfo) {
         final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        final Long coverPictureId = coverPictureId(carId);
         if (carRepresentationSupport.acceptsCarSummary(httpHeaders)) {
             return ConditionalJsonResponses.okOrNotModified(
                     request,
-                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY),
+                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY, coverPictureId),
                     VndMediaType.CAR_SUMMARY_V1_JSON,
-                    () -> CarSummaryDto.from(car, coverPictureId(car.getId()), uriInfo));
+                    () -> CarSummaryDto.from(car, coverPictureId, uriInfo));
         }
         // Same pattern as user.private: explicit Accept opts into the plate-bearing MIME;
         // non-owner/admin get 403 (not a public car.v1 with plate=null).
@@ -66,15 +67,15 @@ public final class CarItemSupport {
             }
             return ConditionalJsonResponses.okOrNotModified(
                     request,
-                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.PRIVATE),
+                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.PRIVATE, coverPictureId),
                     VndMediaType.CAR_PRIVATE_V1_JSON,
-                    () -> CarDto.fromPrivate(car, coverPictureId(car.getId()), uriInfo));
+                    () -> CarDto.fromPrivate(car, coverPictureId, uriInfo));
         }
         return ConditionalJsonResponses.okOrNotModified(
                 request,
-                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL),
+                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, coverPictureId),
                 VndMediaType.CAR_V1_JSON,
-                () -> CarDto.fromPublic(car, coverPictureId(car.getId()), uriInfo));
+                () -> CarDto.fromPublic(car, coverPictureId, uriInfo));
     }
 
     public Response deactivate(final long carId) {
