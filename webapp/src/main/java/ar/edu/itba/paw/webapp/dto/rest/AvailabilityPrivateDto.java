@@ -9,8 +9,9 @@ import ar.edu.itba.paw.webapp.support.CarRestEnums;
 
 /**
  * Private availability period ({@code application/vnd.paw.availability.private.v1+json}), for the owner of
- * the car and admins: the public representation plus the street number of the pickup point, which is often
- * the owner's home, and the kind: a withdrawn row is only readable here.
+ * the car, admins and the rider who paid a reservation priced with it: the public representation plus the
+ * street number of the pickup point, which is often the owner's home, and the kind: a withdrawn row is only
+ * readable here.
  */
 public final class AvailabilityPrivateDto {
 

@@ -21,6 +21,7 @@ import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 
@@ -40,6 +41,9 @@ class ModelCatalogSupportTest {
     @Mock
     private ReservationService reservationService;
 
+    @Mock
+    private ReservationAvailabilityService reservationAvailabilityService;
+
     private ModelCatalogSupport support;
 
     @BeforeEach
@@ -48,7 +52,7 @@ class ModelCatalogSupportTest {
                 carModelService, carMarketInsightService, adminService,
                 new CatalogResourceAccess(
                         carBrandService, carModelService, carService, new CurrentUserResolver()),
-                new CarResourceAccess(carService, reservationService));
+                new CarResourceAccess(carService, reservationService, reservationAvailabilityService));
     }
 
     @Test

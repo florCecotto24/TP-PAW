@@ -35,6 +35,12 @@ public interface ReservationAvailabilityDao {
      */
     boolean isReferencedByReservation(long availabilityId);
 
+    /** Whether {@code riderId} has a reservation priced with {@code availabilityId}, in any status. */
+    boolean isReservedByRider(long availabilityId, long riderId);
+
+    /** Like {@link #isReservedByRider}, but only for a reservation whose payment receipt is in. */
+    boolean isPaidByRider(long availabilityId, long riderId);
+
     /**
      * Returns the snapshot {@link CarAvailability} that drives pickup display (address, check-in /
      * check-out times) for the reservation: among the bridged candidates that {@code OFFERED}-cover

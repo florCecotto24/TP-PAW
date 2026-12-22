@@ -43,6 +43,18 @@ public class ReservationAvailabilityServiceImpl implements ReservationAvailabili
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isReservedByRider(final long availabilityId, final long riderId) {
+        return reservationAvailabilityDao.isReservedByRider(availabilityId, riderId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isPaidByRider(final long availabilityId, final long riderId) {
+        return reservationAvailabilityDao.isPaidByRider(availabilityId, riderId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<CarAvailability> findEffectivePickupAvailabilityForReservation(final long reservationId) {
         return reservationAvailabilityDao.findEffectivePickupAvailabilityForReservation(reservationId);
     }

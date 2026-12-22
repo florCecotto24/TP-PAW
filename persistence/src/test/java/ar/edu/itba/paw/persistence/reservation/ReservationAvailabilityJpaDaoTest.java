@@ -88,6 +88,57 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testAnAvailabilityIsReservedByTheRiderOfItsReservation() {
+        // 1. Arrange
+        insertCoverages(insertReservation("2026-06-03T10:00", "2026-06-05T18:00"), availabilityId100);
+
+        // 2. Act
+        final boolean reserved = dao.isReservedByRider(availabilityId100, riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(reserved);
+    }
+
+    @Test
+    void testAnAvailabilityIsNotReservedByAnotherUser() {
+        // 1. Arrange
+        insertCoverages(insertReservation("2026-06-03T10:00", "2026-06-05T18:00"), availabilityId100);
+        final long ownerId = jdbcTemplate.queryForObject("SELECT owner_id FROM cars WHERE id = ?", Long.class, carId);
+
+        // 2. Act
+        final boolean reserved = dao.isReservedByRider(availabilityId100, ownerId);
+
+        // 3. Assert
+        Assertions.assertFalse(reserved);
+    }
+
+    @Test
+    void testAnAvailabilityIsNotPaidByItsRiderWithoutAReceipt() {
+        // 1. Arrange
+        insertCoverages(insertReservation("2026-06-03T10:00", "2026-06-05T18:00"), availabilityId100);
+
+        // 2. Act
+        final boolean paid = dao.isPaidByRider(availabilityId100, riderId);
+
+        // 3. Assert
+        Assertions.assertFalse(paid);
+    }
+
+    @Test
+    void testAnAvailabilityIsPaidByItsRiderOnceTheReceiptIsIn() {
+        // 1. Arrange
+        final long reservationId = insertReservation("2026-06-03T10:00", "2026-06-05T18:00");
+        insertCoverages(reservationId, availabilityId100);
+        insertPaymentReceipt(reservationId);
+
+        // 2. Act
+        final boolean paid = dao.isPaidByRider(availabilityId100, riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(paid);
+    }
+
+    @Test
     void testFindEffectivePickupAvailabilityForReservationPicksBridgedCandidateForFirstDay() {
         // 1. Arrange — reservation falls inside availabilityId100 (Jun 1..10 @ 100). Bridge both.
         final long reservationId = insertReservation("2026-06-03T10:00", "2026-06-05T18:00");
@@ -269,6 +320,16 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM reservations WHERE rider_id = ? AND start_date = ?",
                 Long.class, riderId, OffsetDateTime.parse(startUtc + ":00Z"));
+    }
+
+    private void insertPaymentReceipt(final long reservationId) {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, "
+                        + "created_at) VALUES (?, 'receipt.pdf', 'application/pdf', X'01', 1, ?)",
+                riderId, OffsetDateTime.now(ZoneOffset.UTC));
+        jdbcTemplate.update(
+                "UPDATE reservations SET payment_receipt_file_id = (SELECT MAX(id) FROM stored_files) WHERE id = ?",
+                reservationId);
     }
 
     private void insertCoverages(final long reservationId, final long... availabilityIds) {

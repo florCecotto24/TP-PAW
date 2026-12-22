@@ -19,6 +19,7 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -32,6 +33,9 @@ class CarResourceAccessTest {
     private ReservationService reservationService;
 
     @Mock
+    private ReservationAvailabilityService reservationAvailabilityService;
+
+    @Mock
     private Car car;
 
     private CarResourceAccess access;
@@ -41,7 +45,7 @@ class CarResourceAccessTest {
 
     @BeforeEach
     void setUp() {
-        access = new CarResourceAccess(carService, reservationService);
+        access = new CarResourceAccess(carService, reservationService, reservationAvailabilityService);
         ownerViewer = viewer(10L);
         otherViewer = viewer(20L);
         riderViewer = viewer(30L);

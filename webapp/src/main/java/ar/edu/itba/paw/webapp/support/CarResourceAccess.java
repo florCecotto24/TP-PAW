@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
@@ -35,11 +36,16 @@ public final class CarResourceAccess {
 
     private final CarService carService;
     private final ReservationService reservationService;
+    private final ReservationAvailabilityService reservationAvailabilityService;
 
     @Autowired
-    public CarResourceAccess(final CarService carService, final ReservationService reservationService) {
+    public CarResourceAccess(
+            final CarService carService,
+            final ReservationService reservationService,
+            final ReservationAvailabilityService reservationAvailabilityService) {
         this.carService = carService;
         this.reservationService = reservationService;
+        this.reservationAvailabilityService = reservationAvailabilityService;
     }
 
     public boolean isAdmin() {
@@ -148,11 +154,21 @@ public final class CarResourceAccess {
 
     /**
      * Who gets {@code GET /cars/{id}/availabilities/{availabilityId}} with the private type, which carries the
-     * street number of the pickup point.
+     * street number of the pickup point: the owner, an admin, and the rider of a reservation priced with that
+     * period once its payment receipt is in, as in the mails.
      */
     public boolean canViewPrivateAvailability(
             final Car car, final long availabilityId, final RydenUserDetails viewer) {
-        return isOwnerOrAdmin(car, viewer);
+        return isOwnerOrAdmin(car, viewer)
+                || viewer != null && reservationAvailabilityService.isPaidByRider(availabilityId, viewer.getUserId());
+    }
+
+    /**
+     * Whether the viewer has a reservation priced with that period: it is their pickup snapshot, so they read it
+     * even if it is no longer current.
+     */
+    public boolean isRiderOfAvailability(final long availabilityId, final RydenUserDetails viewer) {
+        return viewer != null && reservationAvailabilityService.isReservedByRider(availabilityId, viewer.getUserId());
     }
 
     public void requireCanViewCar(final Car car, final RydenUserDetails viewer) {

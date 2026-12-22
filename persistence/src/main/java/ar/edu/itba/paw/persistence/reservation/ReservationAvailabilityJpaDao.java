@@ -75,6 +75,33 @@ public class ReservationAvailabilityJpaDao implements ReservationAvailabilityDao
     }
 
     @Override
+    public boolean isReservedByRider(final long availabilityId, final long riderId) {
+        return !em.createQuery(
+                        "SELECT ra.reservation.id FROM ReservationAvailabilityCoverage ra "
+                                + "WHERE ra.availability.id = :availabilityId AND ra.reservation.rider.id = :riderId",
+                        Long.class)
+                .setParameter("availabilityId", availabilityId)
+                .setParameter("riderId", riderId)
+                .setMaxResults(1)
+                .getResultList()
+                .isEmpty();
+    }
+
+    @Override
+    public boolean isPaidByRider(final long availabilityId, final long riderId) {
+        return !em.createQuery(
+                        "SELECT ra.reservation.id FROM ReservationAvailabilityCoverage ra "
+                                + "WHERE ra.availability.id = :availabilityId AND ra.reservation.rider.id = :riderId "
+                                + "AND ra.reservation.paymentReceiptFile IS NOT NULL",
+                        Long.class)
+                .setParameter("availabilityId", availabilityId)
+                .setParameter("riderId", riderId)
+                .setMaxResults(1)
+                .getResultList()
+                .isEmpty();
+    }
+
+    @Override
     public Optional<CarAvailability> findEffectivePickupAvailabilityForReservation(final long reservationId) {
         final List<ReservationAvailabilityCoverage> coverages = loadCoveragesForReservation(reservationId);
         if (coverages.isEmpty()) {
