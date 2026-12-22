@@ -70,19 +70,7 @@ export default function CarReservationCard({
           {t(`enum.reservation.status.${reservation.statusKey}`)}
         </span>
         {showRefundBadge ? (
-          <span
-            className="d-inline-flex align-items-center gap-2 text-end small fw-semibold"
-            style={{
-              backgroundColor: 'var(--color-danger)',
-              color: 'var(--color-on-primary)',
-              padding: '.4rem .75rem',
-              borderRadius: '.5rem',
-              maxWidth: '100%',
-              whiteSpace: 'normal',
-              wordBreak: 'break-word',
-              lineHeight: 1.25,
-            }}
-          >
+          <span className="reservation-card__refund-badge">
             <i className="bi bi-cash-coin flex-shrink-0" aria-hidden="true"></i>
             <span>{t('ownerReservations.badge.refundProofPending')}</span>
           </span>

@@ -53,7 +53,7 @@ export default function ExploreFilterDropdown({
           {selCount}
         </span>
       </button>
-      <ul className="dropdown-menu shadow explore-filter-dropdown__panel p-0" aria-labelledby={`explore_dd_${ariaGroup}`}>
+      <ul className="dropdown-menu explore-filter-dropdown__panel p-0" aria-labelledby={`explore_dd_${ariaGroup}`}>
         <li>
           <h6 className="dropdown-header mb-0">{filterLabel}</h6>
         </li>

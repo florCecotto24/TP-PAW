@@ -68,7 +68,7 @@
     width: 2rem;
     height: 2rem;
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.18);
+    background: var(--on-primary-badge-bg);
 }
 
 .btn-lg .ry-btn-arrow__badge {
@@ -80,7 +80,7 @@
     color: var(--color-primary) !important;
     border-color: var(--color-primary) !important;
     border-radius: var(--radius-btn) !important;
-    background: rgba(255, 255, 255, 0.6) !important;
+    background: var(--glass-bg) !important;
     font-weight: 600 !important;
 }
 
@@ -133,7 +133,7 @@
     --bs-btn-active-border-color: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
     --bs-btn-disabled-color: var(--color-danger);
     --bs-btn-disabled-border-color: var(--color-danger);
-    background-color: rgba(255, 255, 255, 0.6);
+    background-color: var(--glass-bg);
 }
 
 .btn-outline-warning {
@@ -147,7 +147,7 @@
     --bs-btn-active-border-color: var(--color-warning-text);
     --bs-btn-disabled-color: var(--color-warning-text);
     --bs-btn-disabled-border-color: var(--color-warning-text);
-    background-color: rgba(255, 255, 255, 0.6);
+    background-color: var(--glass-bg);
 }
 
 .btn-warning {
@@ -184,7 +184,7 @@
     --bs-btn-hover-border-color: var(--color-good);
     --bs-btn-active-bg: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
     --bs-btn-active-border-color: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
-    background-color: rgba(255, 255, 255, 0.6);
+    background-color: var(--glass-bg);
 }
 
 .btn-success {

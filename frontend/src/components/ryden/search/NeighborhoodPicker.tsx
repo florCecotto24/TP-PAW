@@ -172,7 +172,7 @@ export default function NeighborhoodPicker({
           ) : null}
         </button>
         <div
-          className="dropdown-menu dropdown-menu-end shadow explore-filter-dropdown__panel p-0 w-100 neighborhood-picker__menu"
+          className="dropdown-menu dropdown-menu-end explore-filter-dropdown__panel p-0 w-100 neighborhood-picker__menu"
           style={{ minWidth: 0 }}
           aria-labelledby={btnId}
         >

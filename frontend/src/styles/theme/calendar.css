@@ -28,7 +28,7 @@
 }
 
 .flatpickr-day:hover {
-    background: rgba(110, 141, 184, 0.1) !important;
+    background: var(--color-primary-soft) !important;
 }
 
 /* Keep selected/range days readable on hover */
@@ -68,7 +68,7 @@
 /* inRange days form a continuous strip simply by sharing edges with their
    neighbours (no bridge shadow needed once cells fill 100%/7 of the row). */
 .flatpickr-day.inRange {
-    background: rgba(110, 141, 184, 0.12) !important;
+    background: var(--color-primary-soft) !important;
     border-color: transparent !important;
     border-radius: 0 !important;
     box-shadow: none !important;
@@ -85,7 +85,7 @@
 }
 
 .flatpickr-profile-clear-btn:hover {
-    background: rgba(110, 141, 184, 0.08) !important;
+    background: var(--color-primary-soft) !important;
 }
 
 /* Price label that onDayCreate adds under a day (the owner's calendar keeps this compact look). */
@@ -130,7 +130,17 @@
     border: var(--glass-border);
 }
 
+/* A calendar inside a form (a new availability period). The booking panel and the owner's month
+   calendar have their own rules. */
+.flatpickr-calendar.inline {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--glass-control-bg);
+    box-shadow: none;
+}
+
 .ry-booking-cal .flatpickr-calendar.inline {
+    border: 0;
     top: 0;
     width: 100% !important;
     background: transparent;

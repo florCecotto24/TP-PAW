@@ -33,7 +33,7 @@ export default function ReviewCard({
   const starProps = starsFromRating(rating);
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 listing-review-card">
+    <article className="card listing-review-card">
       <div className="card-body p-4 d-flex flex-column gap-2">
         <div className="d-flex align-items-center gap-3 min-w-0">
           <ReviewerAvatar forename={forename} surname={surname} avatarUrl={avatarUrl} />
