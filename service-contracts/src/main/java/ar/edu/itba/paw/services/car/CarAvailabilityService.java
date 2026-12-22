@@ -26,11 +26,21 @@ public interface CarAvailabilityService {
     Optional<CarAvailability> findById(long availabilityId);
 
     /**
-     * Availability row scoped to a car: returns empty when the row does not exist or when it belongs
-     * to a different car. Centralises the {@code av.getCarId() == carId} ownership check so callers
-     * (controllers, view services) don't have to encode it themselves.
+     * A current period of the car: an offered row that still decides at least one day, as
+     * {@link #findCurrentByCar} lists them.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException when the row does not exist, is of
+     *         another car, or was withdrawn or covered by newer ones
      */
-    Optional<CarAvailability> findByIdForCar(long carId, long availabilityId);
+    CarAvailability getCurrentForCar(long carId, long availabilityId);
+
+    /**
+     * A row of the car its owner can still read: a current period, a withdrawal, or the period a reservation was
+     * priced with, whatever happened to it later.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException when it is none of those
+     */
+    CarAvailability getStoredForCar(long carId, long availabilityId);
 
     /**
      * The single availability row that is effective for {@code day} on a given car: the most recent row whose window
@@ -64,7 +74,10 @@ public interface CarAvailabilityService {
      * Withdraws an offered period from the owner's calendar by inserting {@link CarAvailability.Kind#WITHDRAWN}
      * rows over the days it still decides. Days a newer period decides keep that period. The target row is
      * not mutated or deleted: the "most recent createdAt wins" rule makes its days unbookable. Aborts when
-     * blocking reservations intersect those days, or when the target is not an offered row of {@code carId}.
+     * blocking reservations intersect those days.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException when it is not a current period of
+     *         {@code carId}
      */
     void applyOwnerWithdrawByCar(long carId, long availabilityId);
 
@@ -154,8 +167,9 @@ public interface CarAvailabilityService {
      * was priced with it (its pickup snapshot): then, as for new dates, OFFERED rows are inserted over the
      * new days and WITHDRAWN rows over the removed ones.
      *
-     * @throws ar.edu.itba.paw.exception.car.CarValidationException                   when the
-     *         availability does not exist, does not belong to {@code carId}, or any other gate fails
+     * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException         when it is not a
+     *         current period of {@code carId}
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException                   when any other gate fails
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when the
      *         new start violates the rider pickup lead (and changed vs. the original start)
      */

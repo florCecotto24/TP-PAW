@@ -13,6 +13,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarBrandConflictException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
@@ -57,9 +58,7 @@ public final class RydenExceptionHttpStatus {
             Map.entry(MessageKeys.CAR_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.CATALOG_BRAND_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.CATALOG_MODEL_NOT_FOUND, Response.Status.NOT_FOUND),
-            Map.entry(MessageKeys.CAR_AVAILABILITY_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.FAV_CAR_NOT_FOUND, Response.Status.NOT_FOUND),
-            Map.entry(MessageKeys.CAR_AVAILABILITY_NOT_OWNED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_OWNER_BLOCKED, Response.Status.FORBIDDEN),
@@ -81,6 +80,7 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarModelNotFoundException
                 || exception instanceof CarNotFoundException
                 || exception instanceof CarPictureNotFoundException
+                || exception instanceof CarAvailabilityNotFoundException
                 || exception instanceof CBUNotFoundException
                 || exception instanceof ReservationNotFoundException) {
             return Response.Status.NOT_FOUND;

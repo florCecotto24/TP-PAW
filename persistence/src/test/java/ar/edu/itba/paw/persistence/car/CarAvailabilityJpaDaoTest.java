@@ -533,6 +533,56 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
                 secondPage.getContent().stream().map(CarAvailability::getId).toList());
     }
 
+    @Test
+    void testFindCurrentByIdReturnsARowThatStillDecidesADay() {
+        // 1. Arrange
+        final long id = insertLayer(1, 10, "offered", 0);
+        insertLayer(1, 5, "withdrawn", 1);
+
+        // 2. Act
+        final Optional<CarAvailability> row = dao.findCurrentById(carId, id);
+
+        // 3. Assert
+        Assertions.assertEquals(id, row.orElseThrow().getId());
+    }
+
+    @Test
+    void testFindCurrentByIdIsEmptyForACoveredRow() {
+        // 1. Arrange
+        final long id = insertLayer(1, 10, "offered", 0);
+        insertLayer(1, 10, "withdrawn", 1);
+
+        // 2. Act
+        final Optional<CarAvailability> row = dao.findCurrentById(carId, id);
+
+        // 3. Assert
+        Assertions.assertTrue(row.isEmpty());
+    }
+
+    @Test
+    void testFindCurrentByIdIsEmptyForAWithdrawnRow() {
+        // 1. Arrange
+        final long id = insertLayer(1, 10, "withdrawn", 0);
+
+        // 2. Act
+        final Optional<CarAvailability> row = dao.findCurrentById(carId, id);
+
+        // 3. Assert
+        Assertions.assertTrue(row.isEmpty());
+    }
+
+    @Test
+    void testFindCurrentByIdIsEmptyForARowOfAnotherCar() {
+        // 1. Arrange
+        final long id = insertLayer(1, 10, "offered", 0);
+
+        // 2. Act
+        final Optional<CarAvailability> row = dao.findCurrentById(carId + 1, id);
+
+        // 3. Assert
+        Assertions.assertTrue(row.isEmpty());
+    }
+
     @ParameterizedTest
     @CsvSource({"5, 1", "6, 1", "7, 0", "11, 0"})
     void testDecidesSomeDayOnOrAfterADate(final int notBeforeDay, final int expectedRows) {

@@ -198,6 +198,18 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     }
 
     @Override
+    public Optional<CarAvailability> findCurrentById(final long carId, final long availabilityId) {
+        final boolean current = !em.createNativeQuery(
+                        "SELECT ca.id FROM car_availability ca WHERE ca.id = :id AND ca.car_id = :carId " + IS_CURRENT)
+                .setParameter("id", availabilityId)
+                .setParameter("carId", carId)
+                .setParameter("offeredKind", CarQueries.KIND_OFFERED)
+                .getResultList()
+                .isEmpty();
+        return current ? findById(availabilityId) : Optional.empty();
+    }
+
+    @Override
     public List<CarAvailability> findByCarIdsEndingOnOrAfter(final Collection<Long> carIds, final LocalDate minEndDate) {
         if (carIds == null || carIds.isEmpty()) {
             return Collections.emptyList();

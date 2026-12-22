@@ -141,6 +141,15 @@ public final class CarResourceAccess {
         return !offered || viewer != null && isOwnerOrAdmin(requireViewableCar(carId, viewer), viewer);
     }
 
+    /**
+     * Who gets {@code GET /cars/{id}/availabilities/{availabilityId}} with the private type, which carries the
+     * street number of the pickup point.
+     */
+    public boolean canViewPrivateAvailability(
+            final Car car, final long availabilityId, final RydenUserDetails viewer) {
+        return isOwnerOrAdmin(car, viewer);
+    }
+
     public void requireCanViewCar(final Car car, final RydenUserDetails viewer) {
         if (!canViewCar(car, viewer)) {
             throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);

@@ -67,6 +67,9 @@ public interface CarAvailabilityDao {
      */
     Page<CarAvailability> findCurrentByCar(long carId, LocalDate from, LocalDate until, int page, int pageSize);
 
+    /** The row, when {@link #findCurrentByCar} would list it. */
+    Optional<CarAvailability> findCurrentById(long carId, long availabilityId);
+
     /** All availability segments for the car (typically ordered by start date ascending). */
     List<CarAvailability> findByCarId(long carId);
 

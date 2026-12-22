@@ -115,17 +115,17 @@ public final class CarAvailabilityHttpSupport {
         // Same policy as car.private: an explicit Accept opts into the street number, and only the owner
         // and admins get it; anyone else asking for it gets 403, never a private type without the field.
         final boolean asPrivate = carRepresentationSupport.acceptsPrivateAvailability(httpHeaders);
-        if (asPrivate && !carResourceAccess.isOwnerOrAdmin(car, viewer)) {
+        if (asPrivate && !carResourceAccess.canViewPrivateAvailability(car, availabilityId, viewer)) {
             throw new AccessDeniedException("You do not have permission to perform this action.");
         }
-        final CarAvailability availability = carAvailabilityService.findByIdForCar(carId, availabilityId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
         if (asPrivate) {
-            return Response.ok(AvailabilityPrivateDto.from(availability, uriInfo))
+            return Response.ok(AvailabilityPrivateDto.from(
+                            carAvailabilityService.getStoredForCar(carId, availabilityId), uriInfo))
                     .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                     .build();
         }
-        return Response.ok(AvailabilityDto.fromPublic(availability, uriInfo))
+        return Response.ok(AvailabilityDto.fromPublic(
+                        carAvailabilityService.getCurrentForCar(carId, availabilityId), uriInfo))
                 .type(VndMediaType.AVAILABILITY_V1_JSON)
                 .build();
     }
@@ -138,8 +138,7 @@ public final class CarAvailabilityHttpSupport {
             final UriInfo uriInfo) {
         requireCarExists(carId);
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
-        final CarAvailability current = carAvailabilityService.findByIdForCar(carId, availabilityId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
+        final CarAvailability current = carAvailabilityService.getCurrentForCar(carId, availabilityId);
         form.fillMissingFrom(current, current.getNeighborhoodId()
                 .map(id -> RestUriUtils.neighborhoodUri(uriInfo, id).toString())
                 .orElse(null));

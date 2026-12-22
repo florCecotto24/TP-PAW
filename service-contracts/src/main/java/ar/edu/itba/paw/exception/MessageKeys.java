@@ -115,8 +115,6 @@ public final class MessageKeys {
     public static final String CAR_AVAILABILITY_NOTHING_TO_WITHDRAW = "carAvailability.nothingToWithdraw";
     public static final String CAR_AVAILABILITY_PUBLISH_CONFLICT = "carAvailability.publishConflict";
     public static final String CAR_AVAILABILITY_NOT_FOUND = "carAvailability.notFound";
-    public static final String CAR_AVAILABILITY_NOT_OWNED = "carAvailability.notOwned";
-    public static final String CAR_AVAILABILITY_NOT_OFFERED = "carAvailability.notOffered";
     public static final String CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN = "carAvailability.times.checkOutNotAfterCheckIn";
     public static final String CAR_AVAILABILITY_CHECKINOUT_MIN_GAP = "carAvailability.times.minGapHours";
     public static final String PAGINATION_LIMIT_POSITIVE = "pagination.limit.positive";

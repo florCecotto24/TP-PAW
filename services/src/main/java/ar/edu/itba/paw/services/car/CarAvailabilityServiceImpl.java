@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
@@ -96,9 +97,20 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<CarAvailability> findByIdForCar(final long carId, final long availabilityId) {
-        return carAvailabilityDao.findById(availabilityId)
-                .filter(av -> av.getCarId() == carId);
+    public CarAvailability getCurrentForCar(final long carId, final long availabilityId) {
+        return carAvailabilityDao.findCurrentById(carId, availabilityId)
+                .orElseThrow(() -> new CarAvailabilityNotFoundException(availabilityId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CarAvailability getStoredForCar(final long carId, final long availabilityId) {
+        return carAvailabilityDao.findCurrentById(carId, availabilityId)
+                .or(() -> carAvailabilityDao.findById(availabilityId)
+                        .filter(row -> row.getCarId() == carId)
+                        .filter(row -> row.getKind() == CarAvailability.Kind.WITHDRAWN
+                                || reservationAvailabilityService.isReferencedByReservation(availabilityId)))
+                .orElseThrow(() -> new CarAvailabilityNotFoundException(availabilityId));
     }
 
     @Override
@@ -179,7 +191,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional
     public void applyOwnerWithdrawByCar(final long carId, final long availabilityId) {
-        final CarAvailability target = requireOfferedRowOfCar(carId, availabilityId);
+        final CarAvailability target = getCurrentForCar(carId, availabilityId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForReservationWrite(carId);
         // Only the days this period still decides: a newer period on some of its days stays as it is.
@@ -394,7 +406,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final Instant now) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(now, "now");
-        final CarAvailability old = requireOfferedRowOfCar(carId, availabilityId);
+        final CarAvailability old = getCurrentForCar(carId, availabilityId);
         validateEditAvailabilityRiderLead(
                 input.periods(), input.checkInTime(), now, old.getStartInclusive());
         validatePublicationAvailabilityAgainstWallCalendar(input.periods());
@@ -450,18 +462,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             insertRow(carId, chunk, old, CarAvailability.Kind.WITHDRAWN);
         }
         return offered.get(0);
-    }
-
-    private CarAvailability requireOfferedRowOfCar(final long carId, final long availabilityId) {
-        final CarAvailability row = carAvailabilityDao.findById(availabilityId)
-                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_FOUND));
-        if (row.getCarId() != carId) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OWNED);
-        }
-        if (row.getKind() != CarAvailability.Kind.OFFERED) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_NOT_OFFERED);
-        }
-        return row;
     }
 
     /** Days that a row created after {@code row} (offered or withdrawn) already decides. */

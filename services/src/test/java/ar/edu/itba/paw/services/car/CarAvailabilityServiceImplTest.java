@@ -26,6 +26,7 @@ import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -204,7 +205,7 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange — period 1 offers August; period 2, created later, decides 10-15
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
-        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
         givenOwnerNotBlocked();
         // Strict stubs: a row over 10-15 (the old bug withdrew them and covered them again) would not match.
         final CarAvailability firstOffered = givenInsert(aug(1), aug(9), NEW_PRICE, CarAvailability.Kind.OFFERED);
@@ -224,7 +225,7 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange — a reservation was priced with the period, so it is that reservation's pickup snapshot
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period);
-        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
         Mockito.when(reservationAvailabilityService.isReferencedByReservation(1L)).thenReturn(true);
         givenOwnerNotBlocked();
         final CarAvailability onTop = givenInsert(aug(1), aug(31), NEW_PRICE, CarAvailability.Kind.OFFERED);
@@ -243,7 +244,7 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period);
-        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
         Mockito.when(reservationAvailabilityService.isReferencedByReservation(1L)).thenReturn(false);
         givenOwnerNotBlocked();
         Mockito.when(carAvailabilityDao.updateTerms(1L, NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT))
@@ -262,7 +263,7 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange — a new start date is checked against the pickup lead time
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
-        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
         Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
         givenOwnerNotBlocked();
 
@@ -279,7 +280,7 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
-        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(period));
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
         // Strict stubs: one WITHDRAWN row over the whole of August (the old behavior) would not match.
         givenInsert(aug(1), aug(9), PRICE, CarAvailability.Kind.WITHDRAWN);
         givenInsert(aug(16), aug(31), PRICE, CarAvailability.Kind.WITHDRAWN);
@@ -318,16 +319,92 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
-    public void testWithdrawingAWithdrawnRowIsRejected() {
+    public void testWithdrawingAPeriodThatIsNotCurrentIsNotFound() {
         // 1. Arrange
-        final CarAvailability withdrawn = buildAvailability(1L, CAR_ID, aug(1), aug(31), CarAvailability.Kind.WITHDRAWN);
-        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(withdrawn));
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarAvailabilityNotFoundException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+    }
+
+    @Test
+    public void testEditingAPeriodThatIsNotCurrentIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarAvailabilityNotFoundException.class,
+                () -> carAvailabilityService.editAvailability(5L, CAR_ID, 1L, editTo(aug(1), aug(31)), NOW));
+    }
+
+    // ---- Reading one row ----
+
+    @Test
+    public void testGetCurrentForCarReturnsTheCurrentPeriod() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
 
         // 2. Act
-        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
-                () -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+        final CarAvailability result = carAvailabilityService.getCurrentForCar(CAR_ID, 1L);
 
         // 3. Assert
-        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_NOT_OFFERED, ex.getMessageCode());
+        Assertions.assertSame(period, result);
+    }
+
+    @Test
+    public void testGetStoredForCarReturnsAWithdrawal() {
+        // 1. Arrange
+        final CarAvailability withdrawn = buildAvailability(1L, CAR_ID, aug(1), aug(31), CarAvailability.Kind.WITHDRAWN);
+        givenNotCurrent(withdrawn);
+
+        // 2. Act
+        final CarAvailability result = carAvailabilityService.getStoredForCar(CAR_ID, 1L);
+
+        // 3. Assert
+        Assertions.assertSame(withdrawn, result);
+    }
+
+    @Test
+    public void testGetStoredForCarReturnsACoveredPeriodAReservationUses() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenNotCurrent(period);
+        Mockito.when(reservationAvailabilityService.isReferencedByReservation(1L)).thenReturn(true);
+
+        // 2. Act
+        final CarAvailability result = carAvailabilityService.getStoredForCar(CAR_ID, 1L);
+
+        // 3. Assert
+        Assertions.assertSame(period, result);
+    }
+
+    @Test
+    public void testGetStoredForCarDoesNotFindACoveredPeriodNoReservationUses() {
+        // 1. Arrange
+        givenNotCurrent(row(1L, aug(1), aug(31), OLDER));
+        Mockito.when(reservationAvailabilityService.isReferencedByReservation(1L)).thenReturn(false);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarAvailabilityNotFoundException.class,
+                () -> carAvailabilityService.getStoredForCar(CAR_ID, 1L));
+    }
+
+    @Test
+    public void testGetStoredForCarDoesNotFindAWithdrawalOfAnotherCar() {
+        // 1. Arrange
+        final CarAvailability withdrawn =
+                buildAvailability(1L, CAR_ID + 1, aug(1), aug(31), CarAvailability.Kind.WITHDRAWN);
+        givenNotCurrent(withdrawn);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarAvailabilityNotFoundException.class,
+                () -> carAvailabilityService.getStoredForCar(CAR_ID, 1L));
+    }
+
+    private void givenNotCurrent(final CarAvailability row) {
+        Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
+        Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(row));
     }
 }

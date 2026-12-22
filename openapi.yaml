@@ -1202,6 +1202,11 @@ paths:
         número, solo para el dueño del auto y los admins: cualquier otro recibe
         403, o 401 sin sesión). Un comodín resuelve a la pública. Quien reserva
         recibe la dirección completa en la reserva.
+
+        La pública da los períodos de la lista: uno inexistente, de otro auto,
+        retirado o tapado entero por otros más nuevos es 404
+        (`carAvailability.notFound`), también para el dueño. La privada da además
+        las filas de un retiro y los períodos con los que se cotizó una reserva.
       security: []
       responses:
         "200":
@@ -1240,8 +1245,8 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400":
           description: >-
-            Datos inválidos, un período retirado (`carAvailability.notOffered`), o fechas que ya cubre
-            entero un período más nuevo (`carAvailability.editHidden`).
+            Datos inválidos, o fechas que ya cubre entero un período más nuevo
+            (`carAvailability.editHidden`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }

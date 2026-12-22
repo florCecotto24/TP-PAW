@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Date;
 import java.sql.Timestamp;
@@ -230,6 +231,8 @@ class CarAvailabilityHttpTest {
         assertTrue(JSON.readTree(response.getContentAsString()).get("links").get("self").asText()
                 .endsWith("/availabilities/" + periodId));
         assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+        assertEquals(0, new BigDecimal("150").compareTo(jdbcTemplate.queryForObject(
+                "SELECT day_price FROM car_availability WHERE id = ?", BigDecimal.class, periodId)));
     }
 
     @Test
@@ -272,6 +275,87 @@ class CarAvailabilityHttpTest {
                 Integer.class, Date.valueOf(month.atDay(12)), Date.valueOf(month.atDay(12))));
         assertEquals(2, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM car_availability WHERE kind = 'withdrawn'", Integer.class));
+    }
+
+    @Test
+    void testAWithdrawalIsOnlyReadableWithThePrivateType() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+        final String path = pathOf(postWithdrawal(month.atDay(5).toString(), month.atDay(8).toString())
+                .getHeader("Location"));
+
+        // 2.Act
+        final MockHttpServletResponse asPublic =
+                api.get(path, VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert - the public type has the same rows as the list, for the owner too
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, asPublic.getStatus());
+        assertEquals("carAvailability.notFound",
+                JSON.readTree(asPublic.getContentAsString()).get("code").asText());
+    }
+
+    @Test
+    void testACoveredPeriodIsNotFoundWithEitherType() throws Exception {
+        // 1.Arrange
+        final String path = availabilityPath(insertPeriod(5, 10, 0));
+        insertPeriod(1, 20, 1);
+
+        // 2.Act
+        final MockHttpServletResponse asPublic = api.get(path, VndMediaType.AVAILABILITY_V1_JSON, null);
+        final MockHttpServletResponse asPrivate = getPrivate(path);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, asPublic.getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, asPrivate.getStatus());
+    }
+
+    @Test
+    void testTheOwnerReadsACoveredPeriodAReservationUses() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(5, 10, 0);
+        reserve(periodId, 5, 6, "finished");
+        insertPeriod(1, 20, 1);
+
+        // 2.Act
+        final MockHttpServletResponse response = getPrivate(availabilityPath(periodId));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testAnotherUserIsForbiddenThePrivateType() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(availabilityPath(periodId),
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testAPeriodOfAnotherCarIsNotFound() throws Exception {
+        // 1.Arrange - a second car of the same owner
+        final long periodId = insertPeriod(1, 20, 0);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, 'MANUAL', 'GASOLINE')",
+                idOf(OWNER), "AVL002");
+        final long otherCarId = jdbcTemplate.queryForObject(
+                "SELECT id FROM cars WHERE plate = 'AVL002'", Long.class);
+        final String path = "/cars/" + otherCarId + "/availabilities/" + periodId;
+
+        // 2.Act
+        final MockHttpServletResponse read = api.get(path, VndMediaType.AVAILABILITY_V1_JSON, null);
+        final MockHttpServletResponse edited = patch(path, "{\"dayPrice\": 150}");
+        final MockHttpServletResponse deleted = delete(path);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, read.getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, edited.getStatus());
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, deleted.getStatus());
     }
 
     @Test
@@ -427,6 +511,19 @@ class CarAvailabilityHttpTest {
                 JSON.readTree(response.getContentAsString()).get("code").asText());
     }
 
+    private String availabilityPath(final long periodId) {
+        return "/cars/" + carId() + "/availabilities/" + periodId;
+    }
+
+    private MockHttpServletResponse patch(final String path, final String body) throws Exception {
+        return api.patch(path, VndMediaType.AVAILABILITY_V1_JSON, body,
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private MockHttpServletResponse delete(final String path) throws Exception {
+        return api.delete(path, VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
     private MockHttpServletResponse postWithdrawal(final String startDate, final String endDate) throws Exception {
         return postAvailability("{\"kind\": \"withdrawn\", \"startDate\": \"" + startDate
                 + "\", \"endDate\": \"" + endDate + "\"}");
@@ -506,7 +603,7 @@ class CarAvailabilityHttpTest {
         final LocalDate from = month.atDay(fromDay);
         final LocalDate to = month.atDay(toDay);
         final Timestamp createdAt = Timestamp.from(
-                OffsetDateTime.of(2030, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC).plusMinutes(minutesLater).toInstant());
+                OffsetDateTime.of(2024, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC).plusMinutes(minutesLater).toInstant());
         jdbcTemplate.update(
                 // The id comes from the sequence Hibernate uses, as the column default does in PostgreSQL.
                 "INSERT INTO car_availability (id, car_id, start_date, end_date, created_at, updated_at, day_price,"

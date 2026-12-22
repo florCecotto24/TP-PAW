@@ -12,6 +12,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
@@ -170,6 +171,15 @@ class RydenExceptionHttpStatusTest {
     }
 
     @Test
+    void testAMissingAvailabilityPeriodIsNotFound() {
+        // 1.Arrange
+        final CarAvailabilityNotFoundException missing = new CarAvailabilityNotFoundException(1L);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));
+    }
+
+    @Test
     void testWithdrawingDaysThatAreNotOfferedIsAConflict() {
         // 1.Arrange
         final CarAvailabilityNothingToWithdrawException nothing = new CarAvailabilityNothingToWithdrawException();
@@ -183,8 +193,6 @@ class RydenExceptionHttpStatusTest {
         // 1.Arrange / 2.Act / 3.Assert
         assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CAR_NOT_FOUND));
         assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CATALOG_BRAND_NOT_FOUND));
-        assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CAR_AVAILABILITY_NOT_FOUND));
-        assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_AVAILABILITY_NOT_OWNED));
         assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED));
         assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_MUTATION_OWNER_BLOCKED));
         assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_INVALID_STATUS_TRANSITION));
