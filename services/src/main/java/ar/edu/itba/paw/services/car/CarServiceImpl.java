@@ -30,6 +30,7 @@ import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarLastPictureException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
@@ -37,6 +38,7 @@ import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
@@ -90,6 +92,7 @@ public class CarServiceImpl implements CarService {
     private final CarGalleryMediaService carGalleryMediaService;
     private final CarExhaustionRowProcessor carExhaustionRowProcessor;
     private final ReservationService reservationService;
+    private final CarModelService carModelService;
 
     @Autowired
     public CarServiceImpl(
@@ -106,7 +109,8 @@ public class CarServiceImpl implements CarService {
             final CarMarketInsightService carMarketInsightService,
             final CarGalleryMediaService carGalleryMediaService,
             final CarExhaustionRowProcessor carExhaustionRowProcessor,
-            @Lazy final ReservationService reservationService) {
+            @Lazy final ReservationService reservationService,
+            final CarModelService carModelService) {
         this.carDao = carDao;
         this.carSearchDao = carSearchDao;
         this.userService = userService;
@@ -121,6 +125,7 @@ public class CarServiceImpl implements CarService {
         this.carGalleryMediaService = carGalleryMediaService;
         this.carExhaustionRowProcessor = carExhaustionRowProcessor;
         this.reservationService = reservationService;
+        this.carModelService = carModelService;
     }
 
     @Override
@@ -340,10 +345,15 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
-        if (patch.getStatus() == null) {
+        if (patch.getStatus() == null && patch.getModelId() == null) {
             carDao.lockForReservationWrite(carId);
         } else {
             lockForStatusWrite(carId);
+        }
+        if (patch.getModelId() != null) {
+            chooseModel(carId, patch.getModelId(), actingUserId);
+        }
+        if (patch.getStatus() != null) {
             applyStatusTransition(carId, patch.getStatus(), actingUserId);
         }
         if (patch.getDescription() != null) {
@@ -352,6 +362,23 @@ public class CarServiceImpl implements CarService {
         if (patch.getMinimumRentalDays() != null) {
             updateMinimumRentalDays(carId, patch.getMinimumRentalDays());
         }
+    }
+
+    /** Any model of the catalog, as when publishing: an admin who chooses a pending one approves it. */
+    private void chooseModel(final long carId, final long modelId, final long actingUserId) {
+        final Car car = carDao.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
+        carListingPolicyService.requireOwnerNotBlocked(car.getOwnerId());
+        if (car.getCarModel().isPresent()) {
+            throw new CarValidationException(MessageKeys.CAR_MODEL_ALREADY_SET);
+        }
+        final CarModel model = carModelService.findById(modelId)
+                .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        if (!model.isValidated() && isAdmin(actingUserId)) {
+            adminService.validateCatalogEntry(modelId, actingUserId);
+        }
+        car.setCarModel(model);
+        car.setUpdatedAt(OffsetDateTime.now());
+        activateIfComplete(carId);
     }
 
     private void applyStatusTransition(

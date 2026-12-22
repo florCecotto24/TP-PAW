@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import javax.servlet.Filter;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -51,6 +53,7 @@ class CarPatchHttpTest {
     private static final String PLATE = "PAT001";
     private static final String DOCUMENT = "document.pdf";
     private static final long BRAND_ID = 9001;
+    private static final String CHOOSE_MODEL = "{\"modelUri\": \"/models/" + BRAND_ID + "\"}";
 
     @Autowired
     private DataSource dataSource;
@@ -88,7 +91,8 @@ class CarPatchHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "car_models", "car_brands", "stored_files", "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate,
+                "car_pictures", "images", "cars", "car_models", "car_brands", "stored_files", "users");
     }
 
     @ParameterizedTest
@@ -228,6 +232,101 @@ class CarPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals(description, carColumn("description"));
+    }
+
+    @Test
+    void testTheOwnerChoosesAModelOnlyOnce() throws Exception {
+        // 1.Arrange
+        insertModel(true);
+        assertEquals(HttpServletResponse.SC_OK, patch(CHOOSE_MODEL, OWNER).getStatus());
+
+        // 2.Act
+        final MockHttpServletResponse again = patch(CHOOSE_MODEL, OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, again.getStatus());
+        assertEquals(String.valueOf(BRAND_ID), carColumn("model_id"));
+    }
+
+    @Test
+    void testAModelThatIsNotInTheCatalogIsNotFound() throws Exception {
+        // 1.Arrange — an empty catalog
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"modelUri\": \"/models/9999\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testAUrnThatIsNotOfAModelIsABadRequest() throws Exception {
+        // 1.Arrange — the owner's car, without a model
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"modelUri\": \"/brands/1\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    @Test
+    void testABlockedOwnerDoesNotChooseAModel() throws Exception {
+        // 1.Arrange
+        insertModel(true);
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE email = ?", OWNER);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(CHOOSE_MODEL, OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertNull(carColumn("model_id"));
+    }
+
+    @Test
+    void testTheModelThatCompletesACarPublishesIt() throws Exception {
+        // 1.Arrange
+        insertModel(true);
+        final long documentId = insertDocumentOf(OWNER);
+        jdbcTemplate.update("UPDATE users SET cbu = ?, identity_file_id = ? WHERE email = ?",
+                "0".repeat(22), documentId, OWNER);
+        jdbcTemplate.update("UPDATE cars SET status = 'lack_doc', insurance_file_id = ?", documentId);
+        jdbcTemplate.update("INSERT INTO images (image_name, content_type, byte_array) VALUES ('photo', 'image/png', ?)",
+                new byte[] {1});
+        jdbcTemplate.update("INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at)"
+                + " SELECT c.id, i.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM cars c, images i");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(CHOOSE_MODEL, OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("active", carColumn("status"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ADMIN + ", true", OWNER + ", false"})
+    void testAPendingModelIsApprovedOnlyWhenAnAdminChoosesIt(final String owner, final boolean approved)
+            throws Exception {
+        // 1.Arrange
+        insertModel(false);
+        jdbcTemplate.update("UPDATE cars SET owner_id = ?", idOf(owner));
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(CHOOSE_MODEL, owner);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(String.valueOf(BRAND_ID), carColumn("model_id"));
+        assertEquals(approved, jdbcTemplate.queryForObject("SELECT validated FROM car_models", Boolean.class));
+    }
+
+    /** The one {@link #CHOOSE_MODEL} asks for. */
+    private void insertModel(final boolean validated) {
+        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Fiat', ?)", BRAND_ID, validated);
+        jdbcTemplate.update("INSERT INTO car_models (id, brand_id, name, validated, type)"
+                + " VALUES (?, ?, 'Cronos', ?, 'SEDAN')", BRAND_ID, BRAND_ID, validated);
     }
 
     private long insertDocumentOf(final String email) {

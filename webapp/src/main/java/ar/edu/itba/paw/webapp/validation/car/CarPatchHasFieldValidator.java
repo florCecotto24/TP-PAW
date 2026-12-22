@@ -15,6 +15,7 @@ public final class CarPatchHasFieldValidator implements ConstraintValidator<CarP
         }
         return (form.getStatus() != null && !form.getStatus().isBlank())
                 || form.getDescription() != null
-                || form.getMinimumRentalDays() != null;
+                || form.getMinimumRentalDays() != null
+                || form.getModelUri() != null;
     }
 }

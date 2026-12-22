@@ -1101,6 +1101,10 @@ paths:
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
         - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
+        - `modelUri` le da modelo a un auto que no tiene (el suyo fue rechazado); con modelo, 409
+          `car.model.alreadySet`. Acepta los mismos modelos que `POST /cars`: uno pendiente que elige un
+          admin queda aprobado, y uno que no existe da 404. Si era lo último que le faltaba a un auto
+          `lack_doc`, queda `active`. Se aplica antes que `status`, y no con el dueño bloqueado (403).
         El resource valida transición permitida y permisos (owner vs admin). El body se aplica
         entero o nada: si un campo falla, el estado tampoco cambia.
       requestBody:
@@ -1121,7 +1125,8 @@ paths:
         "409":
           description: >
             Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
-            DELETE), o despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`).
+            DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`), o darle modelo a un
+            auto que ya tiene (`car.model.alreadySet`).
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)
@@ -3058,8 +3063,8 @@ components:
         Browse, similares, favoritos, "mis autos", el catálogo del admin y `GET /cars/{id}` dan el mismo teaser de un
         auto, con los mismos campos y links; el detalle completo es `CarDto`.
       properties:
-        brandName: { type: string }
-        modelName: { type: string }
+        brandName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
+        modelName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
         year: { type: integer, nullable: true }
         status: { $ref: "#/components/schemas/CarStatus" }
         minimumRentalDays: { type: integer }
@@ -3110,13 +3115,17 @@ components:
         year: { type: integer, nullable: true }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
-        type: { $ref: "#/components/schemas/CarType" }
+        type:
+          allOf:
+            - $ref: "#/components/schemas/CarType"
+          nullable: true
+          description: El del modelo; null sin modelo.
         status: { $ref: "#/components/schemas/CarStatus" }
         description: { type: string, nullable: true }
         minimumRentalDays: { type: integer }
         ratingAvg: { type: number, nullable: true }
-        brandName: { type: string }
-        modelName: { type: string }
+        brandName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
+        modelName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
         modelValidated: { type: boolean }
         hasInsurance: { type: boolean }
         createdAt: { type: string, format: date-time }
@@ -3161,6 +3170,10 @@ components:
       description: Transiciones de estado y ediciones parciales del auto.
       properties:
         status: { $ref: "#/components/schemas/CarStatus" }
+        modelUri:
+          type: string
+          format: uri
+          description: URN de un modelo del catálogo (`/models/{modelId}`), sólo para un auto sin modelo.
         description: { type: string, maxLength: 200, description: Vacía la borra. }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 

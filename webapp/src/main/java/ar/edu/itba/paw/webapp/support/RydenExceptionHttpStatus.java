@@ -70,6 +70,7 @@ public final class RydenExceptionHttpStatus {
             Map.entry(MessageKeys.CAR_MUTATION_OWNER_BLOCKED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.FAV_CAR_CANNOT_FAV_OWN, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_INVALID_STATUS_TRANSITION, Response.Status.CONFLICT),
+            Map.entry(MessageKeys.CAR_MODEL_ALREADY_SET, Response.Status.CONFLICT),
             Map.entry(MessageKeys.CAR_CREATE_MODEL_PENDING, Response.Status.CONFLICT),
             Map.entry(MessageKeys.FAV_CAR_ALREADY_FAVORITED, Response.Status.CONFLICT),
             Map.entry(MessageKeys.REVIEW_ALREADY_SUBMITTED, Response.Status.CONFLICT),

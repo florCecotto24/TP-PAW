@@ -151,6 +151,7 @@
       "car.publish.cbuRequired": "Necesitás cargar tu CBU para publicar.",
       "car.activate.cbuRequired": "Necesitás cargar tu CBU para activar el auto.",
       "car.activate.identityRequired": "Necesitás subir tu documento de identidad para activar el auto.",
+      "car.model.alreadySet": "Este auto ya tiene marca y modelo.",
       "car.create.modelPending": "El modelo quedó pendiente de aprobación.",
       "favCar.cannotFavOwn": "No podés agregar tu propio auto a favoritos.",
       "favCar.notFound": "Este auto ya no está disponible.",

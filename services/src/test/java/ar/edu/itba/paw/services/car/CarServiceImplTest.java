@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarLastPictureException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
@@ -107,6 +108,9 @@ public class CarServiceImplTest {
 
     @Mock
     private ReservationService reservationService;
+
+    @Mock
+    private CarModelService carModelService;
 
     @InjectMocks
     private CarServiceImpl carService;
@@ -464,6 +468,73 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(messageKey, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testPatchCarGivesAModelToACarWithoutOne() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        final CarModel model = catalogModel(7L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(model));
+
+        // 2.Act
+        carService.patchCar(1L, CarPatchCommand.builder().modelId(7L).build(), 2L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(model), car.getCarModel());
+    }
+
+    @Test
+    public void testPatchCarKeepsTheModelOfACarThatHasOne() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        final CarModel current = catalogModel(7L);
+        car.setCarModel(current);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(8L).build();
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_MODEL_ALREADY_SET, thrown.getMessageCode());
+        Assertions.assertEquals(Optional.of(current), car.getCarModel());
+    }
+
+    @Test
+    public void testPatchCarRejectsAnUnknownModel() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.empty());
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchCarRejectsTheModelABlockedOwnerChooses() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.doThrow(new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED))
+                .when(carListingPolicyService).requireOwnerNotBlocked(2L);
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_MUTATION_OWNER_BLOCKED, thrown.getMessageCode());
+        Assertions.assertTrue(car.getCarModel().isEmpty());
+    }
+
+    private static CarModel catalogModel(final long id) {
+        return CarModel.builder().id(id).name("Cronos").type(Car.Type.SEDAN).validated(true)
+                .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build()).build();
     }
 
     @Test
