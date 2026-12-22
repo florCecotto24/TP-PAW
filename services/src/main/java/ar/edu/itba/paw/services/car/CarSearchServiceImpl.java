@@ -139,10 +139,6 @@ public class CarSearchServiceImpl implements CarSearchService {
         return builder.build();
     }
 
-    /**
-     * Deliberately NOT {@code @Transactional}: criteria builder only (enum/string normalization),
-     * no DAO / EntityManager on this path.
-     */
     /** The first day a rider could pick a car up: the public browse shows only the cars with some day from it on. */
     private LocalDate publicBrowseMinBookableWallDate() {
         return LocalDate.ofInstant(

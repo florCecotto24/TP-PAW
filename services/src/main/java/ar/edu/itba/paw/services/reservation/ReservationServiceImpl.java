@@ -99,10 +99,6 @@ public class ReservationServiceImpl implements ReservationService {
         return pricingService.getConfiguredPickupLeadHours();
     }
 
-    // ---------------------------------------------------------------------------------------
-    // Read queries → query service
-    // ---------------------------------------------------------------------------------------
-
     @Override
     @Transactional(readOnly = true)
     public Optional<Reservation> getReservationById(final long id) {

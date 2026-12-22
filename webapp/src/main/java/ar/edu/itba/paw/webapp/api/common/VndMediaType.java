@@ -9,7 +9,7 @@ public final class VndMediaType {
     public static final String API_V1_JSON = "application/vnd.paw.api.v1+json";
     public static final String CLIENT_CONFIG_V1_JSON = "application/vnd.paw.config.v1+json";
     public static final String USER_V1_JSON = "application/vnd.paw.user.v1+json";
-    /** A user's favorite mark on a car ({@code /users/{id}/favorites/{carId}}), and its collection. */
+    /** A user's favorite mark on a car ({@code /users/{id}/favorites/{carId}}). */
     public static final String FAVORITE_V1_JSON = "application/vnd.paw.favorite.v1+json";
     public static final String FAVORITE_LIST_V1_JSON = "application/vnd.paw.favorite.list.v1+json";
     public static final String USER_PRIVATE_V1_JSON = "application/vnd.paw.user.private.v1+json";

@@ -4,13 +4,10 @@ package ar.edu.itba.paw.exception.reservation;
 import ar.edu.itba.paw.exception.MessageKeys;
 
 /**
- * Thrown by {@code ReservationService.cancelReservationAsParticipantScoped} when the
+ * Thrown by {@code ReservationWorkflowService.cancelReservationAsParticipantScoped} when the
  * reservation is visible to the caller in the given viewer role but its current state
  * does not allow self-cancellation (e.g. already cancelled, completed, or otherwise
  * outside the rider/owner-cancellable window).
- *
- * Controllers should surface the localised message via flash attribute and redirect
- * back to the reservation detail page — the user still has access to the reservation.
  */
 public final class ReservationCancelNotAllowedException extends ReservationException {
 

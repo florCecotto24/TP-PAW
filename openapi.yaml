@@ -831,10 +831,10 @@ paths:
           in: header
           schema:
             type: string
-            example: application/vnd.paw.car.summary.v1+json
+            example: application/vnd.paw.car.summary.list.v1+json
           description: >
-            Selecciona `car.summary.v1+json` (teaser, default) o
-            `car.private.v1+json` (con patente, solo en el catálogo admin); no
+            Selecciona `car.summary.list.v1+json` (teaser, default) o
+            `car.private.list.v1+json` (con patente, solo en el catálogo admin); no
             cambia filtros ni membresía. El catálogo admin se solicita con `status=all`.
         - name: q
           in: query

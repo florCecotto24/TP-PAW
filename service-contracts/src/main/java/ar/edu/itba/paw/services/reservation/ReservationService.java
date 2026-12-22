@@ -125,7 +125,7 @@ public interface ReservationService {
      */
     boolean attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
 
-    /** {@link BinaryContent} variant of {@link #findRefundReceiptForParticipant} for download endpoints. */
+    /** The refund receipt with its bytes, for download, when the user takes part in the reservation. */
     Optional<BinaryContent> findRefundReceiptContentForParticipant(long userId, long reservationId);
 
     /** Admin download of the refund receipt without participant scoping. */

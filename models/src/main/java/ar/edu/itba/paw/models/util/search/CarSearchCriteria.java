@@ -26,7 +26,6 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
     private final Instant availabilityRangeEndExclusive;
     /** When set, SQL requires published availability reaching this wall-calendar day or later. */
     private final LocalDate browseWallDate;
-    /** When set, SQL excludes cars owned by this user id (public rider browse). */
     private final List<Long> neighborhoodIds;
     /** Non-null when the rider chose flexible dates: month to search within (wall calendar). */
     private final YearMonth flexibleMonth;
