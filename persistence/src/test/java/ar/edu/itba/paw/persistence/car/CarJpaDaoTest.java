@@ -472,6 +472,25 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindCarsByModelIdsReturnsTheCarsInIdOrder() {
+        // 1. Arrange
+        final long cronosId = insertModel("Fiat", "Cronos");
+        final long kaId = insertModel("Ford", "Ka");
+        final long firstId = insertCar(
+                ownerId, "FOR001", kaId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long secondId = insertCar(
+                ownerId, "FIA001", cronosId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long thirdId = insertCar(
+                ownerId, "FOR002", kaId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final List<Car> cars = dao.findCarsByModelIds(List.of(cronosId, kaId));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(firstId, secondId, thirdId), cars.stream().map(Car::getId).toList());
+    }
+
+    @Test
     void testFindCarsByModelIdsReturnsNoCarsForNoModels() {
         // 1. Arrange
         final long cronosId = insertModel("Fiat", "Cronos");

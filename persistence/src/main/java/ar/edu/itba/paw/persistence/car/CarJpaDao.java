@@ -403,7 +403,8 @@ public class CarJpaDao implements CarDao {
             return List.of();
         }
         return em.createQuery(
-                        "FROM Car c JOIN FETCH c.owner WHERE c.carModel.id IN :modelIds", Car.class)
+                        "FROM Car c JOIN FETCH c.owner WHERE c.carModel.id IN :modelIds ORDER BY c.id",
+                        Car.class)
                 .setParameter("modelIds", modelIds)
                 .getResultList();
     }

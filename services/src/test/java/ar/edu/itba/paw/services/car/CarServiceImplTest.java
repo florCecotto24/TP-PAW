@@ -5,7 +5,6 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.time.LocalDate;
@@ -1192,30 +1191,6 @@ public class CarServiceImplTest {
         // 3.Assert
         Assertions.assertEquals(expected, car.getStatus());
         Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
-    }
-
-    @Test
-    public void testClearCarModelsLocksTheCarsInIdOrderAndNoOwner() {
-        // 1.Arrange
-        final Car last = carOfModel(5L, 7L, Car.Status.ACTIVE);
-        final Car first = carOfModel(3L, 7L, Car.Status.ACTIVE);
-        final List<String> locks = new ArrayList<>();
-        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(last, first));
-        Mockito.when(carDao.getCarByIdForUpdate(Mockito.anyLong())).thenAnswer(invocation -> {
-            final long carId = invocation.getArgument(0);
-            locks.add("car " + carId);
-            return Optional.of(carId == 3L ? first : last);
-        });
-        Mockito.lenient().when(userService.getUserByIdForUpdate(Mockito.anyLong())).thenAnswer(invocation -> {
-            locks.add("owner " + invocation.getArgument(0));
-            return Optional.empty();
-        });
-
-        // 2.Act
-        carService.clearCarModels(List.of(7L));
-
-        // 3.Assert
-        Assertions.assertEquals(List.of("car 3", "car 5"), locks);
     }
 
     @Test

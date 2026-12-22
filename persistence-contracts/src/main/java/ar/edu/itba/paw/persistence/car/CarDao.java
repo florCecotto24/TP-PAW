@@ -70,7 +70,7 @@ public interface CarDao {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** All cars whose catalog model id is one of {@code modelIds}. */
+    /** All cars whose catalog model id is one of {@code modelIds}, by ascending id: the order to lock them in. */
     List<Car> findCarsByModelIds(Collection<Long> modelIds);
 
     /**

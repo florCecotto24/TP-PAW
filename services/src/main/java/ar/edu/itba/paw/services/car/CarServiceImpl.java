@@ -17,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -941,8 +940,7 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public Map<Long, List<Car>> clearCarModels(final Collection<Long> modelIds) {
         // Never lockForStatusWrite: a rider paying for one of these cars may own another, and holds their own row.
-        final List<Long> carIds =
-                carDao.findCarsByModelIds(modelIds).stream().map(Car::getId).sorted().collect(Collectors.toList());
+        final List<Long> carIds = carDao.findCarsByModelIds(modelIds).stream().map(Car::getId).toList();
         final Map<Long, List<Car>> clearedByModel = new HashMap<>();
         for (final long carId : carIds) {
             carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.getCarModel()
