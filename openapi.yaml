@@ -3211,11 +3211,14 @@ components:
         dayPrice: { type: number, nullable: true }
         checkInTime: { type: string, nullable: true, example: "10:00" }
         checkOutTime: { type: string, nullable: true, example: "10:00" }
-        location: { type: string }
+        location:
+          type: string
+          description: Calle del retiro, sin la altura, y nombre del barrio si el período tiene uno.
         links:
           allOf:
             - $ref: "#/components/schemas/AvailabilityLinks"
-          description: neighborhood, availability (URN del período), car (opcional).
+          description: >
+            car y availability (URN del período); neighborhood siempre que `location` nombra un barrio.
 
     # ----- RESERVATION -----
     ReservationStatus:

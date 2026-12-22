@@ -495,6 +495,26 @@ class CarAvailabilityHttpTest {
         assertEquals(List.of("1-20"), days(response));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "offered=true"})
+    void testASegmentThatNamesItsNeighborhoodLinksIt(final String query) throws Exception {
+        // 1.Arrange
+        final long neighborhoodId = neighborhoodId();
+        final String name = jdbcTemplate.queryForObject(
+                "SELECT name FROM neighborhoods WHERE id = ?", String.class, neighborhoodId);
+        insertPeriod(1, 20, 0, neighborhoodId);
+
+        // 2.Act
+        final MockHttpServletResponse response = segments(query, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        final JsonNode segment = JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8)).get(0);
+        assertTrue(segment.get("location").asText().endsWith(", " + name), segment::toString);
+        assertTrue(
+                segment.get("links").get("neighborhood").asText().endsWith("/neighborhoods/" + neighborhoodId),
+                segment::toString);
+    }
+
     @Test
     void testTheOfferedSegmentsNeedASession() throws Exception {
         // 1.Arrange
