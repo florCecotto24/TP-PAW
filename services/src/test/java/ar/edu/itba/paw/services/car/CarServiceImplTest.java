@@ -3,8 +3,10 @@ package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.time.LocalDate;
@@ -24,6 +26,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -80,6 +83,8 @@ public class CarServiceImplTest {
 
     private static final byte[] PDF = {0x25, 0x50, 0x44, 0x46, 0x2d};
 
+    /** After every fixture car, which was last changed when the test built it. */
+    private static final Instant NOW = Instant.parse("2040-01-01T12:00:00Z");
     private static final String FOREIGN_KEY_VIOLATION = "23503";
     private static final String UNIQUE_VIOLATION = "23505";
     private static final List<GalleryMediaUpload> PHOTOS =
@@ -132,6 +137,9 @@ public class CarServiceImplTest {
 
     @Mock
     private CarPictureService carPictureService;
+
+    @Spy
+    private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     @InjectMocks
     private CarServiceImpl carService;
@@ -1012,27 +1020,6 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testLockForGalleryWriteLocksTheOwnerBeforeTheCar() {
-        // 1.Arrange
-        final AtomicBoolean ownerLocked = new AtomicBoolean();
-        final AtomicBoolean carLockedAfterOwner = new AtomicBoolean();
-        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
-            ownerLocked.set(true);
-            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
-        });
-        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenAnswer(invocation -> {
-            carLockedAfterOwner.set(ownerLocked.get());
-            return Optional.of(activeCarOwnedBy(2L));
-        });
-
-        // 2.Act
-        carService.lockForGalleryWrite(2L, 1L);
-
-        // 3.Assert
-        Assertions.assertTrue(carLockedAfterOwner.get());
-    }
-
-    @Test
     public void testPatchCarClearsABlankDescription() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);
@@ -1267,7 +1254,7 @@ public class CarServiceImplTest {
         final Car car = carOfModel(1L, 7L, Car.Status.UNAVAILABLE);
         Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(car));
         Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
-        Mockito.when(carExhaustionRowProcessor.republishInNewTransaction(Mockito.eq(1L), Mockito.any(Instant.class)))
+        Mockito.when(carExhaustionRowProcessor.republishInNewTransaction(1L, NOW))
                 .thenThrow(new IllegalStateException("the owner's row is gone"));
         TransactionSynchronizationManager.initSynchronization();
         try {

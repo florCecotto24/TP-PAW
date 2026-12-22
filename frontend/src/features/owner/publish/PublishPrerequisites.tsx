@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
-import { useClientConfig } from '../../../api/clientConfig';
+import { megabytesToBytes, useClientConfig } from '../../../api/clientConfig';
 import { useSessionStore } from '../../../session/sessionStore';
 import type { UserDto } from '../../../api/types';
 import { paths } from '../../../routes/paths';
@@ -28,7 +28,7 @@ export default function PublishPrerequisites({
 }) {
   const { t } = useTranslation();
   const userUri = useSessionStore((s) => s.currentUserUri);
-  const digits = useClientConfig().cbuRequiredDigits;
+  const { cbuRequiredDigits: digits, upload: { maxProfileDocumentMegabytes: maxDocumentMegabytes } } = useClientConfig();
 
   const [cbu, setCbu] = useState('');
   const [cbuError, setCbuError] = useState<string | null>(null);
@@ -155,6 +155,7 @@ export default function PublishPrerequisites({
                     id="prereqIdentity"
                     disabled={identityBusy}
                     busy={identityBusy}
+                    maxBytes={megabytesToBytes(maxDocumentMegabytes)}
                     onConfirm={onUploadIdentity}
                     labels={{
                       chooseFile: t('owner.prereq.identityChooseFile'),
@@ -164,7 +165,7 @@ export default function PublishPrerequisites({
                       replaceFile: t('owner.prereq.identityReplaceFile'),
                       removeFile: t('owner.prereq.identityRemoveFile'),
                       invalidFile: t('owner.prereq.identityInvalidFile'),
-                      fileTooLarge: t('owner.prereq.identityFileTooLarge', { maxMb: 5 }),
+                      fileTooLarge: t('owner.prereq.identityFileTooLarge', { maxMb: maxDocumentMegabytes }),
                       uploadError: t('owner.prereq.errors.identitySaveFailed'),
                     }}
                   />

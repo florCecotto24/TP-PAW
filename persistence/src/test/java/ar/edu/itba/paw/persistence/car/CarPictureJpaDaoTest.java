@@ -102,51 +102,6 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testIsStoredFileInCarGalleryReturnsTrueWhenLinked() {
-        // 1. Arrange
-        insertCarPictureFromVideo(carId, storedFileId, 1);
-
-        // 2. Act
-        final boolean inGallery = dao.isStoredFileInCarGallery(storedFileId);
-
-        // 3. Assert
-        Assertions.assertTrue(inGallery);
-    }
-
-    @Test
-    void testIsStoredFileInCarGalleryReturnsFalseForAFileNoPictureUses() {
-        // 1. Arrange — the gallery has a photo, and the stored file is not in it.
-        insertCarPicture(imageId, 1);
-
-        // 2. Act
-        final boolean inGallery = dao.isStoredFileInCarGallery(storedFileId);
-
-        // 3. Assert
-        Assertions.assertFalse(inGallery);
-    }
-
-    @Test
-    void testFindCarIdsByImageIdReturnsGalleryOwners() {
-        // 1. Arrange
-        insertCarPicture(imageId, 1);
-
-        // 2. Act
-        final List<Long> carIds = dao.findCarIdsByImageId(imageId);
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(carId), carIds);
-    }
-
-    @Test
-    void testFindCarIdsByImageIdReturnsEmptyForNonGalleryImage() {
-        // 1. Arrange / 2. Act
-        final List<Long> carIds = dao.findCarIdsByImageId(imageId);
-
-        // 3. Assert
-        Assertions.assertTrue(carIds.isEmpty());
-    }
-
-    @Test
     void testFindSummaryByCarIdAndIdProjectsAPhoto() {
         // 1. Arrange
         insertCarPicture(imageId, 2);
@@ -221,20 +176,6 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(1L, count);
-    }
-
-    @Test
-    void testFindFirstByCarIdOrderByDisplayOrderAscReturnsLowestDisplayOrder() {
-        // 1. Arrange — seed two pictures
-        insertCarPicture(imageId, 3);
-        insertCarPicture(imageId, 1);
-
-        // 2. Act
-        final Optional<CarPicture> primary = dao.findFirstByCarIdOrderByDisplayOrderAsc(carId);
-
-        // 3. Assert
-        Assertions.assertTrue(primary.isPresent());
-        Assertions.assertEquals(1, primary.get().getDisplayOrder());
     }
 
     @Test

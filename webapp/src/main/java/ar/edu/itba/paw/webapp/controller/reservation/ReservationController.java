@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import javax.validation.Valid;
+import javax.validation.constraints.DecimalMin;
 import javax.validation.constraints.NotNull;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DefaultValue;
@@ -83,7 +84,9 @@ public class ReservationController {
             @QueryParam("category") @ValidCarTypeList final List<String> category,
             @QueryParam("transmission") @ValidCarTransmissionList final List<String> transmission,
             @QueryParam("powertrain") @ValidCarPowertrainList final List<String> powertrain,
+            @DecimalMin(value = "0", message = "{validation.carSearch.price.negative}")
             @QueryParam("priceMin") final BigDecimal priceMin,
+            @DecimalMin(value = "0", message = "{validation.carSearch.price.negative}")
             @QueryParam("priceMax") final BigDecimal priceMax,
             @QueryParam("rating") final List<String> rating,
             @QueryParam("sort") final String sort) {

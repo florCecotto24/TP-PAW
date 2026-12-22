@@ -139,7 +139,7 @@ public final class ReviewRepresentationSupport {
                 .map(review -> ReviewDto.from(review, uriInfo))
                 .collect(Collectors.toList());
         if (dtos.isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), reviews.getTotalItems());
         }
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<ReviewDto>>(dtos) {})

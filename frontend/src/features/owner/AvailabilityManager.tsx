@@ -29,8 +29,7 @@ import type {
   OfferedStretchDto,
 } from './types';
 
-// Calendario de disponibilidad (reimplementa el viejo managePeriods/ownerCalendar):
-// dibuja un calendario inline read-only del mes (vía Flatpickr) con los días
+// Calendario de disponibilidad: dibuja un calendario inline read-only del mes (vía Flatpickr) con los días
 // reservables marcados y su precio por día; al clickear un día resalta la tarjeta
 // del tramo que lo cubre. Debajo lista los tramos ofrecidos del mes (días seguidos
 // que decide un mismo período). Editar carga el período guardado del que sale el
@@ -166,8 +165,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
   }, [notice, error]);
 
   // Calendario inline read-only del mes: marca los días reservables con su precio
-  // por día y, al hacer clic en un día, resalta la tarjeta del período que lo cubre
-  // (réplica de ownerCalendar.js).
+  // por día y, al hacer clic en un día, resalta la tarjeta del período que lo cubre.
   const ownerCalendarOptions = useMemo<Options>(() => {
     const enable = periods
       .map((p) => {

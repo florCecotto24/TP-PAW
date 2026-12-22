@@ -19,8 +19,7 @@ export interface CatalogSelectProps {
 }
 
 /**
- * Dropdown de catálogo con buscador, réplica del picker de marca/modelo de
- * the publish form (`ryden-select-btn`, `ryden-catalog-scroll`)
+ * Dropdown de catálogo con buscador, para elegir marca y modelo,
  * sin depender del JS de Bootstrap (estado propio + click-outside, misma técnica
  * que el menú de avatar de `MyProfilePage.tsx`).
  */

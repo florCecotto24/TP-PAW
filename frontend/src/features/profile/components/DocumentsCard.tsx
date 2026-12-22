@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'react-bootstrap';
 import { useMutation } from '@tanstack/react-query';
+import { megabytesToBytes, useClientConfig } from '../../../api/clientConfig';
 import { ConfirmModal, ReceiptUploadPicker } from '../../../components/ryden';
 import { deleteDocument, openDocument, uploadDocument } from '../api';
 import type { DocumentType, UserDto } from '../types';
@@ -34,6 +35,7 @@ function DocumentRow({
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
+  const maxDocumentMegabytes = useClientConfig().upload.maxProfileDocumentMegabytes;
   const label = type === 'license' ? t('profile.docs.license') : t('profile.docs.identity');
   const validated = type === 'license' ? user.licenseValidated : user.identityValidated;
   const uploaded = type === 'license' ? user.licenseUploaded : user.identityUploaded;
@@ -70,7 +72,7 @@ function DocumentRow({
     replaceFile: t('profile.docs.replaceFile'),
     removeFile: t('profile.docs.removeFile'),
     invalidFile: t('profile.docs.invalidFile'),
-    fileTooLarge: t('profile.docs.fileTooLarge', { maxMb: 5 }),
+    fileTooLarge: t('profile.docs.fileTooLarge', { maxMb: maxDocumentMegabytes }),
     uploadError: t('profile.docs.uploadError'),
   };
 
@@ -156,6 +158,7 @@ function DocumentRow({
                 id={`docReplace-${type}`}
                 disabled={upload.isPending || remove.isPending}
                 busy={upload.isPending}
+                maxBytes={megabytesToBytes(maxDocumentMegabytes)}
                 onConfirm={onConfirmUpload}
                 labels={docPickerLabels}
               />
@@ -178,6 +181,7 @@ function DocumentRow({
           id={`docFile-${type}`}
           disabled={upload.isPending}
           busy={upload.isPending}
+          maxBytes={megabytesToBytes(maxDocumentMegabytes)}
           onConfirm={onConfirmUpload}
           labels={docPickerLabels}
         />

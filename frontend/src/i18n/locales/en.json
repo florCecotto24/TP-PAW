@@ -172,6 +172,7 @@
       "error.validationFailed": "Some fields are not valid.",
       "error.invalidUri": "A link in the request does not point to the expected resource.",
       "error.invalidPage": "The page must be 1 or greater.",
+      "error.invalidPageSize": "The page size must be between 1 and the maximum of this list.",
       "error.unknownSort": "That order is not available for this list.",
       "reservation.carReturned.notAllowed": "Can't mark as returned in this state.",
       "reservation.rider.cannotReserveOwnListing": "You can't reserve your own car.",

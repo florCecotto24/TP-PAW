@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -28,28 +29,28 @@ import ar.edu.itba.paw.persistence.car.FavCarDao;
 @Service
 public class FavCarServiceImpl implements FavCarService {
 
-    /** Cars in any other status are hidden from "Mis favoritos" (e.g. deactivated, lacking docs). */
+    /**
+     * Cars in any other status are hidden from "Mis favoritos" (e.g. deactivated, lacking docs). One that only ran
+     * out of days stays: it comes back by itself once its owner publishes new ones.
+     */
     private static final Set<Car.Status> FAVORITES_VISIBLE_STATUSES =
-            EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED);
+            EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE);
 
     private final FavCarDao favCarDao;
     private final CarService carService;
     private final CarMarketInsightService carMarketInsightService;
+    private final Clock clock;
 
     @Autowired
     public FavCarServiceImpl(
             final FavCarDao favCarDao,
             final CarService carService,
-            final CarMarketInsightService carMarketInsightService) {
+            final CarMarketInsightService carMarketInsightService,
+            final Clock clock) {
         this.favCarDao = favCarDao;
         this.carService = carService;
         this.carMarketInsightService = carMarketInsightService;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean isFavorited(final long carId, final long userId) {
-        return favCarDao.isFavorited(carId, userId);
+        this.clock = clock;
     }
 
     @Override
@@ -60,7 +61,7 @@ public class FavCarServiceImpl implements FavCarService {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED);
         }
         try {
-            favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
+            favCarDao.addFavorite(carId, userId, OffsetDateTime.now(clock));
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent request inserted the same (car, user) pair first: same 409 as above.
             throw FavoriteValidationException.wrapping(ex, MessageKeys.FAV_CAR_ALREADY_FAVORITED);

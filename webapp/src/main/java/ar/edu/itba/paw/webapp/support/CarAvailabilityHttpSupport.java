@@ -150,8 +150,8 @@ public final class CarAvailabilityHttpSupport {
             final PaginationParams paging,
             final int totalItems,
             final UriInfo uriInfo) {
-        if (totalItems == 0L || dtos.isEmpty()) {
-            return Response.noContent().build();
+        if (dtos.isEmpty()) {
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         }
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<AvailabilityDto>>(dtos) {})

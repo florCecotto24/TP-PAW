@@ -85,16 +85,12 @@ export interface CarSummaryDto {
   minimumRentalDays: number;
   ratingAvg?: number | null;
   dayPrice?: number | null;
-  modelValidated: boolean;
-  priceMarketPositionModifier?: PriceMarketPosition | null;
-  marketAveragePrice?: number | null;
-  marketSampleCount?: number | null;
+  priceMarketPosition?: PriceMarketPosition | null;
   links: CarLinks;
 }
 
 /** DTO de auto (lectura completa). No expone id propio; la identidad vive en links.self. */
 export interface CarDto {
-  plate: string;
   year?: number | null;
   powertrain: Powertrain;
   transmission: Transmission;
@@ -103,15 +99,8 @@ export interface CarDto {
   description?: string | null;
   minimumRentalDays: number;
   ratingAvg?: number | null;
-  // Solo en listados (proyección CarCard); en el detalle es null (el precio vive en availabilities).
-  dayPrice?: number | null;
-  /** Badge de mercado en home/búsqueda/favoritos cuando hay datos comparables. */
-  priceMarketPositionModifier?: PriceMarketPosition | null;
-  marketAveragePrice?: number | null;
-  marketSampleCount?: number | null;
   brandName: string;
   modelName: string;
-  modelValidated: boolean;
   hasInsurance?: boolean;
   createdAt: string;
   links: CarLinks;

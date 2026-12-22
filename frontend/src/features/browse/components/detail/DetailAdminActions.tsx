@@ -73,8 +73,8 @@ export default function DetailAdminActions({
       <ConfirmModal
         id="carDetailAdminPauseModal"
         title={t('admin.cars.pauseModal.title')}
-        // The plate is only exposed to the owner, so the admin sees the car named by its title.
-        message={t('admin.cars.pauseModal.message', { plate: car.plate ?? vehicleLabel })}
+        // The public car has no plate, so the admin sees it named by its title.
+        message={t('admin.cars.pauseModal.message', { plate: vehicleLabel })}
         action="#"
         cancelLabel={t('admin.cars.pauseModal.back')}
         confirmLabel={t('admin.cars.pauseModal.confirm')}

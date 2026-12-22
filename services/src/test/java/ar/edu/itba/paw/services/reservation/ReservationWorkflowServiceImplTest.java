@@ -25,6 +25,8 @@ import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
@@ -743,5 +745,49 @@ class ReservationWorkflowServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED, thrown.getMessageCode());
+    }
+
+    private static Car carWithPendingModel(final long carId, final User owner) {
+        final Car car = Car.builder()
+                .id(carId).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .build();
+        car.setCarModel(CarModel.builder().id(8L)
+                .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build())
+                .name("Cronos").type(Car.Type.SEDAN).validated(false).build());
+        return car;
+    }
+
+    @Test
+    void testSubmitRiderReservationByCarRejectsACarWhoseModelIsPending() {
+        // 1.Arrange
+        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(carWithPendingModel(1L, owner)));
+
+        // 2.Act
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
+                () -> workflowService.submitRiderReservationByCar(20L, 1L, 99L, WALL_FROM, WALL_UNTIL));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, thrown.getMessageCode());
+    }
+
+    @Test
+    void testEditPendingReservationByRiderRejectsACarWhoseModelIsPending() {
+        // 1.Arrange — the model of the car went back to pending after the reservation was made
+        final Reservation pending = pendingReservation(80L, OffsetDateTime.now(CLOCK).plusHours(6));
+        Mockito.when(queryService.getRiderReservationById(20L, 80L)).thenReturn(Optional.of(pending));
+        Mockito.when(carService.getCarById(1L))
+                .thenReturn(Optional.of(carWithPendingModel(1L, pending.getCar().getOwner())));
+
+        // 2.Act
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
+                () -> workflowService.editPendingReservationByRider(20L, 80L, "2030-06-03T10:00", "2030-06-04T18:00"));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, thrown.getMessageCode());
     }
 }

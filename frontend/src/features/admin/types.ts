@@ -54,7 +54,6 @@ export interface CarDto {
   ratingAvg?: number | null;
   brandName: string;
   modelName: string;
-  modelValidated?: boolean;
   createdAt?: string;
   links: Links;
 }

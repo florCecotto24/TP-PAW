@@ -90,7 +90,7 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
             final List<Car.Powertrain> powertrain,
             final BigDecimal priceMin,
             final BigDecimal priceMax,
-            final List<String> rating,
+            final List<MinimumRating> minimumRatings,
             final List<Reservation.Status> statusFilter,
             final int page,
             final int pageSize,
@@ -100,9 +100,6 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
         // The resource already rejected unknown tokens with a 400; this layer only normalises the lists.
         final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
         final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
-        final List<MinimumRating> minimumRatings = rating == null
-                ? List.of()
-                : rating.stream().map(MinimumRating::fromStars).flatMap(Optional::stream).toList();
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
@@ -118,7 +115,7 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
                 .powertrains(powertrain)
                 .minPrice(minPrice)
                 .maxPrice(maxPrice)
-                .minimumRatings(minimumRatings)
+                .minimumRatings(minimumRatings == null ? List.of() : minimumRatings)
                 .sortBy(sortBy)
                 .sortDirection(sortDir)
                 .textQuery(textQuery)

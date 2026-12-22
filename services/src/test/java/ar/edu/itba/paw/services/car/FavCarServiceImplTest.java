@@ -1,7 +1,9 @@
 package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,7 @@ class FavCarServiceImplTest {
     private static final long CAR_ID = 7L;
     private static final long OWNER_ID = 11L;
     private static final long OTHER_USER_ID = 22L;
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-05-01T12:00:00Z");
 
     @Mock
     private FavCarDao favCarDao;
@@ -50,7 +53,8 @@ class FavCarServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new FavCarServiceImpl(favCarDao, carService, carMarketInsightService);
+        service = new FavCarServiceImpl(
+                favCarDao, carService, carMarketInsightService, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
     }
 
     private Car carOwnedBy(final long ownerUserId) {
@@ -79,30 +83,6 @@ class FavCarServiceImplTest {
     }
 
     @Test
-    void testIsFavoritedReturnsTrueWhenDaoReportsFavorited() {
-        // 1. Arrange
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);
-
-        // 2. Act
-        final boolean result = service.isFavorited(CAR_ID, OTHER_USER_ID);
-
-        // 3. Assert
-        Assertions.assertTrue(result);
-    }
-
-    @Test
-    void testIsFavoritedReturnsFalseWhenDaoReportsNotFavorited() {
-        // 1. Arrange
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
-
-        // 2. Act
-        final boolean result = service.isFavorited(CAR_ID, OTHER_USER_ID);
-
-        // 3. Assert
-        Assertions.assertFalse(result);
-    }
-
-    @Test
     void testAddFavoriteThrowsNotFoundWhenCarDoesNotExist() {
         // 1. Arrange
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
@@ -120,10 +100,6 @@ class FavCarServiceImplTest {
         final Car paused = carOwnedBy(OWNER_ID);
         paused.setStatus(Car.Status.PAUSED);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(paused));
-        // Lenient: only reached if the hidden car were accepted (then the favorite would be created).
-        Mockito.lenient().when(favCarDao.findFavorite(
-                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED))).thenReturn(Optional.of(new FavCar(
-                paused, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now())));
 
         // 2. Act + 3. Assert: the same error as a car that does not exist
         final FavoriteValidationException ex = Assertions.assertThrows(
@@ -150,7 +126,7 @@ class FavCarServiceImplTest {
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(carOwnedBy(OWNER_ID)));
         Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
         Mockito.doThrow(new DataIntegrityViolationException("fav_cars primary key"))
-                .when(favCarDao).addFavorite(Mockito.eq(CAR_ID), Mockito.eq(OTHER_USER_ID), Mockito.notNull());
+                .when(favCarDao).addFavorite(CAR_ID, OTHER_USER_ID, NOW);
 
         // 2. Act
         final FavoriteValidationException ex = Assertions.assertThrows(FavoriteValidationException.class,
@@ -174,7 +150,7 @@ class FavCarServiceImplTest {
                 new CarPriceMarketInsight(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 3), card.getDayPrice()).orElseThrow();
         final Page<CarCard> daoPage = new Page<>(List.of(card), 0, 10, 1L);
         Mockito.when(favCarDao.findFavoriteCarCards(
-                OTHER_USER_ID, java.util.EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED), 0, 10))
+                OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE), 0, 10))
                 .thenReturn(daoPage);
         Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(card)))
                 .thenReturn(Map.of(CAR_ID, context));
@@ -212,7 +188,7 @@ class FavCarServiceImplTest {
         final FavCar expected = new FavCar(
                 car, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now());
         Mockito.when(favCarDao.findFavorite(
-                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED)))
+                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE)))
                 .thenReturn(Optional.of(expected));
 
         // 2. Act

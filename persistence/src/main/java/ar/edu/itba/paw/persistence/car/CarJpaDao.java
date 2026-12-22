@@ -324,15 +324,6 @@ public class CarJpaDao implements CarDao {
     }
 
     @Override
-    public List<Car> findCarsByStatus(final Car.Status status) {
-        return em.createQuery(
-                        "FROM Car c LEFT JOIN FETCH c.carModel m LEFT JOIN FETCH m.brand WHERE c.status = :status",
-                        Car.class)
-                .setParameter("status", status)
-                .getResultList();
-    }
-
-    @Override
     @SuppressWarnings("unchecked")
     public List<Long> findCarIdsByStatusAfter(final Car.Status status, final Long afterId, final int limit) {
         final int safeLimit = Math.max(1, limit);

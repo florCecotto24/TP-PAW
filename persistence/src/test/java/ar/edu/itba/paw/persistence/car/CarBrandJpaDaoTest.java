@@ -44,37 +44,6 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindAllOrderedReturnsValidatedBrandsFirstThenAlphabetical() {
-        // 1. Arrange — fixtures via JdbcTemplate, never via the DAO under test.
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "zeta", true);
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Alpha", false);
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Beta", true);
-
-        // 2. Act
-        final List<CarBrand> result = dao.findAllOrdered();
-
-        // 3. Assert
-        Assertions.assertEquals(3, result.size());
-        Assertions.assertEquals("Beta", result.get(0).getName());
-        Assertions.assertEquals("zeta", result.get(1).getName());
-        Assertions.assertEquals("Alpha", result.get(2).getName());
-    }
-
-    @Test
-    void testFindValidatedOrderedExcludesUnvalidatedBrands() {
-        // 1. Arrange
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", true);
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
-
-        // 2. Act
-        final List<CarBrand> result = dao.findValidatedOrdered();
-
-        // 3. Assert
-        Assertions.assertEquals(1, result.size());
-        Assertions.assertEquals("Honda", result.get(0).getName());
-    }
-
-    @Test
     void testFindByNameIgnoreCaseMatchesRegardlessOfCasing() {
         // 1. Arrange
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Mercedes-Benz", true);

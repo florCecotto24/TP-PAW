@@ -68,7 +68,8 @@ export default function ReservationConfirmationPage() {
   };
 
   const heading = t('res.confirmation.title');
-  const receiptLocked = uploadDone || Boolean(reservation && reservation.status !== 'pending');
+  const receiptUploaded = uploadDone || Boolean(reservation?.hasPaymentReceipt);
+  const receiptUploadOpen = reservation?.status === 'pending';
   const paymentStillOwed = Boolean(reservation && visibleDeadlines(reservation).payment && !uploadDone);
   const ownerCbuLabel = ownerContactQuery.data?.cbu ?? '—';
   const carDetailLink = reservation?.links?.car
@@ -148,17 +149,19 @@ export default function ReservationConfirmationPage() {
                       </div>
                     </article>
 
-                    {receiptLocked ? (
+                    {receiptUploaded ? (
                       <p className="text-success small mb-0 text-center">
                         <i className="bi bi-check-circle-fill me-1" aria-hidden="true"></i>
                         {t('res.confirmation.uploadSuccess')}
                       </p>
-                    ) : (
+                    ) : receiptUploadOpen ? (
                       <ReceiptUploadPicker
                         busy={uploading}
                         onConfirm={onConfirmUpload}
                         describeUploadError={(err) => receiptUploadError(t, err)}
                       />
+                    ) : (
+                      <p className="text-secondary small mb-0 text-center">{t('res.confirmation.uploadClosed')}</p>
                     )}
                   </section>
 

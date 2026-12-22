@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -25,20 +24,6 @@ class CarBrandServiceImplTest {
 
     @InjectMocks
     private CarBrandServiceImpl carBrandService;
-
-    @Test
-    void testFindAllOrderedReturnsWhateverDaoReturns() {
-        // 1. Arrange
-        final List<CarBrand> expected = List.of(
-                CarBrand.builder().id(1L).name("Honda").validated(true).build());
-        Mockito.when(carBrandDao.findAllOrdered()).thenReturn(expected);
-
-        // 2. Act
-        final List<CarBrand> result = carBrandService.findAllOrdered();
-
-        // 3. Assert
-        Assertions.assertSame(expected, result);
-    }
 
     @Test
     void testFindOrCreateUnvalidatedReturnsEmptyForNullInput() {

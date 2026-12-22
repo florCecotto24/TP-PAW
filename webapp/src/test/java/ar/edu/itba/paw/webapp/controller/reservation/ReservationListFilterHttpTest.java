@@ -11,6 +11,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -72,6 +74,18 @@ class ReservationListFilterHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(jdbcTemplate, "users");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rating=2", "priceMin=-5", "priceMax=-5"})
+    void testAFilterOutsideTheContractIsABadRequest(final String filter) throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
+                request -> request.setQueryString("rider=" + userUrn + "&" + filter));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
     @Test

@@ -887,7 +887,6 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(1, similar.getContent().size());
         Assertions.assertEquals(Long.valueOf(ownerId), similar.getContent().get(0).getOwnerId());
         Assertions.assertEquals(4, similar.getContent().get(0).getMinimumRentalDays());
-        Assertions.assertFalse(similar.getContent().get(0).isModelPendingValidation());
         Assertions.assertEquals(Long.valueOf(modelId), similar.getContent().get(0).getModelId());
         Assertions.assertEquals(new BigDecimal("100.00"), similar.getContent().get(0).getDayPrice());
     }

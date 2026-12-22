@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -37,9 +36,6 @@ public interface CarPictureService {
     /** Cover picture id (first picture with an image, by display order) per car; cars without one are absent. */
     Map<Long, Long> findCoverPictureIdsByCarIds(Collection<Long> carIds);
 
-    /** First gallery item by display order (cover / primary thumbnail). */
-    Optional<CarPicture> findPrimaryPictureByCarId(final long carId);
-
     /** Photos and videos in the gallery of the car. */
     long countByCarId(long carId);
 
@@ -48,15 +44,6 @@ public interface CarPictureService {
 
     /** Highest {@code displayOrder} in the gallery, or {@code 0} when empty. */
     int findMaxDisplayOrderByCarId(long carId);
-
-    /** Whether the stored file is linked to a public car gallery video. */
-    boolean isStoredFileInCarGallery(final long storedFileId);
-
-    /**
-     * Car ids whose galleries reference {@code imageId}; empty for non-gallery images.
-     * Id-only; does not materialize gallery rows or image bytes.
-     */
-    List<Long> findCarIdsByImageId(final long imageId);
 
     /**
      * Removes a picture from the gallery of {@code carId}. Locks the car first, so two removals at once cannot

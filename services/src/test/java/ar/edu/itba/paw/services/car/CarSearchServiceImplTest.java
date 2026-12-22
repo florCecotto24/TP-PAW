@@ -1,7 +1,10 @@
 package ar.edu.itba.paw.services.car;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
@@ -35,12 +39,14 @@ public class CarSearchServiceImplTest {
     @Mock
     private LocationService locationService;
 
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-05-01T12:00:00Z"), ZoneOffset.UTC);
+
     @InjectMocks
     private CarSearchServiceImpl carSearchService;
 
     @Test
     public void testBuildSearchCriteriaWithFlexibleMonthSetsFlexibleSearchTrue() {
-        Mockito.lenient().when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(0);
         final CarSearchRequest request = CarSearchRequest.builder()
                 .page(0).uiPageSize(12)
                 .flexMonth(YearMonth.of(2026, 6))
@@ -54,7 +60,6 @@ public class CarSearchServiceImplTest {
 
     @Test
     public void testBuildSearchCriteriaWithFlexibleMonthAndDaysSetsFlexibleDays() {
-        Mockito.lenient().when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(0);
         final CarSearchRequest request = CarSearchRequest.builder()
                 .page(0).uiPageSize(12)
                 .flexMonth(YearMonth.of(2026, 8)).flexDays(7)

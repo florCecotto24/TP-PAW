@@ -570,7 +570,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/FavoriteDto" }
-        "204": { description: Sin favoritos. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`car` no es una URN de auto válida." }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -688,7 +691,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReviewDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -981,7 +987,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarPrivateDto" }
-        "204": { description: Sin resultados. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "406":
           description: >
             El `Accept` no admite ninguna representación de este caso (por ejemplo,
@@ -1202,7 +1211,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AvailabilityDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/CarNotFound" }
     post:
@@ -1424,7 +1436,9 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/PictureDto" }
         "204":
-          description: Galería vacía.
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars, files]
@@ -1520,10 +1534,11 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ReceiptFile" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [cars, files]
       summary: Subir/reemplazar el seguro (owner)
@@ -1531,16 +1546,30 @@ paths:
         - bearerAuth: []
       requestBody:
         required: true
+        description: El archivo mismo, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          application/octet-stream:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+          application/pdf:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Subido. }
+        "201":
+          description: Seguro guardado por primera vez.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del seguro. }
+        "204": { description: Seguro reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars, files]
       summary: Quitar el seguro (owner)
@@ -1627,15 +1656,16 @@ paths:
           schema: { type: array, items: { $ref: "#/components/schemas/Powertrain" } }
         - name: priceMin
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
         - name: priceMax
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
         - name: rating
           in: query
           style: form
           explode: true
-          schema: { type: array, items: { type: number, minimum: 0, maximum: 5 } }
+          schema: { type: array, items: { type: string, enum: ["3", "4", "5"] } }
+          description: Piso de calificación, como en `GET /cars`. Otro valor es un `400`.
         - name: sort
           in: query
           schema: { type: string, enum: [recent, start_date, price_asc, price_desc] }
@@ -1810,12 +1840,12 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
         "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { description: "No es el rider de la reserva, o el rider o el dueño del auto están bloqueados." }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            La reserva no está PENDING, venció el plazo de carga, o el rider, el auto o su dueño dejaron
-            de poder reservar (rider bloqueado, auto no activo, dueño bloqueado).
+            La reserva no está PENDING, venció el plazo de carga, o el auto dejó de poder reservarse (no está
+            activo, o su modelo quedó pendiente de aprobación).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
@@ -1925,7 +1955,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MessageDto" }
-        "204": { description: Sin mensajes (nuevos). }
+        "204":
+          description: Sin mensajes (nuevos); pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -2057,7 +2090,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2177,7 +2213,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`brand` no es una URN de marca válida, o `validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2408,8 +2447,9 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 8 }
       description: >
-        Tamaño de página efectivo (clamp máx. 100). Default 8 para colecciones
-        generales (usuarios, reservas, favoritos).
+        Tamaño de página. Default 8 para colecciones generales (usuarios, reservas,
+        favoritos). Menor que 1 o mayor que el máximo de la colección → `400`
+        (`error.invalidPageSize`).
     pageSizeCatalog:
       name: pageSize
       in: query
@@ -3178,7 +3218,6 @@ components:
           type: number
           nullable: true
           description: Lowest active day price when published.
-        modelValidated: { type: boolean }
         priceMarketPosition:
           allOf:
             - $ref: "#/components/schemas/PriceMarketPosition"
@@ -3186,23 +3225,6 @@ components:
           description: >
             Posición del precio desde de este auto frente al promedio de su marca y modelo; null sin precio o
             sin autos con los que compararlo. Las cifras son de `price-insight`.
-        priceMarketPositionModifier:
-          allOf:
-            - $ref: "#/components/schemas/PriceMarketPosition"
-          nullable: true
-          deprecated: true
-          description: Mismo valor que `priceMarketPosition`.
-        marketAveragePrice:
-          type: number
-          nullable: true
-          deprecated: true
-          description: Es de `price-insight` (`links.price-insight`).
-        marketSampleCount:
-          type: integer
-          format: int64
-          nullable: true
-          deprecated: true
-          description: Es de `price-insight` (`links.price-insight`).
         links:
           allOf:
             - $ref: "#/components/schemas/CarLinks"
@@ -3231,7 +3253,6 @@ components:
         ratingAvg: { type: number, nullable: true }
         brandName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
         modelName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
-        modelValidated: { type: boolean }
         hasInsurance: { type: boolean }
         createdAt: { type: string, format: date-time }
         links:
@@ -3417,7 +3438,10 @@ components:
         hasPaymentReceipt: { type: boolean }
         hasRefundReceipt: { type: boolean }
         pickupStreet: { type: string, nullable: true, description: Calle de entrega/devolución. }
-        pickupNumber: { type: string, nullable: true }
+        pickupNumber:
+          type: string
+          nullable: true
+          description: Número de puerta del punto de entrega; solo cuando la reserva ya tiene comprobante de pago.
         pickupNeighborhood: { type: string, nullable: true }
         checkInTime: { type: string, nullable: true, example: "10:00" }
         checkOutTime: { type: string, nullable: true, example: "18:00" }

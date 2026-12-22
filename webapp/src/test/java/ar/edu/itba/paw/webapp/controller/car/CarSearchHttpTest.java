@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -112,6 +113,7 @@ class CarSearchHttpTest {
             "from=%2B999999999-01-01, from",
             "priceMin=-1, priceMin",
             "priceMax=-0.01, priceMax",
+            "sort=cheapest, sort",
             "priceMin=1e999999, priceMin",
             "priceMin=cheap, priceMin",
             "priceMin=20&priceMax=10, priceMax",
@@ -188,7 +190,8 @@ class CarSearchHttpTest {
     @ParameterizedTest
     @ValueSource(strings = {"from=2030-06-05&until=2030-06-05", "from=2030-06-05&until=2030-06-01",
             "from=2020-01-01&until=2020-01-03", "flexible=true",
-            "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort="})
+            "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort=", "status=",
+            "similarTo=", "favoriteOf="})
     void testTheEdgesOfARangeAndBlankParamsAreAccepted(final String queryString) throws Exception {
         // 1.Arrange — an active car without any availability
 
@@ -236,13 +239,29 @@ class CarSearchHttpTest {
         }
 
         // 2.Act
-        final MockHttpServletResponse firstPage = search("similarTo=" + CAR_URN + "&pageSize=50", null);
+        final MockHttpServletResponse firstPage = search("similarTo=" + CAR_URN, null);
         final MockHttpServletResponse secondPage = search("similarTo=" + CAR_URN + "&page=2", null);
 
         // 3.Assert
         assertEquals("5", firstPage.getHeader("X-Total-Count"));
         assertEquals(4, JSON.readTree(firstPage.getContentAsString(StandardCharsets.UTF_8)).size());
         assertEquals(1, JSON.readTree(secondPage.getContentAsString(StandardCharsets.UTF_8)).size());
+    }
+
+    @Test
+    void testAPagePastTheLastOneSaysWhereTheListEnds() throws Exception {
+        // 1.Arrange
+        giveAnOfferedPeriod("ACT001");
+        insertCar("SIM001", "active");
+        giveAnOfferedPeriod("SIM001");
+
+        // 2.Act
+        final MockHttpServletResponse response = search("similarTo=" + CAR_URN + "&page=9", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertTrue(response.getHeaders("Link").stream()
+                .anyMatch(link -> link.contains("page=1") && link.contains("rel=\"last\"")));
     }
 
     private void giveAnOfferedPeriod(final String plate) {

@@ -4,6 +4,7 @@ import { sameResource } from '../../api/uri';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
+import { megabytesToBytes, useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
 import {
   deactivateCar,
@@ -16,7 +17,7 @@ import {
 } from './api';
 import { carName } from './carName';
 import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
-import { LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
+import { ApiErrorView, LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
 import CarAttributesCard from './components/CarAttributesCard';
@@ -32,6 +33,7 @@ import { carDetailTo, ownerReservationsCarTo, type OwnerCarDetailLocationState }
 
 export default function OwnerCarDetailPage() {
   const { t } = useTranslation();
+  const maxDocumentMegabytes = useClientConfig().upload.maxProfileDocumentMegabytes;
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -51,6 +53,7 @@ export default function OwnerCarDetailPage() {
   const [car, setCar] = useState<CarDto | null>(null);
   const [coverMedia, setCoverMedia] = useState<PictureDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailure, setLoadFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [showDeactivate, setShowDeactivate] = useState(false);
   const [showPause, setShowPause] = useState(false);
@@ -72,12 +75,13 @@ export default function OwnerCarDetailPage() {
     setCar(null);
     setCoverMedia(null);
     setError(null);
+    setLoadFailure(null);
     setModelSaved(false);
     fetchCar(carSelfUri)
       .then((res) => {
         if (!active) return;
         if (!sameResource(res.data.links.owner, currentUser?.links?.self) && currentUserRole !== 'admin') {
-          navigate(paths.myCars, { replace: true });
+          setLoadFailure(new ApiError(403));
           return;
         }
         setCar(res.data);
@@ -85,7 +89,7 @@ export default function OwnerCarDetailPage() {
       .catch((err) => {
         if (!active) return;
         if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
-          navigate(paths.myCars, { replace: true });
+          setLoadFailure(err);
           return;
         }
         setError(errorMessage(err, 'owner.detail.errors.loadFailed'));
@@ -131,7 +135,7 @@ export default function OwnerCarDetailPage() {
   }
 
   // Reanudar (paused -> active) es directo; pausar (active -> paused) pide
-  // confirmación, igual que el viejo myCarDetail (pauseListingModal).
+  // confirmación.
   function onTogglePauseClick() {
     if (!car) return;
     if (car.status === 'paused') {
@@ -233,6 +237,10 @@ export default function OwnerCarDetailPage() {
     } finally {
       setInsuranceViewBusy(false);
     }
+  }
+
+  if (loadFailure) {
+    return <ApiErrorView error={loadFailure} backHref={paths.myCars} />;
   }
 
   if (error && !car) {
@@ -353,8 +361,8 @@ export default function OwnerCarDetailPage() {
             </div>
           </article>
 
-          {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
-              ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
+          {/* Mientras la marca/modelo está pendiente de aprobación se ocultan
+              edición, galería y disponibilidad, y queda solo un aviso. */}
           {modelPending ? (
             <CarNoticeCard title={t('owner.detail.modelPending')} hint={t('owner.detail.modelPendingHint')} />
           ) : (
@@ -537,6 +545,7 @@ export default function OwnerCarDetailPage() {
                       id="detailInsurance"
                       disabled={busy}
                       busy={busy}
+                      maxBytes={megabytesToBytes(maxDocumentMegabytes)}
                       onConfirm={onInsuranceConfirm}
                       labels={{
                         chooseFile: t('owner.detail.insurance.chooseFile'),
@@ -548,7 +557,7 @@ export default function OwnerCarDetailPage() {
                         replaceFile: t('owner.detail.insurance.replaceFile'),
                         removeFile: t('owner.detail.insurance.removeFile'),
                         invalidFile: t('owner.detail.insurance.invalidFile'),
-                        fileTooLarge: t('owner.detail.insurance.fileTooLarge', { maxMb: 5 }),
+                        fileTooLarge: t('owner.detail.insurance.fileTooLarge', { maxMb: maxDocumentMegabytes }),
                         uploadError: t('owner.detail.errors.insuranceFailed'),
                       }}
                     />

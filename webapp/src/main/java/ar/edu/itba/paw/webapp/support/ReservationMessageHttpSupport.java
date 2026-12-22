@@ -151,9 +151,6 @@ public final class ReservationMessageHttpSupport {
         final List<ReservationMessageDto> messages =
                 adminService.getAdminChatMessages(reservationId, paging.getZeroBasedPage(), paging.getPageSize());
         final long total = adminService.countReservationMessages(reservationId);
-        if (total == 0L) {
-            return Response.noContent().build();
-        }
         return pagedMessages(messages, paging.getPage(), paging.getPageSize(), (int) total, uriInfo);
     }
 
@@ -164,9 +161,6 @@ public final class ReservationMessageHttpSupport {
             final UriInfo uriInfo) {
         final Page<ReservationMessageDto> page = reservationMessageService.getMessagesForParticipant(
                 viewer.getUserId(), reservationId, paging.getZeroBasedPage(), paging.getPageSize());
-        if (page.getTotalItems() == 0L) {
-            return Response.noContent().build();
-        }
         // The links name the page and size the service used, which caps them at the chat history size.
         return pagedMessages(page.getContent(), page.getCurrentPage() + 1, page.getPageSize(),
                 (int) page.getTotalItems(), uriInfo);
@@ -205,6 +199,9 @@ public final class ReservationMessageHttpSupport {
             final int pageSize,
             final int total,
             final UriInfo uriInfo) {
+        if (messages.isEmpty()) {
+            return PaginationLinks.emptyPage(uriInfo, page, pageSize, total);
+        }
         final List<MessageDto> dtos = messages.stream()
                 .map(message -> MessageDto.fromDto(message, uriInfo))
                 .collect(Collectors.toList());

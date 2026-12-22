@@ -217,6 +217,7 @@ public final class MessageKeys {
 
     /** A {@code page} query param below 1. */
     public static final String ERROR_INVALID_PAGE = "error.invalidPage";
+    public static final String ERROR_INVALID_PAGE_SIZE = "error.invalidPageSize";
 
     /** A {@code sort} query param that is not one of the orders the collection supports. */
     public static final String ERROR_UNKNOWN_SORT = "error.unknownSort";

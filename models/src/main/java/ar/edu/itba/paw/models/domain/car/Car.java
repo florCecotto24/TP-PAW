@@ -271,7 +271,7 @@ public class Car {
 
     /**
      * Returns the brand name from the linked {@link CarModel}, or {@code null} when no catalog
-     * model has been assigned yet (pre-backfill transition rows).
+     * model has been assigned yet.
      */
     public String getBrand() {
         return carModel != null ? carModel.getBrand().getName() : null;
@@ -279,7 +279,7 @@ public class Car {
 
     /**
      * Returns the model name from the linked {@link CarModel}, or {@code null} when no catalog
-     * model has been assigned yet (pre-backfill transition rows).
+     * model has been assigned yet.
      */
     public String getModel() {
         return carModel != null ? carModel.getName() : null;

@@ -64,9 +64,6 @@ public interface CarService {
             String insuranceContentType,
             byte[] insuranceData);
 
-    /** Returns true if the owner already has a car registered with the given plate. */
-    boolean existsByOwnerAndPlate(long ownerId, String plate);
-
     /** Whether the user owns a car, in any status, of that catalog model. */
     boolean ownsCarOfModel(long ownerId, long modelId);
 
@@ -290,9 +287,10 @@ public interface CarService {
      * When the car is in {@link Car.Status#LACK_DOC} solely because of the missing insurance, it transitions
      * back to {@link Car.Status#ACTIVE}.
      *
+     * @return {@code true} when the car had no document, {@code false} when this one replaced it
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
-    void uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
+    boolean uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
 
     /**
      * Clears the insurance file reference for the car. When the car is {@link Car.Status#ACTIVE},
@@ -368,7 +366,7 @@ public interface CarService {
      */
     Map<Long, List<Car>> clearCarModels(Collection<Long> modelIds);
 
-    /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
+    /** Admin-only: moves {@code updatedAt} of every car of the model, which can be booked from now on, so a
      *  conditional GET no longer answers 304; returns those cars. Locks only the cars, in id order. Once
      *  the approval commits, an {@link Car.Status#UNAVAILABLE} one with bookable days leaves that status, as
      *  {@link #republishIfBookable} does. */

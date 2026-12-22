@@ -219,14 +219,6 @@ class CarListSupportTest {
 
 
     @Test
-    void testRejectsAnUnknownSortToken() {
-        // 1.Arrange: no stubs, validation runs before any query
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> listCars("sort", "cheapest", null));
-    }
-
-    @Test
     void testAdminCatalogReturnsNoContentPastTheLastPage() {
         // 1.Arrange
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
@@ -235,6 +227,7 @@ class CarListSupportTest {
                 .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
         Mockito.when(adminService.listCars(List.of(), 0, pageSize))
                 .thenReturn(new Page<>(List.of(), 0, pageSize, 3L));
+        Mockito.when(uriInfo.getRequestUri()).thenReturn(URI.create("http://localhost/api/cars?status=all"));
 
         // 2.Act
         final Response response = listCars("status", List.of("all"), null);

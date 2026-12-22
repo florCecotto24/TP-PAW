@@ -112,11 +112,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (car.getOwner() != null && car.getOwner().isBlocked()) {
             throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_OWNER_BLOCKED);
         }
-        // Only ACTIVE cars are bookable. Paused / admin-paused / lack-doc / unavailable / deactivated
-        // cars may still expose OFFERED availability rows, but a direct POST must be rejected regardless.
-        if (car.getStatus() != Car.Status.ACTIVE) {
-            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
-        }
+        // Only ACTIVE cars with an approved model are bookable. Paused / admin-paused / lack-doc / unavailable /
+        // deactivated cars may still expose OFFERED availability rows, but a direct POST must be rejected regardless.
+        requireBookableCar(car);
         final User rider = userService.getUserById(riderId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
         // A deleted account can no longer sign in, but a request authenticated just before its deletion
@@ -188,18 +186,14 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Moving or extending the reservation window re-introduces bookability, so a car that
         // became non-ACTIVE after the reservation was created can no longer be edited.
-        if (car.getStatus() != Car.Status.ACTIVE) {
-            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
-        }
+        requireBookableCar(car);
         pricingService.validateRiderReservationPricingInterval(
                 carId, null, startDate, endDate, car.getMinimumRentalDays());
         carService.lockForReservationWrite(carId);
         // Re-check under the booking lock (TOCTOU vs pause / exhaustion / LACK_DOC).
         final Car lockedCar = carService.getCarById(carId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-        if (lockedCar.getStatus() != Car.Status.ACTIVE) {
-            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
-        }
+        requireBookableCar(lockedCar);
         requireParticipantsNotBlocked(lockedCar.getOwnerId(), riderId);
         if (reservationService.hasActiveOverlapByCarExcluding(carId, startDate, endDate, reservationId)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP);
@@ -495,6 +489,13 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 && (fresh.getStatus() == Reservation.Status.ACCEPTED
                         || fresh.getStatus() == Reservation.Status.STARTED)) {
             reservationService.updateReservationStatus(reservationId, Reservation.Status.FINISHED);
+        }
+    }
+
+    /** A car takes a new booking, or new dates, only while it is ACTIVE and its catalog model is approved. */
+    private static void requireBookableCar(final Car car) {
+        if (car.getStatus() != Car.Status.ACTIVE || car.isModelPendingValidation()) {
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
     }
 }

@@ -26,7 +26,7 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 
 @ExtendWith(MockitoExtension.class)
-class CarMarketInsightServiceTest {
+class CarMarketInsightServiceImplTest {
 
     private static final long MODEL_ID = 10L;
 

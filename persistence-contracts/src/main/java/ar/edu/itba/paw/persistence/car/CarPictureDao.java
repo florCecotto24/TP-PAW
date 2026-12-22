@@ -30,17 +30,7 @@ public interface CarPictureDao {
     /** The same projection for one picture; empty when the gallery of {@code carId} does not have it. */
     Optional<CarPictureSummary> findSummaryByCarIdAndId(long carId, long pictureId);
 
-    Optional<CarPicture> findFirstByCarIdOrderByDisplayOrderAsc(long carId);
-
     Optional<Integer> findMaxDisplayOrderByCarId(long carId);
-
-    boolean isStoredFileInCarGallery(final long storedFileId);
-
-    /**
-     * Car ids whose gallery rows reference {@code imageId}.
-     * Scalar id projection only — does not load {@code CarPicture} rows or image/video blobs.
-     */
-    List<Long> findCarIdsByImageId(final long imageId);
 
     /**
      * Cover picture id (the picture with the lowest {@code displayOrder} that has an image) for each

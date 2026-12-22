@@ -16,9 +16,6 @@ import ar.edu.itba.paw.models.dto.Page;
  */
 public interface FavCarService {
 
-    /** Returns {@code true} when the given car is currently favorited by {@code userId}. */
-    boolean isFavorited(long carId, long userId);
-
     /**
      * Marks {@code carId} as favorited by {@code userId} and returns the new favorite.
      *

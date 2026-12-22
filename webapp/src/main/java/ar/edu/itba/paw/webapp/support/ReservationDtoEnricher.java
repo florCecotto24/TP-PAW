@@ -42,7 +42,9 @@ public final class ReservationDtoEnricher {
         if (pickupAvailability.isPresent()) {
             final CarAvailability av = pickupAvailability.get();
             pickupStreet = av.getStartPointStreet();
-            pickupNumber = av.getStartPointNumber().orElse(null);
+            // The door number is part of the reservation only once its payment receipt is in, as in the mails;
+            // the owner reads it from the private availability.
+            pickupNumber = hasPaymentReceipt ? av.getStartPointNumber().orElse(null) : null;
             checkInTime = av.getCheckInTime().toString();
             checkOutTime = av.getCheckOutTime().toString();
             pickupNeighborhood = av.getNeighborhoodId()

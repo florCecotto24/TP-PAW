@@ -27,7 +27,8 @@ final class ReservationBookingChecks {
 
     /**
      * Locks the rider row and then the car row, and returns the car once both are still bookable: the rider
-     * exists and is neither deleted nor blocked, the car is ACTIVE and its owner is not blocked.
+     * exists and is neither deleted nor blocked, the car is ACTIVE with an approved model and its owner is not
+     * blocked.
      *
      * Account deletion locks the same rider row before checking that the user has no active reservations, so
      * either this step commits first and the deletion sees it, or the deletion commits first and this check
@@ -47,7 +48,7 @@ final class ReservationBookingChecks {
         carService.lockForReservationWrite(carId);
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-        if (car.getStatus() != Car.Status.ACTIVE) {
+        if (car.getStatus() != Car.Status.ACTIVE || car.isModelPendingValidation()) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
         if (userService.isBlocked(car.getOwnerId())) {

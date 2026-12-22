@@ -11,9 +11,7 @@ export interface ConsumerCarCardData {
   year?: number | null;
   ratingAvg?: number | null;
   reviewCount?: number | null;
-  priceMarketPositionModifier?: CarCardProps['priceMarketPositionModifier'];
-  marketAveragePrice?: number | null;
-  marketSampleCount?: number | null;
+  priceMarketPosition?: CarCardProps['priceMarketPosition'];
   minimumRentalDays?: number | null;
   favoritable?: boolean;
   favorited?: boolean;
@@ -54,9 +52,7 @@ export default function ConsumerCarCard({
       ratingAvg={card.ratingAvg}
       reviewCount={reviewCount ?? card.reviewCount}
       href={href}
-      priceMarketPositionModifier={card.priceMarketPositionModifier}
-      marketAveragePrice={card.marketAveragePrice}
-      marketSampleCount={card.marketSampleCount}
+      priceMarketPosition={card.priceMarketPosition}
       minimumRentalDays={card.minimumRentalDays}
       carId={card.carId}
       showFavoriteButton={card.favoritable}

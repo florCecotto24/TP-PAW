@@ -18,6 +18,7 @@ import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /**
@@ -71,7 +72,7 @@ public interface ReservationService {
             List<Car.Powertrain> powertrain,
             BigDecimal priceMin,
             BigDecimal priceMax,
-            List<String> rating,
+            List<MinimumRating> minimumRatings,
             List<Reservation.Status> statusFilter,
             int page,
             int pageSize,

@@ -26,9 +26,7 @@ export function carDtoToConsumerCard(car: CarSummaryDto) {
     price: car.dayPrice ?? null,
     ratingAvg: car.ratingAvg,
     minimumRentalDays: car.minimumRentalDays,
-    priceMarketPositionModifier: car.priceMarketPositionModifier ?? undefined,
-    marketAveragePrice: car.marketAveragePrice ?? undefined,
-    marketSampleCount: car.marketSampleCount ?? undefined,
+    priceMarketPosition: car.priceMarketPosition ?? undefined,
   };
 }
 

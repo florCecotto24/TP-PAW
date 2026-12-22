@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.controller.car;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 
@@ -12,8 +13,6 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -104,17 +103,47 @@ class CarInsuranceHttpTest {
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
-    @ParameterizedTest
-    @CsvSource({
-            "text/html, <script></script>",
-            "application/pdf, not a pdf"
-    })
-    void testAFileThatIsNotADocumentIsRejectedWithItsCode(final String contentType, final String body)
-            throws Exception {
-        // 1.Arrange — a type the car does not take, or bytes of another type
+    @Test
+    void testTheFirstDocumentAnswersCreatedAtItsOwnUri() throws Exception {
+        // 1.Arrange — the car was just inserted, without insurance
 
         // 2.Act
-        final MockHttpServletResponse response = send("PUT", contentType, body);
+        final MockHttpServletResponse response = send("PUT", PDF, POLICY);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertTrue(response.getHeader("Location").endsWith("/cars/" + carId() + "/insurance"));
+    }
+
+    @Test
+    void testReplacingTheDocumentAnswersNoContent() throws Exception {
+        // 1.Arrange
+        insertInsurance();
+
+        // 2.Act
+        final MockHttpServletResponse response = send("PUT", PDF, POLICY);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
+    void testATypeTheCarDoesNotTakeIsUnsupported() throws Exception {
+        // 1.Arrange — neither an image nor a PDF
+
+        // 2.Act
+        final MockHttpServletResponse response = send("PUT", "text/html", "<script></script>");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
+    }
+
+    @Test
+    void testAFileThatIsNotADocumentIsRejectedWithItsCode() throws Exception {
+        // 1.Arrange — bytes of another type than the declared one
+
+        // 2.Act
+        final MockHttpServletResponse response = send("PUT", PDF, "not a pdf");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
