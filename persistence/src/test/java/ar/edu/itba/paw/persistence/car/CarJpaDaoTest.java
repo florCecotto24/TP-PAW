@@ -902,6 +902,79 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(coverPictureId, card.get().getCoverPictureId());
     }
 
+    @Test
+    void testGetOwnerCarCardsPricesCarsWithoutExpiredPeriods() {
+        // 1. Arrange — the second car has nothing left to offer, so it stays in the list without a price.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long offeredId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long expiredId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(offeredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
+        insertAvailability(expiredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10).sortBy("price").sortDirection("asc").prioritizeRefundPending(true).build();
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(offeredId, expiredId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(new BigDecimal("80.00"), result.getContent().get(0).getDayPrice());
+        Assertions.assertNull(result.getContent().get(1).getDayPrice());
+        Assertions.assertEquals(2L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetOwnerCarCardsFiltersByThePriceShownOnTheCard() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), "100.00", "offered", t);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10).minPrice(new BigDecimal("80.00")).build();
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
+        Assertions.assertEquals(0L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetOwnerCarCardsCountsOnlyTheCarsThatMatchEveryFilter() {
+        // 1. Arrange
+        final long corollaId = insertModel("Toyota", "Corolla");
+        final long kaId = insertModel("Ford", "Ka");
+        final long matchId = insertCar(
+                ownerId, "COR001", corollaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(ownerId, "COR002", corollaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
+        insertCar(ownerId, "KA0001", kaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10)
+                .carStatusFilters(List.of("active"))
+                .textQuery("corolla")
+                .carTypes(List.of("SEDAN"))
+                .transmissions(List.of("MANUAL"))
+                .powertrains(List.of("GASOLINE"))
+                .sortBy("name").sortDirection("asc")
+                .build();
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(matchId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(1L, result.getTotalItems());
+    }
+
     /**
      * Seeds two cars (one of a regular owner, one of a blocked owner) sharing brand/model and
      * availability period so the catalog visibility contract can be exercised in isolation by
