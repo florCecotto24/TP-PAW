@@ -7,13 +7,13 @@ import java.util.Map;
 import javax.ws.rs.core.UriInfo;
 
 /**
- * HATEOAS API entry point ({@code GET /api/}). Exposes a plain {@code links} map for navigation
- * and a richer {@code resources} map ({@code href}, supported collection {@code queryParams},
- * and published item URI templates where a resource has a canonical item URI).
+ * HATEOAS API entry point ({@code GET /api/}). Exposes typed {@code links} for navigation and a
+ * {@code resources} map ({@code href}, supported collection {@code queryParams} and the canonical
+ * item URI template of each collection).
  */
 public final class ApiIndexDto {
 
-    private Map<String, String> links = new LinkedHashMap<>();
+    private ApiIndexLinksDto links;
     private Map<String, ResourceDescriptor> resources = new LinkedHashMap<>();
 
     public ApiIndexDto() {
@@ -23,16 +23,16 @@ public final class ApiIndexDto {
         final ApiIndexDto dto = new ApiIndexDto();
         final var base = uriInfo.getBaseUriBuilder();
 
-        dto.links.put("self", base.build().toString());
-        dto.links.put("config", href(uriInfo, "config"));
-        dto.links.put("users", href(uriInfo, "users"));
-        dto.links.put("cars", href(uriInfo, "cars"));
-        dto.links.put("reservations", href(uriInfo, "reservations"));
-        dto.links.put("reviews", href(uriInfo, "reviews"));
-        dto.links.put("brands", href(uriInfo, "brands"));
-        dto.links.put("models", href(uriInfo, "models"));
-        dto.links.put("neighborhoods", href(uriInfo, "neighborhoods"));
-        // Image bytes live under their owner (gallery pictures, review images, profile pictures); no top-level href.
+        dto.links = ApiIndexLinksDto.of(
+                base.build().toString(),
+                href(uriInfo, "config"),
+                href(uriInfo, "users"),
+                href(uriInfo, "cars"),
+                href(uriInfo, "reservations"),
+                href(uriInfo, "reviews"),
+                href(uriInfo, "brands"),
+                href(uriInfo, "models"),
+                href(uriInfo, "neighborhoods"));
 
         dto.resources.put("users", ResourceDescriptor.of(href(uriInfo, "users"), itemTemplate(uriInfo, "users"),
                 List.of("page", "pageSize", "blocked", "role", "q", "email")));
@@ -44,16 +44,14 @@ public final class ApiIndexDto {
                 href(uriInfo, "reservations"), itemTemplate(uriInfo, "reservations"),
                 List.of("page", "pageSize", "rider", "owner", "car", "status", "riderStatus", "q",
                         "category", "transmission", "powertrain", "priceMin", "priceMax", "rating", "sort")));
-        dto.resources.put("reviews", ResourceDescriptor.of(href(uriInfo, "reviews"),
+        dto.resources.put("reviews", ResourceDescriptor.of(href(uriInfo, "reviews"), itemTemplate(uriInfo, "reviews"),
                 List.of("car", "recipient", "reservation", "page", "pageSize")));
-        dto.resources.put("brands", ResourceDescriptor.of(href(uriInfo, "brands"),
+        dto.resources.put("brands", ResourceDescriptor.of(href(uriInfo, "brands"), itemTemplate(uriInfo, "brands"),
                 List.of("validated", "page", "pageSize")));
-        dto.resources.put("models", ResourceDescriptor.of(href(uriInfo, "models"),
-                List.of("validated", "page", "pageSize")));
+        dto.resources.put("models", ResourceDescriptor.of(href(uriInfo, "models"), itemTemplate(uriInfo, "models"),
+                List.of("brand", "validated", "page", "pageSize")));
         dto.resources.put("neighborhoods", ResourceDescriptor.of(href(uriInfo, "neighborhoods"),
                 itemTemplate(uriInfo, "neighborhoods"), List.of()));
-        dto.resources.put("image", ResourceDescriptor.of(
-                null, itemTemplate(uriInfo, "image"), List.of()));
 
         return dto;
     }
@@ -66,12 +64,8 @@ public final class ApiIndexDto {
         return uriInfo.getBaseUriBuilder().path(collection).path("{id}").toTemplate();
     }
 
-    public Map<String, String> getLinks() {
+    public ApiIndexLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final Map<String, String> links) {
-        this.links = links;
     }
 
     public Map<String, ResourceDescriptor> getResources() {

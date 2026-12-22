@@ -1,0 +1,383 @@
+/* ------------------------------------------------------------------
+   7. BUTTONS — pills. Primary: deep blue; secondary: white glass with a blue line.
+   Hover darkens; keyboard focus adds the ring (base.css) and never looks like hover.
+   ------------------------------------------------------------------ */
+.btn {
+    --bs-btn-padding-x: 1.125rem;
+    --bs-btn-padding-y: 0.5rem;
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: var(--radius-pill);
+    border-radius: var(--radius-pill);
+    transition: background-color var(--transition-base),
+                border-color var(--transition-base),
+                color var(--transition-base),
+                box-shadow var(--transition-base);
+}
+
+.btn-sm {
+    --bs-btn-padding-x: 0.875rem;
+    --bs-btn-padding-y: 0.3rem;
+    --bs-btn-border-radius: var(--radius-pill);
+}
+
+.btn-lg {
+    --bs-btn-padding-x: 1.5rem;
+    --bs-btn-padding-y: 0.75rem;
+    --bs-btn-border-radius: var(--radius-pill);
+}
+
+.btn-primary {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    border-radius: var(--radius-btn) !important;
+    color: var(--color-on-primary) !important;
+    font-weight: 600 !important;
+}
+
+.btn-primary:hover {
+    background-color: var(--color-primary-dark) !important;
+    border-color: var(--color-primary-dark) !important;
+    box-shadow: var(--shadow-button) !important;
+    color: var(--color-on-primary) !important;
+}
+
+.btn-primary:active {
+    background-color: var(--color-primary-dark) !important;
+    border-color: var(--color-primary-dark) !important;
+}
+
+.btn-primary:disabled,
+.btn-primary.disabled {
+    opacity: 0.55 !important;
+    box-shadow: none !important;
+}
+
+/* The round arrow badge at the end of a primary pill (Button withArrow). */
+.ry-btn-arrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-right: 0.375rem !important;
+}
+
+.ry-btn-arrow__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-pill);
+    background: var(--on-primary-badge-bg);
+}
+
+.btn-lg .ry-btn-arrow__badge {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.btn-outline-primary {
+    color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    border-radius: var(--radius-btn) !important;
+    background: var(--glass-bg) !important;
+    font-weight: 600 !important;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:active {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-on-primary) !important;
+}
+
+/* Secondary actions: the glass pill. */
+.btn-light,
+.btn-light.border,
+.btn-secondary,
+.btn-outline-secondary,
+.btn-outline-warm {
+    background-color: var(--glass-control-bg) !important;
+    border: 1px solid var(--color-line) !important;
+    color: var(--color-heading) !important;
+    border-radius: var(--radius-btn) !important;
+}
+
+.btn-light:hover,
+.btn-light.border:hover,
+.btn-secondary:hover,
+.btn-outline-secondary:hover,
+.btn-outline-warm:hover,
+.btn-light:active,
+.btn-secondary:active,
+.btn-outline-secondary:active,
+.btn-outline-warm:active {
+    background-color: var(--glass-control-bg-hover) !important;
+    border-color: var(--color-brand) !important;
+    color: var(--color-heading) !important;
+}
+
+.btn-outline-secondary:disabled,
+.btn-light:disabled,
+.btn-secondary:disabled {
+    color: var(--color-text-muted) !important;
+    background-color: var(--glass-control-bg-disabled) !important;
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--color-danger);
+    --bs-btn-border-color: var(--color-danger);
+    --bs-btn-hover-bg: var(--color-danger);
+    --bs-btn-hover-border-color: var(--color-danger);
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
+    --bs-btn-disabled-color: var(--color-danger);
+    --bs-btn-disabled-border-color: var(--color-danger);
+    background-color: var(--glass-bg);
+}
+
+.btn-outline-warning {
+    --bs-btn-color: var(--color-warning-text);
+    --bs-btn-border-color: var(--color-warning-text);
+    --bs-btn-hover-color: var(--color-on-primary);
+    --bs-btn-hover-bg: var(--color-warning-text);
+    --bs-btn-hover-border-color: var(--color-warning-text);
+    --bs-btn-active-color: var(--color-on-primary);
+    --bs-btn-active-bg: var(--color-warning-text);
+    --bs-btn-active-border-color: var(--color-warning-text);
+    --bs-btn-disabled-color: var(--color-warning-text);
+    --bs-btn-disabled-border-color: var(--color-warning-text);
+    background-color: var(--glass-bg);
+}
+
+.btn-warning {
+    --bs-btn-color: var(--color-on-primary);
+    --bs-btn-bg: var(--color-warning-text);
+    --bs-btn-border-color: var(--color-warning-text);
+    --bs-btn-hover-color: var(--color-on-primary);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--color-warning-text) 85%, var(--color-heading));
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--color-warning-text) 85%, var(--color-heading));
+    --bs-btn-focus-shadow-rgb: var(--bs-warning-rgb);
+    --bs-btn-active-color: var(--color-on-primary);
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-warning-text) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-warning-text) 75%, var(--color-heading));
+    --bs-btn-disabled-color: var(--color-on-primary);
+    --bs-btn-disabled-bg: var(--color-warning-text);
+    --bs-btn-disabled-border-color: var(--color-warning-text);
+}
+
+.btn-danger {
+    --bs-btn-bg: var(--color-danger);
+    --bs-btn-border-color: var(--color-danger);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--color-danger) 85%, var(--color-heading));
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--color-danger) 85%, var(--color-heading));
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-danger) 75%, var(--color-heading));
+    --bs-btn-disabled-bg: var(--color-danger);
+    --bs-btn-disabled-border-color: var(--color-danger);
+}
+
+.btn-outline-success {
+    --bs-btn-color: var(--color-good);
+    --bs-btn-border-color: var(--color-good);
+    --bs-btn-hover-bg: var(--color-good);
+    --bs-btn-hover-border-color: var(--color-good);
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
+    background-color: var(--glass-bg);
+}
+
+.btn-success {
+    --bs-btn-bg: var(--color-good);
+    --bs-btn-border-color: var(--color-good);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--color-good) 85%, var(--color-heading));
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--color-good) 85%, var(--color-heading));
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
+    --bs-btn-active-border-color: color-mix(in srgb, var(--color-good) 75%, var(--color-heading));
+}
+
+.btn-link {
+    --bs-btn-color: var(--color-link);
+    --bs-btn-hover-color: var(--color-heading);
+    text-underline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------
+   8. FORM CONTROLS — white fields with a blue line; single-line fields are pills.
+   ------------------------------------------------------------------ */
+.form-control,
+.form-select {
+    background-color: var(--color-surface) !important;
+    border-color: var(--color-line) !important;
+    color: var(--color-heading) !important;
+    border-radius: var(--radius-sm);
+}
+
+input.form-control:not([type='file']),
+.form-select {
+    min-height: 2.75rem;
+    padding-left: 1rem;
+    border-radius: var(--radius-pill);
+}
+
+.form-select {
+    padding-right: 2.5rem;
+}
+
+.form-control-sm,
+.form-select-sm {
+    min-height: 2.25rem !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--color-surface) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-heading) !important;
+    box-shadow: none !important;
+}
+
+.form-control::placeholder {
+    color: var(--color-text-muted) !important;
+}
+
+.form-control:disabled,
+.form-select:disabled {
+    background-color: var(--color-surface-elevated) !important;
+    color: var(--color-text-muted) !important;
+    border-color: var(--color-border) !important;
+}
+
+.form-control.is-invalid,
+.form-select.is-invalid {
+    border-color: var(--color-danger) !important;
+}
+
+.ryden-pw-wrap .form-control.is-invalid {
+    background-image: none;
+}
+
+input.form-control::-webkit-calendar-picker-indicator:focus-visible {
+    outline: 3px solid var(--color-link);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.form-check-input {
+    border-color: var(--color-line);
+}
+
+.form-check-input:checked {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.form-label {
+    color: var(--color-heading) !important;
+    font-weight: 600 !important;
+}
+
+/* ------------------------------------------------------------------
+   9. MODALS (Bootstrap .modal)
+   ------------------------------------------------------------------ */
+/* Bootstrap native modal */
+.modal-content {
+    background-color: var(--color-surface) !important;
+    color: var(--color-text) !important;
+    border: var(--glass-border) !important;
+    border-radius: var(--radius-modal) !important;
+    box-shadow: 0 40px 80px -40px color-mix(in srgb, var(--color-heading) 60%, transparent) !important;
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--color-border) !important;
+}
+
+.modal-backdrop {
+    --bs-backdrop-bg: color-mix(in srgb, var(--color-heading) 64%, black);
+    --bs-backdrop-opacity: 0.55;
+}
+
+/* ------------------------------------------------------------------
+   Pagination: round glass buttons, the current page filled, "Página X de Y" below.
+   ------------------------------------------------------------------ */
+.ry-pagination {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding-top: 16px;
+}
+
+.ry-pagination__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ry-page-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-control-bg);
+    color: var(--color-text);
+    font-size: 1.05rem;
+    text-decoration: none;
+    transition: background-color var(--transition-base), border-color var(--transition-base);
+}
+
+.ry-page-btn:hover {
+    background: var(--glass-control-bg-hover);
+    border-color: var(--color-brand);
+    color: var(--color-heading);
+}
+
+.ry-page-btn--number {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ry-page-btn--current,
+.ry-page-btn--current:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.ry-page-btn:disabled {
+    background: var(--glass-control-bg-disabled);
+    border-color: var(--color-line);
+    color: var(--color-disabled);
+    cursor: default;
+}
+
+.ry-pagination__gap {
+    min-width: 24px;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.ry-pagination__status {
+    margin: 0;
+    font-size: 15px;
+    color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ry-page-btn {
+        transition: none;
+    }
+}

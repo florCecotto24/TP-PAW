@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -246,10 +247,8 @@ public class AdminServiceImpl implements AdminService {
             // Mirror rejectCatalogEntry: clear cars.model_id before deleting models/brand,
             // otherwise FK fk_cars_model_id (no ON DELETE SET NULL) yields 500.
             final List<CarModel> models = carModelService.findByBrandIdOrdered(brandId);
+            carService.clearCarModels(models.stream().map(CarModel::getId).collect(Collectors.toList()));
             for (final CarModel model : models) {
-                for (final Car car : carService.findCarsByModelId(model.getId())) {
-                    carService.clearCarModel(car.getId());
-                }
                 carModelService.deleteById(model.getId());
             }
             carBrandService.deleteById(brandId);
@@ -266,7 +265,7 @@ public class AdminServiceImpl implements AdminService {
         final boolean brandWillBeValidated = !brand.isValidated();
         final String brandName = brand.getName();
         final String modelName = model.getName();
-        final List<Car> affectedCars = carService.findCarsByModelId(modelId);
+        final List<Car> affectedCars = carService.markModelValidated(modelId);
         // Approving a pending model also validates its brand when that brand is still pending
         // (admin catalog: one click on the model should clear both pending rows).
         if (brandWillBeValidated) {
@@ -304,7 +303,7 @@ public class AdminServiceImpl implements AdminService {
         final boolean brandWillBeRejected = brandIsPending && isLastModelForBrand;
         final String brandName = brand.getName();
         final String modelName = model.getName();
-        final List<Car> affectedCars = carService.findCarsByModelId(modelId);
+        final List<Car> affectedCars = carService.clearCarModels(List.of(modelId));
         final List<CarRejectedByAdminOwnerEmailPayload> notifications = new ArrayList<>(affectedCars.size());
         for (final Car car : affectedCars) {
             final User owner = car.getOwner();
@@ -321,7 +320,6 @@ public class AdminServiceImpl implements AdminService {
                             .brandRejected(brandWillBeRejected)
                             .modelRejected(true)
                             .build());
-            carService.clearCarModel(car.getId());
         }
         carModelService.deleteById(modelId);
         if (brandWillBeRejected) {
@@ -378,8 +376,8 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional(readOnly = true)
     public List<ReservationMessageDto> getAdminChatMessages(
-            final long reservationId, final int offset, final int limit) {
-        return reservationMessageService.getAdminChatMessages(reservationId, offset, limit);
+            final long reservationId, final int page, final int pageSize) {
+        return reservationMessageService.getAdminChatMessages(reservationId, page, pageSize);
     }
 
     @Override

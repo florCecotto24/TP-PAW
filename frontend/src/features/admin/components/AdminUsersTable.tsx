@@ -20,7 +20,7 @@ function UserDocRow({
   const { t } = useTranslation();
   const label = t(`admin.users.docs.${type}`);
   let statusLabel = t('admin.users.docs.missing');
-  let badgeClass = 'text-bg-secondary';
+  let badgeClass = 'bg-secondary-subtle text-secondary-emphasis';
   if (uploaded && validated) {
     statusLabel = t('admin.users.docs.validated');
     badgeClass = 'text-bg-success';
@@ -30,11 +30,11 @@ function UserDocRow({
   }
 
   return (
-    <div className="d-flex flex-wrap align-items-center gap-1 mb-1">
-      <span className="small text-secondary">{label}:</span>
+    <div className="admin-doc-row">
+      <span className="text-secondary">{label}</span>
       <span className={`badge ${badgeClass}`}>{statusLabel}</span>
       {uploaded ? (
-        <>
+        <div className="d-flex gap-2">
           <button
             type="button"
             className="btn btn-link btn-sm p-0"
@@ -51,7 +51,7 @@ function UserDocRow({
           >
             {validated ? t('admin.users.docs.invalidate') : t('admin.users.docs.validate')}
           </button>
-        </>
+        </div>
       ) : null}
     </div>
   );
@@ -63,10 +63,10 @@ export interface AdminUsersTableProps {
   busySelf: string | null;
   onViewDocument: (user: UserDto, type: 'license' | 'identity') => void;
   onToggleDocumentValidation: (user: UserDto, type: 'license' | 'identity', next: boolean) => void;
-  onPromote: (user: UserDto) => void;
+  onRequestPromote: (user: UserDto) => void;
   onRequestDemote: (user: UserDto) => void;
   onRequestBlock: (user: UserDto) => void;
-  onUnblock: (user: UserDto) => void;
+  onRequestUnblock: (user: UserDto) => void;
 }
 
 export default function AdminUsersTable({
@@ -75,21 +75,20 @@ export default function AdminUsersTable({
   busySelf,
   onViewDocument,
   onToggleDocumentValidation,
-  onPromote,
+  onRequestPromote,
   onRequestDemote,
   onRequestBlock,
-  onUnblock,
+  onRequestUnblock,
 }: AdminUsersTableProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="card border-0 shadow-sm bg-white overflow-hidden">
+    <div className="card ry-glass-flat rounded-4 overflow-hidden">
       <div className="table-responsive">
         <table className="table table-hover align-middle mb-0 admin-table admin-table--users">
-          <thead className="table-light">
+          <thead>
             <tr>
-              <th scope="col">{t('admin.users.col.name')}</th>
-              <th scope="col">{t('admin.users.col.email')}</th>
+              <th scope="col">{t('admin.users.col.user')}</th>
               <th scope="col">{t('admin.users.col.role')}</th>
               <th scope="col">{t('admin.users.col.status')}</th>
               <th scope="col" className="admin-table__cell--wrap">{t('admin.users.col.docs')}</th>
@@ -105,14 +104,24 @@ export default function AdminUsersTable({
               return (
                 <tr key={user.links.self}>
                   <td>
-                    {user.forename} {user.surname}
-                    {isMe ? (
-                      <span className="badge text-bg-secondary ms-2">{t('admin.users.me')}</span>
-                    ) : null}
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="admin-table__main text-truncate" title={`${user.forename} ${user.surname}`}>
+                        {user.forename} {user.surname}
+                      </span>
+                      {isMe ? (
+                        <span className="badge bg-secondary-subtle text-secondary-emphasis">{t('admin.users.me')}</span>
+                      ) : null}
+                    </div>
+                    <div className="small text-secondary text-truncate" title={user.email ?? undefined}>
+                      {user.email ?? '—'}
+                    </div>
                   </td>
-                  <td>{user.email ?? '—'}</td>
                   <td>{t(`admin.users.roles.${roleKey}`)}</td>
-                  <td>{t(`admin.users.statuses.${statusKey}`)}</td>
+                  <td>
+                    <span className={`badge ${user.blocked ? 'text-bg-danger' : 'text-bg-success'}`}>
+                      {t(`admin.users.statuses.${statusKey}`)}
+                    </span>
+                  </td>
                   <td className="small admin-table__cell--wrap">
                     <UserDocRow
                       type="license"
@@ -132,13 +141,13 @@ export default function AdminUsersTable({
                     />
                   </td>
                   <td className="text-end admin-table__cell--wrap">
-                    <div className="d-flex flex-wrap gap-1 justify-content-end">
+                    <div className="d-flex flex-wrap gap-2 justify-content-end">
                       {user.role !== 'admin' && !isMe ? (
                         <button
                           type="button"
                           className="btn btn-outline-primary btn-sm"
                           disabled={busy}
-                          onClick={() => onPromote(user)}
+                          onClick={() => onRequestPromote(user)}
                         >
                           {t('admin.users.actions.promote')}
                         </button>
@@ -168,7 +177,7 @@ export default function AdminUsersTable({
                           type="button"
                           className="btn btn-outline-success btn-sm"
                           disabled={busy}
-                          onClick={() => onUnblock(user)}
+                          onClick={() => onRequestUnblock(user)}
                         >
                           {t('admin.users.actions.unblock')}
                         </button>

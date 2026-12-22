@@ -33,21 +33,19 @@ export default function ReviewCard({
   const starProps = starsFromRating(rating);
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 listing-review-card">
+    <article className="card listing-review-card">
       <div className="card-body p-4 d-flex flex-column gap-2">
-        <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
-          <div className="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-            <ReviewerAvatar forename={forename} surname={surname} avatarUrl={avatarUrl} />
-            <div className="min-w-0">
-              <p className="fw-semibold mb-0 ryden-text-break">
-                {forename} {surname}
-              </p>
-              <p className="text-secondary small mb-0">{dateLabel}</p>
-            </div>
+        <div className="d-flex align-items-center gap-3 min-w-0">
+          <ReviewerAvatar forename={forename} surname={surname} avatarUrl={avatarUrl} />
+          <div className="min-w-0">
+            <p className="fw-semibold mb-0 ryden-text-break">
+              {forename} {surname}
+            </p>
+            <p className="text-secondary small mb-0">{dateLabel}</p>
           </div>
-          <div className="text-secondary" aria-label={t('reviewCard.ratingAria')}>
-            <ReviewStarsRow {...starProps} />
-          </div>
+        </div>
+        <div aria-label={t('reviewCard.ratingAria')}>
+          <ReviewStarsRow {...starProps} />
         </div>
         {comment ? (
           <p className="mb-0 small ryden-multiline-plaintext">{comment}</p>

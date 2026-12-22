@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
@@ -15,11 +16,11 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
-import ar.edu.itba.paw.models.util.search.MyHubSortSanitizer;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
@@ -115,7 +116,7 @@ public final class ReservationListSupport {
     public Response pagedReservations(
             final Page<ReservationCard> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
         }
         final List<ReservationSummaryDto> summaries = page.getContent().stream()
                 .map(card -> ReservationSummaryDto.fromCard(card, uriInfo))
@@ -151,6 +152,7 @@ public final class ReservationListSupport {
         return wantsSummary && !wantsFull;
     }
 
+    /** The list order of a {@code sort} query param; one the collection does not document is a 400. */
     static String toHubSort(final String sort) {
         if (sort == null || sort.isBlank() || "recent".equalsIgnoreCase(sort)) {
             return DEFAULT_HUB_SORT;
@@ -164,7 +166,7 @@ public final class ReservationListSupport {
         if ("price_desc".equalsIgnoreCase(sort)) {
             return "price,desc";
         }
-        return MyHubSortSanitizer.sanitize(sort, DEFAULT_HUB_SORT);
+        throw new BadRequestException(MessageKeys.ERROR_UNKNOWN_SORT);
     }
 
     private static List<Car.Type> toCarTypes(final List<String> raw) {

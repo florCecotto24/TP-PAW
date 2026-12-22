@@ -27,7 +27,6 @@ export interface PriceMarketInsightCardProps {
   /** @deprecated Preferir {@link value}; se usa solo si value no viene. */
   initialUserPrice?: number | null;
   showDefaultPriceHint?: boolean;
-  currencyCode?: string;
   children?: ReactNode;
 }
 
@@ -74,19 +73,6 @@ function zoneForPct(
   return 'yellow';
 }
 
-function formatMoneyLabel(amount: number, currencyCode: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currencyCode,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return formatCurrency(amount);
-  }
-}
-
 /**
  * Espejo de {@code ryden-car:priceMarketInsightCard} + la lógica de
  * {@code price-market-insight.js}, implementada en React para que el drag
@@ -99,7 +85,6 @@ export default function PriceMarketInsightCard({
   onPriceChange,
   initialUserPrice,
   children,
-  currencyCode = 'ARS',
 }: PriceMarketInsightCardProps) {
   const { t } = useTranslation();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -128,7 +113,7 @@ export default function PriceMarketInsightCard({
   const avgFmt = insight ? formatCurrency(insight.averagePrice) : '';
   const userLabel =
     userPrice != null && userPrice > 0
-      ? formatMoneyLabel(userPrice, currencyCode)
+      ? formatCurrency(userPrice)
       : '';
 
   const setPriceFromClientX = useCallback(
@@ -220,7 +205,7 @@ export default function PriceMarketInsightCard({
           : '';
 
   return (
-    <div className={`ryden-price-insight card border-0 shadow-sm rounded-4 mb-0${zoneClass}`}>
+    <div className={`ryden-price-insight card rounded-4 mb-0${zoneClass}`}>
       <div className="card-body p-3 p-md-4">
         <label htmlFor={priceInputId} className="form-label required-label mb-2">
           {t('publishCar.form.pricePerDay')}
@@ -296,14 +281,19 @@ export default function PriceMarketInsightCard({
                 ) : null}
               </div>
             </div>
-            <div className="d-flex justify-content-between align-items-start gap-2 mt-2 small">
+            <div className="ryden-price-insight__avg-row mt-2 small">
+              <div
+                className="ryden-price-insight__avg-label text-success fw-semibold text-center"
+                style={{ ['--avg' as string]: layout.avgPct }}
+              >
+                {t('car.price.insight.avg')}
+                <div className="text-body fw-normal">{avgFmt}</div>
+              </div>
+            </div>
+            <div className="d-flex justify-content-between align-items-start gap-2 mt-1 small">
               <div className="text-danger fw-semibold">
                 {t('car.price.insight.min')}
                 <div className="text-body fw-normal">{minFmt}</div>
-              </div>
-              <div className="text-success fw-semibold text-center">
-                {t('car.price.insight.avg')}
-                <div className="text-body fw-normal">{avgFmt}</div>
               </div>
               <div className="text-danger fw-semibold text-end">
                 {t('car.price.insight.max')}

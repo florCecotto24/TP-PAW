@@ -10,7 +10,7 @@ import {
 describe('resourceUri', () => {
   useApiDiscoveryStore.setState({
     index: {
-      links: {},
+      links: { self: '/' },
       resources: {
         cars: { href: '/cars', itemTemplate: '/cars/{id}' },
         reservations: { href: '/reservations', itemTemplate: '/reservations/{id}' },

@@ -67,6 +67,11 @@ public class TransactionalEmailServiceDecorator implements EmailService {
     }
 
     @Override
+    public void sendReservationEditedEmail(final ReservationMailPayload payload) {
+        dispatch(() -> delegate.sendReservationEditedEmail(payload));
+    }
+
+    @Override
     public void sendRiderReservationConfirmedAfterPaymentProof(final ReservationMailPayload payload) {
         dispatch(() -> delegate.sendRiderReservationConfirmedAfterPaymentProof(payload));
     }

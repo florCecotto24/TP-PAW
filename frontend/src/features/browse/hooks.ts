@@ -23,10 +23,11 @@ import type { UserDto } from '../../api/types';
 import { hrefToRelativeApiPath } from '../../api/uri';
 import { fetchPageKnowingTotal } from '../../api/pageParam';
 import { addFavorite, findFavorite, listAllFavorites, removeFavorite } from './favoritesApi';
+import { patchCarStatus } from '../admin/api';
+import { fetchPriceMarketInsight } from './api';
 import { filtersToApiParams, type SearchFilters } from './searchFilters';
 import { isCarFavoritable } from './carCardAdapter';
 import type {
-  AvailabilityDto,
   CarDto,
   CarSummaryDto,
   NeighborhoodDto,
@@ -36,9 +37,9 @@ import type {
 
 const CARS_PATH = () => getCollectionPath('cars');
 
-export const HOME_CAROUSEL_PAGE_SIZE = 8;
+export const HOME_CAROUSEL_PAGE_SIZE = 4;
 
-// --- Home: two carousels (server default page size, 0-based page index in URL) ---
+// --- Home: two sections of cars (server default page size, 0-based page index in URL) ---
 function useCarCarousel(sort: string, pageIndex: number) {
   const apiPage = pageIndex + 1;
   const scopeKey = `browse:carousel:${sort}`;
@@ -193,20 +194,6 @@ export function useCarOwner(ownerLink: string | undefined, privateView = false) 
     queryFn: async () => {
       const res = await sessionClient.follow<UserDto>(ownerLink as string, { accept });
       return res.data;
-    },
-  });
-}
-
-/** Disponibilidad: navega car.links.availabilities. */
-export function useCarAvailabilities(availabilitiesLink: string | undefined) {
-  return useQuery({
-    queryKey: ['browse', 'availabilities', availabilitiesLink],
-    enabled: !!availabilitiesLink,
-    queryFn: async () => {
-      const res = await sessionClient.follow<AvailabilityDto[]>(availabilitiesLink as string, {
-        accept: MediaTypes.availability,
-      });
-      return res.data ?? [];
     },
   });
 }
@@ -390,18 +377,13 @@ export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 
 export function useAdminSetCarStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       carSelfLink,
       status,
     }: {
       carSelfLink: string;
       status: 'active' | 'admin_paused';
-    }) =>
-      sessionClient.patch<CarDto>(
-        carSelfLink,
-        { status },
-        { accept: MediaTypes.car, contentType: MediaTypes.car },
-      ),
+    }) => patchCarStatus(carSelfLink, status),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['browse', 'car'] });
     },
@@ -446,6 +428,18 @@ export function useCarBookableSegments(bookableSegmentsLink: string | undefined)
         accept: MediaTypes.bookableSegment,
       });
       return res.data ?? [];
+    },
+  });
+}
+
+/** The market average of the car's model, without the car itself; null when there is nothing to compare. */
+export function useCarPriceInsight(priceInsightLink: string | undefined) {
+  return useQuery({
+    queryKey: ['browse', 'price-insight', priceInsightLink],
+    enabled: !!priceInsightLink,
+    queryFn: async () => {
+      const res = await fetchPriceMarketInsight(priceInsightLink!);
+      return res.data != null && res.data.sampleCount > 0 ? res.data : null;
     },
   });
 }

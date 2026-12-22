@@ -9,6 +9,8 @@ import javax.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -95,16 +97,29 @@ class ApiIndexHttpTest {
         assertTrue(users.path("queryParams").toString().contains("\"email\""), users::toString);
     }
 
-    @Test
-    void testTheIndexAnnouncesTheItemTemplateOfImagesWithoutACollectionLink() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "models", "neighborhoods"})
+    void testEveryCollectionAnnouncesTheTemplateOfItsItems(final String collection) throws Exception {
         // 1.Arrange — no session
 
         // 2.Act
-        final JsonNode image = json(api.get("/", VndMediaType.API_V1_JSON, null)).path("resources").path("image");
+        final JsonNode resource =
+                json(api.get("/", VndMediaType.API_V1_JSON, null)).path("resources").path(collection);
 
         // 3.Assert
-        assertTrue(image.path("href").isMissingNode() || image.path("href").isNull(), image::toString);
-        assertTrue(image.path("itemTemplate").asText().endsWith("/api/image/{id}"), image::toString);
+        assertTrue(resource.path("itemTemplate").asText().endsWith("/api/" + collection + "/{id}"),
+                resource::toString);
+    }
+
+    @Test
+    void testTheIndexAnnouncesNoResourceThatNoControllerServes() throws Exception {
+        // 1.Arrange — no session
+
+        // 2.Act
+        final JsonNode resources = json(api.get("/", VndMediaType.API_V1_JSON, null)).path("resources");
+
+        // 3.Assert
+        assertTrue(resources.path("image").isMissingNode(), resources::toString);
     }
 
     @Test

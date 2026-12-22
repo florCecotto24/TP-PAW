@@ -55,7 +55,7 @@ export default function ExploreFilterDropdown({
       <Dropdown.Menu
         as="ul"
         renderOnMount
-        className="dropdown-menu shadow explore-filter-dropdown__panel p-0"
+        className="dropdown-menu explore-filter-dropdown__panel p-0"
         aria-labelledby={`explore_dd_${ariaGroup}`}
       >
         <li>

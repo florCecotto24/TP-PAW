@@ -1,0 +1,745 @@
+/* ------------------------------------------------------------------
+   19. FLATPICKR — tema claro coordinado; the car detail's booking panel and phone bar
+   ------------------------------------------------------------------ */
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+    background: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-on-primary) !important;
+}
+
+.flatpickr-day.today {
+    border-color: var(--color-primary) !important;
+    color: var(--color-primary) !important;
+}
+
+/* Hoy + extremo/selección: el fondo ya es primary; el color de .today
+   (mismo azul) dejaría el número invisible. */
+.flatpickr-day.today.selected,
+.flatpickr-day.today.startRange,
+.flatpickr-day.today.endRange {
+    color: var(--color-on-primary) !important;
+}
+
+.flatpickr-day.today:hover {
+    background: var(--color-primary) !important;
+    color: var(--color-on-primary) !important;
+}
+
+.flatpickr-day:hover {
+    background: var(--color-primary-soft) !important;
+}
+
+/* Keep selected/range days readable on hover */
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange:hover {
+    background: var(--color-primary-dark) !important;
+    color: var(--color-on-primary) !important;
+}
+
+/* Make every Flatpickr calendar (popups + inline) lay out its days as a tight
+   7-column grid, so adjacent day cells touch instead of leaving the small
+   space-around gap that Flatpickr ships by default. With touching cells the
+   range selection renders as a continuous pill (startRange + inRange band +
+   endRange) without needing semi-transparent box-shadow bridges, matching the
+   inline reservation/owner calendars. */
+.flatpickr-calendar .flatpickr-day {
+    max-width: none !important;
+    width: calc(100% / 7) !important;
+    flex-basis: calc(100% / 7) !important;
+}
+
+.flatpickr-calendar .dayContainer {
+    justify-content: flex-start !important;
+}
+
+/* Selected / startRange / endRange should sit above any adjacent cell so the
+   solid dark background isn't visually clipped by a neighbour's border or
+   transparent edge. */
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+    position: relative;
+    z-index: 1;
+}
+
+/* inRange days form a continuous strip simply by sharing edges with their
+   neighbours (no bridge shadow needed once cells fill 100%/7 of the row). */
+.flatpickr-day.inRange {
+    background: var(--color-primary-soft) !important;
+    border-color: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Round the strip when it starts/ends a week so it closes off cleanly at row
+   boundaries instead of looking abruptly clipped. */
+.flatpickr-day.inRange:nth-child(7n+1) {
+    border-radius: 50px 0 0 50px !important;
+}
+
+.flatpickr-day.inRange:nth-child(7n+7) {
+    border-radius: 0 50px 50px 0 !important;
+}
+
+.flatpickr-profile-clear-btn:hover {
+    background: var(--color-primary-soft) !important;
+}
+
+/* Price label that onDayCreate adds under a day (the owner's calendar keeps this compact look). */
+.fp-day-price {
+    display: block;
+    font-size: 0.5rem;
+    line-height: 1;
+    color: var(--color-text-muted);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.flatpickr-day.selected .fp-day-price,
+.flatpickr-day.startRange .fp-day-price,
+.flatpickr-day.endRange .fp-day-price {
+    color: var(--color-on-primary);
+    opacity: 0.85;
+}
+
+/* Car detail: the booking calendar, with each free day's price under its number. */
+.detail-daterange-anchor {
+    display: block;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.ry-booking-cal {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 14px 12px;
+    border-radius: var(--radius-card);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+}
+
+/* A calendar inside a form (a new availability period). The booking panel and the owner's month
+   calendar have their own rules. */
+.flatpickr-calendar.inline {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--glass-control-bg);
+    box-shadow: none;
+}
+
+.ry-booking-cal .flatpickr-calendar.inline {
+    border: 0;
+    top: 0;
+    width: 100% !important;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ry-booking-cal .flatpickr-innerContainer,
+.ry-booking-cal .flatpickr-rContainer,
+.ry-booking-cal .flatpickr-weekdays,
+.ry-booking-cal .flatpickr-days,
+.ry-booking-cal .dayContainer {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+}
+
+.ry-booking-cal .flatpickr-months {
+    align-items: center;
+    margin-bottom: 0.625rem;
+}
+
+.ry-booking-cal .flatpickr-months .flatpickr-month {
+    height: 44px;
+    color: var(--color-heading);
+}
+
+.ry-booking-cal .flatpickr-current-month {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+.ry-booking-cal .flatpickr-current-month span.cur-month {
+    margin: 0;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+.ry-booking-cal .flatpickr-current-month span.cur-month:hover {
+    background: transparent;
+}
+
+.ry-booking-cal .flatpickr-current-month .numInputWrapper {
+    width: 4.5ch;
+}
+
+.ry-booking-cal .flatpickr-current-month .numInputWrapper span {
+    display: none;
+}
+
+.ry-booking-cal .flatpickr-current-month input.cur-year {
+    padding: 0;
+    font: inherit;
+    color: inherit;
+}
+
+.ry-booking-cal .flatpickr-months .flatpickr-prev-month,
+.ry-booking-cal .flatpickr-months .flatpickr-next-month {
+    position: static;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--glass-control-bg);
+    color: var(--color-text);
+    fill: currentColor;
+}
+
+.ry-booking-cal .flatpickr-months .flatpickr-prev-month:hover,
+.ry-booking-cal .flatpickr-months .flatpickr-next-month:hover {
+    background: var(--glass-control-bg-hover);
+    color: var(--color-heading);
+}
+
+.ry-booking-cal .flatpickr-months .flatpickr-prev-month:focus-visible,
+.ry-booking-cal .flatpickr-months .flatpickr-next-month:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.ry-booking-cal .flatpickr-months .flatpickr-prev-month:hover svg,
+.ry-booking-cal .flatpickr-months .flatpickr-next-month:hover svg {
+    fill: currentColor;
+}
+
+.ry-booking-cal .flatpickr-months .flatpickr-prev-month.flatpickr-disabled,
+.ry-booking-cal .flatpickr-months .flatpickr-next-month.flatpickr-disabled {
+    display: flex;
+    background: var(--glass-control-bg-disabled);
+    color: var(--color-disabled);
+    cursor: default;
+}
+
+.ry-booking-cal .flatpickr-weekdays {
+    height: auto;
+    margin-bottom: 0.25rem;
+}
+
+.ry-booking-cal span.flatpickr-weekday {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.ry-booking-cal .dayContainer {
+    row-gap: 4px;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: calc(100% / 7) !important;
+    max-width: none !important;
+    flex-basis: calc(100% / 7) !important;
+    height: 52px;
+    margin: 0;
+    padding: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--color-heading);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The day's own pill, under its number: the cell around it carries the range band. */
+.ry-booking-cal .dayContainer .flatpickr-day::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    max-width: 46px;
+    margin-inline: auto;
+    border-radius: var(--radius-sm);
+    transition: background-color var(--transition-base);
+}
+
+@media (hover: hover) {
+    .ry-booking-cal .dayContainer .flatpickr-day:not(.flatpickr-disabled, .selected, .startRange, .endRange):hover::before {
+        background: var(--color-primary-soft);
+    }
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day:focus-visible {
+    outline: none !important;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day:focus-visible::before {
+    box-shadow: inset 0 0 0 3px var(--color-link), inset 0 0 0 5px var(--color-on-primary);
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.prevMonthDay {
+    visibility: hidden;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.nextMonthDay {
+    display: none;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.today::before {
+    box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.flatpickr-disabled {
+    color: var(--color-disabled) !important;
+    text-decoration: line-through;
+    cursor: default;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.inRange {
+    background: var(--color-range) !important;
+    font-weight: 600;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.inRange:nth-child(7n+1) {
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm) !important;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.inRange:nth-child(7n) {
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0 !important;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.selected,
+.ry-booking-cal .dayContainer .flatpickr-day.startRange,
+.ry-booking-cal .dayContainer .flatpickr-day.endRange {
+    color: var(--color-on-primary) !important;
+    font-weight: 700;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day.selected::before,
+.ry-booking-cal .dayContainer .flatpickr-day.startRange::before,
+.ry-booking-cal .dayContainer .flatpickr-day.endRange::before {
+    background: var(--color-primary);
+}
+
+/* Half a band toward the range, unless the end sits at the row's edge. */
+.ry-booking-cal .dayContainer .flatpickr-day.startRange:not(.endRange):not(:nth-child(7n)):has(+ .inRange, + .endRange) {
+    background: linear-gradient(90deg, transparent 50%, var(--color-range) 50%) !important;
+}
+
+.ry-booking-cal .dayContainer .flatpickr-day:is(.inRange, .startRange) + .endRange:not(.startRange):not(:nth-child(7n+1)) {
+    background: linear-gradient(90deg, var(--color-range) 50%, transparent 50%) !important;
+}
+
+.ry-booking-cal .fp-day-price {
+    margin: 0;
+    max-width: 100%;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-overflow: clip;
+    color: var(--color-text-muted);
+}
+
+.ry-booking-cal .flatpickr-day.inRange .fp-day-price {
+    color: var(--color-primary);
+}
+
+.ry-booking-cal .flatpickr-day.selected .fp-day-price,
+.ry-booking-cal .flatpickr-day.startRange .fp-day-price,
+.ry-booking-cal .flatpickr-day.endRange .fp-day-price {
+    color: color-mix(in srgb, var(--color-on-primary) 88%, transparent);
+}
+
+/* A narrow day column (a phone, or the side column below 1400px) can't fit "$12,3k": the "$" goes. */
+@container (max-width: 320px) {
+    .ry-cal--long-prices .fp-day-price__sym {
+        display: none;
+    }
+}
+
+.ry-booking-cal__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    padding: 4px 6px 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.ry-booking-cal__key {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ry-booking-cal__swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+}
+
+.ry-booking-cal__sample {
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+.ry-booking-cal__sample--off {
+    font-weight: 500;
+    color: var(--color-disabled);
+    text-decoration: line-through;
+}
+
+/* Car detail: the booking panel (#reservar) and the phone booking bar. */
+@media (min-width: 992px) {
+    .detail-reservation-sticky {
+        position: sticky;
+        top: var(--booking-sticky-top, calc(var(--ryden-navbar-h) + 1rem));
+    }
+}
+
+.ry-booking {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-booking);
+}
+
+.ry-booking__head,
+.ry-booking__form,
+.ry-booking__dates,
+.ry-booking__total-text,
+.ry-booking__place-lines,
+.ry-booking__place-line,
+.ry-booking__notes,
+.ry-booking-bar__text {
+    display: flex;
+    flex-direction: column;
+}
+
+.ry-booking__head {
+    gap: 0.625rem;
+}
+
+.ry-booking__form {
+    gap: 1rem;
+}
+
+.ry-booking__dates,
+.ry-booking__total-text,
+.ry-booking__place-line {
+    gap: 2px;
+}
+
+.ry-booking__price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.ry-booking__muted,
+.ry-booking__per {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+}
+
+.ry-booking__price .ry-booking__muted {
+    font-size: 0.9375rem;
+}
+
+.ry-booking__per {
+    font-size: 1rem;
+}
+
+.ry-booking__amount,
+.ry-booking__total-amount {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 2.25rem;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--color-heading);
+    white-space: nowrap;
+}
+
+.ry-booking__total-amount {
+    font-size: 1.75rem;
+}
+
+.ry-booking__market {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.625rem;
+}
+
+.ry-booking__badge {
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--color-good-bg);
+    color: var(--color-good);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.ry-booking__min,
+.ry-booking__place,
+.ry-booking__notes p {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.ry-booking__min {
+    align-items: center;
+    font-size: 0.9375rem;
+    color: var(--color-text);
+}
+
+.ry-booking__min .bi,
+.ry-booking__place .bi,
+.ry-booking__notes .bi,
+.ry-booking__notice-icon {
+    color: var(--color-link);
+}
+
+.ry-booking__rule {
+    margin: 2px 0;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    opacity: 1;
+}
+
+.ry-booking__label {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-heading);
+}
+
+.ry-booking__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+}
+
+.ry-booking__tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+}
+
+.ry-booking__tile-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.ry-booking__tile-day,
+.ry-booking__place-value {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-heading);
+}
+
+.ry-booking__tile-time {
+    font-size: 0.9375rem;
+    color: var(--color-text);
+}
+
+.ry-booking__place {
+    align-items: flex-start;
+    gap: 0.625rem;
+}
+
+.ry-booking__place .bi {
+    padding-top: 2px;
+}
+
+.ry-booking__place-lines {
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.ry-booking__total {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.ry-booking__cta {
+    justify-content: space-between;
+    width: 100%;
+    min-height: 60px;
+    padding-left: 1.625rem !important;
+    font-size: 1.0625rem;
+}
+
+.ry-booking__cta .ry-btn-arrow__badge {
+    width: 44px;
+    height: 44px;
+}
+
+.ry-booking__notes {
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--color-text);
+}
+
+.ry-booking__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.ry-booking__notice-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+    font-size: 1.25rem;
+}
+
+.ry-booking__notice-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.ry-booking__notice-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--color-heading);
+}
+
+.ry-booking__notice-body {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--color-text);
+}
+
+.ry-booking-bar {
+    display: none;
+}
+
+@media (max-width: 759.98px) {
+    .ry-booking-bar {
+        position: sticky;
+        bottom: 12px;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+        padding: 10px 10px 10px 20px;
+        border-radius: var(--radius-pill);
+        background: var(--glass-card-bg);
+        transition: opacity var(--transition-base), transform var(--transition-base), visibility var(--transition-base);
+    }
+
+    .ry-booking-bar[data-panel-in-view] {
+        visibility: hidden;
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+
+.ry-booking-bar__text {
+    gap: 1px;
+    min-width: 0;
+}
+
+.ry-booking-bar__main {
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    font-weight: 800;
+    color: var(--color-heading);
+    white-space: nowrap;
+}
+
+.ry-booking-bar__unit,
+.ry-booking-bar__sub {
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.ry-booking-bar__sub {
+    font-weight: 400;
+}
+
+.ry-booking-bar__cta {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding-inline: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ry-booking-cal .dayContainer .flatpickr-day::before,
+    .ry-booking-bar {
+        transition: none;
+    }
+}
+
+.owner-cal-container .flatpickr-months {
+    display: none;
+}

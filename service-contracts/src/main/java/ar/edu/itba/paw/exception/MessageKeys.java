@@ -24,6 +24,8 @@ public final class MessageKeys {
     public static final String RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED = "reservation.paymentProof.deadlinePassed";
     public static final String RESERVATION_PAYMENT_RECEIPT_TOO_LARGE = "reservation.paymentReceipt.tooLarge";
     public static final String RESERVATION_PAYMENT_RECEIPT_NOT_FOUND = "reservation.paymentReceipt.notFound";
+    public static final String RESERVATION_PAYMENT_RECEIPT_REQUIRED = "reservation.paymentReceipt.required";
+    public static final String RESERVATION_ACCEPT_NOT_PENDING = "reservation.accept.notPending";
     public static final String RESERVATION_CANCEL_NOT_ALLOWED = "reservation.cancel.notAllowed";
     public static final String RESERVATION_EDIT_NOT_ALLOWED = "reservation.edit.notAllowed";
     public static final String RESERVATION_MARK_RETURNED_NOT_ALLOWED = "reservation.carReturned.notAllowed";
@@ -193,6 +195,12 @@ public final class MessageKeys {
 
     /** Invalid path/query/header parameter (Jersey {@code ParamException}). */
     public static final String ERROR_INVALID_REQUEST_PARAMETER = "error.invalidRequestParameter";
+
+    /** A {@code page} query param below 1. */
+    public static final String ERROR_INVALID_PAGE = "error.invalidPage";
+
+    /** A {@code sort} query param that is not one of the orders the collection supports. */
+    public static final String ERROR_UNKNOWN_SORT = "error.unknownSort";
 
     /** The request conflicts with the current state (for example, a unique constraint hit by a race). */
     public static final String ERROR_CONFLICT = "error.conflict";

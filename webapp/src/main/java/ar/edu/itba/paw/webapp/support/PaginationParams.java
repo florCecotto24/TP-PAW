@@ -2,6 +2,8 @@ package ar.edu.itba.paw.webapp.support;
 
 import javax.ws.rs.BadRequestException;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+
 /**
  * Resolved pagination query params for a single collection request (1-based {@code page},
  * clamped {@code pageSize}). Controllers pass {@link #getZeroBasedPage()} to services/DAOs.
@@ -40,7 +42,7 @@ public final class PaginationParams {
                 ? Integer.MAX_VALUE
                 : maxZeroBasedPage + 1;
         if (page < 1) {
-            throw new BadRequestException("page must be 1 or greater.");
+            throw new BadRequestException(MessageKeys.ERROR_INVALID_PAGE);
         }
         final int safePage = Math.min(page, maxOneBasedPage);
         return new PaginationParams(safePage, pageSize);

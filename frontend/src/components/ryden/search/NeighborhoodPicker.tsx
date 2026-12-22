@@ -158,7 +158,7 @@ export default function NeighborhoodPicker({
           {allowMultiple ? (
             <span
               id={`nb_dd_badge_${pickerId}`}
-              className={`badge text-bg-primary rounded-pill flex-shrink-0${multiCount === 0 ? ' d-none' : ''}`}
+              className={`badge text-bg-primary rounded-pill flex-shrink-0${searchBarInline ? '' : ' ms-2'}${multiCount === 0 ? ' d-none' : ''}`}
               data-nb-count="true"
             >
               {multiCount}
@@ -168,7 +168,7 @@ export default function NeighborhoodPicker({
         <Dropdown.Menu
           align="end"
           renderOnMount
-          className="dropdown-menu dropdown-menu-end shadow explore-filter-dropdown__panel p-0 w-100 neighborhood-picker__menu"
+          className="dropdown-menu dropdown-menu-end explore-filter-dropdown__panel p-0 w-100 neighborhood-picker__menu"
           style={{ minWidth: 0 }}
           aria-labelledby={btnId}
         >

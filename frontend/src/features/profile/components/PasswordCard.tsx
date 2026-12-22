@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useClientConfig } from '../../../api/clientConfig';
 import { ApiError } from '../../../api/client';
 import { useSessionStore } from '../../../session/sessionStore';
-import { apiErrorMessage } from '../../auth/errorMessage';
+import { apiErrorMessage } from '../../../api/apiErrorMessage';
 import { validatePassword, validatePasswordConfirm } from '../../auth/passwordValidation';
 import { patchUser } from '../api';
 import type { UserPatchDto } from '../types';

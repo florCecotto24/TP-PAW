@@ -86,7 +86,7 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
         }
         final User user = userOpt.get();
 
-        final boolean emailVerified = Boolean.TRUE.equals(user.getEmailValidated().orElse(false));
+        final boolean emailVerified = user.isEmailValidated();
 
         if (!emailVerified) {
             // The code check is cheap: pay the BCrypt cost a password comparison would.

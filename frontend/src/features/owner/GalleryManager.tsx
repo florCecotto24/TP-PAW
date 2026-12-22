@@ -1,8 +1,7 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal } from 'react-bootstrap';
 import { addPicture, deletePicture, fetchPictures } from './api';
-import { AuthenticatedImg, AuthenticatedVideo } from '../../components/ryden';
+import { AuthenticatedImg, AuthenticatedVideo, FileInputField, ConfirmModal } from '../../components/ryden';
 import { useApiErrorMessage } from './hooks';
 import type { CarDto, PictureDto } from './types';
 
@@ -15,6 +14,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<PictureDto | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -25,8 +25,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car, tick]);
 
-  async function onAdd(e: ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files ? Array.from(e.target.files) : [];
+  async function onAdd(files: File[]) {
     if (files.length === 0) return;
     setError(null);
     setBusy(true);
@@ -37,7 +36,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
       setBusy(false);
-      e.target.value = '';
+      if (inputRef.current) inputRef.current.value = '';
     }
   }
 
@@ -58,7 +57,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
   }
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+    <article className="card ry-glass-flat rounded-4 mb-4">
       <div className="card-body p-4">
         <h2 className="h5 fw-semibold mb-3">{t('owner.gallery.title')}</h2>
 
@@ -118,37 +117,36 @@ export default function GalleryManager({ car }: { car: CarDto }) {
         )}
 
         <label className="form-label d-block" htmlFor="galleryAdd">{t('owner.gallery.add')}</label>
-        <input
+        <FileInputField
           id="galleryAdd"
-          type="file"
-          className="form-control"
-          accept="image/*,video/*"
+          inputRef={inputRef}
+          accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
           multiple
           disabled={busy}
-          onChange={onAdd}
+          onFiles={(files) => void onAdd(files)}
         />
       </div>
 
-      <Modal show={pendingDelete != null} onHide={() => setPendingDelete(null)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title className="fs-5 fw-semibold">{t('owner.gallery.delete')}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-0 text-secondary">{t('owner.gallery.deleteConfirm')}</p>
-        </Modal.Body>
-        <Modal.Footer className="border-0 pt-0">
-          <Button
-            variant="outline-secondary"
-            onClick={() => setPendingDelete(null)}
-            disabled={busy}
-          >
-            {t('owner.detail.cancel')}
-          </Button>
-          <Button variant="danger" onClick={() => void confirmDelete()} disabled={busy}>
-            {t('owner.gallery.delete')}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <ConfirmModal
+        id="galleryDeleteModal"
+        title={t('owner.gallery.delete')}
+        message={t('owner.gallery.deleteConfirm')}
+        action="#"
+        cancelLabel={t('owner.detail.cancel')}
+        confirmLabel={t('owner.gallery.delete')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        focusCancel
+        busy={busy}
+        open={pendingDelete != null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void confirmDelete();
+        }}
+      />
     </article>
   );
 }

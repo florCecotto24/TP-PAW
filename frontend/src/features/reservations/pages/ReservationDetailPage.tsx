@@ -1,47 +1,42 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { ApiErrorView, BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
 import {
-  getCar,
-  getReservation,
   getUserContact,
   idFromUri,
   listReviews,
-  openBinaryLink,
   patchReservation,
   postReview,
+  submitPaymentReceipt,
   uploadReceipt,
 } from '../api';
 import ReservationChatPanel from '../components/ReservationChatPanel';
+import ReservationDetailsList from '../components/ReservationDetailsList';
+import ReservationReceiptCard from '../components/ReservationReceiptCard';
 import ReservationReviewItem from '../components/ReservationReviewItem';
-import { formatDateTime, formatPrice, statusLabelKey } from '../format';
+import { reservationQueries } from '../queryKeys';
+import { formatDateTime, formatPrice } from '../format';
 import { isChatAvailable } from '../reservationChat';
+import ForbiddenPage from '../../../pages/ForbiddenPage';
 import { paths, ownerReservationsCar } from '../../../routes/paths';
 import { carDetailTo, publicProfileTo, type ReservationDetailLocationState } from '../../../routes/navigationState';
+import { ApiError } from '../../../api/client';
 import { resolveResourceUri } from '../../../api/resourceUri';
-import { reservationActionError } from '../reservationError';
+import { receiptUploadError, reservationActionError } from '../reservationError';
 import {
   availableActions,
+  cancelRefundNotice,
   cancelStatusFor,
   otherParticipantUri,
   sideOf,
   type Side,
 } from '../reservationActions';
 import { useCurrentUser } from '../useCurrentUser';
-import type { ReservationDto, ReviewDto } from '../types';
+import type { ReviewDto } from '../types';
 
 import { useClientConfig } from '../../../api/clientConfig';
-
-function pickupAddress(reservation: ReservationDto): string {
-  const parts = [
-    reservation.pickupStreet,
-    reservation.pickupNumber,
-    reservation.pickupNeighborhood,
-  ].filter(Boolean);
-  return parts.join(' ') || '—';
-}
 
 /** Wall-clock handover as {@code HH:mm:ss} for PATCH date payloads (keeps existing times). */
 function normalizeHandoverTime(hhmm: string | null | undefined): string {
@@ -52,6 +47,8 @@ function normalizeHandoverTime(hhmm: string | null | undefined): string {
   return '00:00:00';
 }
 
+type ActionErrorArea = 'actions' | 'review';
+
 function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
   if (side === 'none') return true;
   const expectRider = side === 'rider';
@@ -60,11 +57,11 @@ function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
 
 export default function ReservationDetailPage() {
   const { t } = useTranslation();
-  const reviewCommentMaxLength = useClientConfig().review.commentMaxLength;
+  const { commentMaxLength: reviewCommentMaxLength, autoSkipDays: reviewWindowDays } = useClientConfig().review;
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const reservationSelfFromNav = (location.state as ReservationDetailLocationState | null)?.reservationSelf;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const fromCarId = searchParams.get('fromCar');
   const queryClient = useQueryClient();
   const { uri: myUri, isAuthenticated } = useCurrentUser();
@@ -77,14 +74,13 @@ export default function ReservationDetailPage() {
   });
 
   const reservationQuery = useQuery({
-    queryKey: ['reservations', 'detail', reservationUri],
-    queryFn: () => getReservation(reservationUri as string).then((r) => r.data),
+    ...reservationQueries.detail(reservationUri),
     enabled: Boolean(reservationUri && isAuthenticated),
   });
 
   const reservation = reservationQuery.data;
   const side: Side = reservation && myUri ? sideOf(reservation, myUri) : 'none';
-  const actions = reservation ? availableActions(reservation, side) : null;
+  const actions = reservation ? availableActions(reservation, side, new Date(), reviewWindowDays) : null;
   const chatAvailable = reservation ? isChatAvailable(reservation) : false;
 
   const reservationInfoAlert = useMemo(() => {
@@ -97,11 +93,7 @@ export default function ReservationDetailPage() {
     return null;
   }, [reservation, side, t]);
 
-  const carQuery = useQuery({
-    queryKey: ['reservations', 'detail', 'car', reservation?.links?.car],
-    queryFn: () => getCar(reservation!.links.car).then((r) => r.data),
-    enabled: Boolean(reservation?.links?.car),
-  });
+  const carQuery = useQuery(reservationQueries.car(reservation?.links?.car));
 
   const counterpartyUri = reservation ? otherParticipantUri(reservation, side) : null;
 
@@ -121,7 +113,8 @@ export default function ReservationDetailPage() {
   const reviews = reviewsQuery.data ?? [];
   const showReviewForm = Boolean(actions?.canReview && !userAlreadyReviewed(reviews, side));
 
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ area: ActionErrorArea; message: string } | null>(null);
+  const [uploadConflict, setUploadConflict] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -134,7 +127,19 @@ export default function ReservationDetailPage() {
   const [reviewImage, setReviewImage] = useState<File | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [returnModalOpen, setReturnModalOpen] = useState(false);
-  const [chatExpanded, setChatExpanded] = useState(false);
+  // The open chat lives in the URL (?chat=open), which is also where the chat mails link to.
+  const chatExpanded = searchParams.get('chat') === 'open';
+  const setChatExpanded = useCallback(
+    (open: boolean) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (open) next.set('chat', 'open');
+        else next.delete('chat');
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   const carId = reservation ? idFromUri(reservation.links?.car) : null;
   const carSelf = reservation?.links?.car ?? null;
@@ -162,16 +167,16 @@ export default function ReservationDetailPage() {
     await queryClient.invalidateQueries({ queryKey: ['reservations'] });
   };
 
-  const runAction = async (fn: () => Promise<void>, successMsg?: string) => {
+  const runAction = async (area: ActionErrorArea, fn: () => Promise<void>) => {
     setBusy(true);
     setActionError(null);
+    setUploadConflict(null);
+    setNotice(null);
     try {
       await fn();
       await invalidate();
-      if (successMsg) setNotice(successMsg);
     } catch (err) {
-      setActionError(reservationActionError(t, err, 'detail'));
-      throw err;
+      setActionError({ area, message: reservationActionError(t, err, 'detail') });
     } finally {
       setBusy(false);
     }
@@ -179,20 +184,20 @@ export default function ReservationDetailPage() {
 
   const onCancel = () => {
     if (!reservation || side === 'none') return;
-    void runAction(async () => {
+    setCancelModalOpen(false);
+    void runAction('actions', async () => {
       await patchReservation(reservation.links.self, { status: cancelStatusFor(side) });
       setNotice(t('res.detail.cancelledNotice'));
     });
-    setCancelModalOpen(false);
   };
 
   const onMarkReturned = () => {
     if (!reservation) return;
-    void runAction(async () => {
+    setReturnModalOpen(false);
+    void runAction('actions', async () => {
       await patchReservation(reservation.links.self, { carReturned: true });
       setNotice(t('res.detail.markReturnedNotice'));
     });
-    setReturnModalOpen(false);
   };
 
   const onSaveDates = () => {
@@ -202,7 +207,7 @@ export default function ReservationDetailPage() {
     const checkOut = normalizeHandoverTime(reservation.checkOutTime);
     const startIso = `${editStart}T${checkIn}`;
     const endIso = `${editEnd}T${checkOut}`;
-    void runAction(async () => {
+    void runAction('actions', async () => {
       await patchReservation(reservation.links.self, { startDate: startIso, endDate: endIso });
       setEditDatesOpen(false);
       setNotice(t('res.detail.datesSavedNotice'));
@@ -211,24 +216,40 @@ export default function ReservationDetailPage() {
 
   const onUploadReceipt = async (kind: 'payment' | 'refund', file: File) => {
     if (!reservation) throw new Error('missing reservation');
-    const uri =
-      kind === 'payment'
-        ? reservation.links['payment-receipt']
-        : reservation.links['refund-receipt'];
-    if (!uri) throw new Error(`missing ${kind}-receipt link`);
-    await runAction(
-      () => uploadReceipt(uri, file).then(() => undefined),
-      t('res.confirmation.uploadSuccess'),
-    );
+    const refundUri = reservation.links['refund-receipt'];
+    if (kind === 'refund' && !refundUri) throw new Error('missing refund-receipt link');
+    setBusy(true);
+    setActionError(null);
+    setUploadConflict(null);
+    setNotice(null);
+    try {
+      if (kind === 'payment') {
+        await submitPaymentReceipt(reservation.links, file);
+      } else {
+        await uploadReceipt(refundUri as string, file);
+      }
+      await invalidate();
+      setNotice(t('res.confirmation.uploadSuccess'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setUploadConflict(describeUploadError(err));
+        await invalidate();
+      }
+      throw err;
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const describeUploadError = (err: unknown) => receiptUploadError(t, err);
 
   const onSubmitReview = () => {
     if (!reviewsUri || !reservation?.links?.self) return;
     if (reviewComment.length > reviewCommentMaxLength) {
-      setActionError(t('res.review.commentTooLong', { max: reviewCommentMaxLength }));
+      setActionError({ area: 'review', message: t('res.review.commentTooLong', { max: reviewCommentMaxLength }) });
       return;
     }
-    void runAction(async () => {
+    void runAction('review', async () => {
       await postReview(reservation.links.self, {
         rating: reviewRating,
         comment: reviewComment,
@@ -252,52 +273,64 @@ export default function ReservationDetailPage() {
 
   if (!isAuthenticated) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
         <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
-      </main>
+      </div>
     );
   }
 
   if (!id) {
     return (
-      <main className="container py-4">
-        <div className="alert alert-warning">{t('res.detail.notFound')}</div>
-      </main>
+      <div className="container py-4">
+        <div className="alert alert-warning" role="alert">{t('res.detail.notFound')}</div>
+      </div>
     );
   }
 
   if (reservationQuery.isLoading) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <LoadingBlock variant="page" className="py-4" />
-      </main>
+      </div>
     );
   }
 
-  if (reservationQuery.isError || !reservation) {
+  if (reservationQuery.isError) {
     return (
-      <main className="container py-4">
-        <div className="alert alert-danger">{t('res.detail.error')}</div>
+      <ApiErrorView
+        error={reservationQuery.error}
+        onRetry={() => void reservationQuery.refetch()}
+        backHref={paths.myReservations}
+        backLabel={t('res.list.title')}
+      />
+    );
+  }
+
+  if (!reservation) {
+    return (
+      <div className="container py-4">
+        <div className="alert alert-danger" role="alert">{t('res.detail.error')}</div>
         <Link to={paths.myReservations} className="btn btn-link">{t('res.list.title')}</Link>
-      </main>
+      </div>
     );
   }
 
   if (side === 'none') {
-    return (
-      <main className="container py-4">
-        <div className="alert alert-danger">{t('res.detail.actionError.forbidden')}</div>
-      </main>
-    );
+    return <ForbiddenPage />;
   }
 
   const carLabel = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
+  const refundNotice = cancelRefundNotice(reservation, side);
+  const actionErrorIn = (area: ActionErrorArea, className: string) =>
+    actionError?.area === area ? (
+      <div className={`alert alert-danger ${className}`} role="alert">{actionError.message}</div>
+    ) : null;
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       {fromCarId ? (
         <BreadcrumbTrail
           homeLabel={t('res.list.ownerTitle')}
@@ -319,21 +352,23 @@ export default function ReservationDetailPage() {
         <p className="text-secondary mb-0">{t('res.detail.subheading')}</p>
       </section>
 
-      {actionError ? <div className="alert alert-danger">{actionError}</div> : null}
-
       <div className="row g-4 align-items-start">
         <div className="col-lg-8">
+          {uploadConflict && !actions?.canUploadPayment && !actions?.canUploadRefund ? (
+            <div className="alert alert-danger mb-4" role="alert">{uploadConflict}</div>
+          ) : null}
+
           {side === 'rider' && actions?.canUploadPayment ? (
-            <section className="card border border-warning shadow-sm rounded-4 mb-4 bg-warning-subtle">
+            <section className="card ry-glass-flat ry-glass-warning rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-3">
                   <i className="bi bi-clock text-primary me-1" aria-hidden="true"></i>
                   {t('res.detail.payment.title')}
                 </h2>
                 <p className="text-secondary mb-3">{t('res.detail.payment.intro')}</p>
-                {reservation.ownerCbu ? (
+                {counterpartyQuery.data?.cbu ? (
                   <p className="mb-3">
-                    <span className="fw-semibold">{t('res.detail.payment.cbu')}</span> {reservation.ownerCbu}
+                    <span className="fw-semibold">{t('res.detail.payment.cbu')}</span> {counterpartyQuery.data.cbu}
                   </p>
                 ) : null}
                 {reservation.paymentProofDeadlineAt ? (
@@ -349,51 +384,30 @@ export default function ReservationDetailPage() {
                   id="paymentFile"
                   busy={busy}
                   onConfirm={(file) => onUploadReceipt('payment', file)}
+                  describeUploadError={describeUploadError}
                 />
               </div>
             </section>
           ) : null}
 
           {side === 'rider' && reservation.hasPaymentReceipt ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
-              <div className="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div>
-                  <h2 className="h6 fw-semibold mb-1">{t('res.detail.payment.viewReceipt')}</h2>
-                </div>
-                {paymentReceiptDownloadLink ? (
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary"
-                    onClick={() => void openBinaryLink(paymentReceiptDownloadLink)}
-                  >
-                    {t('res.detail.payment.viewReceipt')}
-                  </button>
-                ) : null}
-              </div>
-            </section>
+            <ReservationReceiptCard
+              title={t('res.detail.payment.riderTitle')}
+              downloadUri={paymentReceiptDownloadLink}
+            />
           ) : null}
 
           {side === 'owner'
           && reservation.hasPaymentReceipt
           && ['accepted', 'started', 'finished'].includes(reservation.status) ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
-              <div className="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h2 className="h6 fw-semibold mb-0">{t('res.detail.payment.ownerTitle')}</h2>
-                {paymentReceiptDownloadLink ? (
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary"
-                    onClick={() => void openBinaryLink(paymentReceiptDownloadLink)}
-                  >
-                    {t('res.detail.payment.viewReceipt')}
-                  </button>
-                ) : null}
-              </div>
-            </section>
+            <ReservationReceiptCard
+              title={t('res.detail.payment.ownerTitle')}
+              downloadUri={paymentReceiptDownloadLink}
+            />
           ) : null}
 
           {actions?.canUploadRefund ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 border-warning bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-3">{t('res.detail.refund.ownerTitle')}</h2>
                 <p className="text-secondary mb-3">{t('res.detail.refund.ownerIntro')}</p>
@@ -410,6 +424,7 @@ export default function ReservationDetailPage() {
                   id="refundFile"
                   busy={busy}
                   onConfirm={(file) => onUploadReceipt('refund', file)}
+                  describeUploadError={describeUploadError}
                 />
               </div>
             </section>
@@ -419,7 +434,7 @@ export default function ReservationDetailPage() {
           && reservation.paymentRefundRequired
           && !reservation.hasRefundReceipt
           && (reservation.status === 'cancelled_by_owner' || reservation.status === 'cancelled_by_rider') ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-2">{t('res.detail.refund.riderWaitingTitle')}</h2>
                 <p className="text-secondary small mb-0">{t('res.detail.refund.riderWaitingIntro')}</p>
@@ -428,25 +443,13 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {reservation.hasRefundReceipt ? (
-            <section className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
-              <div className="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h2 className="h6 fw-semibold mb-0">
-                  {side === 'owner' ? t('res.detail.refund.ownerUploadedTitle') : t('res.detail.refund.riderTitle')}
-                </h2>
-                {refundReceiptDownloadLink ? (
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary"
-                    onClick={() => void openBinaryLink(refundReceiptDownloadLink)}
-                  >
-                    {t('res.detail.refund.viewReceipt')}
-                  </button>
-                ) : null}
-              </div>
-            </section>
+            <ReservationReceiptCard
+              title={side === 'owner' ? t('res.detail.refund.ownerUploadedTitle') : t('res.detail.refund.riderTitle')}
+              downloadUri={refundReceiptDownloadLink}
+            />
           ) : null}
 
-          <section className="bg-white rounded-4 shadow-sm p-4 mb-4">
+          <section className="ry-glass-flat rounded-4 p-4 mb-4">
             <h2 className="h5 fw-semibold mb-3">{t('res.detail.carSummaryTitle')}</h2>
             <div className="d-flex flex-column flex-md-row gap-3 align-items-start">
               <div className="reservation-detail-car-media rounded-3 overflow-hidden border">
@@ -473,7 +476,7 @@ export default function ReservationDetailPage() {
                 {carQuery.isLoading ? (
                   <LoadingBlock variant="inline" />
                 ) : carQuery.isError || !carQuery.data ? (
-                  <p className="text-secondary mb-0">{t('res.detail.carLoadError')}</p>
+                  <p className="text-secondary mb-0" role="alert">{t('res.detail.carLoadError')}</p>
                 ) : (
                   <>
                     <p className="fw-semibold mb-1">
@@ -500,60 +503,10 @@ export default function ReservationDetailPage() {
             </div>
           </section>
 
-          <section className="bg-white rounded-4 shadow-sm p-4 mb-4">
-            <h2 className="h5 fw-semibold mb-3">{t('res.detail.detailsTitle')}</h2>
-            <dl className="row small mb-0">
-              <dt className="col-sm-4 text-secondary">{t('res.detail.status')}</dt>
-              <dd className="col-sm-8">
-                <span className="badge text-bg-secondary">{t(statusLabelKey(reservation.status))}</span>
-              </dd>
-
-              <dt className="col-sm-4 text-secondary">{t('res.detail.pickup')}</dt>
-              <dd className="col-sm-8">{formatDateTime(reservation.startDate)}</dd>
-
-              <dt className="col-sm-4 text-secondary">{t('res.detail.return')}</dt>
-              <dd className="col-sm-8">{formatDateTime(reservation.endDate)}</dd>
-
-              <dt className="col-sm-4 text-secondary">{t('res.detail.total')}</dt>
-              <dd className="col-sm-8 fw-semibold">{formatPrice(reservation.totalPrice)}</dd>
-
-              {(reservation.pickupStreet || reservation.pickupNeighborhood) ? (
-                <>
-                  <dt className="col-sm-4 text-secondary">{t('res.detail.pickupLocation')}</dt>
-                  <dd className="col-sm-8">{pickupAddress(reservation)}</dd>
-                </>
-              ) : null}
-
-              {(reservation.checkInTime || reservation.checkOutTime) ? (
-                <>
-                  <dt className="col-sm-4 text-secondary">{t('res.detail.handoverTimes')}</dt>
-                  <dd className="col-sm-8">
-                    {t('res.detail.handoverTimesValue', {
-                      checkIn: reservation.checkInTime ?? '—',
-                      checkOut: reservation.checkOutTime ?? '—',
-                    })}
-                  </dd>
-                </>
-              ) : null}
-
-              {reservation.paymentProofDeadlineAt ? (
-                <>
-                  <dt className="col-sm-4 text-secondary">{t('res.detail.paymentDeadline')}</dt>
-                  <dd className="col-sm-8">{formatDateTime(reservation.paymentProofDeadlineAt)}</dd>
-                </>
-              ) : null}
-
-              {reservation.refundProofDeadlineAt ? (
-                <>
-                  <dt className="col-sm-4 text-secondary">{t('res.detail.refundDeadline')}</dt>
-                  <dd className="col-sm-8">{formatDateTime(reservation.refundProofDeadlineAt)}</dd>
-                </>
-              ) : null}
-            </dl>
-          </section>
+          <ReservationDetailsList reservation={reservation} />
 
           {reviews.length > 0 ? (
-            <section className="bg-white rounded-4 shadow-sm p-4 mt-4">
+            <section className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-3">{t('res.review.existing')}</h2>
               <div className="d-flex flex-column gap-3">
                 {reviews.map((review) => (
@@ -564,7 +517,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {showReviewForm ? (
-            <section className="bg-white rounded-4 shadow-sm p-4 mt-4">
+            <section className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-2">
                 {t(side === 'owner' ? 'res.review.titleOwner' : 'res.review.titleRider')}
               </h2>
@@ -604,12 +557,13 @@ export default function ReservationDetailPage() {
               >
                 {busy ? t('res.review.submitting') : t('res.review.submit')}
               </button>
+              {actionErrorIn('review', 'py-2 small mt-3 mb-0')}
             </section>
           ) : null}
         </div>
 
         <div className="col-lg-4">
-          <aside className="card border-0 shadow-sm rounded-4 reservation-detail-sticky bg-white">
+          <aside className="card ry-glass-flat rounded-4 reservation-detail-sticky">
             <div className="card-body p-4">
               <div className="reservation-price-compact mb-3">
                 <span className="reservation-card__meta-label mb-0">{t('res.detail.total')}</span>
@@ -627,7 +581,7 @@ export default function ReservationDetailPage() {
               ) : null}
 
               {counterpartyQuery.data ? (
-                <section className="card border-0 shadow-sm rounded-4 mb-3 counterparty-summary-card">
+                <section className="card ry-glass-flat shadow-none rounded-4 mb-3 counterparty-summary-card">
                   <div className="card-body p-4">
                     <h2 className="h6 fw-semibold mb-3">
                       {side === 'rider'
@@ -684,28 +638,25 @@ export default function ReservationDetailPage() {
                 </section>
               ) : null}
 
+              {reservationInfoAlert ? (
+                <div className="alert alert-info small mb-3">
+                  <p className="mb-0">{reservationInfoAlert}</p>
+                </div>
+              ) : null}
+
               {/* Success next to the actions that caused it; a live region so it is announced. */}
               <div role="status">
                 {notice ? <div className="alert alert-success py-2 small mb-3">{notice}</div> : null}
               </div>
+              {actionErrorIn('actions', 'py-2 small mb-3')}
 
               <div className="d-flex flex-column gap-2">
-              {carDetailLink ? (
-                <Link
-                  to={carDetailLink.pathname}
-                  state={carDetailLink.state}
-                  className="btn btn-outline-warm w-100"
-                >
-                  <i className="bi bi-eye me-2"></i>{t('res.detail.viewCar')}
-                </Link>
-              ) : null}
-
               {actions?.canEditDates ? (
                 <>
                   {!editDatesOpen ? (
                     <button
                       type="button"
-                      className="btn btn-outline-primary btn-sm"
+                      className="btn btn-outline-primary w-100"
                       disabled={busy}
                       onClick={() => {
                         setEditStart(reservation.startDate.slice(0, 10));
@@ -713,7 +664,7 @@ export default function ReservationDetailPage() {
                         setEditDatesOpen(true);
                       }}
                     >
-                      {t('res.detail.editDates')}
+                      <i className="bi bi-calendar-event me-2" aria-hidden="true"></i>{t('res.detail.editDates')}
                     </button>
                   ) : (
                     <div className="border rounded-3 p-3 bg-light">
@@ -722,7 +673,7 @@ export default function ReservationDetailPage() {
                       <input
                         id="editStart"
                         type="date"
-                        className="form-control form-control-sm mb-2"
+                        className="form-control mb-2"
                         value={editStart}
                         onChange={(e) => setEditStart(e.target.value)}
                       />
@@ -730,14 +681,14 @@ export default function ReservationDetailPage() {
                       <input
                         id="editEnd"
                         type="date"
-                        className="form-control form-control-sm mb-2"
+                        className="form-control mb-3"
                         value={editEnd}
                         onChange={(e) => setEditEnd(e.target.value)}
                       />
-                      <div className="d-flex gap-2">
+                      <div className="d-flex flex-wrap gap-2">
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm"
+                          className="btn btn-primary flex-fill"
                           disabled={busy}
                           onClick={onSaveDates}
                         >
@@ -745,7 +696,7 @@ export default function ReservationDetailPage() {
                         </button>
                         <button
                           type="button"
-                          className="btn btn-outline-secondary btn-sm"
+                          className="btn btn-outline-secondary flex-fill"
                           onClick={() => setEditDatesOpen(false)}
                         >
                           {t('res.detail.cancelEdit')}
@@ -763,7 +714,7 @@ export default function ReservationDetailPage() {
                   disabled={busy}
                   onClick={() => setReturnModalOpen(true)}
                 >
-                  {t('res.detail.markReturned')}
+                  <i className="bi bi-check2-circle me-2" aria-hidden="true"></i>{t('res.detail.markReturned')}
                 </button>
               ) : null}
 
@@ -774,12 +725,8 @@ export default function ReservationDetailPage() {
                   disabled={busy}
                   onClick={() => setCancelModalOpen(true)}
                 >
-                  <i className="bi bi-x-circle me-2"></i>{t('res.detail.cancelAction')}
+                  <i className="bi bi-x-circle me-2" aria-hidden="true"></i>{t('res.detail.cancelAction')}
                 </button>
-              ) : reservationInfoAlert ? (
-                <div className="alert alert-info mb-0" role="alert">
-                  <p className="mb-0">{reservationInfoAlert}</p>
-                </div>
               ) : null}
               </div>
             </div>
@@ -792,7 +739,7 @@ export default function ReservationDetailPage() {
         title={t('res.detail.cancelModalTitle')}
         message={t('res.detail.cancelModalMessage')}
         action="#"
-        cancelLabel={t('res.detail.cancelEdit')}
+        cancelLabel={t('res.detail.cancelModalBack')}
         confirmLabel={t('res.detail.cancelAction')}
         variant="danger"
         confirmButtonClass="btn btn-danger"
@@ -802,7 +749,13 @@ export default function ReservationDetailPage() {
           e.preventDefault();
           onCancel();
         }}
-      />
+      >
+        {refundNotice ? (
+          <p className="modal__message">
+            {t(refundNotice === 'owner' ? 'res.detail.cancelModalRefundOwner' : 'res.detail.cancelModalRefundRider')}
+          </p>
+        ) : null}
+      </ConfirmModal>
 
       <ConfirmModal
         id="reservationReturnModal"
@@ -836,6 +789,6 @@ export default function ReservationDetailPage() {
           }
         />
       ) : null}
-    </main>
+    </div>
   );
 }

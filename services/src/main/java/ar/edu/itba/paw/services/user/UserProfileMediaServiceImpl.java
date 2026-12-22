@@ -55,7 +55,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
 
     @Override
     @Transactional
-    public void updateProfilePicture(
+    public boolean updateProfilePicture(
             final long userId,
             final String originalFilename,
             final String contentType,
@@ -71,6 +71,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
         if (previousId != null && !previousId.equals(created.getId())) {
             imageService.deleteImage(previousId);
         }
+        return previousId == null;
     }
 
     @Override
@@ -88,7 +89,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
 
     @Override
     @Transactional
-    public void uploadProfileDocument(
+    public boolean uploadProfileDocument(
             final long userId,
             final UserDocumentType documentType,
             final String originalFilename,
@@ -129,6 +130,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
         if (previousFileId != null && previousFileId > 0 && !previousFileId.equals(stored.getId())) {
             storedFileService.deleteById(previousFileId);
         }
+        return previousFileId == null || previousFileId <= 0;
     }
 
     @Override

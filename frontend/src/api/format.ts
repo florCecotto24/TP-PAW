@@ -17,7 +17,7 @@ function amountFormatter(locale: string): Intl.NumberFormat {
   return formatter;
 }
 
-function currencyPrefix(currency: string): string {
+export function currencyPrefix(currency: string): string {
   if (currency === 'ARS') return '$';
   return `${currency} `;
 }

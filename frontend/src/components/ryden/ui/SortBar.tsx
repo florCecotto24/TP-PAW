@@ -7,27 +7,17 @@ export type SortValue =
   | 'date,asc'
   | 'price,asc'
   | 'price,desc'
-  | 'rating,desc'
-  | 'rating,asc';
+  | 'rating,desc';
 
 export interface SortBarProps {
   baseUrl: string;
+  options: readonly SortValue[];
   currentSort?: SortValue | string;
   sortParamName?: string;
   pageParamName?: string;
   wrapperClass?: string;
-  dateOnly?: boolean;
   onSortChange?: (sort: SortValue) => void;
 }
-
-const SORT_OPTIONS: SortValue[] = [
-  'date,desc',
-  'date,asc',
-  'price,asc',
-  'price,desc',
-  'rating,desc',
-  'rating,asc',
-];
 
 function sortLabelKey(sort: SortValue): string {
   const map: Record<SortValue, string> = {
@@ -36,7 +26,6 @@ function sortLabelKey(sort: SortValue): string {
     'price,asc': 'search.sort.priceAsc',
     'price,desc': 'search.sort.priceDesc',
     'rating,desc': 'search.sort.ratingDesc',
-    'rating,asc': 'search.sort.ratingAsc',
   };
   return map[sort];
 }
@@ -44,17 +33,16 @@ function sortLabelKey(sort: SortValue): string {
 /** Espejo de {@code ryden:sortBar}. */
 export default function SortBar({
   baseUrl,
+  options,
   currentSort,
   sortParamName = 'sort',
   pageParamName = 'page',
   wrapperClass = 'd-flex align-items-center gap-2 flex-wrap mb-3',
-  dateOnly = false,
   onSortChange,
 }: SortBarProps) {
   const { t } = useTranslation();
   const active = (currentSort || 'date,desc') as SortValue;
   const activeLabel = t(sortLabelKey(active));
-  const visibleOptions = dateOnly ? SORT_OPTIONS.filter((s) => s.startsWith('date')) : SORT_OPTIONS;
 
   const buildHref = (sort: SortValue) => {
     const sep = baseUrl.includes('?') ? '&' : '?';
@@ -77,10 +65,10 @@ export default function SortBar({
         <Dropdown.Menu
           as="ul"
           renderOnMount
-          className="dropdown-menu shadow ryden-select-menu p-1"
+          className="dropdown-menu ryden-select-menu p-1"
           style={{ minWidth: 200 }}
         >
-          {visibleOptions.map((sort) => {
+          {options.map((sort) => {
             const isAct = active === sort || (!currentSort && sort === 'date,desc');
             return (
               <li key={sort}>

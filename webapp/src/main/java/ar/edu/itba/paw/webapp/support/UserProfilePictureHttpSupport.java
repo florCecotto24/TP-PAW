@@ -8,6 +8,7 @@ import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,7 @@ import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.user.UserService;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 import ar.edu.itba.paw.webapp.form.user.ProfilePictureRestForm;
 
 /**
@@ -56,7 +58,9 @@ public final class UserProfilePictureHttpSupport {
                 .orElseThrow(NotFoundException::new);
     }
 
-    public Response upload(final long userId, final InputStream body, final HttpHeaders httpHeaders)
+    /** {@code 201} when the user had no picture, {@code 204} when it replaced one. */
+    public Response upload(
+            final long userId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
         requireUser(userId);
         final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.image());
@@ -64,8 +68,8 @@ public final class UserProfilePictureHttpSupport {
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
         formValidationSupport.validate(ProfilePictureRestForm.of(bytes, contentType));
-        userService.updateProfilePicture(userId, "profile-picture", contentType, bytes);
-        return Response.noContent().build();
+        final boolean created = userService.updateProfilePicture(userId, "profile-picture", contentType, bytes);
+        return BinaryContentResponses.stored(created, RestUriUtils.userProfilePictureUri(uriInfo, userId));
     }
 
     public Response delete(final long userId) {

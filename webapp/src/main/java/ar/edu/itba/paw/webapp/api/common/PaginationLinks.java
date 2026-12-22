@@ -32,11 +32,26 @@ public final class PaginationLinks {
         builder.link(buildPageLink(base, totalPages, pageSize), "last");
 
         if (page > 1) {
-            builder.link(buildPageLink(base, page - 1, pageSize), "prev");
+            // Past the end, the previous page with items is the last one.
+            builder.link(buildPageLink(base, Math.min(page - 1, totalPages), pageSize), "prev");
         }
         if (page < totalPages) {
             builder.link(buildPageLink(base, page + 1, pageSize), "next");
         }
+    }
+
+    /**
+     * The answer for a page with no items: a 204, which carries {@code first}, {@code last} and {@code prev} when the
+     * collection has items on earlier pages, so a client past the end can go back.
+     */
+    public static Response emptyPage(
+            final UriInfo uriInfo,
+            final int page,
+            final int pageSize,
+            final long totalItems) {
+        final Response.ResponseBuilder builder = Response.noContent();
+        add(builder, uriInfo, page, pageSize, (int) totalItems);
+        return builder.build();
     }
 
     private static String buildPageLink(final UriBuilder base, final int page, final int pageSize) {

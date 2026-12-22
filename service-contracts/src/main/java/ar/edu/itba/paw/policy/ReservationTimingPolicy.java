@@ -24,4 +24,10 @@ public interface ReservationTimingPolicy {
      * at the moment the owner marked the car returned. A value less than 1 disables the auto-skip job.
      */
     int getReviewAutoSkipDays();
+
+    /**
+     * Days after the planned return ({@code endDate}) after which a started reservation whose owner never marked
+     * the return is finished by the scheduler ({@code app.reservation.auto-finish-days-after-end}).
+     */
+    int getAutoFinishDaysAfterEnd();
 }

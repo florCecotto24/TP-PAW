@@ -305,7 +305,6 @@ describe('openapi.yaml contract (frontend)', () => {
       'paymentRefundRequired',
       'hasPaymentReceipt',
       'hasRefundReceipt',
-      'ownerCbu',
       'pickupStreet',
       'pickupNumber',
       'pickupNeighborhood',
@@ -470,7 +469,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'otpCodeTtlMinutes',
     ];
     const chatKeys = ['maxAttachmentMegabytes', 'messageMaxLength', 'historyPageSize'];
-    const reviewKeys = ['commentMaxLength'];
+    const reviewKeys = ['commentMaxLength', 'autoSkipDays'];
     const listingKeys = [
       'pricePerDayMin',
       'addressStreetMaxLength',

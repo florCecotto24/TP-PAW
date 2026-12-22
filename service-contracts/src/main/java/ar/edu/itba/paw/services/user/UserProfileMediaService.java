@@ -17,13 +17,13 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
 public interface UserProfileMediaService {
 
     /** See {@link UserService#updateProfilePicture(long, String, String, byte[])}. */
-    void updateProfilePicture(long userId, String originalFilename, String contentType, byte[] data);
+    boolean updateProfilePicture(long userId, String originalFilename, String contentType, byte[] data);
 
     /** See {@link UserService#clearProfilePicture(long)}. */
     void clearProfilePicture(long userId);
 
     /** See {@link UserService#uploadProfileDocument(long, UserDocumentType, String, String, byte[])}. */
-    void uploadProfileDocument(
+    boolean uploadProfileDocument(
             long userId, UserDocumentType documentType, String originalFilename, String contentType, byte[] data);
 
     /** See {@link UserService#clearProfileDocument(long, UserDocumentType)}. */

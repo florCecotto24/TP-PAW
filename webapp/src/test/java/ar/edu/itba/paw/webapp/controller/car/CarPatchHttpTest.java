@@ -49,6 +49,7 @@ class CarPatchHttpTest {
     private static final String ADMIN = "admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String PLATE = "PAT001";
+    private static final long BRAND_ID = 9001;
 
     @Autowired
     private DataSource dataSource;
@@ -85,7 +86,7 @@ class CarPatchHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "car_models", "car_brands", "users");
     }
 
     @ParameterizedTest
@@ -159,6 +160,28 @@ class CarPatchHttpTest {
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
         assertEquals("active", carColumn("status"));
         assertEquals("Original", carColumn("description"));
+    }
+
+    @Test
+    void testADescriptionLongerThanTheModelLimitIsAccepted() throws Exception {
+        // 1.Arrange — the description and the model name have been validated once each, model last
+        final String description = "A".repeat(39);
+        // HSQLDB identities start at 0, which no URN accepts.
+        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Limits', TRUE)", BRAND_ID);
+        assertEquals(HttpServletResponse.SC_OK, patch("{\"description\": \"Short\"}", OWNER).getStatus());
+        assertEquals(HttpServletResponse.SC_CREATED, api.post(
+                "/models",
+                VndMediaType.MODEL_V1_JSON,
+                "{\"brand\": \"/brands/" + BRAND_ID + "\", \"name\": \"Limit\", \"type\": \"sedan\"}",
+                VndMediaType.MODEL_V1_JSON,
+                ApiHttpClient.basic(OWNER, PASSWORD)).getStatus());
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"description\": \"" + description + "\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(description, carColumn("description"));
     }
 
     @Test

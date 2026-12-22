@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
@@ -7,7 +8,8 @@ import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
 import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
-import { patchCarStatus } from '../api';
+import { sameResource } from '../../../api/uri';
+import { fetchAdminUserLinks, patchCarStatus } from '../api';
 import {
   ADMIN_CAR_STATUS_FILTERS,
   parseAdminCarStatus,
@@ -20,6 +22,7 @@ import { idFromSelf, type CarDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 import { carDetailTo } from '../../../routes/navigationState';
+import { STATUS_BADGE } from '../../owner/types';
 
 type PendingCarAction = { car: CarDto; mode: 'pause' | 'resume' };
 
@@ -48,6 +51,8 @@ export default function AdminCarsPage() {
     ready: !list.loading && !list.error,
   });
 
+  const adminLinks = useQuery({ queryKey: ['admin', 'admin-user-links'], queryFn: fetchAdminUserLinks });
+
   const onStatusFilterChange = (value: AdminCarStatusFilter) => {
     setSearchParams(withPageIndex(withAdminCarStatus(searchParams, value), 0));
   };
@@ -68,14 +73,15 @@ export default function AdminCarsPage() {
     }
   };
 
-  const displayError = actionError ?? (list.error ? errorMessage(list.error) : null);
+  const loadError = list.error ?? adminLinks.error;
+  const displayError = actionError ?? (loadError ? errorMessage(loadError) : null);
   const modalKey = pending?.mode === 'resume' ? 'admin.cars.resumeModal' : 'admin.cars.pauseModal';
 
   return (
     <>
       <AdminPageHeader title={t('admin.cars.title')} subtitle={t('admin.cars.subtitle')} />
 
-      <div className="mb-3">
+      <div className="mb-4">
         <label className="form-label small mb-1" htmlFor="adminCarStatus">
           {t('admin.cars.filter.status')}
         </label>
@@ -97,14 +103,14 @@ export default function AdminCarsPage() {
       {list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.loading && list.items.length === 0 ? (
-        <EmptyState icon="car-front" title={t('admin.cars.empty')} inCard />
+        <EmptyState icon="bi-car-front" title={t('admin.cars.empty')} inCard />
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white overflow-hidden">
+        <div className="card ry-glass-flat rounded-4 overflow-hidden">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0 admin-table admin-table--cars">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th scope="col">{t('admin.cars.col.car')}</th>
                   <th scope="col">{t('admin.cars.col.plate')}</th>
@@ -117,18 +123,24 @@ export default function AdminCarsPage() {
                   const carId = idFromSelf(car.links);
                   const carDetailLink = carDetailTo(carId, car.links.self);
                   const busy = busyLink === car.links.self;
-                  const canPause = car.status === 'active' || car.status === 'paused';
+                  const ownerIsAdmin = (adminLinks.data ?? []).some((link) => sameResource(link, car.links.owner));
+                  const canPause =
+                    adminLinks.isSuccess && !ownerIsAdmin && (car.status === 'active' || car.status === 'paused');
                   const canUnpause = car.status === 'admin_paused';
                   return (
                     <tr key={car.links.self}>
-                      <td>
-                        {car.brandName} {car.modelName}
+                      <td title={`${car.brandName} ${car.modelName}`}>
+                        <span className="admin-table__main">{car.brandName} {car.modelName}</span>
                         {car.year ? <span className="text-secondary"> ({car.year})</span> : null}
                       </td>
                       <td>{car.plate}</td>
-                      <td>{t(`admin.cars.statuses.${car.status}`)}</td>
+                      <td>
+                        <span className={`badge ${STATUS_BADGE[car.status]}`}>
+                          {t(`admin.cars.statuses.${car.status}`)}
+                        </span>
+                      </td>
                       <td className="text-end admin-table__cell--wrap">
-                        <div className="d-flex flex-wrap gap-1 justify-content-end">
+                        <div className="d-flex flex-wrap gap-2 justify-content-end">
                           <Link
                             to={carDetailLink.pathname}
                             state={carDetailLink.state}

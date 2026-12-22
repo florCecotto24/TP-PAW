@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
+import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.user.User;
@@ -20,7 +21,7 @@ final class UserLinks {
             return buildDeleted(user, uriInfo);
         }
         return UserLinksDto.ofSelf(RestUriUtils.userUri(uriInfo, user.getId()).toString())
-                .withProfilePicture(RestUriUtils.userProfilePictureUri(uriInfo, user.getId()).toString())
+                .withProfilePicture(profilePictureUri(user, uriInfo))
                 .withCars(RestUriUtils.userCarsUri(uriInfo, user.getId()).toString())
                 .withReservations(RestUriUtils.userReservationsUri(uriInfo, user.getId()).toString())
                 .withOwnedReservations(RestUriUtils.userOwnedReservationsUri(uriInfo, user.getId()).toString())
@@ -38,7 +39,7 @@ final class UserLinks {
             return buildDeleted(user, uriInfo);
         }
         return UserLinksDto.ofSelf(RestUriUtils.userUri(uriInfo, user.getId()).toString())
-                .withProfilePicture(RestUriUtils.userProfilePictureUri(uriInfo, user.getId()).toString())
+                .withProfilePicture(profilePictureUri(user, uriInfo))
                 .withCars(RestUriUtils.userCarsUri(uriInfo, user.getId()).toString())
                 .withReviews(RestUriUtils.userReviewsUri(uriInfo, user.getId()).toString());
     }
@@ -52,7 +53,17 @@ final class UserLinks {
             return UserLinksDto.ofSelf(RestUriUtils.userUri(uriInfo, user.getId()).toString());
         }
         return UserLinksDto.ofSelf(RestUriUtils.userUri(uriInfo, user.getId()).toString())
-                .withProfilePicture(RestUriUtils.userProfilePictureUri(uriInfo, user.getId()).toString());
+                .withProfilePicture(profilePictureUri(user, uriInfo));
+    }
+
+    /**
+     * The photo's URL carries the current image as its version, so a new photo is a new URL and no cache
+     * (the browser's or the SPA's) keeps showing the old one. Without a photo, the bare URL.
+     */
+    private static String profilePictureUri(final User user, final UriInfo uriInfo) {
+        final UriBuilder uri = UriBuilder.fromUri(RestUriUtils.userProfilePictureUri(uriInfo, user.getId()));
+        user.getProfilePictureId().ifPresent(imageId -> uri.queryParam("v", imageId));
+        return uri.build().toString();
     }
 
     /**

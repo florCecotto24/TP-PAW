@@ -1,12 +1,14 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../i18n/dateFormat';
+import { formatCurrency } from '../../../api/format';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
 import { pageIndexFromParams } from '../../../api/pageParam';
 import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
+import { statusBadgeClass } from '../../../components/ryden/reservation/ReservationCard';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
 import { idFromSelf, type ReservationSummaryDto } from '../types';
@@ -48,19 +50,20 @@ export default function AdminReservationsPage() {
       {guardLoading || list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.loading && list.items.length === 0 ? (
-        <EmptyState icon="calendar-check" title={t('admin.reservations.empty')} inCard />
+        <EmptyState icon="bi-calendar-check" title={t('admin.reservations.empty')} inCard />
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white overflow-hidden">
+        <div className="card ry-glass-flat rounded-4 overflow-hidden">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0 admin-table admin-table--reservations">
-              <thead className="table-light">
+              <thead>
                 <tr>
+                  <th scope="col">{t('admin.reservations.col.car')}</th>
                   <th scope="col">{t('admin.reservations.col.start')}</th>
                   <th scope="col">{t('admin.reservations.col.end')}</th>
                   <th scope="col">{t('admin.reservations.col.status')}</th>
-                  <th scope="col">{t('admin.reservations.col.total')}</th>
+                  <th scope="col" className="text-end">{t('admin.reservations.col.total')}</th>
                   <th scope="col" className="text-end admin-table__cell--wrap">{t('admin.reservations.col.actions')}</th>
                 </tr>
               </thead>
@@ -69,10 +72,17 @@ export default function AdminReservationsPage() {
                   const reservationId = idFromSelf(reservation.links);
                   return (
                     <tr key={reservation.links.self}>
+                      <td className="admin-table__main" title={`${reservation.brandName} ${reservation.modelName}`}>
+                        {reservation.brandName} {reservation.modelName}
+                      </td>
                       <td>{formatDateTime(reservation.startDate, i18n.language)}</td>
                       <td>{formatDateTime(reservation.endDate, i18n.language)}</td>
-                      <td>{t(`admin.reservations.statuses.${reservation.status}`)}</td>
-                      <td>{reservation.totalPrice}</td>
+                      <td>
+                        <span className={`badge ${statusBadgeClass(reservation.status)}`}>
+                          {t(`admin.reservations.statuses.${reservation.status}`)}
+                        </span>
+                      </td>
+                      <td className="text-end">{formatCurrency(reservation.totalPrice)}</td>
                       <td className="text-end admin-table__cell--wrap">
                         {(() => {
                           const chatLink = adminReservationChatTo(

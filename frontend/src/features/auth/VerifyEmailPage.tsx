@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
-import { apiErrorMessage, isRejectedCode } from './errorMessage';
+import { apiErrorMessage, isRejectedCode } from '../../api/apiErrorMessage';
 import { paths } from '../../routes/paths';
 import { requestVerificationCode } from './accountCodes';
 import { consumeReturnTo, readFromState } from './returnTo';
@@ -81,7 +81,7 @@ export default function VerifyEmailPage() {
     <div className="auth-page__shell auth-page__shell--simple auth-page__shell--tall-form">
       <div className="auth-page__main">
         <div className="auth-page__card-wrap auth-page__card-wrap--wide">
-          <div className="bg-white rounded-4 shadow-sm p-4 p-md-5">
+          <div className="ry-glass-flat rounded-4 p-4 p-md-5">
             <h1 className="h4 mb-3">{t('auth.verify.title')}</h1>
             <p className="text-muted small mb-4">{t('auth.verify.intro')}</p>
 

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.file;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,6 +98,27 @@ public class ImageServiceImpl implements ImageService {
         final Optional<BinaryContent> variant = imageDao.findVariant(id, size)
                 .map(v -> new BinaryContent(v.getData(), v.getContentType(), size.paramValue() + "-" + id));
         return variant.isPresent() ? variant : getImageContent(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findImageIdsWithUncheckedVariantsAfter(final long afterId, final int limit) {
+        return imageDao.findImageIdsWithUncheckedVariantsAfter(afterId, limit);
+    }
+
+    @Override
+    @Transactional
+    public void buildMissingVariants(final long imageId) {
+        final Optional<Image> image = imageDao.getImageById(imageId);
+        if (image.isEmpty() || image.get().isVariantsChecked()) {
+            return;
+        }
+        ImageResizer.variantsOf(image.get().getData()).forEach((size, resized) -> {
+            if (imageDao.findVariant(imageId, size).isEmpty()) {
+                imageDao.createVariant(imageId, size, resized.contentType(), resized.data());
+            }
+        });
+        imageDao.markVariantsChecked(imageId);
     }
 
     @Override

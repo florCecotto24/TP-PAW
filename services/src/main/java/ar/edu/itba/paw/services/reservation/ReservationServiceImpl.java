@@ -23,6 +23,8 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.reservation.ReservationCarStatsDao;
@@ -353,12 +355,12 @@ public class ReservationServiceImpl implements ReservationService {
     public Reservation patchReservation(
             final long viewerUserId,
             final long reservationId,
-            final Reservation.Status cancellationStatus,
+            final Reservation.Status status,
             final Boolean carReturned,
             final String fromDateTimeWall,
             final String untilDateTimeWall) {
         return workflowService.patchReservation(
-                viewerUserId, reservationId, cancellationStatus, carReturned, fromDateTimeWall, untilDateTimeWall);
+                viewerUserId, reservationId, status, carReturned, fromDateTimeWall, untilDateTimeWall);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -379,12 +381,18 @@ public class ReservationServiceImpl implements ReservationService {
         return schedulerService.transitionAcceptedReservationsToStarted();
     }
 
+    // Deliberately NOT @Transactional, as the start transition above: each row commits on its own.
+    @Override
+    public int finishOverdueStartedReservations() {
+        return schedulerService.finishOverdueStartedReservations();
+    }
+
     @Override
     @Transactional
-    public void attachPaymentReceipt(
+    public boolean attachPaymentReceipt(
             final long riderId, final long reservationId,
             final String originalFilename, final String contentType, final byte[] data) {
-        paymentService.attachPaymentReceipt(riderId, reservationId, originalFilename, contentType, data);
+        return paymentService.attachPaymentReceipt(riderId, reservationId, originalFilename, contentType, data);
     }
 
     @Override
@@ -408,10 +416,10 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    public void attachRefundReceiptByOwner(
+    public boolean attachRefundReceiptByOwner(
             final long ownerUserId, final long reservationId,
             final String originalFilename, final String contentType, final byte[] data) {
-        paymentService.attachRefundReceiptByOwner(ownerUserId, reservationId, originalFilename, contentType, data);
+        return paymentService.attachRefundReceiptByOwner(ownerUserId, reservationId, originalFilename, contentType, data);
     }
 
     @Override
@@ -451,6 +459,12 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public int sweepRefundOverdueAndBlockOwners() {
         return paymentService.sweepRefundOverdueAndBlockOwners();
+    }
+
+    /** Not {@code @Transactional}: each owner is unblocked in its own transaction (see the payment service). */
+    @Override
+    public int unblockOwnersWithoutOverdueRefundProof() {
+        return paymentService.unblockOwnersWithoutOverdueRefundProof();
     }
 
     // ---------------------------------------------------------------------------------------
@@ -588,6 +602,12 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Reservation> findReservationsCancelledByAdminPause(final long carId) {
+        return reservationDao.findReservationsCancelledByAdminPause(carId);
+    }
+
+    @Override
     @Transactional
     public int markCarReturned(final long reservationId, final long ownerUserId) {
         return reservationDao.markCarReturned(reservationId, ownerUserId);
@@ -595,16 +615,23 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    public int attachPaymentReceiptAndAccept(
-            final long reservationId, final long riderId, final long storedFileId) {
-        return reservationDao.attachPaymentReceiptAndAccept(reservationId, riderId, storedFileId);
+    public ReceiptAttachment attachPaymentReceipt(
+            final long reservationId, final long riderId, final long storedFileId, final OffsetDateTime now) {
+        return reservationDao.attachPaymentReceipt(reservationId, riderId, storedFileId, now);
     }
 
     @Override
     @Transactional
-    public int attachRefundReceipt(
-            final long reservationId, final long ownerUserId, final long storedFileId) {
-        return reservationDao.attachRefundReceipt(reservationId, ownerUserId, storedFileId);
+    public PaymentConfirmation acceptWithPaymentReceipt(
+            final long reservationId, final long riderId, final OffsetDateTime now) {
+        return reservationDao.acceptWithPaymentReceipt(reservationId, riderId, now);
+    }
+
+    @Override
+    @Transactional
+    public ReceiptAttachment attachRefundReceipt(
+            final long reservationId, final long ownerUserId, final long storedFileId, final OffsetDateTime now) {
+        return reservationDao.attachRefundReceipt(reservationId, ownerUserId, storedFileId, now);
     }
 
     @Override
@@ -612,6 +639,12 @@ public class ReservationServiceImpl implements ReservationService {
     public int cancelPendingMissingPaymentProofIfEligible(
             final long reservationId, final OffsetDateTime now) {
         return reservationDao.cancelPendingMissingPaymentProofIfEligible(reservationId, now);
+    }
+
+    @Override
+    @Transactional
+    public int acceptPendingWithPaymentReceiptPastDeadline(final long reservationId, final OffsetDateTime now) {
+        return reservationDao.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now);
     }
 
     @Override
@@ -630,6 +663,19 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public int transitionAcceptedToStartedIfDue(final long reservationId, final OffsetDateTime now) {
         return reservationDao.transitionAcceptedToStartedIfDue(reservationId, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findStartedReservationIdsWithEndOnOrBefore(final OffsetDateTime cutoff) {
+        return reservationDao.findStartedReservationIdsWithEndOnOrBefore(cutoff);
+    }
+
+    @Override
+    @Transactional
+    public int finishStartedIfOverdue(
+            final long reservationId, final OffsetDateTime cutoff, final OffsetDateTime now) {
+        return reservationDao.finishStartedIfOverdue(reservationId, cutoff, now);
     }
 
     @Override
@@ -729,6 +775,12 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public long countOverdueRefundProofsForOwner(final long ownerUserId, final OffsetDateTime now) {
         return reservationRefundProofDao.countOverdueRefundProofsForOwner(ownerUserId, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(final OffsetDateTime now) {
+        return reservationRefundProofDao.findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(now);
     }
 
     @Override

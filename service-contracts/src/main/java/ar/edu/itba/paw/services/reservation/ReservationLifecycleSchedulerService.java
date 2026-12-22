@@ -48,6 +48,13 @@ public interface ReservationLifecycleSchedulerService {
      */
     int transitionAcceptedReservationsToStarted();
 
+    /**
+     * Scheduled job: finishes the {@code started} reservations whose planned return passed more than
+     * {@code app.reservation.auto-finish-days-after-end} days ago, so a trip nobody closed stops holding the
+     * accounts and the car. The return stays unmarked: the owner can still mark it to open their review.
+     */
+    int finishOverdueStartedReservations();
+
     /** Counts reservations per status bucket for the owner's car dashboard charts. */
     Map<String, Long> countCarReservationsByStatus(long ownerId, long carId);
 

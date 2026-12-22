@@ -12,7 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 
 /**
- * Per-row transactional helper for the payment-proof expiration sweep. Extracted into its own
+ * Per-row transactional helper for the payment-proof expiration sweep, which cancels a reservation without
+ * receipt and accepts one whose receipt the rider stored but never confirmed. Extracted into its own
  * {@code @Component} (rather than a private method on {@link ReservationPaymentServiceImpl}) so the
  * {@code REQUIRES_NEW} boundary is honoured: a self-invocation through {@code this.} would bypass the
  * Spring proxy and never start a new transaction. Each cancellation therefore commits (or rolls back)
@@ -33,7 +34,7 @@ public class ExpiredPaymentProofRowCanceller {
     /**
      * Cancels the reservation in its own transaction iff it is still an expired, receipt-less PENDING row
      * (the guard lives in {@code cancelPendingMissingPaymentProofIfEligible}, under a pessimistic write
-     * lock, so a concurrent payment-proof upload cannot be clobbered — see the TOCTOU guard).
+     * lock, so a concurrent payment-proof upload cannot be clobbered).
      *
      * @return the refreshed reservation if it was actually cancelled, or empty if it no longer qualified
      *         (e.g. the rider paid in the meantime) or could not be reloaded.
@@ -45,6 +46,22 @@ public class ExpiredPaymentProofRowCanceller {
         }
         // JOIN FETCH car/owner/catalog before this REQUIRES_NEW TX ends — the caller sends mail
         // after commit, outside any persistence session.
+        return reservationService.getReservationById(reservationId);
+    }
+
+    /**
+     * Accepts the reservation in its own transaction iff it is still an expired PENDING row with a receipt
+     * stored in time that the rider never confirmed: the payment proof is there, so the deadline does not
+     * cancel it.
+     *
+     * @return the refreshed reservation if it was actually accepted, or empty if it no longer qualified.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<Reservation> acceptExpiredReservationWithReceipt(
+            final long reservationId, final OffsetDateTime now) {
+        if (reservationService.acceptPendingWithPaymentReceiptPastDeadline(reservationId, now) <= 0) {
+            return Optional.empty();
+        }
         return reservationService.getReservationById(reservationId);
     }
 }

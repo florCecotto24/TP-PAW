@@ -2,7 +2,7 @@ import { sessionClient } from '../../session/sessionStore';
 import { collectionQueryPath, getCollectionPath } from '../../api/apiDiscovery';
 import { MediaTypes } from '../../api/mediaTypes';
 import { openAuthenticatedBinary as openAuthenticatedBinaryCore } from '../../api/openAuthenticatedBinary';
-import type { ApiResponse } from '../../api/client';
+import { followAllPages, type ApiResponse } from '../../api/client';
 import type { UserDto } from '../../api/types';
 import type { BrandDto, CarDto, CarStatus, ModelDto } from './types';
 
@@ -78,6 +78,16 @@ export async function patchCarStatus(
     accept: MediaTypes.carPrivate,
     contentType: MediaTypes.car,
   });
+}
+
+/** Self links of every admin: the users a car's `links.owner` is compared against. */
+export async function fetchAdminUserLinks(): Promise<string[]> {
+  const res = await followAllPages<UserDto>(
+    sessionClient,
+    collectionQueryPath('users', { role: 'admin' }),
+    { accept: MediaTypes.userPrivate },
+  );
+  return (res.data ?? []).map((u) => u.links.self);
 }
 
 export interface CreateAdminUserPayload {

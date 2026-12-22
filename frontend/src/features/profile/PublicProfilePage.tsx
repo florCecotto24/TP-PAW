@@ -3,6 +3,7 @@ import { useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
+import { formatDecimal } from '../../i18n/numberFormat';
 import { ApiErrorView, Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
 import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
 import { useUserBrief } from '../browse/hooks';
@@ -69,7 +70,7 @@ export default function PublicProfilePage() {
       <div className="row g-4">
         <div className="col-12">
             {/* Header card */}
-            <section className="card border-0 shadow-sm rounded-4 counterparty-section-card counterparty-header-card">
+            <section className="card ry-glass-flat rounded-4 counterparty-section-card">
               <div className="card-body p-4">
                 <div className="d-flex flex-column flex-md-row align-items-start gap-4">
                   <Avatar src={shown.avatarUrl ?? undefined} alt={name} initials={init} />
@@ -85,7 +86,7 @@ export default function PublicProfilePage() {
                     <div className="d-flex align-items-center gap-2 mt-2">
                       {rating != null ? (
                         <>
-                          <span className="counterparty-rating-value">{rating.toFixed(1)}</span>
+                          <span className="counterparty-rating-value">{formatDecimal(rating)}</span>
                           <ReviewStarsRow {...starsFromRating(rating)} />
                           {reviewCount > 0 && (
                             <span className="text-secondary small">
@@ -152,7 +153,7 @@ function UserCars({ user }: { user: UserDto }) {
   const loadMoreError = carsQuery.isFetchNextPageError;
 
   return (
-    <section className="counterparty-section-card counterparty-reviews-card card border-0 shadow-sm rounded-4 mt-4">
+    <section className="counterparty-section-card card ry-glass-flat rounded-4 mt-4">
       <div className="card-body p-4">
         <div className="mb-3">
           <h2 className="h5 fw-semibold mb-1">{t('profile.public.activeCars')}</h2>
@@ -235,7 +236,7 @@ function UserReviews({
   const { t } = useTranslation();
 
   return (
-    <section className="counterparty-section-card counterparty-reviews-card card border-0 shadow-sm rounded-4 mt-4">
+    <section className="counterparty-section-card card ry-glass-flat rounded-4 mt-4">
       <div className="card-body p-4">
         <h2 className="h5 fw-semibold mb-3">{t('profile.public.reviews')}</h2>
 

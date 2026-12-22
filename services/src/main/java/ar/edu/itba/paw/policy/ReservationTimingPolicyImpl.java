@@ -15,6 +15,7 @@ public final class ReservationTimingPolicyImpl implements ReservationTimingPolic
     private final int returnReminderHoursBeforeCheckout;
     private final int maxBillableDaysPerReservation;
     private final int reviewAutoSkipDays;
+    private final int autoFinishDaysAfterEnd;
 
     @Autowired
     public ReservationTimingPolicyImpl(final Environment environment) {
@@ -29,6 +30,8 @@ public final class ReservationTimingPolicyImpl implements ReservationTimingPolic
                 readPositiveInt(environment, "app.reservation.return-reminder-hours-before-checkout", 2);
         this.maxBillableDaysPerReservation = readPositiveInt(environment, "app.reservation.max-billable-days", 30);
         this.reviewAutoSkipDays = readNonNegativeInt(environment, "app.reservation.review-auto-skip-days", 15);
+        this.autoFinishDaysAfterEnd =
+                readPositiveInt(environment, "app.reservation.auto-finish-days-after-end", 3);
     }
 
     private static int readPositiveInt(final Environment env, final String key, final int defaultValue) {
@@ -80,5 +83,10 @@ public final class ReservationTimingPolicyImpl implements ReservationTimingPolic
     @Override
     public int getReviewAutoSkipDays() {
         return reviewAutoSkipDays;
+    }
+
+    @Override
+    public int getAutoFinishDaysAfterEnd() {
+        return autoFinishDaysAfterEnd;
     }
 }

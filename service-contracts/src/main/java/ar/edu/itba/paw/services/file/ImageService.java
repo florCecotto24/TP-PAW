@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.file;
 
+import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.file.Image;
@@ -31,6 +32,16 @@ public interface ImageService {
      * already fits in that size, or its format could not be decoded). {@code null} means the original.
      */
     Optional<BinaryContent> getImageContent(long id, ImageSize size);
+
+    /** Up to {@code limit} ids, ascending and above {@code afterId}, of the images whose copies were never built. */
+    List<Long> findImageIdsWithUncheckedVariantsAfter(long afterId, int limit);
+
+    /**
+     * Builds the reduced copies image {@code imageId} is missing and marks it checked, in one transaction. A
+     * small or undecodable image gets none and is marked checked all the same. Does nothing when the image is
+     * gone or already checked.
+     */
+    void buildMissingVariants(long imageId);
 
     /** Removes the image row when it exists. */
     void deleteImage(long id);

@@ -8,16 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 
 import javax.imageio.ImageIO;
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
+import javax.ws.rs.core.MediaType;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -181,15 +184,49 @@ class UserProfilePictureHttpTest {
     }
 
     @Test
+    void testAClientThatAcceptsNoImageTypeIsNotAcceptable() throws Exception {
+        // 1.Arrange — the client only takes JSON
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(picture(WITH_PICTURE), MediaType.APPLICATION_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
+    }
+
+    @Test
+    void testAFirstPictureIsCreatedAtItsOwnUri() throws Exception {
+        // 1.Arrange — WITHOUT_PICTURE has none
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                put(WITHOUT_PICTURE, basic(WITHOUT_PICTURE), "image/png", png(8, 8));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertTrue(response.getHeader("Location").endsWith(picture(WITHOUT_PICTURE)), response.getHeader("Location"));
+    }
+
+    @Test
+    void testReplacingAPictureAnswersNoContent() throws Exception {
+        // 1.Arrange — WITH_PICTURE already has one
+
+        // 2.Act
+        final MockHttpServletResponse response = put(WITH_PICTURE, basic(WITH_PICTURE), "image/png", png(8, 8));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
     void testTheUserUploadsAPictureAndItIsStoredForThem() throws Exception {
         // 1.Arrange — WITHOUT_PICTURE has none
         final byte[] upload = png(8, 8);
 
         // 2.Act
-        final MockHttpServletResponse response = put(WITHOUT_PICTURE, basic(WITHOUT_PICTURE), "image/png", upload);
+        put(WITHOUT_PICTURE, basic(WITHOUT_PICTURE), "image/png", upload);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(
                 jdbcTemplate, "users", "email = '" + WITHOUT_PICTURE + "' AND profile_picture_id IS NOT NULL"));
     }
@@ -208,7 +245,7 @@ class UserProfilePictureHttpTest {
     }
 
     @Test
-    void testAFileThatIsNotAnImageIsRejectedAndNothingIsStored() throws Exception {
+    void testAFileThatIsNotAnImageIsAnUnsupportedMediaTypeAndNothingIsStored() throws Exception {
         // 1.Arrange — a text file declared as such
 
         // 2.Act
@@ -216,20 +253,29 @@ class UserProfilePictureHttpTest {
                 WITHOUT_PICTURE, basic(WITHOUT_PICTURE), "text/plain", "hello".getBytes());
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
         assertNull(jdbcTemplate.queryForObject(
                 "SELECT profile_picture_id FROM users WHERE email = ?", Long.class, WITHOUT_PICTURE));
     }
 
-    @Test
-    void testAnEmptyBodyIsRejected() throws Exception {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "es|El archivo que subiste está vacío.",
+        "en|The uploaded file is empty."
+    })
+    void testAnEmptyBodyIsRejectedWithTheEmptyFileMessage(final String language, final String message)
+            throws Exception {
         // 1.Arrange — an image type with no bytes
 
         // 2.Act
-        final MockHttpServletResponse response = put(WITHOUT_PICTURE, basic(WITHOUT_PICTURE), "image/png", new byte[0]);
+        final MockHttpServletResponse response = api.put(
+                picture(WITHOUT_PICTURE), "image/png", new byte[0], null, basic(WITHOUT_PICTURE),
+                request -> request.addHeader("Accept-Language", language));
 
         // 3.Assert
+        final String answer = response.getContentAsString(StandardCharsets.UTF_8);
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(answer.contains(message), answer);
     }
 
     @Test

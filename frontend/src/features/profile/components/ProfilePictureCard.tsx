@@ -2,18 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
 import { Avatar } from '../../../components/ryden';
+import { apiErrorMessage } from '../../../api/apiErrorMessage';
+import { ApiError } from '../../../api/client';
 import { profilePictureAssetUrl } from '../../../api/uri';
 import { formatMonthYear } from '../../../i18n/dateFormat';
 import { deleteProfilePicture, uploadProfilePicture } from '../api';
 import type { UserDto } from '../types';
 
-export default function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () => void }) {
+export default function ProfilePictureCard({
+  user,
+  onChanged,
+}: {
+  user: UserDto;
+  onChanged: () => Promise<void> | void;
+}) {
   const { t, i18n } = useTranslation();
   const hasPicture = user.hasProfilePicture === true;
   const pictureLink = hasPicture ? (profilePictureAssetUrl(user.links) ?? undefined) : undefined;
   const fileRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
+
+  function pictureErrorMessage(err: unknown, picked?: File): string {
+    if (err instanceof ApiError && err.status === 400 && picked && !picked.type.startsWith('image/')) {
+      return t('error.byCode.image.contentType.notImage');
+    }
+    return apiErrorMessage(t, err);
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -24,16 +39,16 @@ export default function ProfilePictureCard({ user, onChanged }: { user: UserDto;
 
   const upload = useMutation({
     mutationFn: (file: File) => uploadProfilePicture(user, file),
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner('saved');
-      onChanged();
+      await onChanged();
     },
   });
   const remove = useMutation({
     mutationFn: () => deleteProfilePicture(user),
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner('removed');
-      onChanged();
+      await onChanged();
     },
   });
 
@@ -115,9 +130,7 @@ export default function ProfilePictureCard({ user, onChanged }: { user: UserDto;
           {user.memberSince && (
             <p className="profile-card__member-since">
               <span className="profile-card__member-since-label">{t('profile.me.memberSince')}</span>{' '}
-              <span className="profile-card__member-since-value">
-                {formatMonthYear(user.memberSince, i18n.language)}
-              </span>
+              <span>{formatMonthYear(user.memberSince, i18n.language)}</span>
             </p>
           )}
           {user.email && <p className="profile-card__email ryden-text-break">{user.email}</p>}
@@ -131,7 +144,7 @@ export default function ProfilePictureCard({ user, onChanged }: { user: UserDto;
       )}
       {(upload.isError || remove.isError) && (
         <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {t('profile.common.error')}
+          {pictureErrorMessage(upload.error ?? remove.error, upload.error ? upload.variables : undefined)}
         </div>
       )}
     </div>

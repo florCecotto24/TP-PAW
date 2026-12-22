@@ -8,7 +8,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -26,11 +28,12 @@ import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.util.time.WallDateTimeParsing;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
@@ -65,6 +68,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     private final CarService carService;
     private final ReservationMailComposer mailComposer;
     private final ReservationPaymentService reservationPaymentService;
+    private final ReservationBookingChecks bookingChecks;
 
     @Autowired
     public ReservationWorkflowServiceImpl(
@@ -86,6 +90,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         this.carService = carService;
         this.mailComposer = mailComposer;
         this.reservationPaymentService = reservationPaymentService;
+        this.bookingChecks = new ReservationBookingChecks(userService, carService);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -100,28 +105,29 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final Long availabilityId,
             final String fromDateTime,
             final String untilDateTime) {
+        // The car comes from the request body, so a car that does not exist is a bad request, not a missing resource.
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Defense in depth: the catalog already hides blocked-owner cars, but a direct POST should also fail.
         if (car.getOwner() != null && car.getOwner().isBlocked()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_OWNER_BLOCKED);
         }
         // Only ACTIVE cars are bookable. Paused / admin-paused / lack-doc / unavailable / deactivated
         // cars may still expose OFFERED availability rows, but a direct POST must be rejected regardless.
         if (car.getStatus() != Car.Status.ACTIVE) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
         final User rider = userService.getUserById(riderId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
         // A deleted account can no longer sign in, but a request authenticated just before its deletion
-        // committed still gets here. This check rejects it early; lockBookingRider closes the race.
+        // committed still gets here. This check rejects it early; the booking checks close the race under lock.
         if (rider.isDeleted()) {
             throw new UserDeletedException();
         }
         // Blocked riders may still authenticate (e.g. to finish in-progress trips) but must not
         // create new reservations. Existing reservations are left alone.
         if (rider.isBlocked()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_BLOCKED);
         }
         final OffsetDateTime[] interval = parseAndOrderInterval(fromDateTime, untilDateTime);
         final OffsetDateTime startDate = interval[0];
@@ -129,10 +135,10 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         pricingService.validateRiderReservationPricingInterval(
                 carId, availabilityId, startDate, endDate, car.getMinimumRentalDays());
         if (car.getOwner().getId() == rider.getId()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING);
         }
         if (!userReadinessService.hasUploadedLicenseAndIdentity(rider)) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_DOCUMENTATION_REQUIRED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_DOCUMENTATION_REQUIRED);
         }
         final String cbu;
         try {
@@ -160,37 +166,38 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         // Defense in depth: the security filter chain enforces that only the rider on a
         // still-unpaid PENDING reservation can reach this endpoint, but we re-check here so
         // a programmatic caller cannot bypass the same invariants.
+        // Only the rider changes the dates: the owner asking for it may not, whatever the state.
         final Reservation reservation = queryService.getRiderReservationById(riderId, reservationId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
         if (reservation.getStatus() != Reservation.Status.PENDING
                 || reservation.getPaymentReceiptFileId().isPresent()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
         }
         // An unpaid hold past its deadline is about to be cancelled by the scheduler; editing must not revive it.
         if (reservation.getPaymentProofDeadlineAt()
                 .map(OffsetDateTime.now(ZoneOffset.UTC)::isAfter)
                 .orElse(false)) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
         final OffsetDateTime[] interval = parseAndOrderInterval(fromDateTime, untilDateTime);
         final OffsetDateTime startDate = interval[0];
         final OffsetDateTime endDate = interval[1];
         final long carId = reservation.getCarId();
         final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Moving or extending the reservation window re-introduces bookability, so a car that
         // became non-ACTIVE after the reservation was created can no longer be edited.
         if (car.getStatus() != Car.Status.ACTIVE) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
         pricingService.validateRiderReservationPricingInterval(
                 carId, null, startDate, endDate, car.getMinimumRentalDays());
         carService.lockForReservationWrite(carId);
         // Re-check under the booking lock (TOCTOU vs pause / exhaustion / LACK_DOC).
         final Car lockedCar = carService.getCarById(carId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (lockedCar.getStatus() != Car.Status.ACTIVE) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
         requireParticipantsNotBlocked(lockedCar.getOwnerId(), riderId);
         if (reservationService.hasActiveOverlapByCarExcluding(carId, startDate, endDate, reservationId)) {
@@ -206,7 +213,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final int updated = reservationService.updateRiderPendingReservationPeriod(
                 reservationId, riderId, startDate, endDate, plan.total());
         if (updated == 0) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED);
         }
         // Replace the covering availability bridge so subsequent reads of the per-day plan reflect the
         // freshly chosen window (the rider may have moved the period onto different availability rows).
@@ -252,15 +259,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final Reservation.Status status,
             final OffsetDateTime paymentProofDeadlineAt,
             final String ownerCbu) {
-        lockBookingRider(riderId);
-        carService.lockForReservationWrite(carId);
-        // Re-check under the booking lock (TOCTOU vs pause / exhaustion / LACK_DOC).
-        final Car lockedCar = carService.getCarById(carId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-        if (lockedCar.getStatus() != Car.Status.ACTIVE) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
-        }
-        requireOwnerNotBlocked(lockedCar.getOwnerId());
+        // Re-check under the booking lock (TOCTOU vs pause / exhaustion / LACK_DOC / blocks).
+        final Car lockedCar = bookingChecks.lockBookable(riderId, carId);
         if (reservationService.hasActiveOverlapByCar(carId, startDate, endDate)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP);
         }
@@ -286,30 +286,13 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     private void requireParticipantsNotBlocked(final long ownerId, final long riderId) {
         requireOwnerNotBlocked(ownerId);
         if (userService.isBlocked(riderId)) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_BLOCKED);
         }
     }
 
     private void requireOwnerNotBlocked(final long ownerId) {
         if (userService.isBlocked(ownerId)) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_OWNER_BLOCKED);
-        }
-    }
-
-    /**
-     * Locks the rider row until commit and checks the re-read row. Account deletion locks the same row before
-     * checking that the user has no active reservations, so either this reservation commits first and the
-     * deletion sees it, or the deletion commits first and this check sees it. Called before the car lock: the
-     * deletion also locks the user before their cars, so the two cannot deadlock.
-     */
-    private void lockBookingRider(final long riderId) {
-        final User rider = userService.getUserByIdForUpdate(riderId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
-        if (rider.isDeleted()) {
-            throw new UserDeletedException();
-        }
-        if (rider.isBlocked()) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_BLOCKED);
+            throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_OWNER_BLOCKED);
         }
     }
 
@@ -321,32 +304,26 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     @Transactional
     public void cancelBlockingReservationsForAdminCarPause(final long carId) {
         final OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
-        for (final BlockingReservationProjection projection :
-                reservationService.findBlockingReservationsByCarId(carId)) {
-            reservationService.getReservationById(projection.getId())
-                    .ifPresent(reservation -> cancelReservationForAdminCarPause(reservation, nowUtc));
+        // One query for the rows and their mail data, one for their pickup places; a STARTED
+        // reservation is not among them: the car is already with the rider.
+        final List<Reservation> reservations = reservationService.findReservationsCancelledByAdminPause(carId);
+        final Map<Long, CarAvailability> pickups = reservationAvailabilityService
+                .findEffectivePickupAvailabilitiesForReservations(
+                        reservations.stream().map(Reservation::getId).toList());
+        for (final Reservation reservation : reservations) {
+            cancelForAdminPause(reservation, pickups.get(reservation.getId()), nowUtc);
         }
     }
 
-    private void cancelReservationForAdminCarPause(final Reservation r, final OffsetDateTime nowUtc) {
-        final long reservationId = r.getId();
-        switch (r.getStatus()) {
-            case PENDING, ACCEPTED, STARTED -> cancelConfirmedForAdminPause(reservationId, nowUtc);
-            default -> {
-                // no-op
-            }
-        }
-    }
-
-    private void cancelConfirmedForAdminPause(final long reservationId, final OffsetDateTime nowUtc) {
+    private void cancelForAdminPause(
+            final Reservation reservation, final CarAvailability pickup, final OffsetDateTime nowUtc) {
+        final long reservationId = reservation.getId();
         if (reservationService.applyAdminCarPauseCancellation(reservationId, refundDeadlineIfPaid(nowUtc)) == 0) {
             return;
         }
-        reservationService.getReservationById(reservationId).ifPresent(res -> {
-            sendCancellationEmails(res);
-            LOGGER.atInfo().addArgument(reservationId)
-                    .log("Admin car pause cancelled reservation id={}");
-        });
+        // The locked write refreshed this same managed row, so it carries the state it stored.
+        sendCancellationEmails(reservation, pickup);
+        LOGGER.atInfo().addArgument(reservationId).log("Admin car pause cancelled reservation id={}");
     }
 
     /** Candidate refund-proof deadline; the locked write keeps it only if the rider had paid. */
@@ -359,8 +336,13 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
      * a payment accepted in between must still trigger the owner's refund obligation.
      */
     private void sendCancellationEmails(final Reservation cancelled) {
+        sendCancellationEmails(cancelled, reservationAvailabilityService
+                .findEffectivePickupAvailabilityForReservation(cancelled.getId()).orElse(null));
+    }
+
+    private void sendCancellationEmails(final Reservation cancelled, final CarAvailability pickup) {
         final boolean refundRequired = cancelled.isPaymentRefundRequired();
-        mailComposer.sendCancellationEmail(cancelled, !refundRequired);
+        mailComposer.sendCancellationEmail(cancelled, pickup, !refundRequired);
         if (refundRequired) {
             reservationPaymentService.sendOwnerRefundProofObligationEmail(cancelled, false);
         }
@@ -429,12 +411,17 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     public Reservation patchReservation(
             final long viewerUserId,
             final long reservationId,
-            final Reservation.Status cancellationStatus,
+            final Reservation.Status status,
             final Boolean carReturned,
             final String fromDateTimeWall,
             final String untilDateTimeWall) {
-        if (cancellationStatus != null) {
-            final ReservationParticipantRole role = switch (cancellationStatus) {
+        if (status == Reservation.Status.ACCEPTED) {
+            if (queryService.getRiderReservationById(viewerUserId, reservationId).isEmpty()) {
+                throw ReservationAccessDeniedException.denied();
+            }
+            reservationPaymentService.acceptWithPaymentReceipt(viewerUserId, reservationId);
+        } else if (status != null) {
+            final ReservationParticipantRole role = switch (status) {
                 case CANCELLED_BY_RIDER -> ReservationParticipantRole.RIDER;
                 case CANCELLED_BY_OWNER -> ReservationParticipantRole.OWNER;
                 default -> throw ReservationCancelNotAllowedException.notAllowed();
@@ -466,24 +453,26 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     @Override
     @Transactional
     public void markCarReturnedByOwner(final long ownerUserId, final long reservationId) {
+        // Only the owner marks the return: the rider asking for it may not, whatever the state.
         final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
-                .orElseThrow(() -> new RiderReservationException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
+                .orElseThrow(() -> ReservationAccessDeniedException.withCode(
+                        MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
         if (!OffsetDateTime.now(ZoneOffset.UTC).isAfter(r.getEndDate())) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
         // ACCEPTED/STARTED follow the normal flow; FINISHED without carReturned lets the owner
         // unblock their review (review submission requires carReturned).
         if (r.getStatus() != Reservation.Status.ACCEPTED
                 && r.getStatus() != Reservation.Status.STARTED
                 && r.getStatus() != Reservation.Status.FINISHED) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
         if (r.isCarReturned()) {
             return;
         }
         final int updated = reservationService.markCarReturned(reservationId, ownerUserId);
         if (updated == 0) {
-            throw new RiderReservationException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
+            throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
         syncFinishedStatusWithCarReturned(ownerUserId, reservationId);
         LOGGER.atInfo().addArgument(ownerUserId).addArgument(reservationId)

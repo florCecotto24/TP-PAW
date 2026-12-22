@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { wrapTabTarget } from './focusTrap';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 export type ModalVariant = 'default' | 'danger' | 'warning';
@@ -23,6 +24,8 @@ export interface RydenModalProps {
   onOpenChange?: (open: boolean) => void;
   onConfirm?: () => void;
   onCancel?: () => void;
+  /** Control that takes the focus on open; the dialog itself by default. */
+  initialFocusRef?: RefObject<HTMLElement>;
   children?: ReactNode;
 }
 
@@ -49,6 +52,7 @@ export default function Modal({
   onOpenChange,
   onConfirm,
   onCancel,
+  initialFocusRef,
   children,
 }: RydenModalProps) {
   const { t } = useTranslation();
@@ -60,14 +64,21 @@ export default function Modal({
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
+    (initialFocusRef?.current ?? dialogRef.current)?.focus();
     return () => opener?.focus();
-  }, [open]);
+  }, [open, initialFocusRef]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && closable) onOpenChange?.(false);
+      if (e.key === 'Tab' && dialogRef.current) {
+        const target = wrapTabTarget(dialogRef.current, document.activeElement, e.shiftKey);
+        if (target) {
+          e.preventDefault();
+          target.focus();
+        }
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

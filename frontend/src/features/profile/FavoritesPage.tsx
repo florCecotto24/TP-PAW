@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CarCardImage from '../../components/CarCardImage';
-import { ConsumerCarCard, LoadingBlock, Pagination } from '../../components/ryden';
+import { ConsumerCarCard, EmptyState, LoadingBlock, Pagination } from '../../components/ryden';
 import { pageSizeFromLinks, totalPagesFromLinks } from '../../api/pageLinksCache';
 import { carDetailHref, carDtoToConsumerCard } from '../browse/carCardAdapter';
 import { useMyUserUri } from './hooks';
@@ -119,53 +119,42 @@ function FavoritesList({ user }: { user: UserDto }) {
           {t('profile.common.error')}
         </div>
       ) : showEmpty ? (
-        <div className="search-empty-state text-center">
-          <div className="search-empty-state__icon" aria-hidden="true">
-            <i className="bi bi-heart"></i>
-          </div>
-          <h2 className="h4 fw-semibold mb-2">{t('profile.favorites.emptyTitle')}</h2>
-          <p className="text-secondary mb-0 search-empty-state__text">{t('profile.favorites.empty')}</p>
-          <div className="search-empty-state__actions mt-4">
+        <EmptyState
+          icon="bi-heart"
+          title={t('profile.favorites.emptyTitle')}
+          description={t('profile.favorites.empty')}
+          actions={
             <Link to={paths.search} className="btn btn-primary btn-action btn-action-md">
               {t('profile.favorites.emptyCta')}
             </Link>
-          </div>
-        </div>
+          }
+          inCard
+        />
       ) : (
         <>
-          <div className="text-center">
-            <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 pt-2 g-3">
-              {cars.map((car) => {
-                const card = {
-                  ...carDtoToConsumerCard(car),
-                  favoritable: true,
-                  favorited: true,
-                };
-                const href = carDetailHref(car, { src: 'my-favorites' });
-                return (
-                  <div key={car.links.self} className="col d-flex justify-content-center">
-                    <ConsumerCarCard
-                      card={card}
-                      href={href}
-                      favoriteBusy={remove.isPending}
-                      onToggleFavorite={() => {
-                        if (remove.isPending) return;
-                        remove.mutate(car.links.self);
-                      }}
-                      imageSlot={
-                        <CarCardImage coverUri={car.links.cover} authenticated>
-                          {href ? (
-                            <span className="carcard-view-chip" aria-hidden="true">
-                              {t('carCard.viewChip')}
-                            </span>
-                          ) : null}
-                        </CarCardImage>
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
+          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 pt-2 g-3">
+            {cars.map((car) => {
+              const card = {
+                ...carDtoToConsumerCard(car),
+                favoritable: true,
+                favorited: true,
+              };
+              const href = carDetailHref(car, { src: 'my-favorites' });
+              return (
+                <div key={car.links.self} className="col">
+                  <ConsumerCarCard
+                    card={card}
+                    href={href}
+                    favoriteBusy={remove.isPending}
+                    onToggleFavorite={() => {
+                      if (remove.isPending) return;
+                      remove.mutate(car.links.self);
+                    }}
+                    imageSlot={<CarCardImage coverUri={car.links.cover} authenticated />}
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {totalPages > 1 ? (

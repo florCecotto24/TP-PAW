@@ -114,17 +114,19 @@ public interface UserService {
 
     /**
      * Stores a new profile picture and removes the previous image row when present.
+     * @return {@code true} when the user had no picture before (it was created), {@code false} when it replaced one
      * @throws ar.edu.itba.paw.exception.image.ImageValidationException when payload exceeds configured max size
      */
-    void updateProfilePicture(long userId, String originalFilename, String contentType, byte[] data);
+    boolean updateProfilePicture(long userId, String originalFilename, String contentType, byte[] data);
 
     /** Removes the profile picture and deletes the associated image row if it exists. */
     void clearProfilePicture(long userId);
 
     /**
      * Stores or replaces one profile document per {@link UserDocumentType} (PUT create-or-replace).
+     * @return {@code true} when the slot was empty (the document was created), {@code false} when it replaced one
      */
-    void uploadProfileDocument(long userId, UserDocumentType documentType, String originalFilename, String contentType, byte[] data);
+    boolean uploadProfileDocument(long userId, UserDocumentType documentType, String originalFilename, String contentType, byte[] data);
 
     /** Clears the stored file reference for the given document slot. */
     void clearProfileDocument(long userId, UserDocumentType documentType);

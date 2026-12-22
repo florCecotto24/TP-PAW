@@ -16,7 +16,9 @@ import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
+import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
@@ -107,29 +109,53 @@ class RydenExceptionHttpStatusTest {
     }
 
     @Test
-    void testRiderPaymentReceiptConflictMapsTo409() {
+    void testAMissingReservationTargetIsNotFound() {
         // 1.Arrange
-        final RiderReservationException conflict =
-                new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_CONFLICT);
-        final RiderReservationException deadline =
-                new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
+        final ReservationNotFoundException missing =
+                new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));
+    }
+
+    @Test
+    void testAReservationActionTheCallerMayNotDoIsForbidden() {
+        // 1.Arrange
+        final ReservationAccessDeniedException blocked =
+                ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_BLOCKED);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(blocked));
+    }
+
+    @Test
+    void testAReservationStateConflictIsAConflict() {
+        // 1.Arrange
+        final ReservationConflictException closedChat =
+                new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(closedChat));
+    }
+
+    @Test
+    void testAnInvalidReservationRequestIsABadRequestWhateverItsKey() {
+        // 1.Arrange
         final RiderReservationException invalidFile =
                 new RiderReservationException(MessageKeys.RESERVATION_PAYMENT_RECEIPT_INVALID);
 
         // 2.Act / 3.Assert
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(conflict));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(deadline));
         assertEquals(Response.Status.BAD_REQUEST, RydenExceptionHttpStatus.statusFor(invalidFile));
     }
 
     @Test
-    void testRiderListingNotFoundMapsTo404() {
+    void testAnInvalidChatMessageIsABadRequest() {
         // 1.Arrange
-        final RiderReservationException missing =
-                new RiderReservationException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND);
+        final ReservationMessageException empty =
+                new ReservationMessageException(MessageKeys.RESERVATION_CHAT_BODY_EMPTY);
 
         // 2.Act / 3.Assert
-        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));
+        assertEquals(Response.Status.BAD_REQUEST, RydenExceptionHttpStatus.statusFor(empty));
     }
 
     @Test
@@ -158,30 +184,11 @@ class RydenExceptionHttpStatusTest {
     }
 
     @Test
-    void testRiderReservationPermissionAndStateCodes() {
+    void testReviewCodesStillMapByMeaning() {
         // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_RIDER_BLOCKED));
-        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_OWNER_BLOCKED));
-        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING));
-        assertEquals(Response.Status.FORBIDDEN, statusOfRider(MessageKeys.RESERVATION_RIDER_DOCUMENTATION_REQUIRED));
         assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.REVIEW_NOT_ALLOWED));
-        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.RESERVATION_CAR_NOT_ACTIVE));
-        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
-        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
+        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.REVIEW_ALREADY_SUBMITTED));
         assertEquals(Response.Status.BAD_REQUEST, statusOfRider(MessageKeys.REVIEW_RATING_INVALID));
-    }
-
-    @Test
-    void testChatAvailabilityMapsTo409() {
-        // 1.Arrange
-        final ReservationMessageException closed =
-                new ReservationMessageException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
-        final ReservationMessageException empty =
-                new ReservationMessageException(MessageKeys.RESERVATION_CHAT_BODY_EMPTY);
-
-        // 2.Act / 3.Assert
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(closed));
-        assertEquals(Response.Status.BAD_REQUEST, RydenExceptionHttpStatus.statusFor(empty));
     }
 
     @Test

@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
@@ -76,7 +77,9 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
 
     @Override
     public List<ReservationMessageProjection> findProjectedByReservationIdOrderByCreatedAtAsc(
-            final long reservationId, final int offset, final int limit) {
+            final long reservationId, final int page, final int pageSize) {
+        final int limit = Math.max(1, pageSize);
+        final long offset = (long) Math.max(0, page) * limit;
         @SuppressWarnings("unchecked")
         final List<Object[]> rows = em.createNativeQuery(
                         MESSAGE_PROJECTION_SELECT
@@ -84,8 +87,8 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
                                 + "ORDER BY m.created_at ASC, m.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("reservationId", reservationId)
-                .setParameter("limit", Math.max(1, limit))
-                .setParameter("offset", Math.max(0, offset))
+                .setParameter("limit", limit)
+                .setParameter("offset", offset)
                 .getResultList();
         return rows.stream()
                 .map(ReservationMessageJpaDao::toProjection)
@@ -120,13 +123,12 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     }
 
     @Override
-    public Optional<ReservationMessage> findByIdAndReservationId(final long messageId, final long reservationId) {
-        final List<ReservationMessage> results = em.createQuery(
-                        "FROM ReservationMessage m "
-                                + "JOIN FETCH m.sender "
-                                + "LEFT JOIN FETCH m.attachment "
+    public Optional<BinaryContent> findAttachmentContent(final long messageId, final long reservationId) {
+        final List<BinaryContent> results = em.createQuery(
+                        "SELECT new ar.edu.itba.paw.models.dto.file.BinaryContent(sf.data, sf.contentType, sf.fileName) "
+                                + "FROM ReservationMessage m JOIN m.attachment sf "
                                 + "WHERE m.id = :messageId AND m.reservation.id = :reservationId",
-                        ReservationMessage.class)
+                        BinaryContent.class)
                 .setParameter("messageId", messageId)
                 .setParameter("reservationId", reservationId)
                 .getResultList();

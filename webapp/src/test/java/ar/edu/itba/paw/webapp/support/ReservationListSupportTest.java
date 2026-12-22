@@ -5,6 +5,7 @@ import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -19,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
@@ -86,6 +88,21 @@ class ReservationListSupportTest {
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
     }
 
+    @Test
+    void testPagedReservationsPastTheEndLinksToTheLastPage() {
+        // 1.Arrange — 15 reservations are 2 pages of 10; page 5 has none
+        Mockito.when(uriInfo.getRequestUri())
+                .thenReturn(URI.create("http://localhost/paw-2026a-08/api/reservations?page=5"));
+        final Page<ReservationCard> pastTheEnd = new Page<>(List.of(), 4, 10, 15L);
+
+        // 2.Act
+        final Response response =
+                support.pagedReservations(pastTheEnd, PaginationParams.resolve(5, null, 10, 10), uriInfo);
+
+        // 3.Assert
+        Assertions.assertTrue(response.getLink("last").getUri().getQuery().contains("page=2"));
+    }
+
     private static Page<ReservationCard> onePage() {
         final OffsetDateTime start = OffsetDateTime.parse("2026-12-20T10:00:00-03:00");
         final ReservationCard card = new ReservationCard(
@@ -111,5 +128,22 @@ class ReservationListSupportTest {
         return (List<ReservationSummaryDto>) (entity instanceof GenericEntity<?> generic
                 ? generic.getEntity()
                 : entity);
+    }
+
+    @Test
+    void testTheStartDateSortListsTheEarliestPickupFirst() {
+        // 2.Act
+        final String hubSort = ReservationListSupport.toHubSort("start_date");
+
+        // 3.Assert
+        Assertions.assertEquals("date,asc", hubSort);
+    }
+
+    @Test
+    void testASortTheCollectionDoesNotDocumentIsABadRequest() {
+        // 2.Act / 3.Assert
+        final BadRequestException error = Assertions.assertThrows(
+                BadRequestException.class, () -> ReservationListSupport.toHubSort("rating,desc"));
+        Assertions.assertEquals(MessageKeys.ERROR_UNKNOWN_SORT, error.getMessage());
     }
 }

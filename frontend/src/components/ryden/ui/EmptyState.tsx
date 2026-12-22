@@ -1,21 +1,17 @@
 import type { ReactNode } from 'react';
 
 export interface EmptyStateProps {
-  /** Bootstrap Icons class suffix, e.g. `bi-search` or `search` */
+  /** Bootstrap Icons class, e.g. `bi-search` */
   icon?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
   className?: string;
-  /** Wrap in a white card (admin tables, etc.) */
+  /** Wrap in a glass panel (admin tables, etc.); without it the state sits on the page ground. */
   inCard?: boolean;
 }
 
-function iconClass(icon: string): string {
-  return icon.startsWith('bi-') ? icon : `bi-${icon}`;
-}
-
-/** Centered empty state with optional icon circle — uses `.search-empty-state` theme. */
+/** Centered empty state with an optional icon disc — uses the `.search-empty-state` theme. */
 export default function EmptyState({
   icon,
   title,
@@ -29,7 +25,7 @@ export default function EmptyState({
     <div className={`search-empty-state text-center${extra ? ` ${extra}` : ''}`}>
       {icon ? (
         <div className="search-empty-state__icon" aria-hidden="true">
-          <i className={`bi ${iconClass(icon)}`} />
+          <i className={`bi ${icon}`} />
         </div>
       ) : null}
       <h2 className="h5 fw-semibold mb-2">{title}</h2>
@@ -42,9 +38,7 @@ export default function EmptyState({
 
   if (inCard) {
     return (
-      <div className="card border-0 shadow-sm bg-white rounded-4 overflow-hidden">
-        <div className="card-body py-4">{content}</div>
-      </div>
+      <div className="ry-empty-panel ry-glass-flat">{content}</div>
     );
   }
 

@@ -7,28 +7,22 @@ import {
 } from '../browse/exploreSearch';
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS, type CarType, type Powertrain, type Transmission } from '../browse/types';
 import type { ReservationStatus } from './types';
+import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
 
 export const RIDER_RESERVATIONS_PAGE_SIZE = 8;
 
-const RESERVATION_STATUSES: readonly ReservationStatus[] = [
+// No generic `cancelled`: its three variants cover it, and offering both lists "Cancelada" twice.
+export const RESERVATION_FILTER_STATUSES: readonly ReservationStatus[] = [
   'pending',
   'accepted',
   'started',
-  'cancelled',
   'cancelled_by_rider',
   'cancelled_by_owner',
   'cancelled_due_to_missing_payment_proof',
   'finished',
 ];
 
-const URL_SORTS = new Set([
-  'date,desc',
-  'date,asc',
-  'price,asc',
-  'price,desc',
-  'rating,asc',
-  'rating,desc',
-]);
+const URL_SORTS = new Set<string>(RESERVATION_SORT_OPTIONS);
 
 export interface RiderReservationFilters {
   q?: string;
@@ -69,7 +63,7 @@ export function parseRiderReservationFilters(params: URLSearchParams): RiderRese
 
   const filters: RiderReservationFilters = {
     q: q || undefined,
-    riderStatus: inEnumList(readAll(params, 'riderStatus'), RESERVATION_STATUSES),
+    riderStatus: inEnumList(readAll(params, 'riderStatus'), RESERVATION_FILTER_STATUSES),
     category: inEnumList(readAll(params, 'category'), CAR_TYPES),
     transmission: inEnumList(readAll(params, 'transmission'), TRANSMISSIONS),
     powertrain: inEnumList(readAll(params, 'powertrain'), POWERTRAINS),
@@ -97,17 +91,17 @@ export function riderPageIndex(params: URLSearchParams): number {
 }
 
 export function hasActiveRiderReservationFilters(params: URLSearchParams): boolean {
-  const keys = [
-    'q',
-    'riderStatus',
-    'category',
-    'transmission',
-    'powertrain',
-    'priceMin',
-    'priceMax',
-    'rating',
-  ];
-  return keys.some((k) => params.has(k));
+  const f = parseRiderReservationFilters(params);
+  return Boolean(
+    f.q ||
+      f.riderStatus?.length ||
+      f.category?.length ||
+      f.transmission?.length ||
+      f.powertrain?.length ||
+      f.priceMin !== undefined ||
+      f.priceMax !== undefined ||
+      f.rating?.length,
+  );
 }
 
 export function riderReservationsBasePath(params: URLSearchParams): string {
@@ -133,7 +127,7 @@ export function filtersToRiderSearchParams(filters: RiderReservationFilters): UR
 }
 
 export function reservationStatusFilterOptions(t: (key: string) => string) {
-  return RESERVATION_STATUSES.map((key) => ({
+  return RESERVATION_FILTER_STATUSES.map((key) => ({
     key,
     label: t(`enum.reservation.status.${key}`),
   }));

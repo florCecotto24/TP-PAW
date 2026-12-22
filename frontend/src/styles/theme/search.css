@@ -1,0 +1,587 @@
+/* ------------------------------------------------------------------
+   5. SEARCH MENU / STICKY BAR
+   ------------------------------------------------------------------ */
+.search-menu {
+    background-color: var(--color-bg) !important;
+}
+
+/* ------------------------------------------------------------------
+   20. SEARCH BAR CONTAINER — surface + refined pill shadow
+   ------------------------------------------------------------------ */
+.search-menu .bg-white,
+.search-menu [class*="rounded-4"] {
+    background: var(--color-surface) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-glass) !important;
+}
+
+.search-menu .vr {
+    align-self: stretch;
+    margin-right: 0.5rem;
+    background-color: var(--color-line);
+    opacity: 1;
+}
+
+.search-menu .form-control.border-0 {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 0.9rem;
+}
+
+.search-menu .form-label.small {
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase;
+    color: var(--color-text-muted) !important;
+}
+
+.search-menu .border-top {
+    border-color: var(--color-border) !important;
+}
+
+/* Inline pill search bar — My Listings / My Reservations */
+.ryden-search-pill {
+    background: var(--glass-control-bg) !important;
+    border: 1px solid var(--color-line) !important;
+    box-shadow: var(--shadow-glass) !important;
+    transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.ryden-search-pill:focus-within {
+    border-color: var(--color-brand) !important;
+    box-shadow: var(--shadow-glass), 0 0 0 3px var(--color-primary-soft) !important;
+}
+
+.ryden-search-pill .form-control {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 0.9rem;
+}
+
+.ryden-search-pill .form-control:focus {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Phone: the field keeps a readable width and "clear filters" drops to its own line. */
+@media (max-width: 575.98px) {
+    :has(> .ryden-search-pill) {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .ryden-search-pill {
+        flex-basis: 12rem;
+    }
+}
+
+/* ------------------------------------------------------------------
+   21. FILTER DROPDOWNS — refined pill chips
+   ------------------------------------------------------------------ */
+.explore-filter-dropdown .btn.dropdown-toggle {
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    padding: 5px 14px !important;
+    border-radius: var(--radius-pill) !important;
+    border-color: var(--color-line) !important;
+    background: var(--glass-control-bg) !important;
+    color: var(--color-text) !important;
+    transition: background var(--transition-base), border-color var(--transition-base), color var(--transition-base) !important;
+}
+
+.explore-filter-dropdown .btn.dropdown-toggle:hover {
+    background: var(--color-primary-soft) !important;
+    border-color: var(--color-brand) !important;
+    color: var(--color-primary) !important;
+}
+
+.explore-filter-dropdown .btn.dropdown-toggle[aria-expanded="true"] {
+    background: var(--color-primary-soft) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-primary) !important;
+}
+
+.explore-filter-dropdown__panel {
+    min-width: 16rem;
+    border-radius: var(--radius-sm) !important;
+    border-color: var(--color-border) !important;
+    box-shadow: var(--shadow-card) !important;
+    overflow: hidden;
+}
+
+.explore-filter-dropdown .form-check-input:checked {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+}
+
+/* Price filter pill */
+.search-menu .dropdown > .btn.dropdown-toggle {
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    padding: 5px 14px !important;
+    border-radius: var(--radius-pill) !important;
+    border-color: var(--color-line) !important;
+    background: var(--glass-control-bg) !important;
+    color: var(--color-text) !important;
+}
+
+/* ------------------------------------------------------------------
+   22. CAROUSEL — let card shadows bleed outside the track
+   ------------------------------------------------------------------ */
+.carousel-inner {
+    overflow: visible;
+}
+
+/* ------------------------------------------------------------------
+   22b. CAROUSEL NAV — round prev/next buttons
+   ------------------------------------------------------------------ */
+.carouselHeader__nav-slot {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.carouselHeader__nav-slot-placeholder {
+    display: block;
+    width: 34px;
+    height: 34px;
+}
+
+.carouselHeader__nav .btn-outline-secondary {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+    font-size: 0.8rem !important;
+}
+
+/* ------------------------------------------------------------------
+   Filter chips: the toggle pill of a filter group and the removable chip of an applied filter.
+   ------------------------------------------------------------------ */
+.ry-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-control-bg);
+    color: var(--color-text);
+    font: 500 14px var(--font-ui);
+    cursor: pointer;
+    transition: border-color var(--transition-base), background-color var(--transition-base);
+}
+
+.ry-filter-chip:hover {
+    border-color: var(--color-brand);
+}
+
+.ry-filter-chip--on {
+    padding-left: 12px;
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-weight: 600;
+}
+
+.ry-filter-chip--on:hover {
+    border-color: var(--color-primary-dark);
+    background: var(--color-primary-dark);
+}
+
+.ry-filter-chip__count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.88;
+}
+
+.ry-active-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 4px 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-control-bg);
+    color: var(--color-heading);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ry-active-chip__icon {
+    color: var(--color-link);
+}
+
+.ry-active-chip__remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color var(--transition-base);
+}
+
+.ry-active-chip__remove:hover {
+    background: var(--glass-control-bg-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ry-filter-chip,
+    .ry-active-chip__remove {
+        transition: none;
+    }
+}
+
+/* ------------------------------------------------------------------
+   Search page: the bar on the ground, the head (h1 count and active filters), the sticky glass
+   filter panel beside the results, the toolbar (range and order) and, below 761px, the drawer.
+   ------------------------------------------------------------------ */
+.search-menu.ry-search-bar {
+    background-color: transparent !important;
+    margin-bottom: 0;
+}
+
+/* SearchWithFilters is shared and keeps its markup: its wrappers are reached by position. */
+.search-menu.ry-search-bar .bg-white {
+    padding: 10px !important;
+    border-radius: var(--radius-panel) !important;
+    background: var(--glass-bar-bg) !important;
+    border: var(--glass-border) !important;
+    box-shadow: var(--shadow-glass) !important;
+}
+
+.ry-search-bar .bg-white > .d-flex,
+.ry-search-bar .js-exact-date-range > div {
+    gap: 6px !important;
+}
+
+.ry-search-bar .vr {
+    display: none !important;
+}
+
+.ry-search-bar .bg-white > .d-flex > :first-child {
+    flex: 2 1 280px !important;
+}
+
+.ry-search-bar .bg-white > .d-flex > :first-child,
+.ry-search-bar .js-exact-date-range > div > div,
+.ry-search-bar .js-flexible-controls > .js-flexible-controls > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 60px;
+    padding: 10px 20px;
+    border-radius: var(--radius-tile);
+    background: var(--glass-control-bg);
+}
+
+.ry-search-bar .bg-white > .d-flex > :first-child:focus-within,
+.ry-search-bar .js-exact-date-range > div > div:focus-within,
+.ry-search-bar .js-flexible-controls > .js-flexible-controls > div:focus-within {
+    box-shadow: var(--focus-ring);
+}
+
+/* The field's pill draws the focus ring; the input's own outline would double it. */
+.search-menu.ry-search-bar .form-control.border-0:focus-visible {
+    outline: 0 !important;
+}
+
+.ry-search-bar .bg-white > .d-flex > :nth-child(3) {
+    display: flex;
+    flex: 3 1 420px !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.ry-search-bar .ryden-date-stack {
+    flex: 2 1 340px;
+}
+
+.search-menu.ry-search-bar .form-label.small {
+    margin: 0;
+    font-size: 13px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+}
+
+.search-menu.ry-search-bar .form-control.border-0 {
+    padding: 0;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-heading);
+}
+
+.ry-flexdays-input {
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+.ry-search-bar .form-switch {
+    min-height: 56px;
+    margin: 0 !important;
+    padding: 0 18px !important;
+}
+
+.ry-search-bar .form-switch label {
+    font-size: 15px !important;
+    font-weight: 500;
+    color: var(--color-text) !important;
+}
+
+.ry-search-bar .ryden-search-submit {
+    align-self: stretch !important;
+}
+
+.ry-search-bar .ryden-search-submit .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    min-height: 60px;
+    padding: 0 10px 0 28px !important;
+    border-radius: var(--radius-tile) !important;
+    font-weight: 600;
+    font-size: 17px;
+}
+
+/* The visible word is the button's own translated aria-label. */
+.ry-search-bar .ryden-search-submit .btn::before {
+    content: attr(aria-label);
+}
+
+.ry-search-bar .search-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-pill);
+    background: var(--on-primary-badge-bg);
+}
+
+.ry-search-head {
+    padding: 14px 4px 28px;
+}
+
+.ry-search-head__title {
+    margin: 0;
+    font-weight: 800;
+    font-size: clamp(2.125rem, 3.4vw, 2.875rem);
+    line-height: 1.05;
+    text-wrap: balance;
+}
+
+.ry-search-head__placeholder {
+    display: block;
+    height: calc(clamp(2.125rem, 3.4vw, 2.875rem) * 1.05);
+}
+
+.ry-search-muted {
+    margin: 0;
+    font-size: 15px;
+    color: var(--color-text-muted);
+}
+
+.ry-active-filters__clear {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 15px;
+    text-decoration: underline;
+}
+
+.ry-search-layout {
+    gap: 28px;
+}
+
+.ry-search-layout__panel {
+    position: sticky;
+    top: calc(var(--ryden-navbar-h) + 12px);
+    flex: 1 1 300px;
+    max-width: 320px;
+    max-height: calc(100vh - var(--ryden-navbar-h) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--radius-panel);
+}
+
+.ry-filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 22px;
+}
+
+.ry-filter-panel hr {
+    margin: 0;
+}
+
+.ry-filter-panel__title {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.ry-filter-panel__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+
+.ry-filter-group__legend {
+    margin-bottom: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-heading);
+}
+
+.ry-filter-price {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ry-filter-price__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.ry-filter-price__field .ry-search-muted {
+    font-size: 14px;
+}
+
+.ry-filter-price__box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 48px;
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-field-bg);
+    font-size: 16px;
+    color: var(--color-text-muted);
+}
+
+.ry-filter-price__box:focus-within {
+    border-color: var(--color-primary);
+    outline: 3px solid var(--color-link);
+    outline-offset: 2px;
+}
+
+.ry-filter-price__input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: 500 16px var(--font-ui);
+    color: var(--color-heading);
+}
+
+.ry-filter-price__input:focus-visible {
+    outline: 0 !important;
+}
+
+.ry-filter-price__input::placeholder {
+    color: var(--color-text-muted);
+}
+
+.ry-search-results {
+    flex: 999 1 560px;
+    gap: 20px;
+    min-width: 0;
+}
+
+.ry-search-toolbar {
+    gap: 12px;
+    min-height: 2.75rem;
+}
+
+.ry-search-sort {
+    gap: 10px;
+}
+
+.ry-search-sort__select {
+    width: auto;
+    background-color: var(--glass-field-bg) !important;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.ry-filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.ry-search-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
+}
+
+.ry-filter-drawer {
+    --bs-offcanvas-width: min(420px, 100vw);
+    --bs-offcanvas-bg: var(--color-bg);
+}
+
+.ry-filter-drawer .offcanvas-body {
+    scroll-padding-bottom: calc(52px + 2.5rem);
+}
+
+.ry-filter-panel__apply {
+    position: sticky;
+    bottom: 0;
+    min-height: 52px;
+    box-shadow: var(--shadow-button);
+}
+
+@media (min-width: 761px) {
+    .ry-filters-toggle {
+        display: none;
+    }
+}
+
+@media (max-width: 760px) {
+    .ry-search-bar .ryden-search-submit {
+        flex: 1 1 100%;
+    }
+
+    .ry-search-layout__panel,
+    .ry-search-sort label {
+        display: none;
+    }
+
+    .ry-search-toolbar > [role='status'] {
+        flex-basis: 100%;
+        order: 3;
+    }
+}

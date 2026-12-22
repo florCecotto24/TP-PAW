@@ -39,6 +39,13 @@ public class Image {
     @Column(name = "byte_array", nullable = false)
     private byte[] data;
 
+    /**
+     * Whether the reduced copies ({@link ImageVariant}) were already built. An upload builds them at once; an
+     * image stored before they existed waits for the scheduled backfill.
+     */
+    @Column(name = "variants_checked", nullable = false)
+    private boolean variantsChecked;
+
     /* package */ Image() {
         // For Hibernate
     }
@@ -70,8 +77,11 @@ public class Image {
         this.data = data;
     }
 
+    /** A new image, whose reduced copies the upload builds at once. */
     public static Image forUpload(final String name, final String contentType, final byte[] data) {
-        return new Image(0L, name, contentType, data);
+        final Image image = new Image(0L, name, contentType, data);
+        image.variantsChecked = true;
+        return image;
     }
 
     /** Rehydrates a persisted row (tests and in-memory fixtures). */
@@ -97,6 +107,15 @@ public class Image {
      */
     public byte[] getData() {
         return data;
+    }
+
+    public boolean isVariantsChecked() {
+        return variantsChecked;
+    }
+
+    /** Records that the reduced copies this image needs exist (none for a small or undecodable one). */
+    public void markVariantsChecked() {
+        this.variantsChecked = true;
     }
 
     @Override

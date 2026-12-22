@@ -78,11 +78,11 @@ export default function PublishPrerequisites({
   }
 
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail currentLabel={t('owner.prereq.title')} />
       <div className="row justify-content-center">
         <div className="col-md-8 col-lg-6">
-          <article className="card border-0 shadow-sm rounded-4 bg-white">
+          <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
               <h1 className="h4 fw-bold mb-3">{t('owner.prereq.title')}</h1>
               <p className="text-secondary mb-4">{t('owner.prereq.intro')}</p>
@@ -90,14 +90,14 @@ export default function PublishPrerequisites({
               <ul className="list-unstyled mb-4">
                 <li className="d-flex align-items-center gap-2 mb-2">
                   <i
-                    className={`bi ${cbuOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-warning'} fs-5`}
+                    className={`bi ${cbuOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill ry-text-warning'} fs-5`}
                     aria-hidden="true"
                   />
                   <span>{cbuOk ? t('owner.prereq.cbuDone') : t('owner.prereq.requirementCbu')}</span>
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <i
-                    className={`bi ${identityOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-warning'} fs-5`}
+                    className={`bi ${identityOk ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill ry-text-warning'} fs-5`}
                     aria-hidden="true"
                   />
                   <span>{identityOk ? t('owner.prereq.identityDone') : t('owner.prereq.requirementIdentity')}</span>
@@ -181,6 +181,6 @@ export default function PublishPrerequisites({
           </article>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

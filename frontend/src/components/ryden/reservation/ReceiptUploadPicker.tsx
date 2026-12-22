@@ -7,6 +7,7 @@ import {
   megabytesToBytes,
   useClientConfig,
 } from '../../../api/clientConfig';
+import FileInputField from '../forms/FileInputField';
 
 /** Documented fallback when client config is not loaded yet. */
 export const MAX_RECEIPT_BYTES = megabytesToBytes(
@@ -55,6 +56,7 @@ export interface ReceiptUploadPickerProps {
   labels?: ConfirmedUploadPickerLabels;
   accept?: string;
   maxBytes?: number;
+  describeUploadError?: (err: unknown) => string;
 }
 
 /**
@@ -70,6 +72,7 @@ export default function ReceiptUploadPicker({
   labels,
   accept = 'image/*,application/pdf',
   maxBytes: maxBytesProp,
+  describeUploadError,
 }: ReceiptUploadPickerProps) {
   const { t } = useTranslation();
   const maxReceiptBytes = megabytesToBytes(useClientConfig().upload.maxPaymentReceiptMegabytes);
@@ -154,8 +157,8 @@ export default function ReceiptUploadPicker({
     try {
       await onConfirm(file);
       clearSelection();
-    } catch {
-      setError(copy.uploadError);
+    } catch (err) {
+      setError(describeUploadError ? describeUploadError(err) : copy.uploadError);
     } finally {
       setConfirming(false);
     }
@@ -166,24 +169,17 @@ export default function ReceiptUploadPicker({
   return (
     <div className={className ? `${className} min-w-0` : 'min-w-0'}>
       <div className="d-flex flex-wrap align-items-stretch gap-2 ryden-payment-receipt__form">
-        <label className="form-control d-flex align-items-center mb-0 position-relative ryden-payment-receipt__file-label">
-          <span
-            className={`text-truncate pe-1 flex-grow-1 min-w-0${file ? '' : ' text-muted'}`}
-            title={file?.name}
-          >
-            {file ? file.name : copy.chooseFile}
-          </span>
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="file"
-            className="position-absolute top-0 start-0 w-100 h-100 opacity-0 ryden-payment-receipt__file-input"
-            accept={accept}
-            disabled={locked}
-            aria-label={copy.uploadAria}
-            onChange={(e) => applyFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
+        <FileInputField
+          id={inputId}
+          inputRef={inputRef}
+          className="ryden-payment-receipt__file-label"
+          accept={accept}
+          disabled={locked}
+          ariaLabel={copy.uploadAria}
+          chooseLabel={copy.chooseFile}
+          fileNames={file ? [file.name] : []}
+          onFiles={(files) => applyFile(files[0] ?? null)}
+        />
         <button
           type="button"
           className="btn btn-sm btn-primary d-inline-flex align-items-center justify-content-center gap-1 px-2 ryden-payment-receipt__submit"
@@ -198,7 +194,7 @@ export default function ReceiptUploadPicker({
       </div>
 
       {file ? (
-        <div className="border rounded-3 p-3 bg-white mt-3 overflow-hidden">
+        <div className="border rounded-3 p-3 bg-light mt-3 overflow-hidden">
           <div className="d-flex gap-2 align-items-center mb-2">
             <div className="ryden-payment-receipt__preview rounded border bg-body-tertiary flex-shrink-0 d-flex align-items-center justify-content-center overflow-hidden">
               {previewUrl ? (

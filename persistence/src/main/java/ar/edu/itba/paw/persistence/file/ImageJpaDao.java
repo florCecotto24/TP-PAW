@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.file;
 
+import java.util.List;
 import java.util.Optional;
 
 import javax.persistence.EntityManager;
@@ -60,5 +61,24 @@ public class ImageJpaDao implements ImageDao {
                 .getResultList()
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public List<Long> findImageIdsWithUncheckedVariantsAfter(final long afterId, final int limit) {
+        return em.createQuery(
+                        "SELECT i.id FROM Image i WHERE i.variantsChecked = FALSE AND i.id > :afterId ORDER BY i.id",
+                        Long.class)
+                .setParameter("afterId", afterId)
+                .setMaxResults(Math.max(1, limit))
+                .getResultList();
+    }
+
+    @Override
+    @Transactional
+    public void markVariantsChecked(final long imageId) {
+        final Image image = em.find(Image.class, imageId);
+        if (image != null) {
+            image.markVariantsChecked();
+        }
     }
 }

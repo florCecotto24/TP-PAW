@@ -72,10 +72,38 @@ info:
 
     ## Modificaciones concurrentes
 
-    Usuarios, autos y reservas tienen control optimista de versión: si otra
-    request modificó el mismo recurso entre que esta lo leyó y lo escribió, la
-    escritura se descarta y responde `409` con código `error.conflict`. El
-    cliente recarga el recurso y vuelve a intentar.
+    Usuarios, autos y reservas tienen control optimista de versión del lado
+    del servidor: si otra request modificó el mismo recurso entre que esta lo
+    leyó y lo escribió, la escritura se descarta y responde `409` con código
+    `error.conflict`. El cliente recarga el recurso y vuelve a intentar.
+
+    Alcance real: la versión no se expone ni viaja en las representaciones, y
+    los `PUT`/`PATCH` no aceptan `If-Match` (no hay `412 Precondition Failed`).
+    El chequeo cubre la ventana dentro de una request; no detecta que un
+    cliente escriba a partir de un `GET` viejo hecho en otra request. Los
+    `ETag` que devuelven algunos `GET` sirven solo para el GET condicional
+    (`If-None-Match` → `304`), nunca como precondición de una escritura.
+
+    ## Negociación de contenido
+
+    Cada operación declara los tipos que sirve y los que acepta:
+
+    - Un `Accept` que no admite ninguno de los tipos de la respuesta da
+      `406 Not Acceptable` (por ejemplo, `application/json` sobre un recurso
+      que solo sirve su tipo propio `vnd.paw`, o sobre un binario que solo
+      sirve imágenes o PDF).
+    - Un `Content-Type` que la operación no consume da `415 Unsupported Media
+      Type` (por ejemplo, `application/json` en vez del tipo `vnd.paw` del
+      recurso, o un comprobante que no es imagen ni PDF).
+
+    ## Idioma
+
+    Los mensajes de error (`message` de `ErrorDto`) salen en el idioma pedido:
+    primero el de `Accept-Language` si es uno soportado (`es`, `en`), si no el
+    último idioma guardado del usuario autenticado (`latestLocale`), y si no
+    español. Toda respuesta de error lleva `Vary: Accept-Language`. El campo
+    `code` es estable e independiente del idioma: el cliente decide por
+    `code`, nunca por `message`.
 
 servers:
   - url: /paw-2026a-08/api
@@ -209,7 +237,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/UserPrivateDto" }
-        "204": { description: Colección vacía (o ninguna cuenta con ese email). }
+        "204":
+          description: >
+            Ninguna cuenta con ese email, o ninguna cuenta en esta página del roster; pasada del final, con
+            los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -405,25 +438,41 @@ paths:
     get:
       tags: [users, files]
       summary: Foto de perfil (binario público)
+      description: >
+        Sirve la foto actual. El `v` que trae `links.profilePicture` sólo versiona la URL; el
+        servidor no lo lee.
       security: []
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
-        "200": { $ref: "#/components/responses/BinaryImage" }
+        "200": { $ref: "#/components/responses/ProfilePictureImage" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [users, files]
       summary: Subir/reemplazar foto de perfil (self)
       requestBody:
         required: true
+        description: La imagen misma, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          image/*:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Subida. }
+        "201":
+          description: El usuario no tenía foto y quedó guardada.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN de la foto de perfil. }
+        "204": { description: Foto reemplazada. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [users, files]
       summary: Borrar foto de perfil (self)
@@ -443,28 +492,39 @@ paths:
       tags: [users, files]
       summary: Descargar documento de perfil (self/admin)
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ProfileDocumentFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [users, files]
       summary: Subir/reemplazar un documento (self)
       requestBody:
         required: true
+        description: >
+          El archivo mismo (imagen o PDF), con su tipo en `Content-Type`. Otro tipo, `application/octet-stream`
+          o un `multipart/form-data` son un `415`.
         content:
-          image/*:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
             schema: { type: string, format: binary }
           application/pdf:
             schema: { type: string, format: binary }
-          application/octet-stream:
-            schema: { type: string, format: binary }
       responses:
-        "204": { description: Subido. }
+        "201":
+          description: El documento no estaba cargado y quedó guardado.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del documento. }
+        "204": { description: Documento reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
-        "415":
-          description: El body es el archivo mismo (imagen o PDF); un `multipart/form-data` no se acepta.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [users, files]
       summary: Borrar un documento (self)
@@ -758,7 +818,7 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.
+          description: 'URN del dueño (`?owner=/users/5`): sus autos; reemplaza "/my-cars" con la propia URN.'
         - name: favoriteOf
           in: query
           schema: { type: string, format: uri }
@@ -1000,7 +1060,8 @@ paths:
         Absorbe las "acciones" del MVC sobre el auto vía atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
-          (cancela reservas en cascada y notifica al owner).
+          (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
+          estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
         - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
@@ -1464,10 +1525,20 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReservationSummaryDto" }
-        "204": { description: Sin reservas. }
+        "204":
+          description: Sin reservas en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400":
+          description: >
+            Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
+            menor que 1 (`error.invalidPage`), un estado o una URN que no corresponde.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: `rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.
+          description: '`rider`/`owner` de otro usuario sin ser admin, o listado admin (sin filtro) sin ser admin.'
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1487,14 +1558,21 @@ paths:
           content:
             application/vnd.paw.reservation.v1+json:
               schema: { $ref: "#/components/schemas/ReservationDto" }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: >
+            Body inválido, fechas fuera de la disponibilidad, o `carUri` nombra un auto que no existe
+            (es un dato del body, no el recurso pedido).
+          content:
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "403":
-          description: Rider sin documentos, owner sin cbu, o reserva sobre auto propio.
-        "404": { $ref: "#/components/responses/NotFound" }
+          description: Rider sin documentos o bloqueado, dueño bloqueado, o reserva sobre auto propio.
         "409":
           description: >
-            Conflicto de fechas (ReservationConflictException), o el rider borró su cuenta mientras
-            el pedido estaba en curso (UserDeletedException).
+            Conflicto de fechas, auto no activo (ReservationConflictException), o el rider borró su cuenta
+            mientras el pedido estaba en curso (UserDeletedException).
 
   /reservations/{id}:
     parameters:
@@ -1524,21 +1602,20 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [reservations]
-      summary: Transiciones de estado de la reserva (accept/cancel/return/finish + editar fechas)
+      summary: Confirmar el pago, cancelar, marcar el auto devuelto o editar fechas
       description: >
-        Absorbe TODAS las acciones del MVC sobre la reserva:
+        - Confirmar el pago (rider) → { "status": "accepted" }. Pasa la reserva
+          PENDING a ACCEPTED; exige el comprobante ya subido con
+          `PUT .../payment-receipt` y el plazo vigente (si no, `409`).
         - Editar fechas de una PENDING impaga (rider) → { "startDate", "endDate" }.
           No extiende el plazo para subir el comprobante (si ya venció → `409`),
           así una reserva no se puede retener indefinidamente sin pagar.
         - Cancelar (rider u owner) → { "status": "cancelled_by_rider" |
-          "cancelled_by_owner" }. Reemplaza /cancel. Genera obligación de
-          refund si correspondía.
-        - Marcar auto devuelto (owner) → { "carReturned": true }. Reemplaza
-          /car-returned. Puede transicionar a FINISHED.
-        - (La transición PENDING→ACCEPTED ocurre al subir el comprobante de
-          pago — ver PUT .../payment-receipt — no por PATCH manual.)
-        El resource valida la transición permitida según estado y rol
-        (403/409 según corresponda).
+          "cancelled_by_owner" }. Genera obligación de reintegro si correspondía.
+        - Marcar el auto devuelto (owner) → { "carReturned": true }. Puede
+          pasar la reserva a FINISHED.
+        Un campo que no corresponde al rol de quien llama da `403`; una
+        transición que el estado no permite, `409`.
       requestBody:
         required: true
         content:
@@ -1564,31 +1641,49 @@ paths:
       tags: [reservations, files]
       summary: Descargar comprobante de pago (participantes)
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ReceiptFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [reservations, files]
-      summary: Subir comprobante de pago (rider) — dispara PENDING→ACCEPTED
+      summary: Subir o reemplazar el comprobante de pago (rider)
       description: >
-        Subir el comprobante es lo que confirma el pago: el server transiciona
-        la reserva a ACCEPTED. Por eso es un PUT al sub-recurso (crear/reemplazar
-        el comprobante), no un PATCH de status arbitrario.
+        Guarda el archivo y nada más: la reserva sigue PENDING hasta que el
+        rider confirma el pago con `PATCH /reservations/{id}`
+        `{"status": "accepted"}`. Idempotente mientras la reserva esté PENDING
+        y el plazo vigente: `201` la primera vez, `204` al reemplazar. Al vencer
+        el plazo, el servidor acepta la reserva si tiene comprobante y la pasa a
+        `cancelled_due_to_missing_payment_proof` si no.
       requestBody:
         required: true
+        description: El archivo mismo, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          application/octet-stream:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+          application/pdf:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Comprobante subido; reserva ACCEPTED. }
+        "201":
+          description: Comprobante guardado por primera vez.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
+        "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            Conflicto de estado: la reserva no está PENDING, ya tiene comprobante,
-            o venció el plazo de carga.
+            La reserva no está PENDING, venció el plazo de carga, o el rider, el auto o su dueño dejaron
+            de poder reservar (rider bloqueado, auto no activo, dueño bloqueado).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   # --- Comprobante de reintegro (owner) ---
   /reservations/{id}/refund-receipt:
@@ -1598,30 +1693,45 @@ paths:
       tags: [reservations, files]
       summary: Descargar comprobante de reintegro (participantes)
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200": { $ref: "#/components/responses/ReceiptFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
       tags: [reservations, files]
-      summary: Subir comprobante de reintegro (owner)
+      summary: Subir o reemplazar el comprobante de reintegro (owner)
       description: >
-        Reemplaza el sub-recurso binario de reintegro. Si el owner no tiene más
-        reintegros vencidos pendientes, el server puede desbloquear su cuenta.
+        Guarda el archivo y nada más: `201` la primera vez, `204` al reemplazar.
+        El bloqueo por reintegros vencidos (`blockReason: refund_overdue`) lo pone
+        y lo levanta el servidor en su barrido periódico, cuando el owner ya no
+        debe ningún comprobante vencido.
       requestBody:
         required: true
+        description: El archivo mismo, con su tipo en `Content-Type`; otro tipo es un `415`.
         content:
-          application/octet-stream:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/gif:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+          application/pdf:
             schema: { type: string, format: binary }
       responses:
-        "204": { description: Subido. }
+        "201":
+          description: Comprobante guardado por primera vez.
+          headers:
+            Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
+        "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: >
-            Conflicto de estado: la reserva no está cancelada, el reintegro no
-            es requerido, o ya tiene comprobante.
+          description: La reserva no está cancelada o no debe reintegro.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   #############################################################################
   # RESERVATION MESSAGES (chat) — entidad débil
@@ -1646,8 +1756,11 @@ paths:
         (`{"seen": true}`), que marca también los anteriores.
 
         Con `after`, la respuesta es una ventana incremental (hasta el
-        `pageSize` de historial) **sin** headers `Link` ni `X-Total-Count`.
-        Sin `after`, la colección pagina con `Link` + `X-Total-Count`.
+        tamaño de historial del chat), sin `X-Total-Count`; si la ventana
+        está llena trae `Link rel="next"` con el `after` de su último mensaje.
+        Sin `after`, la colección pagina con `Link` + `X-Total-Count`; para un
+        participante el `pageSize` no pasa del tamaño de historial del chat, y
+        los links nombran el que se usó.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeMessages"
@@ -1656,17 +1769,18 @@ paths:
           schema: { type: string, format: uri }
           description: >
             URN del último mensaje que ya tiene el cliente (`links.self`): devuelve solo los
-            posteriores (poll). Ignora page/pageSize y
-            no emite headers de paginación.
+            posteriores (poll). Ignora page/pageSize. Un URN que no es un mensaje de esta
+            reserva es un `400`.
       responses:
         "200":
           description: >
             Mensajes. Sin `after`: headers `Link` + `X-Total-Count`.
-            Con `after`: array acotado **sin** esos headers (poll incremental).
+            Con `after`: array acotado, con `Link rel="next"` solo si vino lleno.
           headers:
             Link:
               description: >
-                RFC 8288 pagination links. Emitido solo cuando `after` está ausente.
+                RFC 8288. Sin `after`: first/prev/next/last. Con `after`: solo `next`, cuando
+                la ventana vino llena.
               schema: { type: string }
             X-Total-Count:
               description: >
@@ -1678,6 +1792,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/MessageDto" }
         "204": { description: Sin mensajes (nuevos). }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [reservations]
@@ -1766,10 +1881,14 @@ paths:
     get:
       tags: [reservations, files]
       summary: Descargar el adjunto de un mensaje (participantes)
+      description: >
+        Sirve imágenes, videos, PDF, documentos de Office, texto plano y zip; un `Accept` que no
+        admite ninguno (por ejemplo, solo `application/json`) es un `406`.
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
 
   #############################################################################
   # CATÁLOGO: BRANDS / MODELS
@@ -2171,7 +2290,8 @@ components:
       description: >
         Links de paginación con rel="first" | "prev" | "next" | "last",
         honrando los query params de filtro activos. El cliente los navega
-        genéricamente; NO construye URLs a mano.
+        genéricamente; NO construye URLs a mano. Una página pasada del final
+        es un 204 que trae `first`, `last` y `prev` (que apunta a `last`).
       schema: { type: string }
       example: '</cars?page=2&category=suv>; rel="next", </cars?page=5&category=suv>; rel="last"'
     X-Total-Count:
@@ -2272,6 +2392,53 @@ components:
       content:
         image/*:
           schema: { type: string, format: binary }
+    ProfilePictureImage:
+      description: Bytes de una foto de perfil, con su tipo de imagen.
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/gif:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+    ProfileDocumentFile:
+      description: Bytes de un documento de perfil (imagen o PDF).
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/gif:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+        application/pdf:
+          schema: { type: string, format: binary }
+    ReceiptFile:
+      description: Bytes de un comprobante (imagen o PDF), bajado con la extensión de su tipo.
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/gif:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+        application/pdf:
+          schema: { type: string, format: binary }
+    NotAcceptable:
+      description: >
+        406 — El `Accept` no admite ninguno de los tipos que sirve el recurso (por ejemplo,
+        `application/json` sobre un binario).
+    UnsupportedMediaType:
+      description: >
+        415 — El `Content-Type` del body no es uno de los tipos que el recurso guarda.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryFile:
       description: Bytes de un archivo (pdf/imagen/video; content-type detectado).
       content:
@@ -2395,7 +2562,13 @@ components:
       additionalProperties: false
       properties:
         self: { type: string, format: uri }
-        profilePicture: { type: string, format: uri }
+        profilePicture:
+          type: string
+          format: uri
+          description: >
+            Con foto, lleva `?v=` con la versión de la foto actual: una foto nueva es un link nuevo
+            (el `ETag` del binario se queda). Sin foto, sin `v`. El cliente usa el link tal cual y le
+            agrega `size`.
         cars: { type: string, format: uri }
         reservations: { type: string, format: uri }
         owned-reservations: { type: string, format: uri }
@@ -2493,24 +2666,33 @@ components:
     ApiIndex:
       type: object
       properties:
-        links:
-          type: object
-          additionalProperties: { type: string, format: uri }
-          description: rel → href navigation map (includes self).
+        links: { $ref: "#/components/schemas/ApiIndexLinks" }
         resources:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/ApiIndexResourceDescriptor"
+    ApiIndexLinks:
+      type: object
+      description: Links of the API index; one per top-level collection.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        config: { type: string, format: uri }
+        users: { type: string, format: uri }
+        cars: { type: string, format: uri }
+        reservations: { type: string, format: uri }
+        reviews: { type: string, format: uri }
+        brands: { type: string, format: uri }
+        models: { type: string, format: uri }
+        neighborhoods: { type: string, format: uri }
+      required: [self, config, users, cars, reservations, reviews, brands, models, neighborhoods]
     ApiIndexResourceDescriptor:
       type: object
       properties:
         href:
           type: string
           format: uri
-          nullable: true
-          description: >
-            Absolute collection href. Null when the resource is item-only
-            (e.g. `image` has no top-level collection).
+          description: Absolute collection href.
         itemTemplate:
           type: string
           format: uri-template
@@ -2603,7 +2785,13 @@ components:
           type: object
           properties:
             commentMaxLength: { type: integer }
-          required: [commentMaxLength]
+            autoSkipDays:
+              type: integer
+              minimum: 0
+              description: >
+                Days after the end (the return, for the owner) during which a reservation can be reviewed
+                (app.reservation.review-auto-skip-days); 0 keeps the window open.
+          required: [commentMaxLength, autoSkipDays]
         listing:
           type: object
           properties:
@@ -2687,8 +2875,9 @@ components:
           enum: [admin, refund_overdue]
           nullable: true
           description: >
-            Por qué está bloqueado; null si no lo está. refund_overdue se levanta solo cuando no queda
-            ningún comprobante de reembolso vencido; admin, solo cuando un admin desbloquea.
+            Por qué está bloqueado; null si no lo está. refund_overdue lo levanta el barrido periódico
+            del servidor cuando no queda ningún comprobante de reembolso vencido; admin, solo cuando un
+            admin desbloquea.
         overdueRefundProofCount:
           type: integer
           minimum: 0
@@ -2868,12 +3057,12 @@ components:
       required: [plate, transmission, powertrain]
       properties:
         plate: { type: string }
-        year: { type: integer }
+        year: { type: integer, minimum: 1886, description: Hasta el año en curso. }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
         description: { type: string, maxLength: 200 }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365, default: 1 }
-        # Catálogo: por nombre o por URN de modelo existente.
+        # Catálogo: por URN de modelo existente o, sin `modelUri`, con los tres: marca, modelo y tipo.
         brandName: { type: string }
         modelName: { type: string }
         type: { $ref: "#/components/schemas/CarType" }
@@ -2998,7 +3187,12 @@ components:
         endDate: { type: string, format: date-time, description: UTC. }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         totalPrice: { type: number }
-        carReturned: { type: boolean }
+        carReturned:
+          type: boolean
+          description: >
+            Lo marca el dueño, y la reserva pasa a `finished`. Una `started` que nadie cierra pasa sola a
+            `finished` unos días después de la devolución prevista (`app.reservation.auto-finish-days-after-end`)
+            con `carReturned` en false: el dueño todavía puede marcarla para habilitar su reseña.
         carReturnedAt:
           type: string
           format: date-time
@@ -3011,10 +3205,6 @@ components:
         paymentRefundRequired: { type: boolean }
         hasPaymentReceipt: { type: boolean }
         hasRefundReceipt: { type: boolean }
-        ownerCbu:
-          type: string
-          nullable: true
-          description: CBU del dueño del auto, para que el rider transfiera el pago.
         pickupStreet: { type: string, nullable: true, description: Calle de entrega/devolución. }
         pickupNumber: { type: string, nullable: true }
         pickupNeighborhood: { type: string, nullable: true }
@@ -3038,7 +3228,10 @@ components:
     ReservationPatchDto:
       type: object
       properties:
-        status: { $ref: "#/components/schemas/ReservationStatus" }
+        status:
+          type: string
+          enum: [accepted, cancelled_by_rider, cancelled_by_owner]
+          description: "`accepted` lo manda el rider para confirmar el pago; las cancelaciones, cada parte la suya."
         carReturned: { type: boolean }
         startDate: { type: string, format: date-time, description: Solo PENDING impaga (rider). }
         endDate: { type: string, format: date-time }

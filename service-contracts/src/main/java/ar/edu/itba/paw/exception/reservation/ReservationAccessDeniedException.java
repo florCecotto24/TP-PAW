@@ -4,12 +4,9 @@ package ar.edu.itba.paw.exception.reservation;
 import ar.edu.itba.paw.exception.MessageKeys;
 
 /**
- * Thrown by participant-scoped reservation operations when the calling user does not have
- * access to the reservation under the requested viewer role (e.g. cancelling as "owner"
- * a reservation the user does not own, or whose row is missing for the given role).
- *
- * Controllers should react with a generic redirect ({@code /my-reservations}); they
- * MUST NOT leak whether the reservation actually exists or is just inaccessible.
+ * The caller may not do this with the reservation: it is not a participant in the role it acts as, it or the
+ * other party is blocked, it would reserve its own car, or it lacks the documents to reserve. The web layer
+ * answers it with a 403, which does not tell whether a reservation the caller cannot see exists.
  */
 public final class ReservationAccessDeniedException extends ReservationException {
 

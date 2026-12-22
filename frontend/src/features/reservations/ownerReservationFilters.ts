@@ -7,29 +7,12 @@ import {
 } from '../browse/exploreSearch';
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS, type CarType, type Powertrain, type Transmission } from '../browse/types';
 import type { ReservationStatus } from './types';
-import { reservationStatusFilterOptions } from './riderReservationFilters';
+import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
+import { RESERVATION_FILTER_STATUSES, reservationStatusFilterOptions } from './riderReservationFilters';
 
 export const OWNER_RESERVATIONS_PAGE_SIZE = 8;
 
-const RESERVATION_STATUSES: readonly ReservationStatus[] = [
-  'pending',
-  'accepted',
-  'started',
-  'cancelled',
-  'cancelled_by_rider',
-  'cancelled_by_owner',
-  'cancelled_due_to_missing_payment_proof',
-  'finished',
-];
-
-const URL_SORTS = new Set([
-  'date,desc',
-  'date,asc',
-  'price,asc',
-  'price,desc',
-  'rating,asc',
-  'rating,desc',
-]);
+const URL_SORTS = new Set<string>(RESERVATION_SORT_OPTIONS);
 
 export interface OwnerReservationFilters {
   ownerQ?: string;
@@ -70,7 +53,7 @@ export function parseOwnerReservationFilters(params: URLSearchParams): OwnerRese
 
   const filters: OwnerReservationFilters = {
     ownerQ: ownerQ || undefined,
-    ownerStatus: inEnumList(readAll(params, 'ownerStatus'), RESERVATION_STATUSES),
+    ownerStatus: inEnumList(readAll(params, 'ownerStatus'), RESERVATION_FILTER_STATUSES),
     ownerCategory: inEnumList(readAll(params, 'ownerCategory'), CAR_TYPES),
     ownerTransmission: inEnumList(readAll(params, 'ownerTransmission'), TRANSMISSIONS),
     ownerPowertrain: inEnumList(readAll(params, 'ownerPowertrain'), POWERTRAINS),
@@ -101,19 +84,20 @@ export function hasActiveOwnerReservationFilters(
   params: URLSearchParams,
   scopedToCar: boolean,
 ): boolean {
-  const keys = scopedToCar
-    ? ['ownerStatus', 'ownerPriceMin', 'ownerPriceMax', 'ownerRating']
-    : [
-        'ownerQ',
-        'ownerStatus',
-        'ownerCategory',
-        'ownerTransmission',
-        'ownerPowertrain',
-        'ownerPriceMin',
-        'ownerPriceMax',
-        'ownerRating',
-      ];
-  return keys.some((k) => params.has(k));
+  const f = parseOwnerReservationFilters(params);
+  const scoped =
+    f.ownerStatus?.length ||
+    f.ownerPriceMin !== undefined ||
+    f.ownerPriceMax !== undefined ||
+    f.ownerRating?.length;
+  if (scopedToCar) return Boolean(scoped);
+  return Boolean(
+    scoped ||
+      f.ownerQ ||
+      f.ownerCategory?.length ||
+      f.ownerTransmission?.length ||
+      f.ownerPowertrain?.length,
+  );
 }
 
 export function ownerReservationsBasePath(params: URLSearchParams, carId?: string | null): string {

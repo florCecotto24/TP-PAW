@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.util;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -14,10 +15,12 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.policy.MoneyFormatPolicy;
 import ar.edu.itba.paw.services.email.EmailService;
+import ar.edu.itba.paw.services.support.RecordingEmailService;
 import ar.edu.itba.paw.services.support.RecordingLogProvider;
 import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserService;
@@ -64,5 +67,70 @@ class ReservationMailComposerTest {
         Assertions.assertEquals(
                 List.of("INFO Queueing car-based reservation confirmation email to user id=7 for reservation id=41"),
                 RecordingLogProvider.entries());
+    }
+
+    @Test
+    void testAPendingRequestMailHidesTheDoorNumberFromTheRider() {
+        // 1.Arrange — no payment receipt yet
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+
+        // 2.Act
+        composerMailingTo(mails, reservation).sendReservationCreatedEmail(
+                7L, 10L, reservation, reservation.getCar(), pickupAt(reservation.getCar(), "Av. Corrientes", "1234"),
+                "1234567890123456789012");
+
+        // 3.Assert
+        Assertions.assertEquals("Av. Corrientes", mails.mailedReservationRequests().get(0).getRiderHandoverLocation());
+    }
+
+    @Test
+    void testAPendingRequestMailShowsTheOwnerTheFullAddress() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+
+        // 2.Act
+        composerMailingTo(mails, reservation).sendReservationCreatedEmail(
+                7L, 10L, reservation, reservation.getCar(), pickupAt(reservation.getCar(), "Av. Corrientes", "1234"),
+                "1234567890123456789012");
+
+        // 3.Assert
+        Assertions.assertEquals(
+                "Av. Corrientes 1234", mails.mailedReservationRequests().get(0).getOwnerHandoverLocation());
+    }
+
+    private ReservationMailComposer composerMailingTo(
+            final RecordingEmailService mails, final Reservation reservation) {
+        final User rider = reservation.getRider();
+        final User owner = reservation.getCar().getOwner();
+        Mockito.when(userService.getUserById(7L)).thenReturn(Optional.of(rider));
+        Mockito.when(userLocaleService.resolveMailLocaleFor(rider)).thenReturn(Locale.ENGLISH);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
+        return new ReservationMailComposer(
+                userService, userLocaleService, mails, null, new CarAvailabilityAddressFormatterImpl(null),
+                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)));
+    }
+
+    private static Reservation pendingReservation() {
+        final User rider = User.identities(7L, "rider@test.com", "Rider", "Name");
+        final User owner = User.identities(8L, "owner@test.com", "Owner", "Name");
+        final OffsetDateTime start = OffsetDateTime.parse("2026-05-01T10:00:00Z");
+        final Car car = Car.builder()
+                .id(10L).owner(owner).plate("AB123CD").powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL).status(Car.Status.ACTIVE)
+                .createdAt(start).updatedAt(start).build();
+        return Reservation.builder()
+                .id(41L).rider(rider).car(car).startDate(start).endDate(start.plusDays(2))
+                .status(Reservation.Status.PENDING).createdAt(start).updatedAt(start)
+                .totalPrice(new BigDecimal("100.00")).build();
+    }
+
+    private static CarAvailability pickupAt(final Car car, final String street, final String number) {
+        return CarAvailability.builder()
+                .car(car).startInclusive(LocalDate.of(2026, 5, 1)).endInclusive(LocalDate.of(2026, 5, 10))
+                .dayPrice(new BigDecimal("50.00")).startPointStreet(street).startPointNumber(number)
+                .createdAt(OffsetDateTime.parse("2026-04-01T10:00:00Z"))
+                .updatedAt(OffsetDateTime.parse("2026-04-01T10:00:00Z")).build();
     }
 }

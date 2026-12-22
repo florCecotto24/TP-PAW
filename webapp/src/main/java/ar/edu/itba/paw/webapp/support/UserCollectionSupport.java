@@ -107,8 +107,10 @@ public final class UserCollectionSupport {
             final UriInfo uriInfo) {
         final Page<User> usersPage = adminService.listUsers(
                 paging.getZeroBasedPage(), paging.getPageSize(), blocked, role, query);
-        if (usersPage.getTotalItems() == 0L) {
-            return Response.noContent().build();
+        if (usersPage.getContent().isEmpty()) {
+            // No match, or a page past the last one: a 204 whose links lead back to the pages with accounts.
+            return PaginationLinks.emptyPage(
+                    uriInfo, paging.getPage(), paging.getPageSize(), usersPage.getTotalItems());
         }
         final List<UserPrivateDto> dtos =
                 userRepresentationSupport.toPrivateDtos(usersPage.getContent(), uriInfo);

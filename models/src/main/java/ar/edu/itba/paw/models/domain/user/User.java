@@ -73,7 +73,7 @@ public class User {
     private int passwordVersion;
 
     @Column(name = "email_validated", nullable = false)
-    private Boolean emailValidated;
+    private boolean emailValidated;
 
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
@@ -214,7 +214,7 @@ public class User {
         private String surname;
         private String passwordHash;
         private int passwordVersion;
-        private Boolean emailValidated;
+        private boolean emailValidated;
         private String phoneNumber;
         private LocalDate birthDate;
         private String about;
@@ -260,7 +260,7 @@ public class User {
             return this;
         }
 
-        public Builder emailValidated(final Boolean emailValidated) {
+        public Builder emailValidated(final boolean emailValidated) {
             this.emailValidated = emailValidated;
             return this;
         }
@@ -368,8 +368,8 @@ public class User {
         return passwordVersion;
     }
 
-    public Optional<Boolean> getEmailValidated() {
-        return Optional.ofNullable(emailValidated);
+    public boolean isEmailValidated() {
+        return emailValidated;
     }
 
     public Optional<String> getPhoneNumber() {
@@ -529,7 +529,7 @@ public class User {
         this.passwordVersion++;
     }
 
-    public void setEmailValidated(final Boolean emailValidated) {
+    public void setEmailValidated(final boolean emailValidated) {
         this.emailValidated = emailValidated;
     }
 

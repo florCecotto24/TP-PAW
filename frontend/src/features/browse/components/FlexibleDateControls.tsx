@@ -100,7 +100,7 @@ export default function FlexibleDateControls({
             <span className="text-truncate min-w-0 js-flex-month-display">{selectedMonthLabel}</span>
           </button>
           <div
-            className={`dropdown-menu shadow js-flex-month-menu${monthOpen ? ' show' : ''}`}
+            className={`dropdown-menu js-flex-month-menu${monthOpen ? ' show' : ''}`}
             style={{ maxHeight: '14rem', overflowY: 'auto', minWidth: '100%' }}
           >
             {monthOptions.map((option) => (
@@ -139,7 +139,7 @@ export default function FlexibleDateControls({
             min={1}
             max={maxDays}
             step={1}
-            className={`form-control form-control-sm border-0 shadow-none js-flexdays-input ryden-no-spinner${hasDaysValue ? ' text-center' : ''}`}
+            className={`form-control form-control-sm border-0 shadow-none js-flexdays-input ry-flexdays-input ryden-no-spinner${hasDaysValue ? ' text-center' : ''}`}
             style={hasDaysValue ? { width: '3.5rem' } : undefined}
             placeholder={t('search.flexible.anyDays')}
             value={daysValue}

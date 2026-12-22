@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '../../session/sessionStore';
-import { resolveApiErrorMessage } from '../../api/apiErrorMessage';
+import { ownerErrorMessage } from './ownerErrorMessage';
 import { pageCount } from '../browse/hooks';
 import { listReservations } from '../reservations/api';
 import type { ReservationSummaryDto } from '../reservations/types';
@@ -25,17 +25,11 @@ export function hasCbu(user: UserDto | null | undefined): boolean {
   return !!user?.cbu && user.cbu.trim().length > 0;
 }
 
-/**
- * Traduce un error de la API a un mensaje i18n. El backend manda `message` con la
- * CLAVE i18n del error (p.ej. "user.profile.cbuInvalid", "car.publish.cbuRequired"),
- * mapeada en el catálogo global `error.byCode.*`; si hay match, se usa ese mensaje
- * específico. Si no, se tratan 403 (prerequisitos no cumplidos: identidad/cbu) y 409
- * con mensajes propios del área, y por último el `fallbackKey`.
- */
+/** Turns an API error into text for the owner screens: validation, code, 403/409 of the area, then `fallbackKey`. */
 export function useApiErrorMessage(): (err: unknown, fallbackKey?: string) => string {
   const { t } = useTranslation();
   return useCallback(
-    (err, fallbackKey = 'owner.errors.generic') => resolveApiErrorMessage(t, err, fallbackKey),
+    (err, fallbackKey = 'owner.errors.generic') => ownerErrorMessage(t, err, fallbackKey),
     [t],
   );
 }

@@ -1,58 +1,50 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/client';
 import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import MyProfilePage from './MyProfilePage';
+import { fetchUser, uploadProfilePicture } from './api';
+import type { UserDto } from './types';
 
-vi.mock('./hooks', () => ({
-  useMyUserUri: () => '/users/7',
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./api')>()),
+  fetchUser: vi.fn(),
+  uploadProfilePicture: vi.fn(),
 }));
 
-vi.mock('./api', () => ({
-  fetchUser: vi.fn().mockResolvedValue({
-    email: 'ada@example.com',
+const USER_URI = '/paw-2026a-08/api/users/13';
+
+function userDto(pictureLink: string): UserDto {
+  return {
     forename: 'Ada',
     surname: 'Lovelace',
-    phoneNumber: '11223344',
-    birthDate: '1990-01-01',
-    about: '',
-    cbu: '',
+    email: 'ada@example.com',
+    memberSince: '2026-03-01',
+    emailVerified: true,
+    deleted: false,
+    hasProfilePicture: true,
     licenseValidated: false,
     licenseUploaded: false,
     identityValidated: false,
     identityUploaded: false,
-    hasProfilePicture: false,
-    links: { self: '/users/7' },
-  }),
-  patchUser: vi.fn(),
-  uploadProfilePicture: vi.fn(),
-  deleteProfilePicture: vi.fn(),
-  uploadDocument: vi.fn(),
-  deleteDocument: vi.fn(),
-  openDocument: vi.fn(),
-}));
+    ratingAsOwner: null,
+    ratingAsRider: null,
+    links: { self: USER_URI, profilePicture: pictureLink },
+  } as UserDto;
+}
 
 function LocationDisplay() {
   const location = useLocation();
   return <output aria-label="search">{location.search}</output>;
 }
 
-function renderProfile(initialEntry: string) {
-  useSessionStore.setState({
-    status: 'authenticated',
-    currentUser: {
-      forename: 'Ada',
-      surname: 'Lovelace',
-      email: 'ada@example.com',
-      links: { self: '/users/7' },
-    } as never,
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderProfile(initialEntry = '/my-profile') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <LocationDisplay />
         <MyProfilePage />
@@ -61,38 +53,128 @@ function renderProfile(initialEntry: string) {
   );
 }
 
-describe('MyProfilePage edit mode URL state', () => {
+function pickFile(file: File) {
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [file] } });
+}
+
+describe('MyProfilePage', () => {
   beforeAll(async () => {
-    await i18n.changeLanguage('en');
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    useSessionStore.setState({
+      status: 'authenticated',
+      currentUserUri: USER_URI,
+      currentUser: userDto(`${USER_URI}/profile-picture?v=1`) as never,
+    });
   });
 
   afterEach(() => {
     cleanup();
-    useSessionStore.setState({ status: 'anonymous', currentUser: null });
+    vi.resetAllMocks();
+    useSessionStore.setState({ status: 'anonymous', currentUser: null, currentUserUri: null });
+  });
+
+  const PICTURE = new File(['x'], 'me.png', { type: 'image/png' });
+
+  function answerOnlyTheExpectedCalls(freshLink: string) {
+    vi.mocked(fetchUser).mockImplementation(async (uri, options) => {
+      if (uri !== USER_URI || JSON.stringify(options) !== JSON.stringify({ private: true })) {
+        throw new Error('unexpected fetchUser');
+      }
+      return userDto(freshLink);
+    });
+  }
+
+  function answerOnlyTheUploadOf(file: File, outcome: Error | undefined) {
+    vi.mocked(uploadProfilePicture).mockImplementation(async (user, sent) => {
+      if (user.links.self !== USER_URI || sent !== file) throw new Error('unexpected upload');
+      if (outcome) throw outcome;
+    });
+  }
+
+  it('testUploadingThePictureLeavesTheNewUserLinkInTheSession', async () => {
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=2`);
+    answerOnlyTheUploadOf(PICTURE, undefined);
+    renderProfile();
+
+    // 2.Act
+    pickFile(PICTURE);
+
+    // 3.Assert
+    await waitFor(() =>
+      expect(useSessionStore.getState().currentUser?.links?.profilePicture).toBe(`${USER_URI}/profile-picture?v=2`),
+    );
+    expect(await screen.findByText('Foto de perfil actualizada.')).toBeTruthy();
+  });
+
+  it('testARejectedPictureTypeReadsThatOnlyImagesAreAllowed', async () => {
+    // 1.Arrange
+    const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    answerOnlyTheUploadOf(
+      notes,
+      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
+    );
+    renderProfile();
+
+    // 2.Act
+    pickFile(notes);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeTruthy();
+  });
+
+  it('testAnEmptyPictureDoesNotReadAsNotAnImage', async () => {
+    // 1.Arrange
+    const empty = new File([], 'empty.png', { type: 'image/png' });
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    answerOnlyTheUploadOf(
+      empty,
+      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
+    );
+    renderProfile();
+
+    // 2.Act
+    pickFile(empty);
+
+    // 3.Assert
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.queryByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeNull();
   });
 
   it('testOpensProfileEditFormWhenUrlRequestsProfileEdit', () => {
-    // 1.Arrange / 2.Act
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+
+    // 2.Act
     renderProfile('/my-profile?edit=profile');
 
     // 3.Assert
-    expect(screen.getByLabelText('First name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre')).toBeInTheDocument();
   });
 
   it('testOpensPasswordFormWhenUrlRequestsPasswordEdit', () => {
-    // 1.Arrange / 2.Act
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+
+    // 2.Act
     renderProfile('/my-profile?edit=password');
 
     // 3.Assert
-    expect(screen.getByLabelText('Current password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Contraseña actual')).toBeInTheDocument();
   });
 
   it('testCancellingProfileEditRemovesEditParamFromUrl', () => {
     // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
     renderProfile('/my-profile?edit=profile');
 
     // 2.Act
-    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]);
 
     // 3.Assert
     expect(screen.getByLabelText('search')).toHaveTextContent('');

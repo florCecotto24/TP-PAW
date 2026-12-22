@@ -489,10 +489,13 @@ public class CarJpaDao implements CarDao {
     }
 
     @Override
-    public List<Car> findCarsByModelId(final long modelId) {
+    public List<Car> findCarsByModelIds(final Collection<Long> modelIds) {
+        if (modelIds.isEmpty()) {
+            return List.of();
+        }
         return em.createQuery(
-                        "FROM Car c JOIN FETCH c.owner WHERE c.carModel.id = :modelId", Car.class)
-                .setParameter("modelId", modelId)
+                        "FROM Car c JOIN FETCH c.owner WHERE c.carModel.id IN :modelIds", Car.class)
+                .setParameter("modelIds", modelIds)
                 .getResultList();
     }
 

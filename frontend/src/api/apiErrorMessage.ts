@@ -1,59 +1,27 @@
 import type { TFunction } from 'i18next';
 import { ApiError } from './client';
-import type { ErrorDto } from './types';
-import { publishValidationI18nParams } from '../features/owner/publishCarValidation';
 
-const VALIDATION_KEY_TO_I18N: Record<string, string> = {
-  'validation.year.min': 'owner.publish.errors.yearMin',
-  'validation.year.max': 'owner.publish.errors.yearMax',
-  'validation.plate.notBlank': 'owner.publish.errors.plateRequired',
-  'validation.plate.size': 'owner.publish.errors.plateSize',
-  'validation.brand.notBlank': 'owner.publish.errors.brandRequired',
-  'validation.brand.size': 'owner.publish.errors.brandSize',
-  'validation.model.notBlank': 'owner.publish.errors.modelRequired',
-  'validation.model.size': 'owner.publish.errors.modelSize',
-  'validation.description.size': 'owner.publish.errors.descriptionSize',
-  'validation.noPunctuation': 'owner.publish.errors.noPunctuation',
-  'validation.type.notNull': 'owner.publish.errors.typeRequired',
-};
-
-function normalizeValidationKey(raw: string | undefined): string {
-  if (!raw) return '';
-  return raw.replace(/^\{|\}$/g, '');
+/**
+ * The text the API's own answer carries: the minutes of a 429's `Retry-After`, or the
+ * `error.byCode.<code>` entry of the domain code. Null when the answer has neither.
+ */
+export function specificApiErrorMessage(t: TFunction, err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  if (err.status === 429) return tooManyAttemptsMessage(t, err.retryAfterSeconds);
+  if (!err.code) return null;
+  return t(`error.byCode.${err.code}`, { defaultValue: '' }) || null;
 }
 
-function validationInterpolation(t: TFunction, i18nKey: string): string {
-  return t(i18nKey, publishValidationI18nParams());
+export function apiErrorMessage(t: TFunction, err: unknown, fallbackKey = 'error.generic'): string {
+  return specificApiErrorMessage(t, err) ?? t(fallbackKey);
 }
 
-function messageFromValidationErrors(t: TFunction, body: ErrorDto): string | null {
-  const first = body.errors?.[0];
-  if (!first?.message) return null;
-  const key = normalizeValidationKey(first.message);
-  const i18nKey = VALIDATION_KEY_TO_I18N[key];
-  if (i18nKey) return validationInterpolation(t, i18nKey);
-  return null;
+/** A wrong, used or expired mailed code: the API answers it as any other wrong Basic credential. */
+export function isRejectedCode(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'invalid_credentials';
 }
 
-/** Traduce errores de API (ErrorDto / ValidationErrorDto) a texto para la UI. */
-export function resolveApiErrorMessage(
-  t: TFunction,
-  err: unknown,
-  fallbackKey: string,
-): string {
-  if (err instanceof ApiError) {
-    const body = err.body;
-    if (body) {
-      const validationMsg = messageFromValidationErrors(t, body);
-      if (validationMsg) return validationMsg;
-
-      if (body.code) {
-        const byCode = t(`error.byCode.${body.code}`, { defaultValue: '' });
-        if (byCode) return byCode;
-      }
-    }
-    if (err.status === 403) return t('owner.errors.forbidden');
-    if (err.status === 409) return t('owner.errors.conflict');
-  }
-  return t(fallbackKey);
+function tooManyAttemptsMessage(t: TFunction, retryAfterSeconds: number | undefined): string {
+  if (!retryAfterSeconds) return t('error.tooManyAttempts');
+  return t('error.tooManyAttemptsRetryIn', { count: Math.ceil(retryAfterSeconds / 60) });
 }

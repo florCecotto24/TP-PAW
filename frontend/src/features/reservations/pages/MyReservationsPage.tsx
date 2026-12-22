@@ -3,7 +3,6 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next';
 import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination, SortBar } from '../../../components/ryden';
 import { useCar } from '../../browse/hooks';
-import carEmptyIllustrationUrl from '../../../assets/images/filmore-cars.png';
 import MyReservationsOwnerFilterForm from '../components/MyReservationsOwnerFilterForm';
 import MyReservationsRiderFilterForm from '../components/MyReservationsRiderFilterForm';
 import ReservationListCard from '../components/ReservationListCard';
@@ -15,7 +14,7 @@ import {
   riderReservationsPageCount,
   useRiderReservationsPage,
 } from '../hooks/useRiderReservationsPage';
-import { currentUrlReservationSort } from '../reservationListSort';
+import { RESERVATION_SORT_OPTIONS, currentUrlReservationSort } from '../reservationListSort';
 import {
   OWNER_RESERVATIONS_PAGE_SIZE,
   filtersToOwnerSearchParams,
@@ -36,6 +35,7 @@ import {
   showRiderFilterClear,
   type RiderReservationFilters,
 } from '../riderReservationFilters';
+import { reservationListError } from '../reservationError';
 import { useCurrentUser } from '../useCurrentUser';
 import { paths } from '../../../routes/paths';
 
@@ -50,12 +50,12 @@ export default function MyReservationsPage({ scope = 'rider' }: MyReservationsPa
 
   if (!isAuthenticated) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
         <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
-      </main>
+      </div>
     );
   }
 
@@ -77,7 +77,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const total = list.data?.total;
   const totalPages = riderReservationsPageCount(total);
   const activeFilters = hasActiveRiderReservationFilters(searchParams);
-  const showFilters = items.length > 0 || activeFilters;
+  const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = riderReservationsBasePath(searchParams);
   const currentSort = currentUrlReservationSort(filters.sort);
   const firstItem = total != null && total > 0 ? pageIndex * RIDER_RESERVATIONS_PAGE_SIZE + 1 : 0;
@@ -117,7 +117,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const heading = t('myReservations.heading');
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       <BreadcrumbTrail currentLabel={heading} />
 
       <section className="reservation-management-header mt-4 pt-5 mb-4">
@@ -125,25 +125,26 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
         <p className="text-secondary mb-0">{t('myReservations.subheading')}</p>
       </section>
 
-      {list.isError ? <div className="alert alert-danger">{t('res.list.error')}</div> : null}
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
-
+      {list.isError ? <div className="alert alert-danger">{reservationListError(t, list.error)}</div> : null}
       {showFilters ? (
         <>
           <MyReservationsRiderFilterForm
-            initial={filters}
+            filters={filters}
             showClear={showRiderFilterClear(searchParams)}
-            onSubmit={applyFilters}
+            onChange={applyFilters}
           />
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h3 className="h6 mb-0">
-              {total != null && total > 0
-                ? t('myReservations.resultsRange', { from: firstItem, to: lastItem, total })
-                : t('myReservations.resultsCount', { count: 0 })}
-            </h3>
+            {total != null ? (
+              <h3 className="h6 mb-0">
+                {total > 0
+                  ? t('myReservations.resultsRange', { from: firstItem, to: lastItem, count: total })
+                  : t('myReservations.resultsCount', { count: 0 })}
+              </h3>
+            ) : null}
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
+                options={RESERVATION_SORT_OPTIONS}
                 currentSort={currentSort}
                 wrapperClass="d-flex align-items-center gap-2 flex-wrap"
                 onSortChange={onSortChange}
@@ -154,9 +155,11 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
         </>
       ) : null}
 
+      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
+
       {!list.isLoading && items.length === 0 ? (
         <EmptyState
-          icon={activeFilters ? 'search' : 'calendar-event'}
+          icon={activeFilters ? 'bi-search' : 'bi-calendar-event'}
           title={
             activeFilters
               ? t('myReservations.noResults.title')
@@ -198,7 +201,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }
 
@@ -220,7 +223,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const total = list.data?.total;
   const totalPages = ownerReservationsPageCount(total);
   const activeFilters = hasActiveOwnerReservationFilters(searchParams, scopedToCar);
-  const showFilters = items.length > 0 || activeFilters;
+  const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
   const currentSort = currentUrlReservationSort(filters.ownerSort);
   const firstItem =
@@ -266,7 +269,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const clearHref = scopedToCar && carIdParam ? paths.ownerReservations : baseUrl.split('?')[0];
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       {scopedToCar && carTitle ? (
         <BreadcrumbTrail
           homeLabel={heading}
@@ -282,26 +285,27 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
         <p className="text-secondary mb-0">{carTitle ?? t('res.list.ownerSubheading')}</p>
       </section>
 
-      {list.isError ? <div className="alert alert-danger">{t('res.list.error')}</div> : null}
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
-
+      {list.isError ? <div className="alert alert-danger">{reservationListError(t, list.error)}</div> : null}
       {showFilters ? (
         <>
           <MyReservationsOwnerFilterForm
-            initial={filters}
+            filters={filters}
             showClear={showOwnerFilterClear(searchParams, scopedToCar)}
             carId={carIdParam}
-            onSubmit={applyFilters}
+            onChange={applyFilters}
           />
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h3 className="h6 mb-0">
-              {total != null && total > 0
-                ? t('res.list.ownerResultsRange', { from: firstItem, to: lastItem, total })
-                : t('res.list.ownerResultsCount', { count: 0 })}
-            </h3>
+            {total != null ? (
+              <h3 className="h6 mb-0">
+                {total > 0
+                  ? t('res.list.ownerResultsRange', { from: firstItem, to: lastItem, total })
+                  : t('res.list.ownerResultsCount', { count: 0 })}
+              </h3>
+            ) : null}
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
+                options={RESERVATION_SORT_OPTIONS}
                 currentSort={currentSort}
                 sortParamName="ownerSort"
                 pageParamName="page"
@@ -313,10 +317,12 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
         </>
       ) : null}
 
+      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
+
       {!list.isLoading && items.length === 0 ? (
         activeFilters ? (
           <EmptyState
-            icon="search"
+            icon="bi-search"
             title={t('myReservations.noResults.title')}
             actions={(
               <Link to={clearHref} className="btn btn-outline-secondary">
@@ -325,21 +331,14 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
             )}
           />
         ) : scopedToCar ? (
-          <div className="search-empty-state text-center">
-            <img
-              src={carEmptyIllustrationUrl}
-              alt=""
-              className="mb-4 img-fluid"
-              style={{ maxWidth: 260 }}
-            />
-            <h2 className="h5 fw-semibold mb-2">{t('res.list.ownerCarEmpty.title')}</h2>
-            <p className="text-secondary mb-0 search-empty-state__text">
-              {t('res.list.ownerCarEmpty.description')}
-            </p>
-          </div>
+          <EmptyState
+            icon="bi-car-front"
+            title={t('res.list.ownerCarEmpty.title')}
+            description={t('res.list.ownerCarEmpty.description')}
+          />
         ) : (
           <EmptyState
-            icon="calendar-event"
+            icon="bi-calendar-event"
             title={t('res.list.ownerEmpty.title')}
             description={t('res.list.ownerEmpty.description')}
             actions={(
@@ -379,6 +378,6 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

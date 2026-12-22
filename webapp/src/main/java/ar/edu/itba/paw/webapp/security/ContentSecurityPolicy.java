@@ -5,8 +5,8 @@ package ar.edu.itba.paw.webapp.security;
  * {@code SpaFallbackFilter} on the SPA shell, which the chain does not reach.
  *
  * Scripts stay {@code 'self'} (the Vite bundle is same-origin). {@code 'unsafe-inline'} on styles covers
- * React and Bootstrap inline styles; fonts are self-hosted via the app bundle. Images and
- * media also take {@code data:} and {@code blob:} for local upload previews. No plugins, no framing, fixed
+ * React and Bootstrap inline styles. Fonts are self-hosted in the bundle, so no font host is allowed. Images
+ * and media also take {@code data:} and {@code blob:} for local upload previews. No plugins, no framing, fixed
  * base URI.
  */
 public final class ContentSecurityPolicy {

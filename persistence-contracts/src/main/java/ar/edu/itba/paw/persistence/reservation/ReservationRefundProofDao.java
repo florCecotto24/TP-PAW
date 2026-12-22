@@ -23,6 +23,12 @@ public interface ReservationRefundProofDao {
     long countOverdueRefundProofsForOwner(long ownerUserId, OffsetDateTime now);
 
     /**
+     * Ids of the owners blocked for {@code REFUND_OVERDUE} who no longer owe an overdue refund proof, in
+     * ascending order: the sweep lifts their block.
+     */
+    List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(OffsetDateTime now);
+
+    /**
      * Reservations of {@code ownerUserId} that still require a refund-proof upload (no receipt yet),
      * irrespective of whether the deadline has already lapsed. Used by the owner-side hub views
      * (my-cars, owner reservations) to surface a "you must upload a refund receipt" badge for the

@@ -230,7 +230,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (user.isDeleted()) {
             return Optional.empty();
         }
-        if (!Boolean.TRUE.equals(user.getEmailValidated().orElse(false))) {
+        if (!user.isEmailValidated()) {
             return Optional.empty();
         }
         if (user.getPasswordVersion() != tokenPasswordVersion) {

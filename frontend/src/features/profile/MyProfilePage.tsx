@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BreadcrumbTrail, LoadingBlock } from '../../components/ryden';
+import type { UserDto as SessionUserDto } from '../../api/types';
 import { useSessionStore } from '../../session/sessionStore';
 import { useMyUserUri } from './hooks';
 import { fetchUser } from './api';
@@ -74,6 +75,15 @@ export default function MyProfilePage() {
 
   const user = userQuery.data;
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['profile', 'me', myUri] });
+  const refreshUser = async () => {
+    try {
+      const fresh = await fetchUser(myUri, { private: true });
+      useSessionStore.setState({ currentUser: fresh as unknown as SessionUserDto });
+      queryClient.setQueryData(['profile', 'me', myUri], fresh);
+    } catch {
+      await invalidate();
+    }
+  };
 
   return (
     <div className="container profile-container">
@@ -82,7 +92,7 @@ export default function MyProfilePage() {
         <h1 className="profile-header__title">{t('profile.me.title')}</h1>
       </div>
 
-      <ProfilePictureCard user={user} onChanged={invalidate} />
+      <ProfilePictureCard user={user} onChanged={refreshUser} />
       <ProfileDataCard
         user={user}
         userUri={myUri}

@@ -30,9 +30,11 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
-import ar.edu.itba.paw.persistence.car.CarPictureDao;
+import ar.edu.itba.paw.persistence.car.CarCoverPictures;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
@@ -46,15 +48,6 @@ public class ReservationJpaDao implements ReservationDao {
     private static final List<Reservation.Status> BLOCKING_STATUSES = Arrays.asList(
             Reservation.Status.PENDING, Reservation.Status.ACCEPTED, Reservation.Status.STARTED);
 
-    /**
-     * Cross-aggregate DAO intentionally injected to keep {@link #loadReservationCardsByIdNativeQuery}
-     * down to three queries per page (id-pagination native SQL, JPQL {@code JOIN FETCH} for the
-     * reservation + car catalog, and a batched cover-image lookup). Composing this at the service
-     * layer would either reintroduce N+1 reads against {@code car_pictures} or force every
-     * {@code ReservationCard} caller through a view-service shim. The same pattern lives in {@link ar.edu.itba.paw.persistence.car.CarJpaDao} and
-     * {@link ar.edu.itba.paw.persistence.car.FavCarJpaDao}.
-     */
-    private final CarPictureDao carPictureDao;
     private final int paymentProofReminderLeadHours;
     private final Clock clock;
 
@@ -63,10 +56,8 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Autowired
     public ReservationJpaDao(
-            final CarPictureDao carPictureDao,
             @Value("${app.reservation.payment-proof-reminder-lead-hours:2}") final int paymentProofReminderLeadHours,
             final Clock clock) {
-        this.carPictureDao = carPictureDao;
         this.paymentProofReminderLeadHours = paymentProofReminderLeadHours;
         this.clock = clock;
     }
@@ -231,12 +222,13 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int cancelPendingMissingPaymentProofIfEligible(final long reservationId, final OffsetDateTime now) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null
-                || r.getStatus() != Reservation.Status.PENDING
-                || r.getPaymentReceiptFileId().isPresent()) {
+        if (r == null || r.getStatus() != Reservation.Status.PENDING) {
             return 0;
         }
         if (r.getPaymentProofDeadlineAt().map(deadline -> !now.isAfter(deadline)).orElse(true)) {
+            return 0;
+        }
+        if (r.getPaymentReceiptFileId().isPresent()) {
             return 0;
         }
         r.setStatus(Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF);
@@ -246,22 +238,59 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     @Transactional
-    public int attachPaymentReceiptAndAccept(final long reservationId, final long riderId, final long storedFileId) {
-        final OffsetDateTime now = OffsetDateTime.now(clock);
+    public int acceptPendingWithPaymentReceiptPastDeadline(final long reservationId, final OffsetDateTime now) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null
-                || r.getRiderId() != riderId
-                || r.getStatus() != Reservation.Status.PENDING
-                || r.getPaymentReceiptFileId().isPresent()) {
+        if (r == null || r.getStatus() != Reservation.Status.PENDING) {
             return 0;
         }
-        if (r.getPaymentProofDeadlineAt().map(now::isAfter).orElse(false)) {
+        if (r.getPaymentProofDeadlineAt().map(deadline -> !now.isAfter(deadline)).orElse(true)) {
+            return 0;
+        }
+        if (r.getPaymentReceiptFileId().isEmpty()) {
             return 0;
         }
         r.setStatus(Reservation.Status.ACCEPTED);
-        r.setPaymentReceiptFile(em.getReference(StoredFile.class, storedFileId));
         r.setUpdatedAt(now);
         return 1;
+    }
+
+    @Override
+    @Transactional
+    public ReceiptAttachment attachPaymentReceipt(
+            final long reservationId, final long riderId, final long storedFileId, final OffsetDateTime now) {
+        final Reservation r = findForUpdate(reservationId);
+        if (r == null || r.getRiderId() != riderId || r.getStatus() != Reservation.Status.PENDING) {
+            return ReceiptAttachment.rejected();
+        }
+        if (r.getPaymentProofDeadlineAt().map(now::isAfter).orElse(false)) {
+            return ReceiptAttachment.rejected();
+        }
+        final Optional<Long> previous = r.getPaymentReceiptFileId();
+        r.setPaymentReceiptFile(em.getReference(StoredFile.class, storedFileId));
+        r.setUpdatedAt(now);
+        return previous.map(ReceiptAttachment::replacing).orElseGet(ReceiptAttachment::created);
+    }
+
+    @Override
+    @Transactional
+    public PaymentConfirmation acceptWithPaymentReceipt(
+            final long reservationId, final long riderId, final OffsetDateTime now) {
+        final Reservation r = findForUpdate(reservationId);
+        if (r == null || r.getRiderId() != riderId) {
+            return PaymentConfirmation.NOT_FOUND;
+        }
+        if (r.getStatus() != Reservation.Status.PENDING) {
+            return PaymentConfirmation.NOT_PENDING;
+        }
+        if (r.getPaymentProofDeadlineAt().map(now::isAfter).orElse(false)) {
+            return PaymentConfirmation.DEADLINE_PASSED;
+        }
+        if (r.getPaymentReceiptFileId().isEmpty()) {
+            return PaymentConfirmation.RECEIPT_MISSING;
+        }
+        r.setStatus(Reservation.Status.ACCEPTED);
+        r.setUpdatedAt(now);
+        return PaymentConfirmation.ACCEPTED;
     }
 
     @Override
@@ -366,6 +395,31 @@ public class ReservationJpaDao implements ReservationDao {
         }
         r.setStatus(Reservation.Status.STARTED);
         r.setUpdatedAt(OffsetDateTime.now(clock));
+        return 1;
+    }
+
+    @Override
+    public List<Long> findStartedReservationIdsWithEndOnOrBefore(final OffsetDateTime cutoff) {
+        return em.createQuery(
+                        "SELECT r.id FROM Reservation r "
+                                + "WHERE r.status = :status AND r.endDate <= :cutoff "
+                                + "ORDER BY r.endDate ASC, r.id ASC",
+                        Long.class)
+                .setParameter("status", Reservation.Status.STARTED)
+                .setParameter("cutoff", cutoff)
+                .getResultList();
+    }
+
+    @Override
+    @Transactional
+    public int finishStartedIfOverdue(
+            final long reservationId, final OffsetDateTime cutoff, final OffsetDateTime now) {
+        final Reservation r = findForUpdate(reservationId);
+        if (r == null || r.getStatus() != Reservation.Status.STARTED || r.getEndDate().isAfter(cutoff)) {
+            return 0;
+        }
+        r.setStatus(Reservation.Status.FINISHED);
+        r.setUpdatedAt(now);
         return 1;
     }
 
@@ -644,7 +698,7 @@ public class ReservationJpaDao implements ReservationDao {
                 r.setPaymentRefundReceiptFile(null);
                 r.setPendingRefundEmailSent(false);
             }
-            case ACCEPTED, STARTED -> {
+            case ACCEPTED -> {
                 final int updated = applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
                 if (updated == 0) {
                     return 0;
@@ -656,6 +710,19 @@ public class ReservationJpaDao implements ReservationDao {
         }
         r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
+    }
+
+    @Override
+    public List<Reservation> findReservationsCancelledByAdminPause(final long carId) {
+        return em.createQuery(
+                        "FROM Reservation r "
+                                + ReservationQueries.FETCH_RESERVATION_CAR_CATALOG_FOR_MAIL
+                                + "WHERE c.id = :carId AND r.status IN :statuses "
+                                + "ORDER BY r.id ASC",
+                        Reservation.class)
+                .setParameter("carId", carId)
+                .setParameter("statuses", List.of(Reservation.Status.PENDING, Reservation.Status.ACCEPTED))
+                .getResultList();
     }
 
     private static int applyConfirmedAdminPauseCancellation(
@@ -672,26 +739,22 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     @Transactional
-    public int attachRefundReceipt(final long reservationId, final long ownerUserId, final long storedFileId) {
-        // PESSIMISTIC_WRITE on the reservation row only (same pattern as attachPaymentReceiptAndAccept).
-        // Ownership uses getOwnerId() on the car proxy — no JOIN FETCH that would widen FOR UPDATE.
+    public ReceiptAttachment attachRefundReceipt(
+            final long reservationId, final long ownerUserId, final long storedFileId, final OffsetDateTime now) {
+        // Ownership uses getOwnerId() on the car proxy, so no JOIN FETCH widens the FOR UPDATE.
         final Reservation r = findForUpdate(reservationId);
-        if (r == null) {
-            return 0;
-        }
-        if (r.getCar().getOwnerId() != ownerUserId
-                || !r.isPaymentRefundRequired()
-                || r.getPaymentRefundReceiptFileId().isPresent()) {
-            return 0;
+        if (r == null || r.getCar().getOwnerId() != ownerUserId || !r.isPaymentRefundRequired()) {
+            return ReceiptAttachment.rejected();
         }
         final Reservation.Status s = r.getStatus();
         if (s != Reservation.Status.CANCELLED_BY_OWNER && s != Reservation.Status.CANCELLED_BY_RIDER) {
-            return 0;
+            return ReceiptAttachment.rejected();
         }
+        final Optional<Long> previous = r.getPaymentRefundReceiptFileId();
         r.setPaymentRefundReceiptFile(em.getReference(StoredFile.class, storedFileId));
         r.setPendingRefundEmailSent(true);
-        r.setUpdatedAt(OffsetDateTime.now(clock));
-        return 1;
+        r.setUpdatedAt(now);
+        return previous.map(ReceiptAttachment::replacing).orElseGet(ReceiptAttachment::created);
     }
 
     @Override
@@ -834,8 +897,8 @@ public class ReservationJpaDao implements ReservationDao {
      * Real "1+1" pattern: a NATIVE query selects just the reservation IDs (the only place where
      * pagination forces native SQL because we need to keep dialect-specific {@code LIMIT/OFFSET}
      * and the filter SQL), and then JPQL with {@code JOIN FETCH} hydrates each {@link Reservation}
-     * along with its catalog associations. The cover image is asked to {@link CarPictureDao} so
-     * this DAO does not touch the {@code car_pictures} table itself.
+     * along with its catalog associations. The covers of the page come in one more query
+     * ({@link CarCoverPictures}).
      */
     private List<ReservationCard> loadReservationCardsByIdNativeQuery(
             final String idSql, final Map<String, Object> params) {
@@ -863,7 +926,7 @@ public class ReservationJpaDao implements ReservationDao {
             byId.put(r.getId(), r);
             carIds.add(r.getCar().getId());
         }
-        final Map<Long, Long> coverByCar = carPictureDao.findCoverPictureIdsByCarIds(carIds);
+        final Map<Long, Long> coverByCar = CarCoverPictures.byCarIds(em, carIds);
         final List<ReservationCard> cards = new ArrayList<>(orderedIds.size());
         for (final Long id : orderedIds) {
             final Reservation r = byId.get(id);

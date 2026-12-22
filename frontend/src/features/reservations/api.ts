@@ -199,6 +199,17 @@ export function uploadReceipt(receiptUri: string, file: File): Promise<ApiRespon
   });
 }
 
+/** Stores the payment receipt and then confirms the payment, which accepts the pending reservation. */
+export async function submitPaymentReceipt(
+  links: { self: string; 'payment-receipt'?: string },
+  file: File,
+): Promise<ApiResponse<ReservationDto>> {
+  const receiptUri = links['payment-receipt'];
+  if (!receiptUri) throw new Error('missing payment-receipt link');
+  await uploadReceipt(receiptUri, file);
+  return patchReservation(links.self, { status: 'accepted' });
+}
+
 function receiptContentType(file: File): string {
   const declared = (file.type || '').trim().toLowerCase();
   if (declared.startsWith('image/') || declared === 'application/pdf') {
@@ -278,6 +289,28 @@ export async function listMessagesLatestPage(
   const pageSize = chatLimits().historyPageSize;
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   return listMessages(messagesUri, { page: lastPage, pageSize });
+}
+
+/** Follows a page link of the chat history (`Link` rel first/prev/next/last). */
+export function followMessagesPage(link: string): Promise<ApiResponse<MessageDto[]>> {
+  return sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.message });
+}
+
+/** At most this many batches per poll: a chat that keeps growing waits for the next poll. */
+const MAX_POLL_BATCHES = 5;
+
+/**
+ * The messages after `after` (the newest the client has), following the `next` link the API sends
+ * while a batch comes full. Empty when there is nothing new.
+ */
+export async function pollMessagesAfter(messagesUri: string, after: string | undefined): Promise<MessageDto[]> {
+  const collected: MessageDto[] = [];
+  let res = await listMessages(messagesUri, { after });
+  for (let batch = 1; ; batch++) {
+    collected.push(...(res.data ?? []));
+    if (!res.page.next || batch >= MAX_POLL_BATCHES) return collected;
+    res = await followMessagesPage(res.page.next);
+  }
 }
 
 /**

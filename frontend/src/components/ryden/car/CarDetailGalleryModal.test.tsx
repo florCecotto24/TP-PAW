@@ -1,8 +1,14 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../../i18n';
+import { sessionClient } from '../../../session/sessionStore';
 import CarDetailGalleryModal from './CarDetailGalleryModal';
+
+vi.mock('../../../session/sessionStore', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../session/sessionStore')>();
+  return { ...original, sessionClient: { getBlob: vi.fn() } };
+});
 
 const ITEMS = [
   { url: '/api/cars/1/pictures/1', previewUrl: '/api/cars/1/pictures/1?size=medium' },
@@ -13,6 +19,10 @@ const ITEMS = [
 describe('CarDetailGalleryModal', () => {
   beforeAll(async () => {
     await i18n.changeLanguage('en');
+    URL.createObjectURL = () => 'blob:original';
+    URL.revokeObjectURL = () => {};
+    vi.mocked(sessionClient.getBlob).mockImplementation((async (path: string) =>
+      path === '/cars/1/pictures/2' ? new Blob(['bytes']) : null) as never);
   });
 
   afterEach(() => {
@@ -112,5 +122,69 @@ describe('CarDetailGalleryModal', () => {
 
     // 3.Assert
     expect(closed).toBe(true);
+  });
+
+  it('testTokenPicturesAreNotShownBeforeTheModalOpens', async () => {
+    // 1.Arrange / 2.Act
+    render(
+      <CarDetailGalleryModal
+        open={false}
+        activeIndex={0}
+        onSelectIndex={vi.fn()}
+        onClose={vi.fn()}
+        mediaItems={[{ url: '/cars/1/pictures/2', withToken: true }]}
+      />,
+    );
+    await act(async () => {});
+
+    // 3.Assert
+    expect(document.querySelector('.carousel-item img')).toBeNull();
+  });
+
+  it('testTokenPicturesAreShownOnceTheModalOpens', async () => {
+    // 1.Arrange
+    const { rerender } = render(
+      <CarDetailGalleryModal
+        open={false}
+        activeIndex={0}
+        onSelectIndex={vi.fn()}
+        onClose={vi.fn()}
+        mediaItems={[{ url: '/cars/1/pictures/2', withToken: true }]}
+      />,
+    );
+
+    // 2.Act
+    rerender(
+      <CarDetailGalleryModal
+        open
+        activeIndex={0}
+        onSelectIndex={vi.fn()}
+        onClose={vi.fn()}
+        mediaItems={[{ url: '/cars/1/pictures/2', withToken: true }]}
+      />,
+    );
+
+    // 3.Assert
+    await waitFor(() =>
+      expect(document.querySelector('.carousel-item img[src^="blob:"]')).not.toBeNull(),
+    );
+  });
+
+  it('testPublicPicturesStayALazyPlainImage', () => {
+    // 1.Arrange / 2.Act
+    render(
+      <CarDetailGalleryModal
+        open
+        activeIndex={0}
+        onSelectIndex={vi.fn()}
+        onClose={vi.fn()}
+        mediaItems={[{ url: '/cars/1/pictures/2' }]}
+      />,
+    );
+
+    // 3.Assert
+    expect(
+      document.querySelector('.carousel-item img.car-detail-carousel-img[loading="lazy"]'),
+    ).not.toBeNull();
   });
 });

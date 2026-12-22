@@ -7,7 +7,7 @@ import { useClientConfig } from '../../../api/clientConfig';
 import { ApiError } from '../../../api/client';
 import type { UserDto as SessionUserDto } from '../../../api/types';
 import { useSessionStore } from '../../../session/sessionStore';
-import { apiErrorMessage } from '../../auth/errorMessage';
+import { apiErrorMessage } from '../../../api/apiErrorMessage';
 import { formatDate, wallTodayYmd } from '../../../i18n/dateFormat';
 import { patchUser } from '../api';
 import type { ProfileFormValues, UserDto, UserPatchDto } from '../types';

@@ -87,7 +87,7 @@ public final class ReservationItemSupport {
             final ReservationPatchForm form,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        final Reservation.Status cancellationStatus = form.getStatus() != null && !form.getStatus().isBlank()
+        final Reservation.Status status = form.getStatus() != null && !form.getStatus().isBlank()
                 ? ReservationRestEnums.parseStatus(form.getStatus())
                 : null;
         final String fromWall = form.getStartDate() != null
@@ -99,7 +99,7 @@ public final class ReservationItemSupport {
         final Reservation updated = reservationService.patchReservation(
                 viewer.getUserId(),
                 reservationId,
-                cancellationStatus,
+                status,
                 form.getCarReturned(),
                 fromWall,
                 untilWall);

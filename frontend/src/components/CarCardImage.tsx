@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { imageAssetUrl } from '../api/uri';
 import AuthenticatedImg from './ryden/media/AuthenticatedImg';
 
@@ -6,12 +6,10 @@ import AuthenticatedImg from './ryden/media/AuthenticatedImg';
 export default function CarCardImage({
   coverUri,
   authenticated = false,
-  children,
 }: {
   coverUri?: string | null;
   /** When true, load cover with Bearer (non-public / paused listings). */
   authenticated?: boolean;
-  children?: ReactNode;
 }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -49,7 +47,6 @@ export default function CarCardImage({
         ) : (
           placeholder
         )}
-        {children}
       </>
     );
   }
@@ -73,7 +70,6 @@ export default function CarCardImage({
           onError={() => setFailed(true)}
         />
       )}
-      {children}
     </div>
   );
 }

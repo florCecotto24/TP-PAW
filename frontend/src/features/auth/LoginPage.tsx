@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
 import { useSessionStore } from '../../session/sessionStore';
-import { apiErrorMessage } from './errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 import { paths } from '../../routes/paths';
 import { PasswordField } from '../../components/ryden';
 import { readFromState } from './returnTo';
@@ -66,7 +66,7 @@ export default function LoginPage() {
       </div>
       <div className="auth-page__main">
         <div className="auth-page__card-wrap">
-          <div className="bg-white rounded-4 shadow-sm p-4 p-md-5">
+          <div className="ry-glass-flat rounded-4 p-4 p-md-5">
             <h1 className="h4 mb-4">{t('auth.login.title')}</h1>
 
             {(error || status === 'error') && (

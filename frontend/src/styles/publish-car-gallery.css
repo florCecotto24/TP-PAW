@@ -17,7 +17,7 @@
 }
 
 .publish-gallery-media--video {
-    background-color: #212529;
+    background-color: var(--color-heading);
     display: block;
 }
 
@@ -39,7 +39,7 @@
     font-size: 0.7rem;
     font-weight: 600;
     line-height: 1.2;
-    color: #fff;
+    color: var(--color-on-primary);
     background-color: var(--bs-primary);
     border-radius: 0.25rem;
     pointer-events: none;
@@ -88,7 +88,7 @@
 }
 
 .publish-gallery-cover-confirm {
-    color: #fff;
+    color: var(--color-on-primary);
     background-color: var(--bs-primary);
     border: 1px solid var(--bs-primary);
     border-radius: 0.375rem;

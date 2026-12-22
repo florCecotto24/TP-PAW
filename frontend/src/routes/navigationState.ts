@@ -12,6 +12,8 @@ import { hrefToRelativeApiPath } from '../api/uri';
 
 export interface CarDetailLocationState {
   carSelf?: string;
+  /** Query string of the search page the card was opened from: the breadcrumb goes back to it. */
+  fromSearch?: string;
 }
 
 export interface OwnerCarDetailLocationState {

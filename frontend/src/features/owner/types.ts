@@ -27,15 +27,13 @@ export type CarStatus =
   | 'deactivated';
 
 /**
- * Mapea cada estado del auto a una clase de badge Bootstrap (replica los colores
- * active=success, paused/lack_doc=warning, admin_paused=danger…).
- * Compartido por MyCarsPage y OwnerCarDetailPage para no duplicar (ni desincronizar)
- * las clases. Se usan los `text-dark` en los amarillos para mantener el contraste.
+ * Maps each car status to a Bootstrap badge class (active=success, paused/lack_doc=warning,
+ * admin_paused=danger). Shared by MyCarsPage and OwnerCarDetailPage so the classes stay in sync.
  */
 export const STATUS_BADGE: Record<CarStatus, string> = {
   active: 'text-bg-success',
-  paused: 'text-bg-warning text-dark',
-  lack_doc: 'text-bg-warning text-dark',
+  paused: 'text-bg-warning',
+  lack_doc: 'text-bg-warning',
   admin_paused: 'text-bg-danger',
   unavailable: 'text-bg-secondary',
   deactivated: 'text-bg-secondary',

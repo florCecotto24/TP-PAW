@@ -1,8 +1,90 @@
 import { useEffect } from 'react';
 import { Modal } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
+import AuthenticatedImg from '../media/AuthenticatedImg';
+import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 import type { GalleryMediaItem } from './CarDetailGalleryGrid';
+
+function CarouselMedia({
+  item,
+  index,
+  label,
+}: {
+  item: GalleryMediaItem;
+  index: number;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  const videoAlt = t('carDetailGalleryModal.videoAlt', { vehicle: label, index: index + 1 });
+  const photoAlt = t('carDetailGalleryModal.photoAlt', { vehicle: label, index: index + 1 });
+
+  if (item.video && item.withToken) {
+    return (
+      <AuthenticatedVideo
+        src={item.url}
+        className="car-detail-carousel-video"
+        controls
+        aria-label={videoAlt}
+      />
+    );
+  }
+  if (item.withToken) {
+    return (
+      <>
+        <AuthenticatedImg
+          src={item.url}
+          size="medium"
+          className="car-detail-carousel-backdrop"
+          alt=""
+          aria-hidden="true"
+        />
+        <AuthenticatedImg src={item.url} className="car-detail-carousel-img" alt={photoAlt} />
+      </>
+    );
+  }
+  if (item.video) {
+    return (
+      <>
+        <video
+          src={videoPreviewSrc(item.url)}
+          className="car-detail-carousel-backdrop"
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
+          aria-hidden="true"
+          onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+          onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+        />
+        <video
+          src={videoPreviewSrc(item.url)}
+          className="car-detail-carousel-video"
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={videoAlt}
+          onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+          onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+        >
+          {item.contentType ? <source src={videoPreviewSrc(item.url)} type={item.contentType} /> : null}
+        </video>
+      </>
+    );
+  }
+  return (
+    <>
+      <img
+        src={item.previewUrl ?? item.url}
+        loading="lazy"
+        className="car-detail-carousel-backdrop"
+        alt=""
+        aria-hidden="true"
+      />
+      <img src={item.url} loading="lazy" className="car-detail-carousel-img" alt={photoAlt} />
+    </>
+  );
+}
 
 export interface CarDetailGalleryModalProps {
   open: boolean;
@@ -11,10 +93,8 @@ export interface CarDetailGalleryModalProps {
   onClose: () => void;
   mediaItems: GalleryMediaItem[];
   vehicleLabel?: string;
-  modalId?: string;
 }
 
-/** Dark full-screen gallery modal synced with the caller's active slide index. */
 export default function CarDetailGalleryModal({
   open,
   activeIndex,
@@ -22,35 +102,27 @@ export default function CarDetailGalleryModal({
   onClose,
   mediaItems,
   vehicleLabel,
-  modalId = 'carDetailGalleryModal',
 }: CarDetailGalleryModalProps) {
   const { t } = useTranslation();
   const label = vehicleLabel ?? t('carDetailGalleryModal.defaultVehicleLabel');
   const count = mediaItems.length;
-  const safeIndex = count === 0 ? 0 : Math.max(0, Math.min(activeIndex, count - 1));
-  const activeItem = mediaItems[safeIndex];
+  const clampedIndex = count > 0 ? Math.min(Math.max(activeIndex, 0), count - 1) : 0;
+  const activeItem = count > 0 ? mediaItems[clampedIndex] : null;
+  const hasPrev = clampedIndex > 0;
+  const hasNext = clampedIndex < count - 1;
 
   useEffect(() => {
-    if (!open || count <= 1) return;
+    if (!open || count <= 1) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft' && safeIndex > 0) {
-        event.preventDefault();
-        onSelectIndex(safeIndex - 1);
-      } else if (event.key === 'ArrowRight' && safeIndex < count - 1) {
-        event.preventDefault();
-        onSelectIndex(safeIndex + 1);
+      if (event.key === 'ArrowLeft' && clampedIndex > 0) {
+        onSelectIndex(clampedIndex - 1);
+      } else if (event.key === 'ArrowRight' && clampedIndex < count - 1) {
+        onSelectIndex(clampedIndex + 1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, count, safeIndex, onSelectIndex]);
-
-  if (!activeItem) {
-    return null;
-  }
-
-  const canPrev = safeIndex > 0;
-  const canNext = safeIndex < count - 1;
+  }, [open, count, clampedIndex, onSelectIndex]);
 
   return (
     <Modal
@@ -60,101 +132,53 @@ export default function CarDetailGalleryModal({
       size="xl"
       dialogClassName="car-detail-gallery-modal"
       contentClassName="bg-dark text-white border-0"
-      aria-labelledby={`${modalId}Title`}
+      aria-labelledby="carDetailGalleryModalTitle"
     >
-      <div className="modal-header border-0">
-        <h2 className="modal-title fs-6" id={`${modalId}Title`}>
+      <Modal.Header className="border-0">
+        <Modal.Title as="h2" className="fs-6" id="carDetailGalleryModalTitle">
           {t('carDetailGalleryModal.title')}
-        </h2>
+        </Modal.Title>
         <button
           type="button"
-          className="btn-close btn-close-white"
+          className="btn-close"
           onClick={onClose}
           aria-label={t('common.close')}
         />
-      </div>
+      </Modal.Header>
       <Modal.Body className="p-0">
-        <div className="carousel slide carousel-fade">
-          <div className="carousel-inner">
-            <div className="carousel-item active">
-              <div className="car-detail-carousel-frame">
-                {activeItem.video ? (
-                  <>
-                    <video
-                      key={`backdrop-${safeIndex}`}
-                      src={videoPreviewSrc(activeItem.url)}
-                      className="car-detail-carousel-backdrop"
-                      muted
-                      playsInline
-                      preload="metadata"
-                      tabIndex={-1}
-                      aria-hidden="true"
-                      onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-                      onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-                    />
-                    <video
-                      key={`video-${safeIndex}`}
-                      src={videoPreviewSrc(activeItem.url)}
-                      className="car-detail-carousel-video"
-                      controls
-                      playsInline
-                      preload="metadata"
-                      aria-label={t('carDetailGalleryModal.videoAlt', {
-                        vehicle: label,
-                        index: safeIndex + 1,
-                      })}
-                      onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-                      onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-                    >
-                      {activeItem.contentType ? (
-                        <source src={videoPreviewSrc(activeItem.url)} type={activeItem.contentType} />
-                      ) : null}
-                    </video>
-                  </>
-                ) : (
-                  <>
-                    <img
-                      src={activeItem.previewUrl ?? activeItem.url}
-                      className="car-detail-carousel-backdrop"
-                      alt=""
-                      aria-hidden="true"
-                    />
-                    <img
-                      src={activeItem.url}
-                      className="car-detail-carousel-img"
-                      alt={t('carDetailGalleryModal.photoAlt', {
-                        vehicle: label,
-                        index: safeIndex + 1,
-                      })}
-                    />
-                  </>
-                )}
+        {activeItem ? (
+          <div className="carousel slide">
+            <div className="carousel-inner">
+              <div className="carousel-item active">
+                <div className="car-detail-carousel-frame">
+                  <CarouselMedia item={activeItem} index={clampedIndex} label={label} />
+                </div>
               </div>
             </div>
+            {count > 1 ? (
+              <>
+                <button
+                  className="carousel-control-prev"
+                  type="button"
+                  disabled={!hasPrev}
+                  onClick={() => hasPrev && onSelectIndex(clampedIndex - 1)}
+                >
+                  <span className="carousel-control-prev-icon" aria-hidden="true"></span>
+                  <span className="visually-hidden">{t('common.previous')}</span>
+                </button>
+                <button
+                  className="carousel-control-next"
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={() => hasNext && onSelectIndex(clampedIndex + 1)}
+                >
+                  <span className="carousel-control-next-icon" aria-hidden="true"></span>
+                  <span className="visually-hidden">{t('common.next')}</span>
+                </button>
+              </>
+            ) : null}
           </div>
-          {count > 1 ? (
-            <>
-              <button
-                className="carousel-control-prev"
-                type="button"
-                disabled={!canPrev}
-                onClick={() => onSelectIndex(safeIndex - 1)}
-              >
-                <span className="carousel-control-prev-icon" aria-hidden="true"></span>
-                <span className="visually-hidden">{t('common.previous')}</span>
-              </button>
-              <button
-                className="carousel-control-next"
-                type="button"
-                disabled={!canNext}
-                onClick={() => onSelectIndex(safeIndex + 1)}
-              >
-                <span className="carousel-control-next-icon" aria-hidden="true"></span>
-                <span className="visually-hidden">{t('common.next')}</span>
-              </button>
-            </>
-          ) : null}
-        </div>
+        ) : null}
       </Modal.Body>
     </Modal>
   );

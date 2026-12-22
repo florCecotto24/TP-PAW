@@ -72,4 +72,35 @@ class ReservationSweepRowProcessorTest {
         // 3.Assert
         Assertions.assertTrue(blocked.isEmpty());
     }
+
+    @Test
+    void testUnblockOwnerIfNoOverdueRefundProofLiftsTheBlockOfAnOwnerWhoPaid() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
+        Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenReturn(Optional.of(owner));
+        Mockito.when(reservationService.countOverdueRefundProofsForOwner(OWNER_ID, now)).thenReturn(0L);
+        Mockito.when(userService.unblockUserIfBlockedFor(OWNER_ID, UserBlockReason.REFUND_OVERDUE)).thenReturn(true);
+
+        // 2.Act
+        final boolean unblocked = rowProcessor.unblockOwnerIfNoOverdueRefundProof(OWNER_ID, now);
+
+        // 3.Assert
+        Assertions.assertTrue(unblocked);
+    }
+
+    @Test
+    void testUnblockOwnerIfNoOverdueRefundProofKeepsAnOwnerWhoOwesAnotherReceipt() {
+        // 1.Arrange — a second refund became overdue since the owner was listed
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
+        Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenReturn(Optional.of(owner));
+        Mockito.when(reservationService.countOverdueRefundProofsForOwner(OWNER_ID, now)).thenReturn(1L);
+
+        // 2.Act
+        final boolean unblocked = rowProcessor.unblockOwnerIfNoOverdueRefundProof(OWNER_ID, now);
+
+        // 3.Assert
+        Assertions.assertFalse(unblocked);
+    }
 }

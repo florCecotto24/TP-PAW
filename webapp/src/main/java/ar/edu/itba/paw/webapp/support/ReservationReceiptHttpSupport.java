@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -10,6 +11,7 @@ import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * Shared HTTP binding for reservation payment / refund receipt download and upload.
@@ -58,18 +61,22 @@ public final class ReservationReceiptHttpSupport {
                 reservationService::findRefundReceiptContentForParticipant);
     }
 
-    public Response uploadPayment(final long reservationId, final InputStream body, final HttpHeaders httpHeaders)
+    public Response uploadPayment(
+            final long reservationId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
         return upload(
                 reservationId, body, httpHeaders, uploadLimits.paymentReceipt(), "payment-receipt",
-                reservationService::attachPaymentReceipt);
+                reservationService::attachPaymentReceipt,
+                RestUriUtils.reservationPaymentReceiptUri(uriInfo, reservationId));
     }
 
-    public Response uploadRefund(final long reservationId, final InputStream body, final HttpHeaders httpHeaders)
+    public Response uploadRefund(
+            final long reservationId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
         return upload(
                 reservationId, body, httpHeaders, uploadLimits.refundReceipt(), "refund-receipt",
-                reservationService::attachRefundReceiptByOwner);
+                reservationService::attachRefundReceiptByOwner,
+                RestUriUtils.reservationRefundReceiptUri(uriInfo, reservationId));
     }
 
     private Response download(
@@ -89,7 +96,8 @@ public final class ReservationReceiptHttpSupport {
 
     @FunctionalInterface
     private interface ReceiptAttach {
-        void attach(long userId, long reservationId, String filename, String contentType, byte[] bytes);
+        /** Returns true when the reservation had no receipt before. */
+        boolean attach(long userId, long reservationId, String filename, String contentType, byte[] bytes);
     }
 
     private Response upload(
@@ -98,13 +106,16 @@ public final class ReservationReceiptHttpSupport {
             final HttpHeaders httpHeaders,
             final UploadLimit limit,
             final String defaultFilename,
-            final ReceiptAttach attach) throws IOException {
+            final ReceiptAttach attach,
+            final URI receiptUri) throws IOException {
         final RydenUserDetails viewer = currentUserResolver.requirePrincipal();
         final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, limit);
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        attach.attach(viewer.getUserId(), reservationId, defaultFilename, contentType, bytes);
-        return Response.noContent().build();
+        // The receipt is downloaded under this name, so it carries the extension of its type.
+        final String filename = BinaryContentResponses.fallbackFileName(defaultFilename, contentType);
+        final boolean created = attach.attach(viewer.getUserId(), reservationId, filename, contentType, bytes);
+        return BinaryContentResponses.stored(created, receiptUri);
     }
 }

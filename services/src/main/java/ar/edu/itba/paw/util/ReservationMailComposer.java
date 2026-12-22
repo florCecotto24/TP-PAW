@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.util;
 
 
-import static ar.edu.itba.paw.util.ReservationServiceSupport.formatHandoverLocation;
 import static ar.edu.itba.paw.util.ReservationServiceSupport.trimName;
 import static ar.edu.itba.paw.util.ReservationServiceSupport.trimToNull;
 
@@ -108,7 +107,6 @@ public final class ReservationMailComposer {
             }
             final User rider = riderOpt.get();
             final String vehicleLabel = car.getBrand() + " " + car.getModel();
-            final String handoverLocation = formatHandoverLocation(pickupAvailability);
             final ReservationMailPayload payload = ReservationMailPayload.builder()
                     .recipientEmail(rider.getEmail())
                     .riderFullName(rider.getForename() + " " + rider.getSurname())
@@ -117,8 +115,8 @@ public final class ReservationMailComposer {
                     .vehicleLabel(vehicleLabel)
                     .startDate(reservation.getStartDate())
                     .endDate(reservation.getEndDate())
-                    .riderHandoverLocation(handoverLocation)
-                    .ownerHandoverLocation(handoverLocation)
+                    .riderHandoverLocation(riderHandoverLocation(pickupAvailability, reservation))
+                    .ownerHandoverLocation(ownerHandoverLocation(pickupAvailability))
                     .ownerFullName(carOwner.getForename() + " " + carOwner.getSurname())
                     .ownerEmail(carOwner.getEmail())
                     .reservationTotal(moneyFormat.format(reservation.getTotalPrice()))
@@ -136,9 +134,24 @@ public final class ReservationMailComposer {
     }
 
     /**
-     * Rider-driven edit of an unpaid pending reservation. We re-use the confirmation copy on
-     * purpose: the rider just chose new dates so they need the same payment-on-hold message
-     * and CBU line as a brand-new pending reservation would receive.
+     * The handover place as the rider may see it: without the door number until the payment receipt is in,
+     * as in the reservation detail.
+     */
+    private String riderHandoverLocation(final CarAvailability pickupAvailability, final Reservation reservation) {
+        return pickupAvailability == null
+                ? null
+                : trimToNull(addressFormatter.formatRiderReservationHandoverSummary(pickupAvailability, reservation));
+    }
+
+    private String ownerHandoverLocation(final CarAvailability pickupAvailability) {
+        return pickupAvailability == null
+                ? null
+                : trimToNull(addressFormatter.formatOwnerReservationHandoverSummary(pickupAvailability));
+    }
+
+    /**
+     * Rider-driven edit of an unpaid pending reservation: the change mail carries the same payment-on-hold
+     * details and CBU line as a new pending reservation, with its own title, intro and subject.
      */
     public void sendReservationEditedEmail(final Reservation reservation, final CarAvailability pickupAvailability) {
         try {
@@ -150,7 +163,6 @@ public final class ReservationMailComposer {
             final User rider = riderOpt.get();
             final User owner = ownerOpt.get();
             final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);
-            final String handoverLocation = formatHandoverLocation(pickupAvailability);
             final String ownerCbu;
             try {
                 ownerCbu = userService.getUserCbu(owner.getId());
@@ -171,8 +183,8 @@ public final class ReservationMailComposer {
                     .vehicleLabel(vehicleLabel)
                     .startDate(reservation.getStartDate())
                     .endDate(reservation.getEndDate())
-                    .riderHandoverLocation(handoverLocation)
-                    .ownerHandoverLocation(handoverLocation)
+                    .riderHandoverLocation(riderHandoverLocation(pickupAvailability, reservation))
+                    .ownerHandoverLocation(ownerHandoverLocation(pickupAvailability))
                     .ownerFullName(owner.getForename() + " " + owner.getSurname())
                     .ownerEmail(owner.getEmail())
                     .reservationTotal(moneyFormat.format(reservation.getTotalPrice()))
@@ -180,7 +192,7 @@ public final class ReservationMailComposer {
                     .ownerMailLocale(userLocaleService.resolveMailLocaleFor(owner))
                     .ownerCbu(ownerCbu)
                     .build();
-            emailService.sendReservationConfirmationEmail(payload);
+            emailService.sendReservationEditedEmail(payload);
         } catch (final RuntimeException e) {
             LOGGER.atError().setCause(e).addArgument(reservation.getId())
                     .log("Could not enqueue rider-edit confirmation email for reservation id={}");
@@ -192,10 +204,18 @@ public final class ReservationMailComposer {
     // ---------------------------------------------------------------------------------------
 
     public void sendCancellationEmail(final Reservation reservation, final boolean notifyOwnerCancellation) {
+        sendCancellationEmail(
+                reservation, support.resolveAvailabilityForReservation(reservation).orElse(null),
+                notifyOwnerCancellation);
+    }
+
+    /** Same as {@link #sendCancellationEmail(Reservation, boolean)}, with the pickup place already resolved. */
+    public void sendCancellationEmail(
+            final Reservation reservation, final CarAvailability pickup, final boolean notifyOwnerCancellation) {
         try {
             final long riderId = reservation.getRiderId();
             final Optional<User> riderOpt = resolveRider(reservation);
-            final Optional<CarAvailability> availabilityOpt = support.resolveAvailabilityForReservation(reservation);
+            final Optional<CarAvailability> availabilityOpt = Optional.ofNullable(pickup);
             final Optional<User> listingOwnerOpt = support.resolveOwnerFromReservation(reservation);
             if (riderOpt.isEmpty()) {
                 LOGGER.atWarn().addArgument(riderId).addArgument(reservation.getId())
@@ -441,6 +461,7 @@ public final class ReservationMailComposer {
     // Due-payment-proof reminder (rider)
     // ---------------------------------------------------------------------------------------
 
+    /** Rider, car and owner must come pre-fetched on the reservation (see the due payment proof query). */
     public Optional<ReservationMailPayload> buildDuePaymentProofReminder(final Reservation reservation) {
         final Optional<User> riderOpt = resolveRider(reservation);
         final Optional<User> ownerOpt = support.resolveOwnerFromReservation(reservation);
@@ -450,17 +471,14 @@ public final class ReservationMailComposer {
         final User rider = riderOpt.get();
         final User owner = ownerOpt.get();
         final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);
-        final String ownerCbu;
-        try {
-            ownerCbu = userService.getUserCbu(owner.getId());
-        } catch (final UserNotFoundException | CBUNotFoundException e) {
-            LOGGER.atDebug()
-                    .setCause(e)
-                    .addArgument(reservation.getId())
-                    .addArgument(owner.getId())
+        // The owner came with the reservation: reading the CBU from it saves a lookup per row.
+        final Optional<String> cbu = owner.getCbu().filter(value -> !value.isBlank());
+        if (cbu.isEmpty()) {
+            LOGGER.atDebug().addArgument(reservation.getId()).addArgument(owner.getId())
                     .log("Skipping due payment proof reminder: owner CBU unavailable (reservation id={}, owner id={})");
             return Optional.empty();
         }
+        final String ownerCbu = cbu.get();
         final Locale riderLocale = userLocaleService.resolveMailLocaleFor(rider);
         return Optional.of(ReservationMailPayload.builder()
                 .recipientEmail(rider.getEmail())
@@ -528,9 +546,14 @@ public final class ReservationMailComposer {
         emailService.sendReservationReminderEmail(payload);
     }
 
-    public Optional<RiderCarReturnEmailPayload> buildRiderCarReturnPayload(final Reservation reservation) {
+    /**
+     * Return reminder and checkout. Rider, car and owner come pre-fetched on the reservation, and the pickup
+     * place is batch-resolved by the caller, so building the payload issues no per-row queries.
+     */
+    public Optional<RiderCarReturnEmailPayload> buildRiderCarReturnPayload(
+            final Reservation reservation, final CarAvailability pickupSnapshot) {
         final Optional<User> riderOpt = resolveRider(reservation);
-        final Optional<CarAvailability> availabilityOpt = support.resolveAvailabilityForReservation(reservation);
+        final Optional<CarAvailability> availabilityOpt = Optional.ofNullable(pickupSnapshot);
         final Optional<User> ownerOpt = support.resolveOwnerFromReservation(reservation);
         if (riderOpt.isEmpty() || ownerOpt.isEmpty()) {
             return Optional.empty();

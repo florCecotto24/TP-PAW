@@ -9,6 +9,8 @@ import java.util.Optional;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
+import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
@@ -66,12 +68,29 @@ public interface ReservationDao {
 
     /**
      * Payment-proof deadline sweep: cancels only when the row is still {@link Reservation.Status#PENDING},
-     * has no payment receipt, and the deadline has passed. Returns 0 when a concurrent receipt upload
-     * already moved the row to {@code accepted} (or attached a receipt).
+     * the deadline has passed and no receipt was stored. Returns 0 otherwise.
      */
     int cancelPendingMissingPaymentProofIfEligible(long reservationId, OffsetDateTime now);
 
-    int attachPaymentReceiptAndAccept(long reservationId, long riderId, long storedFileId);
+    /**
+     * Payment-proof deadline sweep: accepts a row still {@link Reservation.Status#PENDING} whose deadline has
+     * passed with a receipt stored in time, which the rider did not confirm. Returns 0 otherwise.
+     */
+    int acceptPendingWithPaymentReceiptPastDeadline(long reservationId, OffsetDateTime now);
+
+    /**
+     * Stores {@code storedFileId} as the payment receipt of a {@link Reservation.Status#PENDING} reservation of
+     * {@code riderId} whose deadline has not passed, in place of any earlier one, under the row lock.
+     * The status does not change.
+     */
+    ReceiptAttachment attachPaymentReceipt(long reservationId, long riderId, long storedFileId, OffsetDateTime now);
+
+    /**
+     * Moves a {@link Reservation.Status#PENDING} reservation of {@code riderId} to
+     * {@link Reservation.Status#ACCEPTED} when it has a payment receipt and its deadline has not passed,
+     * deciding on the locked row.
+     */
+    PaymentConfirmation acceptWithPaymentReceipt(long reservationId, long riderId, OffsetDateTime now);
 
     /**
      * Loads a reservation by id with rider/car/owner/catalog {@code JOIN FETCH}ed so mail composers
@@ -109,6 +128,19 @@ public interface ReservationDao {
      * started, or pickup is still in the future.
      */
     int transitionAcceptedToStartedIfDue(long reservationId, OffsetDateTime now);
+
+    /**
+     * Ids of {@link Reservation.Status#STARTED} rows whose planned return ({@code end_date}) is on or before
+     * {@code cutoff}, oldest return first. Used by the scheduled job that finishes trips nobody closed.
+     */
+    List<Long> findStartedReservationIdsWithEndOnOrBefore(OffsetDateTime cutoff);
+
+    /**
+     * When the locked row is still {@link Reservation.Status#STARTED} and its {@code endDate} is on or before
+     * {@code cutoff}, sets {@link Reservation.Status#FINISHED}. The return stays unmarked: only the owner says
+     * the car came back. Returns 0 if the row is absent, no longer started, or not yet due.
+     */
+    int finishStartedIfOverdue(long reservationId, OffsetDateTime cutoff, OffsetDateTime now);
 
     Page<ReservationCard> getOwnerReservationCards(ReservationSearchCriteria criteria);
 
@@ -179,13 +211,24 @@ public interface ReservationDao {
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * Admin car-pause cascade: cancels a PENDING, ACCEPTED or STARTED reservation as {@code cancelled_by_owner}.
+     * Admin car-pause cascade: cancels a PENDING or ACCEPTED reservation as {@code cancelled_by_owner}. A STARTED
+     * one is left alone: the car is already with the rider, and the trip ends as usual.
      * The refund obligation is decided on the locked row (a payment receipt is attached), and
      * {@code refundProofDeadlineIfPaid} is stored only when a refund is required. Returns 0 otherwise.
      */
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
-    int attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId);
+    /**
+     * The reservations of {@code carId} an admin pause cancels (PENDING or ACCEPTED), by id, with the rider, the
+     * car, its owner, model and brand fetched for the cancellation mails.
+     */
+    List<Reservation> findReservationsCancelledByAdminPause(long carId);
+
+    /**
+     * Stores {@code storedFileId} as the refund receipt of a cancelled reservation of a car of
+     * {@code ownerUserId} that owes a refund, in place of any earlier one, under the row lock.
+     */
+    ReceiptAttachment attachRefundReceipt(long reservationId, long ownerUserId, long storedFileId, OffsetDateTime now);
 
     /**
      * Sets {@code pending_refund_email_sent} if still false and the cancelled reservation still owes its

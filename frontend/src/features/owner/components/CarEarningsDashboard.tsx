@@ -46,7 +46,7 @@ export default function CarEarningsDashboard({ earningsLink }: CarEarningsDashbo
       : 0;
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+    <article className="card ry-glass-flat rounded-4 mb-4">
       <div className="card-body p-4">
         <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-3">
           <div>

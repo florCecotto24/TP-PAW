@@ -26,6 +26,8 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -375,6 +377,56 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testMarkCarAsAdminPausedMovesUpdatedAtForward() {
+        // 1.Arrange
+        final long carId = 99L;
+        final OffsetDateTime lastChange = OffsetDateTime.parse("2020-01-01T10:00:00Z");
+        final Car activeCar = Car.builder()
+                .id(carId)
+                .owner(User.builder().id(42L).email("o@test.com").forename("O").surname("O").build())
+                .plate("AA000AA")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .createdAt(lastChange)
+                .updatedAt(lastChange)
+                .build();
+        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(activeCar));
+
+        // 2.Act
+        carService.markCarAsAdminPaused(carId);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.ADMIN_PAUSED, activeCar.getStatus());
+        Assertions.assertTrue(activeCar.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testReleaseAdminCarPauseMovesUpdatedAtForward() {
+        // 1.Arrange
+        final long carId = 99L;
+        final OffsetDateTime lastChange = OffsetDateTime.parse("2020-01-01T10:00:00Z");
+        final Car adminPausedCar = Car.builder()
+                .id(carId)
+                .owner(User.builder().id(42L).email("o@test.com").forename("O").surname("O").build())
+                .plate("AA000AA")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ADMIN_PAUSED)
+                .createdAt(lastChange)
+                .updatedAt(lastChange)
+                .build();
+        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
+
+        // 2.Act
+        carService.releaseAdminCarPause(carId);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
+        Assertions.assertTrue(adminPausedCar.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
     public void testPauseCarsForMissingIdentityReturnsPausedCarIdWhenStatusFlipSucceeds() {
         // 1.Arrange
         final long ownerId = 42L;
@@ -703,6 +755,100 @@ public class CarServiceImplTest {
     private static StoredFile storedFile(final long id) {
         return StoredFile.identified(
                 id, User.identities(2L, "o@test.com", "O", "O"), "policy.pdf", "application/pdf", PDF, null);
+    }
+
+    private static Car carLastChangedIn2020(final long ownerId) {
+        return Car.builder()
+                .id(1L)
+                .owner(User.identities(ownerId, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .description("Original")
+                .updatedAt(OffsetDateTime.parse("2020-01-01T10:00:00Z"))
+                .build();
+    }
+
+    @Test
+    public void testPatchCarDescriptionMovesUpdatedAtForward() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.patchCar(1L, CarPatchCommand.builder().description("New").build(), 2L);
+
+        // 3.Assert
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testClearCarModelsRemovesTheModelOfEveryCarOfTheModels() {
+        // 1.Arrange
+        final Car first = carLastChangedIn2020(2L);
+        final Car second = carLastChangedIn2020(3L);
+        final CarBrand brand = CarBrand.builder().id(1L).name("Fiat").build();
+        first.setCarModel(CarModel.builder().id(7L).brand(brand).name("Cronos").type(Car.Type.SEDAN).build());
+        second.setCarModel(CarModel.builder().id(8L).brand(brand).name("Argo").type(Car.Type.HATCHBACK).build());
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+
+        // 2.Act
+        carService.clearCarModels(List.of(7L, 8L));
+
+        // 3.Assert
+        Assertions.assertTrue(first.getCarModel().isEmpty());
+        Assertions.assertTrue(second.getCarModel().isEmpty());
+    }
+
+    @Test
+    public void testClearCarModelsMovesUpdatedAtOfEveryCarOfTheModels() {
+        // 1.Arrange
+        final Car first = carLastChangedIn2020(2L);
+        final Car second = carLastChangedIn2020(3L);
+        final OffsetDateTime lastChange = first.getUpdatedAt();
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+
+        // 2.Act
+        carService.clearCarModels(List.of(7L, 8L));
+
+        // 3.Assert
+        Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testMarkModelValidatedMovesUpdatedAtOfEveryCarOfTheModel() {
+        // 1.Arrange
+        final Car first = carLastChangedIn2020(2L);
+        final Car second = carLastChangedIn2020(3L);
+        final OffsetDateTime lastChange = first.getUpdatedAt();
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(first, second));
+
+        // 2.Act
+        final List<Car> cars = carService.markModelValidated(7L);
+
+        // 3.Assert
+        Assertions.assertEquals(2, cars.size());
+        Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testLockForGalleryWriteMovesUpdatedAtForward() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(userService.getUserByIdForUpdate(2L))
+                .thenReturn(Optional.of(User.identities(2L, "o@test.com", "O", "O")));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.lockForGalleryWrite(2L, 1L);
+
+        // 3.Assert
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
     }
 
     private static Car activeCarOwnedBy(final long ownerId) {
