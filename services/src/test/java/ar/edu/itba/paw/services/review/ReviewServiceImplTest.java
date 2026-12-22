@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -149,57 +151,55 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitOwnerReviewOfRiderRequiresRatingWhenCommentPresent() {
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, null, "Nice ride!"));
-
         Assertions.assertEquals(MessageKeys.REVIEW_RATING_REQUIRED_WHEN_COMMENT, ex.getMessageCode());
     }
 
-    @Test
-    void testSubmitOwnerReviewOfRiderRejectsRatingBelowRange() {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 6})
+    void testSubmitOwnerReviewOfRiderRejectsARatingOutOfRange(final int rating) {
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
-                () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 0, null));
-        Assertions.assertEquals(MessageKeys.REVIEW_RATING_INVALID, ex.getMessageCode());
-    }
-
-    @Test
-    void testSubmitOwnerReviewOfRiderRejectsRatingAboveRange() {
-        final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
-                () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 6, null));
+                () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, rating, null));
         Assertions.assertEquals(MessageKeys.REVIEW_RATING_INVALID, ex.getMessageCode());
     }
 
     @Test
     void testSubmitOwnerReviewOfRiderRejectsCommentLongerThanPolicyMax() {
+        // 1.Arrange
         final String longComment = "a".repeat(501);
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 5, longComment));
-
         Assertions.assertEquals(MessageKeys.REVIEW_COMMENT_TOO_LONG, ex.getMessageCode());
         Assertions.assertArrayEquals(new Object[]{500}, ex.getMessageArgs());
     }
 
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedWhenReservationNotFound() {
+        // 1.Arrange
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.empty());
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 5, null));
-
         Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
     }
 
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedWhenCarNotReturned() {
+        // 1.Arrange
         final Reservation res = reservation(false, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 5, null));
-
         Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
     }
 
@@ -237,14 +237,15 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitOwnerReviewOfRiderThrowsAlreadySubmittedWhenReviewExists() {
+        // 1.Arrange
         final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubExistsReview(RESERVATION_ID, false, true);
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 5, null));
-
         Assertions.assertEquals(MessageKeys.REVIEW_ALREADY_SUBMITTED, ex.getMessageCode());
     }
 
@@ -286,9 +287,11 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitRiderReviewOfOwnerThrowsWhenReservationNotFound() {
+        // 1.Arrange
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.empty());
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, 5, null));
         Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
@@ -296,14 +299,15 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitRiderReviewOfOwnerThrowsWhenEndDateInFuture() {
+        // 1.Arrange
         final OffsetDateTime future = NOW.plusDays(7);
         final Reservation res = reservation(true, future);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, 5, null));
-
         Assertions.assertEquals(MessageKeys.REVIEW_NOT_ALLOWED, ex.getMessageCode());
     }
 
@@ -341,15 +345,16 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitRiderReviewOfOwnerThrowsAlreadySubmittedWhenReviewExists() {
+        // 1.Arrange
         final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(true, past);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubExistsReview(RESERVATION_ID, true, true);
 
+        // 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, 5, null));
-
         Assertions.assertEquals(MessageKeys.REVIEW_ALREADY_SUBMITTED, ex.getMessageCode());
     }
 

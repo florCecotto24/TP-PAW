@@ -4,6 +4,8 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UserValidationPolicyTest {
 
@@ -26,18 +28,21 @@ class UserValidationPolicyTest {
         Assertions.assertFalse(pattern.matcher("abc").matches());
     }
 
-    @Test
-    void testFromValidatedConfigurationRejectsZeroPasswordMinLength() {
-        // 1.Arrange / 2.Act / 3.Assert
-        Assertions.assertThrows(IllegalArgumentException.class,
-                () -> UserValidationPolicy.fromValidatedConfiguration(0, 64, 200, 50, 30, 500, ".*"));
-    }
-
-    @Test
-    void testFromValidatedConfigurationRejectsPasswordMaxLessThanMin() {
-        // 1.Arrange / 2.Act / 3.Assert
-        Assertions.assertThrows(IllegalArgumentException.class,
-                () -> UserValidationPolicy.fromValidatedConfiguration(10, 5, 200, 50, 30, 500, ".*"));
+    @ParameterizedTest
+    @CsvSource({
+            "0, 64, 200, 50, 30, 500",
+            "10, 5, 200, 50, 30, 500",
+            "8, 64, 0, 50, 30, 500",
+            "8, 64, 200, 0, 30, 500",
+            "8, 64, 200, 50, 0, 500",
+            "8, 64, 200, 50, 30, 0",
+    })
+    void testFromValidatedConfigurationRejectsALimitThatAllowsNothing(
+            final int passwordMin, final int passwordMax, final int emailMax,
+            final int nameMax, final int phoneMax, final int aboutMax) {
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(IllegalArgumentException.class, () -> UserValidationPolicy.fromValidatedConfiguration(
+                passwordMin, passwordMax, emailMax, nameMax, phoneMax, aboutMax, ".*"));
     }
 
     @Test
@@ -49,30 +54,6 @@ class UserValidationPolicyTest {
         // 3.Assert
         Assertions.assertEquals(10, policy.getRegistrationPasswordMinLength());
         Assertions.assertEquals(10, policy.getRegistrationPasswordMaxLength());
-    }
-
-    @Test
-    void testFromValidatedConfigurationRejectsZeroEmailMaxLength() {
-        Assertions.assertThrows(IllegalArgumentException.class,
-                () -> UserValidationPolicy.fromValidatedConfiguration(8, 64, 0, 50, 30, 500, ".*"));
-    }
-
-    @Test
-    void testFromValidatedConfigurationRejectsZeroDisplayNameMax() {
-        Assertions.assertThrows(IllegalArgumentException.class,
-                () -> UserValidationPolicy.fromValidatedConfiguration(8, 64, 200, 0, 30, 500, ".*"));
-    }
-
-    @Test
-    void testFromValidatedConfigurationRejectsZeroProfilePhoneMax() {
-        Assertions.assertThrows(IllegalArgumentException.class,
-                () -> UserValidationPolicy.fromValidatedConfiguration(8, 64, 200, 50, 0, 500, ".*"));
-    }
-
-    @Test
-    void testFromValidatedConfigurationRejectsZeroProfileAboutMax() {
-        Assertions.assertThrows(IllegalArgumentException.class,
-                () -> UserValidationPolicy.fromValidatedConfiguration(8, 64, 200, 50, 30, 0, ".*"));
     }
 
     @Test

@@ -11,8 +11,7 @@ public final class CarSearchCriteriaTest {
 
     @Test
     void testBuilderTurnsBlankQueryIntoNullAndNullListsIntoEmptyLists() {
-
-        // Act
+        // 2.Act
         final CarSearchCriteria criteria = CarSearchCriteria.builder()
                 .query("   ")
                 .transmissions(null)
@@ -20,7 +19,7 @@ public final class CarSearchCriteriaTest {
                 .carTypes(null)
                 .build();
 
-        // Assert
+        // 3.Assert
         Assertions.assertNull(criteria.getQuery());
         Assertions.assertTrue(criteria.getTransmissions().isEmpty());
         Assertions.assertTrue(criteria.getPowertrains().isEmpty());
@@ -31,10 +30,10 @@ public final class CarSearchCriteriaTest {
 
     @Test
     void testHasAvailabilityRangeIsTrueOnlyWhenEndIsAfterStart() {
-        // Arrange
+        // 1.Arrange
         final Instant start = Instant.parse("2026-04-05T10:00:00Z");
 
-        // Act
+        // 2.Act
         final CarSearchCriteria valid = CarSearchCriteria.builder()
                 .availabilityRange(start, Instant.parse("2026-04-05T10:00:01Z"))
                 .build();
@@ -47,7 +46,7 @@ public final class CarSearchCriteriaTest {
                 .availabilityRange(start, null)
                 .build();
 
-        // Assert
+        // 3.Assert
         Assertions.assertTrue(valid.hasAvailabilityRange());
         Assertions.assertFalse(equal.hasAvailabilityRange());
         Assertions.assertFalse(missingEnd.hasAvailabilityRange());

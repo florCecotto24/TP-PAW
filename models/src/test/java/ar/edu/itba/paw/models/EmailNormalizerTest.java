@@ -9,24 +9,22 @@ class EmailNormalizerTest {
 
     @Test
     void testNormalizeTrimsAndLowercasesUsingRootLocale() {
+        // 1.Arrange
+        final String email1 = "UsEr.Name+tag@Example.COM";
+        final String email2 = "user.name+tag@example.com";
 
-        //Arrange
-        String email1= "UsEr.Name+tag@Example.COM";
-        String email2="user.name+tag@example.com";
-
-        // Act
+        // 2.Act
         final String result = EmailNormalizer.normalize(email1);
-        // Assert
+        // 3.Assert
         Assertions.assertEquals(email2, result);
     }
 
     @Test
     void testNormalizeThrowsWhenEmailIsNull() {
+        // 1.Arrange
+        final String nullEmail = null;
 
-        //Arrange
-        String nullEmail=null;
-
-        // Act & Assert
+        // 2.Act / 3.Assert
         Assertions.assertThrows(NullPointerException.class, () -> EmailNormalizer.normalize(nullEmail));
     }
 }
