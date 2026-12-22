@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.security.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,6 +27,10 @@ import javax.ws.rs.core.UriInfo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.Authentication;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import java.util.concurrent.atomic.AtomicReference;
 import org.mockito.Mockito;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mock.env.MockEnvironment;
@@ -167,6 +172,35 @@ class PasswordResetOtpFlowTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_UNAUTHORIZED, secondResponse.getStatus());
+    }
+
+    @Test
+    void testTheResetCodeAuthenticatesThePatchOfItsUser() throws Exception {
+        // 1.Arrange
+        final AtomicReference<Authentication> seen = new AtomicReference<>();
+
+        // 2.Act
+        filter.doFilter(resetPatchRequest(RESET_CODE), new MockHttpServletResponse(),
+                (req, res) -> seen.set(SecurityContextHolder.getContext().getAuthentication()));
+
+        // 3.Assert
+        assertNotNull(seen.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PATCH /paw-2026a-08/api/users/" + USER_ID + "/favorites/9", "GET /paw-2026a-08/api/users/"
+            + USER_ID, "PATCH /paw-2026a-08/api/cars/3"})
+    void testTheResetCodeAuthenticatesNothingButThatPatch(final String route) throws Exception {
+        // 1.Arrange
+        final String[] parts = route.split(" ");
+        final AtomicReference<Authentication> seen = new AtomicReference<>();
+
+        // 2.Act
+        filter.doFilter(basicRequest(parts[0], parts[1], RESET_CODE), new MockHttpServletResponse(),
+                (req, res) -> seen.set(SecurityContextHolder.getContext().getAuthentication()));
+
+        // 3.Assert
+        assertNull(seen.get());
     }
 
     /** What Jersey does past the filter for {@code PATCH /users/{id}}: {@code UserController.patchUser}. */
