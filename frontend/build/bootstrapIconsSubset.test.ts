@@ -19,15 +19,18 @@ const packageCss = readFileSync(
 );
 
 describe('bootstrapIconsSubset', () => {
-  it('finds a rule in Bootstrap Icons for every icon the SPA names', () => {
+  it('testEveryIconTheSpaNamesHasABootstrapIconsRule', () => {
+    // 1.Arrange / 2.Act
     const used = usedIconNames(srcDir);
     const rules = iconRules(packageCss);
 
+    // 3.Assert
     expect(used.size).toBeGreaterThan(0);
     expect([...used].filter((name) => !rules.has(name))).toEqual([]);
   });
 
-  it('builds no icon name the extractor cannot read', () => {
+  it('testNoIconNameIsBuiltInAWayTheExtractorCannotRead', () => {
+    // 1.Arrange / 2.Act
     const hidden = sourceFiles(srcDir).flatMap((file) =>
       readFileSync(file, 'utf8')
         .split('\n')
@@ -36,10 +39,12 @@ describe('bootstrapIconsSubset', () => {
         .map(({ at }) => at),
     );
 
+    // 3.Assert
     expect(hidden).toEqual([]);
   });
 
-  it('flags a name glued to an interpolation or a concatenation, not a whole name', () => {
+  it('testAHiddenNameIsOneGluedToAnInterpolationOrAConcatenation', () => {
+    // 1.Arrange / 2.Act / 3.Assert
     expect(HIDDEN_ICON_NAME.test('className={`bi bi-${icon}`}')).toBe(true);
     expect(HIDDEN_ICON_NAME.test('className={`bi bi-heart${saved ? "-fill" : ""}`}')).toBe(true);
     expect(HIDDEN_ICON_NAME.test("const name = 'bi-' + icon;")).toBe(true);
@@ -47,16 +52,19 @@ describe('bootstrapIconsSubset', () => {
     expect(HIDDEN_ICON_NAME.test('className={`bi ${icon}`}')).toBe(false);
   });
 
-  it('keeps the font face, the base rule and only the requested icons', () => {
+  it('testTheSubsetKeepsTheFontFaceTheBaseRuleAndOnlyTheRequestedIcons', () => {
+    // 1.Arrange / 2.Act
     const subset = subsetIconsCss(packageCss, ['bi-heart-fill', 'bi-search', 'bi-search']);
 
+    // 3.Assert
     expect(subset).toContain('@font-face');
     expect(subset).toContain('./fonts/bootstrap-icons.woff2');
     expect(subset).toContain('[class*=" bi-"]::before');
     expect([...iconRules(subset).keys()]).toEqual(['bi-heart-fill', 'bi-search']);
   });
 
-  it('rejects an icon Bootstrap Icons does not have', () => {
+  it('testTheSubsetRejectsAnIconBootstrapIconsDoesNotHave', () => {
+    // 1.Arrange / 2.Act / 3.Assert
     expect(() => subsetIconsCss(packageCss, ['bi-heart', 'bi-not-an-icon'])).toThrow('bi-not-an-icon');
   });
 });

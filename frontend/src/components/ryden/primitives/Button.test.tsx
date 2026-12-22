@@ -10,7 +10,8 @@ function Destination() {
 }
 
 describe('Button', () => {
-  it('links to the route carrying its state', () => {
+  it('testALinkButtonGoesToItsRouteWithItsState', () => {
+    // 1.Arrange
     render(
       <MemoryRouter initialEntries={['/']}>
         <Routes>
@@ -19,11 +20,16 @@ describe('Button', () => {
         </Routes>
       </MemoryRouter>,
     );
+
+    // 2.Act
     fireEvent.click(screen.getByRole('link', { name: 'Go' }));
+
+    // 3.Assert
     expect(screen.getByText('arrived with home')).toBeInTheDocument();
   });
 
-  it('submits the form when it is a submit button', () => {
+  it('testASubmitButtonSubmitsItsForm', () => {
+    // 1.Arrange
     function Form() {
       const [sent, setSent] = useState(false);
       return (
@@ -39,16 +45,24 @@ describe('Button', () => {
       );
     }
     render(<Form />);
+
+    // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    // 3.Assert
     expect(screen.getByText('sent')).toBeInTheDocument();
   });
 
-  it('is a plain button that does not submit by default', () => {
+  it('testAButtonDoesNotSubmitByDefault', () => {
+    // 1.Arrange / 2.Act
     render(<Button>Plain</Button>);
+
+    // 3.Assert
     expect(screen.getByRole('button', { name: 'Plain' })).toHaveAttribute('type', 'button');
   });
 
-  it('draws the given icon in the arrow badge', () => {
+  it('testTheArrowBadgeDrawsTheGivenIcon', () => {
+    // 1.Arrange / 2.Act
     render(
       <MemoryRouter>
         <Button withArrow to="/x" icon="bi-arrow-up" ariaLabel="Up">
@@ -56,6 +70,8 @@ describe('Button', () => {
         </Button>
       </MemoryRouter>,
     );
+
+    // 3.Assert
     const link = screen.getByRole('link', { name: 'Up' });
     expect(link.querySelector('i')).toHaveClass('bi-arrow-up');
   });
