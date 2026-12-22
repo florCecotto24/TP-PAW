@@ -10,11 +10,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -863,14 +865,29 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public List<Car> clearCarModels(final Collection<Long> modelIds) {
-        final List<Car> cars = carDao.findCarsByModelIds(modelIds);
-        final OffsetDateTime now = OffsetDateTime.now();
-        cars.forEach(car -> {
-            car.setCarModel(null);
-            car.setUpdatedAt(now);
-        });
-        return cars;
+    public Map<Long, List<Car>> clearCarModels(final Collection<Long> modelIds) {
+        // Never lockForStatusWrite: a rider paying for one of these cars may own another, and holds their own row.
+        final List<Long> carIds =
+                carDao.findCarsByModelIds(modelIds).stream().map(Car::getId).sorted().collect(Collectors.toList());
+        final Map<Long, List<Car>> clearedByModel = new HashMap<>();
+        for (final long carId : carIds) {
+            carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.getCarModel()
+                    .map(CarModel::getId)
+                    .filter(modelIds::contains)
+                    .ifPresent(modelId -> {
+                        removeModel(car);
+                        clearedByModel.computeIfAbsent(modelId, id -> new ArrayList<>()).add(car);
+                    }));
+        }
+        return clearedByModel;
+    }
+
+    private static void removeModel(final Car car) {
+        car.setCarModel(null);
+        if (car.getStatus() == Car.Status.ACTIVE || car.getStatus() == Car.Status.UNAVAILABLE) {
+            car.setStatus(Car.Status.LACK_DOC);
+        }
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override

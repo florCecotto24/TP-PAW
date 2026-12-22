@@ -3,12 +3,16 @@ package ar.edu.itba.paw.services.user;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -618,39 +622,86 @@ public class AdminServiceImplTest {
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> adminService.rejectCarBrand(3L, ACTING_ADMIN_ID));
     }
 
-    @Test
-    public void testRejectCatalogEntryMailsTheOwnerTheRejectedBrandAndModel() {
-        // 1. Arrange
-        final CarBrand brand = CarBrand.builder().id(3L).name("Pirulete").validated(false).build();
-        final CarModel model = CarModel.builder()
-                .id(8L)
-                .name("Piruloto")
-                .brand(brand)
-                .validated(false)
-                .type(Car.Type.CONVERTIBLE)
-                .build();
-        final User owner = User.builder().id(50L).email("owner@test.com").forename("Car").surname("Owner").build();
-        final Car car = Car.builder()
-                .id(5L)
-                .owner(owner)
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .build();
-        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+    @ParameterizedTest
+    @CsvSource({"1, true", "2, false"})
+    public void testRejectCatalogEntryMailsTheOwnerWhatWasRejected(final int modelsOfBrand, final boolean brandRejected) {
+        // 1. Arrange: a pending brand goes with its only model
+        final CarModel model = pendingModel(8L, "Piruloto");
+        givenRejectedCars(List.of(8L), Map.of(8L, List.of(carWithoutModel(5L, Car.Status.LACK_DOC))));
         Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(model));
-        Mockito.when(carModelService.countByBrandId(3L)).thenReturn(1);
-        Mockito.when(carService.clearCarModels(List.of(8L))).thenReturn(List.of(car));
-        Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
+        Mockito.when(carModelService.countByBrandId(3L)).thenReturn(modelsOfBrand);
 
         // 2. Act
         adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
 
         // 3. Assert
+        Assertions.assertEquals(1, emailService.mailedCarRejections().size());
         final CarRejectedByAdminOwnerEmailPayload mail = emailService.mailedCarRejections().get(0);
         Assertions.assertEquals("owner@test.com", mail.getOwnerEmail());
-        Assertions.assertEquals("Pirulete", mail.getBrandName());
-        Assertions.assertEquals("Piruloto", mail.getModelName());
+        Assertions.assertEquals("Pirulete Piruloto", mail.getVehicleLabel());
+        Assertions.assertEquals(brandRejected, mail.isBrandRejected());
+        Assertions.assertTrue(mail.isModelRejected());
+    }
+
+    @Test
+    public void testRejectCarBrandMailsOncePerCarOfItsModels() {
+        // 1. Arrange
+        final CarModel first = pendingModel(8L, "Piruloto");
+        final CarModel second = pendingModel(9L, "Pirulin");
+        givenRejectedCars(List.of(8L, 9L), Map.of(
+                8L, List.of(carWithoutModel(5L, Car.Status.LACK_DOC), carWithoutModel(6L, Car.Status.LACK_DOC)),
+                9L, List.of(carWithoutModel(7L, Car.Status.LACK_DOC))));
+        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.of(first.getBrand()));
+        Mockito.when(carModelService.findByBrandIdOrdered(3L)).thenReturn(List.of(first, second));
+
+        // 2. Act
+        adminService.rejectCarBrand(3L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of("5 Pirulete Piruloto", "6 Pirulete Piruloto", "7 Pirulete Pirulin"),
+                emailService.mailedCarRejections().stream()
+                        .map(mail -> mail.getCarId() + " " + mail.getVehicleLabel())
+                        .collect(Collectors.toList()));
+        Assertions.assertTrue(emailService.mailedCarRejections().stream()
+                .allMatch(CarRejectedByAdminOwnerEmailPayload::isBrandRejected));
+    }
+
+    @Test
+    public void testRejectCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        Mockito.when(carService.clearCarModels(List.of(8L)))
+                .thenReturn(Map.of(8L, List.of(carWithoutModel(5L, Car.Status.DEACTIVATED))));
+
+        // 2. Act
+        adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertTrue(emailService.mailedCarRejections().isEmpty());
+    }
+
+    private void givenRejectedCars(final List<Long> modelIds, final Map<Long, List<Car>> carsByModel) {
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.clearCarModels(modelIds)).thenReturn(carsByModel);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(Mockito.any(User.class))).thenReturn(Locale.ENGLISH);
+    }
+
+    private static CarModel pendingModel(final long id, final String name) {
+        return CarModel.builder().id(id).name(name).validated(false).type(Car.Type.CONVERTIBLE)
+                .brand(CarBrand.builder().id(3L).name("Pirulete").validated(false).build()).build();
+    }
+
+    private static Car carWithoutModel(final long id, final Car.Status status) {
+        return Car.builder()
+                .id(id)
+                .owner(User.identities(50L, "owner@test.com", "Car", "Owner"))
+                .plate("ABC" + id)
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(status)
+                .build();
     }
 
     @Test

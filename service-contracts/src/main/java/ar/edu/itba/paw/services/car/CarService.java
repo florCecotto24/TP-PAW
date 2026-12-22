@@ -361,9 +361,14 @@ public interface CarService {
      */
     void releaseAdminCarPause(long carId);
 
-    /** Admin-only: orphans every car of the models from its catalog model (used when they are rejected and removed),
-     *  moving {@code updatedAt}; returns those cars. */
-    List<Car> clearCarModels(Collection<Long> modelIds);
+    /**
+     * Admin-only: takes the rejected models away from their cars, moving {@code updatedAt}. An
+     * {@link Car.Status#ACTIVE} or {@link Car.Status#UNAVAILABLE} car goes to {@link Car.Status#LACK_DOC}; any other
+     * keeps its status. Locks only the cars, in id order.
+     *
+     * @return the cars that lost their model, by the id of that model
+     */
+    Map<Long, List<Car>> clearCarModels(Collection<Long> modelIds);
 
     /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
      *  conditional GET no longer answers 304; returns those cars. */

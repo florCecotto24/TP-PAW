@@ -3,6 +3,8 @@ package ar.edu.itba.paw.webapp.controller.catalog;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
@@ -13,12 +15,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.util.StreamUtils;
 import org.springframework.web.context.WebApplicationContext;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -130,6 +134,56 @@ class PendingCatalogHttpTest {
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
         assertTrue(response.getContentAsString().contains(code));
         assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, table));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "car_brands, /brands/, active, lack_doc",
+        "car_models, /models/, active, lack_doc",
+        "car_models, /models/, unavailable, lack_doc",
+        "car_models, /models/, paused, paused"})
+    void testARejectedEntryLeavesItsCarsWithoutAModelAndOffTheMarket(
+            final String table, final String collection, final String status, final String expected) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = ?", status);
+        final long id = jdbcTemplate.queryForObject("SELECT id FROM " + table, Long.class);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.delete(collection + id, null, ApiHttpClient.basic(ADMIN, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_models"));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_brands"));
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(
+                jdbcTemplate, "cars", "model_id IS NULL AND status = '" + expected + "'"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "active, true, lack_doc",
+        "unavailable, true, lack_doc",
+        "paused, true, paused",
+        "admin_paused, true, admin_paused",
+        "deactivated, true, deactivated",
+        "active, false, active"})
+    void testTheMigrationTakesOffTheMarketTheCarsAlreadyWithoutAModel(
+            final String status, final boolean withoutModel, final String expected) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = ?", status);
+        if (withoutModel) {
+            jdbcTemplate.update("UPDATE cars SET model_id = NULL");
+        }
+        final String migration = StreamUtils.copyToString(
+                new ClassPathResource("db/migration/V68__cars_without_model_lack_doc.sql").getInputStream(),
+                StandardCharsets.UTF_8);
+
+        // 2.Act
+        jdbcTemplate.execute(migration);
+
+        // 3.Assert
+        assertEquals(expected, jdbcTemplate.queryForObject("SELECT status FROM cars", String.class));
     }
 
     /** {@code signedInAs} null asks without a session. */

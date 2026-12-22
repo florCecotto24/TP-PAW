@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.time.LocalDate;
@@ -1045,37 +1046,104 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testClearCarModelsRemovesTheModelOfEveryCarOfTheModels() {
+    public void testClearCarModelsReturnsTheCarsOfEachModelWithoutIt() {
         // 1.Arrange
-        final Car first = carLastChangedIn2020(2L);
-        final Car second = carLastChangedIn2020(3L);
-        final CarBrand brand = CarBrand.builder().id(1L).name("Fiat").build();
-        first.setCarModel(CarModel.builder().id(7L).brand(brand).name("Cronos").type(Car.Type.SEDAN).build());
-        second.setCarModel(CarModel.builder().id(8L).brand(brand).name("Argo").type(Car.Type.HATCHBACK).build());
+        final Car first = carOfModel(1L, 7L, Car.Status.ACTIVE);
+        final Car second = carOfModel(2L, 8L, Car.Status.ACTIVE);
         Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(first));
+        Mockito.when(carDao.getCarByIdForUpdate(2L)).thenReturn(Optional.of(second));
 
         // 2.Act
-        carService.clearCarModels(List.of(7L, 8L));
+        final Map<Long, List<Car>> cleared = carService.clearCarModels(List.of(7L, 8L));
 
         // 3.Assert
+        Assertions.assertEquals(Map.of(7L, List.of(first), 8L, List.of(second)), cleared);
         Assertions.assertTrue(first.getCarModel().isEmpty());
         Assertions.assertTrue(second.getCarModel().isEmpty());
     }
 
-    @Test
-    public void testClearCarModelsMovesUpdatedAtOfEveryCarOfTheModels() {
+    @ParameterizedTest
+    @CsvSource({
+            "ACTIVE, LACK_DOC",
+            "UNAVAILABLE, LACK_DOC",
+            "LACK_DOC, LACK_DOC",
+            "PAUSED, PAUSED",
+            "ADMIN_PAUSED, ADMIN_PAUSED",
+            "DEACTIVATED, DEACTIVATED"
+    })
+    public void testClearCarModelsTakesOffTheMarketOnlyWhatWasOnIt(
+            final Car.Status current, final Car.Status expected) {
         // 1.Arrange
-        final Car first = carLastChangedIn2020(2L);
-        final Car second = carLastChangedIn2020(3L);
-        final OffsetDateTime lastChange = first.getUpdatedAt();
-        Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+        final Car car = carOfModel(1L, 7L, current);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(car));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
 
         // 2.Act
-        carService.clearCarModels(List.of(7L, 8L));
+        carService.clearCarModels(List.of(7L));
 
         // 3.Assert
-        Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
-        Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertEquals(expected, car.getStatus());
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testClearCarModelsLocksTheCarsInIdOrderAndNoOwner() {
+        // 1.Arrange
+        final Car last = carOfModel(5L, 7L, Car.Status.ACTIVE);
+        final Car first = carOfModel(3L, 7L, Car.Status.ACTIVE);
+        final List<String> locks = new ArrayList<>();
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(last, first));
+        Mockito.when(carDao.getCarByIdForUpdate(Mockito.anyLong())).thenAnswer(invocation -> {
+            final long carId = invocation.getArgument(0);
+            locks.add("car " + carId);
+            return Optional.of(carId == 3L ? first : last);
+        });
+        Mockito.lenient().when(userService.getUserByIdForUpdate(Mockito.anyLong())).thenAnswer(invocation -> {
+            locks.add("owner " + invocation.getArgument(0));
+            return Optional.empty();
+        });
+
+        // 2.Act
+        carService.clearCarModels(List.of(7L));
+
+        // 3.Assert
+        Assertions.assertEquals(List.of("car 3", "car 5"), locks);
+    }
+
+    @Test
+    public void testClearCarModelsDecidesWithTheCarReadUnderTheLock() {
+        // 1.Arrange: the owner paused the first car, and the second one got another model, before the lock
+        final Car paused = carOfModel(1L, 7L, Car.Status.PAUSED);
+        final Car ofAnotherModel = carOfModel(2L, 9L, Car.Status.ACTIVE);
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(
+                List.of(carOfModel(1L, 7L, Car.Status.ACTIVE), carOfModel(2L, 7L, Car.Status.ACTIVE)));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(paused));
+        Mockito.when(carDao.getCarByIdForUpdate(2L)).thenReturn(Optional.of(ofAnotherModel));
+
+        // 2.Act
+        final Map<Long, List<Car>> cleared = carService.clearCarModels(List.of(7L));
+
+        // 3.Assert
+        Assertions.assertEquals(Map.of(7L, List.of(paused)), cleared);
+        Assertions.assertEquals(Car.Status.PAUSED, paused.getStatus());
+        Assertions.assertEquals(Car.Status.ACTIVE, ofAnotherModel.getStatus());
+        Assertions.assertTrue(ofAnotherModel.getCarModel().isPresent());
+    }
+
+    private static Car carOfModel(final long carId, final long modelId, final Car.Status status) {
+        final Car car = Car.builder()
+                .id(carId)
+                .owner(User.identities(2L, "o@test.com", "O", "O"))
+                .plate("ABC" + carId)
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(status)
+                .updatedAt(OffsetDateTime.parse("2020-01-01T10:00:00Z"))
+                .build();
+        car.setCarModel(catalogModel(modelId));
+        return car;
     }
 
     @Test

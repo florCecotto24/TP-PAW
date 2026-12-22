@@ -2084,7 +2084,9 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
-      description: Reemplaza /admin/catalog/.../reject. Sólo una marca pendiente, que se borra con sus modelos.
+      description: >
+        Reemplaza /admin/catalog/.../reject. Sólo una marca pendiente, que se borra con sus modelos. Los
+        autos de esos modelos se quedan sin modelo, como al rechazar un modelo.
       responses:
         "204": { description: Eliminada. }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2208,7 +2210,10 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar modelo (admin)
-      description: Sólo un modelo pendiente. Si era el único de una marca también pendiente, la marca se borra con él.
+      description: >
+        Sólo un modelo pendiente. Si era el único de una marca también pendiente, la marca se borra con él.
+        Sus autos se quedan sin modelo: los `active` y `unavailable` pasan a `lack_doc`, los demás conservan
+        su estado, y sale un mail al dueño por cada auto que no esté `deactivated`.
       responses:
         "204": { description: Eliminado. }
         "403": { $ref: "#/components/responses/Forbidden" }
