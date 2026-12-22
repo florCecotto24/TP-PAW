@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router-dom';
 import { useSessionStore } from '../../session/sessionStore';
 import type { UserDto } from '../../api/types';
 import { LoadingBlock } from '../../components/ryden';
-import { fetchUser } from './api';
+import { myCarDetailTo, type OwnerCarDetailLocationState } from '../../routes/navigationState';
+import { paths } from '../../routes/paths';
+import { fetchUser, idFromUri } from './api';
 import { hasCbu, useApiErrorMessage } from './hooks';
-import type { CarDto } from './types';
 import PublishCarForm from './publish/PublishCarForm';
 import PublishPrerequisites from './publish/PublishPrerequisites';
-import PublishResult from './publish/PublishResult';
 
 export default function PublishCarPage() {
   const { t } = useTranslation();
@@ -18,7 +19,7 @@ export default function PublishCarPage() {
 
   const [user, setUser] = useState<UserDto | null>(sessionUser);
   const [loading, setLoading] = useState(true);
-  const [published, setPublished] = useState<CarDto | null>(null);
+  const [publishedUri, setPublishedUri] = useState<string | null>(null);
 
   // Releemos el usuario para tener cbu/identityValidated frescos (el del store
   // puede estar desactualizado tras cargar documento/cbu en otra pantalla).
@@ -50,16 +51,22 @@ export default function PublishCarPage() {
     );
   }
 
-  // (3) Resultado tras publicar.
-  if (published) {
-    return <PublishResult car={published} user={user} />;
+  // Rendered in place of the form, whose unsaved-changes guard would hold the navigation.
+  if (publishedUri) {
+    const carId = idFromUri(publishedUri);
+    return (
+      <Navigate
+        to={carId ? myCarDetailTo(carId, publishedUri).pathname : paths.myCars}
+        replace
+        state={{ carSelf: publishedUri, published: true } satisfies OwnerCarDetailLocationState}
+      />
+    );
   }
 
   const cbuOk = hasCbu(user);
   // An uploaded document is enough: an admin validates it later.
   const identityOk = !!user?.identityValidated || !!user?.identityUploaded;
 
-  // (1) Prerequisitos no cumplidos.
   if (!cbuOk || !identityOk) {
     return (
       <PublishPrerequisites
@@ -67,16 +74,18 @@ export default function PublishCarPage() {
         cbuOk={cbuOk}
         identityOk={identityOk}
         errorMessage={errorMessage}
-        onUserUpdated={(u) => setUser(u)}
+        onUserUpdated={(updated) => {
+          setUser(updated);
+          useSessionStore.setState({ currentUser: updated });
+        }}
       />
     );
   }
 
-  // (2) Formulario de publicación.
   return (
     <PublishCarForm
       onPublished={(car) => {
-        setPublished(car);
+        setPublishedUri(car.links.self);
         window.scrollTo({ top: 0 });
       }}
     />

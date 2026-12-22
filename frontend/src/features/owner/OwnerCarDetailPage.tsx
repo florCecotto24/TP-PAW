@@ -28,6 +28,7 @@ import ReservationListCard from '../reservations/components/ReservationListCard'
 import AvailabilityManager from './AvailabilityManager';
 import ChooseModelCard from './components/ChooseModelCard';
 import GalleryManager from './GalleryManager';
+import PublishedNotice from './publish/PublishedNotice';
 import { STATUS_BADGE, TOGGLEABLE_STATUSES, type CarDto, type PictureDto } from './types';
 import { paths, ownerReservationsCar } from '../../routes/paths';
 import { resolveResourceUri } from '../../api/resourceUri';
@@ -363,6 +364,8 @@ export default function OwnerCarDetailPage() {
 
       {error && <Alert variant="danger" role="alert">{error}</Alert>}
       {modelSaved && <Alert variant="success" role="status">{t('owner.detail.noModel.saved')}</Alert>}
+
+      <PublishedNotice car={car} modelPending={modelPending} />
 
       <div className="row g-4 align-items-start">
         {/* Columna principal */}
