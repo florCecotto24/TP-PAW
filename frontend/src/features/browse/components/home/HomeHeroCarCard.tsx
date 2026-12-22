@@ -43,7 +43,11 @@ export default function HomeHeroCarCard({ car }: { car: CarSummaryDto }) {
       </span>
       <span className="carcard-footer">
         <span className="carcard-price">
-          <span className="carcard-price-amount">{formatCurrency(car.dayPrice ?? 0)}</span> / {t('common.day')}
+          {car.dayPrice != null ? (
+            <>
+              <span className="carcard-price-amount">{formatCurrency(car.dayPrice)}</span> / {t('common.day')}
+            </>
+          ) : null}
         </span>
         <span className="btn btn-primary ry-btn-arrow carcard-view" aria-hidden="true">
           <span>{t('carCard.view')}</span>
