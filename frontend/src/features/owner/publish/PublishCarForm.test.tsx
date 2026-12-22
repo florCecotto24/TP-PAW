@@ -57,6 +57,10 @@ function choosePicture() {
   fireEvent.change(document.getElementById('publishPictures') as HTMLInputElement, { target: { files: [PICTURE] } });
 }
 
+function chooseInsurance(file: File) {
+  fireEvent.change(document.getElementById('publishInsurance') as HTMLInputElement, { target: { files: [file] } });
+}
+
 async function goBack(router: Awaited<ReturnType<typeof renderForm>>) {
   await act(async () => { await router.navigate(-1); });
 }
@@ -241,6 +245,60 @@ describe('PublishCarForm', () => {
 
     // 3.Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('owner.publish.errors.failed'));
+  });
+
+  it('testAnInsuranceTheServerWouldRejectIsNotSent', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockResolvedValue(ok({ plate: 'AB123CD', links: { self: '/cars/9' } } as CarDto));
+    await renderForm();
+    await fillAValidForm();
+    chooseInsurance(new File(['p'], 'policy.txt', { type: 'text/plain' }));
+
+    // 2.Act
+    await act(async () => { submit(); });
+
+    // 3.Assert
+    const input = document.getElementById('publishInsurance');
+    expect(screen.queryByText('Publicado AB123CD')).toBeNull();
+    expect(input).toHaveAccessibleDescription(i18n.t('owner.publish.errors.insuranceInvalid'));
+    expect(input).toHaveFocus();
+  });
+
+  it('testTakingTheRejectedInsuranceOutLetsTheCarBePublished', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockImplementation(async (_car, _pictures, insurance) => {
+      if (insurance) throw new Error('unexpected insurance');
+      return ok({ plate: 'AB123CD', links: { self: '/cars/9' } } as CarDto);
+    });
+    await renderForm();
+    await fillAValidForm();
+    chooseInsurance(new File(['p'], 'policy.txt', { type: 'text/plain' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar seguro' }));
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    expect(await screen.findByText('Publicado AB123CD')).toBeInTheDocument();
+  });
+
+  it('testAnInsuranceTheServerRejectsSaysSoInItsField', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockRejectedValue(
+      new ApiError(400, { status: 400, code: 'car.insurance.invalid', message: 'Invalid insurance.' }),
+    );
+    await renderForm();
+    await fillAValidForm();
+    chooseInsurance(new File(['not a pdf'], 'policy.pdf', { type: 'application/pdf' }));
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    const alert = await screen.findByRole('alert');
+    const input = document.getElementById('publishInsurance');
+    expect(input).toHaveAccessibleDescription(alert.textContent as string);
+    expect(input).toHaveFocus();
   });
 
   it('testBackWithSomethingEnteredAsksAndStaysOnThePage', async () => {

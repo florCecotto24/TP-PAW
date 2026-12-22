@@ -11,12 +11,13 @@ import { useApiErrorMessage } from '../hooks';
 import {
   carValidationLimits,
   currentCarYearMax,
+  INSURANCE_CONTENT_TYPES,
   normalizePlate,
-  PUBLISH_GALLERY_ERROR_KEYS,
-  publishCarValidationErrors,
   normalizeYearDigits,
   publishValidationI18nParams,
   publishValidationMessage,
+  validateGalleryFiles,
+  validateInsuranceFile,
   validatePublishCarYear,
   validatePublishDescription,
   validatePublishMinimumRentalDays,
@@ -30,22 +31,6 @@ import type {
 } from '../types';
 import { CarTypeSelect, CatalogFields } from './CatalogFields';
 import { useCatalogChoice } from './useCatalogChoice';
-
-/** Field keys that map to under-input Spring-style errors (not the top alert). */
-const FIELD_ERROR_KEYS = new Set([
-  'owner.publish.errors.plateRequired',
-  'owner.publish.errors.plateSize',
-  'owner.publish.errors.yearInvalid',
-  'owner.publish.errors.yearMin',
-  'owner.publish.errors.yearMax',
-  'owner.publish.errors.brandRequired',
-  'owner.publish.errors.brandSize',
-  'owner.publish.errors.modelRequired',
-  'owner.publish.errors.modelSize',
-  'owner.publish.errors.modelSelectRequired',
-  'owner.publish.errors.descriptionSize',
-  'owner.publish.errors.minimumRentalDaysInvalid',
-]);
 
 const TRANSMISSIONS: Transmission[] = ['manual', 'automatic', 'semi_automatic'];
 const POWERTRAINS: Powertrain[] = ['gasoline', 'diesel', 'electric', 'hybrid', 'cng'];
@@ -144,6 +129,17 @@ export default function PublishCarForm({
     return key == null;
   }
 
+  function applyInsuranceValidation(file: File | null): boolean {
+    const key = validateInsuranceFile(file);
+    setInsuranceError(fieldErrorMessage(key));
+    return key == null;
+  }
+
+  function chooseInsurance(file: File | null) {
+    setInsurance(file);
+    applyInsuranceValidation(file);
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -154,21 +150,9 @@ export default function PublishCarForm({
     const minDaysOk = applyMinDaysValidation(minimumRentalDays);
     const descriptionOk = applyDescriptionValidation(description);
 
-    const mediaKeys = publishCarValidationErrors({
-      brandSel: catalog.brandSel,
-      modelSel: catalog.modelSel,
-      newBrandName: catalog.newBrandName,
-      newModelName: catalog.newModelName,
-      plate,
-      year,
-      description,
-      pictures,
-      insurance,
-    }).filter((key) => !FIELD_ERROR_KEYS.has(key));
-    const picturesKey = mediaKeys.find((key) => PUBLISH_GALLERY_ERROR_KEYS.has(key));
-    const insuranceKey = mediaKeys.find((key) => !PUBLISH_GALLERY_ERROR_KEYS.has(key));
-    setPicturesError(picturesKey ? fieldErrorMessage(picturesKey) : null);
-    setInsuranceError(insuranceKey ? fieldErrorMessage(insuranceKey) : null);
+    const picturesKey = validateGalleryFiles(pictures);
+    setPicturesError(fieldErrorMessage(picturesKey));
+    const insuranceOk = applyInsuranceValidation(insurance);
 
     if (invalidCatalogField) {
       document.getElementById(`publish${invalidCatalogField}`)?.focus();
@@ -195,7 +179,7 @@ export default function PublishCarForm({
       document.getElementById('publishPictures')?.focus();
       return;
     }
-    if (insuranceKey) {
+    if (!insuranceOk) {
       document.getElementById('publishInsurance')?.focus();
       return;
     }
@@ -249,7 +233,10 @@ export default function PublishCarForm({
         if (first) document.getElementById(targets[first].id)?.focus();
         if (allShownByField) return;
       }
-      if (err instanceof Error && err.message.startsWith('owner.')) {
+      if (err instanceof ApiError && err.code?.startsWith('car.insurance.')) {
+        setInsuranceError(errorMessage(err));
+        document.getElementById('publishInsurance')?.focus();
+      } else if (err instanceof Error && err.message.startsWith('owner.')) {
         setError(t(err.message));
       } else {
         setError(errorMessage(err, 'owner.publish.errors.failed'));
@@ -429,26 +416,17 @@ export default function PublishCarForm({
                   <FileInputField
                     id="publishInsurance"
                     inputRef={insuranceInputRef}
-                    accept="image/*,application/pdf"
+                    accept={INSURANCE_CONTENT_TYPES.join(',')}
                     fileNames={insurance ? [insurance.name] : []}
                     error={insuranceError}
-                    onFiles={(files) => {
-                      const file = files[0] ?? null;
-                      setInsurance(file);
-                      setInsuranceError(null);
-                      if (file && file.size > carValidation.maxInsuranceBytes) {
-                        setInsuranceError(t('owner.publish.errors.insuranceTooLarge', publishValidationI18nParams()));
-                        if (insuranceInputRef.current) insuranceInputRef.current.value = '';
-                        setInsurance(null);
-                      }
-                    }}
+                    onFiles={(files) => chooseInsurance(files[0] ?? null)}
                   />
                   {insurance ? (
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-danger mt-2"
                       onClick={() => {
-                        setInsurance(null);
+                        chooseInsurance(null);
                         if (insuranceInputRef.current) insuranceInputRef.current.value = '';
                       }}
                     >
