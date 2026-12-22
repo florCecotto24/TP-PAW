@@ -426,51 +426,6 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
-    void testMarkCarReturnedByOwnerCompletesWhenRowUpdated() {
-        // 1. Arrange — endDate is in the past and the reservation is ACCEPTED, so the owner is
-        //              allowed to mark the car returned; the DAO update reports 1 row written.
-        //              The SUT is void and delegates every write, so the only externally
-        //              observable contract on this path is that no guard exception surfaces.
-        final long reservationId = 102L;
-        final long ownerId = 10L;
-        final long riderId = 20L;
-        final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
-        final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
-        final Car car = Car.builder()
-                .id(1L).owner(owner).plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
-                .build();
-        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
-        final OffsetDateTime startInPast = OffsetDateTime.parse("2000-01-01T10:00:00Z");
-        final OffsetDateTime endInPast = OffsetDateTime.parse("2000-01-02T18:00:00Z");
-        final Reservation acceptedBeforeReturn = Reservation.builder()
-                .id(reservationId).rider(rider).car(car)
-                .status(Reservation.Status.ACCEPTED)
-                .totalPrice(new BigDecimal("200.00"))
-                .startDate(startInPast).endDate(endInPast)
-                .createdAt(now).updatedAt(now)
-                .build();
-        final Reservation afterReturn = Reservation.builder()
-                .id(reservationId).rider(rider).car(car)
-                .status(Reservation.Status.ACCEPTED)
-                .totalPrice(new BigDecimal("200.00"))
-                .startDate(startInPast).endDate(endInPast)
-                .carReturned(true)
-                .carReturnedAt(now)
-                .createdAt(now).updatedAt(now)
-                .build();
-        Mockito.when(queryService.getOwnerReservationById(ownerId, reservationId))
-                .thenReturn(Optional.of(acceptedBeforeReturn))
-                .thenReturn(Optional.of(afterReturn));
-        Mockito.when(reservationService.markCarReturned(reservationId, ownerId)).thenReturn(1);
-        Mockito.when(reservationService.updateReservationStatus(
-                reservationId, Reservation.Status.FINISHED)).thenReturn(1);
-
-        // 2. Act and 3. Assert — orchestration completes without surfacing an exception.
-        Assertions.assertDoesNotThrow(() -> workflowService.markCarReturnedByOwner(ownerId, reservationId));
-    }
-
-    @Test
     void testMarkCarReturnedByOwnerThrowsWhenNoRowUpdated() {
         // 1. Arrange — the guards pass (ACCEPTED, endDate in the past, not yet returned) but the
         //              conditional DAO update reports 0 rows written (e.g. concurrent change), so

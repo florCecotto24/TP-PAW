@@ -29,7 +29,8 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 /**
  * Who reads and changes reservations: {@code GET} and {@code PATCH /reservations/{id}} answer the rider and the owner,
  * 403 to anyone else and 404 when the reservation does not exist; {@code GET /reservations} lists a user's own. Also
- * the representation the {@code Accept} header asks for, and the body type of {@code POST /reservations}.
+ * the representation the {@code Accept} header asks for, the body type of {@code POST /reservations}, and that the
+ * owner marking the car returned finishes the reservation.
  */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
@@ -45,6 +46,7 @@ class ReservationItemAccessHttpTest {
     private static final String STRANGER = "item-stranger@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String CANCEL_BODY = "{\"status\":\"cancelled_by_rider\"}";
+    private static final String CAR_RETURNED_BODY = "{\"carReturned\":true}";
 
     @Autowired
     private DataSource dataSource;
@@ -203,6 +205,56 @@ class ReservationItemAccessHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
+    }
+
+    @Test
+    void testTheOwnerMarkingTheCarReturnedFinishesTheReservation() throws Exception {
+        // 1.Arrange
+        acceptReservationThatEnded();
+
+        // 2.Act
+        api.patch("/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, CAR_RETURNED_BODY,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals("finished", jdbcTemplate.queryForObject(
+                "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
+    }
+
+    @Test
+    void testTheOwnerMarkingTheCarReturnedStoresTheReturn() throws Exception {
+        // 1.Arrange
+        acceptReservationThatEnded();
+
+        // 2.Act
+        api.patch("/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, CAR_RETURNED_BODY,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT car_returned AND car_returned_at IS NOT NULL FROM reservations WHERE id = ?",
+                Boolean.class, reservationId));
+    }
+
+    @Test
+    void testTheRiderCannotMarkTheCarReturned() throws Exception {
+        // 1.Arrange
+        acceptReservationThatEnded();
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, CAR_RETURNED_BODY,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    private void acceptReservationThatEnded() {
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'accepted', start_date = ?, end_date = ? WHERE id = ?",
+                now.minusDays(3), now.minusDays(1), reservationId);
     }
 
     private long idOf(final String email) {
