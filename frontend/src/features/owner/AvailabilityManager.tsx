@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from 'react-bootstrap';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import flatpickr from 'flatpickr';
-import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Options } from 'flatpickr/dist/types/options';
 import FlatpickrCalendar, { compactPrice, dayStartFromYmd, dayEndFromYmd, ymd } from '../../components/FlatpickrCalendar';
-import { ConfirmModal, NeighborhoodPicker } from '../../components/ryden';
-import PriceMarketInsightCard from '../../components/ryden/car/PriceMarketInsightCard';
+import { ConfirmModal } from '../../components/ryden';
 import { formatCurrency } from '../../api/format';
-import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
-import { useClientConfig } from '../../api/clientConfig';
-import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
+import { formatDateRange, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
+import { idFromUri } from '../../api/uri';
 import {
   createAvailability,
   fetchAvailability,
@@ -23,8 +18,9 @@ import {
   withdrawStretch,
 } from './api';
 import { fetchPriceMarketInsight } from '../browse/api';
+import AvailabilityForm, { type PriceInsight } from './components/AvailabilityForm';
 import { useApiErrorMessage } from './hooks';
-import { withoutOpenedMode } from './useUrlMode';
+import { useUrlMode, withoutOpenedMode } from './useUrlMode';
 import type {
   AvailabilityCreateDto,
   AvailabilityDto,
@@ -52,23 +48,11 @@ function lastDayOfMonth(month: string): string {
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-const EMPTY_FORM: AvailabilityCreateDto = {
-  startDate: '',
-  endDate: '',
-  dayPrice: 0,
-  startPointStreet: '',
-  startPointNumber: '',
-  neighborhoodUri: '',
-  checkInTime: '10:00',
-  checkOutTime: '20:00',
-};
-
 const ARROW_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 export default function AvailabilityManager({ car }: { car: CarDto }) {
   const { t, i18n } = useTranslation();
   const errorMessage = useApiErrorMessage();
-  const { listing: listingLimits, pickupLeadHours } = useClientConfig();
 
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -84,6 +68,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   const changeMonthRef = useRef(changeMonth);
   changeMonthRef.current = changeMonth;
   const goToMonth = useCallback((next: string) => changeMonthRef.current(next), []);
+
   // null until they are read: no stretch is different from not knowing them.
   const [stretches, setStretches] = useState<OfferedStretchDto[] | null>(null);
   const periods = useMemo(
@@ -91,30 +76,29 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     [stretches, month],
   );
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
-  const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);
-  // Período guardado que se edita, y el tramo desde el que se abrió la edición.
-  const [editing, setEditing] = useState<AvailabilityDto | null>(null);
-  const [editingStretch, setEditingStretch] = useState<OfferedStretchDto | null>(null);
+  // `?period=` names the stored period being edited; one that offers no day is ignored.
+  const editMode = useUrlMode('period');
+  const closeEditMode = editMode.close;
+  const editingStretch = editMode.value === null
+    ? undefined
+    : stretches?.find((stretch) => idFromUri(stretch.links.availability) === editMode.value);
+  const editingLink = editingStretch?.links.availability;
+  const [period, setPeriod] = useState<AvailabilityDto | null>(null);
+  const loadingPeriod = editingLink !== undefined && !period;
+  const [createdCount, setCreatedCount] = useState(0);
   const [withdrawTarget, setWithdrawTarget] = useState<OfferedStretchDto | null>(null);
-  const [overlapping, setOverlapping] = useState<OfferedStretchDto[] | null>(null);
+  const [overlapping, setOverlapping] = useState<{
+    covered: OfferedStretchDto[];
+    form: AvailabilityCreateDto;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<
-    'dates' | 'dayPrice' | 'street' | 'number' | 'neighborhood' | 'checkOut',
-    string
-  >>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
-  const [priceInsight, setPriceInsight] = useState<{
-    minPrice: number;
-    maxPrice: number;
-    averagePrice: number;
-  } | null>(null);
-  const rangePickerRef = useRef<HTMLDivElement>(null);
+  const [priceInsight, setPriceInsight] = useState<PriceInsight | null>(null);
   const alertsRef = useRef<HTMLDivElement>(null);
   const formSectionRef = useRef<HTMLDivElement>(null);
-  const rangeFpRef = useRef<Instance | null>(null);
 
   const neighborhoodOptions = useMemo(
     () =>
@@ -124,18 +108,6 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       }),
     [neighborhoods],
   );
-
-  const selectedNeighborhoodId = useMemo(() => {
-    if (!form.neighborhoodUri) return null;
-    const match = neighborhoodOptions.find((n) => n.uri === form.neighborhoodUri);
-    return match?.id ?? null;
-  }, [form.neighborhoodUri, neighborhoodOptions]);
-
-  const minStartDate = useMemo(
-    () => minAvailabilityStartDateYmd(form.checkInTime, pickupLeadHours),
-    [form.checkInTime, pickupLeadHours],
-  );
-  const pickerMinStartDate = editing && editing.startDate < minStartDate ? editing.startDate : minStartDate;
 
   const priceInsightLink = car.links['price-insight'];
   useEffect(() => {
@@ -165,55 +137,6 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   }, [priceInsightLink]);
 
   useEffect(() => {
-    const node = rangePickerRef.current;
-    if (!node) return undefined;
-    rangeFpRef.current?.destroy();
-    const defaultDates: Date[] = [];
-    if (form.startDate) {
-      const start = dayStartFromYmd(form.startDate);
-      if (start) defaultDates.push(start);
-    }
-    if (form.endDate) {
-      const end = dayStartFromYmd(form.endDate);
-      if (end) defaultDates.push(end);
-    }
-    rangeFpRef.current = flatpickr(node, {
-      locale: flatpickrLocale(i18n.language),
-      disableMobile: true,
-      mode: 'range',
-      inline: true,
-      minDate: pickerMinStartDate,
-      dateFormat: 'Y-m-d',
-      defaultDate: defaultDates.length > 0 ? defaultDates : undefined,
-      onChange: (dates) => {
-        if (dates.length >= 1) update('startDate', ymd(dates[0]));
-        if (dates.length >= 2) update('endDate', ymd(dates[1]));
-        else if (dates.length === 1) update('endDate', '');
-      },
-    });
-    return () => {
-      rangeFpRef.current?.destroy();
-      rangeFpRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i18n.language, editing, pickerMinStartDate]);
-
-  useEffect(() => {
-    const fp = rangeFpRef.current;
-    if (!fp) return;
-    if (form.startDate && form.endDate) {
-      const start = dayStartFromYmd(form.startDate);
-      const end = dayStartFromYmd(form.endDate);
-      if (start && end) fp.setDate([start, end], false);
-    } else if (form.startDate) {
-      const start = dayStartFromYmd(form.startDate);
-      if (start) fp.setDate([start], false);
-    } else {
-      fp.clear(false);
-    }
-  }, [form.startDate, form.endDate]);
-
-  useEffect(() => {
     let active = true;
     fetchNeighborhoods()
       .then((res) => { if (active) setNeighborhoods(res.data ?? []); })
@@ -236,88 +159,9 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     if (notice || error) alertsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }, [notice, error]);
 
-  function availabilityErrorText(code: AvailabilityValidationError | null): string | null {
-    if (!code) return null;
-    return t(`owner.availability.errors.${code}`, {
-      min: listingLimits.pricePerDayMin,
-      integer: listingLimits.pricePerDayIntegerDigits,
-      fraction: listingLimits.pricePerDayFractionDigits,
-      minDate: minStartDate,
-      hours: pickupLeadHours,
-    });
-  }
-
-  function fieldErrorPatch(
-    key: keyof AvailabilityCreateDto,
-    next: AvailabilityCreateDto,
-  ): Partial<typeof fieldErrors> {
-    const leadMin = editing && next.startDate === editing.startDate ? undefined : minStartDate;
-    if (key === 'startDate' || key === 'endDate') {
-      return { dates: availabilityErrorText(availabilityDatesError(next, leadMin)) ?? undefined };
-    }
-    if (key === 'dayPrice') {
-      return { dayPrice: availabilityErrorText(availabilityPriceError(next.dayPrice)) ?? undefined };
-    }
-    if (key === 'startPointStreet') {
-      return { street: availabilityErrorText(availabilityStreetError(next.startPointStreet)) ?? undefined };
-    }
-    if (key === 'startPointNumber') {
-      return { number: availabilityErrorText(availabilityNumberError(next.startPointNumber)) ?? undefined };
-    }
-    if (key === 'neighborhoodUri') {
-      return {
-        neighborhood: availabilityErrorText(availabilityNeighborhoodError(next.neighborhoodUri)) ?? undefined,
-      };
-    }
-    if (key === 'checkInTime' || key === 'checkOutTime') {
-      return {
-        checkOut: availabilityErrorText(
-          availabilityCheckTimesError(next.checkInTime, next.checkOutTime),
-        ) ?? undefined,
-      };
-    }
-    return {};
-  }
-
-  function update<K extends keyof AvailabilityCreateDto>(key: K, value: AvailabilityCreateDto[K]) {
-    setForm((f) => {
-      const next = { ...f, [key]: value };
-      const patch = fieldErrorPatch(key, next);
-      setFieldErrors((prev) => {
-        const merged = { ...prev, ...patch };
-        (Object.keys(patch) as (keyof typeof patch)[]).forEach((k) => {
-          if (!merged[k]) delete merged[k];
-        });
-        return merged;
-      });
-      return next;
-    });
-  }
-
-  function validateAllFields(): boolean {
-    const leadMinStartDate = editing && form.startDate === editing.startDate ? undefined : minStartDate;
-    const next: typeof fieldErrors = {};
-    const dates = availabilityErrorText(availabilityDatesError(form, leadMinStartDate));
-    const dayPrice = availabilityErrorText(availabilityPriceError(form.dayPrice));
-    const street = availabilityErrorText(availabilityStreetError(form.startPointStreet));
-    const number = availabilityErrorText(availabilityNumberError(form.startPointNumber));
-    const neighborhood = availabilityErrorText(availabilityNeighborhoodError(form.neighborhoodUri));
-    const checkOut = availabilityErrorText(
-      availabilityCheckTimesError(form.checkInTime, form.checkOutTime),
-    );
-    if (dates) next.dates = dates;
-    if (dayPrice) next.dayPrice = dayPrice;
-    if (street) next.street = street;
-    if (number) next.number = number;
-    if (neighborhood) next.neighborhood = neighborhood;
-    if (checkOut) next.checkOut = checkOut;
-    setFieldErrors(next);
-    return Object.keys(next).length === 0;
-  }
-
   // Calendario inline read-only del mes: marca los días reservables con su precio
   // por día y, al hacer clic en un día, resalta la tarjeta del período que lo cubre
-  // (réplica de ownerCalendar.js). El cambio de mes recarga los períodos del mes.
+  // (réplica de ownerCalendar.js).
   const ownerCalendarOptions = useMemo<Options>(() => {
     const enable = periods
       .map((p) => {
@@ -395,78 +239,52 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     setHighlightedKey(best ? stretchIdentity(best) : null);
   }, [periods]);
 
+  function scrollToForm() {
+    formSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
   // El tramo trae sus propias fechas y la ubicación pública (sin número): el
   // formulario se llena con el período guardado, que es el recurso que se edita.
-  async function startEdit(stretch: OfferedStretchDto) {
-    const link = stretch.links.availability;
-    if (!link) return;
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    try {
-      const period = (await fetchAvailability(link)).data;
-      if (!period?.links.self) throw new Error('owner.availability.missingSelfLink');
-      setEditing(period);
-      setEditingStretch(stretch);
-      setFieldErrors({});
-      setForm({
-        startDate: period.startDate,
-        endDate: period.endDate,
-        dayPrice: period.dayPrice,
-        startPointStreet: period.startPointStreet,
-        startPointNumber: period.startPointNumber ?? '',
-        neighborhoodUri: period.links.neighborhood ?? '',
-        checkInTime: period.checkInTime,
-        checkOutTime: period.checkOutTime,
+  useEffect(() => {
+    if (!editingLink) return undefined;
+    let active = true;
+    fetchAvailability(editingLink)
+      .then((res) => {
+        if (!active) return;
+        setPeriod(res.data);
+        scrollToForm();
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(errorMessage(err, 'owner.availability.errors.loadPeriodFailed'));
+        closeEditMode();
       });
-      formSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    } catch (err) {
-      setError(errorMessage(err, 'owner.availability.errors.loadPeriodFailed'));
-    } finally {
-      setBusy(false);
-    }
-  }
+    return () => {
+      active = false;
+      setPeriod(null);
+    };
+  }, [editingLink, errorMessage, closeEditMode]);
 
-  function resetForm() {
-    setEditing(null);
-    setEditingStretch(null);
-    setForm(EMPTY_FORM);
-    setFieldErrors({});
-  }
-
-  const editingCoversMore = editing != null && editingStretch != null
-    && (editing.startDate !== editingStretch.from || editing.endDate !== editingStretch.to);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  function startEdit(stretch: OfferedStretchDto) {
+    const id = idFromUri(stretch.links.availability);
+    if (!id) return;
     setError(null);
     setNotice(null);
-    if (!validateAllFields()) {
-      const leadMinStartDate = editing && form.startDate === editing.startDate ? undefined : minStartDate;
-      // Keep top alert empty for field rules; only focus first invalid.
-      if (availabilityDatesError(form, leadMinStartDate)) {
-        document.getElementById('availFormRangePicker')?.focus();
-      } else if (availabilityPriceError(form.dayPrice)) {
-        document.getElementById('availPrice')?.focus();
-      } else if (availabilityStreetError(form.startPointStreet)) {
-        document.getElementById('availStreet')?.focus();
-      } else if (availabilityNumberError(form.startPointNumber)) {
-        document.getElementById('availNumber')?.focus();
-      } else if (availabilityNeighborhoodError(form.neighborhoodUri)) {
-        document.getElementById('nb_dd_btn_availNeighborhood')?.focus();
-      } else {
-        document.getElementById('availCheckOut')?.focus();
-      }
-      return;
-    }
-    if (!editing) {
+    if (id === editMode.value) scrollToForm();
+    else editMode.open(id);
+  }
+
+  async function onSubmit(form: AvailabilityCreateDto) {
+    setError(null);
+    setNotice(null);
+    if (!period) {
       // Un período nuevo decide sus días por encima de los que ya están: se avisa antes.
       setBusy(true);
       try {
         const covered = stretchesInRange(
           stretches ?? await fetchOfferedStretches(car), form.startDate, form.endDate);
         if (covered.length > 0) {
-          setOverlapping(covered);
+          setOverlapping({ covered, form });
           return;
         }
       } catch (err) {
@@ -476,17 +294,21 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         setBusy(false);
       }
     }
-    await save();
+    await save(form);
   }
 
-  async function save() {
+  async function save(form: AvailabilityCreateDto) {
     setOverlapping(null);
     setBusy(true);
     try {
-      if (editing) await updateAvailability(editing, form);
-      else await createAvailability(car, form);
-      resetForm();
-      setNotice(editing ? t('owner.availability.updatedNotice') : t('owner.availability.createdNotice'));
+      if (period) {
+        await updateAvailability(period, form);
+        closeEditMode();
+      } else {
+        await createAvailability(car, form);
+        setCreatedCount((n) => n + 1);
+      }
+      setNotice(period ? t('owner.availability.updatedNotice') : t('owner.availability.createdNotice'));
       setReloadTick((n) => n + 1);
     } catch (err) {
       setError(errorMessage(err, 'owner.availability.errors.saveFailed'));
@@ -502,7 +324,9 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
     setBusy(true);
     try {
       await withdrawStretch(car, stretch);
-      if (editingStretch && stretchIdentity(editingStretch) === stretchIdentity(stretch)) resetForm();
+      const { availability } = stretch.links;
+      const periodLeft = stretches?.some((other) => other !== stretch && other.links.availability === availability);
+      if (availability === editingLink && !periodLeft) closeEditMode();
       setNotice(t('owner.availability.withdrawnNotice'));
       setReloadTick((n) => n + 1);
     } catch (err) {
@@ -603,194 +427,25 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
 
         <div className="border-top pt-4" ref={formSectionRef}>
           <h3 className="h6 fw-semibold mb-3">
-            {editing ? t('owner.availability.editTitle') : t('owner.availability.createTitle')}
+            {period ? t('owner.availability.editTitle') : t('owner.availability.createTitle')}
           </h3>
-          {editing && editingCoversMore && (
+          {period && editingStretch
+            && (period.startDate !== editingStretch.from || period.endDate !== editingStretch.to) && (
             <div className="alert alert-info py-2 small" role="note">
               {t('owner.availability.editWholePeriod', {
-                range: formatDateRange(editing.startDate, editing.endDate, i18n.language),
+                range: formatDateRange(period.startDate, period.endDate, i18n.language),
               })}
             </div>
           )}
-          <form onSubmit={onSubmit} noValidate>
-            <div className="mb-3">
-              <label className="form-label required-label" htmlFor="availFormRangePicker">
-                {t('owner.availability.dateRange')}
-              </label>
-              <div
-                id="availFormRangePicker"
-                ref={rangePickerRef}
-                className={`owner-cal-container${fieldErrors.dates ? ' is-invalid' : ''}`}
-                tabIndex={-1}
-              />
-              {(form.startDate || form.endDate) && (
-                <p className="small text-secondary mt-2 mb-0">
-                  {formatDateRange(form.startDate, form.endDate, i18n.language)}
-                </p>
-              )}
-              {fieldErrors.dates ? (
-                <div className="text-danger d-block small mt-1" role="alert">{fieldErrors.dates}</div>
-              ) : null}
-            </div>
-
-            <div className="mb-3">
-              <PriceMarketInsightCard
-                insight={priceInsight}
-                priceInputId="availPrice"
-                value={form.dayPrice > 0 ? form.dayPrice : null}
-                onPriceChange={(price) => update('dayPrice', price)}
-              >
-                <input
-                  id="availPrice"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  className={`form-control js-listing-price-decimal${fieldErrors.dayPrice ? ' is-invalid' : ''}`}
-                  style={{ maxWidth: '12rem' }}
-                  value={form.dayPrice === 0 ? '' : form.dayPrice}
-                  aria-invalid={fieldErrors.dayPrice ? true : undefined}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    update('dayPrice', raw === '' ? 0 : Number(raw));
-                  }}
-                  onBlur={() => {
-                    setFieldErrors((prev) => {
-                      const msg = availabilityErrorText(availabilityPriceError(form.dayPrice));
-                      if (!msg) {
-                        const next = { ...prev };
-                        delete next.dayPrice;
-                        return next;
-                      }
-                      return { ...prev, dayPrice: msg };
-                    });
-                  }}
-                  required
-                />
-              </PriceMarketInsightCard>
-              {fieldErrors.dayPrice ? (
-                <div className="text-danger d-block small mt-1" role="alert">{fieldErrors.dayPrice}</div>
-              ) : null}
-            </div>
-
-            <div className="mb-3">
-              <label className="form-label" htmlFor="nb_dd_btn_availNeighborhood">
-                {t('owner.availability.neighborhood')}
-              </label>
-              <NeighborhoodPicker
-                pickerId="availNeighborhood"
-                neighborhoodList={neighborhoodOptions}
-                anyLabel={t('owner.publish.selectPlaceholder')}
-                searchPlaceholder={t('search.filter.neighborhood.search')}
-                selectFieldLabel={t('owner.availability.neighborhood')}
-                toggleAriaLabel={t('owner.availability.neighborhood')}
-                allowMultiple={false}
-                selectedNeighborhoodId={selectedNeighborhoodId}
-                onSelectionChange={(ids) => {
-                  const raw = ids[0];
-                  const match = neighborhoodOptions.find((n) => String(n.id) === String(raw));
-                  update('neighborhoodUri', match?.uri ?? '');
-                }}
-              />
-              {fieldErrors.neighborhood ? (
-                <div className="text-danger d-block small mt-1" role="alert">{fieldErrors.neighborhood}</div>
-              ) : null}
-            </div>
-
-            <div className="row g-3 mb-3">
-              <div className="col-md-8">
-                <label className="form-label required-label" htmlFor="availStreet">{t('owner.availability.street')}</label>
-                <input
-                  id="availStreet"
-                  className={`form-control${fieldErrors.street ? ' is-invalid' : ''}`}
-                  maxLength={listingLimits.addressStreetMaxLength}
-                  value={form.startPointStreet}
-                  aria-invalid={fieldErrors.street ? true : undefined}
-                  onChange={(e) => update('startPointStreet', e.target.value)}
-                  onBlur={() => {
-                    const msg = availabilityErrorText(availabilityStreetError(form.startPointStreet));
-                    setFieldErrors((prev) => {
-                      if (!msg) {
-                        const next = { ...prev };
-                        delete next.street;
-                        return next;
-                      }
-                      return { ...prev, street: msg };
-                    });
-                  }}
-                  required
-                />
-                {fieldErrors.street ? (
-                  <div className="text-danger d-block small mt-1" role="alert">{fieldErrors.street}</div>
-                ) : null}
-              </div>
-              <div className="col-md-4">
-                <label className="form-label" htmlFor="availNumber">{t('owner.availability.streetNumber')}</label>
-                <input
-                  id="availNumber"
-                  className={`form-control${fieldErrors.number ? ' is-invalid' : ''}`}
-                  maxLength={listingLimits.addressNumberMaxLength}
-                  value={form.startPointNumber ?? ''}
-                  aria-invalid={fieldErrors.number ? true : undefined}
-                  onChange={(e) => update('startPointNumber', e.target.value)}
-                  onBlur={() => {
-                    const msg = availabilityErrorText(availabilityNumberError(form.startPointNumber));
-                    setFieldErrors((prev) => {
-                      if (!msg) {
-                        const next = { ...prev };
-                        delete next.number;
-                        return next;
-                      }
-                      return { ...prev, number: msg };
-                    });
-                  }}
-                />
-                {fieldErrors.number ? (
-                  <div className="text-danger d-block small mt-1" role="alert">{fieldErrors.number}</div>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="row g-3 mb-3">
-              <div className="col-md-6">
-                <label className="form-label required-label" htmlFor="availCheckIn">{t('owner.availability.checkIn')}</label>
-                <input
-                  id="availCheckIn"
-                  type="time"
-                  className={`form-control${fieldErrors.checkOut ? ' is-invalid' : ''}`}
-                  value={form.checkInTime}
-                  onChange={(e) => update('checkInTime', e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label required-label" htmlFor="availCheckOut">{t('owner.availability.checkOut')}</label>
-                <input
-                  id="availCheckOut"
-                  type="time"
-                  className={`form-control${fieldErrors.checkOut ? ' is-invalid' : ''}`}
-                  value={form.checkOutTime}
-                  aria-invalid={fieldErrors.checkOut ? true : undefined}
-                  onChange={(e) => update('checkOutTime', e.target.value)}
-                  required
-                />
-                {fieldErrors.checkOut ? (
-                  <div className="text-danger d-block small mt-1" role="alert">{fieldErrors.checkOut}</div>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="d-flex justify-content-end gap-2 mt-4">
-              {editing && (
-                <Button type="button" variant="outline-secondary" onClick={resetForm} disabled={busy}>
-                  {t('owner.availability.cancelEdit')}
-                </Button>
-              )}
-              <Button type="submit" variant="primary" disabled={busy}>
-                <i className="bi bi-check-lg me-1" aria-hidden="true" />
-                {editing ? t('owner.availability.saveEdit') : t('owner.availability.create')}
-              </Button>
-            </div>
-          </form>
+          <AvailabilityForm
+            key={period?.links.self ?? `new-${createdCount}`}
+            editing={period}
+            neighborhoodOptions={neighborhoodOptions}
+            priceInsight={priceInsight}
+            busy={busy || loadingPeriod}
+            onSubmit={(form) => { void onSubmit(form); }}
+            onCancel={editMode.close}
+          />
         </div>
       </div>
 
@@ -820,7 +475,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         title={t('owner.availability.overlapTitle')}
         message={overlapping
           ? t('owner.availability.overlapConfirm', {
-            ranges: overlapping
+            ranges: overlapping.covered
               .map((s) => formatDateRange(s.from, s.to, i18n.language))
               .join(', '),
           })
@@ -832,7 +487,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         onOpenChange={(open) => { if (!open) setOverlapping(null); }}
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          if (overlapping) void save(overlapping.form);
         }}
       />
     </article>

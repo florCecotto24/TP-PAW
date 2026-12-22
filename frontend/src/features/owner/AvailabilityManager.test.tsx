@@ -16,6 +16,7 @@ vi.mock('./api', async (importOriginal) => {
     fetchOfferedStretches: vi.fn(),
     fetchAvailability: vi.fn(),
     fetchNeighborhoods: vi.fn(),
+    updateAvailability: vi.fn(),
     withdrawStretch: vi.fn(),
   };
 });
@@ -55,8 +56,11 @@ function ok<T>(data: T) {
 }
 
 function renderManager(initialEntry: string) {
-  const router = createMemoryRouter([{ path: '/my-cars/:id', element: <AvailabilityManager car={CAR} /> }], {
-    initialEntries: [initialEntry],
+  const router = createMemoryRouter([
+    { path: '/my-cars', element: null },
+    { path: '/my-cars/:id', element: <AvailabilityManager car={CAR} /> },
+  ], {
+    initialEntries: ['/my-cars', initialEntry],
   });
   const view = render(<RouterProvider router={router} />);
   return { ...view, router };
@@ -330,6 +334,102 @@ describe('AvailabilityManager', () => {
     await waitFor(() => expect(screen.getByLabelText('Calle (punto de entrega)')).toHaveValue('Av. Corrientes'));
     expect(screen.getByLabelText('Número')).toHaveValue('1234');
     expect(screen.getByRole('note')).toHaveTextContent('Este tramo es parte de un período');
+  });
+
+  const editTitle = () => screen.queryByRole('heading', { name: i18n.t('owner.availability.editTitle') });
+
+  it('testThePeriodOfTheUrlOpensItsForm', async () => {
+    // 1.Arrange / 2.Act — the period is of another month than the one on screen
+    renderManager('/my-cars/7?month=2030-01&period=3');
+
+    // 3.Assert
+    await waitFor(() => expect(editTitle()).toBeInTheDocument());
+    expect(screen.getByLabelText('Número')).toHaveValue('1234');
+  });
+
+  it('testAPeriodTheCarDoesNotOfferIsIgnoredInTheUrl', async () => {
+    // 1.Arrange / 2.Act
+    renderManager('/my-cars/7?month=2030-08&period=99');
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeEnabled();
+    expect(editTitle()).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('testBackAfterOpeningAPeriodClosesItsForm', async () => {
+    // 1.Arrange
+    const { router } = renderManager('/my-cars/7?month=2030-08');
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await waitFor(() => expect(editTitle()).toBeInTheDocument());
+
+    // 2.Act
+    await act(() => router.navigate(-1));
+
+    // 3.Assert
+    expect(editTitle()).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Número')).toHaveValue('');
+    expect(monthHeader()).toBe('Agosto 2030');
+  });
+
+  it('testSavingAPeriodClosesItsFormAndBackLeavesThePage', async () => {
+    // 1.Arrange
+    vi.mocked(api.updateAvailability).mockResolvedValue(ok(PERIOD));
+    const { router } = renderManager('/my-cars/7?month=2030-08');
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await waitFor(() => expect(editTitle()).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.saveEdit') }));
+    expect(await screen.findByRole('status')).toHaveTextContent(i18n.t('owner.availability.updatedNotice'));
+    await waitFor(() => expect(editTitle()).not.toBeInTheDocument());
+
+    // 2.Act
+    await act(() => router.navigate(-1));
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/my-cars');
+  });
+
+  it('testCancellingAPeriodKeepsTheMonthChosenWhileEditing', async () => {
+    // 1.Arrange
+    renderManager('/my-cars/7?month=2030-08');
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await waitFor(() => expect(editTitle()).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.nextMonth') }));
+    await waitFor(() => expect(monthHeader()).toBe('Septiembre 2030'));
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.cancelEdit') }));
+
+    // 3.Assert
+    await waitFor(() => expect(editTitle()).not.toBeInTheDocument());
+    expect(monthHeader()).toBe('Septiembre 2030');
+  });
+
+  it('testChangingTheMonthWithTheCalendarKeepsThePeriodBeingEdited', async () => {
+    // 1.Arrange
+    const { container, router } = renderManager('/my-cars/7?month=2030-08');
+    const day = await findDay(container, 20);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await waitFor(() => expect(editTitle()).toBeInTheDocument());
+
+    // 2.Act
+    fireEvent.keyDown(day, { key: 'ArrowRight', keyCode: 39, ctrlKey: true });
+
+    // 3.Assert
+    await waitFor(() => expect(monthHeader()).toBe('Septiembre 2030'));
+    expect(router.state.location.search).toBe('?month=2030-09&period=3');
+  });
+
+  it('testAPeriodThatCannotBeReadClosesItsFormAndSaysSo', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchAvailability).mockRejectedValue(new Error('no answer'));
+
+    // 2.Act
+    const { router } = renderManager('/my-cars/7?month=2030-08&period=3');
+
+    // 3.Assert
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?month=2030-08');
   });
 
   it('testWithdrawAsksForConfirmationBeforeRemovingTheStretchDays', async () => {
