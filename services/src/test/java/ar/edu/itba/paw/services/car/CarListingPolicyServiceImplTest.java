@@ -12,8 +12,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
+import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,11 +27,14 @@ class CarListingPolicyServiceImplTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private UserReadinessService userReadinessService;
+
     private CarListingPolicyServiceImpl policyService;
 
     @BeforeEach
     void setUp() {
-        policyService = new CarListingPolicyServiceImpl(userService);
+        policyService = new CarListingPolicyServiceImpl(userService, userReadinessService);
     }
 
     @Test
@@ -44,6 +50,87 @@ class CarListingPolicyServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MessageKeys.CAR_MUTATION_OWNER_BLOCKED, thrown.getMessageCode());
+    }
+
+    @Test
+    void testACarOfAnOwnerWithoutCbuLacksIt() {
+        // 1.Arrange
+        final User owner = owner(true);
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(false);
+
+        // 2.Act
+        final Optional<CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirement(carOf(owner, true), owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(CarActivationRequirement.CBU), missing);
+    }
+
+    @Test
+    void testACarOfAnOwnerWithoutIdentityLacksIt() {
+        // 1.Arrange
+        final User owner = owner(false);
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+
+        // 2.Act
+        final Optional<CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirement(carOf(owner, true), owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(CarActivationRequirement.IDENTITY), missing);
+    }
+
+    @Test
+    void testACarWithoutInsuranceLacksIt() {
+        // 1.Arrange
+        final User owner = owner(true);
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+
+        // 2.Act
+        final Optional<CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirement(carOf(owner, false), owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(CarActivationRequirement.INSURANCE), missing);
+    }
+
+    @Test
+    void testACarWithEveryDocumentLacksNothing() {
+        // 1.Arrange
+        final User owner = owner(true);
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+
+        // 2.Act
+        final Optional<CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirement(carOf(owner, true), owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.empty(), missing);
+    }
+
+    private static User owner(final boolean withIdentity) {
+        final User owner = User.identities(OWNER_ID, "o@example.com", "O", "W");
+        if (withIdentity) {
+            owner.setIdentityFile(document(5L, owner));
+        }
+        return owner;
+    }
+
+    private static Car carOf(final User owner, final boolean withInsurance) {
+        final Car car = Car.builder()
+                .owner(owner)
+                .plate("AA000AA")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        if (withInsurance) {
+            car.setInsuranceFile(document(7L, owner));
+        }
+        return car;
+    }
+
+    private static StoredFile document(final long id, final User owner) {
+        return StoredFile.identified(id, owner, "document.pdf", "application/pdf", new byte[]{1}, null);
     }
 
     @Test

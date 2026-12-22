@@ -80,6 +80,12 @@ public interface CarService {
     void lockForReservationWrite(long carId);
 
     /**
+     * Locks the owner and then the car, the order every change of the owner's documents uses, before reading what
+     * decides whether the car may be on the market. Does nothing when the car does not exist.
+     */
+    void lockForStatusWrite(long carId);
+
+    /**
      * Locks the car row until the transaction ends, so gallery uploads for that car run one at a time
      * (each reads the last {@code displayOrder} and inserts the next one). Locks the owner's row first:
      * storing a video share-locks it, and whoever locks both takes the user before the car.

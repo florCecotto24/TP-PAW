@@ -15,6 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -49,7 +52,6 @@ import ar.edu.itba.paw.services.file.StoredFileService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
-import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 /**
  * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
@@ -69,9 +71,6 @@ public class CarServiceImplTest {
 
     @Mock
     private UserService userService;
-
-    @Mock
-    private UserReadinessService userReadinessService;
 
     @Mock
     private UserLocaleService userLocaleService;
@@ -224,8 +223,6 @@ public class CarServiceImplTest {
         pausedCar.setInsuranceFile(StoredFile.identified(
                 7L, blockedOwner, "policy.pdf", "application/pdf", new byte[]{1}, null));
         Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(pausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(blockedOwner));
-        Mockito.when(userReadinessService.hasValidCbu(blockedOwner)).thenReturn(true);
 
         // 2.Act
         final CarValidationException thrown = Assertions.assertThrows(
@@ -268,103 +265,79 @@ public class CarServiceImplTest {
         Assertions.assertEquals(Car.Status.PAUSED, next);
     }
 
-    @Test
-    public void testReleaseAdminCarPauseSetsLackDocWhenInsuranceMissing() {
+    @ParameterizedTest
+    @EnumSource(CarActivationRequirement.class)
+    public void testReleaseAdminCarPauseSetsLackDocWhenARequirementIsMissing(final CarActivationRequirement missing) {
         // 1.Arrange
-        // markCarAsAdminPaused accepts LACK_DOC inputs, so unpausing must re-check documentation
-        // before promoting the listing back to ACTIVE; otherwise the car becomes bookable without
-        // the insurance file the Car.Status javadoc requires for ACTIVE.
-        final long ownerId = 42L;
-        final long carId = 99L;
-        final User owner = User.builder()
-                .id(ownerId)
-                .email("o@test.com")
-                .forename("O")
-                .surname("O")
-                .cbu("0000000000000000000000")
-                .build();
-        final Car adminPausedCar = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("AA000AA")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ADMIN_PAUSED)
-                .build();
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(owner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(owner)).thenReturn(true);
+        final Car car = carWithInsurance(70L, Car.Status.ADMIN_PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(missing));
 
         // 2.Act
-        carService.releaseAdminCarPause(carId);
+        carService.releaseAdminCarPause(1L);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
-    }
-
-    @Test
-    public void testReleaseAdminCarPauseSetsLackDocWhenCbuMissing() {
-        // 1.Arrange
-        final long ownerId = 42L;
-        final long carId = 99L;
-        final User owner = User.builder()
-                .id(ownerId)
-                .email("o@test.com")
-                .forename("O")
-                .surname("O")
-                .build();
-        final Car adminPausedCar = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("AA000AA")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ADMIN_PAUSED)
-                .build();
-        adminPausedCar.setInsuranceFile(StoredFile.identified(
-                7L, owner, "policy.pdf", "application/pdf", new byte[]{1}, null));
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(owner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(owner)).thenReturn(false);
-
-        // 2.Act
-        carService.releaseAdminCarPause(carId);
-
-        // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
+        Assertions.assertEquals(Car.Status.LACK_DOC, car.getStatus());
     }
 
     @Test
     public void testReleaseAdminCarPauseSetsActiveWhenDocumentationComplete() {
         // 1.Arrange
-        final long ownerId = 42L;
-        final long carId = 99L;
-        final User owner = User.builder()
-                .id(ownerId)
-                .email("o@test.com")
-                .forename("O")
-                .surname("O")
-                .cbu("0000000000000000000000")
-                .build();
-        final Car adminPausedCar = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("AA000AA")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ADMIN_PAUSED)
-                .build();
-        adminPausedCar.setInsuranceFile(StoredFile.identified(
-                7L, owner, "policy.pdf", "application/pdf", new byte[]{1}, null));
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(owner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(owner)).thenReturn(true);
+        final Car car = carWithInsurance(70L, Car.Status.ADMIN_PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.empty());
 
         // 2.Act
-        carService.releaseAdminCarPause(carId);
+        carService.releaseAdminCarPause(1L);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.ACTIVE, adminPausedCar.getStatus());
+        Assertions.assertEquals(Car.Status.ACTIVE, car.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "CBU, " + MessageKeys.CAR_ACTIVATE_CBU_REQUIRED,
+            "IDENTITY, " + MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED,
+            "INSURANCE, " + MessageKeys.CAR_INSURANCE_INVALID
+    })
+    public void testToggleCarStatusToActiveSaysWhichRequirementIsMissing(
+            final CarActivationRequirement missing, final String messageKey) {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(missing));
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.toggleCarStatus(2L, 1L));
+
+        // 3.Assert
+        Assertions.assertEquals(messageKey, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testLockForStatusWriteLocksTheOwnerBeforeTheCar() {
+        // 1.Arrange
+        final AtomicBoolean ownerLocked = new AtomicBoolean();
+        final AtomicBoolean carLockedAfterOwner = new AtomicBoolean();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
+            ownerLocked.set(true);
+            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
+        });
+        Mockito.doAnswer(invocation -> {
+            carLockedAfterOwner.set(ownerLocked.get());
+            return null;
+        }).when(carDao).lockForReservationWrite(1L);
+
+        // 2.Act
+        carService.lockForStatusWrite(1L);
+
+        // 3.Assert
+        Assertions.assertTrue(carLockedAfterOwner.get());
     }
 
     @Test
@@ -429,7 +402,6 @@ public class CarServiceImplTest {
         carService.releaseAdminCarPause(carId);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
         Assertions.assertTrue(adminPausedCar.getUpdatedAt().isAfter(lastChange));
     }
 
@@ -619,7 +591,10 @@ public class CarServiceImplTest {
         final User refreshedOwner = User.identities(2L, "o@test.com", "O", "O");
         final Car car = carWithInsurance(70L, Car.Status.LACK_DOC);
         Mockito.when(userService.getUserByIdForUpdate(2L)).thenReturn(Optional.of(refreshedOwner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(refreshedOwner)).thenReturn(true);
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, refreshedOwner))
+                .thenAnswer(invocation -> invocation.getArgument(1) == refreshedOwner
+                        ? Optional.empty()
+                        : Optional.of(CarActivationRequirement.IDENTITY));
         Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
         Mockito.when(storedFileService.create(2L, "policy.pdf", "application/pdf", PDF)).thenReturn(storedFile(80L));

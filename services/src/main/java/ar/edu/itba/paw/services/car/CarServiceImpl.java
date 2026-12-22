@@ -32,6 +32,7 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
+import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
@@ -58,7 +59,6 @@ import ar.edu.itba.paw.services.file.StoredFileService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
-import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 @Service
 public class CarServiceImpl implements CarService {
@@ -73,7 +73,6 @@ public class CarServiceImpl implements CarService {
     private final CarDao carDao;
     private final CarSearchDao carSearchDao;
     private final UserService userService;
-    private final UserReadinessService userReadinessService;
     private final UserLocaleService userLocaleService;
     private final CarAvailabilityService carAvailabilityService;
     private final EmailService emailService;
@@ -91,7 +90,6 @@ public class CarServiceImpl implements CarService {
             final CarDao carDao,
             final CarSearchDao carSearchDao,
             final UserService userService,
-            final UserReadinessService userReadinessService,
             final UserLocaleService userLocaleService,
             @Lazy final CarAvailabilityService carAvailabilityService,
             final EmailService emailService,
@@ -106,7 +104,6 @@ public class CarServiceImpl implements CarService {
         this.carDao = carDao;
         this.carSearchDao = carSearchDao;
         this.userService = userService;
-        this.userReadinessService = userReadinessService;
         this.userLocaleService = userLocaleService;
         this.carAvailabilityService = carAvailabilityService;
         this.emailService = emailService;
@@ -156,6 +153,8 @@ public class CarServiceImpl implements CarService {
         // Defense-in-depth: the UI hides the publish entry point and the controller redirects blocked
         // owners away from GET /publish-car. A direct POST still needs the same guard because the form
         // could be replayed from a cached page or hit via cURL.
+        final User owner = userService.getUserByIdForUpdate(ownerId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
         if (carDao.existsByOwnerAndPlate(ownerId, plate)) {
             throw new DuplicatePlateException(plate);
@@ -184,11 +183,9 @@ public class CarServiceImpl implements CarService {
             // Dirty-check the managed entity — avoid PESSIMISTIC_WRITE find on a row that may
             // not be flushed yet (StaleObjectStateException right after createCar).
             car.setInsuranceFile(stored);
-            car.setUpdatedAt(OffsetDateTime.now());
-        } else {
-            car.setStatus(Car.Status.LACK_DOC);
-            car.setUpdatedAt(OffsetDateTime.now());
         }
+        car.setStatus(statusByRequirements(car, owner));
+        car.setUpdatedAt(OffsetDateTime.now());
         return car;
     }
 
@@ -225,6 +222,15 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
+    public void lockForStatusWrite(final long carId) {
+        carDao.getCarById(carId).ifPresent(car -> {
+            userService.getUserByIdForUpdate(car.getOwnerId());
+            carDao.lockForReservationWrite(carId);
+        });
+    }
+
+    @Override
+    @Transactional
     public void lockForGalleryWrite(final long ownerId, final long carId) {
         userService.getUserByIdForUpdate(ownerId);
         carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.setUpdatedAt(OffsetDateTime.now()));
@@ -250,7 +256,7 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public Car.Status toggleCarStatus(final long ownerId, final long carId) {
-        carDao.lockForReservationWrite(carId);
+        lockForStatusWrite(carId);
         final Optional<Car> carOpt = carDao.getCarById(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
             throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
@@ -261,22 +267,13 @@ public class CarServiceImpl implements CarService {
         if (current == Car.Status.ACTIVE) {
             newCarStatus = Car.Status.PAUSED;
         } else if (current == Car.Status.PAUSED) {
-            final Optional<User> ownerRow = userService.getUserById(ownerId);
-            if (ownerRow.isEmpty() || !userReadinessService.hasValidCbu(ownerRow.get())) {
-                throw new CarValidationException(
-                        MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, CbuRules.REQUIRED_DIGIT_LENGTH);
-            }
-            if (ownerRow.get().getIdentityFileId().isEmpty()) {
-                throw new CarValidationException(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED);
-            }
+            final User owner = car.getOwner();
+            carListingPolicyService.findMissingActivationRequirement(car, owner).ifPresent(missing -> {
+                throw activationRejected(missing);
+            });
             // Blocked owners (e.g. unpaid refund proofs) cannot resume their own listings.
-            if (ownerRow.get().isBlocked()) {
+            if (owner.isBlocked()) {
                 throw new CarValidationException(MessageKeys.CAR_ACTIVATE_OWNER_BLOCKED);
-            }
-            // Defense-in-depth: PAUSED may still lack docs (clearing insurance/CBU/identity only demotes
-            // ACTIVE → LACK_DOC so owner intent is preserved). Re-check insurance before promoting.
-            if (car.getInsuranceFileId().isEmpty()) {
-                throw new CarValidationException(MessageKeys.CAR_INSURANCE_INVALID);
             }
             newCarStatus = Car.Status.ACTIVE;
         } else {
@@ -321,8 +318,10 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void patchCar(final long carId, final CarPatchCommand patch, final long actingUserId) {
-        carDao.lockForReservationWrite(carId);
-        if (patch.getStatus() != null) {
+        if (patch.getStatus() == null) {
+            carDao.lockForReservationWrite(carId);
+        } else {
+            lockForStatusWrite(carId);
             applyStatusTransition(carId, patch.getStatus(), actingUserId);
         }
         if (patch.getDescription() != null) {
@@ -617,13 +616,12 @@ public class CarServiceImpl implements CarService {
     private void resumeEligibleLackDocCars(final long ownerId) {
         final List<Car> toResume = carDao.findCarsByOwnerAndStatuses(ownerId, List.of(Car.Status.LACK_DOC));
         final User owner = userService.getUserById(ownerId).orElse(null);
-        if (owner == null || !userReadinessService.meetsPublishingPrerequisites(owner)) {
+        if (owner == null) {
             return;
         }
         for (final Car car : toResume) {
-            // Only re-activate when insurance is also present; missing insurance alone keeps LACK_DOC.
-            if (car.getInsuranceFileId().isPresent()) {
-                carDao.lockForReservationWrite(car.getId());
+            carDao.lockForReservationWrite(car.getId());
+            if (carListingPolicyService.findMissingActivationRequirement(car, owner).isEmpty()) {
                 carDao.updateCarStatusIfCurrent(car.getId(), Car.Status.ACTIVE, Car.Status.LACK_DOC);
             }
         }
@@ -661,7 +659,8 @@ public class CarServiceImpl implements CarService {
         }
         final Car locked = carDao.getCarById(carId).orElse(car);
         if (locked.getStatus() == Car.Status.LACK_DOC
-                && owner.filter(userReadinessService::meetsPublishingPrerequisites).isPresent()) {
+                && owner.isPresent()
+                && carListingPolicyService.findMissingActivationRequirement(locked, owner.get()).isEmpty()) {
             carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
         }
     }
@@ -703,6 +702,21 @@ public class CarServiceImpl implements CarService {
             throw new CarValidationException(MessageKeys.CAR_MIN_RENTAL_DAYS_INVALID);
         }
         carDao.updateMinimumRentalDays(carId, days);
+    }
+
+    private Car.Status statusByRequirements(final Car car, final User owner) {
+        return carListingPolicyService.findMissingActivationRequirement(car, owner).isEmpty()
+                ? Car.Status.ACTIVE
+                : Car.Status.LACK_DOC;
+    }
+
+    private static CarValidationException activationRejected(final CarActivationRequirement missing) {
+        return switch (missing) {
+            case CBU -> new CarValidationException(
+                    MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, CbuRules.REQUIRED_DIGIT_LENGTH);
+            case IDENTITY -> new CarValidationException(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED);
+            case INSURANCE -> new CarValidationException(MessageKeys.CAR_INSURANCE_INVALID);
+        };
     }
 
     private boolean isAdmin(final long userId) {
@@ -756,29 +770,14 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public void releaseAdminCarPause(final long carId) {
-        // Serialize this status flip against concurrent status transitions and reservation writes on
-        // the same car row (same PESSIMISTIC_WRITE lock as lockForReservationWrite). Reentrant when
-        // reached through applyStatusTransition, which already holds the lock.
-        carDao.lockForReservationWrite(carId);
+        lockForStatusWrite(carId);
         final Car car = carDao.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         if (car.getStatus() != Car.Status.ADMIN_PAUSED) {
             throw new CarNotAdminPausedException(carId);
         }
-        // markCarAsAdminPaused accepts every non-DEACTIVATED status (including LACK_DOC), so we cannot
-        // assume the car had valid documentation when it was paused. The Car.Status javadoc reserves
-        // ACTIVE for listings with all required documents, so re-check insurance and publishing
-        // prerequisites (CBU + identity) before promoting; otherwise drop back to LACK_DOC and let
-        // the regular re-activation path bring the car back online once the owner completes them.
-        final boolean hasInsurance = car.getInsuranceFileId().isPresent();
-        final boolean publishingReady = userService.getUserById(car.getOwnerId())
-                .map(userReadinessService::meetsPublishingPrerequisites)
-                .orElse(false);
-        if (hasInsurance && publishingReady) {
-            car.setStatus(Car.Status.ACTIVE);
-        } else {
-            car.setStatus(Car.Status.LACK_DOC);
-        }
+        // The owner may have lost a document while the car was paused.
+        car.setStatus(statusByRequirements(car, car.getOwner()));
         car.setUpdatedAt(OffsetDateTime.now());
     }
 

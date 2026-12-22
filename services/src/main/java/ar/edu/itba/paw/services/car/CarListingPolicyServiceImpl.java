@@ -8,19 +8,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
+import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 
 @Service
 public class CarListingPolicyServiceImpl implements CarListingPolicyService {
 
     private final UserService userService;
+    private final UserReadinessService userReadinessService;
 
     @Autowired
-    public CarListingPolicyServiceImpl(final UserService userService) {
+    public CarListingPolicyServiceImpl(
+            final UserService userService, final UserReadinessService userReadinessService) {
         this.userService = userService;
+        this.userReadinessService = userReadinessService;
     }
 
     @Override
@@ -30,6 +35,21 @@ public class CarListingPolicyServiceImpl implements CarListingPolicyService {
         if (ownerOpt.isPresent() && ownerOpt.get().isBlocked()) {
             throw new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CarActivationRequirement> findMissingActivationRequirement(final Car car, final User owner) {
+        if (!userReadinessService.hasValidCbu(owner)) {
+            return Optional.of(CarActivationRequirement.CBU);
+        }
+        if (owner.getIdentityFileId().isEmpty()) {
+            return Optional.of(CarActivationRequirement.IDENTITY);
+        }
+        if (car.getInsuranceFileId().isEmpty()) {
+            return Optional.of(CarActivationRequirement.INSURANCE);
+        }
+        return Optional.empty();
     }
 
     /**
