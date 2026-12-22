@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -27,6 +28,7 @@ import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
+import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.util.ReservationMailComposer;
 
 /**
@@ -55,6 +57,9 @@ class ReservationLifecycleSchedulerServiceImplTest {
 
     @Mock
     private ReservationLifecycleRowProcessor lifecycleRowProcessor;
+
+    @Mock
+    private CarService carService;
 
     private ReservationLifecycleSchedulerServiceImpl schedulerService;
 
@@ -94,7 +99,8 @@ class ReservationLifecycleSchedulerServiceImplTest {
                 reservationTimingPolicy,
                 mailComposer,
                 lifecycleRowProcessor,
-                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC),
+                carService);
         Mockito.lenient().when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
     }
 
@@ -249,6 +255,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
                 .build();
+        Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         final OffsetDateTime nextStart = NOW.plusDays(3);
         Mockito.when(reservationService.countCarReservationsByStatus(OWNER_ID, carId))
                 .thenReturn(Map.of(
@@ -273,7 +280,7 @@ class ReservationLifecycleSchedulerServiceImplTest {
                 .thenReturn(Optional.of(nextStart));
 
         // 2. Act
-        final CarEarningsSummary summary = schedulerService.getCarEarningsSummary(car);
+        final CarEarningsSummary summary = schedulerService.getCarEarningsSummary(carId);
 
         // 3. Assert
         Assertions.assertEquals(new BigDecimal("18000"), summary.getTotalEarnings());
@@ -287,6 +294,15 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Assertions.assertEquals(3L, summary.getFinishedReservations());
         Assertions.assertEquals(3L, summary.getCancelledReservations());
         Assertions.assertEquals(10L, summary.getTotalReservations());
+    }
+
+    @Test
+    void testGetCarEarningsSummaryOfAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(42L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> schedulerService.getCarEarningsSummary(42L));
     }
 
     @Test

@@ -19,9 +19,9 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -30,6 +30,7 @@ import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
+import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.util.ReservationMailComposer;
 
 /**
@@ -52,6 +53,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     private final ReservationMailComposer mailComposer;
     private final ReservationLifecycleRowProcessor lifecycleRowProcessor;
     private final Clock clock;
+    private final CarService carService;
 
     @Autowired
     public ReservationLifecycleSchedulerServiceImpl(
@@ -60,13 +62,15 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
             final ReservationTimingPolicy reservationTimingPolicy,
             final ReservationMailComposer mailComposer,
             final ReservationLifecycleRowProcessor lifecycleRowProcessor,
-            final Clock clock) {
+            final Clock clock,
+            final CarService carService) {
         this.reservationService = reservationService;
         this.reservationAvailabilityService = reservationAvailabilityService;
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.mailComposer = mailComposer;
         this.lifecycleRowProcessor = lifecycleRowProcessor;
         this.clock = clock;
+        this.carService = carService;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -399,9 +403,10 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
 
     @Override
     @Transactional(readOnly = true)
-    public CarEarningsSummary getCarEarningsSummary(final Car car) {
-        final long ownerId = car.getOwnerId();
-        final long carId = car.getId();
+    public CarEarningsSummary getCarEarningsSummary(final long carId) {
+        final long ownerId = carService.getCarById(carId)
+                .map(Car::getOwnerId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
         final Map<String, Long> byStatus = countCarReservationsByStatus(ownerId, carId);
         return CarEarningsSummary.builder()
                 .totalEarnings(getCarTotalEarnings(ownerId, carId))
