@@ -1,5 +1,6 @@
 // Chat log logic: merging messages for the incremental poll.
 // Kept apart from React so it can be tested without mounting components.
+import { sameResource } from '../../api/uri';
 import { formatDateLong } from '../../i18n/dateFormat';
 import type { MessageDto } from './types';
 
@@ -16,6 +17,17 @@ export function latestMessageUri(messages: MessageDto[]): string | undefined {
     if (latest === undefined || createdAtMs(m) >= createdAtMs(latest)) latest = m;
   }
   return latest?.links?.self;
+}
+
+// Only the newest own message counts: the server marks every earlier one seen along with it.
+export function awaitsSeenReceipt(messages: MessageDto[], myUri: string | null | undefined): boolean {
+  let newestMine: MessageDto | undefined;
+  for (const m of messages) {
+    if (!sameResource(m.links?.sender, myUri)) continue;
+    // `>=` as in latestMessageUri: of two sent in the same instant, the later in the list is newer.
+    if (newestMine === undefined || createdAtMs(m) >= createdAtMs(newestMine)) newestMine = m;
+  }
+  return newestMine !== undefined && !newestMine.seen;
 }
 
 /**

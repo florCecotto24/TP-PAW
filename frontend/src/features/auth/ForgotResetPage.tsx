@@ -6,7 +6,7 @@ import { paths } from '../../routes/paths';
 import type { ForgotStep, PasswordResetPatch } from './types';
 import { ApiError } from '../../api/client';
 import { useClientConfig } from '../../api/clientConfig';
-import { apiErrorMessage, isRejectedCode } from './errorMessage';
+import { apiErrorMessage, isRejectedCode } from '../../api/apiErrorMessage';
 import { requestPasswordResetCode, resetPasswordAndSignIn } from './accountCodes';
 import {
   validatePassword,
@@ -22,12 +22,12 @@ import { PasswordField } from '../../components/ryden';
 export default function ForgotResetPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const location = useLocation();
   const emailFromLogin = (location.state as { email?: string } | null)?.email;
 
   // The reset mail links to ?step=reset; the email is never in the URL.
-  const [step, setStep] = useState<ForgotStep>(params.get('step') === 'reset' ? 'reset' : 'request');
+  const step: ForgotStep = params.get('step') === 'reset' ? 'reset' : 'request';
 
   const [email, setEmail] = useState(emailFromLogin ?? '');
   const [resetCode, setResetCode] = useState('');
@@ -88,6 +88,7 @@ export default function ForgotResetPage() {
     try {
       await requestPasswordResetCode(email.trim());
       setInfo(t('auth.forgot.sent', { minutes: limits.otpCodeTtlMinutes }));
+      goToStep('reset');
     } catch (err) {
       setError(apiErrorMessage(t, err));
     } finally {
@@ -132,8 +133,12 @@ export default function ForgotResetPage() {
     }
   }
 
+  function goToStep(next: ForgotStep) {
+    setSearchParams(next === 'reset' ? { step: 'reset' } : {}, { state: { email: email.trim() } });
+  }
+
   function askForAnotherCode() {
-    setStep('request');
+    goToStep('request');
     setError(null);
     setCodeRejected(false);
     setResetCode('');
@@ -145,7 +150,7 @@ export default function ForgotResetPage() {
     <div className="auth-page__shell auth-page__shell--simple auth-page__shell--tall-form">
       <div className="auth-page__main">
         <div className="auth-page__card-wrap auth-page__card-wrap--wide">
-          <div className="bg-white rounded-4 shadow-sm p-4 p-md-5">
+          <div className="ry-glass-flat rounded-4 p-4 p-md-5">
             <h1 className="h4 mb-3">{t('auth.forgot.title')}</h1>
             <p className="text-muted small mb-4">
               {isReset ? t('auth.forgot.resetIntro') : t('auth.forgot.intro')}
@@ -195,19 +200,17 @@ export default function ForgotResetPage() {
                     {submitting ? t('auth.forgot.submitting') : t('auth.forgot.submit')}
                   </Button>
                 </Form>
-                {info && (
-                  <Button
-                    type="button"
-                    variant="outline-secondary"
-                    className="w-100 mt-2"
-                    onClick={() => {
-                      setStep('reset');
-                      setInfo(null);
-                    }}
-                  >
-                    {t('auth.forgot.haveCode')}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  className="w-100 mt-2"
+                  onClick={() => {
+                    goToStep('reset');
+                    setInfo(null);
+                  }}
+                >
+                  {t('auth.forgot.haveCode')}
+                </Button>
               </>
             )}
 

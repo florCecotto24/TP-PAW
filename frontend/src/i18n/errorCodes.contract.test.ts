@@ -1,0 +1,90 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import en from './locales/en.json';
+import es from './locales/es.json';
+
+const BUNDLE_DIR = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../webapp/src/main/resources/messages/exception',
+);
+
+const BUNDLES = ['exception-messages.properties', 'exception-messages_es.properties'];
+
+const CODES_OUTSIDE_THE_BUNDLE = [
+  'invalid_credentials',
+  'invalid_token',
+  'token_expired',
+  'password_reset_required',
+  'login_rate_limited',
+  'otp_rate_limited',
+  'bad_request',
+];
+
+// Generic status slugs of WebApplicationExceptionMapper: each screen words them by status.
+const STATUS_SLUGS = [
+  'forbidden',
+  'method_not_allowed',
+  'not_acceptable',
+  'unsupported_media_type',
+  'internal_server_error',
+];
+
+function bundleCodes(): string[] {
+  const codes = BUNDLES.flatMap((bundle) =>
+    readFileSync(resolve(BUNDLE_DIR, bundle), 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('=') && !line.startsWith('#'))
+      .map((line) => line.slice(0, line.indexOf('=')).trim()),
+  );
+  return [...new Set(codes)];
+}
+
+function byCodeOf(catalog: unknown): Record<string, string> {
+  return (catalog as { error: { byCode: Record<string, string> } }).error.byCode;
+}
+
+describe('error codes the API sends', () => {
+  it.each([
+    ['es', es],
+    ['en', en],
+  ])('testEveryBundleCodeHasItsTextInTheSpa%s', (_lang, catalog) => {
+    // 1.Arrange
+    const byCode = byCodeOf(catalog);
+
+    // 2.Act
+    const missing = bundleCodes().filter((code) => !byCode[code]);
+
+    // 3.Assert
+    expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['es', es],
+    ['en', en],
+  ])('testEveryCodeOutsideTheBundleHasItsTextInTheSpa%s', (_lang, catalog) => {
+    // 1.Arrange
+    const byCode = byCodeOf(catalog);
+
+    // 2.Act
+    const missing = CODES_OUTSIDE_THE_BUNDLE.filter((code) => !byCode[code]);
+
+    // 3.Assert
+    expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['es', es],
+    ['en', en],
+  ])('testStatusSlugsKeepTheTextOfTheirScreen%s', (_lang, catalog) => {
+    // 1.Arrange
+    const byCode = byCodeOf(catalog);
+
+    // 2.Act
+    const worded = STATUS_SLUGS.filter((code) => byCode[code]);
+
+    // 3.Assert
+    expect(worded).toEqual([]);
+  });
+});

@@ -1,0 +1,137 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/client';
+import i18n from '../../i18n';
+import { useSessionStore } from '../../session/sessionStore';
+import MyProfilePage from './MyProfilePage';
+import { fetchUser, uploadProfilePicture } from './api';
+import type { UserDto } from './types';
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./api')>()),
+  fetchUser: vi.fn(),
+  uploadProfilePicture: vi.fn(),
+}));
+
+const USER_URI = '/paw-2026a-08/api/users/13';
+
+function userDto(pictureLink: string): UserDto {
+  return {
+    forename: 'Ada',
+    surname: 'Lovelace',
+    email: 'ada@example.com',
+    memberSince: '2026-03-01',
+    emailVerified: true,
+    deleted: false,
+    hasProfilePicture: true,
+    ratingAsOwner: null,
+    ratingAsRider: null,
+    links: { self: USER_URI, profilePicture: pictureLink },
+  } as UserDto;
+}
+
+function renderProfile() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <MyProfilePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function pickFile(file: File) {
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [file] } });
+}
+
+describe('MyProfilePage', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    useSessionStore.setState({
+      status: 'authenticated',
+      currentUserUri: USER_URI,
+      currentUser: userDto(`${USER_URI}/profile-picture?v=1`) as never,
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+  });
+
+  const PICTURE = new File(['x'], 'me.png', { type: 'image/png' });
+
+  function answerOnlyTheExpectedCalls(freshLink: string) {
+    vi.mocked(fetchUser).mockImplementation(async (uri, options) => {
+      if (uri !== USER_URI || JSON.stringify(options) !== JSON.stringify({ private: true })) {
+        throw new Error('unexpected fetchUser');
+      }
+      return userDto(freshLink);
+    });
+  }
+
+  function answerOnlyTheUploadOf(file: File, outcome: Error | undefined) {
+    vi.mocked(uploadProfilePicture).mockImplementation(async (user, sent) => {
+      if (user.links.self !== USER_URI || sent !== file) throw new Error('unexpected upload');
+      if (outcome) throw outcome;
+    });
+  }
+
+  it('testUploadingThePictureLeavesTheNewUserLinkInTheSession', async () => {
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=2`);
+    answerOnlyTheUploadOf(PICTURE, undefined);
+    renderProfile();
+
+    // 2.Act
+    pickFile(PICTURE);
+
+    // 3.Assert
+    await waitFor(() =>
+      expect(useSessionStore.getState().currentUser?.links?.profilePicture).toBe(`${USER_URI}/profile-picture?v=2`),
+    );
+    expect(await screen.findByText('Foto de perfil actualizada.')).toBeTruthy();
+  });
+
+  it('testARejectedPictureTypeReadsThatOnlyImagesAreAllowed', async () => {
+    // 1.Arrange
+    const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    answerOnlyTheUploadOf(
+      notes,
+      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
+    );
+    renderProfile();
+
+    // 2.Act
+    pickFile(notes);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeTruthy();
+  });
+
+  it('testAnEmptyPictureDoesNotReadAsNotAnImage', async () => {
+    // 1.Arrange
+    const empty = new File([], 'empty.png', { type: 'image/png' });
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    answerOnlyTheUploadOf(
+      empty,
+      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
+    );
+    renderProfile();
+
+    // 2.Act
+    pickFile(empty);
+
+    // 3.Assert
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.queryByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeNull();
+  });
+});

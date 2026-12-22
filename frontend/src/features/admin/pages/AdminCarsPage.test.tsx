@@ -1,0 +1,80 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import i18n from '../../../i18n';
+import type { CarDto } from '../types';
+import AdminCarsPage from './AdminCarsPage';
+
+function car(id: number, owner: string): CarDto {
+  return {
+    plate: `AA${id}00BB`,
+    status: 'active',
+    brandName: 'Fiat',
+    modelName: `Cronos ${id}`,
+    links: { self: `/cars/${id}`, owner },
+  } as unknown as CarDto;
+}
+
+const CARS = [car(1, '/users/1'), car(2, '/users/2')];
+
+vi.mock('../../../api/apiDiscovery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/apiDiscovery')>()),
+  collectionQueryPath: (name: string) => `/${name}`,
+}));
+
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  fetchAdminUserLinks: async () => ['/users/1'],
+}));
+
+vi.mock('../usePagedList', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../usePagedList')>()),
+  usePagedList: () => ({ items: CARS, page: { total: 2 }, loading: false, error: null, reload: () => undefined }),
+}));
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/admin/cars']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AdminCarsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('AdminCarsPage', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('testPauseIsOfferedOnlyForCarsOfNonAdminOwners', async () => {
+    // 1.Arrange
+    renderPage();
+
+    // 2.Act — wait for the admin list to arrive
+    const pauseButtons = await screen.findAllByRole('button', { name: /^Pausar/ });
+
+    // 3.Assert — the car of the admin (/users/1) has none, the other one has
+    expect(pauseButtons).toHaveLength(1);
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).not.toHaveTextContent(/Pausar/);
+    expect(rows[2]).toHaveTextContent(/Pausar/);
+  });
+
+  it('testPauseIsHiddenWhileTheAdminListLoads', () => {
+    // 1.Arrange
+    renderPage();
+
+    // 2.Act — nothing awaited: the admin links are still pending
+
+    // 3.Assert
+    expect(screen.queryByRole('button', { name: /^Pausar/ })).toBeNull();
+  });
+});

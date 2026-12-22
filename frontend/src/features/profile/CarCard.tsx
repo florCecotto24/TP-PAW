@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { ConsumerCarCard } from '../../components/ryden';
 import CarCardImage from '../../components/CarCardImage';
 import { useBrowseCarFavorite } from '../browse/hooks';
@@ -14,7 +13,6 @@ export default function CarCard({
   car: CarSummaryDto;
   action?: ReactNode;
 }) {
-  const { t } = useTranslation();
   const href = carDetailHref(car);
   const { favoritable, favorited, favoriteBusy, favoriteError, onToggleFavorite } = useBrowseCarFavorite(car);
 
@@ -37,15 +35,7 @@ export default function CarCard({
           : undefined
       }
       overlay={action}
-      imageSlot={
-        <CarCardImage coverUri={car.links.cover} authenticated={favoritable}>
-          {href ? (
-            <span className="carcard-view-chip" aria-hidden="true">
-              {t('carCard.viewChip')}
-            </span>
-          ) : null}
-        </CarCardImage>
-      }
+      imageSlot={<CarCardImage coverUri={car.links.cover} authenticated={favoritable} />}
     />
   );
 }

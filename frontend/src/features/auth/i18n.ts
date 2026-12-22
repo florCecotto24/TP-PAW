@@ -52,7 +52,7 @@ const es: Record<string, string> = {
   'auth.forgot.email': 'Email',
   'auth.forgot.submit': 'Enviar código',
   'auth.forgot.submitting': 'Enviando...',
-  'auth.forgot.sent': 'Revisá tu email: el código vale {{minutes}} min desde que salió. Si ya habías pedido uno y sigue vigente, usá ése. Tu contraseña actual sigue andando hasta que lo uses.',
+  'auth.forgot.sent': 'Revisá tu email: el código vale {{minutes}} min. Si ya tenías uno vigente, no te mandamos otro: usá ése.',
   'auth.forgot.haveCode': 'Ya tengo un código',
   'auth.forgot.code': 'Código de recuperación',
   'auth.forgot.newPassword': 'Nueva contraseña',
@@ -61,7 +61,7 @@ const es: Record<string, string> = {
   'auth.forgot.resetting': 'Restableciendo...',
   'auth.forgot.askAnother': 'Pedir otro código',
   'auth.forgot.missingUser': 'Completá tu email y el código que te enviamos para poder continuar.',
-  'auth.forgot.verifyFirst': 'Si tu email todavía no está verificado no te llega ningún código: verificalo primero.',
+  'auth.forgot.verifyFirst': 'Si no llega, verificá tu email primero.',
   'auth.forgot.verifyFirstLink': 'Verificar mi email',
 };
 
@@ -115,7 +115,7 @@ const en: Record<string, string> = {
   'auth.forgot.email': 'Email',
   'auth.forgot.submit': 'Send code',
   'auth.forgot.submitting': 'Sending...',
-  'auth.forgot.sent': 'Check your email: the code is valid for {{minutes}} min from when it was sent. If you had already asked for one and it is still valid, use that one. Your current password keeps working until you use it.',
+  'auth.forgot.sent': 'Check your email: the code is valid for {{minutes}} min. If you already had a valid one, we do not send another: use that one.',
   'auth.forgot.haveCode': 'I already have a code',
   'auth.forgot.code': 'Reset code',
   'auth.forgot.newPassword': 'New password',
@@ -124,7 +124,7 @@ const en: Record<string, string> = {
   'auth.forgot.resetting': 'Resetting...',
   'auth.forgot.askAnother': 'Ask for another code',
   'auth.forgot.missingUser': 'Enter your email and the code we sent you to continue.',
-  'auth.forgot.verifyFirst': 'If your email is not verified yet, no code reaches you: verify it first.',
+  'auth.forgot.verifyFirst': 'If it does not arrive, verify your email first.',
   'auth.forgot.verifyFirstLink': 'Verify my email',
 };
 

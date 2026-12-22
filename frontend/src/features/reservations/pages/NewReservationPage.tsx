@@ -176,21 +176,21 @@ export default function NewReservationPage() {
 
   if (!isAuthenticated) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.list.needLogin')}</div>
         <Link to={paths.login} state={{ from: location.pathname + location.search }} className="btn btn-primary">
           {t('res.list.login')}
         </Link>
-      </main>
+      </div>
     );
   }
 
   if (!carId) {
     return (
-      <main className="container py-4">
+      <div className="container py-4">
         <div className="alert alert-warning">{t('res.new.missingParams')}</div>
         <Link to={paths.search} className="btn btn-link">{t('res.new.backToSearch')}</Link>
-      </main>
+      </div>
     );
   }
 
@@ -214,7 +214,7 @@ export default function NewReservationPage() {
   const carDetailLink = carId ? carDetailTo(carId, carSelf) : null;
 
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail
         midLabel={carName}
         midHref={carDetailLink ?? undefined}
@@ -222,7 +222,7 @@ export default function NewReservationPage() {
       />
       <div className="row justify-content-center">
         <div className="col-md-8 col-lg-6">
-          <div className="card border-0 shadow-sm rounded-4 bg-white">
+          <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
               {loading ? <LoadingBlock variant="page" className="py-3" /> : null}
 
@@ -240,11 +240,16 @@ export default function NewReservationPage() {
                     <div className="alert alert-danger mt-3" role="alert">{actionError}</div>
                   ) : null}
 
-                  {!availabilityUri || estimatedTotal == null ? (
+                  {!startDate || !endDate ? (
+                    <>
+                      <div className="alert alert-warning mt-3 mb-0">{t('res.new.missingParams')}</div>
+                      <Link to={paths.search} className="btn btn-link">{t('res.new.backToSearch')}</Link>
+                    </>
+                  ) : !availabilityUri || estimatedTotal == null ? (
                     <div className="alert alert-warning mt-3 mb-0">{t('browse.detail.noAvailability')}</div>
                   ) : (
                     <>
-                      <div className="border rounded-3 p-3 bg-cream mb-4 mt-3">
+                      <div className="border rounded-3 p-3 bg-light mb-4 mt-3">
                         <h2 className="h6 fw-bold mb-2">{t('res.new.summaryTitle')}</h2>
                         <p className="mb-1"><strong>{t('res.new.car')}</strong> {carName}</p>
                         <p className="mb-1">
@@ -263,7 +268,7 @@ export default function NewReservationPage() {
                         ) : null}
                       </div>
 
-                      <div className="border rounded-3 p-3 bg-cream mb-3">
+                      <div className="border rounded-3 p-3 bg-light mb-3">
                         <h2 className="h6 fw-bold mb-2">{t('res.new.account.title')}</h2>
                         <p className="mb-1">
                           <strong>{t('res.new.account.name')}</strong>{' '}
@@ -325,6 +330,6 @@ export default function NewReservationPage() {
         <p className="mb-2 text-secondary text-center">{t('res.new.docs.modalBody')}</p>
         <p className="mb-3 text-secondary text-center">{t('res.new.docs.modalBodyFormats')}</p>
       </DocumentPromptModal>
-    </main>
+    </div>
   );
 }

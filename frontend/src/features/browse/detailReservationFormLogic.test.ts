@@ -4,12 +4,17 @@ import type { BookableSegmentDto } from './hooks';
 import {
   applyRangeProjection,
   billableDaysInclusive,
+  dayDecoration,
   findSegmentForYmd,
+  groupTotalByPrice,
   hasCompleteRange,
   initialDefaultDates,
   isMaxBillableViolated,
   isMinRentalDaysViolated,
+  monthStartFromParam,
+  priceSummary,
   quoteReservation,
+  reservationBlockReason,
   toBookableSegments,
   ymdCompare,
   ymdPlusOne,
@@ -125,6 +130,7 @@ describe('detailReservationFormLogic', () => {
       total: null,
       showPricing: false,
       billableDays: 0,
+      dayPrices: [],
     });
   });
 
@@ -294,5 +300,140 @@ describe('detailReservationFormLogic', () => {
   it('testYmdPlusOneAdvancesAcrossMonthBoundary', () => {
     // 2.Act / 3.Assert
     expect(ymdPlusOne('2026-08-31')).toBe('2026-09-01');
+  });
+
+  it('testGroupTotalByPriceSplitsTwoPeriods', () => {
+    // 1.Arrange
+    const projection = applyRangeProjection([new Date(2027, 0, 8), new Date(2027, 0, 11)], twoPrices);
+
+    // 2.Act
+    const grouped = groupTotalByPrice(projection.dayPrices);
+
+    // 3.Assert
+    expect(grouped).toEqual({
+      groups: [
+        { dayPrice: 95000, days: 3 },
+        { dayPrice: 99000, days: 1 },
+      ],
+      total: 384000,
+    });
+  });
+
+  it('testReservationBlockReasonOwner', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: true, viewerBlocked: true, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('owner');
+  });
+
+  it('testReservationBlockReasonBlocked', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: true, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('blocked');
+  });
+
+  it('testReservationBlockReasonNoDates', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('noDates');
+  });
+
+  it('testReservationBlockReasonNullForRider', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, hasSegments: true });
+
+    // 3.Assert
+    expect(reason).toBeNull();
+  });
+
+  it('testPriceSummaryIgnoresPastSegments', () => {
+    // 1.Arrange
+    const withPast: BookableSegment[] = [{ ...segments[0], from: '2026-07-01', to: '2026-07-31', dayPrice: 50 }, ...segments];
+
+    // 2.Act
+    const summary = priceSummary(withPast, '2026-08-01');
+
+    // 3.Assert
+    expect(summary).toEqual({ minPrice: 100, variable: true });
+  });
+
+  it('testPriceSummaryIsFixedWithOnePrice', () => {
+    // 2.Act
+    const summary = priceSummary(segments, '2026-08-10');
+
+    // 3.Assert
+    expect(summary).toEqual({ minPrice: 120, variable: false });
+  });
+
+  it('testPriceSummaryIsEmptyWithoutPricedSegments', () => {
+    // 1.Arrange
+    const unpriced: BookableSegment[] = [{ ...segments[0], dayPrice: null }];
+
+    // 2.Act
+    const summary = priceSummary(unpriced, '2026-08-01');
+
+    // 3.Assert
+    expect(summary).toEqual({ minPrice: null, variable: false });
+  });
+
+  it('testDayDecorationStart', () => {
+    // 2.Act
+    const decoration = dayDecoration('2026-08-02', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-04' });
+
+    // 3.Assert
+    expect(decoration).toEqual({ kind: 'start', price: 100 });
+  });
+
+  it('testDayDecorationEnd', () => {
+    // 2.Act
+    const decoration = dayDecoration('2026-08-04', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-04' });
+
+    // 3.Assert
+    expect(decoration).toEqual({ kind: 'end', price: 100 });
+  });
+
+  it('testDayDecorationStartEnd', () => {
+    // 2.Act
+    const decoration = dayDecoration('2026-08-02', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-02' });
+
+    // 3.Assert
+    expect(decoration).toEqual({ kind: 'startEnd', price: 100 });
+  });
+
+  it('testDayDecorationInRange', () => {
+    // 2.Act
+    const decoration = dayDecoration('2026-08-03', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-04' });
+
+    // 3.Assert
+    expect(decoration).toEqual({ kind: 'inRange', price: 100 });
+  });
+
+  it('testDayDecorationUnavailableHasNoPrice', () => {
+    // 2.Act
+    const decoration = dayDecoration('2026-08-03', segments, { enabled: false });
+
+    // 3.Assert
+    expect(decoration).toEqual({ kind: 'unavailable', price: null });
+  });
+
+  it('testMonthStartFromParamAcceptsFullDate', () => {
+    // 2.Act
+    const start = monthStartFromParam('2027-03-15');
+
+    // 3.Assert
+    expect(start).toEqual(new Date(2027, 2, 1));
+  });
+
+  it('testMonthStartFromParamRejectsMonth13', () => {
+    // 2.Act
+    const start = monthStartFromParam('2027-13');
+
+    // 3.Assert
+    expect(start).toBeNull();
   });
 });

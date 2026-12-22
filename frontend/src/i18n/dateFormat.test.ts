@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatMonthYear, wallTodayYmd } from './dateFormat';
+import { formatDateTime, formatMonthYear, formatWallDay, formatWallTime, wallTodayYmd } from './dateFormat';
 
 describe('dateFormat', () => {
   describe('formatDateTime', () => {
@@ -31,6 +31,51 @@ describe('dateFormat', () => {
       // 1.Arrange / 2.Act / 3.Assert
       expect(formatDateTime(null, 'en')).toBe('');
       expect(formatDateTime(undefined, 'es')).toBe('');
+    });
+
+    it('testFormatDateTimeUsesTheTwentyFourHourClockInSpanish', () => {
+      // 1.Arrange — 23:00 UTC is 20:00 in Buenos Aires
+      const iso = '2026-01-05T23:00:00Z';
+
+      // 2.Act
+      const label = formatDateTime(iso, 'es');
+
+      // 3.Assert
+      expect(label).toBe('05/01/2026, 20:00');
+    });
+
+    it('testFormatDateTimeUsesTheTwelveHourClockInEnglish', () => {
+      // 1.Arrange
+      const iso = '2026-01-05T23:00:00Z';
+
+      // 2.Act
+      const label = formatDateTime(iso, 'en');
+
+      // 3.Assert
+      expect(label).toMatch(/^Jan 5, 2026, 08:00\sPM$/);
+    });
+  });
+
+  describe('formatWallTime', () => {
+    it('testFormatWallTimeMatchesTheSpanishDateTimeClock', () => {
+      // 2.Act
+      const label = formatWallTime('20:00:00', 'es');
+
+      // 3.Assert
+      expect(label).toBe('20:00');
+    });
+
+    it('testFormatWallTimeMatchesTheEnglishDateTimeClock', () => {
+      // 2.Act
+      const label = formatWallTime('20:00', 'en');
+
+      // 3.Assert
+      expect(label).toMatch(/^08:00\sPM$/);
+    });
+
+    it('testFormatWallTimeLeavesAnUnreadableValueAsItCame', () => {
+      // 2.Act / 3.Assert
+      expect(formatWallTime('mediodía', 'es')).toBe('mediodía');
     });
   });
 
@@ -76,6 +121,24 @@ describe('dateFormat', () => {
 
       // 3.Assert
       expect(ymd).toBe('2026-07-17');
+    });
+  });
+
+  describe('formatWallDay', () => {
+    it('testFormatWallDayLongSpanish', () => {
+      // 2.Act
+      const day = formatWallDay('2027-01-08T10:00', 'long', 'es');
+
+      // 3.Assert
+      expect(day).toBe('8 de enero');
+    });
+
+    it('testFormatWallDayLongEnglish', () => {
+      // 2.Act
+      const day = formatWallDay('2027-01-08', 'long', 'en');
+
+      // 3.Assert
+      expect(day).toBe('January 8');
     });
   });
 });

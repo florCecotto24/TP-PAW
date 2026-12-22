@@ -23,17 +23,30 @@ import org.glassfish.jersey.media.multipart.FormDataParam;
 import org.glassfish.jersey.server.validation.ValidationConfig;
 import org.hibernate.validator.messageinterpolation.ResourceBundleMessageInterpolator;
 import org.hibernate.validator.resourceloading.PlatformResourceBundleLocator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.validation.beanvalidation.SpringConstraintValidatorFactory;
 
 /**
- * Localized Bean Validation messages for JAX-RS ({@code messages*.properties} keys on forms).
+ * Localized Bean Validation messages for JAX-RS ({@code messages*.properties} keys on forms), and one validator
+ * instance per constraint: Jersey's default factory would hand every constraint the Spring singleton of a
+ * {@code @Component} validator, so the {@code initialize} of one constraint would overwrite another's settings.
  */
 @Provider
 public final class ValidationContextResolver implements ContextResolver<ValidationConfig> {
 
+    private final AutowireCapableBeanFactory beanFactory;
+
+    @Autowired
+    public ValidationContextResolver(final AutowireCapableBeanFactory beanFactory) {
+        this.beanFactory = beanFactory;
+    }
+
     @Override
     public ValidationConfig getContext(final Class<?> type) {
         final ValidationConfig config = new ValidationConfig();
+        config.constraintValidatorFactory(new SpringConstraintValidatorFactory(beanFactory));
         config.messageInterpolator(new LocaleAwareMessageInterpolator());
         config.parameterNameProvider(new ContractParameterNameProvider());
         return config;

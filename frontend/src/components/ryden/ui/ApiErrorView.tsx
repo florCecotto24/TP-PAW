@@ -51,7 +51,7 @@ export default function ApiErrorView({
 
   return (
     <section className="container py-5">
-      <div className="card bg-white rounded-4 shadow-sm border-0 p-4 p-md-5 ryden-not-found" role="alert">
+      <div className="card ry-glass-flat rounded-4 p-4 p-md-5 ryden-not-found" role="alert">
         <div className="ryden-not-found__icon" aria-hidden="true">
           <i className="bi bi-exclamation-triangle" />
         </div>

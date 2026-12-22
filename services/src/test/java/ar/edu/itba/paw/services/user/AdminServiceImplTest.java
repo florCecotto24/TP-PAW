@@ -28,15 +28,16 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.email.listing.CarRejectedByAdminOwnerEmailPayload;
 import ar.edu.itba.paw.models.security.UserRole;
 
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.car.CarService;
-import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.reservation.ReservationMessageService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.reservation.ReservationWorkflowService;
+import ar.edu.itba.paw.services.support.RecordingEmailService;
 @ExtendWith(MockitoExtension.class)
 public class AdminServiceImplTest {
 
@@ -64,8 +65,7 @@ public class AdminServiceImplTest {
     @Mock
     private ReservationMessageService reservationMessageService;
 
-    @Mock
-    private EmailService emailService;
+    private final RecordingEmailService emailService = RecordingEmailService.create();
 
     private final PasswordEncoder passwordEncoder = new PasswordEncoder() {
         @Override
@@ -321,7 +321,7 @@ public class AdminServiceImplTest {
                 .type(Car.Type.CONVERTIBLE)
                 .build();
         Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
-        Mockito.when(carService.findCarsByModelId(modelId)).thenReturn(List.of());
+        Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
@@ -346,7 +346,7 @@ public class AdminServiceImplTest {
                 .type(Car.Type.SEDAN)
                 .build();
         Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
-        Mockito.when(carService.findCarsByModelId(modelId)).thenReturn(List.of());
+        Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
@@ -504,6 +504,41 @@ public class AdminServiceImplTest {
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(CarModelNotFoundException.class, () -> adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testRejectCatalogEntryMailsTheOwnerTheRejectedBrandAndModel() {
+        // 1. Arrange
+        final CarBrand brand = CarBrand.builder().id(3L).name("Pirulete").validated(false).build();
+        final CarModel model = CarModel.builder()
+                .id(8L)
+                .name("Piruloto")
+                .brand(brand)
+                .validated(false)
+                .type(Car.Type.CONVERTIBLE)
+                .build();
+        final User owner = User.builder().id(50L).email("owner@test.com").forename("Car").surname("Owner").build();
+        final Car car = Car.builder()
+                .id(5L)
+                .owner(owner)
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(model));
+        Mockito.when(carModelService.countByBrandId(3L)).thenReturn(1);
+        Mockito.when(carService.clearCarModels(List.of(8L))).thenReturn(List.of(car));
+        Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        final CarRejectedByAdminOwnerEmailPayload mail = emailService.mailedCarRejections().get(0);
+        Assertions.assertEquals("owner@test.com", mail.getOwnerEmail());
+        Assertions.assertEquals("Pirulete", mail.getBrandName());
+        Assertions.assertEquals("Piruloto", mail.getModelName());
     }
 
     @Test

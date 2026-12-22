@@ -1,0 +1,243 @@
+/* ------------------------------------------------------------------
+   3. HEADER — floating glass pill; below 992px the links move to an offcanvas
+   ------------------------------------------------------------------ */
+/* Sticky in the flow, never fixed: 12px top + 66px pill + 6px bottom = --ryden-navbar-h. */
+.ryden-header {
+    position: sticky;
+    top: 12px;
+    z-index: 1030;
+    margin: 12px 0 6px;
+    padding-inline: clamp(16px, 3vw, 40px);
+    pointer-events: none;
+}
+
+.ryden-navbar {
+    pointer-events: auto;
+    flex-wrap: nowrap;
+    gap: 16px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 10px 10px 10px 14px;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-soft);
+}
+
+.ryden-navbar__brand,
+.ryden-footer__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ryden-navbar__brand,
+.ryden-navbar__brand:hover,
+.ryden-navbar__brand:focus {
+    margin: 0;
+    padding: 0;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.03em;
+    color: var(--color-heading);
+}
+
+.ryden-navbar__logo,
+.ryden-footer__logo {
+    display: flex;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--color-surface);
+}
+
+.ryden-navbar__logo img,
+.ryden-footer__logo img,
+.ryden-account__avatar img,
+.ryden-account__initials {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.ryden-navbar__menu {
+    --bs-offcanvas-width: min(320px, 86vw);
+    border-radius: var(--radius-modal) 0 0 var(--radius-modal);
+}
+
+.ryden-navbar__menu .ryden-navbar__links .nav-link,
+.ryden-language-toggle__btn {
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: 15px;
+    font-weight: 500;
+    transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+.ryden-navbar__menu .ryden-navbar__links .nav-link {
+    padding: 12px 18px;
+}
+
+.ryden-navbar__menu .ryden-navbar__links .nav-link:hover,
+.ryden-language-toggle__btn:hover {
+    color: var(--color-heading);
+    background-color: var(--color-tint);
+}
+
+.ryden-navbar__menu .navbar-nav .nav-link.active,
+.ryden-language-toggle__btn.is-active {
+    color: var(--color-on-primary);
+    font-weight: 600;
+    background-color: var(--color-primary);
+}
+
+.ryden-navbar__auth-btn,
+.ryden-account__toggle {
+    height: 44px;
+    font-size: 15px;
+}
+
+.ryden-language-toggle {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--glass-bg-strong);
+}
+
+.ryden-language-toggle__btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ryden-account__toggle {
+    padding: 0 12px 0 4px;
+}
+
+.ryden-account__avatar {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+.ryden-account__avatar img {
+    object-fit: cover;
+}
+
+.ryden-account__initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font: 700 13px var(--font-display);
+}
+
+.ryden-navbar__toggler {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 22px;
+}
+
+/* The blur makes the pill the containing block of the closed offcanvas: hidden, it would still overflow. */
+@media (max-width: 991.98px) {
+    .ryden-navbar .ryden-navbar__menu {
+        display: none;
+    }
+}
+
+@media (min-width: 992px) {
+    .navbar-expand-lg .ryden-navbar__menu .ryden-navbar__body {
+        flex-grow: 1;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .ryden-navbar__menu .ryden-navbar__links {
+        gap: 4px;
+        margin-inline: auto;
+        padding: 4px;
+        border-radius: var(--radius-pill);
+        background: color-mix(in srgb, var(--color-tint) 70%, transparent);
+    }
+
+    .ryden-navbar__menu .ryden-navbar__links .nav-link {
+        padding: 10px 20px;
+        border-radius: var(--radius-pill);
+    }
+
+    .ryden-navbar__menu .ryden-navbar__links .nav-link:hover:not(.active) {
+        background-color: var(--glass-bg-strong);
+    }
+}
+
+.dropdown-menu,
+.ryden-catalog-menu {
+    --bs-dropdown-link-active-color: var(--color-on-primary);
+    --bs-dropdown-bg: var(--color-surface);
+    --bs-dropdown-border-radius: 20px;
+    --bs-dropdown-padding-x: 8px;
+    --bs-dropdown-item-border-radius: 12px;
+    --bs-dropdown-link-active-bg: var(--color-primary);
+    box-shadow: var(--shadow-card);
+}
+
+/* ------------------------------------------------------------------
+   15. FOOTER
+   ------------------------------------------------------------------ */
+/* Keeps the footer below the fold while a page loads, so arriving content does not push it. */
+main {
+    min-height: calc(100vh - var(--ryden-navbar-h));
+}
+
+.ryden-footer {
+    margin: 72px max(clamp(16px, 3vw, 40px), (100% - 1280px) / 2) 0;
+    padding: 28px 4px 36px;
+    border-top: 1px solid var(--color-line);
+    font-size: 15px;
+    color: var(--color-text-muted);
+}
+
+.ryden-footer__logo {
+    width: 32px;
+    height: 32px;
+    padding: 3px;
+    border-radius: 10px;
+}
+
+.ryden-footer__name {
+    font: 800 18px var(--font-display);
+    color: var(--color-heading);
+}
+
+.ryden-footer__nav {
+    gap: 20px;
+}
+
+.ryden-footer__nav a,
+.ryden-footer__lang {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.ryden-footer__nav a:hover,
+.ryden-footer__lang:hover {
+    color: var(--color-heading);
+}

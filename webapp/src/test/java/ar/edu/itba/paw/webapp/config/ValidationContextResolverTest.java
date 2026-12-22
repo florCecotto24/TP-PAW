@@ -17,6 +17,7 @@ import javax.ws.rs.QueryParam;
 import org.glassfish.jersey.server.validation.ValidationConfig;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 
 import ar.edu.itba.paw.webapp.controller.car.CarController;
 import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
@@ -26,7 +27,8 @@ class ValidationContextResolverTest {
     @Test
     void testAnInvalidQueryParameterIsNamedAsTheClientSendsIt() throws Exception {
         // 1.Arrange — listCars with only the category invalid
-        final ValidationConfig config = new ValidationContextResolver().getContext(CarController.class);
+        final ValidationConfig config =
+                new ValidationContextResolver(new DefaultListableBeanFactory()).getContext(CarController.class);
         final ValidatorFactory factory = Validation.byDefaultProvider()
                 .configure()
                 .parameterNameProvider(config.getParameterNameProvider())

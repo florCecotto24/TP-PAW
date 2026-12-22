@@ -1,0 +1,868 @@
+/* ------------------------------------------------------------------
+   6. CAR CARDS — glass card: photo with rounded corners, model and year, brand, rating and
+   minimum days, price and the "Ver" pill whose stretched link covers the whole card.
+   ------------------------------------------------------------------ */
+.carcard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    padding: 10px 10px 14px;
+    border-radius: var(--radius-panel);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-card);
+    transition: transform var(--transition-base), box-shadow var(--transition-base), opacity 0.6s ease-out;
+}
+
+.carcard--clickable:hover,
+.carcard--clickable:focus-within {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover);
+}
+
+.carcard-media {
+    position: relative;
+}
+
+.carcard-image {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background-color: var(--color-tint);
+}
+
+.carcard-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.no-image-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--color-disabled);
+    font-size: 4.5rem;
+}
+
+.carcard-market-badge {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 2;
+    max-width: calc(100% - 80px);
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.carcard-market-badge--below_market {
+    background: var(--color-good-bg);
+    color: var(--color-good);
+}
+
+.carcard-market-badge--at_market {
+    background: var(--glass-bg-strong);
+    color: var(--color-heading);
+}
+
+.carcard-market-badge--above_market {
+    background: var(--color-surface);
+    color: var(--color-warning-text);
+}
+
+.carcard-favorite-form {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 3;
+    margin: 0;
+}
+
+.carcard-favorite-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: var(--glass-border);
+    background: var(--glass-card-bg);
+    color: var(--color-heading);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+.carcard-favorite-btn:hover {
+    background: var(--glass-raised-bg);
+}
+
+.carcard-favorite-btn--on,
+.carcard-favorite-btn--on:hover {
+    color: var(--color-danger);
+}
+
+.carcard-favorite-error {
+    padding: 0 8px;
+}
+
+.carcard-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 8px;
+}
+
+.carcard-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.carcard-model {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+}
+
+.carcard-year {
+    flex: none;
+    font-size: 14px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Brand and model are free text up to 50 chars each: one line, cut with an ellipsis; title= keeps the whole. */
+.carcard-model {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.carcard-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text-muted);
+}
+
+.carcard-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.carcard-star {
+    color: var(--color-star);
+}
+
+.carcard-rating-value {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.carcard-footer {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding: 4px 4px 0 8px;
+}
+
+.carcard-price {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.carcard-price-from {
+    display: block;
+    line-height: 1.3;
+}
+
+.carcard-price-value {
+    white-space: nowrap;
+}
+
+.carcard-price-amount {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+    font-variant-numeric: tabular-nums;
+}
+
+.carcard-view.btn {
+    flex: none;
+    min-height: 44px;
+    margin-left: auto;
+    padding-left: 18px;
+    font-size: 15px;
+}
+
+/* Where price and label do not fit in one row, "Ver" keeps only its arrow (the link's aria-label names the car). */
+@container (max-width: 15rem) {
+    .carcard-view.btn {
+        gap: 0;
+        padding-left: 0.375rem;
+    }
+
+    .carcard-view__label {
+        display: none;
+    }
+}
+
+@container (max-width: 17.5rem) {
+    .carcard-footer--long-price .carcard-view.btn {
+        gap: 0;
+        padding-left: 0.375rem;
+    }
+
+    .carcard-footer--long-price .carcard-view__label {
+        display: none;
+    }
+}
+
+.carcard-view.stretched-link::after {
+    z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carcard {
+        transition: none;
+    }
+
+    .carcard--clickable:hover,
+    .carcard--clickable:focus-within {
+        transform: none;
+    }
+}
+
+/* ------------------------------------------------------------------
+   10. CAR DETAIL PAGE — header, gallery, glass panels, specs, periods,
+   reviews, owner card and similar vehicles. The booking panel is not here.
+   ------------------------------------------------------------------ */
+.ry-star {
+    color: var(--color-star);
+}
+
+.ry-star--empty {
+    color: var(--color-line);
+}
+
+.ry-detail-header {
+    padding: 0.25rem 0.25rem 1.5rem;
+}
+
+.ry-detail-header__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.875rem;
+}
+
+.ry-detail-header__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.ry-detail-header__title {
+    margin: 0;
+    font-weight: 800;
+    font-size: clamp(2.125rem, 3.6vw, 3.125rem);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+
+.ry-detail-header__year {
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.ry-detail-header__meta {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.125rem;
+    font-size: 1rem;
+    color: var(--color-text);
+}
+
+.ry-detail-header__meta li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.ry-detail-header__meta .bi-car-front {
+    color: var(--color-link);
+    font-size: 1.125rem;
+}
+
+.ry-detail-header__rating {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--color-heading);
+    font-weight: 600;
+}
+
+.ry-detail-header__muted {
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.ry-detail-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.ry-detail-pill {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+}
+
+.ry-detail-pill .bi {
+    font-size: 1.125rem;
+}
+
+.ry-detail-pill__saved {
+    color: var(--color-primary);
+}
+
+.ry-detail-header__status,
+.ry-detail-header__error {
+    margin: 0;
+    font-size: 0.875rem;
+    text-align: end;
+}
+
+.ry-detail-header__status {
+    color: var(--color-heading);
+}
+
+.ry-detail-header__error {
+    color: var(--color-danger);
+}
+
+/* Gallery: the main photo over two rows and up to two tiles. */
+.ry-gallery {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 230px 230px;
+    gap: 0.75rem;
+}
+
+.ry-gallery__main {
+    position: relative;
+    grid-column: span 2;
+    grid-row: span 2;
+    min-width: 0;
+}
+
+.ry-gallery--n1 .ry-gallery__main {
+    grid-column: 1 / -1;
+}
+
+.ry-gallery--n2 .ry-gallery-tile--side {
+    grid-row: span 2;
+}
+
+.ry-gallery-tile {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-tile);
+    overflow: hidden;
+    cursor: zoom-in;
+    background: var(--color-line);
+    transition: filter var(--transition-base);
+}
+
+.ry-gallery-tile--main {
+    border-radius: var(--radius-panel);
+}
+
+.ry-gallery-tile:hover {
+    filter: brightness(1.07);
+}
+
+.ry-gallery-tile__media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+video.ry-gallery-tile__media {
+    background: var(--color-heading);
+    filter: brightness(0.78);
+}
+
+.ry-gallery-tile__play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 60px;
+    height: 60px;
+    margin: -30px 0 0 -30px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-card-bg);
+    color: var(--color-heading);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+}
+
+.ry-gallery-tile__badge {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-card-bg);
+    color: var(--color-heading);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.ry-gallery__all {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    background-color: var(--glass-card-bg) !important;
+    border: var(--glass-border) !important;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+
+.ry-gallery--empty,
+.ry-gallery--loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 280px;
+    border-radius: var(--radius-panel);
+    background: var(--glass-bg);
+    border: var(--glass-border);
+    color: var(--color-text-muted);
+}
+
+.ry-gallery--loading {
+    height: calc(2 * 230px + 0.75rem);
+}
+
+.ry-gallery--empty .bi {
+    font-size: 2.5rem;
+}
+
+/* Glass panels of the main column. */
+.ry-detail-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.125rem;
+    padding: clamp(20px, 2.4vw, 30px);
+    border-radius: var(--radius-panel);
+}
+
+.ry-detail-panel--compact {
+    gap: 0.75rem;
+    padding: 1.25rem;
+    border-radius: var(--radius-tile);
+}
+
+.ry-detail-panel__title {
+    margin: 0;
+    font-weight: 700;
+    font-size: 1.5rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.ry-detail-panel__subtitle {
+    margin: 0;
+    font-weight: 700;
+    font-size: 1.0625rem;
+}
+
+.ry-detail-panel__intro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.ry-detail-panel__lead {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--color-text-muted);
+}
+
+.ry-detail-panel__body {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    max-width: 70ch;
+    color: var(--color-text);
+}
+
+/* Specifications */
+.ry-spec-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 0.75rem;
+}
+
+.ry-spec {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 14px 16px;
+    border-radius: var(--radius-card);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+}
+
+.ry-spec__icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+
+.ry-spec__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ry-spec__label {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.ry-spec__value {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--color-heading);
+}
+
+/* Availability periods */
+.ry-period-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ry-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 24px;
+    padding: 16px 0;
+    border-top: 1px solid var(--color-border);
+}
+
+.ry-period__when {
+    flex: 1 1 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.ry-period__dates {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.0625rem;
+    color: var(--color-heading);
+}
+
+.ry-period__times,
+.ry-period__place {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.ry-period__times {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.ry-period__place {
+    flex: 1 1 220px;
+    font-size: 0.9375rem;
+    color: var(--color-text);
+}
+
+.ry-period__place .bi {
+    color: var(--color-link);
+    font-size: 1.125rem;
+}
+
+.ry-period__price {
+    flex: 0 0 auto;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.1875rem;
+    color: var(--color-heading);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ry-period__per {
+    font-family: var(--font-ui);
+    font-weight: 500;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+/* Reviews */
+.ry-detail-reviews__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.ry-detail-reviews__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+}
+
+.ry-detail-reviews__summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-heading);
+}
+
+.ry-detail-reviews__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 0.875rem;
+}
+
+.listing-review-card {
+    background: var(--glass-bg-strong) !important;
+    border: var(--glass-border) !important;
+    border-radius: var(--radius-card) !important;
+    box-shadow: none !important;
+}
+
+.listing-review-card-image {
+    max-height: 220px;
+    width: auto;
+    max-width: 100%;
+    object-fit: cover;
+    cursor: zoom-in;
+}
+
+/* Owner card */
+.ry-owner-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: var(--radius-tile);
+}
+
+.ry-owner-card__who {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+}
+
+.reviewer-avatar.ry-owner-card__avatar {
+    width: 60px;
+    height: 60px;
+    font-size: 1.25rem;
+    object-fit: cover;
+}
+
+.ry-owner-card__text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.ry-owner-card__name {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.1875rem;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+}
+
+.ry-owner-card__role {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.875rem;
+    color: var(--color-text);
+}
+
+.ry-owner-card__since {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.ry-owner-card__link {
+    justify-content: center;
+}
+
+.ry-owner-card--loading {
+    min-height: 11.5rem;
+}
+
+/* Similar vehicles */
+.ry-similar {
+    display: flex;
+    flex-direction: column;
+    gap: 1.625rem;
+    padding-top: clamp(56px, 6vw, 88px);
+}
+
+.ry-similar__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.ry-similar__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.ry-similar__title {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(1.75rem, 2.8vw, 2.375rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+}
+
+.ry-similar__subtitle,
+.ry-similar__empty {
+    margin: 0;
+    font-size: 1.0625rem;
+    color: var(--color-text-muted);
+}
+
+.ry-similar__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .ry-gallery {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+    }
+
+    .ry-gallery__main {
+        grid-column: auto;
+        grid-row: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .ry-gallery-tile--side {
+        display: none;
+    }
+
+    .ry-gallery-tile--main {
+        height: 280px;
+    }
+
+    .ry-gallery--loading {
+        height: 280px;
+    }
+
+    .ry-gallery__all {
+        position: static;
+        align-self: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ry-gallery-tile {
+        transition: none;
+    }
+}

@@ -8,8 +8,8 @@ interface AdminPageHeaderProps {
   subtitle?: string;
   actions?: ReactNode;
   /**
-   * Optional second crumb between Administración and the current page
-   * (e.g. Usuarios → Crear Admin, Reservas → Chat).
+   * Section above the current page (e.g. Usuarios → Crear Admin, Reservas → Chat). Only these
+   * deeper pages show a breadcrumb: on a section's own page the bar already says where you are.
    */
   midLabel?: string;
   midHref?: string;
@@ -26,13 +26,15 @@ export default function AdminPageHeader({
 
   return (
     <div className="mb-4">
-      <BreadcrumbTrail
-        homeLabel={t('admin.panel.title')}
-        homeHref={paths.admin.panel}
-        midLabel={midLabel}
-        midHref={midHref}
-        currentLabel={title}
-      />
+      {midLabel ? (
+        <BreadcrumbTrail
+          homeLabel={t('admin.panel.title')}
+          homeHref={paths.admin.panel}
+          midLabel={midLabel}
+          midHref={midHref}
+          currentLabel={title}
+        />
+      ) : null}
       <header className="d-flex flex-wrap align-items-end justify-content-between gap-3">
         <div>
           <h1 className="h3 fw-bold mb-1">{title}</h1>

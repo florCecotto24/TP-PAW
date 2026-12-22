@@ -143,7 +143,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
 - **DI**: Constructor `@Autowired` as in existing code.
 - **Service ↔ persistence**: Each `*ServiceImpl` injects its own DAOs. Cross-aggregate access goes through peer services (`UserService`, `ReservationService`, …). Use `@Lazy` on one constructor param when two services need each other to break cycles.
 - **Scheduling** (`services/.../scheduling` or `ar.edu.itba.paw.scheduling`): `@Scheduled` beans call services only, not DAOs.
-- **Validation**: Jersey's `ValidationFeature` checks `@Valid` parameters with `ValidationContextResolver` (messages and field names), and its Spring bridge injects the constraint validators; `LocalValidatorFactoryBean` in `WebConfig` serves `FormValidationSupport` and the method validation of Spring beans. A JSON body parameter is always `@NotNull @Valid` (an empty or `null` body is then a 400 on `body`, checked before `@PreAuthorize`), and an optional text field that cannot be blank takes `@NullOrNotBlank`. Use `@Valid` and form validation support on resources — not Spring MVC validators.
+- **Validation**: Jersey's `ValidationFeature` checks `@Valid` parameters with `ValidationContextResolver` (messages, field names, and Spring's `SpringConstraintValidatorFactory`, so each constraint gets its own validator instance: a shared `@Component` singleton would let one constraint's `initialize` overwrite another's); `LocalValidatorFactoryBean` in `WebConfig` serves `FormValidationSupport` and the method validation of Spring beans. A JSON body parameter is always `@NotNull @Valid` (an empty or `null` body is then a 400 on `body`, checked before `@PreAuthorize`), and an optional text field that cannot be blank takes `@NullOrNotBlank`. Use `@Valid` and form validation support on resources — not Spring MVC validators.
 - **Javadoc**: Public contracts in `*-contracts` in **English**. Avoid HTML `<p>` in Javadoc; use extra `*` lines or `{@code}` / `{@link}`. Resources: short **English** class summary where it helps.
 
 ### Quality and security
@@ -346,10 +346,6 @@ When adding a collection of **existing canonical resources** referenced from ano
 
 ### Background contrast rule
 
-The SPA page body uses Bootstrap's `bg-light`, which `ryden-theme.css` sets to `--color-bg` (a warm off-white). Any section or card rendered directly on this background **must** carry `bg-white` so it visually pops. Nested elements placed *inside* a `bg-white` section that need their own background should use `bg-light` (the cream tone) to keep the alternating contrast going.
-
-Quick checklist when adding a new section card:
-- Section sits on `bg-light` page → add `bg-white` to the card/container.
-- Sub-element sits on `bg-white` card → use `bg-light` for its background.
+The page sits on the blue ground (`--color-bg` with `--ground-fields`, `styles/theme/base.css`). A card or section rendered directly on it goes in `ry-glass-flat` (white glass, no blur), or in `ry-glass` only where the glass blurs what is behind it (header, filter panel, booking panel, phone booking bar, the home's panels over a photo). A surface nested inside a glass card uses `bg-light`, which the theme maps to `--color-surface-elevated`. New CSS uses the tokens of `frontend/src/styles/theme/tokens.css`, not raw colours.
 
 This applies to React components and CSS under `frontend/` (especially `styles/ryden-theme.css` and feature styles).

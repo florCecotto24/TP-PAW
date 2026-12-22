@@ -4,14 +4,18 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
+import ar.edu.itba.paw.webapp.validation.constraint.car.CarCreateHasModel;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarValidationSize;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ListingMinimumRentalDays;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrain;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmission;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarType;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarYear;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ValidModelUri;
 import ar.edu.itba.paw.webapp.validation.constraint.user.NoPunctuation;
 
 /** REST body for {@code POST /cars} ({@code CarCreateDto}). */
+@CarCreateHasModel(groups = ValidationGroups.OnPublishCar.class)
 public final class CarCreateForm {
 
     @NotBlank(message = "{validation.plate.notBlank}", groups = ValidationGroups.OnPublishCar.class)
@@ -22,6 +26,7 @@ public final class CarCreateForm {
     @NoPunctuation(groups = ValidationGroups.OnPublishCar.class)
     private String plate;
 
+    @ValidCarYear(groups = ValidationGroups.OnPublishCar.class)
     private Integer year;
 
     @NotBlank(message = "{validation.powertrain.notNull}", groups = ValidationGroups.OnPublishCar.class)
@@ -49,6 +54,7 @@ public final class CarCreateForm {
     private String type;
 
     /** Alternative to brand/model when the catalog model already exists. */
+    @ValidModelUri(groups = ValidationGroups.OnPublishCar.class)
     private String modelUri;
 
     public String getPlate() {

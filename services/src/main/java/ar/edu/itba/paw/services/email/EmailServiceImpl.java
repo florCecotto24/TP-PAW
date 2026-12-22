@@ -139,7 +139,9 @@ public class EmailServiceImpl implements EmailService {
         ctx.setVariable("ctaUrlRider", mailPublicUrls.absolutePathWithSelf(
                 "/my-reservations/" + payload.getReservationId(), "reservations", payload.getReservationId()));
         ctx.setVariable("ctaUrlOwner", mailPublicUrls.absolutePathWithSelf(
-                "/my-cars/car/" + payload.getCarId(), "cars", payload.getCarId()));
+                "/my-reservations/" + payload.getReservationId() + "?role=owner",
+                "reservations",
+                payload.getReservationId()));
         return ctx;
     }
 
@@ -166,7 +168,9 @@ public class EmailServiceImpl implements EmailService {
             final Reservation.Status cancellationStatus) {
         final Context ctx = buildReservationNotificationContext(payload, mailLocale);
         ctx.setVariable("ctaUrl", mailPublicUrls.absolutePathWithSelf(
-                "/my-cars/car/" + payload.getCarId(), "cars", payload.getCarId()));
+                "/my-reservations/" + payload.getReservationId() + "?role=owner",
+                "reservations",
+                payload.getReservationId()));
         ctx.setVariable("cancellationIntroOwner", ownerCancellationIntro(cancellationStatus, mailLocale));
         return ctx;
     }

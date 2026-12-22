@@ -26,28 +26,13 @@
     flex: 1;
 }
 
-.profile-header__actions {
-    display: flex;
-    gap: 0.75rem;
-}
-
-#editingActions {
-    display: flex;
-    gap: 0.75rem;
-}
-
 .profile-card {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border, rgba(0, 0, 0, 0.07));
-    border-radius: var(--radius-card, 12px);
+    background: var(--glass-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
     padding: 1.5rem;
     margin-bottom: 1.5rem;
-    box-shadow: var(--shadow-card, 0 2px 12px rgba(0, 0, 0, 0.055));
-}
-
-.profile-card--section {
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
+    box-shadow: var(--shadow-card);
 }
 
 .profile-card--section .profile-section-title {
@@ -64,31 +49,8 @@
 
 .profile-card__divider {
     border: none;
-    border-top: 1px solid var(--color-border, rgba(0, 0, 0, 0.07));
+    border-top: 1px solid var(--color-border);
     margin: 1.5rem 0;
-}
-
-.profile-card__section {
-    margin-bottom: 1.5rem;
-}
-
-.profile-card__section:last-of-type {
-    margin-bottom: 0;
-}
-
-.profile-card__section form {
-    display: inline;
-}
-
-.profile-card__section > form:not(:first-of-type) {
-    margin-left: 0.75rem;
-}
-
-.profile-card__section-title {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-text);
-    margin: 0 0 1rem 0;
 }
 
 .profile-card__avatar {
@@ -109,14 +71,14 @@
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--color-primary, #6E8DB8) 0%, var(--color-primary-dark, #4E6F99) 100%);
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: white;
+    color: var(--color-on-primary);
     font-size: 1.75rem;
     font-weight: 700;
-    border: 3px solid var(--color-primary);
+    border: 3px solid transparent;
 }
 
 .profile-card__info {
@@ -146,30 +108,10 @@
     color: var(--color-text);
 }
 
-.profile-card__member-since-value {
-    color: var(--color-text-muted);
-}
-
 .profile-card__email {
     margin: 0 0 0.75rem 0;
     font-size: 0.95rem;
     color: var(--color-text-muted);
-}
-
-.profile-card__badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: rgba(34, 160, 107, 0.1);
-    color: #15803d;
-    padding: 0.4rem 0.8rem;
-    border-radius: 0.375rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-}
-
-.profile-card__badge i {
-    font-size: 0.9rem;
 }
 
 .profile-section-label {
@@ -185,21 +127,6 @@
     font-weight: 600;
     color: var(--color-text);
     margin-bottom: 1rem;
-    margin-top: 0;
-}
-
-.profile-email-display {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-text);
-    margin-bottom: 0.5rem;
-    margin-top: 0;
-}
-
-.profile-email-hint {
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-    margin-bottom: 2rem;
     margin-top: 0;
 }
 
@@ -223,15 +150,6 @@
     .profile-header {
         flex-direction: column;
         align-items: flex-start;
-    }
-
-    .profile-header__actions {
-        width: 100%;
-        flex-direction: column;
-    }
-
-    .profile-header__actions .btn {
-        width: 100%;
     }
 
     .profile-container {
@@ -258,7 +176,7 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: white;
+    background: var(--color-surface);
     border: 2px solid var(--color-primary);
     display: flex;
     align-items: center;
@@ -267,7 +185,7 @@
     color: var(--color-primary);
     font-size: 0.7rem;
     padding: 0;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--color-heading) 18%, transparent);
     transition: background-color 0.15s ease, color 0.15s ease;
     z-index: 1;
 }
@@ -275,8 +193,7 @@
 .profile-card__avatar-edit-btn:hover,
 .profile-card__avatar-edit-btn:focus-visible {
     background: var(--color-primary);
-    color: white;
-    outline: none;
+    color: var(--color-on-primary);
 }
 
 /* Avatar dropdown menu */
@@ -285,10 +202,10 @@
     top: calc(100% + 6px);
     left: 0;
     min-width: 160px;
-    background: white;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    border-radius: 0.5rem;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-soft);
     z-index: 20;
     overflow: hidden;
     display: none;
@@ -314,15 +231,19 @@
 }
 
 .profile-avatar-menu__item:hover {
-    background: var(--color-primary-soft, rgba(110, 141, 184, 0.09));
+    background: var(--color-primary-soft);
 }
 
 .profile-avatar-menu__item--danger {
-    color: #dc3545;
+    color: var(--color-danger);
 }
 
 .profile-avatar-menu__item--danger:hover {
-    background: rgba(220, 53, 69, 0.07);
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+}
+
+.profile-doc-pending {
+    color: var(--color-warning-text);
 }
 
 /* Section header: title + inline action button */
@@ -365,22 +286,18 @@
     display: flex;
     justify-content: flex-end;
     padding: 0.4rem 0.75rem 0.5rem;
-    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    border-top: 1px solid var(--color-border);
 }
 
 .flatpickr-profile-clear-btn {
     background: none;
     border: none;
-    color: var(--color-primary);
     font-size: 0.875rem;
     cursor: pointer;
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
     transition: background-color 0.12s ease;
-}
-
-.flatpickr-profile-clear-btn:hover {
-    background: var(--color-primary-soft, rgba(110, 141, 184, 0.09));
+    color: var(--color-primary) !important;
 }
 
 /* Neighborhood: a single scroll in the panel (list / select) */
@@ -415,11 +332,6 @@
     white-space: nowrap;
 }
 
-.ryden-payment-receipt__file-input {
-    cursor: pointer;
-    z-index: 2;
-}
-
 .ryden-payment-receipt__preview {
     width: 44px;
     height: 44px;
@@ -434,14 +346,8 @@
     max-width: 100%;
 }
 
-.ryden-payment-receipt__file-label #paymentReceiptFileText {
-    position: relative;
-    z-index: 0;
-    pointer-events: none;
-}
-
 .counterparty-summary-card {
-    border: 1px solid rgba(15, 23, 42, 0.06);
+    border: 1px solid var(--color-border);
 }
 
 .counterparty-summary-card__identity {
@@ -455,7 +361,7 @@
 }
 
 .counterparty-summary-card__avatar--placeholder {
-    background: #f1f5f9;
+    background: var(--color-tint);
 }
 
 .counterparty-summary-card__avatar--placeholder .bi {
@@ -482,18 +388,14 @@
 .ryden-star-rating .ryden-star {
     font-size: 2rem;
     cursor: pointer;
-    color: #d1d5db;
+    color: var(--color-line);
     transition: color 0.1s ease;
     user-select: none;
     -webkit-user-select: none;
 }
 
 .ryden-star-rating .ryden-star.ryden-star--selected {
-    color: #fbbc04;
-}
-
-.ryden-star-rating .ryden-star.ryden-star--hover {
-    color: #fbbc04;
+    color: var(--color-star);
 }
 
 /* Textarea / multiline user text shown with c:out: keep \n as line breaks in HTML. */
@@ -524,21 +426,28 @@
     display: block !important;
     white-space: nowrap !important;
     overflow: hidden !important;
-    text-overflow: clip;
+    text-overflow: ellipsis;
     min-width: 0;
     max-width: 100%;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
-            mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
-    -webkit-mask-repeat: no-repeat;
-            mask-repeat: no-repeat;
 }
 
-/* Browsers without mask-image support (older Edge / very old Safari) still get a graceful
-   single-line ellipsis cut so the layout never breaks. */
-@supports not ((mask-image: linear-gradient(to right, #000, transparent)) or (-webkit-mask-image: linear-gradient(to right, #000, transparent))) {
+/* A scroll timeline is only active while the text overflows, so the fade shows only when it is clipped. */
+@supports (animation-timeline: scroll()) {
     .ryden-text-fade-end,
     .breadcrumb > .ryden-text-fade-end {
-        text-overflow: ellipsis;
+        text-overflow: clip;
+        animation: ryden-fade-end linear both;
+        animation-timeline: scroll(self inline);
+    }
+}
+
+@keyframes ryden-fade-end {
+    from,
+    to {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
+                mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
+        -webkit-mask-repeat: no-repeat;
+                mask-repeat: no-repeat;
     }
 }
 

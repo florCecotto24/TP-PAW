@@ -5,14 +5,7 @@ export const reservationsI18n = {
   es: {
     res: {
       status: {
-        pending: 'Pendiente',
-        accepted: 'Aceptada',
-        started: 'En curso',
-        cancelled: 'Cancelada',
         cancelled_by_rider: 'Cancelada por el inquilino',
-        cancelled_by_owner: 'Cancelada por el dueño',
-        cancelled_due_to_missing_payment_proof: 'Cancelada por falta de pago',
-        finished: 'Finalizada',
       },
       new: {
         title: 'Formulario de reserva',
@@ -162,15 +155,20 @@ export const reservationsI18n = {
         cancelAction: 'Cancelar reserva',
         cancelModalTitle: 'Cancelar reserva',
         cancelModalMessage: 'Esta acción no se puede deshacer. ¿Querés cancelar la reserva?',
+        cancelModalBack: 'Volver',
+        cancelModalRefundRider: 'Ya pagaste esta reserva. Si la cancelás, el dueño tiene que reintegrarte el total y subir el comprobante del reintegro, que vas a ver en este detalle.',
+        cancelModalRefundOwner: 'El inquilino ya pagó esta reserva. Si la cancelás, tenés que reintegrarle el total y subir el comprobante del reintegro en este detalle antes del vencimiento; si vence, tu cuenta queda bloqueada hasta que lo subas.',
         cancel: 'Cancelar reserva',
         cancelledNotice: 'La reserva fue cancelada.',
         datesSavedNotice: 'Actualizamos las fechas de tu reserva.',
+        viewReceipt: 'Ver comprobante',
+        receiptOpenError: 'No se pudo abrir el comprobante. Probá de nuevo.',
         payment: {
           title: 'Pago pendiente',
           intro: 'Para confirmar tu reserva, transferí el total y subí el comprobante de pago.',
           cbu: 'CBU del dueño:',
           deadline: 'Vencimiento para subir el comprobante:',
-          viewReceipt: 'Ver comprobante de pago',
+          riderTitle: 'Tu comprobante de pago',
           ownerTitle: 'Comprobante de pago del inquilino',
         },
         refund: {
@@ -181,7 +179,6 @@ export const reservationsI18n = {
           riderWaitingIntro: 'El dueño todavía no subió el comprobante de reintegro.',
           ownerUploadedTitle: 'Comprobante de reintegro subido',
           riderTitle: 'Comprobante de reintegro',
-          viewReceipt: 'Ver comprobante de reintegro',
         },
         alert: {
           pendingPaymentOwner: 'Esperando que el inquilino suba el comprobante de pago.',
@@ -248,6 +245,11 @@ export const reservationsI18n = {
         cancel: 'Cancelar',
         uploadTimeout: 'La subida tardó demasiado. Intentá de nuevo.',
         minimize: 'Minimizar chat',
+        receiptSent: 'Enviado',
+        receiptSeen: 'Visto',
+        sheetTitle: 'Chat con {{name}}',
+        sheetSubtitle: 'Reserva #{{id}} · {{car}}',
+        sheetSubtitleNoCar: 'Reserva #{{id}}',
       },
       review: {
         title: 'Dejar una reseña',
@@ -279,14 +281,7 @@ export const reservationsI18n = {
   en: {
     res: {
       status: {
-        pending: 'Pending',
-        accepted: 'Accepted',
-        started: 'In progress',
-        cancelled: 'Cancelled',
         cancelled_by_rider: 'Cancelled by renter',
-        cancelled_by_owner: 'Cancelled by owner',
-        cancelled_due_to_missing_payment_proof: 'Cancelled — no payment proof',
-        finished: 'Finished',
       },
       new: {
         title: 'Reservation form',
@@ -436,15 +431,20 @@ export const reservationsI18n = {
         cancelAction: 'Cancel reservation',
         cancelModalTitle: 'Cancel reservation',
         cancelModalMessage: 'This action cannot be undone. Cancel this reservation?',
+        cancelModalBack: 'Go back',
+        cancelModalRefundRider: 'You already paid for this reservation. If you cancel it, the owner has to refund the total and upload the refund receipt, which you will see in this detail.',
+        cancelModalRefundOwner: 'The renter already paid for this reservation. If you cancel it, you have to refund the total and upload the refund receipt here before the deadline; if it expires, your account is blocked until you upload it.',
         cancel: 'Cancel reservation',
         cancelledNotice: 'The reservation was cancelled.',
         datesSavedNotice: 'We updated the dates of your reservation.',
+        viewReceipt: 'View receipt',
+        receiptOpenError: 'The receipt could not be opened. Try again.',
         payment: {
           title: 'Payment pending',
           intro: 'To confirm your reservation, transfer the total and upload the payment receipt.',
           cbu: "Owner's CBU:",
           deadline: 'Deadline to upload the receipt:',
-          viewReceipt: 'View payment receipt',
+          riderTitle: 'Your payment receipt',
           ownerTitle: "Renter's payment receipt",
         },
         refund: {
@@ -455,7 +455,6 @@ export const reservationsI18n = {
           riderWaitingIntro: 'The owner has not uploaded the refund receipt yet.',
           ownerUploadedTitle: 'Refund receipt uploaded',
           riderTitle: 'Refund receipt',
-          viewReceipt: 'View refund receipt',
         },
         alert: {
           pendingPaymentOwner: 'Waiting for the renter to upload the payment receipt.',
@@ -522,6 +521,11 @@ export const reservationsI18n = {
         cancel: 'Cancel',
         uploadTimeout: 'Upload timed out. Try again.',
         minimize: 'Minimize chat',
+        receiptSent: 'Sent',
+        receiptSeen: 'Seen',
+        sheetTitle: 'Chat with {{name}}',
+        sheetSubtitle: 'Reservation #{{id}} · {{car}}',
+        sheetSubtitleNoCar: 'Reservation #{{id}}',
       },
       review: {
         title: 'Leave a review',

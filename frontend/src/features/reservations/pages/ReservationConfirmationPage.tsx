@@ -4,8 +4,11 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
 import { ApiErrorView, LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
-import { getCar, getReservation, getUserContact, idFromUri, submitPaymentReceipt } from '../api';
+import { getUserContact, idFromUri, submitPaymentReceipt } from '../api';
+import { reservationQueries } from '../queryKeys';
 import { formatDateTime, formatPrice } from '../format';
+import { visibleDeadlines } from '../reservationActions';
+import { receiptUploadError } from '../reservationError';
 import { paths } from '../../../routes/paths';
 import { carDetailTo, myReservationDetailTo, type ReservationConfirmationLocationState } from '../../../routes/navigationState';
 import { resolveResourceUri } from '../../../api/resourceUri';
@@ -27,18 +30,10 @@ export default function ReservationConfirmationPage() {
     routeId: id,
     collection: 'reservations',
   });
-  const reservationQuery = useQuery({
-    queryKey: ['reservations', 'confirmation', reservationUri],
-    queryFn: () => getReservation(reservationUri as string).then((r) => r.data),
-    enabled: Boolean(reservationUri),
-  });
+  const reservationQuery = useQuery(reservationQueries.detail(reservationUri));
   const reservation = reservationQuery.data;
 
-  const carQuery = useQuery({
-    queryKey: ['reservations', 'confirmation', 'car', reservation?.links.car],
-    queryFn: () => getCar(reservation!.links.car).then((r) => r.data),
-    enabled: Boolean(reservation?.links.car),
-  });
+  const carQuery = useQuery(reservationQueries.car(reservation?.links.car));
   const car = carQuery.data;
   const carName = car ? `${car.brandName} ${car.modelName}` : '';
 
@@ -54,9 +49,9 @@ export default function ReservationConfirmationPage() {
 
   if (!id) {
     return (
-      <main className="container py-5">
+      <div className="container py-5">
         <div className="alert alert-warning">{t('res.new.missingParams')}</div>
-      </main>
+      </div>
     );
   }
 
@@ -74,6 +69,7 @@ export default function ReservationConfirmationPage() {
 
   const heading = t('res.confirmation.title');
   const receiptLocked = uploadDone || Boolean(reservation && reservation.status !== 'pending');
+  const paymentStillOwed = Boolean(reservation && visibleDeadlines(reservation).payment && !uploadDone);
   const ownerCbuLabel = ownerContactQuery.data?.cbu ?? '—';
   const carDetailLink = reservation?.links?.car
     ? carDetailTo(idFromUri(reservation.links.car) ?? '', reservation.links.car)
@@ -92,7 +88,7 @@ export default function ReservationConfirmationPage() {
   }
 
   return (
-    <main className="container py-5 reservation-confirmation">
+    <div className="container py-5 reservation-confirmation">
       <BreadcrumbTrail
         homeLabel={t('nav.myReservations')}
         homeHref={paths.myReservations}
@@ -100,7 +96,7 @@ export default function ReservationConfirmationPage() {
       />
       <div className="row justify-content-center">
         <div className="col-md-9 col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 bg-white">
+          <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
               {reservationQuery.isLoading ? (
                 <LoadingBlock variant="page" className="py-3" />
@@ -120,7 +116,7 @@ export default function ReservationConfirmationPage() {
                       {t('res.confirmation.contactAfterCar')} <strong>{currentUser?.email}</strong>{' '}
                       {t('res.confirmation.contactAfterEmail')}
                     </p>
-                    {reservation.paymentProofDeadlineAt ? (
+                    {paymentStillOwed ? (
                       <div className="small text-secondary mx-auto" style={{ maxWidth: '32rem' }}>
                         <p className="mb-0">
                           {t('res.confirmation.paymentProofNoticeUntil', {
@@ -131,8 +127,8 @@ export default function ReservationConfirmationPage() {
                     ) : null}
                   </div>
 
-                  <section className="border border-warning rounded-3 p-3 p-md-4 bg-warning-subtle mx-auto mb-4">
-                    <article className="card border-0 shadow-sm rounded-4 mb-4">
+                  <section className="ry-glass-flat ry-glass-warning rounded-4 p-3 p-md-4 mx-auto mb-4">
+                    <article className="card ry-glass-flat shadow-none rounded-4 mb-4">
                       <div className="card-body p-4">
                         <h2 className="h5 fw-semibold mb-3">{t('res.confirmation.paymentInfoTitle')}</h2>
                         <div className="row g-3">
@@ -159,6 +155,7 @@ export default function ReservationConfirmationPage() {
                       <ReceiptUploadPicker
                         busy={uploading}
                         onConfirm={onConfirmUpload}
+                        describeUploadError={(err) => receiptUploadError(t, err)}
                       />
                     )}
                   </section>
@@ -187,6 +184,6 @@ export default function ReservationConfirmationPage() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

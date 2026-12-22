@@ -10,13 +10,15 @@ import { useClientConfig } from '../../api/clientConfig';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import type { UserDto } from '../../api/types';
 import type { RegisterForm } from './types';
-import { apiErrorMessage } from './errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 import {
   validatePassword,
   validatePasswordConfirm,
 } from './passwordValidation';
-import { PasswordField } from '../../components/ryden';
+import { EMAIL_SHAPE, PasswordField } from '../../components/ryden';
 import { readFromState, rememberReturnTo } from './returnTo';
+
+const REGISTER_FIELDS = ['forename', 'surname', 'email', 'password', 'passwordConfirm'] as const;
 
 // /register: signing up creates the user resource (anonymous POST /users, vendor user type).
 // The 201's links.self goes to /verify-email with the email, to resend the code there.
@@ -99,14 +101,31 @@ export default function RegisterPage() {
     });
   }
 
+  function validateAll(): Record<string, string> {
+    const errors: Record<string, string> = {};
+    const required = t('validation.required');
+    if (!form.forename.trim()) errors.forename = required;
+    if (!form.surname.trim()) errors.surname = required;
+    if (!form.email.trim()) errors.email = required;
+    else if (!EMAIL_SHAPE.test(form.email.trim())) errors.email = t('validation.email');
+    const passwordMsg = passwordErrorMessage(validatePassword(form.password));
+    if (passwordMsg) errors.password = passwordMsg;
+    if (!form.passwordConfirm) errors.passwordConfirm = required;
+    else if (validatePasswordConfirm(form.password, form.passwordConfirm)) {
+      errors.passwordConfirm = t('validation.passwordMismatch');
+    }
+    return errors;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    const passwordOk = applyPasswordValidation(form.password);
-    const confirmOk = applyPasswordConfirmValidation(form.password, form.passwordConfirm);
-    if (!passwordOk || !confirmOk) {
-      document.getElementById(passwordOk ? 'passwordConfirm' : 'password')?.focus();
+    const errors = validateAll();
+    setFieldErrors(errors);
+    const firstInvalid = REGISTER_FIELDS.find((key) => errors[key]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
       return;
     }
 
@@ -147,7 +166,7 @@ export default function RegisterPage() {
       </div>
       <div className="auth-page__main">
         <div className="auth-page__card-wrap auth-page__card-wrap--wide">
-          <div className="bg-white rounded-4 shadow-sm p-4 p-md-5">
+          <div className="ry-glass-flat rounded-4 p-4 p-md-5">
             <h1 className="h4 mb-3">{t('auth.register.title')}</h1>
 
             {error && (

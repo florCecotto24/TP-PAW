@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export interface CatalogSelectOption {
   value: string;
@@ -39,6 +39,7 @@ export default function CatalogSelect({
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -66,9 +67,31 @@ export default function CatalogSelect({
   const q = query.trim().toLowerCase();
   const filtered = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
 
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') {
+      if (!open) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      buttonRef.current?.focus();
+      return;
+    }
+    if (!open || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const focusables: HTMLElement[] = [
+      ...(searchRef.current ? [searchRef.current] : []),
+      ...Array.from(rootRef.current?.querySelectorAll<HTMLElement>('.dropdown-item') ?? []),
+    ];
+    const at = focusables.findIndex((el) => el === document.activeElement);
+    const next = e.key === 'ArrowDown' ? at + 1 : at - 1;
+    focusables[Math.min(Math.max(next, 0), focusables.length - 1)]?.focus();
+  }
+
   return (
-    <div className="dropdown" ref={rootRef}>
+    <div className="position-relative" ref={rootRef} onKeyDown={onKeyDown}>
       <button
+        ref={buttonRef}
         type="button"
         id={id}
         className="form-select dropdown-toggle ryden-select-btn text-start w-100"
@@ -82,10 +105,8 @@ export default function CatalogSelect({
         </span>
       </button>
       {open ? (
-        <div
-          className="dropdown-menu shadow p-0 w-100 show"
-          style={{ minWidth: 0, position: 'absolute', top: '100%', left: 0, marginTop: '0.125rem' }}
-        >
+        // Not .dropdown-menu: Bootstrap's capture-phase key handler throws on it without a data-bs-toggle.
+        <div className="ryden-catalog-menu">
           <div className="px-3 pt-2 pb-1">
             <input
               ref={searchRef}
@@ -109,6 +130,7 @@ export default function CatalogSelect({
                     onClick={() => {
                       onChange(opt.value);
                       setOpen(false);
+                      buttonRef.current?.focus();
                     }}
                   >
                     <span className="small">

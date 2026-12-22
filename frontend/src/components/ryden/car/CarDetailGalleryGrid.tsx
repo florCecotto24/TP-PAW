@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import AuthenticatedImg from '../media/AuthenticatedImg';
+import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 
 export interface GalleryMediaItem {
@@ -8,185 +10,128 @@ export interface GalleryMediaItem {
   previewUrl?: string;
   video?: boolean;
   contentType?: string;
+  /** The bytes need the session token (a car that is not active): fetched, not linked. */
+  withToken?: boolean;
 }
 
 export interface CarDetailGalleryGridProps {
   mediaItems: GalleryMediaItem[];
   modalId: string;
-  vehicleLabel?: string;
-  onOpenAtIndex?: (index: number) => void;
 }
 
-function GalleryCell({
+const GRID_TILES = 3;
+
+function GalleryTile({
   item,
-  src,
-  vehicleLabel,
-  modalId,
   index,
+  total,
+  modalId,
   className,
-  extraOverlay,
-  onOpenAtIndex,
 }: {
   item: GalleryMediaItem;
-  src: string;
-  vehicleLabel: string;
-  modalId: string;
   index: number;
+  total: number;
+  modalId: string;
   className: string;
-  extraOverlay?: React.ReactNode;
-  onOpenAtIndex?: (index: number) => void;
 }) {
-  const openProps = {
-    type: 'button' as const,
-    'data-bs-toggle': 'modal',
-    'data-bs-target': `#${modalId}`,
-    'data-carousel-index': index,
-    onClick: () => onOpenAtIndex?.(index),
-  };
-
-  if (item.video) {
-    return (
-      <div className={className}>
-        <video
-          src={videoPreviewSrc(src)}
-          className="car-detail-gallery__video"
-          muted
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-          onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-        />
-        <button
-          {...openProps}
-          className="car-detail-gallery__open-btn btn p-0 border-0 bg-transparent text-start"
-          aria-label={vehicleLabel}
-        >
-          <span className="car-detail-gallery__play-overlay" aria-hidden="true">
-            <i className="bi bi-play-circle"></i>
-          </span>
-        </button>
-        {extraOverlay}
-      </div>
-    );
-  }
+  const { t } = useTranslation();
+  const name = t(item.video ? 'carDetailGallery.videoTile' : 'carDetailGallery.photoTile', {
+    n: index + 1,
+    total,
+  });
 
   return (
     <button
-      {...openProps}
-      className={`${className} btn p-0 border-0 bg-transparent w-100 h-100 text-start position-relative`}
-      aria-label={vehicleLabel}
+      type="button"
+      className={`ry-gallery-tile ${className}`}
+      data-bs-toggle="modal"
+      data-bs-target={`#${modalId}`}
+      aria-label={name}
     >
-      <img src={src} className="car-detail-gallery__img" alt={vehicleLabel} />
-      {extraOverlay}
+      {item.video ? (
+        <>
+          {item.withToken ? (
+            <AuthenticatedVideo
+              src={item.url}
+              className="ry-gallery-tile__media"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          ) : (
+            <video
+              src={videoPreviewSrc(item.url)}
+              className="ry-gallery-tile__media"
+              muted
+              playsInline
+              preload="metadata"
+              tabIndex={-1}
+              aria-hidden="true"
+              onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+              onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+            />
+          )}
+          <span className="ry-gallery-tile__play" aria-hidden="true">
+            <i className="bi bi-play-fill"></i>
+          </span>
+          <span className="ry-gallery-tile__badge" aria-hidden="true">
+            {t('carDetailGallery.videoBadge')}
+          </span>
+        </>
+      ) : item.withToken ? (
+        <AuthenticatedImg src={item.url} size="medium" className="ry-gallery-tile__media" alt="" />
+      ) : (
+        <img src={item.previewUrl ?? item.url} className="ry-gallery-tile__media" alt="" />
+      )}
     </button>
   );
 }
 
-/** Espejo de {@code ryden-car:carDetailGalleryGrid}. */
-export default function CarDetailGalleryGrid({
-  mediaItems,
-  modalId,
-  vehicleLabel,
-  onOpenAtIndex,
-}: CarDetailGalleryGridProps) {
+/** The detail gallery: the main photo and up to two tiles; every tile and the button open the modal. */
+export default function CarDetailGalleryGrid({ mediaItems, modalId }: CarDetailGalleryGridProps) {
   const { t } = useTranslation();
-  const label = vehicleLabel ?? t('carDetailGallery.defaultVehicleLabel');
-  const count = mediaItems.length;
+  const total = mediaItems.length;
 
-  if (count === 0) {
+  if (total === 0) {
     return (
-      <div
-        className="car-detail-gallery car-detail-gallery--empty rounded-4 overflow-hidden d-flex align-items-center justify-content-center bg-secondary-subtle"
-        style={{ minHeight: 280 }}
-      >
-        <div className="text-center text-secondary px-3">
-          <i className="bi bi-image fs-1 d-block mb-2" aria-hidden="true"></i>
-          <p className="mb-0 small">{t('carDetailGallery.noPhotos')}</p>
-        </div>
+      <div className="ry-gallery ry-gallery--empty">
+        <i className="bi bi-image" aria-hidden="true"></i>
+        <p className="mb-0">{t('carDetailGallery.noPhotos')}</p>
       </div>
     );
   }
 
-  const openAria = t('carDetailGallery.openGallery', { vehicle: label });
+  const shown = mediaItems.slice(0, GRID_TILES);
 
-  if (count === 1) {
-    return (
-      <div className="car-detail-gallery car-detail-gallery--single rounded-4 overflow-hidden">
-        <GalleryCell
-          item={mediaItems[0]}
-          src={mediaItems[0].previewUrl ?? mediaItems[0].url}
-          vehicleLabel={openAria}
-          modalId={modalId}
-          index={0}
-          className="car-detail-gallery__cell car-detail-gallery__main"
-          onOpenAtIndex={onOpenAtIndex}
-        />
-      </div>
-    );
-  }
-
-  if (count === 2) {
-    return (
-      <div className="car-detail-gallery car-detail-gallery--pair rounded-4 overflow-hidden">
-        <GalleryCell
-          item={mediaItems[0]}
-          src={mediaItems[0].previewUrl ?? mediaItems[0].url}
-          vehicleLabel={openAria}
-          modalId={modalId}
-          index={0}
-          className="car-detail-gallery__cell car-detail-gallery__main"
-          onOpenAtIndex={onOpenAtIndex}
-        />
-        <GalleryCell
-          item={mediaItems[1]}
-          src={mediaItems[1].previewUrl ?? mediaItems[1].url}
-          vehicleLabel={openAria}
-          modalId={modalId}
-          index={1}
-          className="car-detail-gallery__cell car-detail-gallery__side"
-          onOpenAtIndex={onOpenAtIndex}
-        />
-      </div>
-    );
-  }
-
-  const extra = count - 3;
   return (
-    <div className="car-detail-gallery rounded-4 overflow-hidden">
-      <GalleryCell
-        item={mediaItems[0]}
-        src={mediaItems[0].previewUrl ?? mediaItems[0].url}
-        vehicleLabel={openAria}
-        modalId={modalId}
-        index={0}
-        className="car-detail-gallery__cell car-detail-gallery__main"
-        onOpenAtIndex={onOpenAtIndex}
-      />
-      <GalleryCell
-        item={mediaItems[1]}
-        src={mediaItems[1].previewUrl ?? mediaItems[1].url}
-        vehicleLabel={openAria}
-        modalId={modalId}
-        index={1}
-        className="car-detail-gallery__cell car-detail-gallery__side"
-        onOpenAtIndex={onOpenAtIndex}
-      />
-      <GalleryCell
-        item={mediaItems[2]}
-        src={mediaItems[2].previewUrl ?? mediaItems[2].url}
-        vehicleLabel={openAria}
-        modalId={modalId}
-        index={2}
-        className="car-detail-gallery__cell car-detail-gallery__side"
-        onOpenAtIndex={onOpenAtIndex}
-        extraOverlay={
-          extra > 0 ? (
-            <div className="car-detail-gallery__more-overlay" aria-hidden="true">
-              +{extra}
-            </div>
-          ) : undefined
-        }
-      />
+    <div className={`ry-gallery ry-gallery--n${shown.length}`}>
+      <div className="ry-gallery__main">
+        <GalleryTile
+          item={shown[0]}
+          index={0}
+          total={total}
+          modalId={modalId}
+          className="ry-gallery-tile--main"
+        />
+        <button
+          type="button"
+          className="btn btn-secondary ry-gallery__all"
+          data-bs-toggle="modal"
+          data-bs-target={`#${modalId}`}
+        >
+          <i className="bi bi-grid" aria-hidden="true"></i>
+          {t('carDetailGallery.openAll', { count: total })}
+        </button>
+      </div>
+      {shown.slice(1).map((item, i) => (
+        <GalleryTile
+          key={item.url}
+          item={item}
+          index={i + 1}
+          total={total}
+          modalId={modalId}
+          className="ry-gallery-tile--side"
+        />
+      ))}
     </div>
   );
 }

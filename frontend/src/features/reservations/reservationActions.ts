@@ -28,11 +28,11 @@ export interface ReservationActions {
   canUploadPayment: boolean;
   /** Owner puede subir comprobante de reintegro. */
   canUploadRefund: boolean;
-  /** Rider edita fechas: solo PENDING (impaga). */
+  /** Rider: pending without a receipt and before its payment deadline (as the server allows). */
   canEditDates: boolean;
   /** Owner marca el auto como devuelto. */
   canMarkReturned: boolean;
-  /** Rider or owner cancels a pending reservation without receipt, or an accepted one before pickup. */
+  /** Rider or owner: pending without a receipt, or accepted before its start (as the server allows). */
   canCancel: boolean;
   /** Accepted, started or finished: the rider after endDate, the owner only after carReturned. */
   canReview: boolean;
@@ -88,10 +88,13 @@ export function availableActions(
   const status = reservation.status;
   const isPending = status === 'pending';
   const isFinished = status === 'finished';
+  const started = Date.parse(reservation.startDate);
+  const beforeStart = Number.isFinite(started) && now.getTime() < started;
   const periodEnded = reservationPeriodEnded(reservation, now);
   const hasPaymentReceipt = reservation.hasPaymentReceipt === true;
   const hasRefundReceipt = reservation.hasRefundReceipt === true;
-  const beforePickup = now.getTime() < Date.parse(reservation.startDate);
+  const paymentDeadline = Date.parse(reservation.paymentProofDeadlineAt ?? '');
+  const paymentDeadlinePassed = Number.isFinite(paymentDeadline) && now.getTime() > paymentDeadline;
 
   return {
     // A pending reservation with a receipt is one whose confirmation failed: the rider uploads again.
@@ -104,8 +107,7 @@ export function availableActions(
       reservation.paymentRefundRequired &&
       REFUNDABLE_CANCELLED.has(status) &&
       !hasRefundReceipt,
-    // The server keeps the period of a paid reservation: only a pending one without receipt is edited.
-    canEditDates: side === 'rider' && isPending && !hasPaymentReceipt,
+    canEditDates: side === 'rider' && isPending && !hasPaymentReceipt && !paymentDeadlinePassed,
     // owner && periodEnded && !carReturned. Server también exige
     // ACCEPTED|STARTED|FINISHED (incluye finished sin return para destrabar reseña).
     canMarkReturned:
@@ -113,10 +115,10 @@ export function availableActions(
       !reservation.carReturned &&
       periodEnded &&
       (status === 'accepted' || status === 'started' || isFinished),
-    // Same rule as the server: a pending reservation without receipt, or an accepted one before pickup.
+    // Mirrors ReservationWorkflowServiceImpl.cancelReservationAsParticipant.
     canCancel:
       side !== 'none' &&
-      ((isPending && !hasPaymentReceipt) || (status === 'accepted' && beforePickup)),
+      ((isPending && !hasPaymentReceipt) || (status === 'accepted' && beforeStart)),
     // Mirrors ReviewServiceImpl, including the review-auto-skip-days window.
     canReview:
       REVIEWABLE.has(status) &&
@@ -125,6 +127,44 @@ export function availableActions(
           reservation.carReturned === true &&
           isOwnerReviewWindowOpen(reservation, now, reviewWindowDays))),
   };
+}
+
+export interface VisibleDeadlines {
+  payment: boolean;
+  refund: boolean;
+}
+
+export function visibleDeadlines(
+  reservation: Pick<
+    ReservationDto,
+    | 'status'
+    | 'hasPaymentReceipt'
+    | 'hasRefundReceipt'
+    | 'paymentRefundRequired'
+    | 'paymentProofDeadlineAt'
+    | 'refundProofDeadlineAt'
+  >,
+): VisibleDeadlines {
+  return {
+    payment:
+      Boolean(reservation.paymentProofDeadlineAt) &&
+      reservation.status === 'pending' &&
+      reservation.hasPaymentReceipt !== true,
+    refund:
+      Boolean(reservation.refundProofDeadlineAt) &&
+      reservation.paymentRefundRequired &&
+      REFUNDABLE_CANCELLED.has(reservation.status) &&
+      reservation.hasRefundReceipt !== true,
+  };
+}
+
+// Mirrors ReservationJpaDao.updateParticipantCancellationWithRefundMeta: a refund is owed iff paid, whoever cancels.
+export function cancelRefundNotice(
+  reservation: Pick<ReservationDto, 'hasPaymentReceipt'>,
+  side: Side,
+): 'rider' | 'owner' | null {
+  if (reservation.hasPaymentReceipt !== true || side === 'none') return null;
+  return side;
 }
 
 /** Status que produce una cancelación según el lado. */

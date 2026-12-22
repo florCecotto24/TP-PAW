@@ -1,0 +1,442 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '../../../api/client';
+import RequireAuth from '../../../components/RequireAuth';
+import i18n from '../../../i18n';
+import { useSessionStore } from '../../../session/sessionStore';
+import * as api from '../api';
+import type { BrandDto, CarCreateDto, CarDto, ModelDto } from '../types';
+import PublishCarForm from './PublishCarForm';
+
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  createBrand: vi.fn(),
+  createModel: vi.fn(),
+  fetchBrands: vi.fn(),
+  fetchModels: vi.fn(),
+  publishCar: vi.fn(),
+}));
+
+const PICTURE = new File(['x'], 'front.png', { type: 'image/png' });
+
+function ok<T>(data: T) {
+  return { data, status: 200, page: {}, location: null, headers: new Headers() };
+}
+
+function PublishScreen() {
+  const [car, setCar] = useState<CarDto | null>(null);
+  return car ? <p>Publicado {car.plate}</p> : <PublishCarForm onPublished={setCar} />;
+}
+
+async function renderForm() {
+  const router = createMemoryRouter(
+    [
+      { path: '/my-cars', element: <p>Mis autos</p> },
+      { path: '/publish-car', element: <RequireAuth><PublishScreen /></RequireAuth> },
+      { path: '/', element: <p>Inicio</p> },
+      { path: '/login', element: <p>Ingresar</p> },
+    ],
+    { initialEntries: ['/my-cars', '/publish-car'], initialIndex: 1 },
+  );
+  await act(async () => { render(<RouterProvider router={router} />); });
+  return router;
+}
+
+function plateInput() {
+  return document.getElementById('publishPlate') as HTMLInputElement;
+}
+
+function typePlate() {
+  fireEvent.change(plateInput(), { target: { value: 'AB123CD' } });
+}
+
+function choosePicture() {
+  fireEvent.change(document.getElementById('publishPictures') as HTMLInputElement, { target: { files: [PICTURE] } });
+}
+
+async function goBack(router: Awaited<ReturnType<typeof renderForm>>) {
+  await act(async () => { await router.navigate(-1); });
+}
+
+function leaveDialog() {
+  return screen.queryByRole('dialog', { name: '¿Salir sin publicar?' });
+}
+
+function reloadIsHeld() {
+  return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+}
+
+async function chooseOther(selectId: string) {
+  const button = document.getElementById(selectId) as HTMLButtonElement;
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole('button', { name: 'Otro…' }));
+}
+
+async function fillAValidForm() {
+  await chooseOther('publishBrand');
+  fireEvent.change(screen.getByLabelText('Nombre de la nueva marca'), { target: { value: 'Tesla' } });
+  await chooseOther('publishModel');
+  fireEvent.change(screen.getByLabelText('Nombre del nuevo modelo'), { target: { value: 'Model 3' } });
+  typePlate();
+  choosePicture();
+}
+
+function submit() {
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.publish.submit') }));
+}
+
+describe('PublishCarForm', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+    URL.createObjectURL = () => 'blob:picture';
+    URL.revokeObjectURL = () => {};
+  });
+
+  beforeEach(() => {
+    useSessionStore.setState({ status: 'authenticated' });
+    vi.mocked(api.fetchBrands).mockResolvedValue(ok([]));
+    vi.mocked(api.fetchModels).mockResolvedValue(ok([]));
+    vi.mocked(api.createBrand).mockImplementation(async (name) => {
+      if (name !== 'Tesla') throw new Error('unexpected brand');
+      return ok({ name, links: { self: '/brands/9' } } as BrandDto);
+    });
+    vi.mocked(api.createModel).mockImplementation(async (brand, name) => {
+      if (brand.links.self !== '/brands/9' || name !== 'Model 3') throw new Error('unexpected model');
+      return ok({ name, links: { self: '/models/9' } } as ModelDto);
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+    useSessionStore.setState({ status: 'anonymous' });
+  });
+
+  it('testSubmittingAnEmptyFormShowsThePhotoErrorWithTheFieldErrors', async () => {
+    // 1.Arrange
+    await renderForm();
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.publish.errors.plateRequired'))).toBeTruthy();
+    expect(screen.getByText(i18n.t('owner.publish.errors.picturesRequired'))).toBeTruthy();
+  });
+
+  it('testEveryServerFieldErrorShowsNextToItsField', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockImplementation(async (_car: CarCreateDto, pictures: File[]) => {
+      if (pictures.length !== 1 || pictures[0] !== PICTURE) throw new Error('unexpected pictures');
+      throw new ApiError(400, {
+        status: 400,
+        message: 'Validation failed.',
+        errors: [
+          { field: 'plate', message: 'Patente rechazada' },
+          { field: 'minimumRentalDays', message: 'Mínimo rechazado' },
+          { field: 'description', message: 'Descripción rechazada' },
+        ],
+      });
+    });
+    await renderForm();
+    await fillAValidForm();
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    expect(await screen.findByText('Patente rechazada')).toBeTruthy();
+    expect(screen.getByText('Mínimo rechazado')).toBeTruthy();
+    expect(screen.getByText('Descripción rechazada')).toBeTruthy();
+    expect(document.getElementById('publishPlate')).toHaveFocus();
+  });
+
+  it('testServerErrorsFocusTheFirstFieldOnScreenWhateverTheirOrder', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        message: 'Validation failed.',
+        errors: [
+          { field: 'description', message: 'Descripción rechazada' },
+          { field: 'minimumRentalDays', message: 'Mínimo rechazado' },
+          { field: 'year', message: 'Año rechazado' },
+        ],
+      }),
+    );
+    await renderForm();
+    await fillAValidForm();
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    await screen.findByText('Descripción rechazada');
+    expect(document.getElementById('publishYear')).toHaveFocus();
+  });
+
+  it('testThePhotoFieldNamesTheChosenFiles', async () => {
+    // 1.Arrange
+    await renderForm();
+    const back = new File(['y'], 'back.png', { type: 'image/png' });
+
+    // 2.Act
+    fireEvent.change(document.getElementById('publishPictures') as HTMLInputElement, { target: { files: [PICTURE, back] } });
+
+    // 3.Assert
+    expect(screen.getByText('front.png, back.png')).toBeInTheDocument();
+  });
+
+  it('testAServerFieldErrorWithoutAFieldOfItsOwnShowsInTheAlert', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        message: 'Validation failed.',
+        errors: [{ field: 'type', message: 'Tipo rechazado' }],
+      }),
+    );
+    await renderForm();
+    await fillAValidForm();
+
+    // 2.Act
+    submit();
+
+    // 3.Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('owner.publish.errors.failed'));
+  });
+
+  it('testBackWithSomethingEnteredAsksAndStaysOnThePage', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(leaveDialog()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/publish-car');
+  });
+
+  it('testALinkWithSomethingEnteredAsksBeforeLeaving', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+
+    // 2.Act
+    await act(async () => { await router.navigate('/'); });
+
+    // 3.Assert
+    expect(leaveDialog()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/publish-car');
+  });
+
+  it('testTheLeaveDialogOpensWithTheFocusOnStaying', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: 'Seguir publicando' })).toHaveFocus();
+  });
+
+  it('testStayingKeepsWhatWasEntered', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+    choosePicture();
+    await goBack(router);
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir publicando' }));
+
+    // 3.Assert
+    expect(leaveDialog()).toBeNull();
+    expect(router.state.location.pathname).toBe('/publish-car');
+    expect(plateInput()).toHaveValue('AB123CD');
+    expect(screen.getByText('front.png')).toBeInTheDocument();
+  });
+
+  it('testEscapeInTheLeaveDialogStays', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+    await goBack(router);
+
+    // 2.Act
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    // 3.Assert
+    expect(leaveDialog()).toBeNull();
+    expect(router.state.location.pathname).toBe('/publish-car');
+  });
+
+  it('testLeavingGoesWhereThePersonWasGoing', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+    await goBack(router);
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Salir sin publicar' }));
+
+    // 3.Assert
+    expect(await screen.findByText('Mis autos')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/my-cars');
+  });
+
+  it('testBackWithNothingEnteredLeavesRightAway', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/my-cars');
+  });
+
+  it('testBackWithOnlyAPhotoAsks', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    choosePicture();
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(leaveDialog()).toBeInTheDocument();
+  });
+
+  it('testBackWithOnlyTheInsuranceAsks', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    fireEvent.change(document.getElementById('publishInsurance') as HTMLInputElement, {
+      target: { files: [new File(['p'], 'policy.pdf', { type: 'application/pdf' })] },
+    });
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(leaveDialog()).toBeInTheDocument();
+  });
+
+  it('testAChangeOfQueryOnTheSamePageDoesNotAsk', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+
+    // 2.Act
+    await act(async () => { await router.navigate('/publish-car?step=2'); });
+
+    // 3.Assert
+    expect(leaveDialog()).toBeNull();
+    expect(router.state.location.search).toBe('?step=2');
+  });
+
+  it('testLeavingAfterPublishingDoesNotAsk', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockResolvedValue(ok({ plate: 'AB123CD', links: { self: '/cars/9' } } as CarDto));
+    const router = await renderForm();
+    await fillAValidForm();
+    submit();
+    await screen.findByText('Publicado AB123CD');
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/my-cars');
+  });
+
+  it('testBackWhilePublishingSaysTheCarMayBePublishedAnyway', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockReturnValue(new Promise(() => {}));
+    const router = await renderForm();
+    await fillAValidForm();
+    submit();
+    await screen.findByText(i18n.t('owner.publish.submitting'));
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(screen.getByRole('dialog', { name: '¿Salir mientras se publica?' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/publish-car');
+  });
+
+  it('testBackAfterAFailedSubmitStillAsks', async () => {
+    // 1.Arrange
+    vi.mocked(api.publishCar).mockRejectedValue(new ApiError(500));
+    const router = await renderForm();
+    await fillAValidForm();
+    submit();
+    await screen.findByRole('alert');
+
+    // 2.Act
+    await goBack(router);
+
+    // 3.Assert
+    expect(leaveDialog()).toBeInTheDocument();
+  });
+
+  it('testSigningOutHalfwayIsNotHeld', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+
+    // 2.Act
+    await act(async () => {
+      useSessionStore.getState().logout();
+      await router.navigate('/');
+    });
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('testASessionThatExpiresHalfwayGoesToTheLogin', async () => {
+    // 1.Arrange
+    const router = await renderForm();
+    typePlate();
+
+    // 2.Act
+    await act(async () => { useSessionStore.setState({ status: 'anonymous' }); });
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('testReloadingWithSomethingEnteredIsHeldByTheBrowser', async () => {
+    // 1.Arrange
+    await renderForm();
+    typePlate();
+
+    // 2.Act
+    const held = reloadIsHeld();
+
+    // 3.Assert
+    expect(held).toBe(true);
+  });
+
+  it('testReloadingAfterClearingTheFormIsNotHeld', async () => {
+    // 1.Arrange
+    await renderForm();
+    typePlate();
+    fireEvent.change(plateInput(), { target: { value: '' } });
+
+    // 2.Act
+    const held = reloadIsHeld();
+
+    // 3.Assert
+    expect(held).toBe(false);
+  });
+});

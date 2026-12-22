@@ -66,7 +66,7 @@ export default function ChatAttachmentPreview({
 
   if (objectUrl && isImageType(contentType)) {
     return (
-      <div>
+      <div className="reservation-chat__attachment">
         <a
           href={objectUrl}
           target="_blank"
@@ -87,7 +87,7 @@ export default function ChatAttachmentPreview({
 
   if (objectUrl && isVideoType(contentType)) {
     return (
-      <div>
+      <div className="reservation-chat__attachment">
         <div className="reservation-chat__attachment-media">
           <video src={objectUrl} className="reservation-chat__attachment-video" controls preload="metadata" />
         </div>

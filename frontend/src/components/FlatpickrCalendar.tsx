@@ -4,12 +4,9 @@ import flatpickr from 'flatpickr';
 import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Options } from 'flatpickr/dist/types/options';
 import { flatpickrLocale } from '../i18n/dateFormat';
+import { formatCompactPrice } from '../i18n/numberFormat';
 
-// Wrapper React liviano sobre Flatpickr (vanilla) — reemplaza los calendarios
-// inline que el sitio dibuja con flatpickr /
-// detailReservationForm.js. Reutiliza los overrides de styles/components/calendars-and-panels.css
-// (.fp-day-price, .has-active-reservation, etc.), por eso usamos flatpickr a pelo
-// y no un input nativo. El idioma sigue al de i18next (es ⇒ d/m/Y).
+// Thin React wrapper over vanilla Flatpickr: the calendar styles target its DOM, so a native input is not used.
 
 export interface FlatpickrCalendarProps {
   /** Opciones de Flatpickr (mode, inline, enable, onDayCreate, minDate, …). */
@@ -34,7 +31,11 @@ export default function FlatpickrCalendar({ options, onChange, className }: Flat
       disableMobile: true,
       ...options,
       locale: flatpickrLocale(i18n.language),
-      onChange: (dates) => onChangeRef.current?.(dates as Date[]),
+      onChange: (dates, _str, fp) => {
+        // Flatpickr redraws the days on every choice and leaves the focus on the discarded one.
+        fp.selectedDateElem?.focus({ preventScroll: true });
+        onChangeRef.current?.(dates as Date[]);
+      },
     });
     fpRef.current = Array.isArray(instance) ? instance[0] : instance;
     return () => {
@@ -87,17 +88,7 @@ export function dayEndFromYmd(s: string): Date | null {
   return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 23, 59, 59, 999);
 }
 
-/** Precio compacto para la etiqueta del día (p.ej. 12000 → "$12k"). */
+/** Compact price for the day label (e.g. 12000 → "$12k"), in the active language. */
 export function compactPrice(price: number | null | undefined): string {
-  if (price == null || !isFinite(price)) return '';
-  const n = Math.round(price);
-  if (n >= 1_000_000) {
-    const m = n / 1_000_000;
-    return '$' + (m % 1 === 0 ? m : m.toFixed(1)) + 'M';
-  }
-  if (n >= 1000) {
-    const k = n / 1000;
-    return '$' + (k % 1 === 0 ? k : k.toFixed(1)) + 'k';
-  }
-  return '$' + n;
+  return formatCompactPrice(price);
 }
