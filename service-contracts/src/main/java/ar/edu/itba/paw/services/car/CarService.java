@@ -287,12 +287,13 @@ public interface CarService {
 
     /**
      * Stores an insurance document for the car (one slot per car). Re-uploading replaces any previous file.
+     * @return {@code true} when the car had no document, {@code false} when this one replaced it
      * When the car is in {@link Car.Status#LACK_DOC} solely because of the missing insurance, it transitions
      * back to {@link Car.Status#ACTIVE}.
      *
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
-    void uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
+    boolean uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
 
     /**
      * Clears the insurance file reference for the car. When the car is {@link Car.Status#ACTIVE},

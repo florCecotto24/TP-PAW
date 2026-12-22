@@ -765,7 +765,7 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public void uploadValidatedCarInsuranceDocument(
+    public boolean uploadValidatedCarInsuranceDocument(
             final long ownerId,
             final long carId,
             final String originalFilename,
@@ -797,6 +797,7 @@ public class CarServiceImpl implements CarService {
         if (locked.getStatus() == Car.Status.LACK_DOC
                 && owner.isPresent()
                 && carListingPolicyService.findMissingActivationRequirement(locked, owner.get()).isEmpty()) {
+        return previousInsuranceId == null;
             carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
         }
     }

@@ -7,6 +7,7 @@ import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * HTTP binding for {@code /cars/{id}/insurance}: download, upload, clear.
@@ -41,16 +43,20 @@ public final class CarInsuranceHttpSupport {
                 .orElseThrow(NotFoundException::new);
     }
 
+    /** {@code 201} when the car had no document, {@code 204} when it replaced one. */
     public Response upload(
-            final long carId, final InputStream body, final RydenUserDetails viewer, final HttpHeaders httpHeaders)
-            throws IOException {
+            final long carId,
+            final InputStream body,
+            final RydenUserDetails viewer,
+            final HttpHeaders httpHeaders,
+            final UriInfo uriInfo) throws IOException {
         final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.carInsurance());
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
-        carService.uploadValidatedCarInsuranceDocument(
+        final boolean created = carService.uploadValidatedCarInsuranceDocument(
                 viewer.getUserId(), carId, resolveUploadFileName(httpHeaders, contentType), contentType, bytes);
-        return Response.noContent().build();
+        return BinaryContentResponses.stored(created, RestUriUtils.carInsuranceUri(uriInfo, carId));
     }
 
     public Response delete(final long carId, final RydenUserDetails viewer) {

@@ -310,7 +310,7 @@ export function deletePicture(picture: PictureDto): Promise<ApiResponse<unknown>
   return sessionClient.del(self, { accept: MediaTypes.picture });
 }
 
-// ---- Insurance (binario, octet-stream, PUT) ----
+// ---- Insurance (binario, con el tipo del archivo, PUT) ----
 export function uploadInsurance(car: CarDto, file: File): Promise<ApiResponse<unknown>> {
   const insurance = car.links.insurance;
   if (!insurance) throw new Error('owner.insurance.missingLink');
