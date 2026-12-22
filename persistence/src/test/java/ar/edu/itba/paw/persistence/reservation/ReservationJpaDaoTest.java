@@ -90,6 +90,18 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
+    void testExistsBetweenUsersCountsACancelledReservationWithAPaymentToRefund() {
+        // 1. Arrange
+        insertReservation("cancelled_by_owner", true, null, null);
+
+        // 2. Act
+        final boolean exists = dao.existsBetweenUsers(ownerId, riderId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
     void testExistsBetweenUsersCountsAPendingReservation() {
         // 1. Arrange
         insertReservation("pending", false, null, null);

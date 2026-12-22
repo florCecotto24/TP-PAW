@@ -171,6 +171,8 @@ export const reservationsI18n = {
         refund: {
           ownerTitle: 'Subí el comprobante de reintegro',
           ownerIntro: 'Debés reintegrar el pago al inquilino y subir el comprobante.',
+          cbu: 'CBU del inquilino:',
+          noCbu: 'El inquilino no cargó un CBU: pedíselo por mail o por teléfono.',
           deadline: 'Vencimiento para subir el comprobante:',
           riderWaitingTitle: 'Esperando el reintegro',
           riderWaitingIntro: 'El dueño todavía no subió el comprobante de reintegro.',
@@ -444,6 +446,8 @@ export const reservationsI18n = {
         refund: {
           ownerTitle: 'Upload the refund receipt',
           ownerIntro: 'You must refund the renter and upload the receipt.',
+          cbu: "Renter's CBU:",
+          noCbu: 'The renter has no CBU on file: ask them for it by email or phone.',
           deadline: 'Deadline to upload the receipt:',
           riderWaitingTitle: 'Waiting for the refund',
           riderWaitingIntro: 'The owner has not uploaded the refund receipt yet.',

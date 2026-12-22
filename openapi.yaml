@@ -335,8 +335,8 @@ paths:
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
           autorizado).
         - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono y CBU, para quien tiene una
-          reserva no cancelada con ese usuario (uno es el rider y el otro el dueño del auto), el
-          propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
+          reserva con ese usuario (uno es el rider y el otro el dueño del auto; una cancelada cuenta
+          solo si hay que devolver el pago), el propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:
@@ -3090,7 +3090,8 @@ components:
       type: object
       description: >
         Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
-        reserva no cancelada con el usuario, el propio usuario o un admin.
+        reserva con el usuario (una cancelada cuenta solo si hay que devolver el pago), el propio usuario o
+        un admin.
       properties:
         forename: { type: string }
         surname: { type: string }

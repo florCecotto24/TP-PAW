@@ -314,7 +314,7 @@ public class ReservationJpaDao implements ReservationDao {
                         "SELECT COUNT(r) FROM Reservation r "
                                 + "WHERE ((r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
                                 + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)) "
-                                + "AND r.status IN :statuses")
+                                + "AND (r.status IN :statuses OR r.paymentRefundRequired = TRUE)")
                 .setParameter("userId", userId)
                 .setParameter("otherUserId", otherUserId)
                 .setParameter("statuses", EnumSet.of(

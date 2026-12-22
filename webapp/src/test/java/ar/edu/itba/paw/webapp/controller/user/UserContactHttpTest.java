@@ -207,6 +207,21 @@ class UserContactHttpTest {
     }
 
     @Test
+    void testTheOwnerReadsWhereToSendTheRefundOfACancelledReservation() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE users SET cbu = '1234567890123456789012' WHERE email = ?", RIDER);
+        jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider', payment_refund_required = TRUE");
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(userPath(RIDER), VndMediaType.USER_CONTACT_V1_JSON, basic(OWNER));
+
+        // 3.Assert
+        assertAnswered(VndMediaType.USER_CONTACT_V1_JSON, response);
+        assertEquals("1234567890123456789012", json(response).get("cbu").asText());
+    }
+
+    @Test
     void testContactIsForbiddenOnceTheirOnlyReservationWasCancelled() throws Exception {
         // 1.Arrange
         jdbcTemplate.update("UPDATE reservations SET status = 'cancelled_by_rider'");

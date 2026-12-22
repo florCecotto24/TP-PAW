@@ -101,7 +101,8 @@ public interface ReservationDao {
     boolean existsByRiderIdAndCarId(long riderId, long carId);
 
     /**
-     * Whether a reservation that was not cancelled has one of these users as rider and the other as the car's owner.
+     * Whether a reservation has one of these users as rider and the other as the car's owner. A cancelled one counts
+     * only when its payment has to be refunded.
      */
     boolean existsBetweenUsers(long userId, long otherUserId);
 
