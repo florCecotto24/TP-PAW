@@ -23,6 +23,7 @@ import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
 import ar.edu.itba.paw.persistence.car.CarPictureDao;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.file.StoredFileService;
@@ -290,6 +291,19 @@ public class CarPictureServiceImplTest {
 
         // 3. Assert
         Assertions.assertTrue(primary.isEmpty());
+    }
+
+    @Test
+    public void testFindSummaryByCarAndIdReturnsThePictureOfTheCar() {
+        // 1.Arrange
+        final CarPictureSummary summary = new CarPictureSummary(10L, 1L, 2, "image/png", null);
+        Mockito.when(carPictureDao.findSummaryByCarIdAndId(1L, 10L)).thenReturn(Optional.of(summary));
+
+        // 2.Execute
+        final Optional<CarPictureSummary> result = carPictureService.findSummaryByCarAndId(1L, 10L);
+
+        // 3.Assert
+        Assertions.assertSame(summary, result.orElseThrow());
     }
 
     @Test

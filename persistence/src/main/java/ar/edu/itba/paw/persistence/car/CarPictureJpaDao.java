@@ -27,6 +27,12 @@ import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
 @Repository
 public class CarPictureJpaDao implements CarPictureDao {
 
+    private static final String SELECT_SUMMARY =
+            "SELECT cp.id, cp.car_id, cp.display_order, img.content_type AS image_content_type, sf.content_type AS stored_file_content_type "
+                    + "FROM car_pictures cp "
+                    + "LEFT JOIN images img ON img.id = cp.image_id "
+                    + "LEFT JOIN stored_files sf ON sf.id = cp.stored_file_id ";
+
     @PersistenceContext
     private EntityManager em;
 
@@ -124,10 +130,7 @@ public class CarPictureJpaDao implements CarPictureDao {
         final int safeOffset = Math.max(0, offset);
         final int safeLimit = Math.max(1, limit);
         final List<Object[]> rows = em.createNativeQuery(
-                        "SELECT cp.id, cp.car_id, cp.display_order, img.content_type AS image_content_type, sf.content_type AS stored_file_content_type "
-                                + "FROM car_pictures cp "
-                                + "LEFT JOIN images img ON img.id = cp.image_id "
-                                + "LEFT JOIN stored_files sf ON sf.id = cp.stored_file_id "
+                        SELECT_SUMMARY
                                 + "WHERE cp.car_id = :carId "
                                 + "ORDER BY cp.display_order ASC, cp.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
@@ -135,16 +138,27 @@ public class CarPictureJpaDao implements CarPictureDao {
                 .setParameter("limit", safeLimit)
                 .setParameter("offset", safeOffset)
                 .getResultList();
-        final List<CarPictureSummary> summaries = new ArrayList<>(rows.size());
-        for (final Object[] row : rows) {
-            summaries.add(new CarPictureSummary(
-                    ((Number) row[0]).longValue(),
-                    ((Number) row[1]).longValue(),
-                    ((Number) row[2]).intValue(),
-                    (String) row[3],
-                    (String) row[4]));
-        }
-        return summaries;
+        return rows.stream().map(CarPictureJpaDao::toSummary).collect(Collectors.toList());
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Optional<CarPictureSummary> findSummaryByCarIdAndId(final long carId, final long pictureId) {
+        final List<Object[]> rows = em.createNativeQuery(
+                        SELECT_SUMMARY + "WHERE cp.id = :pictureId AND cp.car_id = :carId")
+                .setParameter("pictureId", pictureId)
+                .setParameter("carId", carId)
+                .getResultList();
+        return rows.stream().map(CarPictureJpaDao::toSummary).findFirst();
+    }
+
+    private static CarPictureSummary toSummary(final Object[] row) {
+        return new CarPictureSummary(
+                ((Number) row[0]).longValue(),
+                ((Number) row[1]).longValue(),
+                ((Number) row[2]).intValue(),
+                (String) row[3],
+                (String) row[4]);
     }
 
     @Override

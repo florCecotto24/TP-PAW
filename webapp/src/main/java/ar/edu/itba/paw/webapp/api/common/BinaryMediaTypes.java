@@ -12,6 +12,9 @@ public final class BinaryMediaTypes {
     public static final String IMAGE_GIF = "image/gif";
     public static final String IMAGE_WEBP = "image/webp";
     public static final String IMAGE_ANY = "image/*";
+    public static final String VIDEO_MP4 = "video/mp4";
+    public static final String VIDEO_WEBM = "video/webm";
+    public static final String VIDEO_QUICKTIME = "video/quicktime";
     public static final String VIDEO_ANY = "video/*";
     public static final String APPLICATION_PDF = "application/pdf";
     public static final String APPLICATION_ZIP = "application/zip";

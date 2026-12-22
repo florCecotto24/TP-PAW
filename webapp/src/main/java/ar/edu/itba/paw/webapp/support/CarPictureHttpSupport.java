@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
@@ -116,6 +117,18 @@ public final class CarPictureHttpSupport {
                 .build();
     }
 
+    /** Metadata of one picture, the same representation as its item in {@link #list}. */
+    public Response picture(
+            final long carId,
+            final long pictureId,
+            final RydenUserDetails viewer,
+            final UriInfo uriInfo) {
+        carResourceAccess.requireViewableCar(carId, viewer);
+        final CarPictureSummary summary = carPictureService.findSummaryByCarAndId(carId, pictureId)
+                .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
+        return Response.ok(PictureDto.from(summary, uriInfo)).build();
+    }
+
     /** Picture bytes; {@code size} picks a reduced copy of an image (videos are always served whole). */
     public Response pictureBytes(
             final long carId,
@@ -127,7 +140,9 @@ public final class CarPictureHttpSupport {
         final CarPicture picture = carPictureService.getCarPictureById(pictureId)
                 .filter(p -> p.getCarId() == carId)
                 .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
-        return pictureBytesResponse(picture, size, request);
+        return Response.fromResponse(pictureBytesResponse(picture, size, request))
+                .header(HttpHeaders.VARY, HttpHeaders.ACCEPT)
+                .build();
     }
 
     public Response delete(final long carId, final long pictureId) {

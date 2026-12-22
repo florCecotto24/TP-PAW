@@ -152,6 +152,50 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindSummaryByCarIdAndIdProjectsAPhoto() {
+        // 1. Arrange
+        insertCarPicture(imageId, 2);
+        final long pictureId = pictureIdAt(carId, 2);
+
+        // 2. Act
+        final CarPictureSummary summary = dao.findSummaryByCarIdAndId(carId, pictureId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertEquals(pictureId, summary.getId());
+        Assertions.assertEquals(carId, summary.getCarId());
+        Assertions.assertEquals(2, summary.getDisplayOrder());
+        Assertions.assertEquals("image/jpeg", summary.getImageContentType());
+        Assertions.assertFalse(summary.isVideo());
+    }
+
+    @Test
+    void testFindSummaryByCarIdAndIdProjectsAVideo() {
+        // 1. Arrange
+        insertCarPictureFromVideo(carId, storedFileId, 1);
+
+        // 2. Act
+        final CarPictureSummary summary =
+                dao.findSummaryByCarIdAndId(carId, pictureIdAt(carId, 1)).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertTrue(summary.isVideo());
+        Assertions.assertEquals("video/mp4", summary.getStoredFileContentType());
+    }
+
+    @Test
+    void testFindSummaryByCarIdAndIdIsEmptyForAPictureOfAnotherCar() {
+        // 1. Arrange
+        insertCarPicture(imageId, 1);
+        final long pictureId = pictureIdAt(carId, 1);
+
+        // 2. Act
+        final Optional<CarPictureSummary> summary = dao.findSummaryByCarIdAndId(carId + 1, pictureId);
+
+        // 3. Assert
+        Assertions.assertTrue(summary.isEmpty());
+    }
+
+    @Test
     void testCountByCarIdCountsOnlyThePicturesOfThatCar() {
         // 1. Arrange — two pictures of the car and one of another car of the same owner
         jdbcTemplate.update(
@@ -221,6 +265,12 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("video/mp4", video.getStoredFileContentType());
         Assertions.assertNull(video.getImageContentType());
         Assertions.assertEquals(carId, video.getCarId());
+    }
+
+    private long pictureIdAt(final long ownerCarId, final int displayOrder) {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM car_pictures WHERE car_id = ? AND display_order = ?",
+                Long.class, ownerCarId, displayOrder);
     }
 
     private void insertCarPicture(final long imageId, final int displayOrder) {

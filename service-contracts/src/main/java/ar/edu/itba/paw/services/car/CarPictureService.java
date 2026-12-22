@@ -35,6 +35,9 @@ public interface CarPictureService {
     /** Metadata-only paginated gallery (no blobs loaded); backs the list endpoint. */
     Page<CarPictureSummary> findSummariesByCarPaginated(long carId, int zeroBasedPage, int pageSize);
 
+    /** Metadata of one picture (no blobs loaded); empty when the gallery of {@code carId} does not have it. */
+    Optional<CarPictureSummary> findSummaryByCarAndId(long carId, long pictureId);
+
     /** Cover picture id (first picture with an image, by display order) per car; cars without one are absent. */
     Map<Long, Long> findCoverPictureIdsByCarIds(Collection<Long> carIds);
 

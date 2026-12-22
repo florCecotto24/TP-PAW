@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,6 +30,10 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
@@ -52,6 +59,7 @@ class CarPictureHttpTest {
     private static final long PHOTO_OF_THE_OTHER_CAR = 9103;
     private static final long MISSING_PICTURE = 999_999;
     private static final byte[] VIDEO_BYTES = {4, 5, 6};
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
     private DataSource dataSource;
@@ -91,6 +99,129 @@ class CarPictureHttpTest {
         api.close();
         JdbcTestUtils.deleteFromTables(
                 jdbcTemplate, "car_pictures", "image_variants", "images", "stored_files", "cars", "users");
+    }
+
+    @ParameterizedTest
+    @CsvSource({PHOTO + ",0", VIDEO + ",1"})
+    void testThePictureJsonIsItsItemOfTheList(final long pictureId, final int position) throws Exception {
+        // 1.Arrange — the item of the gallery
+        final JsonNode item = JSON.readTree(api.get(
+                "/cars/" + carId(PLATE) + "/pictures", VndMediaType.PICTURE_V1_JSON, null)
+                .getContentAsByteArray()).get(position);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(picture(pictureId), VndMediaType.PICTURE_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(VndMediaType.PICTURE_V1_JSON, response.getContentType().split(";")[0]);
+        assertEquals(item, JSON.readTree(response.getContentAsByteArray()));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+        "*/*",
+        "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
+    })
+    void testABrowserAskingForAnImageGetsTheBytesOfThePhoto(final String accept) throws Exception {
+        // 1.Arrange — an <img>, or the photo opened in its own tab
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(picture(PHOTO), accept, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("image/png", response.getContentType());
+        assertArrayEquals(photoBytes, response.getContentAsByteArray());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+        "*/*",
+        "video/webm,video/ogg,video/*;q=0.9,application/ogg;q=0.7,audio/*;q=0.6,*/*;q=0.5"
+    })
+    void testABrowserAskingForAVideoGetsTheBytesOfTheVideo(final String accept) throws Exception {
+        // 1.Arrange — a <video>
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(picture(VIDEO), accept, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("video/mp4", response.getContentType());
+        assertArrayEquals(VIDEO_BYTES, response.getContentAsByteArray());
+    }
+
+    @Test
+    void testABrowserAsksForAReducedCopyBySize() throws Exception {
+        // 1.Arrange — a stored thumbnail, other bytes than the original
+        final byte[] thumb = {7, 8, 9};
+        insertThumb(thumb);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                picture(PHOTO), "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", null,
+                request -> request.setQueryString("size=thumb"));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertArrayEquals(thumb, response.getContentAsByteArray());
+    }
+
+    @Test
+    void testTheBytesAreRevalidatedAndVaryByAccept() throws Exception {
+        // 1.Arrange — the ETag of a first download
+        final String etag = api.get(picture(PHOTO), "*/*", null).getHeader("ETag");
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                picture(PHOTO), "*/*", null, request -> request.addHeader("If-None-Match", etag));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_MODIFIED, response.getStatus());
+        assertTrue(response.getHeader("Cache-Control").contains("no-cache"), response.getHeader("Cache-Control"));
+        assertTrue(response.getHeader("Vary").contains("Accept,"), response.getHeader("Vary"));
+    }
+
+    @Test
+    void testAClientThatAcceptsNoRepresentationOfAPictureIsNotAcceptable() throws Exception {
+        // 1.Arrange — a PDF is neither the metadata nor the bytes
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(picture(PHOTO), "application/pdf", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.PICTURE_V1_JSON, "*/*"})
+    void testNeitherRepresentationOfAPausedCarIsSeenWithoutASession(final String accept) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(picture(PHOTO), accept, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testAPictureJsonOfAnotherCarIsNotFound() throws Exception {
+        // 1.Arrange — the photo of the owner's other car
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(picture(PHOTO_OF_THE_OTHER_CAR), VndMediaType.PICTURE_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
     @ParameterizedTest
@@ -145,6 +276,13 @@ class CarPictureHttpTest {
                 "INSERT INTO car_pictures (id, car_id, image_id, display_order, created_at, updated_at)"
                         + " VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 pictureId, carId(plate), pictureId, displayOrder);
+    }
+
+    private void insertThumb(final byte[] bytes) {
+        jdbcTemplate.update(
+                "INSERT INTO image_variants (image_id, variant_size, content_type, byte_array)"
+                        + " VALUES (?, 'THUMB', 'image/png', ?)",
+                PHOTO, bytes);
     }
 
     private void insertVideo(final long pictureId, final String plate, final int displayOrder) {

@@ -28,6 +28,9 @@ public interface CarPictureDao {
      */
     List<CarPictureSummary> findSummariesByCarIdOrderByDisplayOrderAsc(long carId, int offset, int limit);
 
+    /** The same projection for one picture; empty when the gallery of {@code carId} does not have it. */
+    Optional<CarPictureSummary> findSummaryByCarIdAndId(long carId, long pictureId);
+
     Optional<CarPicture> findFirstByCarIdOrderByDisplayOrderAsc(long carId);
 
     Optional<Integer> findMaxDisplayOrderByCarId(long carId);

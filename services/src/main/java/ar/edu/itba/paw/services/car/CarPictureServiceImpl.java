@@ -101,6 +101,12 @@ public class CarPictureServiceImpl implements CarPictureService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<CarPictureSummary> findSummaryByCarAndId(final long carId, final long pictureId) {
+        return carPictureDao.findSummaryByCarIdAndId(carId, pictureId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<Long, Long> findCoverPictureIdsByCarIds(final Collection<Long> carIds) {
         return carPictureDao.findCoverPictureIdsByCarIds(carIds);
     }

@@ -1362,9 +1362,13 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [cars, files]
-      summary: Bytes de una imagen/video de la galería (público)
+      summary: Una imagen/video de la galería, sus metadatos o sus bytes (público)
       description: >
-        Única URN de cada foto de la galería. `links.cover` de autos y reservas
+        Única URN de cada foto de la galería, con dos representaciones.
+        `Accept: application/vnd.paw.picture.v1+json` → los metadatos (`PictureDto`),
+        iguales a su ítem en `GET /cars/{id}/pictures`. `image/*`, `video/*`, `*/*` o
+        sin `Accept` → los bytes, con su tipo real: un `<img>` o un `<video>` usa la
+        URN tal cual. `links.cover` de autos y reservas
         apunta acá (a la foto de portada: la primera con imagen según
         `displayOrder`) y se omite cuando el auto no tiene fotos. `size` aplica
         solo a imágenes: un video se sirve siempre completo.
@@ -1372,8 +1376,22 @@ paths:
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
+        "200":
+          description: Metadatos o bytes de la foto o el video, según `Accept`.
+          headers:
+            Vary:
+              description: Negociación por `Accept`; varía también según quién pide (`Authorization`).
+              schema: { type: string, example: "Accept, Authorization" }
+          content:
+            application/vnd.paw.picture.v1+json:
+              schema: { $ref: "#/components/schemas/PictureDto" }
+            image/*:
+              schema: { type: string, format: binary }
+            video/*:
+              schema: { type: string, format: binary }
+        "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     delete:
       tags: [cars, files]
       summary: Quitar item de la galería (owner)
@@ -3078,7 +3096,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/PictureLinks"
-          description: self (bytes), car.
+          description: self (metadatos o bytes, según `Accept`), car.
 
     BookableSegmentDto:
       type: object
