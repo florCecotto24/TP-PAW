@@ -292,6 +292,8 @@ export function useCarReviewsPage(
   return useQuery({
     queryKey: ['browse', 'reviews-page', reviewsLink, page, pageSize ?? 'default'],
     enabled: !!reviewsLink,
+    // The reviews of the same car stay on screen while its other view or page loads.
+    placeholderData: (shown, shownQuery) => (shownQuery?.queryKey[2] === reviewsLink ? shown : undefined),
     queryFn: () =>
       fetchPageKnowingTotal<ReviewDto>(async (p) => {
         const link = resolvePageLink(scopeKey, p);

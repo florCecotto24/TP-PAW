@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -105,5 +105,21 @@ describe('CarDetailPage', () => {
 
     // 3.Assert
     expect(reviews).toHaveLength(shown);
+  });
+
+  it('testTheReviewsStayOnScreenWhileTheListLoads', async () => {
+    // 1.Arrange — the list never arrives
+    answerWithTenReviews();
+    renderPage();
+    await screen.findByText('Reseña 1');
+    vi.mocked(sessionClient.follow).mockImplementation(() => new Promise(() => {}));
+    const toggle = document.querySelector<HTMLAnchorElement>('a[href*="reviewsView=list"]');
+
+    // 2.Act
+    fireEvent.click(toggle as HTMLAnchorElement);
+
+    // 3.Assert
+    await waitFor(() => expect(document.querySelector('a[href*="reviewsView=carousel"]')).not.toBeNull());
+    expect(screen.getByText('Reseña 1')).toBeInTheDocument();
   });
 });
