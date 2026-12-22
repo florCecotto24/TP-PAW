@@ -341,15 +341,15 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testAvailabilityRangeDeleteDocumentsNoContent() {
+    void testAvailabilityCreationDocumentsTheCreatedRowAndItsConflicts() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
         final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/cars/{id}/availabilities", "delete");
+                openapiYaml, "/cars/{id}/availabilities", "post");
 
         // 3.Assert
-        assertTrue(statuses.contains("204"));
+        assertTrue(statuses.containsAll(Set.of("201", "400", "409")));
     }
 
     @Test

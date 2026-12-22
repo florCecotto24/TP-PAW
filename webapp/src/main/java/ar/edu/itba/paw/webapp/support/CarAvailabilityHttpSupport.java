@@ -169,12 +169,6 @@ public final class CarAvailabilityHttpSupport {
                 .build();
     }
 
-    public Response deleteRange(final long carId, final String from, final String until) {
-        requireCarExists(carId);
-        carAvailabilityService.parseAndApplyWithdrawRange(carId, from, until);
-        return Response.noContent().build();
-    }
-
     public Response deleteOne(final long carId, final long availabilityId) {
         requireCarExists(carId);
         carAvailabilityService.applyOwnerWithdrawByCar(carId, availabilityId);

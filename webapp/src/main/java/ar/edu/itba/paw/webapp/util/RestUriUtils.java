@@ -215,19 +215,6 @@ public final class RestUriUtils {
                 .build();
     }
 
-    public static URI carAvailabilityRangeUri(
-            final UriInfo uriInfo,
-            final long carId,
-            final String startDate,
-            final String endDate) {
-        return uriInfo.getBaseUriBuilder()
-                .path("cars").path(String.valueOf(carId))
-                .path("availabilities")
-                .queryParam("from", startDate)
-                .queryParam("until", endDate)
-                .build();
-    }
-
     /** {@code GET /cars?similarTo=<car URN>}: cars similar to {@code carId}, as a collection filter. */
     public static URI carSimilarUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()

@@ -1180,31 +1180,6 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
-    delete:
-      tags: [cars]
-      summary: Retirar disponibilidad por rango de fechas (owner)
-      description: >
-        DELETE sobre la colección `/cars/{id}/availabilities` con query params
-        `from` y `until` (wall-local `YYYY-MM-DD`). Inserta una fila WITHDRAWN
-        que cubre el rango, sin importar de qué período sea cada día (retira un
-        tramo de la vista mensual). Falla con 409 si ningún día del rango está
-        ofrecido o si hay reservas activas solapadas.
-      parameters:
-        - name: from
-          in: query
-          required: true
-          schema: { type: string, format: date }
-        - name: until
-          in: query
-          required: true
-          schema: { type: string, format: date }
-      responses:
-        "204": { description: Rango retirado. }
-        "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409":
-          description: Hay reservas activas que se solapan, o ningún día ofrecido.
 
   /cars/{id}/availabilities/{availabilityId}:
     parameters:

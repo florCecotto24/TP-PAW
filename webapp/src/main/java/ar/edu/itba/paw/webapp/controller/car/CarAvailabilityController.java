@@ -101,15 +101,6 @@ public class CarAvailabilityController {
     }
 
     @DELETE
-    @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response deleteAvailabilityRange(
-            @P("id") @PathParam("id") final long carId,
-            @QueryParam("from") final String from,
-            @QueryParam("until") final String until) {
-        return carAvailabilityHttpSupport.deleteRange(carId, from, until);
-    }
-
-    @DELETE
     @Path("/{availabilityId}")
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response deleteAvailability(
