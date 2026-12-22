@@ -2,14 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Form } from 'react-bootstrap';
-import { sessionClient } from '../../session/sessionStore';
-import { MediaTypes } from '../../api/mediaTypes';
 import { paths } from '../../routes/paths';
 import { ApiError } from '../../api/client';
 import { useClientConfig } from '../../api/clientConfig';
-import { getCollectionPath } from '../../api/apiDiscovery';
-import type { UserDto } from '../../api/types';
 import type { RegisterForm } from './types';
+import { registerUser } from './api';
 import { apiErrorMessage } from '../../api/apiErrorMessage';
 import {
   validatePassword,
@@ -131,11 +128,7 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await sessionClient.post<UserDto>(getCollectionPath('users'), form, {
-        accept: MediaTypes.user,
-        contentType: MediaTypes.user,
-        anonymous: true,
-      });
+      await registerUser(form);
 
       // The email goes in the navigation state, never in the URL (history, logs, Referer).
       // The mail's button opens a new tab, without this router state: keep the return path in storage too.

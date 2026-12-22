@@ -1,9 +1,12 @@
 package ar.edu.itba.paw.webapp.config;
 
+import java.lang.reflect.Method;
+
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerRequestFilter;
+import javax.ws.rs.container.DynamicFeature;
 import javax.ws.rs.container.ResourceInfo;
-import javax.ws.rs.core.Context;
+import javax.ws.rs.core.FeatureContext;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.ext.Provider;
@@ -16,30 +19,46 @@ import ar.edu.itba.paw.webapp.support.BoundedRequestStream;
 import ar.edu.itba.paw.webapp.support.MultipartUpload;
 import ar.edu.itba.paw.webapp.support.UploadLimits;
 
+/**
+ * Registers a bounded multipart size filter per JAX-RS resource method using the limit declared
+ * by {@link MultipartUpload} (or {@link MultipartUpload.Kind#CAR_PUBLISH} by default).
+ */
 @Provider
-public final class MultipartSizeFilter implements ContainerRequestFilter {
+public final class MultipartSizeFilter implements DynamicFeature {
 
-    @Context
-    private ResourceInfo resourceInfo;
+    private final UploadLimits uploadLimits;
 
     @Autowired
-    private UploadLimits uploadLimits;
-
-    @Override
-    public void filter(final ContainerRequestContext requestContext) {
-        if (!isMultipart(requestContext.getMediaType())) {
-            return;
-        }
-        final long maxBytes = uploadLimits.multipartMaxBytes(uploadKind());
-        if (contentLength(requestContext) > maxBytes) {
-            throw new PayloadTooLargeException(MessageKeys.ERROR_PAYLOAD_TOO_LARGE);
-        }
-        requestContext.setEntityStream(new BoundedRequestStream(requestContext.getEntityStream(), maxBytes));
+    public MultipartSizeFilter(final UploadLimits uploadLimits) {
+        this.uploadLimits = uploadLimits;
     }
 
-    private MultipartUpload.Kind uploadKind() {
-        final MultipartUpload upload = resourceInfo.getResourceMethod().getAnnotation(MultipartUpload.class);
-        return upload == null ? MultipartUpload.Kind.CAR_PUBLISH : upload.value();
+    @Override
+    public void configure(final ResourceInfo resourceInfo, final FeatureContext context) {
+        final Method method = resourceInfo.getResourceMethod();
+        final MultipartUpload upload = method == null ? null : method.getAnnotation(MultipartUpload.class);
+        final MultipartUpload.Kind kind = upload == null ? MultipartUpload.Kind.CAR_PUBLISH : upload.value();
+        context.register(new BoundMultipartSizeFilter(uploadLimits.multipartMaxBytes(kind)));
+    }
+
+    private static final class BoundMultipartSizeFilter implements ContainerRequestFilter {
+
+        private final long maxBytes;
+
+        private BoundMultipartSizeFilter(final long maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        @Override
+        public void filter(final ContainerRequestContext requestContext) {
+            if (!isMultipart(requestContext.getMediaType())) {
+                return;
+            }
+            if (contentLength(requestContext) > maxBytes) {
+                throw new PayloadTooLargeException(MessageKeys.ERROR_PAYLOAD_TOO_LARGE);
+            }
+            requestContext.setEntityStream(new BoundedRequestStream(requestContext.getEntityStream(), maxBytes));
+        }
     }
 
     private static boolean isMultipart(final MediaType mediaType) {

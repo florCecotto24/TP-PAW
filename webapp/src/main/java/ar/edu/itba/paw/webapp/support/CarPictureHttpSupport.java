@@ -14,6 +14,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.glassfish.jersey.media.multipart.FormDataBodyPart;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
@@ -46,6 +47,7 @@ public final class CarPictureHttpSupport {
     private final UploadLimits uploadLimits;
     private final CarResourceAccess carResourceAccess;
 
+    @Autowired
     public CarPictureHttpSupport(
             final CarService carService,
             final CarPictureService carPictureService,

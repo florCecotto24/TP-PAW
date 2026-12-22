@@ -18,9 +18,9 @@ import ar.edu.itba.paw.webapp.validation.car.ListingPricePerDayValidator;
  * {@code @DecimalMin("0.01") @Digits(integer = 8, fraction = 2)} pair so all listing-price
  * limits live in {@code app.validation.listing-price-per-day-*}.
  *
- * <p>{@code null} is considered valid so callers can still opt in to a separate
+ * {@code null} is considered valid so callers can still opt in to a separate
  * {@code @NotNull} when the price is required (matching the previous behaviour of
- * {@code @DecimalMin}/{@code @Digits}).</p>
+ * {@code @DecimalMin}/{@code @Digits}).
  */
 @Documented
 @Constraint(validatedBy = ListingPricePerDayValidator.class)

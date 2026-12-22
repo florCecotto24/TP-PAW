@@ -12,7 +12,12 @@ public class FavoriteValidationException extends RydenException {
         super(messageCode, args);
     }
 
-    public FavoriteValidationException(final Throwable cause, final String messageCode, final Object... args) {
+    private FavoriteValidationException(final Throwable cause, final String messageCode, final Object... args) {
         super(cause, messageCode, args);
+    }
+
+    public static FavoriteValidationException wrapping(
+            final Throwable cause, final String messageCode, final Object... args) {
+        return new FavoriteValidationException(cause, messageCode, args);
     }
 }

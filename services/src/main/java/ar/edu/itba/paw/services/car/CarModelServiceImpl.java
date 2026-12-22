@@ -74,7 +74,7 @@ public class CarModelServiceImpl implements CarModelService {
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent publish created the same model name under this brand (V45 unique). The transaction is
             // aborted, so it cannot be read back here: answer 409 and the client retries.
-            throw new CarModelConflictException(ex);
+            throw CarModelConflictException.wrapping(ex);
         }
     }
 
@@ -96,7 +96,7 @@ public class CarModelServiceImpl implements CarModelService {
             return Optional.of(carModelDao.create(brandId, normalized, false, type));
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent POST with the same name under this brand passed the check above; same 409.
-            throw new CarModelConflictException(ex);
+            throw CarModelConflictException.wrapping(ex);
         }
     }
 

@@ -11,7 +11,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  * ({@link RydenAuthorities#PASSWORD_RESET_OTP} or {@link RydenAuthorities#EMAIL_VERIFICATION_OTP}) and keeps the
  * code for {@code PATCH /users/{id}}, which uses it up.
  *
- * <p>The code is not the credentials: {@code ProviderManager} erases credentials after authenticating, and
+ * The code is not the credentials: {@code ProviderManager} erases credentials after authenticating, and
  * the PATCH still needs the code to consume it. The token only lives in the request's security context,
  * which {@code JwtAuthenticationFilter} clears when the request ends.
  */

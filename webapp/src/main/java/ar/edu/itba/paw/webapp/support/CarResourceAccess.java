@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -36,6 +37,7 @@ public final class CarResourceAccess {
     private final CarService carService;
     private final ReservationService reservationService;
 
+    @Autowired
     public CarResourceAccess(final CarService carService, final ReservationService reservationService) {
         this.carService = carService;
         this.reservationService = reservationService;
@@ -149,6 +151,16 @@ public final class CarResourceAccess {
             throw new CarNotFoundException(carId);
         }
         return true;
+    }
+
+    /**
+     * Owner-or-admin gate for car earnings. Missing cars return {@code true} so the resource body
+     * can 404; existing cars owned by someone else return {@code false} so the caller gets 403.
+     */
+    public boolean canViewEarningsById(final long carId, final RydenUserDetails viewer) {
+        return carService.getCarById(carId)
+                .map(car -> isOwnerOrAdmin(car, viewer))
+                .orElse(true);
     }
 
     /**

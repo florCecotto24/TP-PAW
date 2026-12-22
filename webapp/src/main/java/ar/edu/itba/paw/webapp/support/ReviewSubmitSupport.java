@@ -8,6 +8,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.glassfish.jersey.media.multipart.FormDataBodyPart;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.review.Review;
@@ -26,6 +27,7 @@ public final class ReviewSubmitSupport {
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
 
+    @Autowired
     public ReviewSubmitSupport(
             final FormValidationSupport formValidationSupport,
             final ReviewService reviewService,

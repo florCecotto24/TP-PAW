@@ -42,8 +42,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * owners. Read queries come from {@link ReservationQueryService}; emails from
  * {@link ReservationMailComposer}.
  *
- * <p>Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).</p>
+ * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
+ * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
  */
 @Service
 public class ReservationPaymentServiceImpl implements ReservationPaymentService {
@@ -224,8 +224,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findPaymentReceiptContentForParticipant(
             final long userId, final long reservationId) {
-        // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity.
+        // Map to a detached value object inside this transaction so callers do not depend on the JPA entity.
         return findPaymentReceiptForParticipant(userId, reservationId)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }

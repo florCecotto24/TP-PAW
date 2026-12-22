@@ -70,6 +70,7 @@ export interface CarLinks {
   availabilities?: string;
   'bookable-segments'?: string;
   insurance?: string;
+  earnings?: string;
   reviews?: string;
   similar?: string;
   [rel: string]: string | undefined;

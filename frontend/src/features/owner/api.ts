@@ -18,6 +18,7 @@ import type {
   BrandDto,
   CarCreateDto,
   CarDto,
+  CarEarningsDto,
   CarSummaryDto,
   CarPatchDto,
   CarStatus,
@@ -207,6 +208,10 @@ export function patchCar(carSelf: string, patch: CarPatchDto): Promise<ApiRespon
 
 export function deactivateCar(carSelf: string): Promise<ApiResponse<unknown>> {
   return sessionClient.del(carSelf, { accept: MediaTypes.car });
+}
+
+export function fetchCarEarnings(earningsLink: string): Promise<ApiResponse<CarEarningsDto>> {
+  return sessionClient.follow<CarEarningsDto>(earningsLink, { accept: MediaTypes.carEarnings });
 }
 
 // ---- Availabilities (sub-recurso) ----

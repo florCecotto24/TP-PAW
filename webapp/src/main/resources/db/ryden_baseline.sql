@@ -1,4 +1,4 @@
--- Baseline DDL before Flyway V2+ (not a Flyway migration). Idempotent (IF NOT EXISTS).
+-- Baseline DDL before Flyway V2+ (not a Flyway migration), applied only when Flyway has no history.
 
 CREATE TABLE IF NOT EXISTS users(
     id SERIAL PRIMARY KEY,

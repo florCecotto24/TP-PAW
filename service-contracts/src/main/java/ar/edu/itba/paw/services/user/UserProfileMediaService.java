@@ -11,8 +11,8 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
  * Profile-picture and KYC-document writes/reads, extracted from {@link UserService} so the
  * latter stays focused on identity / auth / preference data.
  *
- * <p>The corresponding methods are kept on {@link UserService} (back-compat) and delegate
- * here. New callers SHOULD depend on this contract directly.</p>
+ * The corresponding methods are kept on {@link UserService} (back-compat) and delegate
+ * here. New callers SHOULD depend on this contract directly.
  */
 public interface UserProfileMediaService {
 

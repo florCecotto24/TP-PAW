@@ -40,7 +40,7 @@ public class StoredFileServiceImpl implements StoredFileService {
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findContentById(final long id) {
         // Single seam where StoredFile.data is exposed: the BinaryContent value object is what
-        // controllers consume, so they no longer depend on the JPA entity (issue #16).
+        // controllers consume, so they no longer depend on the JPA entity.
         return storedFileDao.findById(id)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }

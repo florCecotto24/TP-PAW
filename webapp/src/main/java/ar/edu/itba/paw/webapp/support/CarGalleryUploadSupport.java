@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
@@ -14,6 +15,7 @@ public class CarGalleryUploadSupport {
 
     private final CarGalleryMediaService carGalleryMediaService;
 
+    @Autowired
     public CarGalleryUploadSupport(final CarGalleryMediaService carGalleryMediaService) {
         this.carGalleryMediaService = carGalleryMediaService;
     }

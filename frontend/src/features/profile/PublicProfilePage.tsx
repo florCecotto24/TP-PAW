@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useLocation, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
 import { formatDecimal } from '../../i18n/numberFormat';
 import { ApiErrorView, Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
 import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
 import { useUserBrief } from '../browse/hooks';
-import type { ReviewDto, CarSummaryDto } from '../browse/types';
+import type { ReviewDto } from '../browse/types';
 import CarCard from './CarCard';
 import { resolveResourceUri } from '../../api/resourceUri';
 import type { PublicProfileLocationState } from '../../routes/navigationState';
@@ -136,42 +135,22 @@ export default function PublicProfilePage() {
   );
 }
 
-// Réplica de "Ver más" de counterparty-profile.js: sigue el link `next` de
-// paginación (Link header) en vez de re-fetchear con un `page` a mano.
+// Follows the `next` Link header returned by the API when loading more cars.
 function UserCars({ user }: { user: UserDto }) {
   const { t } = useTranslation();
   const carsLink = userCarsLink(user);
 
-  const carsQuery = useQuery({
+  const carsQuery = useInfiniteQuery({
     queryKey: ['profile', 'public', 'cars', carsLink],
-    queryFn: () => fetchUserCars(carsLink as string),
-    enabled: !!carsLink,
+    initialPageParam: carsLink as string,
+    enabled: Boolean(carsLink),
+    queryFn: ({ pageParam }) => fetchUserCars(pageParam),
+    getNextPageParam: (last) => last.page.next ?? undefined,
   });
 
-  const [cars, setCars] = useState<CarSummaryDto[]>([]);
-  const [nextLink, setNextLink] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState(false);
-
-  useEffect(() => {
-    setCars(carsQuery.data?.data ?? []);
-    setNextLink(carsQuery.data?.page.next ?? null);
-  }, [carsQuery.data]);
-
-  async function onLoadMore() {
-    if (!nextLink) return;
-    setLoadingMore(true);
-    setLoadMoreError(false);
-    try {
-      const res = await fetchUserCars(nextLink);
-      setCars((prev) => [...prev, ...res.data]);
-      setNextLink(res.page.next ?? null);
-    } catch {
-      setLoadMoreError(true);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  const cars = carsQuery.data?.pages.flatMap((page) => page.data) ?? [];
+  const hasMore = Boolean(carsQuery.hasNextPage);
+  const loadMoreError = carsQuery.isFetchNextPageError;
 
   return (
     <section className="counterparty-section-card card ry-glass-flat rounded-4 mt-4">
@@ -183,7 +162,7 @@ function UserCars({ user }: { user: UserDto }) {
         {carsQuery.isLoading && (
           <LoadingBlock variant="inline" />
         )}
-        {carsQuery.isError && (
+        {carsQuery.isError && !loadMoreError && (
           <div className="alert alert-danger mb-0" role="alert">
             {t('profile.common.error')}
           </div>
@@ -205,15 +184,15 @@ function UserCars({ user }: { user: UserDto }) {
                 {t('profile.common.error')}
               </div>
             )}
-            {nextLink && (
+            {hasMore && (
               <div className="text-center mt-4">
                 <button
                   type="button"
                   className="btn btn-outline-primary"
-                  onClick={onLoadMore}
-                  disabled={loadingMore}
+                  onClick={() => void carsQuery.fetchNextPage()}
+                  disabled={carsQuery.isFetchingNextPage}
                 >
-                  {loadingMore ? t('profile.common.loading') : t('profile.public.viewMoreCars')}
+                  {carsQuery.isFetchingNextPage ? t('profile.common.loading') : t('profile.public.viewMoreCars')}
                 </button>
               </div>
             )}

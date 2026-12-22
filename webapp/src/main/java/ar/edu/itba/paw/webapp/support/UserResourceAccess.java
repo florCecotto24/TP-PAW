@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +13,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 /**
  * Authorization predicates for user profile resources.
  *
- * <p>The {@code is*} boolean methods are the primary API: they back {@code @PreAuthorize} on the
+ * The {@code is*} boolean methods are the primary API: they back {@code @PreAuthorize} on the
  * JAX-RS resources, so Spring Security's method-security interceptor enforces them declaratively
  * before the resource method runs, throwing {@link AccessDeniedException} on denial (mapped to a
  * 401/403 {@code vnd.paw.error} body by {@code AccessDeniedExceptionMapper}). The {@code require*}
@@ -27,6 +28,7 @@ public final class UserResourceAccess {
     private final ReservationService reservationService;
     private final UserService userService;
 
+    @Autowired
     public UserResourceAccess(final ReservationService reservationService, final UserService userService) {
         this.reservationService = reservationService;
         this.userService = userService;

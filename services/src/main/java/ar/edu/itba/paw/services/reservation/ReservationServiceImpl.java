@@ -32,8 +32,7 @@ import ar.edu.itba.paw.persistence.reservation.ReservationNotificationDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
 
 /**
- * Facade over the split reservation services. The legacy 1.6k-line god class is gone; the
- * implementation now lives in five focused services:
+ * Facade over the split reservation services. The implementation lives in five focused services:
  *
  * <ul>
  *   <li>{@link ReservationQueryService} — reads, search criteria, blocking lookups,
@@ -47,7 +46,7 @@ import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
  *       expiration sweep, refund reminders, refund-overdue sweep + owner blocking.</li>
  * </ul>
  *
- * <p>New consumers should depend on the focused service that matches their use case. This
+ * New consumers should depend on the focused service that matches their use case. This
  * facade exists so the legacy {@link ReservationService} surface keeps working for existing
  * controllers, schedulers, security adapters and tests without having to migrate
  * every call site in the same change.
@@ -61,8 +60,8 @@ public class ReservationServiceImpl implements ReservationService {
      * through {@link ReservationService} for any row read/write. All low-level pass-throughs to the DAO
      * live in the "Sub-service-orchestrated operations" section below.
      *
-     * <p>{@code @Lazy} on the sub-services breaks the bidirectional cycle: this facade injects them
-     * eagerly for high-level orchestration; each one injects this facade lazily for DAO access.</p>
+     * {@code @Lazy} on the sub-services breaks the bidirectional cycle: this facade injects them
+     * eagerly for high-level orchestration; each one injects this facade lazily for DAO access.
      */
     private final ReservationDao reservationDao;
     private final ReservationCarStatsDao reservationCarStatsDao;

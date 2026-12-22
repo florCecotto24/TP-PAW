@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,7 @@ public class CarPictureJpaDao implements CarPictureDao {
 
     private final Clock clock;
 
+    @Autowired
     public CarPictureJpaDao(final Clock clock) {
         this.clock = clock;
     }

@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.config;
 
+import org.springframework.beans.factory.annotation.Autowired;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.ws.rs.ext.ContextResolver;
@@ -18,6 +20,7 @@ public final class JacksonContextResolver implements ContextResolver<ObjectMappe
 
     private final ObjectMapper objectMapper;
 
+    @Autowired
     public JacksonContextResolver(final ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }

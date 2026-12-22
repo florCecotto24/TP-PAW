@@ -7,18 +7,14 @@ import i18n, { isSupported, type Locale } from '../i18n';
 import { queryClient } from '../queryClient';
 
 // =============================================================================
-// Session store (Zustand) — source of truth for auth (LINEAMIENTOS §1.8)
+// Session store (Zustand) — source of truth for auth
 // -----------------------------------------------------------------------------
 // Holds the access/refresh pair, the signed-in user's URN (discovered through
 // Link rel="authenticated-user", NOT through /me) and the UserDto.
 //
 // PERSISTENCE: tokens + URN in localStorage so they survive a page reload.
-//   Trade-off (§1.8): localStorage is readable from JS, so it is exposed to
-//   XSS (an injected script could steal the tokens). The alternative, HttpOnly
-//   cookies, does not apply here because the course requires STATELESS auth
-//   through the Authorization header (no cookies/session). CSP and output
-//   escaping are assumed as the XSS mitigation. The refresh token is long-lived:
-//   a real deployment would shorten or rotate it; here we follow the given contract.
+//   Authentication is stateless via the Authorization header (no session
+//   cookies), relying on CSP and output escaping for XSS mitigation.
 // =============================================================================
 
 const STORAGE_KEY = 'ryden.session';

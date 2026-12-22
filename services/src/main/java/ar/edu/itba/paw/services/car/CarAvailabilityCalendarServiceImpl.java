@@ -37,9 +37,9 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
  * Read-side service that materialises bookable-day calendars and pricing aggregates from the
  * underlying {@code car_availability} rows.
  *
- * <p>Extracted from {@code CarAvailabilityServiceImpl} so each service stays focused: this one
+ * Extracted from {@code CarAvailabilityServiceImpl} so each service stays focused: this one
  * owns "given existing rows + blocking reservations, what does the rider/owner see?", whereas
- * the original service keeps the persistence + mutation + publish-flow validations.</p>
+ * the original service keeps the persistence + mutation + publish-flow validations.
  */
 @Service
 public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalendarService {
@@ -307,10 +307,10 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
      * bookable wall-day set from already-fetched OFFERED availability rows and blocking
      * reservations. Lives here so the per-car and per-batch paths cannot drift.
      *
-     * <p>In-memory day expansion is intentional and bounded: each availability row is a single
+     * In-memory day expansion is intentional and bounded: each availability row is a single
      * period (owner calendar is month-scoped at the HTTP layer; bookable checks operate on the
      * car's offered rows + blocking projections, not the global catalogue). Global browse/search
-     * pagination remains in SQL.</p>
+     * pagination remains in SQL.
      */
     private static SortedSet<LocalDate> computeBookableWallDaysFromRows(
             final List<CarAvailability> rows, final List<BlockingReservationProjection> blockingReservations) {

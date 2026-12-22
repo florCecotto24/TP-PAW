@@ -12,6 +12,7 @@ import javax.validation.Path;
 import javax.validation.Validator;
 import javax.validation.metadata.ConstraintDescriptor;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.NoSuchMessageException;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -31,6 +32,7 @@ public final class FormValidationSupport {
     private final List<org.springframework.validation.Validator> springValidators;
     private final MessageSource messageSource;
 
+    @Autowired
     public FormValidationSupport(
             final Validator validator,
             final List<org.springframework.validation.Validator> springValidators,

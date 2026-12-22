@@ -11,6 +11,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.glassfish.jersey.media.multipart.FormDataBodyPart;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -42,6 +43,7 @@ public final class ReservationMessageHttpSupport {
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
 
+    @Autowired
     public ReservationMessageHttpSupport(
             final ReservationMessageService reservationMessageService,
             final AdminService adminService,

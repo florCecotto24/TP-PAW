@@ -5,7 +5,8 @@ import Button from '../../../components/ryden/primitives/Button';
 import HomeCarouselBlock from '../components/HomeCarouselBlock';
 import ExploreSearchForm from '../components/ExploreSearchForm';
 import HomeHeroCarCard from '../components/home/HomeHeroCarCard';
-import { HOME_CAROUSEL_PAGE_SIZE, pageCount, useCheapestCars, useRecentCars } from '../hooks';
+import { totalPagesFromLinks } from '../../../api/pageLinksCache';
+import { HOME_CAROUSEL_PAGE_SIZE, useCheapestCars, useRecentCars } from '../hooks';
 import { parseHomeCarouselPages, withHomeCarouselPage, type HomeCarouselPageKey } from '../homeCarouselPages';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { paths } from '../../../routes/paths';
@@ -34,8 +35,8 @@ export default function BrowseHomePage() {
   const cheapest = useCheapestCars(cheapestPage);
   const recent = useRecentCars(recentPage);
   const heroCar = cheapestFirstPage.data?.items[0];
-  const cheapestTotalPages = pageCount(cheapest.data?.page?.total, HOME_CAROUSEL_PAGE_SIZE);
-  const recentTotalPages = pageCount(recent.data?.page?.total, HOME_CAROUSEL_PAGE_SIZE);
+  const cheapestTotalPages = totalPagesFromLinks(cheapest.data?.page, HOME_CAROUSEL_PAGE_SIZE);
+  const recentTotalPages = totalPagesFromLinks(recent.data?.page, HOME_CAROUSEL_PAGE_SIZE);
 
   useClampedPage({
     pageIndex: cheapestPage,

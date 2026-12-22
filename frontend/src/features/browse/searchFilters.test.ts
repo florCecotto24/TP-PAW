@@ -6,7 +6,7 @@ import {
   isEmptyFilters,
   parseFilters,
 } from './searchFilters';
-import { useApiDiscoveryStore } from '../../api/apiDiscovery';
+import type { NeighborhoodDto } from './types';
 
 describe('searchFilters multi-select', () => {
   it('testParseFiltersReadsRepeatedPowertrainParams', () => {
@@ -62,24 +62,17 @@ describe('searchFilters multi-select', () => {
 });
 
 describe('searchFilters neighborhoods', () => {
+  const catalog: NeighborhoodDto[] = [
+    { name: 'Palermo', links: { self: 'http://localhost/webapp/api/neighborhoods/3' } },
+    { name: 'Belgrano', links: { self: 'http://localhost/webapp/api/neighborhoods/8' } },
+  ];
+
   it('testTheApiGetsTheNeighborhoodUrnsNotTheirIds', () => {
-    // 1.Arrange — the SPA URL keeps ids; the API index publishes the item template
-    useApiDiscoveryStore.setState({
-      ready: true,
-      index: {
-        links: { self: 'http://localhost/webapp/api/' },
-        resources: {
-          neighborhoods: {
-            href: 'http://localhost/webapp/api/neighborhoods',
-            itemTemplate: 'http://localhost/webapp/api/neighborhoods/{id}',
-            queryParams: [],
-          },
-        },
-      },
-    });
+    // 1.Arrange
+    const filters = parseFilters(new URLSearchParams('neighborhoodId=3&neighborhoodId=8'));
 
     // 2.Act
-    const params = filtersToApiParams(parseFilters(new URLSearchParams('neighborhoodId=3&neighborhoodId=8')));
+    const params = filtersToApiParams(filters, catalog);
 
     // 3.Assert
     expect(params.neighborhood).toEqual([
@@ -87,5 +80,16 @@ describe('searchFilters neighborhoods', () => {
       'http://localhost/webapp/api/neighborhoods/8',
     ]);
     expect(params).not.toHaveProperty('neighborhoodId');
+  });
+
+  it('testUnknownNeighborhoodIdsAreOmittedInsteadOfFabricated', () => {
+    // 1.Arrange
+    const filters = parseFilters(new URLSearchParams('neighborhoodId=3&neighborhoodId=99'));
+
+    // 2.Act
+    const params = filtersToApiParams(filters, catalog);
+
+    // 3.Assert
+    expect(params.neighborhood).toEqual(['http://localhost/webapp/api/neighborhoods/3']);
   });
 });

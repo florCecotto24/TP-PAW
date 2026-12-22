@@ -20,6 +20,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 import javax.ws.rs.core.Variant;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -59,6 +60,7 @@ public final class CarListSupport {
     private final FavCarService favCarService;
     private final CarPictureService carPictureService;
 
+    @Autowired
     public CarListSupport(
             final CarService carService,
             final CarListingPolicyService carListingPolicyService,

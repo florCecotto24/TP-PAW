@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CLIENT_CONFIG_FALLBACK, useClientConfigStore } from '../../api/clientConfig';
 import i18n from '../../i18n';
+import * as accountCodes from './accountCodes';
 import ForgotResetPage from './ForgotResetPage';
+import { rememberReturnTo } from './returnTo';
 
 vi.mock('../../api/apiDiscovery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/apiDiscovery')>()),
@@ -32,7 +34,9 @@ describe('ForgotResetPage', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('es');
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    localStorage.clear();
     useClientConfigStore.setState({ config: null, ready: false });
   });
 
@@ -265,5 +269,76 @@ describe('ForgotResetPage', () => {
 
     // 3.Assert
     expect(screen.getByText('Usá entre 11 y 72 caracteres.')).toBeTruthy();
+  });
+
+  function LocationOutput() {
+    const location = useLocation();
+    return <output aria-label="location">{location.pathname}{location.search}</output>;
+  }
+
+  it('testResetPasswordReturnsToStateDestination', async () => {
+    // 1.Arrange
+    vi.spyOn(accountCodes, 'resetPasswordAndSignIn').mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/forgot-password', search: '?step=reset', state: { from: '/cars/42' } }]}>
+        <Routes>
+          <Route path="/forgot-password" element={<ForgotResetPage />} />
+          <Route path="/cars/42" element={<LocationOutput />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('Código de recuperación'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'una-clave-larga' } });
+    fireEvent.change(screen.getByLabelText('Confirmar nueva contraseña'), { target: { value: 'una-clave-larga' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Restablecer contraseña' }));
+
+    // 3.Assert
+    expect(await screen.findByLabelText('location')).toHaveTextContent('/cars/42');
+  });
+
+  it('testResetPasswordReturnsToRememberedDestinationInNewTab', async () => {
+    // 1.Arrange
+    rememberReturnTo('/cars/99');
+    vi.spyOn(accountCodes, 'resetPasswordAndSignIn').mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={['/forgot-password?step=reset']}>
+        <Routes>
+          <Route path="/forgot-password" element={<ForgotResetPage />} />
+          <Route path="/cars/99" element={<LocationOutput />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('Código de recuperación'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'una-clave-larga' } });
+    fireEvent.change(screen.getByLabelText('Confirmar nueva contraseña'), { target: { value: 'una-clave-larga' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Restablecer contraseña' }));
+
+    // 3.Assert
+    expect(await screen.findByLabelText('location')).toHaveTextContent('/cars/99');
+  });
+
+  it('testClickingHaveCodeUpdatesStepQueryParam', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <LocationOutput />
+        <ForgotResetPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ada@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+
+    // 2.Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya tengo un código' }));
+
+    // 3.Assert
+    expect(screen.getByLabelText('location')).toHaveTextContent('/forgot-password?step=reset');
   });
 });

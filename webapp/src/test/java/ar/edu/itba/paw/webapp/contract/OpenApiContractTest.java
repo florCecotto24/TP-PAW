@@ -30,6 +30,9 @@ import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.dto.rest.ApiIndexLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.AvailabilityLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.BrandLinksDto;
+import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
+import ar.edu.itba.paw.webapp.dto.rest.CarEarningsDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarEarningsLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.FavoriteLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.ModelLinksDto;
@@ -93,6 +96,44 @@ class OpenApiContractTest {
         for (final String value : specValues) {
             assertEquals(value, ReservationRestEnums.toRestName(ReservationRestEnums.parseStatus(value)));
         }
+    }
+
+    @Test
+    void testCarEarningsDtoJsonFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final CarEarningsSummary summary = CarEarningsSummary.builder()
+                .totalEarnings(new BigDecimal("15000.00"))
+                .pendingEarnings(new BigDecimal("5000.00"))
+                .totalDaysRented(6L)
+                .reservationsThisMonth(2L)
+                .pendingReservations(1L)
+                .acceptedReservations(1L)
+                .finishedReservations(1L)
+                .build();
+        final javax.ws.rs.core.UriInfo uriInfo = org.mockito.Mockito.mock(javax.ws.rs.core.UriInfo.class);
+        org.mockito.Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(inv -> javax.ws.rs.core.UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
+        final CarEarningsDto dto = CarEarningsDto.from(summary, 42L, uriInfo);
+        final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "CarEarningsDto");
+
+        // 2.Act
+        final Set<String> wire = OpenApiContractSupport.jsonFieldNames(
+                objectMapper.writeValueAsString(dto), objectMapper);
+
+        // 3.Assert
+        assertEquals(expected, wire);
+    }
+
+    @Test
+    void testCarEarningsEndpointIsDocumented() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
+                openapiYaml, "/cars/{id}/earnings", "get");
+
+        // 3.Assert
+        assertEquals(Set.of("200", "401", "403", "404"), statuses);
     }
 
     @Test
@@ -469,6 +510,7 @@ class OpenApiContractTest {
                 VndMediaType.CAR_SUMMARY_V1_JSON,
                 VndMediaType.CAR_V1_JSON,
                 VndMediaType.CAR_PRIVATE_V1_JSON,
+                VndMediaType.CAR_EARNINGS_V1_JSON,
                 VndMediaType.AVAILABILITY_V1_JSON,
                 VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
                 VndMediaType.BRAND_V1_JSON,
@@ -608,6 +650,7 @@ class OpenApiContractTest {
                 java.util.Map.entry(SelfLinksDto.class, "SelfLinks"),
                 java.util.Map.entry(ApiIndexLinksDto.class, "ApiIndexLinks"),
                 java.util.Map.entry(CarLinksDto.class, "CarLinks"),
+                java.util.Map.entry(CarEarningsLinksDto.class, "CarEarningsLinks"),
                 java.util.Map.entry(ReservationLinksDto.class, "ReservationLinks"),
                 java.util.Map.entry(UserLinksDto.class, "UserLinks"),
                 java.util.Map.entry(AvailabilityLinksDto.class, "AvailabilityLinks"),

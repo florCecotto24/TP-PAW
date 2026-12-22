@@ -5,6 +5,7 @@ import java.util.Locale;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ public final class PhoneNumberValidator implements ConstraintValidator<PhoneNumb
     private final UserValidationPolicy policy;
     private final MessageSource messageSource;
 
+    @Autowired
     public PhoneNumberValidator(final UserValidationPolicy policy, final MessageSource messageSource) {
         this.policy = policy;
         this.messageSource = messageSource;

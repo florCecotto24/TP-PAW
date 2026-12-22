@@ -84,7 +84,7 @@ public class ImageServiceImpl implements ImageService {
     @Transactional(readOnly = true)
     public Optional<BinaryContent> getImageContent(final long id) {
         // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
+        // depend on the JPA entity.
         return imageDao.getImageById(id)
                 .map(img -> new BinaryContent(img.getData(), img.getContentType(), img.getName()));
     }

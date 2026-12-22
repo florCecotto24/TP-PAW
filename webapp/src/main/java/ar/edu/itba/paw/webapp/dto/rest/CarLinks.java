@@ -94,6 +94,7 @@ public final class CarLinks {
                     .withAvailabilities(RestUriUtils.carAvailabilitiesUri(uriInfo, carId).toString())
                     .withBookableSegments(RestUriUtils.carBookableSegmentsUri(uriInfo, carId).toString())
                     .withInsurance(RestUriUtils.carInsuranceUri(uriInfo, carId).toString())
+                    .withEarnings(RestUriUtils.carEarningsUri(uriInfo, carId).toString())
                     .withReviews(RestUriUtils.carReviewsUri(uriInfo, carId).toString())
                     .withSimilar(RestUriUtils.carSimilarUri(uriInfo, carId).toString());
             if (coverPictureId != null && coverPictureId > 0) {

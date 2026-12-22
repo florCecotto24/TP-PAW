@@ -23,6 +23,8 @@ export const MediaTypes = {
   car: 'application/vnd.paw.car.v1+json',
   // Owner/admin detail (includes plate). Same URN as `car`; 403 if Accept private without ACL.
   carPrivate: 'application/vnd.paw.car.private.v1+json',
+  // Owner/admin earnings and reservation metrics for a single car.
+  carEarnings: 'application/vnd.paw.car.earnings.v1+json',
   availability: 'application/vnd.paw.availability.v1+json',
   // The owner's copy of a stored period, with the street number. Same URN; 403 for anyone else.
   availabilityPrivate: 'application/vnd.paw.availability.private.v1+json',

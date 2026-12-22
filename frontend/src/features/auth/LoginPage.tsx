@@ -75,7 +75,7 @@ export default function LoginPage() {
                 {resetEmail !== null && (
                   <>
                     {' '}
-                    <Link to={paths.forgotPassword} state={{ email: resetEmail }} className="alert-link">
+                    <Link to={paths.forgotPassword} state={{ email: resetEmail, ...fromState }} className="alert-link">
                       {t('auth.login.resetPasswordLink')}
                     </Link>
                   </>
@@ -97,7 +97,7 @@ export default function LoginPage() {
               <Form.Group className="mb-3" controlId="password">
                 <div className="d-flex justify-content-between align-items-baseline mb-1">
                   <Form.Label className="mb-0">{t('auth.login.password')}</Form.Label>
-                  <Link to={paths.forgotPassword} className="small text-muted">
+                  <Link to={paths.forgotPassword} state={fromState} className="small text-muted">
                     {t('auth.login.forgotPassword')}
                   </Link>
                 </div>

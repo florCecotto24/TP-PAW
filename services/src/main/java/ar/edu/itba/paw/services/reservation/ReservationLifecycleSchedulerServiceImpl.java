@@ -21,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
@@ -389,5 +391,25 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     public Optional<OffsetDateTime> getCarNextReservationDate(final long ownerId, final long carId) {
         return reservationService.findCarNextActiveReservationDate(
                 ownerId, carId, OffsetDateTime.now(clock));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CarEarningsSummary getCarEarningsSummary(final Car car) {
+        final long ownerId = car.getOwnerId();
+        final long carId = car.getId();
+        final Map<String, Long> byStatus = countCarReservationsByStatus(ownerId, carId);
+        return CarEarningsSummary.builder()
+                .totalEarnings(getCarTotalEarnings(ownerId, carId))
+                .pendingEarnings(getCarPendingEarnings(ownerId, carId))
+                .totalDaysRented(getCarTotalDaysRented(ownerId, carId))
+                .reservationsThisMonth(getCarReservationsThisMonth(ownerId, carId))
+                .nextReservationDate(getCarNextReservationDate(ownerId, carId).orElse(null))
+                .pendingReservations(byStatus.getOrDefault(Reservation.Status.PENDING.dbValue(), 0L))
+                .acceptedReservations(byStatus.getOrDefault(Reservation.Status.ACCEPTED.dbValue(), 0L))
+                .startedReservations(byStatus.getOrDefault(Reservation.Status.STARTED.dbValue(), 0L))
+                .finishedReservations(byStatus.getOrDefault(Reservation.Status.FINISHED.dbValue(), 0L))
+                .cancelledReservations(byStatus.getOrDefault(Reservation.Status.CANCELLED.dbValue(), 0L))
+                .build();
     }
 }

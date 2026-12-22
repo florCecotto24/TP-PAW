@@ -26,10 +26,11 @@ import {
   type ActiveFilterCatalogs,
   type ActiveFilterChipModel,
 } from '../activeFilterChips';
-import { pageCount, useNeighborhoods, useSearchCarsPage } from '../hooks';
+import { useNeighborhoods, useSearchCarsPage } from '../hooks';
 import { filtersToSearchParams, parseFilters, type SearchFilters } from '../searchFilters';
 import { paths } from '../../../routes/paths';
 import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { formatCurrency } from '../../../api/format';
 
 const RESULTS_TITLE_ID = 'search-results-title';
@@ -41,12 +42,13 @@ export default function SearchPage() {
   const location = useLocation();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const pageIndex = pageIndexFromParams(searchParams);
-  const search = useSearchCarsPage(filters, pageIndex + 1, SEARCH_PAGE_SIZE);
+  const search = useSearchCarsPage(filters, pageIndex + 1);
   const neighborhoods = useNeighborhoods();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const cars = search.data?.items ?? [];
   const total = search.data?.page.total;
-  const totalPages = pageCount(total, SEARCH_PAGE_SIZE);
+  const effectivePageSize = pageSizeFromLinks(search.data?.page, SEARCH_PAGE_SIZE);
+  const totalPages = totalPagesFromLinks(search.data?.page, effectivePageSize);
   const loaded = !search.isLoading && !search.isError;
 
   useEffect(() => {
@@ -96,8 +98,8 @@ export default function SearchPage() {
 
   const baseUrl = searchBasePath(searchParams);
   const activeFilters = hasActiveSearchFilters(searchParams);
-  const firstItem = total != null && total > 0 ? pageIndex * SEARCH_PAGE_SIZE + 1 : 0;
-  const lastItem = total != null ? Math.min((pageIndex + 1) * SEARCH_PAGE_SIZE, total) : 0;
+  const firstItem = total != null && total > 0 ? pageIndex * effectivePageSize + 1 : 0;
+  const lastItem = total != null ? Math.min((pageIndex + 1) * effectivePageSize, total) : 0;
 
   const panelProps = { filters, catalogs, onChange: applyFilters };
 

@@ -9,8 +9,8 @@ import ar.edu.itba.paw.exception.MessageKeys;
  * does not allow self-cancellation (e.g. already cancelled, completed, or otherwise
  * outside the rider/owner-cancellable window).
  *
- * <p>Controllers should surface the localised message via flash attribute and redirect
- * back to the reservation detail page — the user still has access to the reservation.</p>
+ * Controllers should surface the localised message via flash attribute and redirect
+ * back to the reservation detail page — the user still has access to the reservation.
  */
 public final class ReservationCancelNotAllowedException extends ReservationException {
 

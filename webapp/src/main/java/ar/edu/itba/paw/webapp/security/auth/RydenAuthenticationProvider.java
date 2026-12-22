@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -56,6 +57,7 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
     private final PasswordResetService passwordResetService;
     private final PasswordEncoder passwordEncoder;
 
+    @Autowired
     public RydenAuthenticationProvider(
             final UserService userService,
             final EmailVerificationService emailVerificationService,

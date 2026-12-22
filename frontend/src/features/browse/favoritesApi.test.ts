@@ -76,7 +76,7 @@ describe('favorites api', () => {
 
   it('testRemoveFavoriteDeletesTheFavoriteOwnUrn', async () => {
     // 1.Arrange
-    favoritesOnServer = [{ car: CAR, links: { self: FAVORITE_SELF } }];
+    favoritesOnServer = [{ links: { self: FAVORITE_SELF, car: CAR } }];
     // 2.Act
     await removeFavorite(FAVORITES, CAR);
     // 3.Assert

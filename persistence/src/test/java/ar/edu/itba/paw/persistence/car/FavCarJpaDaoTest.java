@@ -287,7 +287,8 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
 
         // 2. Act
-        final Optional<FavCar> favorite = dao.findFavorite(carId, viewerId);
+        final Optional<FavCar> favorite =
+                dao.findFavorite(carId, viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED));
 
         // 3. Assert
         Assertions.assertTrue(favorite.isPresent());
@@ -299,7 +300,51 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         final long carId = insertCar("FAV105", "active");
 
         // 2. Act
-        final Optional<FavCar> favorite = dao.findFavorite(carId, viewerId);
+        final Optional<FavCar> favorite =
+                dao.findFavorite(carId, viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED));
+
+        // 3. Assert
+        Assertions.assertTrue(favorite.isEmpty());
+    }
+
+    @Test
+    void testFindFavoriteReturnsPausedCarWhenAllowed() {
+        // 1. Arrange
+        final long carId = insertCar("FAV106", "paused");
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act
+        final Optional<FavCar> favorite =
+                dao.findFavorite(carId, viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED));
+
+        // 3. Assert
+        Assertions.assertTrue(favorite.isPresent());
+    }
+
+    @Test
+    void testFindFavoriteReturnsEmptyWhenCarStatusIsNotAllowed() {
+        // 1. Arrange
+        final long carId = insertCar("FAV107", "deactivated");
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act
+        final Optional<FavCar> favorite =
+                dao.findFavorite(carId, viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED));
+
+        // 3. Assert
+        Assertions.assertTrue(favorite.isEmpty());
+    }
+
+    @Test
+    void testFindFavoriteReturnsEmptyWhenCarOwnerIsBlocked() {
+        // 1. Arrange
+        final long carId = insertCar("FAV108", "active");
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE id = ?", ownerId);
+
+        // 2. Act
+        final Optional<FavCar> favorite =
+                dao.findFavorite(carId, viewerId, Set.of(Car.Status.ACTIVE, Car.Status.PAUSED));
 
         // 3. Assert
         Assertions.assertTrue(favorite.isEmpty());

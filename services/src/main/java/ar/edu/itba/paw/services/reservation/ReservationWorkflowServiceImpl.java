@@ -49,8 +49,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * {@link ReservationMailComposer}; the refund-obligation email that follows a confirmed
  * cancellation to {@link ReservationPaymentService}.
  *
- * <p>Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).</p>
+ * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
+ * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
  */
 @Service
 public class ReservationWorkflowServiceImpl implements ReservationWorkflowService {
@@ -245,7 +245,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(fromDateTime);
             endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(untilDateTime);
         } catch (final DateTimeParseException e) {
-            throw new RiderReservationException(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
+            throw RiderReservationException.wrapping(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
         }
         if (!endDate.isAfter(startDate)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_END_NOT_AFTER_START);
@@ -465,8 +465,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (!OffsetDateTime.now(clock).isAfter(r.getEndDate())) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
-        // ACCEPTED or STARTED is the usual case. A FINISHED reservation without the return marked may still be
-        // marked, so the owner can review it: a review requires carReturned.
+        // ACCEPTED/STARTED follow the normal flow; FINISHED without carReturned lets the owner
+        // unblock their review (review submission requires carReturned).
         if (r.getStatus() != Reservation.Status.ACCEPTED
                 && r.getStatus() != Reservation.Status.STARTED
                 && r.getStatus() != Reservation.Status.FINISHED) {

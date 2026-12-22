@@ -13,7 +13,7 @@ import ar.edu.itba.paw.models.email.reservation.OwnerRefundProofObligationEmailP
  * Owner-facing transactional emails (listing lifecycle, payment-proof receipts, refund-proof
  * obligations, blocked notices, and bulk listing deletion). Extracted from {@link EmailService}.
  *
- * <p>{@link EmailService} keeps these methods declared (back-compat) and delegates here.</p>
+ * {@link EmailService} keeps these methods declared (back-compat) and delegates here.
  */
 public interface OwnerListingEmailService {
 

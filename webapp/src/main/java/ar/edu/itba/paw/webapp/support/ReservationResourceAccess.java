@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,7 @@ public final class ReservationResourceAccess {
 
     private final ReservationService reservationService;
 
+    @Autowired
     public ReservationResourceAccess(final ReservationService reservationService) {
         this.reservationService = reservationService;
     }

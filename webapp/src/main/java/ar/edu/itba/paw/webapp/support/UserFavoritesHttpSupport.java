@@ -9,6 +9,7 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -19,6 +20,7 @@ import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.dto.rest.FavoriteCreateDto;
 import ar.edu.itba.paw.webapp.dto.rest.FavoriteDto;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
@@ -33,6 +35,7 @@ public final class UserFavoritesHttpSupport {
     private final UserService userService;
     private final FavCarService favCarService;
 
+    @Autowired
     public UserFavoritesHttpSupport(final UserService userService, final FavCarService favCarService) {
         this.userService = userService;
         this.favCarService = favCarService;
@@ -75,7 +78,7 @@ public final class UserFavoritesHttpSupport {
     }
 
     /** {@code POST}: creates the favorite of the car named by URN in the body; {@code 201} + {@code Location}. */
-    public Response create(final long userId, final FavoriteDto body, final UriInfo uriInfo) {
+    public Response create(final long userId, final FavoriteCreateDto body, final UriInfo uriInfo) {
         requireUser(userId);
         if (body.getCar() == null || body.getCar().isBlank()) {
             throw new BadRequestException("The favorite needs the car URN.");

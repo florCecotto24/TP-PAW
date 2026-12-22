@@ -1,3 +1,4 @@
+import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import PriceRangeFields, { type PriceRangeFieldsProps } from './PriceRangeFields';
 
@@ -8,14 +9,12 @@ export default function PriceFilterDropdown({ idPrefix, priceMin, priceMax, onAp
   const active = priceMin != null || priceMax != null;
 
   return (
-    <div className="dropdown explore-filter-dropdown mx-1 my-1">
-      <button
+    <Dropdown autoClose="outside" className="explore-filter-dropdown mx-1 my-1">
+      <Dropdown.Toggle
+        as="button"
         className="btn btn-light border dropdown-toggle rounded-4 d-inline-flex align-items-center gap-1"
         type="button"
         id={toggleId}
-        data-bs-toggle="dropdown"
-        data-bs-auto-close="outside"
-        aria-expanded="false"
         aria-haspopup="true"
         aria-label={t('exploreFilterDropdown.ariaLabel', { filter: label })}
       >
@@ -23,14 +22,15 @@ export default function PriceFilterDropdown({ idPrefix, priceMin, priceMax, onAp
         <span className={`badge text-bg-primary rounded-pill${active ? '' : ' d-none'}`} data-filter-count="true">
           1
         </span>
-      </button>
-      <div
+      </Dropdown.Toggle>
+      <Dropdown.Menu
+        renderOnMount
         className="dropdown-menu explore-filter-dropdown__panel p-3"
         style={{ minWidth: '20rem' }}
         aria-labelledby={toggleId}
       >
         <PriceRangeFields idPrefix={idPrefix} priceMin={priceMin} priceMax={priceMax} onApply={onApply} />
-      </div>
-    </div>
+      </Dropdown.Menu>
+    </Dropdown>
   );
 }

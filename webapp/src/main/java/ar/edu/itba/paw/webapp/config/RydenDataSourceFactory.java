@@ -9,9 +9,10 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 /**
- * PostgreSQL: applies {@code classpath:db/ryden_baseline.sql} (idempotent baseline, not Flyway),
- * then Flyway on {@code classpath:db/migration} (V2 onward). {@code baselineOnMigrate} at version 1
- * tags schemas that already have baseline tables so only incremental migrations run.
+ * PostgreSQL: applies {@code classpath:db/ryden_baseline.sql} only when Flyway has no applied
+ * history (fresh databases), then runs Flyway on {@code classpath:db/migration} (V2 onward).
+ * {@code baselineOnMigrate} at version 1 tags schemas that already have baseline tables so only
+ * incremental migrations run.
  */
 public final class RydenDataSourceFactory {
 
@@ -44,8 +45,6 @@ public final class RydenDataSourceFactory {
         final HikariDataSource dataSource = new HikariDataSource(poolConfig(url, username, password));
 
         try {
-            applyBaselineScript(dataSource);
-
             final Flyway flyway = Flyway.configure()
                     .dataSource(dataSource)
                     .locations("classpath:db/migration")
@@ -53,6 +52,9 @@ public final class RydenDataSourceFactory {
                     .baselineVersion("1")
                     .failOnMissingLocations(true)
                     .load();
+            if (flyway.info().applied().length == 0) {
+                applyBaselineScript(dataSource);
+            }
             flyway.migrate();
         } catch (final RuntimeException e) {
             dataSource.close();

@@ -21,6 +21,8 @@ export default function VerifyEmailPage() {
   const location = useLocation();
 
   const navigationState = location.state as { email?: string; registered?: boolean } | null;
+  const from = readFromState(location.state);
+  const fromState = from ? { from } : undefined;
   const emailFromReset = navigationState?.registered ? undefined : navigationState?.email;
   const emailFromLink = navigationState?.email ?? '';
   const [email, setEmail] = useState(emailFromLink);
@@ -145,7 +147,7 @@ export default function VerifyEmailPage() {
 
             <p className="text-center mt-3 small mb-1">
               <span className="text-muted">{t('auth.verify.alreadyVerified')}</span>
-              <Link className="ms-1" to={paths.login}>
+              <Link className="ms-1" to={paths.login} state={fromState}>
                 {t('auth.login.submit')}
               </Link>
             </p>

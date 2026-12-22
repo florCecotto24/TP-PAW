@@ -5,7 +5,7 @@ import { paths } from '../../routes/paths';
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS } from './types';
 import type { NeighborhoodDto } from './types';
 
-export const SEARCH_PAGE_SIZE = 12;
+export const SEARCH_PAGE_SIZE = 8;
 
 /** Mapeo sort API REST ↔ sort que la SPA guarda en su URL ({@code field,direction}). */
 export function apiSortToUrlSort(sort?: CarSort): string {

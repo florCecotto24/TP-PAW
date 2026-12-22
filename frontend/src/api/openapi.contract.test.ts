@@ -222,6 +222,28 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(frontendShape).toEqual(spec);
   });
 
+  it('testCarEarningsDtoShapeMatchesOpenApi', () => {
+    // 1.Arrange
+    const spec = schemaProperties(yaml, 'CarEarningsDto');
+    const frontendShape = [
+      'totalEarnings',
+      'pendingEarnings',
+      'totalDaysRented',
+      'reservationsThisMonth',
+      'totalReservations',
+      'nextReservationDate',
+      'reservationsByStatus',
+      'links',
+    ];
+
+    // 2.Act
+    frontendShape.sort();
+    spec.sort();
+
+    // 3.Assert
+    expect(frontendShape).toEqual(spec);
+  });
+
   it('testCarDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'CarDto');
@@ -353,36 +375,29 @@ describe('openapi.yaml contract (frontend)', () => {
   });
 
   it('testFiltersToApiParamsOnlyEmitOpenApiCarSearchQueryParams', () => {
-    // 1.Arrange — the neighborhoods' URNs come from the item template the API index publishes
-    useApiDiscoveryStore.setState({
-      ready: true,
-      index: {
-        links: { self: 'http://localhost/webapp/api/' },
-        resources: {
-          neighborhoods: {
-            href: 'http://localhost/webapp/api/neighborhoods',
-            itemTemplate: 'http://localhost/webapp/api/neighborhoods/{id}',
-            queryParams: [],
-          },
-        },
-      },
-    });
+    // 1.Arrange
     const specParams = new Set(openapiCarSearchQueryParams(yaml));
-    const sample = filtersToApiParams({
-      q: 'corolla',
-      category: ['sedan'],
-      transmission: ['automatic'],
-      powertrain: ['hybrid', 'gasoline'],
-      priceMin: 10,
-      priceMax: 50,
-      priceMarket: ['below_market'],
-      rating: ['4', '5'],
-      neighborhoodIds: [7, 8],
-      flexible: true,
-      flexMonth: '2026-07',
-      flexDays: 5,
-      sort: 'price_asc',
-    });
+    const sample = filtersToApiParams(
+      {
+        q: 'corolla',
+        category: ['sedan'],
+        transmission: ['automatic'],
+        powertrain: ['hybrid', 'gasoline'],
+        priceMin: 10,
+        priceMax: 50,
+        priceMarket: ['below_market'],
+        rating: ['4', '5'],
+        neighborhoodIds: [7, 8],
+        flexible: true,
+        flexMonth: '2026-07',
+        flexDays: 5,
+        sort: 'price_asc',
+      },
+      [
+        { name: 'Palermo', links: { self: 'http://localhost/webapp/api/neighborhoods/7' } },
+        { name: 'Recoleta', links: { self: 'http://localhost/webapp/api/neighborhoods/8' } },
+      ],
+    );
 
     // 2.Act
     const unknown = Object.keys(sample).filter((key) => !specParams.has(key));

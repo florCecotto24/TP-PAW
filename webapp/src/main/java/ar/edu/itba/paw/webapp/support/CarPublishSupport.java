@@ -12,6 +12,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.glassfish.jersey.media.multipart.FormDataBodyPart;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,6 +49,7 @@ public final class CarPublishSupport {
     private final CarPictureService carPictureService;
     private final CarGalleryUploadPolicy carGalleryUploadPolicy;
 
+    @Autowired
     public CarPublishSupport(
             final CarService carService,
             final CarPublishingService carPublishingService,

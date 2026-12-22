@@ -8,6 +8,7 @@ import java.util.Map;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,7 @@ public final class ListingPricePerDayValidator
     private String belowMinMessageKey;
     private String digitsMessageKey;
 
+    @Autowired
     public ListingPricePerDayValidator(
             final ListingFormValidationPolicy policy, final MessageSource messageSource) {
         this.policy = policy;

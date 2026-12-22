@@ -12,7 +12,7 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
  * sweep triggered by overdue refunds. The rest of the rental flow lives in
  * {@link ReservationWorkflowService}.
  *
- * <p>The legacy {@link ReservationService} facade still exposes this surface to existing
+ * The legacy {@link ReservationService} facade still exposes this surface to existing
  * callers; new consumers should depend on this interface directly.
  */
 public interface ReservationPaymentService {

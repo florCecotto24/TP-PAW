@@ -14,7 +14,7 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
  * and edit endpoints can re-use the exact same validations without duplicating the
  * underlying calendar / billable-day math.
  *
- * <p>Validation methods throw {@link ar.edu.itba.paw.exception.reservation.RiderReservationException}
+ * Validation methods throw {@link ar.edu.itba.paw.exception.reservation.RiderReservationException}
  * with the appropriate {@link ar.edu.itba.paw.exception.MessageKeys} when the rider input
  * violates the rule, and {@link ar.edu.itba.paw.exception.reservation.ReservationNotFoundException} when
  * the car does not exist.

@@ -19,7 +19,7 @@ import ar.edu.itba.paw.persistence.reservation.ReservationAvailabilityDao;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /**
- * Phase 7e coverage: pure N:N bridge. Per-day price is reconstructed by filtering candidates by date
+ * Pure N:N bridge. Per-day price is reconstructed by filtering candidates by date
  * range and picking the latest {@code createdAt}; no segmentation is persisted.
  */
 class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {

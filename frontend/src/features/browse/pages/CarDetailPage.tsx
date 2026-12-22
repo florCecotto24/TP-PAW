@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiErrorView, LoadingBlock, SimilarVehiclesHeader } from '../../../components/ryden';
 import { ApiError } from '../../../api/client';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
-import { pageIndexFromParams, pagelessUrl, totalPagesOf } from '../../../api/pageParam';
+import { pageIndexFromParams, pagelessUrl } from '../../../api/pageParam';
+import { totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { idFromUri, sameResource } from '../../../api/uri';
 import { useSessionStore } from '../../../session/sessionStore';
 import { carDetail, paths } from '../../../routes/paths';
@@ -73,10 +74,10 @@ export default function CarDetailPage() {
   const reviewPage = pageIndexFromParams(searchParams, REVIEW_PAGE_PARAM);
   const reviewsIsListView = searchParams.get('reviewsView') === 'list';
 
-  const reviewsQuery = useCarReviewsPage(car?.links?.reviews, reviewPage, CAR_REVIEWS_PAGE_SIZE);
+  const reviewsQuery = useCarReviewsPage(car?.links?.reviews, reviewPage);
   const reviewItems = reviewsQuery.data?.items ?? EMPTY_REVIEW_ITEMS;
   const reviewTotal = reviewsQuery.data?.page.total ?? 0;
-  const reviewPageCount = totalPagesOf(reviewTotal, CAR_REVIEWS_PAGE_SIZE);
+  const reviewPageCount = totalPagesFromLinks(reviewsQuery.data?.page, CAR_REVIEWS_PAGE_SIZE);
   useClampedPage({
     pageIndex: reviewPage,
     totalPages: reviewPageCount,

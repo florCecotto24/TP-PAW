@@ -9,6 +9,7 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
@@ -43,6 +44,7 @@ public final class ModelCatalogSupport {
     private final CatalogResourceAccess catalogResourceAccess;
     private final CarResourceAccess carResourceAccess;
 
+    @Autowired
     public ModelCatalogSupport(
             final CarBrandService carBrandService,
             final CarModelService carModelService,

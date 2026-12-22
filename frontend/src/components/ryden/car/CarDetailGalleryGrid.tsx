@@ -16,7 +16,8 @@ export interface GalleryMediaItem {
 
 export interface CarDetailGalleryGridProps {
   mediaItems: GalleryMediaItem[];
-  modalId: string;
+  modalId?: string;
+  onOpenAtIndex?: (index: number) => void;
 }
 
 const GRID_TILES = 3;
@@ -25,14 +26,14 @@ function GalleryTile({
   item,
   index,
   total,
-  modalId,
   className,
+  onOpenAtIndex,
 }: {
   item: GalleryMediaItem;
   index: number;
   total: number;
-  modalId: string;
   className: string;
+  onOpenAtIndex?: (index: number) => void;
 }) {
   const { t } = useTranslation();
   const name = t(item.video ? 'carDetailGallery.videoTile' : 'carDetailGallery.photoTile', {
@@ -44,8 +45,7 @@ function GalleryTile({
     <button
       type="button"
       className={`ry-gallery-tile ${className}`}
-      data-bs-toggle="modal"
-      data-bs-target={`#${modalId}`}
+      onClick={() => onOpenAtIndex?.(index)}
       aria-label={name}
     >
       {item.video ? (
@@ -87,7 +87,10 @@ function GalleryTile({
 }
 
 /** The detail gallery: the main photo and up to two tiles; every tile and the button open the modal. */
-export default function CarDetailGalleryGrid({ mediaItems, modalId }: CarDetailGalleryGridProps) {
+export default function CarDetailGalleryGrid({
+  mediaItems,
+  onOpenAtIndex,
+}: CarDetailGalleryGridProps) {
   const { t } = useTranslation();
   const total = mediaItems.length;
 
@@ -109,14 +112,13 @@ export default function CarDetailGalleryGrid({ mediaItems, modalId }: CarDetailG
           item={shown[0]}
           index={0}
           total={total}
-          modalId={modalId}
           className="ry-gallery-tile--main"
+          onOpenAtIndex={onOpenAtIndex}
         />
         <button
           type="button"
           className="btn btn-secondary ry-gallery__all"
-          data-bs-toggle="modal"
-          data-bs-target={`#${modalId}`}
+          onClick={() => onOpenAtIndex?.(0)}
         >
           <i className="bi bi-grid" aria-hidden="true"></i>
           {t('carDetailGallery.openAll', { count: total })}
@@ -128,8 +130,8 @@ export default function CarDetailGalleryGrid({ mediaItems, modalId }: CarDetailG
           item={item}
           index={i + 1}
           total={total}
-          modalId={modalId}
           className="ry-gallery-tile--side"
+          onOpenAtIndex={onOpenAtIndex}
         />
       ))}
     </div>

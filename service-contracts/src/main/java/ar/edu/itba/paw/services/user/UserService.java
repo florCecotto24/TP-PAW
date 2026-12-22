@@ -346,8 +346,8 @@ public interface UserService {
      * Anonymizes the user row and marks it deleted (see {@link User#anonymize}); the row is never removed.
      * The password hash is replaced by the hash of a random secret that is thrown away.
      *
-     * <p>Only for {@link UserAccountDeletionService}, which first releases the account's cars, favorites,
-     * files and codes in the same transaction. No-op for an unknown id.</p>
+     * Only for {@link UserAccountDeletionService}, which first releases the account's cars, favorites,
+     * files and codes in the same transaction. No-op for an unknown id.
      */
     void markDeleted(long userId);
 }

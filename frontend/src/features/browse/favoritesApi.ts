@@ -6,10 +6,8 @@ import type { Links } from '../../api/types';
 import { sessionClient } from '../../session/sessionStore';
 
 export interface FavoriteDto {
-  /** Canonical car URN. */
-  car: string;
   createdAt?: string;
-  links: Links & { car?: string; user?: string };
+  links: Links & { car: string; user?: string };
 }
 
 /** The user's favorite for `carSelf` (`GET favorites?car=<URN>`), or `null` when it is not a favorite. */

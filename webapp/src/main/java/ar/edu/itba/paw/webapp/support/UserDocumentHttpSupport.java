@@ -10,6 +10,7 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -29,6 +30,7 @@ public final class UserDocumentHttpSupport {
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
 
+    @Autowired
     public UserDocumentHttpSupport(
             final UserService userService,
             final BinaryPayloadSupport binaryPayloadSupport,

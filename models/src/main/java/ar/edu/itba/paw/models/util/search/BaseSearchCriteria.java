@@ -6,9 +6,9 @@ import java.util.List;
 /**
  * Common immutable filters, paging, and sort shared by all search criteria types.
  *
- * <p>Callers are expected to supply a positive {@code pageSize} (the controller layer reads the
+ * Callers are expected to supply a positive {@code pageSize} (the controller layer reads the
  * page size from its pagination properties and threads it through). A non-positive value is
- * defensively clamped to {@code 1} so the criteria still produces a well-formed SQL window.</p>
+ * defensively clamped to {@code 1} so the criteria still produces a well-formed SQL window.
  */
 public abstract class BaseSearchCriteria {
 

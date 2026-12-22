@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.support;
 import java.io.IOException;
 import java.io.InputStream;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.exception.PayloadTooLargeException;
@@ -14,6 +15,7 @@ public final class BinaryPayloadSupport {
 
     private final FormValidationSupport formValidationSupport;
 
+    @Autowired
     public BinaryPayloadSupport(final FormValidationSupport formValidationSupport) {
         this.formValidationSupport = formValidationSupport;
     }

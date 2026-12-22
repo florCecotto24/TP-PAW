@@ -99,7 +99,20 @@ class CarLinksTest {
 
         // 3.Assert — hyphenated names as in openapi.yaml, never the Java field names
         Assertions.assertEquals(java.util.Set.of("self", "owner", "model", "brand", "price-insight", "pictures",
-                "availabilities", "bookable-segments", "insurance", "reviews", "similar", "cover"), relations);
+                "availabilities", "bookable-segments", "insurance", "earnings", "reviews", "similar", "cover"),
+                relations);
+    }
+
+    @Test
+    void testEarningsLinkPointsToCarEarningsSubResource() {
+        // 1.Arrange
+        final Car car = carWithModel(true);
+
+        // 2.Act
+        final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
+
+        // 3.Assert
+        Assertions.assertEquals(BASE + "cars/42/earnings", links.getEarnings());
     }
 
     @Test

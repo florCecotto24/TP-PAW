@@ -6,7 +6,12 @@ public final class EmailAlreadyExistsException extends UserException {
         super(messageCode, args);
     }
 
-    public EmailAlreadyExistsException(final Throwable cause, final String messageCode, final Object... args) {
+    private EmailAlreadyExistsException(final Throwable cause, final String messageCode, final Object... args) {
         super(cause, messageCode, args);
+    }
+
+    public static EmailAlreadyExistsException wrapping(
+            final Throwable cause, final String messageCode, final Object... args) {
+        return new EmailAlreadyExistsException(cause, messageCode, args);
     }
 }

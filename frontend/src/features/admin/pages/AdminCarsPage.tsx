@@ -4,7 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { collectionQueryPath } from '../../../api/apiDiscovery';
 import { MediaTypes } from '../../../api/mediaTypes';
-import { pageIndexFromParams, totalPagesOf, withPageIndex } from '../../../api/pageParam';
+import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { sameResource } from '../../../api/uri';
@@ -42,10 +43,11 @@ export default function AdminCarsPage() {
     return collectionQueryPath('cars', { status: statusFilter || 'all' });
   }, [statusFilter]);
 
-  const list = usePagedList<CarDto>(listPath, MediaTypes.carPrivate, pageIndex + 1, ADMIN_PAGE_SIZE, [statusFilter]);
+  const list = usePagedList<CarDto>(listPath, MediaTypes.carPrivate, pageIndex + 1, undefined, [statusFilter]);
+  const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_PAGE_SIZE);
   useClampedPage({
     pageIndex,
-    totalPages: totalPagesOf(list.page.total, ADMIN_PAGE_SIZE),
+    totalPages: totalPagesFromLinks(list.page, effectivePageSize),
     ready: !list.loading && !list.error,
   });
 
@@ -177,7 +179,7 @@ export default function AdminCarsPage() {
         </div>
       ) : null}
 
-      <AdminPagination total={list.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
+      <AdminPagination total={list.page.total} pageSize={effectivePageSize} currentPage={pageIndex} />
 
       <ConfirmModal
         id="adminCarStatusModal"

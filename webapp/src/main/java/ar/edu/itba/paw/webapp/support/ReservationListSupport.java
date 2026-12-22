@@ -11,6 +11,7 @@ import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -37,6 +38,7 @@ public final class ReservationListSupport {
     private final ReservationService reservationService;
     private final AdminService adminService;
 
+    @Autowired
     public ReservationListSupport(final ReservationService reservationService, final AdminService adminService) {
         this.reservationService = reservationService;
         this.adminService = adminService;

@@ -113,7 +113,9 @@ class UserFavoritesHttpTest {
                 json(api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON, basic(RIDER))).get(0);
 
         // 3.Assert
-        assertTrue(favorite.path("car").asText().endsWith("/api/cars/" + favoritedCarId), favorite::toString);
+        assertTrue(!favorite.has("car"), favorite::toString);
+        assertTrue(favorite.path("links").path("car").asText().endsWith("/api/cars/" + favoritedCarId),
+                favorite::toString);
         assertNotNull(favorite.path("createdAt").textValue());
         assertTrue(favorite.path("links").path("self").asText().endsWith(favorites(RIDER) + "/" + favoritedCarId),
                 favorite::toString);
@@ -204,7 +206,10 @@ class UserFavoritesHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals(VndMediaType.FAVORITE_V1_JSON, response.getContentType().split(";")[0]);
-        assertTrue(json(response).path("car").asText().endsWith("/api/cars/" + favoritedCarId));
+        final JsonNode favorite = json(response);
+        assertTrue(!favorite.has("car"), favorite::toString);
+        assertTrue(favorite.path("links").path("car").asText().endsWith("/api/cars/" + favoritedCarId),
+                favorite::toString);
     }
 
     @Test
@@ -348,6 +353,59 @@ class UserFavoritesHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "fav_cars"));
+    }
+
+    @Test
+    void testRemovingAFavoriteOfAPausedCarAnswersNoContentAndDeletesIt() throws Exception {
+        // 1.Arrange — the favorited car is paused
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", favoritedCarId);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.delete(favorites(RIDER) + "/" + favoritedCarId, null, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "fav_cars"));
+    }
+
+    @Test
+    void testAFavoriteOfADeactivatedCarIsNotFoundByCar() throws Exception {
+        // 1.Arrange — the favorited car is deactivated
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", favoritedCarId);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                favorites(RIDER) + "/" + favoritedCarId, VndMediaType.FAVORITE_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testFilteringFavoritesByADeactivatedCarIsNoContent() throws Exception {
+        // 1.Arrange — the favorited car is deactivated
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", favoritedCarId);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON,
+                basic(RIDER), request -> request.setQueryString("car=/api/cars/" + favoritedCarId));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
+    void testAFavoriteOfABlockedOwnersCarIsNotFoundByCar() throws Exception {
+        // 1.Arrange — the owner of the favorited car is blocked
+        jdbcTemplate.update("UPDATE users SET blocked = TRUE, block_reason = 'ADMIN' WHERE email = ?", OWNER);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                favorites(RIDER) + "/" + favoritedCarId, VndMediaType.FAVORITE_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
     @Test

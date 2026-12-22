@@ -6,6 +6,9 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
 
+import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
+
 /**
  * Scheduled jobs and per-car analytics that depend on reservation data but are not part of
  * the rider-facing lifecycle. Specifically:
@@ -17,7 +20,7 @@ import java.util.Optional;
  *       reservations this month, and the next active reservation date.</li>
  * </ul>
  *
- * <p>Payment / refund reminders and the refund-overdue sweep live in
+ * Payment / refund reminders and the refund-overdue sweep live in
  * {@link ReservationPaymentService}.
  */
 public interface ReservationLifecycleSchedulerService {
@@ -69,4 +72,7 @@ public interface ReservationLifecycleSchedulerService {
 
     /** Earliest {@code start_date} of an {@code accepted} or {@code started} reservation strictly after now. */
     Optional<OffsetDateTime> getCarNextReservationDate(long ownerId, long carId);
+
+    /** Aggregated earnings and reservation counts for {@code car}'s owner dashboard. */
+    CarEarningsSummary getCarEarningsSummary(Car car);
 }

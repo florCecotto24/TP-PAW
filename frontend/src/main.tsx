@@ -11,7 +11,6 @@ import '@fontsource-variable/encode-sans/wght.css';
 // Flatpickr base styles ANTES de styles/components/*.css, que trae los overrides del tema
 // Ryden para los calendarios inline (galería de precios por día, días reservados…).
 import 'flatpickr/dist/flatpickr.css';
-import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import './styles/components/forms-and-modals.css';
 import './styles/components/search-car-detail-reservations.css';
 import './styles/components/reservation-chat.css';

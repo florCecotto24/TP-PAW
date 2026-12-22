@@ -5,6 +5,7 @@ import java.util.Locale;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ public final class OptionalCbuValidator implements ConstraintValidator<OptionalC
 
     private final MessageSource messageSource;
 
+    @Autowired
     public OptionalCbuValidator(final MessageSource messageSource) {
         this.messageSource = messageSource;
     }

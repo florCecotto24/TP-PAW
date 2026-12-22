@@ -32,13 +32,13 @@ import ar.edu.itba.paw.persistence.car.CarSearchDao;
  * ({@link PostgresCarSearchTestConfig}), so the schema can never drift from what {@code CarJpaDao}
  * actually queries.
  *
- * <p>Scenario: a car with a whole month {@code OFFERED} and no reservations (plenty of free
+ * Scenario: a car with a whole month {@code OFFERED} and no reservations (plenty of free
  * windows), one fully booked except for a too-short tail (no valid window), and one booked to
  * leave an <em>exactly</em> {@code flexibleDays}-long tail (boundary case) — this exercises the
  * {@code GREATEST}/{@code LEAST}/{@code - (flexibleDays - 1)} window-bound arithmetic, not just
  * "the query doesn't throw".
  *
- * <p>Deliberately named {@code *IT} (not {@code *Test}): Surefire's default include pattern does
+ * Deliberately named {@code *IT} (not {@code *Test}): Surefire's default include pattern does
  * NOT pick up {@code *IT} classes, so {@code mvn test} / {@code mvn clean install} / {@code mvn
  * clean package} are completely unaffected by this class — it only runs when explicitly requested,
  * so a missing local Docker daemon can never break the standard build. Run it explicitly (Docker

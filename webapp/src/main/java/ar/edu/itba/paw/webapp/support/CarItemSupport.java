@@ -7,6 +7,7 @@ import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
@@ -33,6 +34,7 @@ public final class CarItemSupport {
     private final CarRepresentationSupport carRepresentationSupport;
     private final CarPictureService carPictureService;
 
+    @Autowired
     public CarItemSupport(
             final CarService carService,
             final CarResourceAccess carResourceAccess,

@@ -57,16 +57,16 @@ public class FavCarServiceImpl implements FavCarService {
             favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent request inserted the same (car, user) pair first: same 409 as above.
-            throw new FavoriteValidationException(ex, MessageKeys.FAV_CAR_ALREADY_FAVORITED);
+            throw FavoriteValidationException.wrapping(ex, MessageKeys.FAV_CAR_ALREADY_FAVORITED);
         }
-        return favCarDao.findFavorite(carId, userId)
+        return favCarDao.findFavorite(carId, userId, FAVORITES_VISIBLE_STATUSES)
                 .orElseThrow(() -> new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<FavCar> findFavorite(final long carId, final long userId) {
-        return favCarDao.findFavorite(carId, userId);
+        return favCarDao.findFavorite(carId, userId, FAVORITES_VISIBLE_STATUSES);
     }
 
     @Override
@@ -78,9 +78,12 @@ public class FavCarServiceImpl implements FavCarService {
     @Override
     @Transactional
     public void removeFavorite(final long carId, final long userId) {
-        requireFavoriteTarget(carId, userId);
         if (favCarDao.isFavorited(carId, userId)) {
             favCarDao.removeFavorite(carId, userId);
+            return;
+        }
+        if (carService.getCarById(carId).isEmpty()) {
+            throw new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND);
         }
     }
 
@@ -96,9 +99,9 @@ public class FavCarServiceImpl implements FavCarService {
         if (car.getOwner().getId() == userId) {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_CANNOT_FAV_OWN);
         }
-        // Only listed cars can become favorites. A hidden car (paused, deactivated, …) gets the same error as a
-        // missing one, so the endpoint does not reveal that it exists.
-        if (car.getStatus() != Car.Status.ACTIVE) {
+        // Only listed cars owned by unblocked users can become favorites. A hidden car (paused,
+        // deactivated, blocked owner, ...) gets the same error as a missing one.
+        if (car.getStatus() != Car.Status.ACTIVE || car.getOwner().isBlocked()) {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND);
         }
     }

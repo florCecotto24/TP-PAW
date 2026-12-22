@@ -24,8 +24,8 @@ import ar.edu.itba.paw.services.file.StoredFileService;
 /**
  * Profile-picture + KYC document writes/reads. Split out of {@link UserServiceImpl}.
  *
- * <p>All mutations run in their own transaction so that they can be invoked either through the
- * back-compat {@link UserService} façade or directly via this contract.</p>
+ * All mutations run in their own transaction so that they can be invoked either through the
+ * back-compat {@link UserService} façade or directly via this contract.
  */
 @Service
 public class UserProfileMediaServiceImpl implements UserProfileMediaService {

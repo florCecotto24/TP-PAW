@@ -233,9 +233,6 @@ public class Car {
             Objects.requireNonNull(plate, "plate");
             Objects.requireNonNull(powertrain, "powertrain");
             Objects.requireNonNull(transmission, "transmission");
-            // Transitional defaults during Phase 1: legacy call sites (tests created before this refactor) do not
-            // set status/timestamps. Phase 5 will rewire call sites and these defaults can be removed in favour
-            // of strict Objects.requireNonNull checks.
             if (status == null) {
                 status = Status.ACTIVE;
             }

@@ -52,10 +52,10 @@ import ar.edu.itba.paw.services.reservation.ReservationWorkflowService;
 /**
  * Admin operations: user management, car moderation, catalog validation, and reservation inspection.
  *
- * <p>This service is a pure orchestrator: it never talks to any DAO directly (project rule: a service may
+ * This service is a pure orchestrator: it never talks to any DAO directly (project rule: a service may
  * only call its own DAO). All persistence access is delegated to the corresponding peer services
  * ({@link UserService}, {@link CarService}, {@link CarBrandService}, {@link CarModelService},
- * {@link ReservationService}, {@link ReservationMessageService}, {@link UserAccountDeletionService}).</p>
+ * {@link ReservationService}, {@link ReservationMessageService}, {@link UserAccountDeletionService}).
  */
 // Not final: webapp's @EnableMethodSecurity(proxyTargetClass = true) proxies via CGLIB subclassing.
 @Service

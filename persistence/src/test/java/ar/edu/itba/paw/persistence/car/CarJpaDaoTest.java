@@ -30,7 +30,7 @@ import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
-/** Phase 1 coverage: Car JPA mapping for the new status / description / timestamps / rating columns. */
+/** Car JPA mapping for status, description, timestamps, and rating columns. */
 class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Autowired

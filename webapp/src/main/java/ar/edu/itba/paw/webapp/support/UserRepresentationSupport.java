@@ -9,6 +9,7 @@ import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
@@ -37,6 +38,7 @@ public final class UserRepresentationSupport {
     private final ReservationService reservationService;
     private final UserResourceAccess userResourceAccess;
 
+    @Autowired
     public UserRepresentationSupport(
             final UserService userService,
             final ReviewService reviewService,

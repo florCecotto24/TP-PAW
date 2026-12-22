@@ -36,9 +36,9 @@ import ar.edu.itba.paw.services.location.LocationService;
  * {@code CarDao} — the actual query/browse methods (cheapest, most-recent, search, owner cards,
  * similar) live on {@link CarServiceImpl} which owns the DAO.
  *
- * <p>Pagination rule: this impl does not read any pagination policy. Controllers inject
+ * Pagination rule: this impl does not read any pagination policy. Controllers inject
  * {@code AppPaginationProperties} (webapp) and pass {@code uiPageSize}/{@code pageSize} into the
- * builder methods. The persistence layer reads its own DB fetch window.</p>
+ * builder methods. The persistence layer reads its own DB fetch window.
  */
 @Service
 public class CarSearchServiceImpl implements CarSearchService {

@@ -1,5 +1,6 @@
 import { sessionClient } from '../../session/sessionStore';
 import { MediaTypes } from '../../api/mediaTypes';
+import { rememberPageLinks, resolvePageLink } from '../../api/pageLinksCache';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
 import { removeFavorite as removeFavoriteResource } from '../browse/favoritesApi';
 import type { CarSummaryDto, DocumentType, UserDto, UserPatchDto } from './types';
@@ -115,12 +116,19 @@ export async function fetchFavorites(pathOrLink: string) {
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
-/** GET favorite cars by page index (0-based URL, 1-based API). */
+/** GET favorite cars by page index (0-based URL, 1-based API), following `Link` headers when cached. */
 export async function fetchFavoritesPage(user: UserDto, pageIndex: number, pageSize?: number) {
-  const res = await sessionClient.follow<CarSummaryDto[]>(favoriteCarsPath(user), {
-    accept: MediaTypes.carSummary,
-    query: { page: pageIndex + 1, pageSize },
-  });
+  const apiPage = pageIndex + 1;
+  const baseLink = favoriteCarsPath(user);
+  const scopeKey = `profile:favorites:${baseLink}:${pageSize ?? 'default'}`;
+  const link = resolvePageLink(scopeKey, apiPage);
+  const res = link
+    ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+    : await sessionClient.follow<CarSummaryDto[]>(baseLink, {
+        accept: MediaTypes.carSummary,
+        query: { page: apiPage, ...(pageSize != null ? { pageSize } : {}) },
+      });
+  rememberPageLinks(scopeKey, apiPage, res.page);
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 

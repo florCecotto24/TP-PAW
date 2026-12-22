@@ -25,6 +25,7 @@ import {
 } from './publishCarValidation';
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
+import CarEarningsDashboard from './components/CarEarningsDashboard';
 import GalleryManager from './GalleryManager';
 import { STATUS_BADGE, type CarDto, type PictureDto } from './types';
 import { paths, ownerReservationsCar } from '../../routes/paths';
@@ -722,6 +723,8 @@ export default function OwnerCarDetailPage() {
 
         <div className="col-lg-8">
           {car.modelValidated && <AvailabilityManager car={car} />}
+
+          <CarEarningsDashboard earningsLink={car.links.earnings} />
 
           <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4">

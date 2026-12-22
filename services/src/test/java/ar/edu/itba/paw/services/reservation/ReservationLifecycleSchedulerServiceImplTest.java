@@ -22,6 +22,7 @@ import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
 import ar.edu.itba.paw.models.email.reservation.ReservationMailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderCarReturnEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.RiderReviewInviteEmailPayload;
@@ -232,6 +233,59 @@ class ReservationLifecycleSchedulerServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testGetCarEarningsSummaryAggregatesMetricsAndMergesCancelledBuckets() {
+        // 1. Arrange
+        final long carId = 42L;
+        final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
+        final Car car = Car.builder()
+                .id(carId)
+                .owner(owner)
+                .plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        final OffsetDateTime nextStart = NOW.plusDays(3);
+        Mockito.when(reservationService.countCarReservationsByStatus(OWNER_ID, carId))
+                .thenReturn(Map.of(
+                        Reservation.Status.PENDING.dbValue(), 1L,
+                        Reservation.Status.ACCEPTED.dbValue(), 2L,
+                        Reservation.Status.STARTED.dbValue(), 1L,
+                        Reservation.Status.FINISHED.dbValue(), 3L,
+                        Reservation.Status.CANCELLED_BY_RIDER.dbValue(), 2L,
+                        Reservation.Status.CANCELLED_BY_OWNER.dbValue(), 1L));
+        Mockito.when(reservationService.sumCarRevenueByStatuses(
+                OWNER_ID, carId, List.of(
+                        Reservation.Status.ACCEPTED, Reservation.Status.STARTED, Reservation.Status.FINISHED)))
+                .thenReturn(new BigDecimal("18000"));
+        Mockito.when(reservationService.sumCarRevenueByStatuses(
+                OWNER_ID, carId, List.of(Reservation.Status.ACCEPTED, Reservation.Status.STARTED)))
+                .thenReturn(new BigDecimal("7000"));
+        Mockito.when(reservationService.sumCarFinishedBillableDays(OWNER_ID, carId)).thenReturn(9L);
+        final OffsetDateTime monthStart = OffsetDateTime.parse("2026-04-01T00:00:00-03:00");
+        final OffsetDateTime nextMonthStart = OffsetDateTime.parse("2026-05-01T00:00:00-03:00");
+        Mockito.when(reservationService.countCarReservationsCreatedBetween(
+                OWNER_ID, carId, monthStart, nextMonthStart)).thenReturn(4L);
+        Mockito.when(reservationService.findCarNextActiveReservationDate(OWNER_ID, carId, NOW))
+                .thenReturn(Optional.of(nextStart));
+
+        // 2. Act
+        final CarEarningsSummary summary = schedulerService.getCarEarningsSummary(car);
+
+        // 3. Assert
+        Assertions.assertEquals(new BigDecimal("18000"), summary.getTotalEarnings());
+        Assertions.assertEquals(new BigDecimal("7000"), summary.getPendingEarnings());
+        Assertions.assertEquals(9L, summary.getTotalDaysRented());
+        Assertions.assertEquals(4L, summary.getReservationsThisMonth());
+        Assertions.assertEquals(Optional.of(nextStart), summary.getNextReservationDate());
+        Assertions.assertEquals(1L, summary.getPendingReservations());
+        Assertions.assertEquals(2L, summary.getAcceptedReservations());
+        Assertions.assertEquals(1L, summary.getStartedReservations());
+        Assertions.assertEquals(3L, summary.getFinishedReservations());
+        Assertions.assertEquals(3L, summary.getCancelledReservations());
+        Assertions.assertEquals(10L, summary.getTotalReservations());
     }
 
     @Test

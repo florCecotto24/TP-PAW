@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
+import { Modal } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import AuthenticatedImg from '../media/AuthenticatedImg';
 import AuthenticatedVideo from '../media/AuthenticatedVideo';
@@ -9,20 +10,24 @@ function CarouselMedia({
   item,
   index,
   label,
-  opened,
 }: {
   item: GalleryMediaItem;
   index: number;
   label: string;
-  opened: boolean;
 }) {
   const { t } = useTranslation();
   const videoAlt = t('carDetailGalleryModal.videoAlt', { vehicle: label, index: index + 1 });
   const photoAlt = t('carDetailGalleryModal.photoAlt', { vehicle: label, index: index + 1 });
 
-  if (item.withToken && !opened) return null;
   if (item.video && item.withToken) {
-    return <AuthenticatedVideo src={item.url} className="car-detail-carousel-video" controls aria-label={videoAlt} />;
+    return (
+      <AuthenticatedVideo
+        src={item.url}
+        className="car-detail-carousel-video"
+        controls
+        aria-label={videoAlt}
+      />
+    );
   }
   if (item.withToken) {
     return (
@@ -38,140 +43,143 @@ function CarouselMedia({
       </>
     );
   }
+  if (item.video) {
+    return (
+      <>
+        <video
+          src={videoPreviewSrc(item.url)}
+          className="car-detail-carousel-backdrop"
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
+          aria-hidden="true"
+          onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+          onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+        />
+        <video
+          src={videoPreviewSrc(item.url)}
+          className="car-detail-carousel-video"
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={videoAlt}
+          onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
+          onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+        >
+          {item.contentType ? <source src={videoPreviewSrc(item.url)} type={item.contentType} /> : null}
+        </video>
+      </>
+    );
+  }
   return (
     <>
-      {item.video ? (
-        <>
-          <video
-            src={videoPreviewSrc(item.url)}
-            className="car-detail-carousel-backdrop"
-            muted
-            playsInline
-            preload="metadata"
-            tabIndex={-1}
-            aria-hidden="true"
-            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-          />
-          <video
-            src={videoPreviewSrc(item.url)}
-            className="car-detail-carousel-video"
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={videoAlt}
-            onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
-            onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
-          >
-            {item.contentType ? <source src={videoPreviewSrc(item.url)} type={item.contentType} /> : null}
-          </video>
-        </>
-      ) : (
-        <>
-          {/* The modal is always mounted: lazy keeps hidden slides from downloading
-              their originals until the gallery is opened. The blurred backdrop only
-              needs the reduced copy. */}
-          <img
-            src={item.previewUrl ?? item.url}
-            loading="lazy"
-            className="car-detail-carousel-backdrop"
-            alt=""
-            aria-hidden="true"
-          />
-          <img src={item.url} loading="lazy" className="car-detail-carousel-img" alt={photoAlt} />
-        </>
-      )}
+      <img
+        src={item.previewUrl ?? item.url}
+        loading="lazy"
+        className="car-detail-carousel-backdrop"
+        alt=""
+        aria-hidden="true"
+      />
+      <img src={item.url} loading="lazy" className="car-detail-carousel-img" alt={photoAlt} />
     </>
   );
 }
 
 export interface CarDetailGalleryModalProps {
-  modalId: string;
-  carouselId: string;
+  open: boolean;
+  activeIndex: number;
+  onSelectIndex: (index: number) => void;
+  onClose: () => void;
   mediaItems: GalleryMediaItem[];
   vehicleLabel?: string;
-  initialIndex?: number;
 }
 
-/** Espejo de {@code ryden-car:carDetailGalleryModal}: modal oscuro con carrusel de fotos/videos. */
 export default function CarDetailGalleryModal({
-  modalId,
-  carouselId,
+  open,
+  activeIndex,
+  onSelectIndex,
+  onClose,
   mediaItems,
   vehicleLabel,
 }: CarDetailGalleryModalProps) {
   const { t } = useTranslation();
   const label = vehicleLabel ?? t('carDetailGalleryModal.defaultVehicleLabel');
-  const modalRef = useRef<HTMLDivElement>(null);
-  const [opened, setOpened] = useState(false);
+  const count = mediaItems.length;
+  const clampedIndex = count > 0 ? Math.min(Math.max(activeIndex, 0), count - 1) : 0;
+  const activeItem = count > 0 ? mediaItems[clampedIndex] : null;
+  const hasPrev = clampedIndex > 0;
+  const hasNext = clampedIndex < count - 1;
 
   useEffect(() => {
-    const modal = modalRef.current;
-    if (!modal) return undefined;
-    const onShow = () => setOpened(true);
-    modal.addEventListener('show.bs.modal', onShow);
-    return () => modal.removeEventListener('show.bs.modal', onShow);
-  }, []);
+    if (!open || count <= 1) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' && clampedIndex > 0) {
+        onSelectIndex(clampedIndex - 1);
+      } else if (event.key === 'ArrowRight' && clampedIndex < count - 1) {
+        onSelectIndex(clampedIndex + 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, count, clampedIndex, onSelectIndex]);
 
   return (
-    <div
-      ref={modalRef}
-      className="modal fade car-detail-gallery-modal"
-      id={modalId}
-      tabIndex={-1}
-      aria-hidden="true"
-      aria-labelledby={`${modalId}Title`}
+    <Modal
+      show={open}
+      onHide={onClose}
+      centered
+      size="xl"
+      dialogClassName="car-detail-gallery-modal"
+      contentClassName="bg-dark text-white border-0"
+      aria-labelledby="carDetailGalleryModalTitle"
     >
-      <div className="modal-dialog modal-dialog-centered modal-xl">
-        <div className="modal-content bg-dark text-white border-0">
-          <div className="modal-header border-0">
-            <h2 className="modal-title fs-6" id={`${modalId}Title`}>
-              {t('carDetailGalleryModal.title')}
-            </h2>
-            <button
-              type="button"
-              className="btn-close"
-              data-bs-dismiss="modal"
-              aria-label={t('common.close')}
-            />
-          </div>
-          <div className="modal-body p-0">
-            <div id={carouselId} className="carousel slide carousel-fade" data-bs-ride="false" data-bs-wrap="false">
-              <div className="carousel-inner">
-                {mediaItems.map((item, index) => (
-                  <div key={index} className={`carousel-item${index === 0 ? ' active' : ''}`}>
-                    <div className="car-detail-carousel-frame">
-                      <CarouselMedia item={item} index={index} label={label} opened={opened} />
-                    </div>
-                  </div>
-                ))}
+      <Modal.Header className="border-0">
+        <Modal.Title as="h2" className="fs-6" id="carDetailGalleryModalTitle">
+          {t('carDetailGalleryModal.title')}
+        </Modal.Title>
+        <button
+          type="button"
+          className="btn-close"
+          onClick={onClose}
+          aria-label={t('common.close')}
+        />
+      </Modal.Header>
+      <Modal.Body className="p-0">
+        {activeItem ? (
+          <div className="carousel slide">
+            <div className="carousel-inner">
+              <div className="carousel-item active">
+                <div className="car-detail-carousel-frame">
+                  <CarouselMedia item={activeItem} index={clampedIndex} label={label} />
+                </div>
               </div>
-              {mediaItems.length > 1 ? (
-                <>
-                  <button
-                    className="carousel-control-prev"
-                    type="button"
-                    data-bs-target={`#${carouselId}`}
-                    data-bs-slide="prev"
-                  >
-                    <span className="carousel-control-prev-icon" aria-hidden="true"></span>
-                    <span className="visually-hidden">{t('common.previous')}</span>
-                  </button>
-                  <button
-                    className="carousel-control-next"
-                    type="button"
-                    data-bs-target={`#${carouselId}`}
-                    data-bs-slide="next"
-                  >
-                    <span className="carousel-control-next-icon" aria-hidden="true"></span>
-                    <span className="visually-hidden">{t('common.next')}</span>
-                  </button>
-                </>
-              ) : null}
             </div>
+            {count > 1 ? (
+              <>
+                <button
+                  className="carousel-control-prev"
+                  type="button"
+                  disabled={!hasPrev}
+                  onClick={() => hasPrev && onSelectIndex(clampedIndex - 1)}
+                >
+                  <span className="carousel-control-prev-icon" aria-hidden="true"></span>
+                  <span className="visually-hidden">{t('common.previous')}</span>
+                </button>
+                <button
+                  className="carousel-control-next"
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={() => hasNext && onSelectIndex(clampedIndex + 1)}
+                >
+                  <span className="carousel-control-next-icon" aria-hidden="true"></span>
+                  <span className="visually-hidden">{t('common.next')}</span>
+                </button>
+              </>
+            ) : null}
           </div>
-        </div>
-      </div>
-    </div>
+        ) : null}
+      </Modal.Body>
+    </Modal>
   );
 }

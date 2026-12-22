@@ -19,6 +19,7 @@ import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,7 +47,7 @@ public class CarJpaDao implements CarDao {
     /** Builds the owner's car cards from a page of ids (catalog labels and cover pictures in batch). */
     private final CarCardAssembler cardAssembler;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public CarJpaDao(final CarCardAssembler cardAssembler, final Clock clock) {
         this.cardAssembler = cardAssembler;
         this.clock = clock;

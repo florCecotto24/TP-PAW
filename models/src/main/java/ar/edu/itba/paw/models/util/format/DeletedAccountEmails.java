@@ -6,8 +6,8 @@ import java.util.Locale;
  * Email addresses of deleted accounts. A deleted user keeps its row with the unique address
  * {@code deleted-<id>@invalid}, so the original address can be registered again.
  *
- * <p>{@code .invalid} is reserved by RFC 2606 and never resolves: nobody can register an address
- * in it, and no mail is sent to one.</p>
+ * {@code .invalid} is reserved by RFC 2606 and never resolves: nobody can register an address
+ * in it, and no mail is sent to one.
  */
 public final class DeletedAccountEmails {
 

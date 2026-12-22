@@ -28,10 +28,10 @@ import ar.edu.itba.paw.models.util.time.WallDateTimeDisplayFormat;
 /**
  * Cross-cutting mail-dispatch primitives shared by every {@code *EmailServiceImpl}.
  *
- * <p>Encapsulates the JavaMail/MimeMessage assembly, exception wrapping, and the small set of
+ * Encapsulates the JavaMail/MimeMessage assembly, exception wrapping, and the small set of
  * locale-aware Thymeleaf helpers (HTML lang attribute, optional-email fallback,
  * wall-time formatting) so that domain-specific email services don't reach into JavaMail or
- * duplicate boilerplate.</p>
+ * duplicate boilerplate.
  */
 @Component
 public final class MailDispatchSupport {
