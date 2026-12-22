@@ -23,6 +23,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.JacksonConfig;
 import ar.edu.itba.paw.webapp.dto.rest.ApiIndexDto;
 import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
@@ -107,6 +108,18 @@ class OpenApiContractTest {
 
         // 3.Assert
         assertEquals(expected, wire);
+    }
+
+    @Test
+    void testCarDtoFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "CarDto");
+
+        // 2.Act
+        final Set<String> dtoProps = beanPropertyNames(CarDto.class);
+
+        // 3.Assert
+        assertEquals(specProps, dtoProps);
     }
 
     @Test

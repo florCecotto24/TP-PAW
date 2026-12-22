@@ -3074,28 +3074,10 @@ components:
         description: { type: string, nullable: true }
         minimumRentalDays: { type: integer }
         ratingAvg: { type: number, nullable: true }
-        dayPrice:
-          type: number
-          nullable: true
-          description: Lowest active day price; populated on browse card projections only.
         brandName: { type: string }
         modelName: { type: string }
         modelValidated: { type: boolean }
         hasInsurance: { type: boolean }
-        priceMarketPositionModifier:
-          allOf:
-            - $ref: "#/components/schemas/PriceMarketPosition"
-          nullable: true
-          description: Consumer browse/favorites cards when comparable market data exists.
-        marketAveragePrice:
-          type: number
-          nullable: true
-          description: Same brand/model market average day price backing the badge.
-        marketSampleCount:
-          type: integer
-          format: int64
-          nullable: true
-          description: Number of comparable active listings used for the badge.
         createdAt: { type: string, format: date-time }
         links:
           allOf:
