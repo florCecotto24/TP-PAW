@@ -37,7 +37,7 @@ import ar.edu.itba.paw.webapp.support.ReviewSubmitSupport;
  */
 @Path("/reviews")
 @Component
-public class ReviewsController {
+public class ReviewController {
 
     private final CurrentUserResolver currentUserResolver;
     private final ReviewRepresentationSupport reviewRepresentationSupport;
@@ -47,7 +47,7 @@ public class ReviewsController {
     private UriInfo uriInfo;
 
     @Autowired
-    public ReviewsController(
+    public ReviewController(
             final CurrentUserResolver currentUserResolver,
             final ReviewRepresentationSupport reviewRepresentationSupport,
             final ReviewSubmitSupport reviewSubmitSupport) {
