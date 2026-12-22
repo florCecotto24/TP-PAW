@@ -465,8 +465,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (!OffsetDateTime.now(clock).isAfter(r.getEndDate())) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED);
         }
-        // ACCEPTED/STARTED: flujo normal. FINISHED sin carReturned: permite destrabar
-        // la reseña del owner (el submit exige carReturned).
+        // ACCEPTED or STARTED is the usual case. A FINISHED reservation without the return marked may still be
+        // marked, so the owner can review it: a review requires carReturned.
         if (r.getStatus() != Reservation.Status.ACCEPTED
                 && r.getStatus() != Reservation.Status.STARTED
                 && r.getStatus() != Reservation.Status.FINISHED) {

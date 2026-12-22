@@ -4,8 +4,8 @@ import type { ReservationDto } from './types';
 const CHAT_STATUSES = new Set(['accepted', 'started', 'finished']);
 
 /**
- * Réplica de {@link ar.edu.itba.paw.policy.ReservationChatPolicy#isChatAvailable}.
- * El chat solo está activo en ACCEPTED/STARTED y FINISHED dentro del período de gracia.
+ * Same rule as {@link ar.edu.itba.paw.policy.ReservationChatPolicy#isChatAvailable}: the chat is open while the
+ * reservation is ACCEPTED or STARTED, and while FINISHED until the grace days of the client config have passed.
  */
 export function isChatAvailable(
   reservation: ReservationDto,
