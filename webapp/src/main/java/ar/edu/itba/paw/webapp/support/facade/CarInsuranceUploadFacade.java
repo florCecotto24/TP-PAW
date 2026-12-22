@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.support.facade;
 import java.io.IOException;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,6 +34,7 @@ public final class CarInsuranceUploadFacade {
     private final LocaleMessages localeMessages;
     private final String supportEmail;
 
+    @Autowired
     public CarInsuranceUploadFacade(
             final CarService carService,
             final ProfileDocumentUploadPolicy profileDocumentUploadPolicy,

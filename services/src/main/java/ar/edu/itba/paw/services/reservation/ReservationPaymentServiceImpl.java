@@ -226,8 +226,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findPaymentReceiptContentForParticipant(
             final long userId, final long reservationId) {
-        // Map to a detached value object inside this transaction so the controller doesn't
-        // depend on the JPA entity (issue #16).
+        // Map to a detached value object inside this transaction so callers do not depend on the JPA entity.
         return findPaymentReceiptForParticipant(userId, reservationId)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
     }
