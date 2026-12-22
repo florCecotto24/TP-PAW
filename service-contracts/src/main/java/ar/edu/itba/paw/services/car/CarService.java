@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -114,6 +115,12 @@ public interface CarService {
      *         car's current status does not allow toggling (e.g. {@code DEACTIVATED}, {@code ADMIN_PAUSED})
      */
     Car.Status toggleCarStatus(long ownerId, long carId);
+
+    /**
+     * Puts an {@link Car.Status#UNAVAILABLE} car that has a bookable day again on the market, or in
+     * {@link Car.Status#LACK_DOC} when it misses a {@link CarActivationRequirement}. Any other car stays as it is.
+     */
+    void republishIfBookable(long carId, Instant now);
 
     /**
      * Permanently deactivates a car (owner-initiated terminal state).

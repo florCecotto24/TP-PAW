@@ -345,7 +345,7 @@ public class CarAvailabilityServiceImplTest {
         Mockito.doAnswer(lock -> {
             period.change(aug(1), aug(31), NEW_PRICE, "Street", null, NEIGHBORHOOD, CHECK_IN, CHECK_OUT, NEWER);
             return null;
-        }).when(carService).lockForReservationWrite(CAR_ID);
+        }).when(carService).lockForStatusWrite(CAR_ID);
         final CarAvailability updated = givenUpdate(period, aug(1), aug(20));
 
         // 2. Act - strict stubs: an update with the old price would not match

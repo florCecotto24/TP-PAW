@@ -37,11 +37,14 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
@@ -59,6 +62,9 @@ import ar.edu.itba.paw.services.user.UserService;
  */
 @Service
 public class CarAvailabilityServiceImpl implements CarAvailabilityService {
+
+    private static final Set<Car.Status> STATUSES_THAT_OFFER_DAYS = Collections.unmodifiableSet(
+            EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE));
 
     private final CarAvailabilityDao carAvailabilityDao;
     private final ReservationService reservationService;
@@ -374,23 +380,23 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         // (hasActiveOverlapByCar blocks them), so the publication is product-meaningless. Rejecting
         // here keeps the picker's disabled-days contract honest server-side.
         // Serialize against concurrent booking before the overlap check + OFFERED writes.
-        carService.lockForReservationWrite(carId);
+        carService.lockForStatusWrite(carId);
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_NOT_FOUND));
         if (car.getOwnerId() != ownerUserId) {
             throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
         }
         // Publishing availability is only meaningful for listings that can return to the market
-        // (ACTIVE or PAUSED). DEACTIVATED / LACK_DOC / ADMIN_PAUSED must be restored first.
+        // (ACTIVE, PAUSED or UNAVAILABLE). DEACTIVATED / LACK_DOC / ADMIN_PAUSED must be restored first.
         // Bookable-segments and POST /reservations still require ACTIVE.
-        if (car.getStatus() != Car.Status.ACTIVE && car.getStatus() != Car.Status.PAUSED) {
+        if (!STATUSES_THAT_OFFER_DAYS.contains(car.getStatus())) {
             throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
         }
         rejectIfReservationsOverlapAnyChunkByCar(
                 carId,
                 periodsToDateRanges(input.periods()),
                 MessageKeys.CAR_AVAILABILITY_PUBLISH_CONFLICT);
-        return createCarAvailabilityPeriods(
+        final List<CarAvailability> created = createCarAvailabilityPeriods(
                 carId,
                 input.pricePerDay(),
                 input.startPointStreet(),
@@ -401,6 +407,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                 input.periods(),
                 input.periodPrices(),
                 car.getMinimumRentalDays());
+        carService.republishIfBookable(carId, now);
+        return created;
     }
 
     @Override
@@ -417,7 +425,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         // bookable days. Withdrawing is left unguarded: it only reduces bookability.
         requireOwnerOfCarNotBlocked(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
-        carService.lockForReservationWrite(carId);
+        carService.lockForStatusWrite(carId);
         final CarAvailability old = reloadCurrentForCar(carId, availabilityId);
         final AvailabilityCreateInput input = termsAfter(old, patch);
         final AvailabilityPeriod newPeriod = input.periods().get(0);
@@ -456,15 +464,18 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                         input.checkInTime(), input.checkOutTime(), CarAvailability.Kind.OFFERED));
             }
             withdrawOfferedDays(carId, droppedDays, rows, old);
+            carService.republishIfBookable(carId, now);
             return offered.get(0);
         }
         rows.removeIf(row -> row.getId() == availabilityId);
         withdrawOfferedDays(carId, droppedDays, rows, old);
-        return carAvailabilityDao.update(
+        final CarAvailability updated = carAvailabilityDao.update(
                         availabilityId, newPeriod.getStartInclusive(), newPeriod.getEndInclusive(),
                         input.pricePerDay(), input.startPointStreet(), input.rawStartPointNumber(),
                         input.rawNeighborhoodId(), input.checkInTime(), input.checkOutTime())
                 .orElseThrow(() -> new CarAvailabilityNotFoundException(availabilityId));
+        carService.republishIfBookable(carId, now);
+        return updated;
     }
 
     /** The terms of {@code current} with the ones {@code patch} changes. */

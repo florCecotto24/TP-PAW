@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.car;
 
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -284,6 +285,12 @@ public class CarServiceImpl implements CarService {
         }
         carDao.setCarStatus(carId, newCarStatus);
         return newCarStatus;
+    }
+
+    @Override
+    @Transactional
+    public void republishIfBookable(final long carId, final Instant now) {
+        carExhaustionRowProcessor.republishIfBookable(carId, now);
     }
 
     @Override
