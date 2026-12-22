@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserDto } from '../../api/types';
+import { queryClient } from '../../queryClient';
 import { useSessionStore } from '../../session/sessionStore';
-import { useCarReservationPreview } from './hooks';
+import { useCarReservationPreview, useMyCarsPage } from './hooks';
 
 const API = 'http://localhost/api';
 const NEXT = `${API}/reservations?owner=5&page=2&pageSize=2`;
@@ -60,5 +61,40 @@ describe('useCarReservationPreview', () => {
       `${API}/reservations/2`,
       `${API}/reservations/1`,
     ]);
+  });
+});
+
+describe('useMyCarsPage', () => {
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
+    vi.unstubAllGlobals();
+    useSessionStore.setState({ currentUser: null });
+  });
+
+  it('testComingBackToTheListShowsTheStatusChangedMeanwhile', async () => {
+    // 1.Arrange
+    useSessionStore.setState({
+      currentUser: { links: { 'owned-cars': `${API}/cars?owner=5` } } as unknown as UserDto,
+    });
+    let status = 'active';
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify([{ status, links: { self: `${API}/cars/33` } }]), {
+        headers: { 'X-Total-Count': '1' },
+      }),
+    );
+    const appWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const firstVisit = renderHook(() => useMyCarsPage({}, 0), { wrapper: appWrapper });
+    await waitFor(() => expect(firstVisit.result.current.data?.items[0].status).toBe('active'));
+    firstVisit.unmount();
+    status = 'paused';
+
+    // 2.Act
+    const { result } = renderHook(() => useMyCarsPage({}, 0), { wrapper: appWrapper });
+
+    // 3.Assert
+    await waitFor(() => expect(result.current.data?.items[0].status).toBe('paused'));
   });
 });

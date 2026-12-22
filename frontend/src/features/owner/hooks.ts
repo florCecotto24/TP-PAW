@@ -16,6 +16,9 @@ import { urlSortToApiSort, type MyCarsFilters } from './myCarsFilters';
 import type { CarSummaryDto } from './types';
 import type { UserDto } from '../../api/types';
 
+// Owner screens change cars through plain API calls that invalidate no query: refetch on every mount.
+const OWNER_STALE_TIME_MS = 0;
+
 /** id numérico del usuario logueado, derivado de su URN (currentUserUri). */
 export function useCurrentUserId(): string | null {
   const uri = useSessionStore((s) => s.currentUserUri);
@@ -44,6 +47,7 @@ export function useMyCarsPage(
   const carsLink = useSessionStore((s) => s.currentUser?.links?.['owned-cars']);
   return useQuery({
     queryKey: ['owner', 'cars', 'page', carsLink, filters, pageIndex],
+    staleTime: OWNER_STALE_TIME_MS,
     enabled: !!carsLink,
     queryFn: async () => {
       const res = await fetchOwnerCars(carsLink as string, {
@@ -71,6 +75,7 @@ export function useMyCarsPage(
 export function useCarEarnings(earningsLink: string | null | undefined) {
   return useQuery({
     queryKey: ['owner', 'car-earnings', earningsLink],
+    staleTime: OWNER_STALE_TIME_MS,
     enabled: !!earningsLink,
     queryFn: async () => {
       const res = await fetchCarEarnings(earningsLink as string);
@@ -86,6 +91,7 @@ export function useCarReservationPreview(carUri: string | null | undefined) {
   );
   return useQuery({
     queryKey: ['owner', 'car-reservations-preview', ownedReservationsLink, carUri],
+    staleTime: OWNER_STALE_TIME_MS,
     enabled: !!ownedReservationsLink && carUri != null,
     queryFn: async () => {
       if (!ownedReservationsLink) throw new Error('reservations.list.missingLink');
