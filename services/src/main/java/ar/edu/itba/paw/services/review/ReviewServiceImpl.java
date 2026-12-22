@@ -22,6 +22,7 @@ import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.util.media.ContentTypes;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.policy.ReviewValidationPolicy;
 import ar.edu.itba.paw.persistence.review.ReviewDao;
@@ -312,7 +313,7 @@ public class ReviewServiceImpl implements ReviewService {
         final String name = photo.name();
         final String contentType = photo.contentType();
         final String safeName = name != null && !name.isBlank() ? name : "review";
-        final String safeType = contentType != null && !contentType.isBlank() ? contentType : "application/octet-stream";
+        final String safeType = ContentTypes.orGeneric(contentType);
         final Image created = imageService.createImage(safeName, safeType, bytes);
         return created.getId();
     }

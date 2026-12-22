@@ -1,14 +1,11 @@
 package ar.edu.itba.paw.models.util.media;
 
-import java.util.Locale;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.file.Image;
 
 /** Allowed MIME types for car gallery uploads (photos and short videos). */
 public final class CarGalleryMediaContentTypes {
-
-    private static final String GENERIC_BINARY = "application/octet-stream";
 
     private CarGalleryMediaContentTypes() {
     }
@@ -24,11 +21,9 @@ public final class CarGalleryMediaContentTypes {
      * {@link #detectVideoContentType}.
      */
     public static boolean isDeclaredVideo(final String contentType, final String fileName) {
-        final String declared = normalize(contentType);
-        if (declared == null || GENERIC_BINARY.equals(declared)) {
-            return hasVideoExtension(fileName);
-        }
-        return isAllowedVideoType(declared);
+        return ContentTypes.isUnknown(contentType)
+                ? ContentTypes.hasVideoExtension(fileName)
+                : ContentTypes.isAllowedVideo(contentType);
     }
 
     /**
@@ -37,8 +32,7 @@ public final class CarGalleryMediaContentTypes {
      * declared.
      */
     public static Optional<String> detectVideoContentType(final String contentType, final byte[] data) {
-        final String declared = normalize(contentType);
-        if (declared != null && !GENERIC_BINARY.equals(declared) && !isAllowedVideoType(declared)) {
+        if (!ContentTypes.isUnknown(contentType) && !ContentTypes.isAllowedVideo(contentType)) {
             return Optional.empty();
         }
         return BinaryMagicBytes.sniffVideoMime(data);
@@ -46,37 +40,6 @@ public final class CarGalleryMediaContentTypes {
 
     /** Whether a stored type can be served inline from the gallery. */
     public static boolean isServableInline(final String contentType) {
-        final String type = normalize(contentType);
-        return type != null && (isImageContentType(type) || isAllowedVideoType(type));
-    }
-
-    private static boolean isAllowedVideoType(final String contentType) {
-        return "video/mp4".equals(contentType)
-                || "video/webm".equals(contentType)
-                || "video/quicktime".equals(contentType);
-    }
-
-    private static boolean hasVideoExtension(final String fileName) {
-        if (fileName == null || fileName.isBlank()) {
-            return false;
-        }
-        final String lower = fileName.trim().toLowerCase(Locale.ROOT);
-        final int dot = lower.lastIndexOf('.');
-        if (dot < 0 || dot == lower.length() - 1) {
-            return false;
-        }
-        return switch (lower.substring(dot + 1)) {
-            case "mp4", "webm", "mov" -> true;
-            default -> false;
-        };
-    }
-
-    private static String normalize(final String contentType) {
-        if (contentType == null || contentType.isBlank()) {
-            return null;
-        }
-        final String t = contentType.trim().toLowerCase(Locale.ROOT);
-        final int semi = t.indexOf(';');
-        return semi < 0 ? t : t.substring(0, semi).trim();
+        return isImageContentType(ContentTypes.bare(contentType)) || ContentTypes.isAllowedVideo(contentType);
     }
 }

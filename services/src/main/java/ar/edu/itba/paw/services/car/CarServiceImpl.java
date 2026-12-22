@@ -54,6 +54,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPayload;
 import ar.edu.itba.paw.models.security.UserRole;
+import ar.edu.itba.paw.models.util.media.ContentTypes;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
@@ -193,7 +194,7 @@ public class CarServiceImpl implements CarService {
             final StoredFile stored = storedFileService.create(
                     ownerId,
                     insuranceFilename != null ? insuranceFilename : "insurance",
-                    insuranceContentType != null ? insuranceContentType : "application/octet-stream",
+                    ContentTypes.orGeneric(insuranceContentType),
                     insuranceData);
             // Dirty-check the managed entity — avoid PESSIMISTIC_WRITE find on a row that may
             // not be flushed yet (StaleObjectStateException right after createCar).
