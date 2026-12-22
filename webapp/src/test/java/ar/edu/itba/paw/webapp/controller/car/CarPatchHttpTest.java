@@ -175,6 +175,19 @@ class CarPatchHttpTest {
     }
 
     @Test
+    void testAnAdminCannotReleaseThePauseOfTheirOwnCar() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'admin_paused', owner_id = ?", idOf(ADMIN));
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"active\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals("admin_paused", carColumn("status"));
+    }
+
+    @Test
     void testADescriptionLongerThanTheModelLimitIsAccepted() throws Exception {
         // 1.Arrange — the description and the model name have been validated once each, model last
         final String description = "A".repeat(39);

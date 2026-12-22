@@ -10,6 +10,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
@@ -233,6 +234,7 @@ class RydenExceptionHttpStatusTest {
     void testAdminExceptionsMapByMeaning() {
         // 1.Arrange / 2.Act / 3.Assert
         assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(new AdminPromoterNotAdminException()));
+        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(new AdminCannotResumeOwnCarException(1L)));
         assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new UserAlreadyAdminException()));
         assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotBlockSelfException()));
         assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotBlockGrantorException()));

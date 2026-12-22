@@ -20,6 +20,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
@@ -223,6 +224,11 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void adminResumeCar(final long carId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
+        final Car car = carService.getCarById(carId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
+        if (car.getOwnerId() == actingAdminId) {
+            throw new AdminCannotResumeOwnCarException(carId);
+        }
         carService.releaseAdminCarPause(carId);
         LOGGER.atInfo().addArgument(actingAdminId).addArgument(carId).log("Admin {} resumed car {}");
     }

@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
@@ -496,6 +497,18 @@ public class AdminServiceImplTest {
 
         // 3. Assert
         Assertions.assertTrue(emailService.mailedCarPauses().isEmpty());
+    }
+
+    @Test
+    public void testAdminResumeCarRejectsAnAdminThatOwnsTheCar() {
+        // 1. Arrange - the owner was promoted after another admin paused the car
+        final Car car = carOfAUser();
+        Mockito.when(userService.findRolesForUser(50L)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotResumeOwnCarException.class,
+                () -> adminService.adminResumeCar(5L, 50L));
     }
 
     @Test

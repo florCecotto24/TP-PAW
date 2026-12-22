@@ -11,6 +11,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
@@ -119,7 +120,8 @@ public final class RydenExceptionHttpStatus {
         if (exception instanceof ReservationAccessDeniedException
                 || exception instanceof CarPublishPrerequisitesMissingException
                 || exception instanceof UserForbiddenException
-                || exception instanceof AdminPromoterNotAdminException) {
+                || exception instanceof AdminPromoterNotAdminException
+                || exception instanceof AdminCannotResumeOwnCarException) {
             return Response.Status.FORBIDDEN;
         }
         if (exception instanceof CarValidationException

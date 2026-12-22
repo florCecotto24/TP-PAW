@@ -56,6 +56,11 @@ public interface AdminService {
      */
     void adminPauseCar(long carId, long actingAdminId);
 
+    /**
+     * Releases the admin pause of the car.
+     *
+     * @throws ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException when the admin owns the car
+     */
     void adminResumeCar(long carId, long actingAdminId);
 
     /**

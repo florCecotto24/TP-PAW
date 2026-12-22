@@ -153,6 +153,7 @@ public final class MessageKeys {
     public static final String ADMIN_PROMOTE_NOT_ADMIN = "admin.promote.notAdmin";
     public static final String ADMIN_PROMOTE_ALREADY_ADMIN = "admin.promote.alreadyAdmin";
     public static final String ADMIN_PAUSE_CANNOT_PAUSE_ADMIN_CAR = "admin.pause.cannotPauseAdminCar";
+    public static final String ADMIN_RESUME_CANNOT_RESUME_OWN_CAR = "admin.resume.cannotResumeOwnCar";
 
     // catalog
     public static final String CATALOG_BRAND_NOT_FOUND = "catalog.brand.notFound";

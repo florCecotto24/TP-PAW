@@ -179,6 +179,7 @@
       "admin.block.cannotBlockGrantor": "No podés bloquear a quien te otorgó permisos.",
       "admin.promote.alreadyAdmin": "El usuario ya es administrador.",
       "admin.pause.cannotPauseAdminCar": "No podés pausar como admin un auto cuyo dueño es otro administrador.",
+      "admin.resume.cannotResumeOwnCar": "No podés levantar la pausa de tu propio auto: tiene que hacerlo otro administrador.",
       "catalog.brand.notFound": "No se encontró la marca.",
       "catalog.model.notFound": "No se encontró el modelo.",
       "reservation.rider.listingNotFound": "No encontramos el aviso que querés reservar.",
