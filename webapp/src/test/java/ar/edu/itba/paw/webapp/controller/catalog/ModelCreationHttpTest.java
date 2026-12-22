@@ -10,6 +10,9 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -117,6 +120,20 @@ class ModelCreationHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", "5", "not a URN", API + "/cars/5", API + "/brands", API + "/brands/fiat"})
+    void testABrandThatIsNotABrandUrnIsABadRequest(final String brand) throws Exception {
+        // 1.Arrange — the brand of setUp is not named
+
+        // 2.Act
+        final MockHttpServletResponse response = create(brand, "Cronos");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("brand", JSON.readTree(response.getContentAsString()).get("errors").get(0).get("field").asText());
     }
 
     private MockHttpServletResponse create(final String brand, final String name) throws Exception {

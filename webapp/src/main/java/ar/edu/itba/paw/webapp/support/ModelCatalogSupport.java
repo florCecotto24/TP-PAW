@@ -4,7 +4,6 @@ import java.net.URI;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -85,9 +84,6 @@ public final class ModelCatalogSupport {
 
     /** {@code POST /models}: the brand comes as a URN in the body; {@code 201} + {@code Location}. */
     public Response createModel(final ModelCreateForm form, final UriInfo uriInfo) {
-        if (form.getBrand() == null || form.getBrand().isBlank()) {
-            throw new BadRequestException("The model needs the brand URN.");
-        }
         final long brandId = RestUriPaths.parseBrandId(form.getBrand());
         final Car.Type type = CarRestEnums.parseType(form.getType());
         final CarModel model = carModelService.createUnvalidated(brandId, form.getName(), type)

@@ -7,7 +7,6 @@ import javax.ws.rs.core.Response;
 
 import javax.ws.rs.BadRequestException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import ar.edu.itba.paw.webapp.form.catalog.ModelCreateForm;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -142,16 +141,5 @@ class ModelCatalogSupportTest {
         // 2.Act / 3.Assert: the same 404 as a brand that does not exist
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> support.listModels(
                 "http://localhost/paw-2026a-08/api/brands/3", null, PaginationParams.resolve(1, null, 10, 10), null));
-    }
-
-    @Test
-    void testCreateModelRequiresTheBrandUrn() {
-        // 1.Arrange
-        final ModelCreateForm form = new ModelCreateForm();
-        form.setName("Cronos");
-        form.setType("sedan");
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> support.createModel(form, null));
     }
 }
