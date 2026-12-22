@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.controller.car;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.sql.Date;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import javax.servlet.Filter;
@@ -12,6 +13,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,6 +26,7 @@ import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 
 import ar.edu.itba.paw.models.util.time.AppTimezone;
+import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
@@ -44,6 +48,8 @@ class CarExhaustionHttpTest {
 
     @Autowired
     private DataSource dataSource;
+    @Autowired
+    private CarService carService;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -150,6 +156,46 @@ class CarExhaustionHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals("unavailable", status());
+    }
+
+    @Test
+    void testTheSweepTakesAwayACarWhosePeriodsAreOver() {
+        // 1.Arrange
+        givenStatus("active");
+        insertPeriod(TODAY.minusDays(10), TODAY.minusDays(1));
+
+        // 2.Act
+        carService.refreshExhaustedCars(Instant.now());
+
+        // 3.Assert
+        assertEquals("unavailable", status());
+    }
+
+    @Test
+    void testTheSweepBringsBackAnUnavailableCarWithBookableDays() {
+        // 1.Arrange - for example, the reservation that held its last days was cancelled
+        givenStatus("unavailable");
+        insertPeriod(TODAY.plusDays(20), TODAY.plusDays(30));
+
+        // 2.Act
+        carService.refreshExhaustedCars(Instant.now());
+
+        // 3.Assert
+        assertEquals("active", status());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-30, 20})
+    void testTheSweepNeverTouchesACarItsOwnerPaused(final int firstDay) {
+        // 1.Arrange - without bookable days, and with them
+        givenStatus("paused");
+        insertPeriod(TODAY.plusDays(firstDay), TODAY.plusDays(firstDay + 10));
+
+        // 2.Act
+        carService.refreshExhaustedCars(Instant.now());
+
+        // 3.Assert
+        assertEquals("paused", status());
     }
 
     private MockHttpServletResponse postPeriod(final LocalDate from, final LocalDate to) throws Exception {

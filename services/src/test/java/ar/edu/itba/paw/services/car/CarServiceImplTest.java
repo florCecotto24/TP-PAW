@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.car;
 
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -822,17 +823,19 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testRefreshExhaustedCarsToPausedReachesTheNextCarWhenOneFails() {
+    public void testRefreshExhaustedCarsReachesTheNextCarWhenOneFails() {
         // 1.Arrange: strict stubs fail the test if the second car is never reached
+        final Instant now = Instant.parse("2026-05-01T12:00:00Z");
         Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(List.of(1L, 2L));
-        Mockito.when(carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(List.of(1L, 2L)))
-                .thenReturn(Map.of());
-        Mockito.when(carExhaustionRowProcessor.pauseIfStillExhausted(1L))
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of());
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(1L, 2L), now))
+                .thenReturn(Map.of(1L, false, 2L, false));
+        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(1L, now))
                 .thenThrow(new IllegalStateException("lock timeout"));
-        Mockito.when(carExhaustionRowProcessor.pauseIfStillExhausted(2L)).thenReturn(true);
+        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(2L, now)).thenReturn(true);
 
         // 2.Act and 3.Assert
-        Assertions.assertDoesNotThrow(() -> carService.refreshExhaustedCarsToPaused());
+        Assertions.assertDoesNotThrow(() -> carService.refreshExhaustedCars(now));
     }
 
     private static Car carWithInsurance(final long storedFileId, final Car.Status status) {

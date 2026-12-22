@@ -247,13 +247,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<Long, List<AvailabilityPeriod>> getBookableWallAvailabilityPeriodsByCars(
-            final Collection<Long> carIds) {
-        return carAvailabilityCalendarService.getBookableWallAvailabilityPeriodsByCars(carIds);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Map<Long, Boolean> hasRiderBookableSegmentsByCarIds(
             final Collection<Long> carIds, final Instant now) {
         return carAvailabilityCalendarService.hasRiderBookableSegmentsByCarIds(carIds, now);

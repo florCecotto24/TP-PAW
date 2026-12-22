@@ -34,7 +34,6 @@ import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -502,50 +501,53 @@ public class CarServiceImpl implements CarService {
     }
 
     /**
-     * Deliberately NOT {@code @Transactional}: each pause commits in
-     * {@link CarExhaustionRowProcessor} ({@code REQUIRES_NEW}); an outer TX would hold the
-     * connection for the whole catalog scan and roll back all pauses on a single failure.
+     * Deliberately NOT {@code @Transactional}: each change commits on its own in {@link CarExhaustionRowProcessor};
+     * an outer TX would hold the connection for the whole catalog scan and roll back every change on a single
+     * failure.
      */
     @Override
-    public void refreshExhaustedCarsToPaused() {
+    public void refreshExhaustedCars(final Instant now) {
+        final int exhausted = sweepCars(Car.Status.ACTIVE, now, (carId, bookable) ->
+                !bookable && carExhaustionRowProcessor.markUnavailableIfExhausted(carId, now));
+        final int republished = sweepCars(Car.Status.UNAVAILABLE, now, (carId, bookable) ->
+                bookable && carExhaustionRowProcessor.republishIfBookable(carId, now));
+        LOGGER.atInfo()
+                .addArgument(exhausted)
+                .addArgument(republished)
+                .log("Car exhaustion sweep: {} active cars ran out of bookable days, {} unavailable cars got some back");
+    }
+
+    @FunctionalInterface
+    private interface CarSweepStep {
+        boolean apply(long carId, boolean bookable);
+    }
+
+    private int sweepCars(final Car.Status status, final Instant now, final CarSweepStep step) {
         Long afterId = null;
-        int paused = 0;
-        int scanned = 0;
+        int changed = 0;
         while (true) {
-            final List<Long> activeCarIds =
-                    carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, afterId, EXHAUSTION_SWEEP_BATCH_SIZE);
-            if (activeCarIds.isEmpty()) {
-                break;
+            final List<Long> carIds = carDao.findCarIdsByStatusAfter(status, afterId, EXHAUSTION_SWEEP_BATCH_SIZE);
+            if (carIds.isEmpty()) {
+                return changed;
             }
-            scanned += activeCarIds.size();
-            afterId = activeCarIds.get(activeCarIds.size() - 1);
-            // Batch the bookable-day calculation for this page: the calendar service turns the N+1
-            // (one availability + one blocking-reservation query per car) into 2 queries total.
-            final Map<Long, List<AvailabilityPeriod>> bookableByCarId =
-                    carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(activeCarIds);
-            for (final Long carId : activeCarIds) {
-                final List<AvailabilityPeriod> bookable = bookableByCarId.getOrDefault(carId, List.of());
+            afterId = carIds.get(carIds.size() - 1);
+            // One batch per page: two queries in all, not two per car.
+            final Map<Long, Boolean> bookableByCarId =
+                    carAvailabilityService.hasRiderBookableSegmentsByCarIds(carIds, now);
+            for (final Long carId : carIds) {
                 try {
-                    if (bookable.isEmpty() && carExhaustionRowProcessor.pauseIfStillExhausted(carId)) {
-                        paused++;
+                    if (step.apply(carId, bookableByCarId.getOrDefault(carId, false))) {
+                        changed++;
                     }
                 } catch (final RuntimeException e) {
-                    LOGGER.atError().setCause(e).addArgument(carId)
-                            .log("Failed to pause exhausted car (car id={})");
+                    LOGGER.atError().setCause(e).addArgument(carId).addArgument(status)
+                            .log("Failed to sweep the car id={} in status {}");
                 }
             }
-            if (activeCarIds.size() < EXHAUSTION_SWEEP_BATCH_SIZE) {
-                break;
+            if (carIds.size() < EXHAUSTION_SWEEP_BATCH_SIZE) {
+                return changed;
             }
         }
-        if (scanned == 0) {
-            LOGGER.atInfo().log("Car exhaustion sweep: no active cars");
-            return;
-        }
-        LOGGER.atInfo()
-                .addArgument(paused)
-                .addArgument(scanned)
-                .log("Car exhaustion sweep: paused {} of {} active cars");
     }
 
     @Override

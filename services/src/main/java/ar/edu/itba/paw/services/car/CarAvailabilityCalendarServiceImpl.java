@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
@@ -59,35 +58,6 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
         this.carAvailabilityService = carAvailabilityService;
         this.reservationService = reservationService;
         this.carAvailabilityAddressFormatter = carAvailabilityAddressFormatter;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Map<Long, List<AvailabilityPeriod>> getBookableWallAvailabilityPeriodsByCars(
-            final Collection<Long> carIds) {
-        if (carIds == null || carIds.isEmpty()) {
-            return Map.of();
-        }
-        // Two batch reads instead of N+1: all availability rows for the requested cars and all
-        // blocking reservations for the same set. A null min-end filter loads every row; do not
-        // use LocalDate.MIN here — PostgreSQL rejects that year when bound as a DATE parameter.
-        final List<CarAvailability> allRows = carAvailabilityService.findByCarIdsEndingOnOrAfter(
-                carIds, null);
-        final Map<Long, List<CarAvailability>> rowsByCarId = allRows.stream()
-                .collect(Collectors.groupingBy(CarAvailability::getCarId));
-        final Map<Long, List<BlockingReservationProjection>> blockingByCarId =
-                reservationService.findBlockingReservationsByCarIds(carIds);
-        final Map<Long, List<AvailabilityPeriod>> result = new HashMap<>(carIds.size());
-        for (final Long carId : carIds) {
-            if (carId == null) {
-                continue;
-            }
-            final SortedSet<LocalDate> days = computeBookableWallDaysFromRows(
-                    rowsByCarId.getOrDefault(carId, List.of()),
-                    blockingByCarId.getOrDefault(carId, List.of()));
-            result.put(carId, CarAvailabilityCalendarMath.mergeAdjacentWallDaysToPeriods(days));
-        }
-        return result;
     }
 
     @Override
@@ -165,7 +135,8 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
         if (carIds == null || carIds.isEmpty()) {
             return Map.of();
         }
-        final List<CarAvailability> allRows = carAvailabilityService.findByCarIdsEndingOnOrAfter(carIds, null);
+        final List<CarAvailability> allRows = carAvailabilityService.findByCarIdsEndingOnOrAfter(
+                carIds, LocalDate.ofInstant(now, AppTimezone.WALL_ZONE));
         final Map<Long, List<CarAvailability>> rowsByCarId = allRows.stream()
                 .collect(Collectors.groupingBy(CarAvailability::getCarId));
         final Map<Long, List<BlockingReservationProjection>> blockingByCarId =

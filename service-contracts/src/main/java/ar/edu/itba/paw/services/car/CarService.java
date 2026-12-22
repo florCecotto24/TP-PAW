@@ -179,10 +179,11 @@ public interface CarService {
     CarSearchCriteria buildSearchCriteria(CarSearchRequest request);
 
     /**
-     * Sweeps active cars that have no future bookable wall day and transitions them to
-     * {@link Car.Status#PAUSED} so the wall stops surfacing exhausted vehicles.
+     * Moves every {@link Car.Status#ACTIVE} car without a bookable day from {@code now} on to
+     * {@link Car.Status#UNAVAILABLE}, unless a reservation of it waits for its payment, and applies
+     * {@link #republishIfBookable} to every unavailable one. The owner's {@link Car.Status#PAUSED} cars are left alone.
      */
-    void refreshExhaustedCarsToPaused();
+    void refreshExhaustedCars(Instant now);
 
     /**
      * Builds {@link OwnerCarSearchCriteria} from raw owner-hub form parameters

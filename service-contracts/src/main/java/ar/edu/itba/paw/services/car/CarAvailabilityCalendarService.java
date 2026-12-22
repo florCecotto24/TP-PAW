@@ -7,7 +7,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 
 /**
@@ -15,13 +14,6 @@ import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
  * Implementations are read-only and joined to the caller's transaction when one is active.
  */
 public interface CarAvailabilityCalendarService {
-
-    /**
-     * Returns the merged bookable wall-day periods for each {@code carId}, fetching every car's
-     * offered availability + blocking reservations in a single round trip rather than {@code N}
-     * per-car queries. Cars with no bookable periods map to an empty list.
-     */
-    Map<Long, List<AvailabilityPeriod>> getBookableWallAvailabilityPeriodsByCars(Collection<Long> carIds);
 
     /**
      * Batch variant of the rider date-picker check: {@code true} when

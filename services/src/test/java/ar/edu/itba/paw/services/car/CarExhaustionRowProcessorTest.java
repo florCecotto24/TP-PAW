@@ -1,7 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,10 +17,12 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.services.reservation.ReservationService;
 
 @ExtendWith(MockitoExtension.class)
 class CarExhaustionRowProcessorTest {
@@ -40,51 +42,57 @@ class CarExhaustionRowProcessorTest {
     @Mock
     private CarListingPolicyService carListingPolicyService;
 
+    @Mock
+    private ReservationService reservationService;
+
     @InjectMocks
     private CarExhaustionRowProcessor rowProcessor;
 
     @Test
-    void testPauseIfStillExhaustedPausesACarWithoutBookableDays() {
+    void testMarkUnavailableIfExhaustedTakesACarWithoutBookableDays() {
         // 1.Arrange
-        Mockito.when(carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(List.of(CAR_ID)))
-                .thenReturn(Map.of());
-        Mockito.when(carDao.updateCarStatusIfCurrent(CAR_ID, Car.Status.PAUSED, Car.Status.ACTIVE)).thenReturn(true);
+        givenActiveCar(false, Reservation.Status.ACCEPTED);
 
         // 2.Act
-        final boolean paused = rowProcessor.pauseIfStillExhausted(CAR_ID);
+        final boolean marked = rowProcessor.markUnavailableIfExhausted(CAR_ID, NOW);
 
         // 3.Assert
-        Assertions.assertTrue(paused);
+        Assertions.assertTrue(marked);
     }
 
     @Test
-    void testPauseIfStillExhaustedSkipsACarWithAPeriodPublishedMeanwhile() {
-        // 1.Arrange: lenient, because the car is ACTIVE and only the new period must prevent the pause
-        Mockito.when(carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(List.of(CAR_ID)))
-                .thenReturn(Map.of(CAR_ID, List.of(
-                        AvailabilityPeriod.of(LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 10)))));
-        Mockito.lenient().when(carDao.updateCarStatusIfCurrent(CAR_ID, Car.Status.PAUSED, Car.Status.ACTIVE))
+    void testMarkUnavailableIfExhaustedSkipsACarWithAPeriodPublishedMeanwhile() {
+        // 1.Arrange
+        givenActiveCar(true, Reservation.Status.ACCEPTED);
+
+        // 2.Act
+        final boolean marked = rowProcessor.markUnavailableIfExhausted(CAR_ID, NOW);
+
+        // 3.Assert
+        Assertions.assertFalse(marked);
+    }
+
+    @Test
+    void testMarkUnavailableIfExhaustedSkipsACarWithAReservationToPay() {
+        // 1.Arrange
+        givenActiveCar(false, Reservation.Status.PENDING);
+
+        // 2.Act
+        final boolean marked = rowProcessor.markUnavailableIfExhausted(CAR_ID, NOW);
+
+        // 3.Assert
+        Assertions.assertFalse(marked);
+    }
+
+    /** Lenient: only the condition each test names must decide. */
+    private void givenActiveCar(final boolean bookable, final Reservation.Status reservationStatus) {
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(CAR_ID), NOW))
+                .thenReturn(Map.of(CAR_ID, bookable));
+        Mockito.lenient().when(reservationService.findBlockingReservationsByCarId(CAR_ID)).thenReturn(List.of(
+                new BlockingReservationProjection(90L, CAR_ID, OffsetDateTime.parse("2026-05-10T10:00:00Z"),
+                        OffsetDateTime.parse("2026-05-12T10:00:00Z"), reservationStatus)));
+        Mockito.lenient().when(carDao.updateCarStatusIfCurrent(CAR_ID, Car.Status.UNAVAILABLE, Car.Status.ACTIVE))
                 .thenReturn(true);
-
-        // 2.Act
-        final boolean paused = rowProcessor.pauseIfStillExhausted(CAR_ID);
-
-        // 3.Assert
-        Assertions.assertFalse(paused);
-    }
-
-    @Test
-    void testPauseIfStillExhaustedSkipsACarThatIsNoLongerActive() {
-        // 1.Arrange
-        Mockito.when(carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(List.of(CAR_ID)))
-                .thenReturn(Map.of());
-        Mockito.when(carDao.updateCarStatusIfCurrent(CAR_ID, Car.Status.PAUSED, Car.Status.ACTIVE)).thenReturn(false);
-
-        // 2.Act
-        final boolean paused = rowProcessor.pauseIfStillExhausted(CAR_ID);
-
-        // 3.Assert
-        Assertions.assertFalse(paused);
     }
 
     @ParameterizedTest

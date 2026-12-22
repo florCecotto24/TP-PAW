@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -251,5 +252,24 @@ public class CarAvailabilityCalendarServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER, ex.getMessageCode());
+    }
+
+    @Test
+    public void testACarWhoseDaysWereAllWithdrawnIsNotBookable() {
+        // 1. Arrange
+        final CarAvailability period = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
+                CarAvailability.Kind.OFFERED, OLDER);
+        final CarAvailability withdrawn = layer(2L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
+                CarAvailability.Kind.WITHDRAWN, OLDER.plusDays(1));
+        Mockito.when(carAvailabilityService.findByCarIdsEndingOnOrAfter(List.of(CAR_ID), LocalDate.of(2030, 1, 1)))
+                .thenReturn(List.of(period, withdrawn));
+        Mockito.when(reservationService.findBlockingReservationsByCarIds(List.of(CAR_ID))).thenReturn(Map.of());
+
+        // 2. Act
+        final Map<Long, Boolean> bookable =
+                calendarService.hasRiderBookableSegmentsByCarIds(List.of(CAR_ID), OLDER.toInstant());
+
+        // 3. Assert
+        Assertions.assertEquals(Map.of(CAR_ID, false), bookable);
     }
 }

@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
@@ -101,14 +100,6 @@ public interface CarAvailabilityService {
      *         of those days
      */
     CarAvailability applyOwnerWithdrawRangeByCar(long carId, LocalDate startInclusive, LocalDate endInclusive);
-
-    /**
-     * Computes the bookable wall-day periods for every {@code carId} in a constant number of queries
-     * (rather than one per car). Availability OFFERED rows are expanded to days and blocking
-     * reservations are subtracted. Used by scheduler / batch flows.
-     */
-    Map<Long, List<AvailabilityPeriod>> getBookableWallAvailabilityPeriodsByCars(
-            Collection<Long> carIds);
 
     /**
      * Batch variant of the rider date-picker check: {@code true} when
