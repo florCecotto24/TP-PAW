@@ -447,6 +447,19 @@ public class CarJpaDao implements CarDao {
 
     @Override
     @Transactional
+    public void updateModel(final long carId, final long modelId) {
+        final Car car = em.find(Car.class, carId);
+        if (car == null) {
+            return;
+        }
+        car.setCarModel(em.getReference(CarModel.class, modelId));
+        car.setUpdatedAt(OffsetDateTime.now(clock));
+        // Flush now so a foreign key violation surfaces here, as in createCar.
+        em.flush();
+    }
+
+    @Override
+    @Transactional
     public void updateMinimumRentalDays(final long carId, final int days) {
         final Car car = em.find(Car.class, carId);
         if (car != null) {

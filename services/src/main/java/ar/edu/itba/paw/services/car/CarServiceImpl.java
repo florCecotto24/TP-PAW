@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.car;
 
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -23,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +74,9 @@ import ar.edu.itba.paw.services.user.UserService;
 public class CarServiceImpl implements CarService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CarServiceImpl.class);
+
+    /** SQLState shared by PostgreSQL and HSQLDB. */
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
 
     private static final int EXHAUSTION_SWEEP_BATCH_SIZE = 200;
 
@@ -146,11 +151,36 @@ public class CarServiceImpl implements CarService {
         if (carDao.existsByOwnerAndPlate(ownerId, plate)) {
             throw new DuplicatePlateException(plate);
         }
+        return insertCar(ownerId, plate, carModelId, year, powertrain, transmission);
+    }
+
+    /** What another transaction may take meanwhile is the plate or, by deleting it, the model. */
+    private Car insertCar(
+            final long ownerId,
+            final String plate,
+            final long carModelId,
+            final Integer year,
+            final Car.Powertrain powertrain,
+            final Car.Transmission transmission) {
         try {
             return carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
+        } catch (final EmptyResultDataAccessException ex) {
+            throw new CarModelNotFoundException(carModelId, ex);
         } catch (final DataIntegrityViolationException ex) {
+            if (isForeignKeyViolation(ex)) {
+                throw new CarModelNotFoundException(carModelId, ex);
+            }
             throw DuplicatePlateException.wrapping(plate, ex);
         }
+    }
+
+    private static boolean isForeignKeyViolation(final DataIntegrityViolationException ex) {
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sqlException) {
+                return FOREIGN_KEY_VIOLATION.equals(sqlException.getSQLState());
+            }
+        }
+        return false;
     }
 
     @Override
@@ -180,13 +210,7 @@ public class CarServiceImpl implements CarService {
                 || !carGalleryMediaService.hasNonEmptyImageUpload(galleryMedia)) {
             throw new CarValidationException(MessageKeys.CAR_GALLERY_PICTURES_REQUIRED);
         }
-        final Car car;
-        try {
-            car = carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
-        } catch (final DataIntegrityViolationException ex) {
-            // Concurrent publish with the same owner+plate (PG UNIQUE / HSQL unique index).
-            throw DuplicatePlateException.wrapping(plate, ex);
-        }
+        final Car car = insertCar(ownerId, plate, carModelId, year, powertrain, transmission);
         if (description != null && !description.isBlank()) {
             car.setDescription(description.strip());
         }
@@ -384,8 +408,14 @@ public class CarServiceImpl implements CarService {
         if (!model.isValidated() && isAdmin(actingUserId)) {
             adminService.validateCatalogEntry(modelId, actingUserId);
         }
-        car.setCarModel(model);
-        car.setUpdatedAt(OffsetDateTime.now());
+        try {
+            carDao.updateModel(carId, modelId);
+        } catch (final DataIntegrityViolationException ex) {
+            if (isForeignKeyViolation(ex)) {
+                throw new CarModelNotFoundException(modelId, ex);
+            }
+            throw ex;
+        }
         activateIfComplete(carId);
     }
 

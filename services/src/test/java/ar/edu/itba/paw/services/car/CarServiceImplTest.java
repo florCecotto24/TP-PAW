@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -23,7 +24,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.EmptyResultDataAccessException;
 
+import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarLastPictureException;
@@ -31,6 +36,7 @@ import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -66,6 +72,11 @@ import ar.edu.itba.paw.services.user.UserService;
 public class CarServiceImplTest {
 
     private static final byte[] PDF = {0x25, 0x50, 0x44, 0x46, 0x2d};
+
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
+    private static final String UNIQUE_VIOLATION = "23505";
+    private static final List<GalleryMediaUpload> PHOTOS =
+            List.of(new GalleryMediaUpload("photo.png", "image/png", new byte[] {1}));
 
     @Mock
     private CarDao carDao;
@@ -461,18 +472,78 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testPatchCarGivesAModelToACarWithoutOne() {
+    public void testPatchCarDoesNotFindAModelDeletedWhileItWasBeingChosen() {
         // 1.Arrange
-        final Car car = activeCarOwnedBy(2L);
-        final CarModel model = catalogModel(7L);
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(model));
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(catalogModel(7L)));
+        Mockito.doThrow(integrityViolation(FOREIGN_KEY_VIOLATION)).when(carDao).updateModel(1L, 7L);
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchCarKeepsAnyOtherViolationOfTheModelItChooses() {
+        // 1.Arrange
+        final DataIntegrityViolationException violation = integrityViolation(UNIQUE_VIOLATION);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(catalogModel(7L)));
+        Mockito.doThrow(violation).when(carDao).updateModel(1L, 7L);
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
 
         // 2.Act
-        carService.patchCar(1L, CarPatchCommand.builder().modelId(7L).build(), 2L);
+        final DataIntegrityViolationException thrown = Assertions.assertThrows(
+                DataIntegrityViolationException.class, () -> carService.patchCar(1L, patch, 2L));
 
         // 3.Assert
-        Assertions.assertEquals(Optional.of(model), car.getCarModel());
+        Assertions.assertSame(violation, thrown);
+    }
+
+    @Test
+    public void testPublishCarDoesNotFindAModelDeletedMeanwhile() {
+        // 1.Arrange
+        givenTheInsertFailsWith(integrityViolation(FOREIGN_KEY_VIOLATION));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, this::publishWithAPhoto);
+    }
+
+    @Test
+    public void testPublishCarDoesNotFindAModelDeletedJustBeforeTheInsert() {
+        // 1.Arrange
+        givenTheInsertFailsWith(new EmptyResultDataAccessException(1));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, this::publishWithAPhoto);
+    }
+
+    @Test
+    public void testPublishCarRejectsAPlateTakenMeanwhile() {
+        // 1.Arrange
+        givenTheInsertFailsWith(integrityViolation(UNIQUE_VIOLATION));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(DuplicatePlateException.class, this::publishWithAPhoto);
+    }
+
+    private void givenTheInsertFailsWith(final DataAccessException failure) {
+        Mockito.when(userService.getUserByIdForUpdate(2L))
+                .thenReturn(Optional.of(User.identities(2L, "o@test.com", "O", "O")));
+        Mockito.when(carGalleryMediaService.countNonEmptyGalleryUploads(PHOTOS)).thenReturn(1);
+        Mockito.when(carGalleryMediaService.hasNonEmptyImageUpload(PHOTOS)).thenReturn(true);
+        Mockito.when(carDao.createCar(
+                2L, "ABC123", 7L, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL)).thenThrow(failure);
+    }
+
+    private void publishWithAPhoto() {
+        carService.publishCar(2L, "ABC123", 7L, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL, null,
+                PHOTOS, null, null, null);
+    }
+
+    private static DataIntegrityViolationException integrityViolation(final String sqlState) {
+        return new DataIntegrityViolationException(
+                "violation", new RuntimeException(new SQLException("violation", sqlState)));
     }
 
     @Test

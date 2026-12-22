@@ -15,11 +15,13 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
@@ -118,6 +120,39 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(Car.Status.ADMIN_PAUSED, car.getStatus());
         Assertions.assertEquals(Optional.of("Some description"), car.getDescription());
         Assertions.assertEquals(0, new BigDecimal("4.50").compareTo(car.getRatingAvg().orElseThrow()));
+    }
+
+    @Test
+    void testUpdateModelLinksTheCarToThatModel() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "MOD001", insertModel("Fiat", "Cronos"),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long chosenId = insertModel("Ford", "Ka");
+
+        // 2. Act
+        dao.updateModel(carId, chosenId);
+
+        // 3. Assert
+        Assertions.assertEquals(chosenId, jdbcTemplate.queryForObject(
+                "SELECT model_id FROM cars WHERE id = ?", Long.class, carId));
+        Assertions.assertEquals(TODAY, jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM cars WHERE id = ?", OffsetDateTime.class, carId).toInstant());
+    }
+
+    @Test
+    void testUpdateModelFailsRightAwayWithAModelThatNoLongerExists() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "MOD002", insertModel("Fiat", "Cronos"),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final DataIntegrityViolationException thrown =
+                Assertions.assertThrows(DataIntegrityViolationException.class, () -> dao.updateModel(carId, 999_999L));
+
+        // 3. Assert
+        final ConstraintViolationException violation =
+                Assertions.assertInstanceOf(ConstraintViolationException.class, thrown.getCause());
+        Assertions.assertEquals("23503", violation.getSQLState());
     }
 
     @Test

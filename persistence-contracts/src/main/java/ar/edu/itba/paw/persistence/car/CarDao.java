@@ -79,6 +79,9 @@ public interface CarDao {
      */
     boolean updateCarStatusIfCurrent(long carId, Car.Status newStatus, Car.Status expected);
 
+    /** Links the car to a catalog model, flushing: a model deleted meanwhile fails here and not at commit. */
+    void updateModel(long carId, long modelId);
+
     /** Updates the minimum rental days for a car via dirty-checking (load + mutate). */
     void updateMinimumRentalDays(long carId, int days);
 
