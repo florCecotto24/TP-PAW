@@ -205,7 +205,7 @@ export default function PriceMarketInsightCard({
           : '';
 
   return (
-    <div className={`ryden-price-insight card border-0 shadow-sm rounded-4 mb-0${zoneClass}`}>
+    <div className={`ryden-price-insight card rounded-4 mb-0${zoneClass}`}>
       <div className="card-body p-3 p-md-4">
         <label htmlFor={priceInputId} className="form-label required-label mb-2">
           {t('publishCar.form.pricePerDay')}

@@ -127,8 +127,8 @@ export default function ReservationConfirmationPage() {
                     ) : null}
                   </div>
 
-                  <section className="border border-warning rounded-3 p-3 p-md-4 bg-warning-subtle mx-auto mb-4">
-                    <article className="card border-0 shadow-sm rounded-4 mb-4">
+                  <section className="ry-glass-flat ry-glass-warning rounded-4 p-3 p-md-4 mx-auto mb-4">
+                    <article className="card ry-glass-flat shadow-none rounded-4 mb-4">
                       <div className="card-body p-4">
                         <h2 className="h5 fw-semibold mb-3">{t('res.confirmation.paymentInfoTitle')}</h2>
                         <div className="row g-3">
