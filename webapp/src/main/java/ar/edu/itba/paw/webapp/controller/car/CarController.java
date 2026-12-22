@@ -138,6 +138,6 @@ public class CarController {
     @Path("/{id}")
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response deactivateCar(@P("id") @PathParam("id") final long id) {
-        return carItemSupport.deactivate(id);
+        return carItemSupport.deactivate(id, currentUserResolver.requireUserId());
     }
 }

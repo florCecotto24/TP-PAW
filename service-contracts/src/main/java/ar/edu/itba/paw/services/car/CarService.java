@@ -134,11 +134,12 @@ public interface CarService {
     /**
      * Permanently deactivates a car (owner-initiated terminal state).
      *
-     * @return {@code false} when the car does not exist, is not of that owner or is already deactivated
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car, or it is
+     *     already deactivated
      * @throws ar.edu.itba.paw.exception.car.CarHasActiveReservationsException when the car still has pending,
      *     accepted or started reservations (the owner must cancel them first)
      */
-    boolean deactivateCar(long ownerId, long carId);
+    void deactivateCar(long ownerId, long carId);
 
     /**
      * Deactivates every car of {@code ownerId} that is not deactivated yet, for an account being deleted.

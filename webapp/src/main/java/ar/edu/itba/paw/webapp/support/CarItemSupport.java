@@ -93,12 +93,8 @@ public final class CarItemSupport {
                 () -> CarSummaryDto.fromCarCard(card, uriInfo, marketContext));
     }
 
-    public Response deactivate(final long carId) {
-        final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
-        if (!carService.deactivateCar(car.getOwnerId(), carId)) {
-            throw new CarNotFoundException(carId);
-        }
+    public Response deactivate(final long carId, final long ownerId) {
+        carService.deactivateCar(ownerId, carId);
         return Response.noContent().build();
     }
 

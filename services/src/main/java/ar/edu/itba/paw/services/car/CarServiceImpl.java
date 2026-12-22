@@ -318,20 +318,19 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public boolean deactivateCar(final long ownerId, final long carId) {
+    public void deactivateCar(final long ownerId, final long carId) {
         // The booking lock serializes this with reservation creation: either the booking commits first and
         // is found below, or it sees the car DEACTIVATED and is rejected.
         carDao.lockForReservationWrite(carId);
         final Optional<Car> carOpt = carDao.getCarById(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId
                 || carOpt.get().getStatus() == Car.Status.DEACTIVATED) {
-            return false;
+            throw new CarNotFoundException(carId);
         }
         if (!reservationService.findBlockingReservationsByCarId(carId).isEmpty()) {
             throw new CarHasActiveReservationsException(carId);
         }
         carDao.setCarStatus(carId, Car.Status.DEACTIVATED);
-        return true;
     }
 
     @Override

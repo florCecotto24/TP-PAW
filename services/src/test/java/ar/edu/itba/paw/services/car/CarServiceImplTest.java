@@ -741,11 +741,8 @@ public class CarServiceImplTest {
         Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 1L)));
         Mockito.when(reservationService.findBlockingReservationsByCarId(5L)).thenReturn(List.of());
 
-        // 2. Act
-        final boolean deactivated = carService.deactivateCar(1L, 5L);
-
-        // 3. Assert
-        Assertions.assertTrue(deactivated);
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> carService.deactivateCar(1L, 5L));
     }
 
     @Test
@@ -755,11 +752,17 @@ public class CarServiceImplTest {
         car.setStatus(Car.Status.DEACTIVATED);
         Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(car));
 
-        // 2.Act
-        final boolean deactivated = carService.deactivateCar(1L, 5L);
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.deactivateCar(1L, 5L));
+    }
 
-        // 3.Assert
-        Assertions.assertFalse(deactivated);
+    @Test
+    public void testDeactivateCarDoesNotFindTheCarOfAnotherOwner() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 2L)));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.deactivateCar(1L, 5L));
     }
 
     @Test
