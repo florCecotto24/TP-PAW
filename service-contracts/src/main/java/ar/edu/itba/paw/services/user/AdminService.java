@@ -12,6 +12,8 @@ import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
@@ -108,7 +110,10 @@ public interface AdminService {
     Page<User> listUsers(int page, int pageSize, Boolean blocked, String role, String query);
 
     /** Admin catalog filtered by {@code statuses} (empty means every status). */
-    Page<Car> listCars(Collection<Car.Status> statuses, int page, int pageSize);
+    Page<CarWithCover> listCars(Collection<Car.Status> statuses, int page, int pageSize);
+
+    /** The cards of the cars of that same page of {@link #listCars}. */
+    Page<CarCardWithMarket> listCarCards(Collection<Car.Status> statuses, int page, int pageSize);
 
     Page<ReservationCard> listAllReservations(ReservationSearchCriteria criteria);
 

@@ -6,7 +6,7 @@ import java.util.Set;
 
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.models.domain.car.FavCar;
-import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.Page;
 
 /**
@@ -50,7 +50,7 @@ public interface FavCarService {
      * Paginated "Mis favoritos" listing for {@code userId}, ordered by favorited-at timestamp
      * (most recent first). Only cars in {@code ACTIVE} or {@code PAUSED} status are returned.
      */
-    Page<CarCard> findMyFavorites(long userId, int page, int pageSize);
+    Page<CarCardWithMarket> findMyFavorites(long userId, int page, int pageSize);
 
     /**
      * Returns the subset of {@code carIds} already favorited by {@code userId}. Designed to be

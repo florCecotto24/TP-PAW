@@ -24,5 +24,6 @@ public interface CarMarketInsightService {
      */
     Optional<CarPriceMarketInsight> getPriceMarketInsightForModel(long modelId, Long excludeCarId);
 
+    /** Market badge context per car id. A missing key means no badge for that card. */
     Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(List<CarCard> cards);
 }

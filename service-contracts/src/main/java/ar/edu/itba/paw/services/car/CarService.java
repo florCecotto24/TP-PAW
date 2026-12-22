@@ -11,11 +11,11 @@ import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
-import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
@@ -99,13 +99,14 @@ public interface CarService {
      * Cars of the owner that match the filters, paginated. The public listing (only {@code ACTIVE} cars) is
      * empty while the owner is blocked.
      */
-    Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
+    Page<CarCardWithMarket> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
     /**
-     * The cards of the given cars, in that order: the same card of each car that the lists return, whatever its
-     * status. Who may see each car is up to the caller.
+     * The same card of the car that the lists return, whatever its status. Who may see it is up to the caller.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      */
-    List<CarCard> findCarCards(List<Long> carIds);
+    CarCardWithMarket getCarCard(long carId);
 
     /**
      * The owner's pause: a {@link Car.Status#PAUSED} car goes back to {@link Car.Status#ACTIVE} if it has every
@@ -151,7 +152,7 @@ public interface CarService {
      * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
      * browse: active cars with some day still offered.
      */
-    Page<CarCard> findSimilarCarCards(long carId, int page, int pageSize);
+    Page<CarCardWithMarket> findSimilarCarCards(long carId, int page, int pageSize);
 
     /**
      * Public browse: active cars with at least one bookable wall day, ordered by ascending minimum
@@ -179,7 +180,7 @@ public interface CarService {
      * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the precomputed
      * cheapest / most recent queries; otherwise the full search.
      */
-    Page<CarCard> browseCarCards(CarSearchRequest request);
+    Page<CarCardWithMarket> browseCarCards(CarSearchRequest request);
 
     /**
      * Builds {@link CarSearchCriteria} from raw home/search form parameters
@@ -232,12 +233,6 @@ public interface CarService {
             int pageSize,
             String sort,
             Long excludeCarId);
-
-    /**
-     * Market badge context per car id for consumer browse cards. Missing keys mean no badge for that card.
-     * Delegates to {@link CarMarketInsightService}.
-     */
-    Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(List<CarCard> cards);
 
     /**
      * Narrow DAO read for {@link CarMarketInsightService}: market stats for one brand/model pair.
@@ -346,7 +341,10 @@ public interface CarService {
     // -----------------------------------------------------------------------------------------------------------
 
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
-    Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
+    Page<CarWithCover> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
+
+    /** Admin-only: the cards of the cars of that same page of {@link #findAllCarsPaginated}. */
+    Page<CarCardWithMarket> findAllCarCardsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
     /**
      * Admin-only: transitions the car to {@link Car.Status#ADMIN_PAUSED}, keeping the status it had. Throws when

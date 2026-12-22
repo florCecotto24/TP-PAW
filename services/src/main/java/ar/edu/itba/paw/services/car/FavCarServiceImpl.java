@@ -16,6 +16,7 @@ import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
 
@@ -33,11 +34,16 @@ public class FavCarServiceImpl implements FavCarService {
 
     private final FavCarDao favCarDao;
     private final CarService carService;
+    private final CarMarketInsightService carMarketInsightService;
 
     @Autowired
-    public FavCarServiceImpl(final FavCarDao favCarDao, final CarService carService) {
+    public FavCarServiceImpl(
+            final FavCarDao favCarDao,
+            final CarService carService,
+            final CarMarketInsightService carMarketInsightService) {
         this.favCarDao = favCarDao;
         this.carService = carService;
+        this.carMarketInsightService = carMarketInsightService;
     }
 
     @Override
@@ -108,8 +114,11 @@ public class FavCarServiceImpl implements FavCarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarCard> findMyFavorites(final long userId, final int page, final int pageSize) {
-        return favCarDao.findFavoriteCarCards(userId, FAVORITES_VISIBLE_STATUSES, page, pageSize);
+    public Page<CarCardWithMarket> findMyFavorites(final long userId, final int page, final int pageSize) {
+        final Page<CarCard> favorites =
+                favCarDao.findFavoriteCarCards(userId, FAVORITES_VISIBLE_STATUSES, page, pageSize);
+        return CarCardWithMarket.page(
+                favorites, carMarketInsightService.resolveConsumerPriceMarketContexts(favorites.getContent()));
     }
 
     @Override

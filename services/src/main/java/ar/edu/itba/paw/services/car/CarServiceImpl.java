@@ -46,11 +46,11 @@ import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
-import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload;
@@ -279,19 +279,29 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarCard> getOwnerCarCards(final OwnerCarSearchCriteria criteria) {
+    public Page<CarCardWithMarket> getOwnerCarCards(final OwnerCarSearchCriteria criteria) {
         // Same rule as public browse: a blocked owner's cars are not on offer.
         if (criteria.isPublicListing()
                 && userService.getUserById(criteria.getOwnerId()).map(User::isBlocked).orElse(false)) {
             return new Page<>(List.of(), criteria.getPage(), criteria.getPageSize(), 0L);
         }
-        return carDao.getOwnerCarCards(criteria);
+        return withMarketContext(carDao.getOwnerCarCards(criteria));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarCard> findCarCards(final List<Long> carIds) {
-        return carDao.findCarCards(carIds);
+    public CarCardWithMarket getCarCard(final long carId) {
+        final List<CarCard> cards = carDao.findCarCards(List.of(carId));
+        if (cards.isEmpty()) {
+            throw new CarNotFoundException(carId);
+        }
+        return new CarCardWithMarket(
+                cards.get(0), carMarketInsightService.resolveConsumerPriceMarketContexts(cards).get(carId));
+    }
+
+    private Page<CarCardWithMarket> withMarketContext(final Page<CarCard> cards) {
+        return CarCardWithMarket.page(
+                cards, carMarketInsightService.resolveConsumerPriceMarketContexts(cards.getContent()));
     }
 
     @Override
@@ -485,9 +495,9 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarCard> findSimilarCarCards(final long carId, final int page, final int pageSize) {
-        return carSearchDao.findSimilarCarCards(
-                carId, page, pageSize, carSearchService.publicBrowseMinBookableWallDate());
+    public Page<CarCardWithMarket> findSimilarCarCards(final long carId, final int page, final int pageSize) {
+        return withMarketContext(carSearchDao.findSimilarCarCards(
+                carId, page, pageSize, carSearchService.publicBrowseMinBookableWallDate()));
     }
 
     @Override
@@ -518,7 +528,11 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarCard> browseCarCards(final CarSearchRequest request) {
+    public Page<CarCardWithMarket> browseCarCards(final CarSearchRequest request) {
+        return withMarketContext(findBrowsedCards(request));
+    }
+
+    private Page<CarCard> findBrowsedCards(final CarSearchRequest request) {
         if (request.hasNoFilters()) {
             if ("price,asc".equals(request.getSort())) {
                 return getCheapestCarCards(request.getPage(), request.getUiPageSize());
@@ -861,9 +875,25 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Car> findAllCarsPaginated(
+    public Page<CarWithCover> findAllCarsPaginated(
             final Collection<Car.Status> statuses, final int page, final int pageSize) {
-        return carDao.findAllCarsPaginated(statuses, page, pageSize);
+        final Page<Car> cars = carDao.findAllCarsPaginated(statuses, page, pageSize);
+        final Map<Long, Long> covers = carPictureService.findCoverPictureIdsByCarIds(idsOf(cars));
+        return cars.withContent(cars.getContent().stream()
+                .map(car -> new CarWithCover(car, covers.get(car.getId())))
+                .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CarCardWithMarket> findAllCarCardsPaginated(
+            final Collection<Car.Status> statuses, final int page, final int pageSize) {
+        final Page<Car> cars = carDao.findAllCarsPaginated(statuses, page, pageSize);
+        return withMarketContext(cars.withContent(carDao.findCarCards(idsOf(cars))));
+    }
+
+    private static List<Long> idsOf(final Page<Car> cars) {
+        return cars.getContent().stream().map(Car::getId).toList();
     }
 
     @Override
@@ -940,13 +970,6 @@ public class CarServiceImpl implements CarService {
         final String model = car.getModel() != null ? car.getModel() : "";
         final String sep = !brand.isEmpty() && !model.isEmpty() ? " " : "";
         return brand + sep + model;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(
-            final List<CarCard> cards) {
-        return carMarketInsightService.resolveConsumerPriceMarketContexts(cards);
     }
 
     @Override

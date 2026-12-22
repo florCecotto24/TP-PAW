@@ -11,10 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -79,18 +77,12 @@ public final class CarItemSupport {
     }
 
     private Response getSummary(final Car car, final Request request, final UriInfo uriInfo) {
-        final List<CarCard> cards = carService.findCarCards(List.of(car.getId()));
-        if (cards.isEmpty()) {
-            throw new CarNotFoundException(car.getId());
-        }
-        final CarCard card = cards.get(0);
-        final ConsumerCarCardMarketContext marketContext =
-                carService.resolveConsumerPriceMarketContexts(cards).get(car.getId());
+        final CarCardWithMarket card = carService.getCarCard(car.getId());
         return ConditionalJsonResponses.okOrNotModified(
                 request,
-                CarRepresentationVersions.summaryEtagValue(car, card, marketContext),
+                CarRepresentationVersions.summaryEtagValue(car, card.card(), card.marketContext()),
                 VndMediaType.CAR_SUMMARY_V1_JSON,
-                () -> CarSummaryDto.fromCarCard(card, uriInfo, marketContext));
+                () -> CarSummaryDto.from(card, uriInfo));
     }
 
     public Response deactivate(final long carId, final long ownerId) {

@@ -32,8 +32,8 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.services.car.CarMarketInsightService;
-import ar.edu.itba.paw.services.car.CarPictureService;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
@@ -56,15 +56,11 @@ class CarListSupportTest {
     @Mock
     private CarService carService;
     @Mock
-    private CarMarketInsightService carMarketInsightService;
-    @Mock
     private AdminService adminService;
     @Mock
     private ReservationService reservationService;
     @Mock
     private FavCarService favCarService;
-    @Mock
-    private CarPictureService carPictureService;
     @Mock
     private Request request;
     @Mock
@@ -82,12 +78,10 @@ class CarListSupportTest {
         similarPageSize = paginationProperties.getSimilarCarsPageSize();
         support = new CarListSupport(
                 carService,
-                carMarketInsightService,
                 adminService,
                 new CarResourceAccess(carService, reservationService),
                 new PaginationSupport(paginationProperties),
-                favCarService,
-                carPictureService);
+                favCarService);
     }
 
     @AfterEach
@@ -112,9 +106,10 @@ class CarListSupportTest {
     @Test
     void testAdminCatalogReturnsSummaryRepresentationWhenAcceptIsSummary() {
         // 1.Arrange
-        stubAdminCatalogWithOneCar(List.of());
-        Mockito.when(carService.findCarCards(List.of(42L)))
-                .thenReturn(List.of(CarCard.builder().carId(42L).ownerId(7L).status(Car.Status.ACTIVE).build()));
+        stubAdminRequest();
+        final CarCard card = CarCard.builder().carId(42L).ownerId(7L).status(Car.Status.ACTIVE).build();
+        Mockito.when(adminService.listCarCards(List.of(), 0, pageSize))
+                .thenReturn(new Page<>(List.of(new CarCardWithMarket(card, null)), 0, pageSize, 1L));
         Mockito.when(request.selectVariant(ADMIN_CATALOG_VARIANTS))
                 .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
 
@@ -261,8 +256,7 @@ class CarListSupportTest {
     }
 
     private void stubAdminCatalogWithOneCar(final List<Car.Status> statuses) {
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
-                "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        stubAdminRequest();
         final User owner = User.identities(7L, "owner@test.com", "Owner", "User");
         final Car car = Car.builder()
                 .id(42L)
@@ -272,7 +266,13 @@ class CarListSupportTest {
                 .transmission(Car.Transmission.MANUAL)
                 .status(statuses.isEmpty() ? Car.Status.ACTIVE : statuses.get(0))
                 .build();
-        Mockito.when(adminService.listCars(statuses, 0, pageSize)).thenReturn(new Page<>(List.of(car), 0, pageSize, 1L));
+        Mockito.when(adminService.listCars(statuses, 0, pageSize))
+                .thenReturn(new Page<>(List.of(new CarWithCover(car, null)), 0, pageSize, 1L));
+    }
+
+    private void stubAdminRequest() {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
+                "admin@example.com", "x", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         Mockito.when(uriInfo.getBaseUriBuilder())
                 .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
         Mockito.when(uriInfo.getRequestUri())

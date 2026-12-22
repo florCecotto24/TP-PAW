@@ -1,14 +1,12 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 
@@ -35,10 +33,8 @@ public final class CarSummaryDto {
     }
 
     /** The one teaser of a car, for its item (same URI as {@link CarDto}, different MIME) and for every list. */
-    public static CarSummaryDto fromCarCard(
-            final CarCard card,
-            final UriInfo uriInfo,
-            final ConsumerCarCardMarketContext marketContext) {
+    public static CarSummaryDto from(final CarCardWithMarket cardWithMarket, final UriInfo uriInfo) {
+        final CarCard card = cardWithMarket.card();
         final CarSummaryDto dto = new CarSummaryDto();
         dto.brandName = card.getBrand();
         dto.modelName = card.getModel();
@@ -51,17 +47,8 @@ public final class CarSummaryDto {
         dto.dayPrice = card.getDayPrice();
         dto.modelValidated = !card.isModelPendingValidation();
         dto.links = CarLinks.forCarCard(card, uriInfo);
-        applyConsumerMarketContext(dto, marketContext);
+        applyConsumerMarketContext(dto, cardWithMarket.marketContext());
         return dto;
-    }
-
-    public static List<CarSummaryDto> fromConsumerBrowseCarCards(
-            final List<CarCard> cards,
-            final UriInfo uriInfo,
-            final Map<Long, ConsumerCarCardMarketContext> marketContexts) {
-        return cards.stream()
-                .map(card -> fromCarCard(card, uriInfo, marketContexts.get(card.getCarId())))
-                .collect(Collectors.toList());
     }
 
     private static void applyConsumerMarketContext(

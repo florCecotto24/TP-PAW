@@ -36,6 +36,8 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
@@ -371,8 +373,15 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Car> listCars(final Collection<Car.Status> statuses, final int page, final int pageSize) {
+    public Page<CarWithCover> listCars(final Collection<Car.Status> statuses, final int page, final int pageSize) {
         return carService.findAllCarsPaginated(statuses, page, pageSize);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CarCardWithMarket> listCarCards(
+            final Collection<Car.Status> statuses, final int page, final int pageSize) {
+        return carService.findAllCarCardsPaginated(statuses, page, pageSize);
     }
 
     @Override

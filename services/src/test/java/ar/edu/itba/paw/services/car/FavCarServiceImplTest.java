@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.services.car;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -23,6 +25,9 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,11 +43,14 @@ class FavCarServiceImplTest {
     @Mock
     private CarService carService;
 
+    @Mock
+    private CarMarketInsightService carMarketInsightService;
+
     private FavCarServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new FavCarServiceImpl(favCarDao, carService);
+        service = new FavCarServiceImpl(favCarDao, carService, carMarketInsightService);
     }
 
     private Car carOwnedBy(final long ownerUserId) {
@@ -153,26 +161,29 @@ class FavCarServiceImplTest {
     }
 
     @Test
-    void testFindMyFavoritesDelegatesPaginationToDao() {
-        // 1. Arrange — pagination (offset/limit + total count) lives in the DAO; the service
-        // is now a thin delegator that returns whatever the DAO produces.
+    void testFindMyFavoritesReturnsTheCardsWithTheirMarketContextInTheSamePage() {
+        // 1. Arrange
         final CarCard card = CarCard.builder()
                 .carId(CAR_ID)
                 .brand("Toyota")
                 .model("Etios")
                 .status(Car.Status.ACTIVE)
+                .dayPrice(new BigDecimal("50"))
                 .build();
+        final ConsumerCarCardMarketContext context = ConsumerCarCardMarketContext.fromInsight(
+                new CarPriceMarketInsight(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 3), card.getDayPrice()).orElseThrow();
         final Page<CarCard> daoPage = new Page<>(List.of(card), 0, 10, 1L);
         Mockito.when(favCarDao.findFavoriteCarCards(
                 OTHER_USER_ID, java.util.EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED), 0, 10))
                 .thenReturn(daoPage);
+        Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(card)))
+                .thenReturn(Map.of(CAR_ID, context));
 
         // 2. Act
-        final Page<CarCard> page = service.findMyFavorites(OTHER_USER_ID, 0, 10);
+        final Page<CarCardWithMarket> page = service.findMyFavorites(OTHER_USER_ID, 0, 10);
 
-        // 3. Assert — service returns DAO page as-is.
-        Assertions.assertSame(daoPage, page);
-        Assertions.assertEquals(List.of(card), page.getContent());
+        // 3. Assert
+        Assertions.assertEquals(List.of(new CarCardWithMarket(card, context)), page.getContent());
         Assertions.assertEquals(1L, page.getTotalItems());
         Assertions.assertEquals(0, page.getCurrentPage());
         Assertions.assertEquals(10, page.getPageSize());

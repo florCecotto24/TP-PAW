@@ -1,9 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotAcceptableException;
@@ -19,13 +17,11 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
-import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.FavCarService;
-import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
@@ -46,29 +42,23 @@ public final class CarListSupport {
     private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
 
     private final CarService carService;
-    private final CarMarketInsightService carMarketInsightService;
     private final AdminService adminService;
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
     private final FavCarService favCarService;
-    private final CarPictureService carPictureService;
 
     @Autowired
     public CarListSupport(
             final CarService carService,
-            final CarMarketInsightService carMarketInsightService,
             final AdminService adminService,
             final CarResourceAccess carResourceAccess,
             final PaginationSupport paginationSupport,
-            final FavCarService favCarService,
-            final CarPictureService carPictureService) {
+            final FavCarService favCarService) {
         this.carService = carService;
-        this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
         this.carResourceAccess = carResourceAccess;
         this.paginationSupport = paginationSupport;
         this.favCarService = favCarService;
-        this.carPictureService = carPictureService;
     }
 
     /**
@@ -116,12 +106,12 @@ public final class CarListSupport {
             final Request request,
             final UriInfo uriInfo) {
         final MediaType representation = selectRepresentation(request, CAR_SUMMARY, CAR_PRIVATE);
-        final Page<Car> adminPage =
-                adminService.listCars(statuses, paging.getZeroBasedPage(), paging.getPageSize());
         if (CAR_PRIVATE.isCompatible(representation)) {
-            return pagedCarsFromEntities(adminPage, paging, uriInfo);
+            return pagedPrivateCars(
+                    adminService.listCars(statuses, paging.getZeroBasedPage(), paging.getPageSize()), paging, uriInfo);
         }
-        return pagedCarSummariesFromEntities(adminPage, paging, uriInfo);
+        return pagedCarSummaries(
+                adminService.listCarCards(statuses, paging.getZeroBasedPage(), paging.getPageSize()), paging, uriInfo);
     }
 
     /**
@@ -156,7 +146,7 @@ public final class CarListSupport {
                 paging.getZeroBasedPage(),
                 paging.getPageSize(),
                 RestCarSortMapper.toInternalSort(query.getSort()));
-        return pagedCarSummariesFromCards(carService.getOwnerCarCards(criteria), paging, uriInfo);
+        return pagedCarSummaries(carService.getOwnerCarCards(criteria), paging, uriInfo);
     }
 
     private Response listPublicBrowse(
@@ -181,51 +171,27 @@ public final class CarListSupport {
                 .flexDays(query.getFlexDays())
                 .priceMarketPositions(query.getPriceMarketPositions())
                 .build();
-        return pagedCarSummariesFromCards(carService.browseCarCards(searchRequest), paging, uriInfo);
+        return pagedCarSummaries(carService.browseCarCards(searchRequest), paging, uriInfo);
     }
 
-    private Response pagedCarSummariesFromCards(
-            final Page<CarCard> page,
-            final PaginationParams paging,
-            final UriInfo uriInfo) {
+    private static Response pagedCarSummaries(
+            final Page<CarCardWithMarket> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
-        return pagedSummariesOk(toConsumerBrowseCarSummaries(page.getContent(), uriInfo), paging, (int) page.getTotalItems(), uriInfo);
+        final List<CarSummaryDto> dtos =
+                page.getContent().stream().map(card -> CarSummaryDto.from(card, uriInfo)).toList();
+        return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
     }
 
-    private List<CarSummaryDto> toConsumerBrowseCarSummaries(final List<CarCard> cards, final UriInfo uriInfo) {
-        final Map<Long, ConsumerCarCardMarketContext> marketContexts =
-                carMarketInsightService.resolveConsumerPriceMarketContexts(cards);
-        return CarSummaryDto.fromConsumerBrowseCarCards(cards, uriInfo, marketContexts);
-    }
-
-    /** Cover picture ids of a page of cars, in one query. */
-    private Map<Long, Long> coverPictureIds(final Page<Car> page) {
-        return carPictureService.findCoverPictureIdsByCarIds(
-                page.getContent().stream().map(Car::getId).collect(Collectors.toList()));
-    }
-
-    private Response pagedCarSummariesFromEntities(
-            final Page<Car> page, final PaginationParams paging, final UriInfo uriInfo) {
+    private static Response pagedPrivateCars(
+            final Page<CarWithCover> page, final PaginationParams paging, final UriInfo uriInfo) {
         if (page.getContent().isEmpty()) {
             return Response.noContent().build();
         }
-        final List<CarCard> cards = carService.findCarCards(
-                page.getContent().stream().map(Car::getId).collect(Collectors.toList()));
-        return pagedSummariesOk(
-                toConsumerBrowseCarSummaries(cards, uriInfo), paging, (int) page.getTotalItems(), uriInfo);
-    }
-
-    private Response pagedCarsFromEntities(
-            final Page<Car> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return Response.noContent().build();
-        }
-        final Map<Long, Long> covers = coverPictureIds(page);
         final List<CarPrivateDto> dtos = page.getContent().stream()
-                .map(car -> CarPrivateDto.from(car, covers.get(car.getId()), uriInfo))
-                .collect(Collectors.toList());
+                .map(listed -> CarPrivateDto.from(listed.car(), listed.coverPictureId(), uriInfo))
+                .toList();
         return pagedFullCarsOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
     }
 
@@ -261,9 +227,9 @@ public final class CarListSupport {
             final long userId,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        final Page<CarCard> favorites =
+        final Page<CarCardWithMarket> favorites =
                 favCarService.findMyFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
-        return pagedCarSummariesFromCards(favorites, paging, uriInfo);
+        return pagedCarSummaries(favorites, paging, uriInfo);
     }
 
     private Response listSimilarCars(
@@ -273,9 +239,9 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         carResourceAccess.requireViewableCar(carId, viewer);
         final PaginationParams paging = paginationSupport.forSimilarCars(query.getPage(), query.getPageSize());
-        final Page<CarCard> similar =
+        final Page<CarCardWithMarket> similar =
                 carService.findSimilarCarCards(carId, paging.getZeroBasedPage(), paging.getPageSize());
-        return pagedCarSummariesFromCards(similar, paging, uriInfo);
+        return pagedCarSummaries(similar, paging, uriInfo);
     }
 
     private List<Car.Status> toCarStatuses(final List<String> raw) {
