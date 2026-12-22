@@ -1940,7 +1940,7 @@ paths:
             Omitido o `true` = marcas validadas (público). `false` = pendientes (solo admin: 401 sin sesión, 403
             para el resto).
         - $ref: "#/components/parameters/page"
-        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/pageSizeCatalog"
       security: []
       responses:
         "200":
@@ -2051,7 +2051,7 @@ paths:
           schema: { type: boolean }
           description: Omitido o true = modelos validados (público). false = pendientes (admin).
         - $ref: "#/components/parameters/page"
-        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/pageSizeCatalog"
       security: []
       responses:
         "200":
@@ -2285,7 +2285,14 @@ components:
       schema: { type: integer, minimum: 1, maximum: 100, default: 8 }
       description: >
         Tamaño de página efectivo (clamp máx. 100). Default 8 para colecciones
-        generales (usuarios, reservas, favoritos, marcas, modelos).
+        generales (usuarios, reservas, favoritos).
+    pageSizeCatalog:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      description: >
+        Default 100 — marcas y modelos: un selector recorre el catálogo entero
+        por `Link: rel=next`.
     pageSizeBrowse:
       name: pageSize
       in: query

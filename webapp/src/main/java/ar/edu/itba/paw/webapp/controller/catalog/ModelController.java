@@ -66,7 +66,7 @@ public class ModelController {
         return modelCatalogSupport.listModels(
                 brand,
                 RestQueryParams.optionalBoolean(validated),
-                paginationSupport.forDefaultCollection(page, pageSize),
+                paginationSupport.forCatalog(page, pageSize),
                 uriInfo);
     }
 

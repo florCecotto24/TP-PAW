@@ -65,4 +65,12 @@ public final class PaginationSupport {
                 paginationProperties.getCarGalleryPageSize(),
                 paginationProperties.getMaxPageSize());
     }
+
+    public PaginationParams forCatalog(final int page, final Integer pageSizeParam) {
+        return PaginationParams.resolve(
+                page,
+                pageSizeParam,
+                paginationProperties.getCatalogPageSize(),
+                paginationProperties.getMaxPageSize());
+    }
 }

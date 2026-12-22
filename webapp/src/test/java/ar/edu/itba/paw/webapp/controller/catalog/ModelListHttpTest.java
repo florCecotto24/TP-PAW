@@ -114,6 +114,21 @@ class ModelListHttpTest {
     }
 
     @Test
+    void testABrandWithManyModelsComesInOnePageByDefault() throws Exception {
+        // 1.Arrange
+        final int models = 30;
+        for (int i = 0; i < models; i++) {
+            insertModel(fordId, "Model " + i, true);
+        }
+
+        // 2.Act
+        final MockHttpServletResponse response = list(null, "brand", brandUri(fordId));
+
+        // 3.Assert
+        assertEquals(models + 1, names(response).size());
+    }
+
+    @Test
     void testWithoutABrandTheListHasTheValidatedModelsOfEveryBrand() throws Exception {
         // 1.Arrange — two brands, each with a pending model
 

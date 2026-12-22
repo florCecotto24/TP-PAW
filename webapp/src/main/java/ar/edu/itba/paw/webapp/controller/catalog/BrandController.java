@@ -62,7 +62,7 @@ public class BrandController {
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return brandCatalogSupport.listBrands(
                 RestQueryParams.optionalBoolean(validated),
-                paginationSupport.forDefaultCollection(page, pageSizeParam),
+                paginationSupport.forCatalog(page, pageSizeParam),
                 uriInfo);
     }
 
