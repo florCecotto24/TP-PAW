@@ -431,6 +431,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         CarAvailabilityCalendarMath.requireOrderedRange(
                 newPeriod.getStartInclusive(), newPeriod.getEndInclusive());
         validatePublicationAvailabilityAgainstWallCalendar(input.periods());
+        validateEditedLength(old, newPeriod);
         carAvailabilityCheckInOutPolicy.validateTimes(input.checkInTime(), input.checkOutTime());
         if (input.rawNeighborhoodId() == null) {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_PICKUP_LOCATION_REQUIRED);
@@ -475,6 +476,19 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                 .orElseThrow(() -> new CarAvailabilityNotFoundException(availabilityId));
         carService.republishIfBookable(carId, now);
         return updated;
+    }
+
+    /**
+     * New dates have to leave room for the minimum of the car, as when publishing. A period the owner left shorter by
+     * raising that minimum keeps its dates, so its price can still change.
+     */
+    private static void validateEditedLength(final CarAvailability current, final AvailabilityPeriod edited) {
+        if (edited.getStartInclusive().equals(current.getStartInclusive())
+                && edited.getEndInclusive().equals(current.getEndInclusive())) {
+            return;
+        }
+        CarAvailabilityCalendarMath.validateMinimumRentalDaysAgainstPeriods(
+                current.getCar().getMinimumRentalDays(), List.of(edited));
     }
 
     /** The terms of {@code current} with the ones {@code patch} changes. */

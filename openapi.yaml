@@ -1307,7 +1307,8 @@ paths:
       summary: Editar un período (owner)
       description: >
         Edición parcial: los campos que no vienen en el body conservan su valor
-        actual, y tiene que venir al menos uno. Solo cambia los días que decide
+        actual, y tiene que venir al menos uno. Si cambian las fechas, el período no puede quedar
+        más corto que el mínimo de días del auto (`car.minRentalDays.exceedsPeriod`). Solo cambia los días que decide
         este período: los días que decide un período más nuevo (por createdAt)
         siguen con ese período. Los que el período suelta quedan sin ofrecer,
         también si los cubre uno más viejo. Se actualiza en el lugar y conserva
