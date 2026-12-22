@@ -353,7 +353,6 @@ class CarPatchHttpTest {
         assertEquals(approved, jdbcTemplate.queryForObject("SELECT validated FROM car_models", Boolean.class));
     }
 
-    /** The one {@link #CHOOSE_MODEL} asks for. */
     /** The CBU, the identity document and the insurance of the car, and a photo. */
     private void completeAllButTheModel() {
         final long documentId = insertDocumentOf(OWNER);
@@ -366,6 +365,7 @@ class CarPatchHttpTest {
                 + " SELECT c.id, i.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM cars c, images i");
     }
 
+    /** The one {@link #CHOOSE_MODEL} asks for. */
     private void insertModel(final boolean validated) {
         jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Fiat', ?)", BRAND_ID, validated);
         jdbcTemplate.update("INSERT INTO car_models (id, brand_id, name, validated, type)"
