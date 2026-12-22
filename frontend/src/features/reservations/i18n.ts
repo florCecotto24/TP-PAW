@@ -10,8 +10,7 @@ export const reservationsI18n = {
       new: {
         title: 'Formulario de reserva',
         heading: 'Completá tu reserva',
-        descriptionBefore: 'Estás solicitando',
-        descriptionAfter: '. La reserva quedará asociada a tu cuenta.',
+        description: 'Estás solicitando <strong>{{car}}</strong>. La reserva quedará asociada a tu cuenta.',
         paymentProofNotice: 'Importante: la reserva no queda confirmada hasta que subas el comprobante de pago. Vas a tener un plazo limitado para subirlo; de lo contrario, se libera el lugar.',
         summaryTitle: 'Resumen de la reserva',
         car: 'Auto:',
@@ -56,11 +55,9 @@ export const reservationsI18n = {
       confirmation: {
         title: 'Confirmación de reserva',
         heading: 'Solicitud de reserva enviada',
-        greetingBefore: 'Gracias,',
-        greetingAfter: '.',
-        contactBeforeCar: 'El dueño de',
-        contactAfterCar: 'se pondrá en contacto con vos a',
-        contactAfterEmail: 'para coordinar la entrega del vehículo.',
+        greeting: 'Gracias, {{name}}.',
+        contact:
+          'El dueño de <strong>{{car}}</strong> se pondrá en contacto con vos a <strong>{{email}}</strong> para coordinar la entrega del vehículo.',
         paymentProofNoticeUntil: 'Importante: subí el comprobante de pago antes del {{deadline}} para que podamos confirmar la reserva. Hasta entonces, el lugar solo queda reservado condicionalmente.',
         paymentInfoTitle: 'Información de pago',
         totalPrice: 'Precio total',
@@ -287,8 +284,7 @@ export const reservationsI18n = {
       new: {
         title: 'Reservation form',
         heading: 'Complete your reservation',
-        descriptionBefore: 'You are requesting',
-        descriptionAfter: '. The reservation will be linked to your account.',
+        description: 'You are requesting <strong>{{car}}</strong>. The reservation will be linked to your account.',
         paymentProofNotice: 'Important: the reservation is not confirmed until you upload the payment receipt. You will have a limited window to upload it; otherwise the spot is released.',
         summaryTitle: 'Reservation summary',
         car: 'Car:',
@@ -333,11 +329,8 @@ export const reservationsI18n = {
       confirmation: {
         title: 'Reservation confirmation',
         heading: 'Reservation request sent',
-        greetingBefore: 'Thanks,',
-        greetingAfter: '.',
-        contactBeforeCar: 'The owner of',
-        contactAfterCar: 'will contact you at',
-        contactAfterEmail: 'to arrange the vehicle hand-over.',
+        greeting: 'Thanks, {{name}}.',
+        contact: 'The owner of <strong>{{car}}</strong> will contact you at <strong>{{email}}</strong> to arrange the vehicle hand-over.',
         paymentProofNoticeUntil: 'Important: upload the payment receipt before {{deadline}} so we can confirm the reservation. Until then, the spot is only conditionally reserved.',
         paymentInfoTitle: 'Payment information',
         totalPrice: 'Total price',

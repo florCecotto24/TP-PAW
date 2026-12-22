@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services.reservation;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -9,10 +11,9 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -21,8 +22,8 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -49,6 +50,8 @@ import ar.edu.itba.paw.services.user.UserService;
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationWorkflowServiceImplTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2030-01-15T15:00:00Z"), ZoneOffset.UTC);
 
     private static final String WALL_FROM = "2030-06-01T10:00";
     private static final String WALL_UNTIL = "2030-06-02T18:00";
@@ -86,11 +89,18 @@ class ReservationWorkflowServiceImplTest {
     @Mock
     private ReservationPaymentService reservationPaymentService;
 
-    @InjectMocks
     private ReservationWorkflowServiceImpl workflowService;
+
+    @BeforeEach
+    void setUp() {
+        workflowService = new ReservationWorkflowServiceImpl(
+                reservationService, reservationAvailabilityService, queryService, pricingService, userService,
+                userReadinessService, carService, mailComposer, reservationPaymentService, CLOCK);
+    }
 
     @Test
     void testSubmitRiderReservationByCarThrowsWhenOwnerIsBlocked() {
+        // 1.Arrange
         final long carId = 1L;
         final long riderId = 20L;
         final long ownerId = 10L;
@@ -107,10 +117,13 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
 
+        // 2.Act
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_BLOCKED, thrown.getMessageCode());
     }
 
@@ -177,6 +190,7 @@ class ReservationWorkflowServiceImplTest {
 
     @Test
     void testSubmitRiderReservationByCarThrowsWhenCarIsNotActive() {
+        // 1.Arrange
         final long carId = 1L;
         final long riderId = 20L;
         final long ownerId = 10L;
@@ -191,10 +205,13 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(pausedCar));
 
+        // 2.Act
         final ReservationConflictException thrown = Assertions.assertThrows(
                 ReservationConflictException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         riderId, carId, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, thrown.getMessageCode());
     }
 
@@ -215,54 +232,8 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
-    void testSubmitRiderReservationByCarWhenBillableDaysBelowMinimumThrowsException() {
-        // 2 wall days (June 1–2, 2030) < minimumRentalDays = 5
-        final long carId = 1L;
-        final long riderId = 20L;
-        final long ownerId = 10L;
-        final long availabilityId = 99L;
-        final String fromDateTime = "2030-06-01T10:00";
-        final String untilDateTime = "2030-06-02T18:00";
-
-        final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
-        final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
-        final Car car = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .minimumRentalDays(5)
-                .build();
-        final CarAvailability avRow = CarAvailability.builder()
-                .id(availabilityId)
-                .car(car)
-                .startInclusive(LocalDate.of(2030, 5, 1))
-                .endInclusive(LocalDate.of(2030, 7, 31))
-                .dayPrice(new BigDecimal("100.00"))
-                .startPointStreet("Av. Test")
-                .kind(CarAvailability.Kind.OFFERED)
-                .build();
-
-        Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
-        Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
-        Mockito.doThrow(new RiderReservationException(MessageKeys.RESERVATION_RIDER_BELOW_MINIMUM_DAYS, 5))
-                .when(pricingService).validateRiderReservationPricingInterval(
-                        Mockito.eq(carId),
-                        Mockito.eq(availabilityId),
-                        Mockito.any(),
-                        Mockito.any(),
-                        Mockito.eq(5));
-
-        final RiderReservationException thrown = Assertions.assertThrows(
-                RiderReservationException.class,
-                () -> workflowService.submitRiderReservationByCar(
-                        riderId, carId, availabilityId, fromDateTime, untilDateTime));
-        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_BELOW_MINIMUM_DAYS, thrown.getMessageCode());
-    }
-
-    @Test
     void testSubmitRiderReservationByCarThrowsWhenRiderIsTheOwner() {
+        // 1.Arrange
         final long carId = 1L;
         final long sharedId = 7L;
         final User user = User.identities(sharedId, "self@test.com", "Self", "User");
@@ -276,13 +247,14 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(sharedId)).thenReturn(Optional.of(user));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(carId), Mockito.isNull(), Mockito.any(), Mockito.any(), Mockito.eq(1));
 
+        // 2.Act
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
                 () -> workflowService.submitRiderReservationByCar(
                         sharedId, carId, null, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING, thrown.getMessageCode());
     }
 
@@ -300,6 +272,7 @@ class ReservationWorkflowServiceImplTest {
         final long availabilityId = 99L;
         final long createdReservationId = 555L;
         final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
+        owner.setCbu("12345678901234567890123");
         final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
         final Car car = Car.builder()
                 .id(carId).owner(owner).plate("ABC123")
@@ -315,7 +288,7 @@ class ReservationWorkflowServiceImplTest {
                 .kind(CarAvailability.Kind.OFFERED)
                 .build();
         final BigDecimal expectedTotal = new BigDecimal("200.00");
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation persisted = Reservation.builder()
                 .id(createdReservationId)
                 .rider(rider).car(car)
@@ -329,25 +302,17 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
         Mockito.when(userService.getUserByIdForUpdate(riderId)).thenReturn(Optional.of(rider));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(carId), Mockito.eq(availabilityId), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
-        Mockito.when(userService.getUserCbu(ownerId)).thenReturn("12345678901234567890123");
         Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
-        Mockito.when(reservationService.hasActiveOverlapByCar(
-                Mockito.eq(carId), Mockito.eq(INTERVAL_START), Mockito.eq(INTERVAL_END))).thenReturn(false);
-        Mockito.when(pricingService.planReservationByCar(
-                        Mockito.eq(carId), Mockito.eq(INTERVAL_START_DAY), Mockito.eq(INTERVAL_END_DAY)))
+        Mockito.when(reservationService.hasActiveOverlapByCar(carId, INTERVAL_START, INTERVAL_END)).thenReturn(false);
+        Mockito.when(pricingService.planReservationByCar(carId, INTERVAL_START_DAY, INTERVAL_END_DAY))
                 .thenReturn(Optional.of(new ReservationPlan(
                         expectedTotal,
                         new LinkedHashSet<>(Set.of(availabilityId)),
                         avRow)));
         Mockito.when(reservationService.createReservationForCar(
-                        Mockito.eq(riderId), Mockito.eq(carId),
-                        Mockito.eq(INTERVAL_START), Mockito.eq(INTERVAL_END),
-                        Mockito.eq(Reservation.Status.PENDING),
-                        Mockito.eq(expectedTotal),
-                        Mockito.isNotNull()))
+                        riderId, carId, INTERVAL_START, INTERVAL_END, Reservation.Status.PENDING, expectedTotal,
+                        OffsetDateTime.now(CLOCK).plusHours(24)))
                 .thenReturn(persisted);
 
         // 2. Act
@@ -374,7 +339,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation pending = Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -397,9 +362,9 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(cancelledByRider));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                Mockito.eq(reservationId),
-                Mockito.eq("cancelled_by_rider"),
-                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
+                reservationId,
+                Reservation.Status.CANCELLED_BY_RIDER,
+                OffsetDateTime.now(CLOCK).plusHours(24))).thenReturn(1);
 
         // 2. Act
         final Optional<Reservation> result = workflowService.cancelReservationAsParticipant(riderId, reservationId);
@@ -422,7 +387,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final StoredFile receipt = StoredFile.identified(
                 500L, rider, "receipt.pdf", "application/pdf", new byte[] {1}, null);
         final Reservation accepted = Reservation.builder()
@@ -449,9 +414,9 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(cancelledByOwner));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                Mockito.eq(reservationId),
-                Mockito.eq("cancelled_by_owner"),
-                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
+                reservationId,
+                Reservation.Status.CANCELLED_BY_OWNER,
+                OffsetDateTime.now(CLOCK).plusHours(24))).thenReturn(1);
 
         // 2. Act
         final Optional<Reservation> result = workflowService.cancelReservationAsParticipant(ownerId, reservationId);
@@ -460,51 +425,6 @@ class ReservationWorkflowServiceImplTest {
         Assertions.assertTrue(result.isPresent());
         Assertions.assertEquals(Reservation.Status.CANCELLED_BY_OWNER, result.get().getStatus());
         Assertions.assertTrue(result.get().isPaymentRefundRequired());
-    }
-
-    @Test
-    void testMarkCarReturnedByOwnerCompletesWhenRowUpdated() {
-        // 1. Arrange — endDate is in the past and the reservation is ACCEPTED, so the owner is
-        //              allowed to mark the car returned; the DAO update reports 1 row written.
-        //              The SUT is void and delegates every write, so the only externally
-        //              observable contract on this path is that no guard exception surfaces.
-        final long reservationId = 102L;
-        final long ownerId = 10L;
-        final long riderId = 20L;
-        final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
-        final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
-        final Car car = Car.builder()
-                .id(1L).owner(owner).plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
-                .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        final OffsetDateTime startInPast = OffsetDateTime.parse("2000-01-01T10:00:00Z");
-        final OffsetDateTime endInPast = OffsetDateTime.parse("2000-01-02T18:00:00Z");
-        final Reservation acceptedBeforeReturn = Reservation.builder()
-                .id(reservationId).rider(rider).car(car)
-                .status(Reservation.Status.ACCEPTED)
-                .totalPrice(new BigDecimal("200.00"))
-                .startDate(startInPast).endDate(endInPast)
-                .createdAt(now).updatedAt(now)
-                .build();
-        final Reservation afterReturn = Reservation.builder()
-                .id(reservationId).rider(rider).car(car)
-                .status(Reservation.Status.ACCEPTED)
-                .totalPrice(new BigDecimal("200.00"))
-                .startDate(startInPast).endDate(endInPast)
-                .carReturned(true)
-                .carReturnedAt(now)
-                .createdAt(now).updatedAt(now)
-                .build();
-        Mockito.when(queryService.getOwnerReservationById(ownerId, reservationId))
-                .thenReturn(Optional.of(acceptedBeforeReturn))
-                .thenReturn(Optional.of(afterReturn));
-        Mockito.when(reservationService.markCarReturned(reservationId, ownerId)).thenReturn(1);
-        Mockito.when(reservationService.updateReservationStatus(
-                reservationId, "finished")).thenReturn(1);
-
-        // 2. Act and 3. Assert — orchestration completes without surfacing an exception.
-        Assertions.assertDoesNotThrow(() -> workflowService.markCarReturnedByOwner(ownerId, reservationId));
     }
 
     @Test
@@ -521,7 +441,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation accepted = Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.ACCEPTED)
@@ -545,6 +465,9 @@ class ReservationWorkflowServiceImplTest {
 
     @Test
     void testPatchReservationThrowsWhenStatusIsNeitherAcceptedNorAParticipantCancel() {
+        // 1.Arrange
+        Mockito.when(reservationService.getReservationById(100L)).thenReturn(Optional.of(existingReservation(100L)));
+
         // 2.Act / 3.Assert
         Assertions.assertThrows(
                 ReservationCancelNotAllowedException.class,
@@ -553,10 +476,38 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
+    void testPatchReservationOfAMissingReservationIsNotFound() {
+        // 1.Arrange
+        Mockito.when(reservationService.getReservationById(404L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        final ReservationNotFoundException thrown = Assertions.assertThrows(
+                ReservationNotFoundException.class,
+                () -> workflowService.patchReservation(20L, 404L, Reservation.Status.CANCELLED_BY_RIDER, null, null, null));
+        Assertions.assertEquals(MessageKeys.RESERVATION_NOT_FOUND, thrown.getMessageCode());
+    }
+
+    private static Reservation existingReservation(final long reservationId) {
+        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
+        final Car car = Car.builder()
+                .id(1L).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
+        final OffsetDateTime start = OffsetDateTime.parse("2030-06-01T10:00:00Z");
+        return Reservation.builder()
+                .id(reservationId).rider(User.identities(20L, "rider@test.com", "Rider", "Test")).car(car)
+                .status(Reservation.Status.PENDING).totalPrice(new BigDecimal("100.00"))
+                .startDate(start).endDate(start.plusDays(2)).createdAt(start).updatedAt(start)
+                .build();
+    }
+
+    @Test
     void testPatchReservationLetsOnlyTheRiderConfirmThePayment() {
         // 1.Arrange — the caller is not the rider of the reservation
         final long ownerId = 10L;
         final long reservationId = 100L;
+        Mockito.when(reservationService.getReservationById(reservationId))
+                .thenReturn(Optional.of(existingReservation(reservationId)));
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -577,7 +528,7 @@ class ReservationWorkflowServiceImplTest {
                 .id(1L).owner(owner).plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         final Reservation pending = Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -598,10 +549,11 @@ class ReservationWorkflowServiceImplTest {
                 .thenReturn(Optional.of(pending));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
-                Mockito.eq(reservationId),
-                Mockito.eq("cancelled_by_rider"),
-                ArgumentMatchers.any(OffsetDateTime.class))).thenReturn(1);
+                reservationId,
+                Reservation.Status.CANCELLED_BY_RIDER,
+                OffsetDateTime.now(CLOCK).plusHours(24))).thenReturn(1);
         Mockito.when(reservationService.getReservationById(reservationId))
+                .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(pending))
                 .thenReturn(Optional.of(cancelled));
 
@@ -618,9 +570,34 @@ class ReservationWorkflowServiceImplTest {
     // does not touch the car row, so the flags read before the lock may be stale.
     // ---------------------------------------------------------------------------------------
 
+    @Test
+    void testSubmitRiderReservationByCarIsAConflictWhenTheOwnerHasNoCbu() {
+        // 1. Arrange
+        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
+        final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
+        final Car car = Car.builder()
+                .id(1L).owner(owner).plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .build();
+        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(20L)).thenReturn(Optional.of(rider));
+        Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
+
+        // 2. Act
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE, thrown.getMessageCode());
+    }
+
     /** Stubs a valid submission up to the booking lock: owner and rider look unblocked when loaded. */
     private void stubSubmissionUpToTheBookingLock(final long carId, final long ownerId, final long riderId) {
         final User owner = User.identities(ownerId, "owner@test.com", "Owner", "Test");
+        owner.setCbu("12345678901234567890123");
         final User rider = User.identities(riderId, "rider@test.com", "Rider", "Test");
         final Car car = Car.builder()
                 .id(carId).owner(owner).plate("ABC123")
@@ -629,10 +606,7 @@ class ReservationWorkflowServiceImplTest {
                 .build();
         Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(riderId)).thenReturn(Optional.of(rider));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(carId), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
-        Mockito.when(userService.getUserCbu(ownerId)).thenReturn("12345678901234567890123");
         Mockito.when(pricingService.getConfiguredPaymentProofDeadlineHours()).thenReturn(24);
     }
 
@@ -701,7 +675,7 @@ class ReservationWorkflowServiceImplTest {
                 .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
                 .minimumRentalDays(1)
                 .build();
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         return Reservation.builder()
                 .id(reservationId).rider(rider).car(car)
                 .status(Reservation.Status.PENDING)
@@ -716,7 +690,7 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testEditPendingReservationByRiderRejectsAnExpiredHold() {
         // 1. Arrange — unpaid and past its payment deadline (the scheduler is about to cancel it)
-        final Reservation expired = pendingReservation(77L, OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(5));
+        final Reservation expired = pendingReservation(77L, OffsetDateTime.now(CLOCK).minusMinutes(5));
         Mockito.when(queryService.getRiderReservationById(20L, 77L)).thenReturn(Optional.of(expired));
 
         // 2. Act
@@ -731,11 +705,9 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testEditPendingReservationByRiderRejectsWhenTheOwnerIsBlocked() {
         // 1. Arrange — a valid edit, but the owner was blocked after the reservation was made
-        final Reservation pending = pendingReservation(78L, OffsetDateTime.now(ZoneOffset.UTC).plusHours(6));
+        final Reservation pending = pendingReservation(78L, OffsetDateTime.now(CLOCK).plusHours(6));
         Mockito.when(queryService.getRiderReservationById(20L, 78L)).thenReturn(Optional.of(pending));
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(pending.getCar()));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(1L), Mockito.isNull(), Mockito.any(), Mockito.any(), Mockito.eq(1));
         Mockito.when(userService.isBlocked(10L)).thenReturn(true);
 
         // 2. Act
@@ -817,31 +789,5 @@ class ReservationWorkflowServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_CAR_NOT_ACTIVE, thrown.getMessageCode());
-    }
-
-    @Test
-    void testSubmitRiderReservationByCarIsAConflictWhenTheOwnerHasNoCbu() {
-        // 1.Arrange — a well formed request: what fails is the owner's account
-        final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
-        final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
-        final Car car = Car.builder()
-                .id(1L).owner(owner).plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
-                .minimumRentalDays(1)
-                .build();
-        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(userService.getUserById(20L)).thenReturn(Optional.of(rider));
-        Mockito.doNothing().when(pricingService).validateRiderReservationPricingInterval(
-                Mockito.eq(1L), Mockito.eq(99L), Mockito.any(), Mockito.any(), Mockito.eq(1));
-        Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(rider)).thenReturn(true);
-        Mockito.when(userService.getUserCbu(10L)).thenThrow(new CBUNotFoundException(10L));
-
-        // 2.Act
-        final ReservationConflictException thrown = Assertions.assertThrows(
-                ReservationConflictException.class,
-                () -> workflowService.submitRiderReservationByCar(20L, 1L, 99L, WALL_FROM, WALL_UNTIL));
-
-        // 3.Assert
-        Assertions.assertEquals(MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE, thrown.getMessageCode());
     }
 }

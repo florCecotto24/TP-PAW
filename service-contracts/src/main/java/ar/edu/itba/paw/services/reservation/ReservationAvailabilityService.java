@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -32,13 +31,6 @@ public interface ReservationAvailabilityService {
      * pickup snapshot and must not change in place.
      */
     boolean isReferencedByReservation(long availabilityId);
-
-    /**
-     * Reconstructs the reservation total from the bridge rows by, for each wall-calendar day of the
-     * reservation, picking among the bridged availabilities the one whose range covers the day with
-     * the most recent {@code createdAt}, and summing its {@code dayPrice}.
-     */
-    Optional<BigDecimal> sumReservationTotal(long reservationId);
 
     /**
      * Returns the snapshot {@link CarAvailability} that drives pickup display (address,

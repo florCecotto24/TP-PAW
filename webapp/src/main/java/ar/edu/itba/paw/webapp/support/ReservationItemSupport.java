@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
 import javax.ws.rs.NotFoundException;
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -32,37 +31,33 @@ public final class ReservationItemSupport {
     private final AdminService adminService;
     private final ReservationResourceAccess reservationResourceAccess;
     private final ReservationDtoEnricher reservationDtoEnricher;
-    private final ReservationListSupport reservationListSupport;
 
     @Autowired
     public ReservationItemSupport(
             final ReservationService reservationService,
             final AdminService adminService,
             final ReservationResourceAccess reservationResourceAccess,
-            final ReservationDtoEnricher reservationDtoEnricher,
-            final ReservationListSupport reservationListSupport) {
+            final ReservationDtoEnricher reservationDtoEnricher) {
         this.reservationService = reservationService;
         this.adminService = adminService;
         this.reservationResourceAccess = reservationResourceAccess;
         this.reservationDtoEnricher = reservationDtoEnricher;
-        this.reservationListSupport = reservationListSupport;
     }
 
-    public Response getItem(
-            final long reservationId,
-            final RydenUserDetails viewer,
-            final HttpHeaders httpHeaders,
-            final UriInfo uriInfo) {
-        if (reservationListSupport.acceptsReservationSummary(httpHeaders)) {
-            final ReservationCard card = reservationService.findReservationCardById(reservationId)
-                    .orElseThrow(() -> new NotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-            return Response.ok(ReservationSummaryDto.fromCard(card, uriInfo))
-                    .type(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
-                    .build();
-        }
+    /** The full representation, for a participant or an admin. */
+    public Response getItem(final long reservationId, final RydenUserDetails viewer, final UriInfo uriInfo) {
         final Reservation reservation = requireViewableReservation(reservationId, viewer);
         return Response.ok(toDto(reservation, uriInfo))
                 .type(VndMediaType.RESERVATION_V1_JSON)
+                .build();
+    }
+
+    /** The summary representation, the same one the reservation lists carry. */
+    public Response getSummary(final long reservationId, final UriInfo uriInfo) {
+        final ReservationCard card = reservationService.findReservationCardById(reservationId)
+                .orElseThrow(() -> new NotFoundException(MessageKeys.RESERVATION_NOT_FOUND));
+        return Response.ok(ReservationSummaryDto.fromCard(card, uriInfo))
+                .type(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
                 .build();
     }
 
@@ -109,12 +104,12 @@ public final class ReservationItemSupport {
     public Reservation requireViewableReservation(final long reservationId, final RydenUserDetails viewer) {
         if (reservationResourceAccess.isAdmin()) {
             return adminService.getReservationById(reservationId)
-                    .orElseThrow(() -> new NotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                    .orElseThrow(() -> new NotFoundException(MessageKeys.RESERVATION_NOT_FOUND));
         }
         final long userId = viewer.getUserId();
         return reservationService.getRiderReservationById(userId, reservationId)
                 .or(() -> reservationService.getOwnerReservationById(userId, reservationId))
-                .orElseThrow(() -> new NotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(MessageKeys.RESERVATION_NOT_FOUND));
     }
 
     public ReservationDto toDto(final Reservation reservation, final UriInfo uriInfo) {

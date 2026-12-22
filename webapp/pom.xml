@@ -279,7 +279,7 @@
       <artifactId>hsqldb</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- Real Postgres (Docker) for CarFlexibleSearchPostgresIT only. *IT naming skips default Surefire. -->
+    <!-- Real Postgres (Docker) for the *PostgresIT tests, which Failsafe runs in verify; without Docker they skip. -->
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>postgresql</artifactId>
@@ -374,6 +374,21 @@
         <configuration>
           <argLine>-Djdk.attach.allowAttachSelf=true -javaagent:${org.mockito:mockito-core:jar} --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED</argLine>
         </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <argLine>-Djdk.attach.allowAttachSelf=true --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED</argLine>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>

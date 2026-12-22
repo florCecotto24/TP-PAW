@@ -6,10 +6,14 @@ import {
   transmissionFilterOptions,
 } from '../browse/exploreSearch';
 import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS, type CarType, type Powertrain, type Transmission } from '../browse/types';
+import { getClientConfig } from '../../api/clientConfig';
 import type { ReservationStatus } from './types';
 import { RESERVATION_SORT_OPTIONS } from './reservationListSort';
 
-export const RIDER_RESERVATIONS_PAGE_SIZE = 8;
+/** Rows per page of both reservation lists: the API's default, since the lists send no `pageSize`. */
+export function reservationsPageSize(): number {
+  return getClientConfig().pagination.defaultPageSize;
+}
 
 // No generic `cancelled`: its three variants cover it, and offering both lists "Cancelada" twice.
 export const RESERVATION_FILTER_STATUSES: readonly ReservationStatus[] = [

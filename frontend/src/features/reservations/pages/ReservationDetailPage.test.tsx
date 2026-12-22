@@ -113,13 +113,13 @@ function serveCarAndReviews() {
   });
 }
 
-function renderAs(userUri: string) {
+function renderAs(userUri: string, search = '') {
   useSessionStore.setState({ currentUserUri: userUri });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
-        initialEntries={[{ pathname: '/reservas/42', state: { reservationSelf: RESERVATION_URI } }]}
+        initialEntries={[{ pathname: '/reservas/42', search, state: { reservationSelf: RESERVATION_URI } }]}
         future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
       >
         <Routes>
@@ -200,6 +200,26 @@ describe('ReservationDetailPage contact panel', () => {
     expect(await screen.findByRole('heading', { name: i18n.t('forbidden.title') })).toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
   });
+
+  it('testTheDateEditOpenInTheUrlStartsFromTheDayInTheBusinessZone', async () => {
+    // 1.Arrange — 01:00 UTC on April 2 is still April 1 in Buenos Aires (a future day, so it can be picked).
+    vi.mocked(getReservation).mockResolvedValue(
+      ok({
+        ...RESERVATION,
+        status: 'pending',
+        startDate: '2099-04-02T01:00:00Z',
+        endDate: '2099-04-05T18:00:00Z',
+        hasPaymentReceipt: false,
+      }),
+    );
+
+    // 2.Act
+    renderAs(RIDER_URI, '?edit=dates');
+
+    // 3.Assert
+    await screen.findByText(i18n.t('res.detail.editDatesTitle'));
+    expect((document.getElementById('editStart') as HTMLInputElement).value).toBe('01/04/2099');
+  });
 });
 
 describe('ReservationDetailPage load errors', () => {
@@ -274,6 +294,24 @@ describe('ReservationDetailPage actions', () => {
 
     // 3.Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('res.detail.actionError.validation'));
+  });
+
+  it('testOpeningTheChatKeepsFollowingTheReservationLink', async () => {
+    // 1.Arrange — the page came with the reservation link and the API index has no item template
+    serveReservation({
+      ...PENDING_RESERVATION,
+      status: 'accepted',
+      hasPaymentReceipt: true,
+      links: { ...PENDING_RESERVATION.links, messages: `${RESERVATION_URI}/messages` },
+    });
+    renderAs(RIDER_URI);
+    const openChat = await screen.findByRole('button', { name: i18n.t('res.detail.openChat') });
+
+    // 2.Act
+    fireEvent.click(openChat);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: i18n.t('res.chat.minimize') })).toBeInTheDocument();
   });
 
   it('testAFailedReceiptUploadShowsItsErrorOnceBesideThePicker', async () => {

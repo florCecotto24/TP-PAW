@@ -532,6 +532,7 @@ class OpenApiContractTest {
                 VndMediaType.NEIGHBORHOOD_V1_JSON,
                 VndMediaType.RESERVATION_SUMMARY_V1_JSON,
                 VndMediaType.RESERVATION_V1_JSON,
+                VndMediaType.RESERVATION_CREATE_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,
                 VndMediaType.REVIEW_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
@@ -825,11 +826,14 @@ class OpenApiContractTest {
         review.setAutoSkipDays(15);
 
         final ClientConfigDto.ListingLimits listing = new ClientConfigDto.ListingLimits();
-        listing.setPricePerDayMin(0.01);
+        listing.setPricePerDayMin(new BigDecimal("0.01"));
         listing.setAddressStreetMaxLength(250);
         listing.setAddressNumberMaxLength(10);
         listing.setPricePerDayIntegerDigits(8);
         listing.setPricePerDayFractionDigits(2);
+
+        final ClientConfigDto.PaginationLimits pagination = new ClientConfigDto.PaginationLimits();
+        pagination.setDefaultPageSize(8);
 
         final ClientConfigDto dto = new ClientConfigDto();
         dto.setCbuRequiredDigits(22);
@@ -841,6 +845,7 @@ class OpenApiContractTest {
         dto.setChat(chat);
         dto.setReview(review);
         dto.setListing(listing);
+        dto.setPagination(pagination);
         return dto;
     }
 

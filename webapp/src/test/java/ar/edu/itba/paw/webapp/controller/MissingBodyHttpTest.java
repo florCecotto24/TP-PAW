@@ -112,7 +112,7 @@ class MissingBodyHttpTest {
                 Arguments.of("PATCH", "/cars/{car}/availabilities/{availability}",
                         VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON),
                 Arguments.of("POST", "/reservations",
-                        VndMediaType.RESERVATION_V1_JSON, VndMediaType.RESERVATION_V1_JSON),
+                        VndMediaType.RESERVATION_CREATE_V1_JSON, VndMediaType.RESERVATION_V1_JSON),
                 Arguments.of("PATCH", "/reservations/{reservation}",
                         VndMediaType.RESERVATION_V1_JSON, VndMediaType.RESERVATION_V1_JSON),
                 Arguments.of("PATCH", "/reservations/{reservation}/messages/1",

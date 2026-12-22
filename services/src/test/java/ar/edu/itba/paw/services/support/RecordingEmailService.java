@@ -111,10 +111,6 @@ public final class RecordingEmailService implements EmailService {
     }
 
     @Override
-    public void sendListingDeletionEmail(final List<ReservationMailPayload> reservationsToCancel) {
-    }
-
-    @Override
     public void sendRiderReturnReminderEmail(final RiderCarReturnEmailPayload payload) {
     }
 

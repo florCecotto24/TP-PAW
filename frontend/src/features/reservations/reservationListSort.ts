@@ -24,20 +24,6 @@ export function urlReservationSortToApi(sort?: string): ReservationListQuery['so
   }
 }
 
-export function apiReservationSortToUrl(sort?: ReservationListQuery['sort']): string {
-  switch (sort) {
-    case 'start_date':
-      return 'date,asc';
-    case 'price_asc':
-      return 'price,asc';
-    case 'price_desc':
-      return 'price,desc';
-    case 'recent':
-    default:
-      return DEFAULT_URL_SORT;
-  }
-}
-
 export function currentUrlReservationSort(sort?: string): string {
   return sort && sort.trim() !== '' ? sort : DEFAULT_URL_SORT;
 }

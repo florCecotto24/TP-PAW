@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiErrorView, BreadcrumbTrail, ConfirmModal, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { ApiErrorView, BreadcrumbTrail, ConfirmModal, FlatpickrDateInput, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { wallTodayYmd } from '../../../i18n/dateFormat';
 import {
   getUserContact,
   idFromUri,
@@ -37,6 +38,9 @@ import { useCurrentUser } from '../useCurrentUser';
 import type { ReviewDto } from '../types';
 
 import { useClientConfig } from '../../../api/clientConfig';
+
+/** Where the review invite mails land (`/my-reservations/{id}#review`). */
+const REVIEW_ANCHOR = '#review';
 
 /** Wall-clock handover as {@code HH:mm:ss} for PATCH date payloads (keeps existing times). */
 function normalizeHandoverTime(hhmm: string | null | undefined): string {
@@ -112,15 +116,40 @@ export default function ReservationDetailPage() {
 
   const reviews = reviewsQuery.data ?? [];
   const showReviewForm = Boolean(actions?.canReview && !userAlreadyReviewed(reviews, side));
+  // The review invite mails link to #review; the router does not scroll to a hash by itself.
+  useEffect(() => {
+    if (showReviewForm && location.hash === REVIEW_ANCHOR) {
+      document.getElementById(REVIEW_ANCHOR.slice(1))?.scrollIntoView();
+    }
+  }, [showReviewForm, location.hash]);
 
   const [actionError, setActionError] = useState<{ area: ActionErrorArea; message: string } | null>(null);
   const [uploadConflict, setUploadConflict] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [editDatesOpen, setEditDatesOpen] = useState(false);
-  const [editStart, setEditStart] = useState('');
-  const [editEnd, setEditEnd] = useState('');
+  // The date edit lives in the URL (?edit=dates), so a reload keeps it open. Until a day is picked,
+  // each field shows the reservation's own day in the business zone.
+  const editDatesOpen = searchParams.get('edit') === 'dates';
+  const setEditDatesOpen = useCallback(
+    (open: boolean) => {
+      // Keeps the navigation state, so the page still follows the reservation link it came with.
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (open) next.set('edit', 'dates');
+          else next.delete('edit');
+          return next;
+        },
+        { state: location.state },
+      );
+    },
+    [setSearchParams, location.state],
+  );
+  const [pickedStart, setPickedStart] = useState('');
+  const [pickedEnd, setPickedEnd] = useState('');
+  const editStart = pickedStart || (reservation ? wallTodayYmd(new Date(reservation.startDate)) : '');
+  const editEnd = pickedEnd || (reservation ? wallTodayYmd(new Date(reservation.endDate)) : '');
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -131,14 +160,17 @@ export default function ReservationDetailPage() {
   const chatExpanded = searchParams.get('chat') === 'open';
   const setChatExpanded = useCallback(
     (open: boolean) => {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        if (open) next.set('chat', 'open');
-        else next.delete('chat');
-        return next;
-      });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (open) next.set('chat', 'open');
+          else next.delete('chat');
+          return next;
+        },
+        { state: location.state },
+      );
     },
-    [setSearchParams],
+    [setSearchParams, location.state],
   );
 
   const carId = reservation ? idFromUri(reservation.links?.car) : null;
@@ -202,7 +234,7 @@ export default function ReservationDetailPage() {
 
   const onSaveDates = () => {
     if (!reservation || !editStart || !editEnd) return;
-    // Preserve existing handover wall-clock times (P3-6); date-only edit must not force midnight.
+    // Keep the handover times of the reservation: editing the days must not move them to midnight.
     const checkIn = normalizeHandoverTime(reservation.checkInTime);
     const checkOut = normalizeHandoverTime(reservation.checkOutTime);
     const startIso = `${editStart}T${checkIn}`;
@@ -517,7 +549,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {showReviewForm ? (
-            <section className="ry-glass-flat rounded-4 p-4 mt-4">
+            <section id={REVIEW_ANCHOR.slice(1)} className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-2">
                 {t(side === 'owner' ? 'res.review.titleOwner' : 'res.review.titleRider')}
               </h2>
@@ -659,8 +691,8 @@ export default function ReservationDetailPage() {
                       className="btn btn-outline-primary w-100"
                       disabled={busy}
                       onClick={() => {
-                        setEditStart(reservation.startDate.slice(0, 10));
-                        setEditEnd(reservation.endDate.slice(0, 10));
+                        setPickedStart('');
+                        setPickedEnd('');
                         setEditDatesOpen(true);
                       }}
                     >
@@ -670,20 +702,20 @@ export default function ReservationDetailPage() {
                     <div className="border rounded-3 p-3 bg-light">
                       <p className="small fw-semibold mb-2">{t('res.detail.editDatesTitle')}</p>
                       <label className="form-label small" htmlFor="editStart">{t('res.detail.newStart')}</label>
-                      <input
+                      <FlatpickrDateInput
                         id="editStart"
-                        type="date"
                         className="form-control mb-2"
                         value={editStart}
-                        onChange={(e) => setEditStart(e.target.value)}
+                        minDate="today"
+                        onChange={setPickedStart}
                       />
                       <label className="form-label small" htmlFor="editEnd">{t('res.detail.newEnd')}</label>
-                      <input
+                      <FlatpickrDateInput
                         id="editEnd"
-                        type="date"
                         className="form-control mb-3"
                         value={editEnd}
-                        onChange={(e) => setEditEnd(e.target.value)}
+                        minDate={editStart || 'today'}
+                        onChange={setPickedEnd}
                       />
                       <div className="d-flex flex-wrap gap-2">
                         <button

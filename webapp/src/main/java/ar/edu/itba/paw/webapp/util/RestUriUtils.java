@@ -74,11 +74,7 @@ public final class RestUriUtils {
                 .build();
     }
 
-    /**
-     * RFC 6570 URI template for favorite membership
-     * ({@code /users/{id}/favorites/{carId}}). Clients expand {@code {carId}} from
-     * {@code car.links.self}; they must not concatenate the collection href.
-     */
+    /** The URI of one favorite of a user, {@code /users/{id}/favorites/{carId}}. */
     public static URI userFavoriteUri(final UriInfo uriInfo, final long userId, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("users").path(String.valueOf(userId))

@@ -35,13 +35,11 @@ public final class RiderPickupLeadTime {
         final LocalTime pickup =
                 listingPickupWallTime != null ? listingPickupWallTime : CarAvailability.DEFAULT_CHECK_IN_TIME;
         final Instant threshold = nowInstant.plus(pickupLeadHours, ChronoUnit.HOURS);
-        LocalDate d = nowInstant.atZone(wallZone).toLocalDate();
-        for (int i = 0; i < 800; i++) {
-            if (ZonedDateTime.of(d, pickup, wallZone).toInstant().isAfter(threshold)) {
-                return d;
-            }
-            d = d.plusDays(1);
-        }
-        return d;
+        // An earlier day's pickup is before the threshold and a later day's is after it, so only the
+        // threshold's own day can go either way.
+        final LocalDate thresholdDay = threshold.atZone(wallZone).toLocalDate();
+        return ZonedDateTime.of(thresholdDay, pickup, wallZone).toInstant().isAfter(threshold)
+                ? thresholdDay
+                : thresholdDay.plusDays(1);
     }
 }

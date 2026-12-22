@@ -31,7 +31,6 @@ export interface ReservationListQuery {
   /** URN of the car (`links.self`); the rider or owner is already in the user's reservations link. */
   car?: string;
   status?: string | string[];
-  riderStatus?: string | string[];
   q?: string;
   category?: string | string[];
   transmission?: string | string[];
@@ -66,7 +65,6 @@ export async function listReservations(
       // The rider or owner is already in the user's link; only the other filters remain.
       car: q.car,
       status: toQueryArray(q.status),
-      riderStatus: toQueryArray(q.riderStatus),
       q: q.q,
       category: toQueryArray(q.category),
       transmission: toQueryArray(q.transmission),
@@ -177,7 +175,7 @@ export function createReservation(
 ): Promise<ApiResponse<ReservationDto>> {
   return sessionClient.post<ReservationDto>(getCollectionPath('reservations'), body, {
     accept: MediaTypes.reservation,
-    contentType: MediaTypes.reservation,
+    contentType: MediaTypes.reservationCreate,
   });
 }
 
@@ -335,24 +333,3 @@ export function lastUnseenReceived(messages: MessageDto[], myUri: string | null 
   return null;
 }
 
-/** Envía un mensaje (multipart: body + file opcional). */
-export async function sendMessage(
-  messagesUri: string,
-  body: string,
-  file?: File | null,
-): Promise<ApiResponse<MessageDto>> {
-  const parts: MultipartPart[] = [{ name: 'body', value: body ?? '' }];
-  if (file) {
-    parts.push({
-      name: 'file',
-      value: file,
-      filename: file.name || 'attachment',
-      contentType: file.type || 'application/octet-stream',
-    });
-  }
-  const { body: payload, contentType } = await encodeMultipart(parts);
-  return sessionClient.post<MessageDto>(messagesUri, payload, {
-    accept: MediaTypes.message,
-    contentType,
-  });
-}

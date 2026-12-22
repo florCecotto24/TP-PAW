@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -50,9 +49,6 @@ public interface ReservationPricingService {
     /** Hours before {@code end_date} to email the rider to return the vehicle. */
     int getConfiguredReturnReminderHoursBeforeCheckout();
 
-    /** Max inclusive billable days for one reservation. */
-    int getConfiguredMaxReservationBillableDays();
-
     // ---------------------------------------------------------------------------------------
     // Pricing / day math
     // ---------------------------------------------------------------------------------------
@@ -87,9 +83,6 @@ public interface ReservationPricingService {
             OffsetDateTime startDate,
             OffsetDateTime endDate,
             int minimumRentalDays);
-
-    /** Total price for the car and UTC interval using configured billable-day rules. */
-    Optional<BigDecimal> calculateTotalByCar(long carId, OffsetDateTime startDate, OffsetDateTime endDate);
 
     /** Inclusive billable rental days from pickup/return instants in the wall zone. */
     long calculateBillableDays(OffsetDateTime startDate, OffsetDateTime endDate);

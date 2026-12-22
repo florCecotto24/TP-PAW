@@ -10,7 +10,6 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -19,7 +18,6 @@ import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,17 +47,13 @@ public class ReservationJpaDao implements ReservationDao {
     private static final List<Reservation.Status> BLOCKING_STATUSES = Arrays.asList(
             Reservation.Status.PENDING, Reservation.Status.ACCEPTED, Reservation.Status.STARTED);
 
-    private final int paymentProofReminderLeadHours;
     private final Clock clock;
 
     @PersistenceContext
     private EntityManager em;
 
     @Autowired
-    public ReservationJpaDao(
-            @Value("${app.reservation.payment-proof-reminder-lead-hours:2}") final int paymentProofReminderLeadHours,
-            final Clock clock) {
-        this.paymentProofReminderLeadHours = paymentProofReminderLeadHours;
+    public ReservationJpaDao(final Clock clock) {
         this.clock = clock;
     }
 
@@ -455,12 +449,12 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     @Transactional
-    public int updateReservationStatus(final long reservationId, final String status) {
+    public int updateReservationStatus(final long reservationId, final Reservation.Status status) {
         final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
-        r.setStatus(Reservation.Status.valueOf(status.toUpperCase(Locale.ROOT)));
+        r.setStatus(status);
         r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
@@ -644,14 +638,14 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int updateParticipantCancellationWithRefundMeta(
             final long reservationId,
-            final String statusLower,
+            final Reservation.Status cancelledStatus,
             final OffsetDateTime refundProofDeadlineIfPaid) {
         final Reservation r = findForUpdate(reservationId);
         if (r == null) {
             return 0;
         }
-        final Reservation.Status target = Reservation.Status.valueOf(statusLower.toUpperCase(Locale.ROOT));
-        if (target != Reservation.Status.CANCELLED_BY_RIDER && target != Reservation.Status.CANCELLED_BY_OWNER) {
+        if (cancelledStatus != Reservation.Status.CANCELLED_BY_RIDER
+                && cancelledStatus != Reservation.Status.CANCELLED_BY_OWNER) {
             return 0;
         }
         final Reservation.Status current = r.getStatus();
@@ -671,7 +665,7 @@ public class ReservationJpaDao implements ReservationDao {
         // Decided on the locked, re-read row: the rider paid iff a receipt is attached. The caller's copy may
         // predate a payment that was accepted in the meantime.
         final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        r.setStatus(target);
+        r.setStatus(cancelledStatus);
         r.setPaymentRefundRequired(refundRequired);
         r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
         r.setPaymentRefundReceiptFile(null);
@@ -829,7 +823,8 @@ public class ReservationJpaDao implements ReservationDao {
         }
         if (!criteria.getStatusFilters().isEmpty()) {
             sql.append("AND LOWER(r.status) IN (:resStatuses) ");
-            params.put("resStatuses", criteria.getStatusFilters());
+            params.put("resStatuses",
+                    criteria.getStatusFilters().stream().map(Reservation.Status::dbValue).toList());
         }
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {
@@ -925,7 +920,7 @@ public class ReservationJpaDao implements ReservationDao {
             final String modelName = model == null ? null : model.getName();
             final long imageId = coverByCar.getOrDefault(c.getId(), 0L);
             cards.add(new ReservationCard(
-                    r.getId(), c.getId(), brandName, modelName,
+                    r.getId(), c.getId(), r.getRiderId(), c.getOwnerId(), brandName, modelName,
                     r.getTotalPrice(), imageId,
                     r.getStartDate(), r.getEndDate(), r.getStatus()));
         }

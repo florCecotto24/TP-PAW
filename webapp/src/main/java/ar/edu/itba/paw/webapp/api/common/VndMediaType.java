@@ -33,6 +33,8 @@ public final class VndMediaType {
     public static final String NEIGHBORHOOD_V1_JSON = "application/vnd.paw.neighborhood.v1+json";
     public static final String RESERVATION_SUMMARY_V1_JSON = "application/vnd.paw.reservation.summary.v1+json";
     public static final String RESERVATION_V1_JSON = "application/vnd.paw.reservation.v1+json";
+    /** The body that creates a reservation: the car and availability it books, by URN, and the dates. */
+    public static final String RESERVATION_CREATE_V1_JSON = "application/vnd.paw.reservation.create.v1+json";
     public static final String MESSAGE_V1_JSON = "application/vnd.paw.message.v1+json";
     public static final String REVIEW_V1_JSON = "application/vnd.paw.review.v1+json";
     public static final String PICTURE_V1_JSON = "application/vnd.paw.picture.v1+json";

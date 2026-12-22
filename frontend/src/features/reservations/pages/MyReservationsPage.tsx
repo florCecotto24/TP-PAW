@@ -16,7 +16,6 @@ import {
 } from '../hooks/useRiderReservationsPage';
 import { RESERVATION_SORT_OPTIONS, currentUrlReservationSort } from '../reservationListSort';
 import {
-  OWNER_RESERVATIONS_PAGE_SIZE,
   filtersToOwnerSearchParams,
   hasActiveOwnerReservationFilters,
   ownerPageIndex,
@@ -26,10 +25,10 @@ import {
   type OwnerReservationFilters,
 } from '../ownerReservationFilters';
 import {
-  RIDER_RESERVATIONS_PAGE_SIZE,
   filtersToRiderSearchParams,
   hasActiveRiderReservationFilters,
   parseRiderReservationFilters,
+  reservationsPageSize,
   riderPageIndex,
   riderReservationsBasePath,
   showRiderFilterClear,
@@ -80,8 +79,8 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = riderReservationsBasePath(searchParams);
   const currentSort = currentUrlReservationSort(filters.sort);
-  const firstItem = total != null && total > 0 ? pageIndex * RIDER_RESERVATIONS_PAGE_SIZE + 1 : 0;
-  const lastItem = total != null ? Math.min((pageIndex + 1) * RIDER_RESERVATIONS_PAGE_SIZE, total) : 0;
+  const firstItem = total != null && total > 0 ? pageIndex * reservationsPageSize() + 1 : 0;
+  const lastItem = total != null ? Math.min((pageIndex + 1) * reservationsPageSize(), total) : 0;
 
   useEffect(() => {
     if (list.isLoading || list.isFetching || total == null) return;
@@ -230,9 +229,9 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
   const currentSort = currentUrlReservationSort(filters.ownerSort);
   const firstItem =
-    total != null && total > 0 ? pageIndex * OWNER_RESERVATIONS_PAGE_SIZE + 1 : 0;
+    total != null && total > 0 ? pageIndex * reservationsPageSize() + 1 : 0;
   const lastItem =
-    total != null ? Math.min((pageIndex + 1) * OWNER_RESERVATIONS_PAGE_SIZE, total) : 0;
+    total != null ? Math.min((pageIndex + 1) * reservationsPageSize(), total) : 0;
 
   useEffect(() => {
     if (list.isLoading || list.isFetching || total == null) return;

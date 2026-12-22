@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services.reservation;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collections;
@@ -42,6 +44,9 @@ import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserService;
 @ExtendWith(MockitoExtension.class)
 class ReservationMessageServiceImplTest {
+
+    private static final int DIGEST_BATCH_SIZE = 3;
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2030-01-15T15:00:00Z"), ZoneOffset.UTC);
 
     private static final long OWNER_ID = 10L;
     private static final long RIDER_ID = 20L;
@@ -94,17 +99,22 @@ class ReservationMessageServiceImplTest {
                 mailPublicUrls,
                 storedFileService,
                 ReservationMessageValidationPolicy.fromValidatedBodyMaxLength(1000),
-                ReservationChatPolicy.fromValidatedConfiguration(7, 50),
+                ReservationChatPolicy.fromValidatedConfiguration(7, 50, DIGEST_BATCH_SIZE),
                 chatAttachmentUploadPolicy,
-                lifecycleRowProcessor);
+                lifecycleRowProcessor,
+                CLOCK);
+    }
+
+    private static Car car() {
+        return Car.builder()
+                .id(CAR_ID).owner(User.identities(OWNER_ID, "o@test.com", "O", "Owner")).plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
     }
 
     private static Reservation reservation(final Reservation.Status status) {
-        final Car carRef = Mockito.mock(Car.class);
-        // lenient(): shared helper — only the dispatch / digest paths read the car id via
-        // Reservation.getCarId(), so strict-stubs would flag this on every short-circuiting test.
-        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final Car carRef = car();
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
         return Reservation.builder()
                 .id(RESERVATION_ID)
                 .rider(User.identities(RIDER_ID, "r@test.com", "R", "Rider"))
@@ -118,15 +128,10 @@ class ReservationMessageServiceImplTest {
                 .build();
     }
 
-    private void stubParticipantAndSender() {
-        final Reservation res = reservation(Reservation.Status.ACCEPTED);
-        final User rider = User.identities(RIDER_ID, "r@test.com", "R", "Rider");
-        // lenient(): shared helper — not every test using it reaches the participant lookup
-        // (e.g. attachment validation short-circuits on body/file checks before consulting the
-        // sender). Strict-stubs would flag these as unnecessary on those paths.
-        Mockito.lenient().when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
-                .thenReturn(Optional.of(res));
-        Mockito.lenient().when(userService.getUserById(RIDER_ID)).thenReturn(Optional.of(rider));
+    /** The rider of an accepted reservation is the participant. */
+    private void stubParticipant() {
+        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(reservation(Reservation.Status.ACCEPTED)));
     }
 
     private static User riderUser() {
@@ -154,11 +159,8 @@ class ReservationMessageServiceImplTest {
     @Test
     void testIsChatAvailableWhenFinishedBeyondGracePeriod() {
         // 1.Arrange
-        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        final Car carRef = Mockito.mock(Car.class);
-        // lenient(): isChatAvailable does not need the car id; this stub mirrors the helper above
-        // for consistency but the SUT short-circuits on status without touching the car.
-        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
+        final OffsetDateTime now = OffsetDateTime.now(CLOCK);
+        final Car carRef = car();
         final Reservation res = Reservation.builder()
                 .id(RESERVATION_ID)
                 .rider(User.identities(RIDER_ID, "r@test.com", "R", "Rider"))
@@ -178,7 +180,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testGetMessagesForParticipantReturnsFirstPageMetadata() {
         // 1.Arrange
-        stubParticipantAndSender();
+        stubParticipant();
         Mockito.when(reservationMessageDao.countByReservationId(RESERVATION_ID)).thenReturn(120L);
         Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 0, 50))
                 .thenReturn(List.of());
@@ -198,7 +200,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testGetMessagesForParticipantClampsNullPageToLastPage() {
         // 1.Arrange
-        stubParticipantAndSender();
+        stubParticipant();
         Mockito.when(reservationMessageDao.countByReservationId(RESERVATION_ID)).thenReturn(120L);
         Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 2, 50))
                 .thenReturn(List.of());
@@ -245,7 +247,6 @@ class ReservationMessageServiceImplTest {
     @Test
     void testPostMessageWithAttachmentRejectsEmptyBodyAndFile() {
         // 1.Arrange
-        stubParticipantAndSender();
 
         // 2.Act & 3.Assert
         final ReservationMessageException ex = Assertions.assertThrows(
@@ -257,7 +258,6 @@ class ReservationMessageServiceImplTest {
     @Test
     void testPostMessageWithAttachmentRejectsInvalidType() {
         // 1.Arrange
-        stubParticipantAndSender();
 
         // 2.Act & 3.Assert
         final ReservationMessageException ex = Assertions.assertThrows(
@@ -270,7 +270,6 @@ class ReservationMessageServiceImplTest {
     @Test
     void testPostMessageWithAttachmentRejectsOversizedFile() {
         // 1.Arrange
-        stubParticipantAndSender();
         final byte[] tooLarge = new byte[26 * 1024 * 1024];
 
         // 2.Act & 3.Assert
@@ -284,7 +283,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testPostMessageWithAttachmentPersistsMessageWithFile() {
         // 1.Arrange
-        stubParticipantAndSender();
+        stubParticipant();
         final byte[] pdfBytes = new byte[] {0x25, 0x50, 0x44, 0x46, 0x2d}; // %PDF-
         final StoredFile storedFile = StoredFile.identified(
                 STORED_FILE_ID,
@@ -292,7 +291,7 @@ class ReservationMessageServiceImplTest {
                 "receipt.pdf",
                 "application/pdf",
                 pdfBytes,
-                OffsetDateTime.now(ZoneOffset.UTC));
+                OffsetDateTime.now(CLOCK));
         Mockito.when(storedFileService.create(RIDER_ID, "receipt.pdf", "application/pdf", pdfBytes))
                 .thenReturn(storedFile);
         final ReservationMessage saved = Mockito.mock(ReservationMessage.class);
@@ -300,7 +299,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(saved.getReservationId()).thenReturn(RESERVATION_ID);
         Mockito.when(saved.getSender()).thenReturn(riderUser());
         Mockito.when(saved.getBody()).thenReturn("See attached");
-        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(ZoneOffset.UTC));
+        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(CLOCK));
         Mockito.when(saved.getAttachment()).thenReturn(storedFile);
         Mockito.when(reservationMessageDao.create(RESERVATION_ID, RIDER_ID, "See attached", STORED_FILE_ID))
                 .thenReturn(saved);
@@ -320,7 +319,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testPostMessageWithAttachmentAllowsEmptyBodyWhenFilePresent() {
         // 1.Arrange
-        stubParticipantAndSender();
+        stubParticipant();
         final byte[] pngBytes = new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
         final StoredFile storedFile = StoredFile.identified(
                 STORED_FILE_ID,
@@ -328,7 +327,7 @@ class ReservationMessageServiceImplTest {
                 "shot.png",
                 "image/png",
                 pngBytes,
-                OffsetDateTime.now(ZoneOffset.UTC));
+                OffsetDateTime.now(CLOCK));
         Mockito.when(storedFileService.create(RIDER_ID, "shot.png", "image/png", pngBytes))
                 .thenReturn(storedFile);
         final ReservationMessage saved = Mockito.mock(ReservationMessage.class);
@@ -336,7 +335,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(saved.getReservationId()).thenReturn(RESERVATION_ID);
         Mockito.when(saved.getSender()).thenReturn(riderUser());
         Mockito.when(saved.getBody()).thenReturn("");
-        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(ZoneOffset.UTC));
+        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(CLOCK));
         Mockito.when(saved.getAttachment()).thenReturn(storedFile);
         Mockito.when(reservationMessageDao.create(RESERVATION_ID, RIDER_ID, "", STORED_FILE_ID))
                 .thenReturn(saved);
@@ -354,13 +353,13 @@ class ReservationMessageServiceImplTest {
     @Test
     void testPostMessageReturnsPersistedMessageDto() {
         // 1.Arrange
-        stubParticipantAndSender();
+        stubParticipant();
         final ReservationMessage saved = Mockito.mock(ReservationMessage.class);
         Mockito.when(saved.getId()).thenReturn(1L);
         Mockito.when(saved.getReservationId()).thenReturn(RESERVATION_ID);
         Mockito.when(saved.getSender()).thenReturn(riderUser());
         Mockito.when(saved.getBody()).thenReturn("Hello");
-        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(ZoneOffset.UTC));
+        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(CLOCK));
         Mockito.when(saved.getAttachment()).thenReturn(null);
         Mockito.when(reservationMessageDao.create(RESERVATION_ID, RIDER_ID, "Hello")).thenReturn(saved);
 
@@ -376,7 +375,7 @@ class ReservationMessageServiceImplTest {
     @Test
     void testDispatchChatDigestEmailsReturnsZeroWhenNoPendingMessages() {
         // 1.Arrange
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of());
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE)).thenReturn(List.of());
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -392,7 +391,7 @@ class ReservationMessageServiceImplTest {
         final ReservationMessage message = Mockito.mock(ReservationMessage.class);
         Mockito.when(message.isSeen()).thenReturn(true);
 
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE)).thenReturn(List.of(message));
 
         // 2.Act
         final int queued = service.dispatchChatDigestEmails();
@@ -407,10 +406,6 @@ class ReservationMessageServiceImplTest {
         final Reservation reservation = reservation(Reservation.Status.ACCEPTED);
         final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
         final User rider = User.identities(RIDER_ID, "r@test.com", "R", "Rider");
-        final Car car = reservation.getCar();
-        Mockito.when(car.getBrand()).thenReturn("Toyota");
-        Mockito.when(car.getModel()).thenReturn("Corolla");
-        Mockito.when(car.getOwner()).thenReturn(owner);
 
         final ReservationMessage message = Mockito.mock(ReservationMessage.class);
         Mockito.when(message.getId()).thenReturn(55L);
@@ -419,10 +414,10 @@ class ReservationMessageServiceImplTest {
         Mockito.when(message.getSenderUserId()).thenReturn(RIDER_ID);
         Mockito.when(message.getSender()).thenReturn(rider);
         Mockito.when(message.getBody()).thenReturn("When can I pick up?");
-        Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.now(ZoneOffset.UTC));
+        Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.now(CLOCK));
         Mockito.when(message.isSeen()).thenReturn(false);
 
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE)).thenReturn(List.of(message));
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(55L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
@@ -442,8 +437,8 @@ class ReservationMessageServiceImplTest {
         final ReservationMessage seen = Mockito.mock(ReservationMessage.class);
         Mockito.when(seen.isSeen()).thenReturn(true);
         Mockito.when(seen.getId()).thenReturn(200L);
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200))
-                .thenReturn(Collections.nCopies(200, seen));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE))
+                .thenReturn(Collections.nCopies(DIGEST_BATCH_SIZE, seen));
         Mockito.when(userService.getUsersByIds(Set.of())).thenReturn(List.of());
         stubLastPageWithOneDigest(200L);
 
@@ -462,9 +457,9 @@ class ReservationMessageServiceImplTest {
         Mockito.when(failing.getId()).thenReturn(200L);
         Mockito.when(failing.getReservation()).thenReturn(reservation);
         Mockito.when(failing.getSenderUserId()).thenReturn(OWNER_ID);
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, 200))
-                .thenReturn(Collections.nCopies(200, failing));
-        Mockito.when(lifecycleRowProcessor.markChatDigestNotified(Collections.nCopies(200, 200L)))
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(null, DIGEST_BATCH_SIZE))
+                .thenReturn(Collections.nCopies(DIGEST_BATCH_SIZE, failing));
+        Mockito.when(lifecycleRowProcessor.markChatDigestNotified(Collections.nCopies(DIGEST_BATCH_SIZE, 200L)))
                 .thenThrow(new IllegalStateException("lock timeout"));
         Mockito.when(userService.getUsersByIds(Set.of(RIDER_ID))).thenReturn(List.of(riderUser()));
         stubLastPageWithOneDigest(200L);
@@ -480,7 +475,6 @@ class ReservationMessageServiceImplTest {
     private void stubLastPageWithOneDigest(final long afterId) {
         final Reservation reservation = reservation(Reservation.Status.ACCEPTED);
         final User owner = User.identities(OWNER_ID, "o@test.com", "O", "Owner");
-        Mockito.when(reservation.getCar().getOwner()).thenReturn(owner);
         final ReservationMessage message = Mockito.mock(ReservationMessage.class);
         Mockito.when(message.getId()).thenReturn(201L);
         Mockito.when(message.getReservation()).thenReturn(reservation);
@@ -489,7 +483,7 @@ class ReservationMessageServiceImplTest {
         Mockito.when(message.getSender()).thenReturn(riderUser());
         Mockito.when(message.getBody()).thenReturn("When can I pick up?");
         Mockito.when(message.getCreatedAt()).thenReturn(OffsetDateTime.parse("2026-04-01T10:00:00Z"));
-        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(afterId, 200)).thenReturn(List.of(message));
+        Mockito.when(reservationMessageDao.findPendingEmailNotificationAfter(afterId, DIGEST_BATCH_SIZE)).thenReturn(List.of(message));
         Mockito.when(lifecycleRowProcessor.markChatDigestNotified(List.of(201L))).thenReturn(true);
         Mockito.when(userService.getUsersByIds(Set.of(OWNER_ID))).thenReturn(List.of(owner));
         Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);

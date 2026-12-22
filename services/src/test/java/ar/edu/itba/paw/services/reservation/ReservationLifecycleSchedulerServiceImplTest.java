@@ -73,10 +73,10 @@ class ReservationLifecycleSchedulerServiceImplTest {
     private static final OffsetDateTime UPDATED = OffsetDateTime.parse("2026-04-05T10:00:00Z");
 
     private static Reservation finishedReservation(final long reservationId) {
-        final Car car = Mockito.mock(Car.class);
-        final User owner = Mockito.mock(User.class);
-        Mockito.lenient().when(car.getOwner()).thenReturn(owner);
-        Mockito.lenient().when(owner.getId()).thenReturn(OWNER_ID);
+        final Car car = Car.builder()
+                .owner(User.identities(OWNER_ID, "o@test.com", "O", "Owner")).plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL)
+                .build();
         return Reservation.builder()
                 .id(reservationId)
                 .rider(User.identities(RIDER_ID, "r@test.com", "R", "Rider"))
@@ -101,7 +101,6 @@ class ReservationLifecycleSchedulerServiceImplTest {
                 lifecycleRowProcessor,
                 Clock.fixed(NOW.toInstant(), ZoneOffset.UTC),
                 carService);
-        Mockito.lenient().when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
     }
 
  
@@ -113,13 +112,12 @@ class ReservationLifecycleSchedulerServiceImplTest {
         // abort the batch, so exactly one auto-skip is counted.
         final long failingReservationId = RESERVATION_ID;
         final long succeedingReservationId = RESERVATION_ID + 1;
+        Mockito.when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
         final Reservation failing = finishedReservation(failingReservationId);
         final Reservation succeeding = finishedReservation(succeedingReservationId);
-        Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(
-                NOW, REVIEW_CUTOFF))
+        Mockito.when(reservationService.findReservationsForRiderReviewAutoSkip(REVIEW_CUTOFF))
                 .thenReturn(List.of(failing, succeeding));
-        Mockito.when(reservationService.findReservationsForOwnerReviewAutoSkip(
-                NOW, REVIEW_CUTOFF))
+        Mockito.when(reservationService.findReservationsForOwnerReviewAutoSkip(REVIEW_CUTOFF))
                 .thenReturn(List.of());
         Mockito.doThrow(new RiderReservationException("err"))
                 .when(lifecycleRowProcessor).autoSkipRiderReview(RIDER_ID, failingReservationId);
@@ -142,8 +140,8 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
                 .thenReturn(Map.of());
-        Mockito.when(mailComposer.buildReservationReminderPayload(
-                Mockito.eq(reservation), Mockito.isNull()))
+        // No pickup row: the availability lookup returned none for this reservation.
+        Mockito.when(mailComposer.buildReservationReminderPayload(reservation, null))
                 .thenReturn(Optional.of(payload));
         Mockito.when(lifecycleRowProcessor.claimPickupReminder(RESERVATION_ID)).thenReturn(true);
 
@@ -165,8 +163,8 @@ class ReservationLifecycleSchedulerServiceImplTest {
         Mockito.when(reservationAvailabilityService.findEffectivePickupAvailabilitiesForReservations(
                 List.of(RESERVATION_ID)))
                 .thenReturn(Map.of());
-        Mockito.when(mailComposer.buildReservationReminderPayload(
-                Mockito.eq(reservation), Mockito.isNull()))
+        // No pickup row: the availability lookup returned none for this reservation.
+        Mockito.when(mailComposer.buildReservationReminderPayload(reservation, null))
                 .thenReturn(Optional.empty());
 
         // 2. Act
@@ -266,10 +264,11 @@ class ReservationLifecycleSchedulerServiceImplTest {
                         Reservation.Status.CANCELLED_BY_RIDER.dbValue(), 2L,
                         Reservation.Status.CANCELLED_BY_OWNER.dbValue(), 1L));
         Mockito.when(reservationService.sumCarRevenueByStatuses(
-                OWNER_ID, carId, List.of("accepted", "started", "finished")))
+                OWNER_ID, carId, List.of(
+                        Reservation.Status.ACCEPTED, Reservation.Status.STARTED, Reservation.Status.FINISHED)))
                 .thenReturn(new BigDecimal("18000"));
         Mockito.when(reservationService.sumCarRevenueByStatuses(
-                OWNER_ID, carId, List.of("accepted", "started")))
+                OWNER_ID, carId, List.of(Reservation.Status.ACCEPTED, Reservation.Status.STARTED)))
                 .thenReturn(new BigDecimal("7000"));
         Mockito.when(reservationService.sumCarFinishedBillableDays(OWNER_ID, carId)).thenReturn(9L);
         final OffsetDateTime monthStart = OffsetDateTime.parse("2026-04-01T00:00:00-03:00");

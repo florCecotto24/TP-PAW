@@ -10,6 +10,8 @@ public final class ReservationCard {
 
     private final long reservationId;
     private final long carId;
+    private final long riderId;
+    private final long ownerId;
     private final String brand;
     private final String model;
     private final BigDecimal totalPrice;
@@ -21,6 +23,8 @@ public final class ReservationCard {
     public ReservationCard(
             final long reservationId,
             final long carId,
+            final long riderId,
+            final long ownerId,
             final String brand,
             final String model,
             final BigDecimal totalPrice,
@@ -30,6 +34,8 @@ public final class ReservationCard {
             final Reservation.Status status) {
         this.reservationId = reservationId;
         this.carId = carId;
+        this.riderId = riderId;
+        this.ownerId = ownerId;
         this.brand = brand;
         this.model = model;
         this.totalPrice = totalPrice;
@@ -45,6 +51,14 @@ public final class ReservationCard {
 
     public long getCarId() {
         return carId;
+    }
+
+    public long getRiderId() {
+        return riderId;
+    }
+
+    public long getOwnerId() {
+        return ownerId;
     }
 
     public String getBrand() {

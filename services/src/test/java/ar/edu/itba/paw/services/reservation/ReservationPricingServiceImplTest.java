@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services.reservation;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -9,22 +11,30 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.policy.MoneyFormatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.util.format.MoneyFormat;
 /**
  * Pure date-math coverage for {@link ReservationPricingServiceImpl}; the per-day pricing
  * plan and validation paths are exercised end-to-end via the workflow controller and
@@ -32,6 +42,8 @@ import ar.edu.itba.paw.services.car.CarService;
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationPricingServiceImplTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-01T15:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private CarAvailabilityService carAvailabilityService;
@@ -45,62 +57,126 @@ class ReservationPricingServiceImplTest {
     @Mock
     private ReservationService reservationService;
 
-    @InjectMocks
     private ReservationPricingServiceImpl pricingService;
+
+    @BeforeEach
+    void setUp() {
+        pricingService = pricingAt(CLOCK.instant());
+    }
+
+    private ReservationPricingServiceImpl pricingAt(final Instant now) {
+        return new ReservationPricingServiceImpl(
+                carAvailabilityService, reservationTimingPolicy,
+                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)),
+                carService, reservationService, Clock.fixed(now, ZoneOffset.UTC));
+    }
 
     @Test
     void testCalculateBillableDaysWhenWallDatesSpanSixteenDaysReturnsSixteen() {
+        // 1.Arrange
         final OffsetDateTime startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T10:00");
         final OffsetDateTime endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-30T18:00");
 
+        // 2.Act
         final long billableDays = pricingService.calculateBillableDays(startDate, endDate);
 
+        // 3.Assert
         Assertions.assertEquals(16L, billableDays);
     }
 
     @Test
     void testCalculateBillableDaysWhenCrossingMidnightReturnsTwo() {
+        // 1.Arrange
         final OffsetDateTime startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T23:00");
         final OffsetDateTime endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-16T01:00");
 
+        // 2.Act
         final long billableDays = pricingService.calculateBillableDays(startDate, endDate);
 
+        // 3.Assert
         Assertions.assertEquals(2L, billableDays);
     }
 
     @Test
     void testCalculateBillableDaysWhenEndNotAfterStartReturnsZero() {
+        // 1.Arrange
         final OffsetDateTime startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T10:00");
         final OffsetDateTime endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-04-15T10:00");
 
+        // 2.Act
         final long billableDays = pricingService.calculateBillableDays(startDate, endDate);
 
+        // 3.Assert
         Assertions.assertEquals(0L, billableDays);
     }
 
-    @Test
-    void testNormalizeClientReservationTotalAcceptsPlainDigits() {
-        Assertions.assertEquals("1234", pricingService.normalizeClientReservationTotal("1234").orElse(null));
+    @ParameterizedTest
+    @CsvSource({ "1234, 1234", "' 1234.56 ', 1234.56" })
+    void testNormalizeClientReservationTotalAcceptsAPlainAmount(final String input, final String expected) {
+        // 2.Act
+        final Optional<String> normalized = pricingService.normalizeClientReservationTotal(input);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(expected), normalized);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "12a", "   " })
+    void testNormalizeClientReservationTotalRejectsWhatIsNotAnAmount(final String input) {
+        // 2.Act
+        final Optional<String> normalized = pricingService.normalizeClientReservationTotal(input);
+
+        // 3.Assert
+        Assertions.assertTrue(normalized.isEmpty());
     }
 
     @Test
-    void testNormalizeClientReservationTotalAcceptsSingleDecimal() {
-        Assertions.assertEquals("1234.56", pricingService.normalizeClientReservationTotal(" 1234.56 ").orElse(null));
+    void testAPickupLaterTodayIsAcceptedAtHalfPastElevenInTheBusinessZone() {
+        // 1. Arrange — 02:30 UTC on March 2 is still 23:30 on March 1 in Buenos Aires.
+        final ReservationPricingServiceImpl lateAtNight = pricingAt(Instant.parse("2026-03-02T02:30:00Z"));
+        final OffsetDateTime pickup = OffsetDateTime.parse("2026-03-01T23:45:00-03:00");
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> lateAtNight.validateWallPickupDateNotBeforeToday(pickup));
     }
 
     @Test
-    void testNormalizeClientReservationTotalRejectsLetters() {
-        Assertions.assertTrue(pricingService.normalizeClientReservationTotal("12a").isEmpty());
+    void testAPickupOnTheDayBeforeIsRejectedAtHalfPastElevenInTheBusinessZone() {
+        // 1. Arrange
+        final ReservationPricingServiceImpl lateAtNight = pricingAt(Instant.parse("2026-03-02T02:30:00Z"));
+        final OffsetDateTime pickup = OffsetDateTime.parse("2026-02-28T23:45:00-03:00");
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(RiderReservationException.class,
+                () -> lateAtNight.validateWallPickupDateNotBeforeToday(pickup));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_DATES_NOT_FROM_TODAY, thrown.getMessageCode());
     }
 
     @Test
-    void testNormalizeClientReservationTotalRejectsBlank() {
-        Assertions.assertTrue(pricingService.normalizeClientReservationTotal("   ").isEmpty());
+    void testAPickupExactlyAtTheLeadTimeIsRejected() {
+        // 1. Arrange
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        final OffsetDateTime pickup = OffsetDateTime.now(CLOCK).plusHours(24);
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(RiderReservationException.class,
+                () -> pricingService.validatePickupAtLeastConfiguredLeadAhead(pickup));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_PICKUP_MIN_24H, thrown.getMessageCode());
     }
 
     @Test
-    void testNormalizeClientReservationTotalRejectsNull() {
-        Assertions.assertTrue(pricingService.normalizeClientReservationTotal(null).isEmpty());
+    void testAPickupAMinuteAfterTheLeadTimeIsAccepted() {
+        // 1. Arrange
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        final OffsetDateTime pickup = OffsetDateTime.now(CLOCK).plusHours(24).plusMinutes(1);
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> pricingService.validatePickupAtLeastConfiguredLeadAhead(pickup));
     }
 
     @Test

@@ -52,8 +52,7 @@ info:
   version: "1.0"
   description: >
     API REST (Jersey/JAX-RS) de Ryden — plataforma P2P de alquiler de autos.
-    Reemplaza la capa Spring MVC + JSP. Consumida por una SPA servida como
-    estáticos desde Tomcat (sin SSR). Esta especificación es el contrato
+    Consumida por una SPA servida como estáticos desde Tomcat (sin SSR). Esta especificación es el contrato
     público (DTOs), independiente del modelo de dominio.
 
     ## Colecciones: link-only vs embedded (decisión de diseño REST)
@@ -361,8 +360,7 @@ paths:
       tags: [users]
       summary: Actualización parcial / transiciones de estado del usuario
       description: >
-        Un único endpoint PATCH absorbe TODAS las "acciones" del MVC viejo
-        que eran cambios de estado sobre el usuario. El cuerpo solo lleva los
+        Cambia el perfil, la contraseña o el estado del usuario. El cuerpo solo lleva los
         atributos a cambiar; el resource autoriza según quién sea el llamante:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, cbu, locale): self (Bearer).
@@ -773,17 +771,16 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
   #############################################################################
-  # CARS  (incluye lo que el MVC llamaba "publicación")
+  # CARS
   #############################################################################
   /cars:
     get:
       tags: [cars]
-      summary: Buscar / listar autos (reemplaza /search, home, /my-cars, /admin/cars)
+      summary: Buscar / listar autos
       description: >
-        Una sola colección con TODOS los filtros como query params. Las
-        distintas pantallas del MVC (home cheapest/recent, búsqueda pública,
-        "mis autos", listado admin) colapsan acá variando query params +
-        autorización. Paginación por header `Link`. Semántica según query
+        Una sola colección con todos los filtros como query params: la búsqueda
+        pública, los autos de un dueño y el catálogo del admin son esta colección
+        con distintos query params y autorización. Paginación por header `Link`. Semántica según query
         (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
         (`status=all` → TODO el catálogo); (2) `owner` →
@@ -987,7 +984,7 @@ paths:
             `car.private` fuera del catálogo admin).
     post:
       tags: [cars]
-      summary: Publicar un auto (reemplaza POST /publish-car)
+      summary: Publicar un auto
       description: >
         Crea el Car. Según prerequisitos (identidad+cbu) y si la marca/modelo
         está validada, el server fija el `status` inicial (active / lack_doc) y
@@ -1084,7 +1081,7 @@ paths:
       tags: [cars]
       summary: Transiciones de estado y campos editables del auto
       description: >
-        Absorbe las "acciones" del MVC sobre el auto vía atributos del body:
+        Cambia el estado o los campos editables del auto según los atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }. Se pausa un auto `active`,
           `lack_doc` o `unavailable`, y sólo el owner lo despausa: completar los documentos no
           lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto.
@@ -1590,7 +1587,7 @@ paths:
   /reservations:
     get:
       tags: [reservations]
-      summary: Listar reservas (reemplaza /my-reservations, /my-cars/reservations, /admin/reservations)
+      summary: Listar reservas (del rider, del dueño o todas para el admin)
       description: >
         Una sola colección. El rol del llamante + query params determinan qué
         ve: (1) `rider` → reservas
@@ -1612,7 +1609,7 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: Reservas sobre autos del usuario (vista owner).
+          description: Reservas sobre autos del usuario (vista owner). Junto con `rider` es un `400`.
         - name: car
           in: query
           schema: { type: string, format: uri }
@@ -1621,12 +1618,6 @@ paths:
           style: form
           explode: true
           schema: { type: array, items: { $ref: "#/components/schemas/ReservationStatus" } }
-        - name: riderStatus
-          in: query
-          style: form
-          explode: true
-          schema: { type: array, items: { $ref: "#/components/schemas/ReservationStatus" } }
-          description: Estados adicionales de la vista rider; se combinan con `status`.
         - name: q
           in: query
           schema: { type: string }
@@ -1679,7 +1670,8 @@ paths:
         "400":
           description: >
             Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
-            menor que 1 (`error.invalidPage`), un estado o una URN que no corresponde.
+            menor que 1 (`error.invalidPage`), `rider` y `owner` a la vez
+            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1691,11 +1683,14 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
     post:
       tags: [reservations]
-      summary: Crear una reserva (rider) — reemplaza POST /reservation
+      summary: Crear una reserva (rider)
+      description: >
+        El body nombra el auto y el período por URN, que `reservation.v1` no
+        tiene; por eso tiene su propio MIME. La respuesta es la reserva creada.
       requestBody:
         required: true
         content:
-          application/vnd.paw.reservation.v1+json:
+          application/vnd.paw.reservation.create.v1+json:
             schema: { $ref: "#/components/schemas/ReservationCreateDto" }
       responses:
         "201":
@@ -1718,8 +1713,8 @@ paths:
           description: Rider sin documentos o bloqueado, dueño bloqueado, o reserva sobre auto propio.
         "409":
           description: >
-            Conflicto de fechas, auto no activo (ReservationConflictException), o el rider borró su cuenta
-            mientras el pedido estaba en curso (UserDeletedException).
+            Conflicto de fechas, auto no activo, dueño sin CBU cargado (ReservationConflictException), o el
+            rider borró su cuenta mientras el pedido estaba en curso (UserDeletedException).
 
   /reservations/{id}:
     parameters:
@@ -1730,7 +1725,8 @@ paths:
       description: >
         `Accept: application/vnd.paw.reservation.v1+json` → detalle completo;
         `Accept: application/vnd.paw.reservation.summary.v1+json` → teaser para
-        tarjetas de listado (misma URN canónica).
+        tarjetas de listado (misma URN canónica). Sin `Accept`, o con un comodín,
+        responde el detalle completo; un tipo que no es ninguno de los dos, `406`.
       parameters:
         - name: Accept
           in: header
@@ -1747,6 +1743,7 @@ paths:
               schema: { $ref: "#/components/schemas/ReservationSummaryDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     patch:
       tags: [reservations]
       summary: Confirmar el pago, cancelar, marcar el auto devuelto o editar fechas
@@ -1761,8 +1758,9 @@ paths:
           "cancelled_by_owner" }. Genera obligación de reintegro si correspondía.
         - Marcar el auto devuelto (owner) → { "carReturned": true }. Puede
           pasar la reserva a FINISHED.
-        Un campo que no corresponde al rol de quien llama da `403`; una
-        transición que el estado no permite, `409`.
+        Cada `PATCH` lleva una sola de estas acciones: más de una, o
+        `carReturned: false`, es un `400`. Un campo que no corresponde al rol
+        de quien llama da `403`; una transición que el estado no permite, `409`.
       requestBody:
         required: true
         content:
@@ -1890,8 +1888,8 @@ paths:
       tags: [reservations]
       summary: Mensajes del chat (participantes/admin) — paginado y polleable
       description: >
-        Reemplaza GET /messages y el endpoint de polling: el "polling" se hace
-        con el mismo recurso + query param `after` (o paginación por `Link`).
+        Los mensajes nuevos se piden al mismo recurso con el query param `after`
+        (la URN del último mensaje recibido); el historial se pagina por `Link`.
 
         **Representación embebida (patrón B):** sub-recurso débil del chat bajo
         la reserva. El listado incluye cuerpo/adjuntos porque la UI de chat y
@@ -2118,7 +2116,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [catalog]
-      summary: Aprobar marca (admin) — reemplaza /admin/catalog/.../validate
+      summary: Aprobar marca (admin)
       description: '{ "validated": true } aprueba la marca (solo admin). Rechazar = DELETE.'
       requestBody:
         required: true
@@ -2138,8 +2136,8 @@ paths:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
       description: >
-        Reemplaza /admin/catalog/.../reject. Sólo una marca pendiente, que se borra con sus modelos. Los
-        autos de esos modelos se quedan sin modelo, como al rechazar un modelo.
+        Sólo una marca pendiente, que se borra con sus modelos. Los autos de esos modelos se quedan sin
+        modelo, como al rechazar un modelo.
       responses:
         "204": { description: Eliminada. }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2974,7 +2972,11 @@ components:
             maxAttachmentMegabytes: { type: integer, minimum: 1 }
             messageMaxLength: { type: integer, minimum: 1 }
             historyPageSize: { type: integer, minimum: 1 }
-          required: [maxAttachmentMegabytes, messageMaxLength, historyPageSize]
+            graceDaysAfterFinished:
+              type: integer
+              minimum: 0
+              description: Días después del fin de una reserva finalizada en que su chat sigue abierto.
+          required: [maxAttachmentMegabytes, messageMaxLength, historyPageSize, graceDaysAfterFinished]
         review:
           type: object
           properties:
@@ -3000,7 +3002,16 @@ components:
             - addressNumberMaxLength
             - pricePerDayIntegerDigits
             - pricePerDayFractionDigits
-      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, supportEmail, car, upload, money, user, chat, review, listing]
+        pagination:
+          type: object
+          description: >
+            El tamaño de página que usa una colección cuando el pedido no manda
+            `pageSize` (app.pagination.default-page-size); la SPA lo usa para
+            numerar las filas sin mandarlo.
+          properties:
+            defaultPageSize: { type: integer, minimum: 1 }
+          required: [defaultPageSize]
+      required: [cbuRequiredDigits, maxBillableDays, pickupLeadHours, supportEmail, car, upload, money, user, chat, review, listing, pagination]
 
     # ----- USER -----
     UserDto:
@@ -3428,7 +3439,10 @@ components:
           type: string
           enum: [accepted, cancelled_by_rider, cancelled_by_owner]
           description: "`accepted` lo manda el rider para confirmar el pago; las cancelaciones, cada parte la suya."
-        carReturned: { type: boolean }
+        carReturned:
+          type: boolean
+          enum: [true]
+          description: Solo marca el auto como devuelto (owner).
         startDate: { type: string, format: date-time, description: Solo PENDING impaga (rider). }
         endDate: { type: string, format: date-time }
 

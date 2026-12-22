@@ -31,6 +31,8 @@ export const MediaTypes = {
   picture: 'application/vnd.paw.picture.v1+json',
   reservationSummary: 'application/vnd.paw.reservation.summary.v1+json',
   reservation: 'application/vnd.paw.reservation.v1+json',
+  // The body of POST /reservations: car and availability by URN plus the dates.
+  reservationCreate: 'application/vnd.paw.reservation.create.v1+json',
   message: 'application/vnd.paw.message.v1+json',
   review: 'application/vnd.paw.review.v1+json',
   brand: 'application/vnd.paw.brand.v1+json',

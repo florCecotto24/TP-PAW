@@ -19,7 +19,6 @@ export interface CarReservationCardProps {
   reservation: CarReservationCardData;
   /** SPA path or AppLinkTarget with hypermedia state. */
   to: string | AppLinkTarget;
-  showRefundBadge?: boolean;
 }
 
 export function statusBadgeClass(statusKey: string): string {
@@ -30,12 +29,8 @@ export function statusBadgeClass(statusKey: string): string {
   return 'bg-secondary-subtle text-secondary-emphasis';
 }
 
-/** Espejo del tag ryden:carReservationCard. */
-export default function CarReservationCard({
-  reservation,
-  to,
-  showRefundBadge = false,
-}: CarReservationCardProps) {
+/** A reservation in the lists: its car, dates, total and status. */
+export default function CarReservationCard({ reservation, to }: CarReservationCardProps) {
   const { t } = useTranslation();
   const pathname = isAppLinkTarget(to) ? to.pathname : to;
   const linkState = isAppLinkTarget(to) ? to.state : undefined;
@@ -69,12 +64,6 @@ export default function CarReservationCard({
         <span className={`badge ${statusBadgeClass(reservation.statusKey)}`}>
           {t(`enum.reservation.status.${reservation.statusKey}`)}
         </span>
-        {showRefundBadge ? (
-          <span className="reservation-card__refund-badge">
-            <i className="bi bi-cash-coin flex-shrink-0" aria-hidden="true"></i>
-            <span>{t('ownerReservations.badge.refundProofPending')}</span>
-          </span>
-        ) : null}
       </div>
       <div className="row g-0 align-items-stretch">
         <div className="col-12 col-md-3 reservation-card__media-wrap">{media}</div>

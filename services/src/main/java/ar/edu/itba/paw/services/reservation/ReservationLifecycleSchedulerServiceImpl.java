@@ -243,7 +243,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
 
         // Rider side: window starts at the rental endDate.
         final List<Reservation> riderCandidates =
-                reservationService.findReservationsForRiderReviewAutoSkip(now, endDateCutoff);
+                reservationService.findReservationsForRiderReviewAutoSkip(endDateCutoff);
         LOGGER.atInfo().addArgument(riderCandidates.size()).addArgument(days)
                 .log("Review auto-skip (rider) run: {} candidate reservation(s) (window {} days)");
         int rDone = 0;
@@ -260,7 +260,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
 
         // Owner side: window starts at the moment the owner marked the car returned.
         final List<Reservation> ownerCandidates =
-                reservationService.findReservationsForOwnerReviewAutoSkip(now, carReturnedAtCutoff);
+                reservationService.findReservationsForOwnerReviewAutoSkip(carReturnedAtCutoff);
         LOGGER.atInfo().addArgument(ownerCandidates.size()).addArgument(days)
                 .log("Review auto-skip (owner) run: {} candidate reservation(s) (window {} days)");
         int oDone = 0;
@@ -363,18 +363,14 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     public BigDecimal getCarTotalEarnings(final long ownerId, final long carId) {
         return reservationService.sumCarRevenueByStatuses(
                 ownerId, carId, List.of(
-                        Reservation.Status.ACCEPTED.dbValue(),
-                        Reservation.Status.STARTED.dbValue(),
-                        Reservation.Status.FINISHED.dbValue()));
+                        Reservation.Status.ACCEPTED, Reservation.Status.STARTED, Reservation.Status.FINISHED));
     }
 
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getCarPendingEarnings(final long ownerId, final long carId) {
         return reservationService.sumCarRevenueByStatuses(
-                ownerId, carId, List.of(
-                        Reservation.Status.ACCEPTED.dbValue(),
-                        Reservation.Status.STARTED.dbValue()));
+                ownerId, carId, List.of(Reservation.Status.ACCEPTED, Reservation.Status.STARTED));
     }
 
     @Override
