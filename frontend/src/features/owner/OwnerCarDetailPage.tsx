@@ -189,7 +189,12 @@ export default function OwnerCarDetailPage() {
   }
 
   function onPhotoAdded() {
-    if (car?.status !== 'lack_doc') return;
+    if (car?.status === 'lack_doc') refreshCar();
+  }
+
+  /** The server moves the status of the car by itself when what the car lacked is completed. */
+  function refreshCar() {
+    if (!car) return;
     fetchCar(car.links.self)
       .then((res) => setCar(res.data))
       .catch((err) => setError(errorMessage(err, 'owner.detail.errors.loadFailed')));
@@ -585,7 +590,7 @@ export default function OwnerCarDetailPage() {
         </div>
 
         <div className="col-lg-8">
-          {!modelPending && <AvailabilityManager car={car} />}
+          {!modelPending && <AvailabilityManager car={car} onChanged={refreshCar} />}
 
           <CarEarningsDashboard earningsLink={car.links.earnings} />
 

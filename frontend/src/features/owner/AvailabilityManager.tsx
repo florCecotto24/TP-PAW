@@ -50,7 +50,13 @@ const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const ARROW_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-export default function AvailabilityManager({ car }: { car: CarDto }) {
+interface AvailabilityManagerProps {
+  car: CarDto;
+  /** Runs after days are offered, edited or withdrawn: that can change the status of the car. */
+  onChanged?: () => void;
+}
+
+export default function AvailabilityManager({ car, onChanged }: AvailabilityManagerProps) {
   const { t, i18n } = useTranslation();
   const errorMessage = useApiErrorMessage();
 
@@ -310,6 +316,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       }
       setNotice(period ? t('owner.availability.updatedNotice') : t('owner.availability.createdNotice'));
       setReloadTick((n) => n + 1);
+      onChanged?.();
     } catch (err) {
       setError(errorMessage(err, 'owner.availability.errors.saveFailed'));
     } finally {
@@ -329,6 +336,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       if (availability === editingLink && !periodLeft) closeEditMode();
       setNotice(t('owner.availability.withdrawnNotice'));
       setReloadTick((n) => n + 1);
+      onChanged?.();
     } catch (err) {
       setError(errorMessage(err, 'owner.availability.errors.withdrawFailed'));
     } finally {

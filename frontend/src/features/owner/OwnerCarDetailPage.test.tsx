@@ -9,7 +9,11 @@ import { useSessionStore } from '../../session/sessionStore';
 import OwnerCarDetailPage from './OwnerCarDetailPage';
 import type { CarDto } from './types';
 
-vi.mock('./AvailabilityManager', () => ({ default: () => null }));
+vi.mock('./AvailabilityManager', () => ({
+  default: ({ onChanged }: { onChanged: () => void }) => (
+    <button type="button" onClick={onChanged}>Guardar período</button>
+  ),
+}));
 vi.mock('./components/ChooseModelCard', () => ({
   default: ({ car, onChosen }: { car: CarDto; onChosen: (updated: CarDto) => void }) => (
     <button
@@ -205,6 +209,22 @@ describe('OwnerCarDetailPage', () => {
 
     // 3.Assert
     expect(await screen.findByText(i18n.t('owner.enums.status.active'))).toBeInTheDocument();
+  });
+
+  it('testOfferingDaysShowsTheNewStatusAndKeepsWhatIsBeingTyped', async () => {
+    // 1.Arrange
+    stubCarWithStatus('unavailable');
+    renderDetail('&edit=attributes');
+    fireEvent.change(await screen.findByLabelText('Descripción'), { target: { value: 'A medio escribir' } });
+    stubCarWithStatus('active');
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar período' }));
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.enums.status.active'))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('owner.enums.status.unavailable'))).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Descripción')).toHaveValue('A medio escribir');
   });
 
   it.each([

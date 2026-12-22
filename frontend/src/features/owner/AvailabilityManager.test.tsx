@@ -55,10 +55,10 @@ function ok<T>(data: T) {
   return { data, status: 200, page: {}, location: null, headers: new Headers() };
 }
 
-function renderManager(initialEntry: string) {
+function renderManager(initialEntry: string, onChanged?: () => void) {
   const router = createMemoryRouter([
     { path: '/my-cars', element: null },
-    { path: '/my-cars/:id', element: <AvailabilityManager car={CAR} /> },
+    { path: '/my-cars/:id', element: <AvailabilityManager car={CAR} onChanged={onChanged} /> },
   ], {
     initialEntries: ['/my-cars', initialEntry],
   });
@@ -443,6 +443,33 @@ describe('AvailabilityManager', () => {
 
     // 3.Assert — the stretch's days were withdrawn
     expect(await screen.findByRole('status')).toHaveTextContent('Los días fueron retirados.');
+  });
+
+  it('testWithdrawingDaysTellsThePageTheCarMayHaveChanged', async () => {
+    // 1.Arrange
+    let changes = 0;
+    renderManager('/my-cars/7?month=2030-08', () => { changes += 1; });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirar' }));
+    const dialog = await screen.findByRole('dialog');
+
+    // 2.Act
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retirar' }));
+
+    // 3.Assert
+    await waitFor(() => expect(changes).toBe(1));
+  });
+
+  it('testSavingAPeriodTellsThePageTheCarMayHaveChanged', async () => {
+    // 1.Arrange
+    let changes = 0;
+    vi.mocked(api.updateAvailability).mockResolvedValue(ok(PERIOD));
+    renderManager('/my-cars/7?month=2030-08&period=3', () => { changes += 1; });
+
+    // 2.Act
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('owner.availability.saveEdit') }));
+
+    // 3.Assert
+    await waitFor(() => expect(changes).toBe(1));
   });
 
   it('testClosingTheConfirmationWithdrawsNothing', async () => {
