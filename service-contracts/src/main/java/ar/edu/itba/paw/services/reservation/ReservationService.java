@@ -6,12 +6,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
@@ -81,16 +78,6 @@ public interface ReservationService {
             Long carId);
 
     /**
-     * Normalizes a client-supplied total string (digits and optional single decimal point); empty when invalid.
-     */
-    Optional<String> normalizeClientReservationTotal(String reservationTotal);
-
-    /**
-     * Formatted total for UI when {@code carId} and wall-local range parse; uses car availability day price.
-     */
-    Optional<String> reservationTotalDisplayByCar(Long carId, String fromDateTime, String untilDateTime);
-
-    /**
      * Rider reservation from the web form: validate {@code riderId}, car/dates/availability, then create the reservation.
      *
      * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or times
@@ -108,33 +95,6 @@ public interface ReservationService {
             Long availabilityId,
             String fromDateTime,
             String untilDateTime);
-
-    /** Inclusive billable rental days from pickup/return instants in the wall zone (at least one when valid). */
-    long calculateBillableDays(OffsetDateTime startDate, OffsetDateTime endDate);
-
-    /**
-     * Rider or owner may cancel {@code PENDING} without payment receipt, or either may cancel {@code ACCEPTED}
-     * before pickup ({@code start_date}). Confirmed cancellations with a prior payment receipt require the owner to
-     * upload a refund proof (see refund columns). Other states are rejected.
-     */
-    Optional<Reservation> cancelReservationAsParticipant(long userId, long reservationId);
-
-    /**
-     * Role-scoped variant of {@link #cancelReservationAsParticipant(long, long)} that performs the access
-     * pre-check internally, eliminating the double {@code getOwnerReservationById}/{@code getRiderReservationById}
-     * call that controllers used to do before invoking the cancel API.
-     *
-     * @param viewerUserId  id of the signed-in user attempting the cancellation
-     * @param reservationId reservation primary key
-     * @param viewerRole    the hat the viewer wears for this request
-     * @return the cancelled reservation row (with refreshed state)
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the reservation does not
-     *         exist or the user is not a participant under {@code viewerRole}
-     * @throws ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedException when the reservation exists
-     *         and the viewer has access but the current state does not allow self-cancellation
-     */
-    Reservation cancelReservationAsParticipantScoped(
-            long viewerUserId, long reservationId, ReservationParticipantRole viewerRole);
 
     /**
      * Applies all fields present in a {@code PATCH /reservations/{id}} body inside one transaction.
@@ -188,9 +148,6 @@ public interface ReservationService {
      */
     boolean attachRefundReceiptByOwner(long ownerUserId, long reservationId, String originalFilename, String contentType, byte[] data);
 
-    /** Refund receipt file when the viewer is rider or owner on a cancelled reservation that has one. */
-    Optional<StoredFile> findRefundReceiptForParticipant(long userId, long reservationId);
-
     /** {@link BinaryContent} variant of {@link #findRefundReceiptForParticipant} for download endpoints. */
     Optional<BinaryContent> findRefundReceiptContentForParticipant(long userId, long reservationId);
 
@@ -200,41 +157,8 @@ public interface ReservationService {
     /** Minimum hours between "now" and the pickup ({@code app.reservation.pickup-lead-hours}). */
     int getConfiguredPickupLeadHours();
 
-    /** Hours to upload payment proof after creating a pending reservation ({@code app.reservation.payment-proof-deadline-hours}). */
-    int getConfiguredPaymentProofDeadlineHours();
-
-    /** Owner car detail: paginated reservation cards for one car, optional status filter token. */
-    Page<ReservationCard> getCarReservationCards(long ownerId, long carId, int page, int pageSize, String statusFilter);
-
     /** Counts reservations per status bucket for the owner's car dashboard charts. */
     Map<String, Long> countCarReservationsByStatus(long ownerId, long carId);
-
-    /** Sum of {@code total_price} for reservations in {@code accepted}, {@code started}, or {@code finished} states (car-centric). */
-    BigDecimal getCarTotalEarnings(long ownerId, long carId);
-
-    /** Sum of {@code total_price} for reservations in {@code accepted} or {@code started} states (in-flight revenue). */
-    BigDecimal getCarPendingEarnings(long ownerId, long carId);
-
-    /** Sum of billable days across {@code finished} reservations for that car (owner analytics). */
-    long getCarTotalDaysRented(long ownerId, long carId);
-
-    /** Count of reservations for that car whose {@code created_at} falls in the current UTC calendar month. */
-    long getCarReservationsThisMonth(long ownerId, long carId);
-
-    /**
-     * Earliest {@code start_date} of an {@code accepted} or {@code started} reservation on that car strictly after
-     * {@code now} (UTC), if any.
-     */
-    Optional<OffsetDateTime> getCarNextReservationDate(long ownerId, long carId);
-
-    /**
-     * Owner confirms vehicle returned after checkout; irreversible. When both return and payment approval hold,
-     * {@code status} becomes {@code finished}, otherwise {@code accepted}/{@code started}.
-     */
-    void markCarReturnedByOwner(long ownerUserId, long reservationId);
-
-    /** Hours before {@code end_date} to email the rider to return the vehicle ({@code app.reservation.return-reminder-hours-before-checkout}). */
-    int getConfiguredReturnReminderHoursBeforeCheckout();
 
     /** Scheduled job: reminder email to the rider the day before pickup. */
     int dispatchReservationReminderEmails();
@@ -290,15 +214,6 @@ public interface ReservationService {
     Map<Long, List<BlockingReservationProjection>> findBlockingReservationsByCarIds(Collection<Long> carIds);
 
     /**
-     * Same as {@link #findBlockingReservationsByCarId(long)} but excludes the reservation whose id
-     * matches {@code excludingReservationId}. Used to recompute the bookable wall-day calendar for the
-     * rider-side reservation edit flow (the reservation under edit must not subtract days from its
-     * own bookable window).
-     */
-    List<BlockingReservationProjection> findBlockingReservationsByCarIdExcluding(
-            long carId, long excludingReservationId);
-
-    /**
      * Blocking reservations for {@code carId} whose date range intersects {@code [from, to)} (UTC).
      * Used by the owner availability-edit flow to decide whether withdrawing a set of days would
      * conflict with an already-active reservation.
@@ -336,20 +251,6 @@ public interface ReservationService {
      * Batch variant of {@link #findOverdueRefundProofReservationIdsForOwner} for admin user pages.
      */
     Map<Long, List<Long>> findOverdueRefundProofReservationIdsByOwnerIds(Collection<Long> ownerUserIds);
-
-    /**
-     * Reservation ids belonging to {@code ownerUserId} that still require a refund proof upload (no receipt
-     * yet), independently of whether the deadline has lapsed. Used by owner-side hub views to render a
-     * per-reservation "you must upload a refund receipt" badge.
-     */
-    Set<Long> findOwnerReservationIdsRequiringRefundProof(long ownerUserId);
-
-    /**
-     * Car ids of {@code ownerUserId} that have at least one reservation still requiring a refund proof.
-     * Used by the {@code /my-cars} grid to surface a per-car "you have a reservation requiring a refund
-     * receipt" badge regardless of whether the owner is already blocked.
-     */
-    Set<Long> findOwnerCarIdsWithReservationRequiringRefundProof(long ownerUserId);
 
     // -----------------------------------------------------------------------------------------------------------
     // Sub-service-orchestrated operations on reservation rows.
@@ -531,12 +432,6 @@ public interface ReservationService {
      */
     boolean hasActiveReservationsOrPendingRefunds(long userId);
 
-    /** Entities whose refund-proof deadline has lapsed without a receipt for {@code ownerUserId}, ordered by deadline ascending. */
-    List<Reservation> findOverdueRefundProofReservationsForOwner(long ownerUserId, OffsetDateTime now);
-
-    /** Reservations of {@code ownerUserId} that still require a refund-proof upload (no receipt yet). */
-    List<Reservation> findReservationsRequiringRefundProofForOwner(long ownerUserId);
-
     /** Sum of {@code total_price} for reservations in the given statuses, scoped to a car. */
     BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<Reservation.Status> statuses);
 
@@ -545,12 +440,6 @@ public interface ReservationService {
 
     /** Earliest {@code start_date} of an accepted/started reservation on the car strictly after {@code after}. */
     Optional<OffsetDateTime> findCarNextActiveReservationDate(long ownerId, long carId, OffsetDateTime after);
-
-    /**
-     * Start/end bounds of finished reservations for the car (owner analytics).
-     * Each element is {@code [startDate, endDate]} — no full entity graph.
-     */
-    List<OffsetDateTime[]> findCarFinishedReservationBounds(long ownerId, long carId);
 
     /** Sum of wall-zone billable days across finished reservations for the car. */
     long sumCarFinishedBillableDays(long ownerId, long carId);

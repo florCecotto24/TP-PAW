@@ -40,14 +40,6 @@ public interface ReservationDao {
     List<BlockingReservationProjection> findBlockingByCarIds(Collection<Long> carIds);
 
     /**
-     * Same as {@link #findBlockingByCarId}, but excludes the reservation whose id matches
-     * {@code excludingReservationId}. Used to recompute the bookable wall-day calendar when a rider
-     * is editing its own pending reservation (the reservation under edit must not subtract days
-     * from its own bookable window).
-     */
-    List<BlockingReservationProjection> findBlockingByCarIdExcluding(long carId, long excludingReservationId);
-
-    /**
      * Blocking reservations for {@code carId} whose date range intersects {@code [from, to]} (UTC,
      * exclusive end is normalised by the implementation). Used by the owner availability-edit flow to
      * decide whether withdrawing a set of days would conflict with already-active reservations.
@@ -159,9 +151,6 @@ public interface ReservationDao {
             OffsetDateTime newStartDate,
             OffsetDateTime newEndDate,
             BigDecimal newTotalPrice);
-
-    /** Owner car dashboard: paginated reservation cards for one car. */
-    Page<ReservationCard> getCarReservationCards(long ownerId, long carId, int page, int pageSize, String statusFilter);
 
     /** Sets {@code car_returned} and stamps {@code car_returned_at = now()}; transitions {@code status} to {@code finished} when the car is marked returned. */
     int markCarReturned(long reservationId, long ownerUserId);

@@ -190,38 +190,30 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void testFindOverdueRefundProofReservationIdsForOwnerMapsReservationsToIds() {
-        // 1. Arrange — the DAO returns full reservations; the facade exposes only their ids.
-        final Car sharedCar = car(1L);
-        final Reservation first = reservation(301L, RIDER_ID, sharedCar);
-        final Reservation second = reservation(302L, RIDER_ID, sharedCar);
-        Mockito.when(reservationRefundProofDao.findOverdueRefundProofReservationsForOwner(
-                        OWNER_ID, OffsetDateTime.now(CLOCK)))
-                .thenReturn(List.of(first, second));
+    void testFindOverdueRefundProofReservationIdsForOwnerKeepsTheOrderOfTheDao() {
+        // 1. Arrange
+        Mockito.when(reservationRefundProofDao.findOverdueRefundProofReservationIdsByOwnerIds(
+                        List.of(OWNER_ID), OffsetDateTime.now(CLOCK)))
+                .thenReturn(Map.of(OWNER_ID, List.of(301L, 302L)));
 
         // 2. Act
         final List<Long> result = reservationService.findOverdueRefundProofReservationIdsForOwner(OWNER_ID);
 
-        // 3. Assert — same order as the DAO rows, reduced to ids.
+        // 3. Assert
         Assertions.assertEquals(List.of(301L, 302L), result);
     }
 
     @Test
-    void testFindOwnerCarIdsWithReservationRequiringRefundProofReturnsDistinctCarIds() {
-        // 1. Arrange — two pending-refund reservations on car 1 and one on car 2: the facade
-        // collapses them into the distinct set of car ids.
-        final Car carOne = car(1L);
-        final Car carTwo = car(2L);
-        Mockito.when(reservationRefundProofDao.findReservationsRequiringRefundProofForOwner(OWNER_ID))
-                .thenReturn(List.of(
-                        reservation(301L, RIDER_ID, carOne),
-                        reservation(302L, RIDER_ID, carOne),
-                        reservation(303L, RIDER_ID, carTwo)));
+    void testFindOverdueRefundProofReservationIdsForOwnerIsEmptyWithoutOverdueProofs() {
+        // 1. Arrange
+        Mockito.when(reservationRefundProofDao.findOverdueRefundProofReservationIdsByOwnerIds(
+                        List.of(OWNER_ID), OffsetDateTime.now(CLOCK)))
+                .thenReturn(Map.of());
 
         // 2. Act
-        final Set<Long> result = reservationService.findOwnerCarIdsWithReservationRequiringRefundProof(OWNER_ID);
+        final List<Long> result = reservationService.findOverdueRefundProofReservationIdsForOwner(OWNER_ID);
 
         // 3. Assert
-        Assertions.assertEquals(Set.of(1L, 2L), result);
+        Assertions.assertTrue(result.isEmpty());
     }
 }

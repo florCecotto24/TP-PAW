@@ -46,18 +46,9 @@ public interface ReservationPricingService {
     /** Hours for the owner to upload refund proof after a confirmed cancellation requiring reimbursement. */
     int getConfiguredRefundProofDeadlineHours();
 
-    /** Hours before {@code end_date} to email the rider to return the vehicle. */
-    int getConfiguredReturnReminderHoursBeforeCheckout();
-
     // ---------------------------------------------------------------------------------------
     // Pricing / day math
     // ---------------------------------------------------------------------------------------
-
-    /**
-     * Normalizes a client-supplied total string (digits and optional single decimal point);
-     * empty when invalid.
-     */
-    Optional<String> normalizeClientReservationTotal(String reservationTotal);
 
     /**
      * Formatted total for UI when {@code carId} and wall-local range parse; uses car

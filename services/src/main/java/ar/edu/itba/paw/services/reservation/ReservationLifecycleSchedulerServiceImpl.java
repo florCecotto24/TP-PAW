@@ -336,9 +336,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     // Per-car analytics
     // ---------------------------------------------------------------------------------------
 
-    @Override
-    @Transactional(readOnly = true)
-    public Map<String, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
+    private Map<String, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
         return mergeCancelledBuckets(reservationService.countCarReservationsByStatus(ownerId, carId));
     }
 
@@ -358,30 +356,22 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         return out;
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public BigDecimal getCarTotalEarnings(final long ownerId, final long carId) {
+    private BigDecimal getCarTotalEarnings(final long ownerId, final long carId) {
         return reservationService.sumCarRevenueByStatuses(
                 ownerId, carId, List.of(
                         Reservation.Status.ACCEPTED, Reservation.Status.STARTED, Reservation.Status.FINISHED));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public BigDecimal getCarPendingEarnings(final long ownerId, final long carId) {
+    private BigDecimal getCarPendingEarnings(final long ownerId, final long carId) {
         return reservationService.sumCarRevenueByStatuses(
                 ownerId, carId, List.of(Reservation.Status.ACCEPTED, Reservation.Status.STARTED));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public long getCarTotalDaysRented(final long ownerId, final long carId) {
+    private long getCarTotalDaysRented(final long ownerId, final long carId) {
         return reservationService.sumCarFinishedBillableDays(ownerId, carId);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public long getCarReservationsThisMonth(final long ownerId, final long carId) {
+    private long getCarReservationsThisMonth(final long ownerId, final long carId) {
         final YearMonth current = YearMonth.now(clock.withZone(AppTimezone.WALL_ZONE));
         final OffsetDateTime monthStart =
                 current.atDay(1).atStartOfDay(AppTimezone.WALL_ZONE).toOffsetDateTime();
@@ -390,9 +380,7 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         return reservationService.countCarReservationsCreatedBetween(ownerId, carId, monthStart, nextMonthStart);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<OffsetDateTime> getCarNextReservationDate(final long ownerId, final long carId) {
+    private Optional<OffsetDateTime> getCarNextReservationDate(final long ownerId, final long carId) {
         return reservationService.findCarNextActiveReservationDate(
                 ownerId, carId, OffsetDateTime.now(clock));
     }

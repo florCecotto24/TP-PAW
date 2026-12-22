@@ -1,11 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
-import java.math.BigDecimal;
-import java.time.OffsetDateTime;
-import java.util.Map;
-import java.util.Optional;
-
 import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
 
 /**
@@ -53,24 +47,6 @@ public interface ReservationLifecycleSchedulerService {
      * accounts and the car. The return stays unmarked: the owner can still mark it to open their review.
      */
     int finishOverdueStartedReservations();
-
-    /** Counts reservations per status bucket for the owner's car dashboard charts. */
-    Map<String, Long> countCarReservationsByStatus(long ownerId, long carId);
-
-    /** Sum of {@code total_price} for {@code accepted}/{@code started}/{@code finished} reservations on that car. */
-    BigDecimal getCarTotalEarnings(long ownerId, long carId);
-
-    /** Sum of {@code total_price} for {@code accepted}/{@code started} reservations on that car. */
-    BigDecimal getCarPendingEarnings(long ownerId, long carId);
-
-    /** Sum of billable days across {@code finished} reservations for that car. */
-    long getCarTotalDaysRented(long ownerId, long carId);
-
-    /** Reservations for that car whose {@code created_at} falls in the current UTC calendar month. */
-    long getCarReservationsThisMonth(long ownerId, long carId);
-
-    /** Earliest {@code start_date} of an {@code accepted} or {@code started} reservation strictly after now. */
-    Optional<OffsetDateTime> getCarNextReservationDate(long ownerId, long carId);
 
     /**
      * Aggregated earnings and reservation counts of the car, for its owner's dashboard.

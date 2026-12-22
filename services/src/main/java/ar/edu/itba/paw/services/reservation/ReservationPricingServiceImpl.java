@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import static ar.edu.itba.paw.util.ReservationServiceSupport.isBlank;
 
 import java.math.BigDecimal;
@@ -91,12 +90,6 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         return reservationTimingPolicy.getRefundProofDeadlineHours();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public int getConfiguredReturnReminderHoursBeforeCheckout() {
-        return reservationTimingPolicy.getReturnReminderHoursBeforeCheckout();
-    }
-
     private int getConfiguredMaxReservationBillableDays() {
         return reservationTimingPolicy.getMaxBillableDaysPerReservation();
     }
@@ -104,19 +97,6 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
     // ---------------------------------------------------------------------------------------
     // Pricing / day math
     // ---------------------------------------------------------------------------------------
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<String> normalizeClientReservationTotal(final String reservationTotal) {
-        if (isBlank(reservationTotal)) {
-            return Optional.empty();
-        }
-        final String trimmed = reservationTotal.trim();
-        if (!trimmed.matches("\\d+(?:\\.\\d+)?")) {
-            return Optional.empty();
-        }
-        return Optional.of(trimmed);
-    }
 
     @Override
     @Transactional(readOnly = true)

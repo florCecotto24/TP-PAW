@@ -106,28 +106,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional(readOnly = true)
-    public int getMessageBodyMaxLength() {
-        return messageValidationPolicy.getBodyMaxLength();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public int getHistoryPageSize() {
         return chatPolicy.getHistoryPageSize();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public int getMaxChatAttachmentMegabytes() {
-        return chatAttachmentUploadPolicy.getMaxMegabytesRoundedUp();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean canParticipantAccessReservationChat(final long viewerUserId, final long reservationId) {
-        return findParticipantReservation(viewerUserId, reservationId)
-                .filter(this::isChatAvailable)
-                .isPresent();
     }
 
     @Override
