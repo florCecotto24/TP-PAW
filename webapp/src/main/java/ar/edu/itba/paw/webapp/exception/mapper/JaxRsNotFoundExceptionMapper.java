@@ -36,14 +36,15 @@ public final class JaxRsNotFoundExceptionMapper implements ExceptionMapper<NotFo
         LOGGER.atDebug().setCause(exception).log("NotFoundException");
         final Response.Status status = Response.Status.NOT_FOUND;
         final String raw = exception.getMessage();
-        final String code;
-        final String message;
-        if (raw != null && !raw.isBlank() && looksLikeMessageCode(raw)) {
-            code = raw;
-            message = localeMessages.msg(raw);
-        } else {
-            code = MessageKeys.ERROR_NOT_FOUND;
-            message = localeMessages.msg(MessageKeys.ERROR_NOT_FOUND);
+        String code = MessageKeys.ERROR_NOT_FOUND;
+        String message = localeMessages.msg(MessageKeys.ERROR_NOT_FOUND);
+        if (raw != null && looksLikeMessageCode(raw)) {
+            // Only a key that resolves: any other text (Jersey's own "HTTP 404 Not Found") stays out of the body.
+            final String localized = localeMessages.msg(raw);
+            if (!localized.equals(raw)) {
+                code = raw;
+                message = localized;
+            }
         }
         return Response.status(status)
                 .type(ErrorDto.mediaType())
