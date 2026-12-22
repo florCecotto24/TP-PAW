@@ -58,6 +58,9 @@ info:
     ## Colecciones: link-only vs embedded (decisión de diseño REST)
 
     Criterio: no embeber *otros* recursos en el padre; navegar URNs, no IDs sueltos.
+    Un filtro o un body que nombra otro recurso recibe su URN canónica: la colección y el id al final
+    (`/users/5`, `/cars/4/availabilities/12`). Una URN de otra colección o de un recurso anidado debajo
+    (`/users/5/favorites/9` como `owner`) es un `400` `error.invalidUri`.
 
     **Link-only (patrón A)** — una colección que solo lista `Links` y obliga al
     cliente a un GET por ítem. **No se usa**: toda colección devuelve sus ítems

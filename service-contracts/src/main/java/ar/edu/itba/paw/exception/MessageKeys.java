@@ -211,6 +211,9 @@ public final class MessageKeys {
     /** A body or parameter failed its {@code @Valid} constraints; each field carries its own message. */
     public static final String ERROR_VALIDATION_FAILED = "error.validationFailed";
 
+    /** A link in the request that does not name a resource of the expected collection (400). */
+    public static final String ERROR_INVALID_URI = "error.invalidUri";
+
     /** A {@code page} query param below 1. */
     public static final String ERROR_INVALID_PAGE = "error.invalidPage";
 

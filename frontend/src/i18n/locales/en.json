@@ -170,6 +170,7 @@
       "reservation.paymentReceipt.required": "Upload the payment receipt before confirming the reservation.",
       "reservation.accept.notPending": "Only a pending reservation can be confirmed.",
       "error.validationFailed": "Some fields are not valid.",
+      "error.invalidUri": "A link in the request does not point to the expected resource.",
       "error.invalidPage": "The page must be 1 or greater.",
       "error.unknownSort": "That order is not available for this list.",
       "reservation.carReturned.notAllowed": "Can't mark as returned in this state.",
