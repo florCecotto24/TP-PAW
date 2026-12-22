@@ -156,9 +156,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         // Defense-in-depth: opening a new availability window makes the car bookable again. The UI hides
         // the entry point for blocked owners, but a direct POST must still be rejected.
         requireOwnerOfCarNotBlocked(carId);
-        if (carService.isModelPendingValidation(carId)) {
-            throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);
-        }
         CarAvailabilityCalendarMath.validateMinimumRentalDaysAgainstPeriods(minimumRentalDays, periods);
         final List<CarAvailability> result = new ArrayList<>();
         for (int i = 0; i < periods.size(); i++) {
@@ -371,9 +368,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         Objects.requireNonNull(input, "input");
         final Instant now = Instant.now(clock);
         requireOwnerOfCarNotBlocked(carId);
-        if (carService.isModelPendingValidation(carId)) {
-            throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);
-        }
         final User owner = userService.getUserById(ownerUserId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         if (!userReadinessService.hasValidCbu(owner)) {
@@ -391,6 +385,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         if (car.getOwnerId() != ownerUserId) {
             throw new CarNotFoundException(carId);
         }
+        requireApprovedModel(car);
         // Publishing availability is only meaningful for listings that can return to the market
         // (ACTIVE, PAUSED or UNAVAILABLE). DEACTIVATED / LACK_DOC / ADMIN_PAUSED must be restored first.
         // Bookable-segments and POST /reservations still require ACTIVE.
@@ -588,6 +583,15 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         final long ownerId = requireCar(carId).getOwnerId();
         if (userService.getUserById(ownerId).map(u -> u.isBlocked()).orElse(false)) {
             throw new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED);
+        }
+    }
+
+    private static void requireApprovedModel(final Car car) {
+        if (car.getCarModel().isEmpty()) {
+            throw new CarValidationException(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED);
+        }
+        if (car.isModelPendingValidation()) {
+            throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);
         }
     }
 

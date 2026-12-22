@@ -140,12 +140,13 @@ public interface CarAvailabilityService {
      * <ol>
      *   <li>Reject when the owner of the car is currently blocked
      *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_MUTATION_OWNER_BLOCKED}).</li>
-     *   <li>Reject when the car's model is still pending validation
-     *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_CREATE_MODEL_PENDING}).</li>
      *   <li>Reject when the owner has no valid CBU yet
      *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_PUBLISH_CBU_REQUIRED}).</li>
      *   <li>Re-validate the rider pickup lead time on every period start and the
      *       publish horizon against the wall calendar.</li>
+     *   <li>Once the car is locked, reject when it has no model
+     *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_ACTIVATE_MODEL_REQUIRED}), or one still pending
+     *       validation ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_CREATE_MODEL_PENDING}).</li>
      *   <li>Reject a period shorter than the car's {@code minimumRentalDays}
      *       ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD}), which this flow
      *       never changes.</li>

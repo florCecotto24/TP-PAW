@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
@@ -254,6 +255,7 @@ public class CarAvailabilityServiceImplTest {
         final Car car = Mockito.mock(Car.class);
         Mockito.when(car.getOwnerId()).thenReturn(5L);
         Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
+        Mockito.when(car.getCarModel()).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
         Mockito.when(car.getMinimumRentalDays()).thenReturn(minimumRentalDays);
         final User owner = Mockito.mock(User.class);
         Mockito.when(owner.isBlocked()).thenReturn(false);
@@ -455,6 +457,44 @@ public class CarAvailabilityServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(List.of(offered), created);
+    }
+
+    @Test
+    public void testAddingAPeriodToACarThatLostItsModelBeforeTheLockIsRejected() {
+        // 1. Arrange - an admin rejects the model while the publication waits for the lock
+        givenOwnerWithCbu();
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        final Car withoutModel = Mockito.mock(Car.class);
+        Mockito.when(withoutModel.getOwnerId()).thenReturn(5L);
+        Mockito.when(withoutModel.getCarModel()).thenReturn(Optional.empty());
+        Mockito.doAnswer(lock -> {
+            Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(withoutModel));
+            return null;
+        }).when(carService).lockForStatusWrite(CAR_ID);
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.createListing(5L, CAR_ID, newPeriod(aug(1), aug(3))));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED, ex.getMessageCode());
+    }
+
+    @Test
+    public void testAddingAPeriodToACarWithAPendingModelIsRejected() {
+        // 1. Arrange
+        givenOwnerWithCbu();
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+        final Car car = carService.getCarById(CAR_ID).orElseThrow();
+        Mockito.when(car.getCarModel()).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
+        Mockito.when(car.isModelPendingValidation()).thenReturn(true);
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.createListing(5L, CAR_ID, newPeriod(aug(1), aug(3))));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_CREATE_MODEL_PENDING, ex.getMessageCode());
     }
 
     @Test

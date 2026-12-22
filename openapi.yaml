@@ -1224,8 +1224,8 @@ paths:
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
-            El modelo del auto todavía está pendiente de validación (los períodos se agregan cuando el modelo se
-            valida), hay reservas activas en esos días, o el retiro no tiene ningún día ofrecido
+            El auto no tiene modelo (`car.activate.modelRequired`), su modelo todavía está pendiente de validación
+            (`car.create.modelPending`; los períodos se agregan cuando el modelo se valida), hay reservas activas en esos días, o el retiro no tiene ningún día ofrecido
             (`carAvailability.nothingToWithdraw`).
           content:
             application/vnd.paw.error.v1+json:

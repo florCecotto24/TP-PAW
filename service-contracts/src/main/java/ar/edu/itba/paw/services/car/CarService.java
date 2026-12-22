@@ -301,13 +301,6 @@ public interface CarService {
     void clearCarInsuranceDocument(long ownerId, long carId);
 
     /**
-     * Returns {@code true} when the car's linked catalog model exists but has not yet been
-     * validated by an admin (i.e. was created through the "Other" free-text path during publish).
-     * Returns {@code false} when the car does not exist or its model is already validated.
-     */
-    boolean isModelPendingValidation(long carId);
-
-    /**
      * Updates the minimum rental days for a car via dirty-checking.
      *
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code days} is below one

@@ -806,14 +806,6 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public boolean isModelPendingValidation(final long carId) {
-        return carDao.getCarById(carId)
-                .map(Car::isModelPendingValidation)
-                .orElse(false);
-    }
-
-    @Override
     @Transactional
     public void updateMinimumRentalDays(final long carId, final int days) {
         if (days < 1) {

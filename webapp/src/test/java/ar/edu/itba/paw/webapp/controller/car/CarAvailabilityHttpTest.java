@@ -91,8 +91,13 @@ class CarAvailabilityHttpTest {
                             + " user_role) VALUES (?, 'Test', 'User', ?, TRUE, DATE '2024-01-01', 'USER')",
                     email, passwordEncoder.encode(PASSWORD));
         }
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Fiat', TRUE)");
         jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, 'MANUAL', 'GASOLINE')",
+                "INSERT INTO car_models (brand_id, name, validated, type)"
+                        + " SELECT id, 'Cronos', TRUE, 'SEDAN' FROM car_brands");
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, model_id)"
+                        + " SELECT ?, ?, 'MANUAL', 'GASOLINE', id FROM car_models",
                 idOf(OWNER), PLATE);
         month = YearMonth.now(AppTimezone.WALL_ZONE).plusMonths(2);
         api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
@@ -102,7 +107,8 @@ class CarAvailabilityHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(
-                jdbcTemplate, "reservations_availabilities", "reservations", "car_availability", "cars", "users");
+                jdbcTemplate, "reservations_availabilities", "reservations", "car_availability", "cars", "car_models",
+                "car_brands", "users");
     }
 
     @Test
@@ -680,6 +686,25 @@ class CarAvailabilityHttpTest {
         assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
         assertEquals(3, jdbcTemplate.queryForObject(
                 "SELECT minimum_rental_days FROM cars WHERE id = ?", Integer.class, carId()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "UPDATE cars SET model_id = NULL, car.activate.modelRequired",
+        "UPDATE car_models SET validated = FALSE, car.create.modelPending"})
+    void testAddingAPeriodToACarWithoutAnApprovedModelIsAConflict(final String change, final String code)
+            throws Exception {
+        // 1.Arrange
+        givenOwnerCanPublish(1);
+        jdbcTemplate.update(change);
+
+        // 2.Act
+        final MockHttpServletResponse response = postPeriod(1, 3);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals(code, JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
     }
 
     @Test
