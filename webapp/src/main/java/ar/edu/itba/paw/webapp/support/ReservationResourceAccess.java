@@ -1,11 +1,9 @@
 package ar.edu.itba.paw.webapp.support;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.security.auth.AuthenticationAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
@@ -17,8 +15,6 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  */
 @Component
 public final class ReservationResourceAccess {
-
-    private static final String ACCESS_DENIED_MESSAGE = "You do not have permission to perform this action.";
 
     private final ReservationService reservationService;
 
@@ -77,37 +73,5 @@ public final class ReservationResourceAccess {
             return isSelfOrAdmin(ownerId, viewer);
         }
         return isAdmin();
-    }
-
-    public void requireViewReservation(final long reservationId, final RydenUserDetails viewer) {
-        if (!canViewReservation(reservationId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
-    /** The hat the signed-in participant wears for this reservation; denies otherwise. */
-    public ReservationParticipantRole requireParticipantRole(final long reservationId, final RydenUserDetails viewer) {
-        if (viewer == null || isAdmin()) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-        if (isRider(reservationId, viewer)) {
-            return ReservationParticipantRole.RIDER;
-        }
-        if (isOwner(reservationId, viewer)) {
-            return ReservationParticipantRole.OWNER;
-        }
-        throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-    }
-
-    public void requireRider(final long reservationId, final RydenUserDetails viewer) {
-        if (!isRider(reservationId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
-    public void requireOwner(final long reservationId, final RydenUserDetails viewer) {
-        if (!isOwner(reservationId, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
     }
 }
