@@ -908,4 +908,28 @@ public class CarServiceImplTest {
         // 3. Assert
         Assertions.assertSame(recent, result);
     }
+
+    @Test
+    public void testAUserWithACarOfTheModelOwnsOne() {
+        // 1. Arrange
+        Mockito.when(carDao.existsByOwnerAndModel(5L, 7L)).thenReturn(true);
+
+        // 2. Act
+        final boolean owns = carService.ownsCarOfModel(5L, 7L);
+
+        // 3. Assert
+        Assertions.assertTrue(owns);
+    }
+
+    @Test
+    public void testAUserWithoutCarsOfTheBrandDoesNotOwnOne() {
+        // 1. Arrange
+        Mockito.when(carDao.existsByOwnerAndBrand(5L, 3L)).thenReturn(false);
+
+        // 2. Act
+        final boolean owns = carService.ownsCarOfBrand(5L, 3L);
+
+        // 3. Assert
+        Assertions.assertFalse(owns);
+    }
 }

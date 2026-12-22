@@ -1989,8 +1989,8 @@ paths:
       tags: [catalog]
       summary: Detalle de marca
       description: >
-        Marcas validadas son públicas. Marcas pendientes (`validated = false`) solo las ve un admin;
-        para el resto de callers la API responde 404 (mismo cuerpo que marca inexistente).
+        Marcas validadas son públicas. Marcas pendientes (`validated = false`) las ven un admin y el dueño
+        de un auto de esa marca; para el resto de callers la API responde 404 (mismo cuerpo que marca inexistente).
       security: []
       responses:
         "200":
@@ -2037,7 +2037,8 @@ paths:
         los modelos validados o, con `validated=false` (solo admin), los
         pendientes. Siempre paginada (`page` / `pageSize`, headers `Link` +
         `X-Total-Count`) y ordenada por marca y nombre. Una `brand` pendiente da
-        404 a quien no es admin, igual que una marca inexistente.
+        404 a quien no puede leerla (mismas reglas que `GET /brands/{id}`), igual
+        que una marca inexistente.
 
         **Representación embebida (patrón B):** catálogo de referencia; cada
         `ModelDto` incluye `links.self`.
@@ -2105,8 +2106,8 @@ paths:
       tags: [catalog]
       summary: Detalle de modelo (URN canónica)
       description: >
-        Modelos validados son públicos. Modelos pendientes (`validated = false`) solo los ve un admin;
-        para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente). Los links
+        Modelos validados son públicos. Modelos pendientes (`validated = false`) los ven un admin y el dueño
+        de un auto de ese modelo; para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente). Los links
         `model`, `brand` y `price-insight` de un auto se omiten mientras su modelo está pendiente.
       security: []
       responses:
@@ -2156,7 +2157,7 @@ paths:
         `excludeCar` (URN del auto), agrega min/max/promedio de `dayPrice` entre los autos
         elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
         disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
-        Un modelo pendiente responde 404 a quien no es admin, como `GET /models/{modelId}`.
+        Un modelo pendiente responde 404 a quien no puede leerlo, como `GET /models/{modelId}`.
         `excludeCar` tiene que ser un auto que el caller puede leer (mismas reglas que
         `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
       parameters:

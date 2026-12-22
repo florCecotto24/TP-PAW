@@ -51,7 +51,8 @@ class ModelCatalogSupportTest {
     void setUp() {
         support = new ModelCatalogSupport(
                 carBrandService, carModelService, carMarketInsightService, adminService,
-                new CatalogResourceAccess(carBrandService, carModelService),
+                new CatalogResourceAccess(
+                        carBrandService, carModelService, carService, new CurrentUserResolver()),
                 new CarResourceAccess(carService, reservationService));
     }
 

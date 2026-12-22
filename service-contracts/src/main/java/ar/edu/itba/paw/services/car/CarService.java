@@ -64,6 +64,12 @@ public interface CarService {
     /** Returns true if the owner already has a car registered with the given plate. */
     boolean existsByOwnerAndPlate(long ownerId, String plate);
 
+    /** Whether the user owns a car, in any status, of that catalog model. */
+    boolean ownsCarOfModel(long ownerId, long modelId);
+
+    /** Whether the user owns a car, in any status, of some model of that brand. */
+    boolean ownsCarOfBrand(long ownerId, long brandId);
+
     /** Loads a car by primary key when present. */
     Optional<Car> getCarById(final long id);
 

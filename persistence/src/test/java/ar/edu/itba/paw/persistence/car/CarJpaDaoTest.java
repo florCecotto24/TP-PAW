@@ -1329,4 +1329,77 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert — a fixed lock order for callers that lock them one by one
         Assertions.assertEquals(List.of(9001L, 9002L), cars.stream().map(Car::getId).toList());
     }
+
+    @Test
+    void testExistsByOwnerAndModelFindsADeactivatedCarOfTheModel() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long carId = insertCar(
+                ownerId, "EXM001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", carId);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndModel(ownerId, modelId);
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsByOwnerAndModelIgnoresOtherModelsAndOtherOwners() {
+        // 1. Arrange — the owner has a car of another model, and someone else one of this model
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long otherModelId = insertModel("Ford", "Ka");
+        insertCar(ownerId, "EXM002", otherModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(insertOtherOwner(), "EXM003", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndModel(ownerId, modelId);
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    @Test
+    void testExistsByOwnerAndBrandFindsACarOfAnyModelOfTheBrand() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        insertCar(ownerId, "EXB001", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndBrand(ownerId, brandIdOf(modelId));
+
+        // 3. Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsByOwnerAndBrandIgnoresOtherBrandsOtherOwnersAndCarsWithoutAModel() {
+        // 1. Arrange
+        final long modelId = insertModel("Fiat", "Cronos");
+        final long otherModelId = insertModel("Ford", "Ka");
+        insertCar(ownerId, "EXB002", otherModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(insertOtherOwner(), "EXB003", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, 'EXB004', 'MANUAL', 'GASOLINE')",
+                ownerId);
+
+        // 2. Act
+        final boolean exists = dao.existsByOwnerAndBrand(ownerId, brandIdOf(modelId));
+
+        // 3. Assert
+        Assertions.assertFalse(exists);
+    }
+
+    private long brandIdOf(final long modelId) {
+        return jdbcTemplate.queryForObject("SELECT brand_id FROM car_models WHERE id = ?", Long.class, modelId);
+    }
+
+    private long insertOtherOwner() {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "other-owner@test.com", "Other", "Owner");
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "other-owner@test.com");
+    }
 }
