@@ -1836,12 +1836,12 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
         "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { description: "No es el rider de la reserva, o el rider o el dueño del auto están bloqueados." }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            La reserva no está PENDING, venció el plazo de carga, o el rider, el auto o su dueño dejaron
-            de poder reservar (rider bloqueado, auto no activo, dueño bloqueado).
+            La reserva no está PENDING, venció el plazo de carga, o el auto dejó de poder reservarse (no está
+            activo, o su modelo quedó pendiente de aprobación).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
