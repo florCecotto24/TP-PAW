@@ -251,7 +251,7 @@ class PasswordResetOtpFlowTest {
         final Validator validator = Validation.byDefaultProvider().configure()
                 .constraintValidatorFactory(new ConstraintValidatorFactory() {
                     @Override
-                    @SuppressWarnings("unchecked")
+                    @SuppressWarnings("unchecked") // the key names the class, so T is that validator
                     public <T extends ConstraintValidator<?, ?>> T getInstance(final Class<T> key) {
                         try {
                             return key == RegistrationPasswordRulesValidator.class
