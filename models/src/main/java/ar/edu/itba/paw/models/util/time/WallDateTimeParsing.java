@@ -1,24 +1,16 @@
 package ar.edu.itba.paw.models.util.time;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
-
 /**
  * Parses and formats wall-zone date/time strings from HTML inputs and maps instants to UTC using
- * {@link AvailabilityPeriod#WALL_ZONE}.
+ * {@link AppTimezone#WALL_ZONE}.
  */
 public final class WallDateTimeParsing {
-
-    private static final Logger LOG = LoggerFactory.getLogger(WallDateTimeParsing.class);
 
     private WallDateTimeParsing() {
     }
@@ -49,9 +41,7 @@ public final class WallDateTimeParsing {
 
     /**
      * Inverse of {@link #parseWallLocalDateTimeToUtc(String)}: renders a UTC instant back into
-     * the {@link #WALL_INPUT_DATE_TIME_PATTERN} string in the application wall zone, so that
-     * persisted reservation timestamps can re-populate confirmation pages reached via a
-     * post-redirect-get without needing the original form values.
+     * the {@link #WALL_INPUT_DATE_TIME_PATTERN} string in the application wall zone.
      *
      * @return empty string when {@code utc} is null
      */
@@ -60,30 +50,5 @@ public final class WallDateTimeParsing {
             return "";
         }
         return WALL_INPUT_DATE_TIME.format(utc.atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalDateTime());
-    }
-
-    /**
-     * Wall-zone calendar day for a date-time coming from a form input (same format as
-     * {@link #parseWallLocalDateTimeToUtc}). Mirrors the null-safe convention of the
-     * {@code parseSearchFilter*} helpers above so callers can use it directly on raw form values.
-     *
-     * @return {@code null} when the input is blank or unparseable
-     */
-    public static LocalDate parseWallLocalDateTimeToWallDate(final String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return parseWallLocalDateTimeToUtc(value)
-                    .atZoneSameInstant(AppTimezone.WALL_ZONE)
-                    .toLocalDate();
-        } catch (final DateTimeParseException e) {
-            LOG.atDebug()
-                    .setMessage("Unparseable wall date-time [{}]")
-                    .addArgument(value)
-                    .setCause(e)
-                    .log();
-            return null;
-        }
     }
 }

@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.models.util.media;
 
+import java.util.Optional;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,37 +16,37 @@ class CarGalleryMediaContentTypesTest {
     @Test
     void testDetectVideoContentTypeReadsTheTypeFromTheBytes() {
         // 2.Act
-        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", QUICKTIME);
+        final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", QUICKTIME);
 
         // 3.Assert
-        Assertions.assertEquals("video/quicktime", detected);
+        Assertions.assertEquals(Optional.of("video/quicktime"), detected);
     }
 
     @Test
     void testDetectVideoContentTypeAcceptsAGenericDeclaredType() {
         // 2.Act
-        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("application/octet-stream", MP4);
+        final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("application/octet-stream", MP4);
 
         // 3.Assert
-        Assertions.assertEquals("video/mp4", detected);
+        Assertions.assertEquals(Optional.of("video/mp4"), detected);
     }
 
     @Test
     void testDetectVideoContentTypeRejectsANonVideoDeclaredType() {
         // 2.Act
-        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("text/html", MP4);
+        final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("text/html", MP4);
 
         // 3.Assert
-        Assertions.assertNull(detected);
+        Assertions.assertTrue(detected.isEmpty());
     }
 
     @Test
     void testDetectVideoContentTypeRejectsMarkupDeclaredAsVideo() {
         // 2.Act
-        final String detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", HTML);
+        final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", HTML);
 
         // 3.Assert
-        Assertions.assertNull(detected);
+        Assertions.assertTrue(detected.isEmpty());
     }
 
     @ParameterizedTest
