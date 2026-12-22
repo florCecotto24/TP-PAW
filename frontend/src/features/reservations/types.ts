@@ -27,7 +27,7 @@ export interface ReservationSummaryDto {
 }
 
 /**
- * A reservation, in full. `links` holds self, car, rider, owner, messages, reviews, payment-receipt and
+ * A reservation, in full. `links` holds self, car, availability (pickup place and times), rider, owner, messages, reviews, payment-receipt and
  * refund-receipt; the client follows them and never builds them.
  */
 export interface ReservationDto {
@@ -44,12 +44,15 @@ export interface ReservationDto {
   hasPaymentReceipt?: boolean;
   hasRefundReceipt?: boolean;
   createdAt: string;
-  // Pickup place and times, from the availability that covers the start. Nullable.
-  pickupStreet?: string | null;
-  pickupNumber?: string | null;
-  pickupNeighborhood?: string | null;
-  checkInTime?: string | null; // "HH:mm"
-  checkOutTime?: string | null; // "HH:mm"
+  links: Links;
+}
+
+/** The period a reservation was priced with: pickup place and times. Only the private view has the number. */
+export interface PickupPeriodDto {
+  startPointStreet: string;
+  startPointNumber?: string | null;
+  checkInTime: string; // "HH:mm"
+  checkOutTime: string; // "HH:mm"
   links: Links;
 }
 

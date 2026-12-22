@@ -26,7 +26,7 @@ export const MediaTypes = {
   // Owner/admin earnings and reservation metrics for a single car.
   carEarnings: 'application/vnd.paw.car.earnings.v1+json',
   availability: 'application/vnd.paw.availability.v1+json',
-  // The owner's copy of a stored period, with the street number. Same URN; 403 for anyone else.
+  // A stored period with its street number, for the owner and the rider who paid. Same URN; 403 for anyone else.
   availabilityPrivate: 'application/vnd.paw.availability.private.v1+json',
   picture: 'application/vnd.paw.picture.v1+json',
   reservationSummary: 'application/vnd.paw.reservation.summary.v1+json',

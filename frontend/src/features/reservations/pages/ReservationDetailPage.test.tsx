@@ -7,6 +7,8 @@ import { useSessionStore } from '../../../session/sessionStore';
 import { ApiError, type ApiResponse } from '../../../api/client';
 import {
   getCar,
+  getNeighborhood,
+  getPickupPeriod,
   getReservation,
   getUserContact,
   listReviews,
@@ -20,6 +22,8 @@ import ReservationDetailPage from './ReservationDetailPage';
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   getCar: vi.fn(),
+  getNeighborhood: vi.fn(),
+  getPickupPeriod: vi.fn(),
   getReservation: vi.fn(),
   getUserContact: vi.fn(),
   listReviews: vi.fn(),
@@ -29,6 +33,8 @@ vi.mock('../api', async (importOriginal) => ({
 
 const RESERVATION_URI = '/paw-2026a-08/api/reservations/42';
 const CAR_URI = '/paw-2026a-08/api/cars/9';
+const AVAILABILITY_URI = '/paw-2026a-08/api/cars/9/availabilities/3';
+const NEIGHBORHOOD_URI = '/paw-2026a-08/api/neighborhoods/14';
 const REVIEWS_URI = '/paw-2026a-08/api/reviews?reservationId=42';
 const PAYMENT_RECEIPT_URI = '/paw-2026a-08/api/reservations/42/payment-receipt';
 const RIDER_URI = '/paw-2026a-08/api/users/5';
@@ -57,8 +63,7 @@ const PENDING_RESERVATION: ReservationDto = {
   endDate: '2099-04-05T13:00:00Z',
   status: 'pending',
   hasPaymentReceipt: false,
-  checkInTime: '10:00',
-  checkOutTime: '10:00',
+  links: { ...RESERVATION.links, availability: AVAILABILITY_URI },
 };
 
 const CONTACTS: Record<string, UserContactView> = {
@@ -110,6 +115,24 @@ function serveCarAndReviews() {
   vi.mocked(listReviews).mockImplementation(async (uri) => {
     if (uri !== REVIEWS_URI) unexpected(uri);
     return ok([]);
+  });
+}
+
+/** The number comes only in the private view, as in the API. */
+function servePickup() {
+  vi.mocked(getPickupPeriod).mockImplementation(async (uri, withNumber) => {
+    if (uri !== AVAILABILITY_URI) unexpected(uri);
+    return ok({
+      startPointStreet: 'Av. Corrientes',
+      ...(withNumber ? { startPointNumber: '1234' } : {}),
+      checkInTime: '10:00',
+      checkOutTime: '10:00',
+      links: { self: AVAILABILITY_URI, neighborhood: NEIGHBORHOOD_URI },
+    });
+  });
+  vi.mocked(getNeighborhood).mockImplementation(async (uri) => {
+    if (uri !== NEIGHBORHOOD_URI) unexpected(uri);
+    return ok({ name: 'Palermo' });
   });
 }
 
@@ -267,6 +290,7 @@ describe('ReservationDetailPage actions', () => {
     serveReservation(PENDING_RESERVATION);
     serveCarAndReviews();
     serveContacts(CONTACTS);
+    servePickup();
   });
 
   afterEach(() => {
@@ -418,6 +442,21 @@ describe('ReservationDetailPage actions', () => {
 
     // 3.Assert
     expect(await screen.findByText('01/04/2099, 10:00')).toBeInTheDocument();
-    expect(screen.getByText('Retiro 10:00 · Devolución 10:00')).toBeInTheDocument();
+    expect(await screen.findByText('Retiro 10:00 · Devolución 10:00')).toBeInTheDocument();
+  });
+
+  it.each([
+    { viewer: 'rider', viewerUri: RIDER_URI, paid: false, address: 'Av. Corrientes Palermo' },
+    { viewer: 'rider', viewerUri: RIDER_URI, paid: true, address: 'Av. Corrientes 1234 Palermo' },
+    { viewer: 'owner', viewerUri: OWNER_URI, paid: false, address: 'Av. Corrientes 1234 Palermo' },
+  ])('testTheAddressShownToThe $viewer WithReceipt $paid Is $address', async ({ viewerUri, paid, address }) => {
+    // 1.Arrange
+    serveReservation({ ...PENDING_RESERVATION, status: paid ? 'accepted' : 'pending', hasPaymentReceipt: paid });
+
+    // 2.Act
+    renderAs(viewerUri);
+
+    // 3.Assert
+    expect(await screen.findByText(address)).toBeInTheDocument();
   });
 });

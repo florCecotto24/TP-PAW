@@ -2,18 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { statusBadgeClass } from '../../../components/ryden/reservation/ReservationCard';
 import { formatDateTime, formatHandoverTime, formatPrice, statusLabelKey } from '../format';
 import { visibleDeadlines } from '../reservationActions';
-import type { ReservationDto } from '../types';
+import type { PickupPeriodDto, ReservationDto } from '../types';
 
-function pickupAddress(reservation: ReservationDto): string {
-  const parts = [
-    reservation.pickupStreet,
-    reservation.pickupNumber,
-    reservation.pickupNeighborhood,
-  ].filter(Boolean);
-  return parts.join(' ') || '—';
+interface ReservationDetailsListProps {
+  reservation: ReservationDto;
+  pickup?: PickupPeriodDto;
+  neighborhood?: string;
 }
 
-export default function ReservationDetailsList({ reservation }: { reservation: ReservationDto }) {
+export default function ReservationDetailsList({ reservation, pickup, neighborhood }: ReservationDetailsListProps) {
   const { t } = useTranslation();
   const deadlines = visibleDeadlines(reservation);
 
@@ -37,20 +34,17 @@ export default function ReservationDetailsList({ reservation }: { reservation: R
         <dt className="col-sm-4 text-secondary">{t('res.detail.total')}</dt>
         <dd className="col-sm-8 fw-semibold">{formatPrice(reservation.totalPrice)}</dd>
 
-        {(reservation.pickupStreet || reservation.pickupNeighborhood) ? (
+        {pickup ? (
           <>
             <dt className="col-sm-4 text-secondary">{t('res.detail.pickupLocation')}</dt>
-            <dd className="col-sm-8">{pickupAddress(reservation)}</dd>
-          </>
-        ) : null}
-
-        {(reservation.checkInTime || reservation.checkOutTime) ? (
-          <>
+            <dd className="col-sm-8">
+              {[pickup.startPointStreet, pickup.startPointNumber, neighborhood].filter(Boolean).join(' ')}
+            </dd>
             <dt className="col-sm-4 text-secondary">{t('res.detail.handoverTimes')}</dt>
             <dd className="col-sm-8">
               {t('res.detail.handoverTimesValue', {
-                checkIn: formatHandoverTime(reservation.checkInTime) || '—',
-                checkOut: formatHandoverTime(reservation.checkOutTime) || '—',
+                checkIn: formatHandoverTime(pickup.checkInTime) || '—',
+                checkOut: formatHandoverTime(pickup.checkOutTime) || '—',
               })}
             </dd>
           </>

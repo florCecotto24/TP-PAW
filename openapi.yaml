@@ -1277,14 +1277,16 @@ paths:
         Dos representaciones de la misma URN, elegidas con `Accept`:
         `availability.v1+json` (pública, sin número de calle, que muchas veces
         es el domicilio del dueño) y `availability.private.v1+json` (con el
-        número, solo para el dueño del auto y los admins: cualquier otro recibe
-        403, o 401 sin sesión). Un comodín, o ningún `Accept`, resuelve a la pública. Quien reserva
-        recibe la dirección completa en la reserva.
+        número, para el dueño del auto, los admins y el rider de una reserva cotizada con
+        ese período que ya tiene comprobante de pago: cualquier otro recibe
+        403, o 401 sin sesión). Un comodín, o ningún `Accept`, resuelve a la pública. La reserva
+        lo linkea en `links.availability`.
 
         La pública da los períodos de la lista: uno inexistente, de otro auto,
         retirado o tapado entero por otros más nuevos es 404
-        (`carAvailability.notFound`), también para el dueño. La privada da además
-        las filas de un retiro y los períodos con los que se cotizó una reserva.
+        (`carAvailability.notFound`), también para el dueño. El rider lee siempre el período con el
+        que se cotizó su reserva. La privada da además las filas de un retiro y los períodos con
+        los que se cotizó una reserva.
       security: []
       responses:
         "200":
@@ -2760,6 +2762,12 @@ components:
       properties:
         self: { type: string, format: uri }
         car: { type: string, format: uri }
+        availability:
+          type: string
+          format: uri
+          description: >
+            Período con el que se cotizó la reserva (solo en `reservation`): el punto de encuentro y los
+            horarios. No cambia aunque el dueño edite o retire esos días.
         rider: { type: string, format: uri }
         owner: { type: string, format: uri }
         messages: { type: string, format: uri }
@@ -3437,19 +3445,11 @@ components:
         paymentRefundRequired: { type: boolean }
         hasPaymentReceipt: { type: boolean }
         hasRefundReceipt: { type: boolean }
-        pickupStreet: { type: string, nullable: true, description: Calle de entrega/devolución. }
-        pickupNumber:
-          type: string
-          nullable: true
-          description: Número de puerta del punto de entrega; solo cuando la reserva ya tiene comprobante de pago.
-        pickupNeighborhood: { type: string, nullable: true }
-        checkInTime: { type: string, nullable: true, example: "10:00" }
-        checkOutTime: { type: string, nullable: true, example: "18:00" }
         createdAt: { type: string, format: date-time }
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"
-          description: self, car, rider, owner, messages, reviews, payment-receipt, refund-receipt.
+          description: self, car, availability, rider, owner, messages, reviews, payment-receipt, refund-receipt.
 
     ReservationCreateDto:
       type: object

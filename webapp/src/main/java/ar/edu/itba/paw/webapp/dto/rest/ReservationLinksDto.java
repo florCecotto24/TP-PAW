@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public final class ReservationLinksDto extends ResourceLinksDto {
 
     private String car;
+    private String availability;
     private String rider;
     private String owner;
     private String messages;
@@ -30,6 +31,17 @@ public final class ReservationLinksDto extends ResourceLinksDto {
     @JsonProperty("car")
     public String getCar() {
         return car;
+    }
+
+    /** Sets {@code availability}; a {@code null} URI leaves the relation out. */
+    public ReservationLinksDto withAvailability(final String uri) {
+        this.availability = uri;
+        return this;
+    }
+
+    @JsonProperty("availability")
+    public String getAvailability() {
+        return availability;
     }
 
     /** Sets {@code rider}; a {@code null} URI leaves the relation out. */
