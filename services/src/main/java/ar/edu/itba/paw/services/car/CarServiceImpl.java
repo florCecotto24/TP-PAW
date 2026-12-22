@@ -704,6 +704,16 @@ public class CarServiceImpl implements CarService {
         carDao.updateMinimumRentalDays(carId, days);
     }
 
+    /**
+     * The car goes back to the status the admin interrupted. ACTIVE and LACK_DOC depend on the documents, which the
+     * owner may have added or lost during the pause, so they are worked out again.
+     */
+    private Car.Status statusAfterAdminPause(final Car car) {
+        return car.getStatusBeforeAdminPause()
+                .filter(previous -> previous == Car.Status.PAUSED || previous == Car.Status.UNAVAILABLE)
+                .orElseGet(() -> statusByRequirements(car, car.getOwner()));
+    }
+
     private Car.Status statusByRequirements(final Car car, final User owner) {
         return carListingPolicyService.findMissingActivationRequirement(car, owner).isEmpty()
                 ? Car.Status.ACTIVE
@@ -762,7 +772,7 @@ public class CarServiceImpl implements CarService {
         if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
             return false;
         }
-        car.setStatus(Car.Status.ADMIN_PAUSED);
+        car.pauseByAdmin();
         car.setUpdatedAt(OffsetDateTime.now());
         return true;
     }
@@ -776,8 +786,7 @@ public class CarServiceImpl implements CarService {
         if (car.getStatus() != Car.Status.ADMIN_PAUSED) {
             throw new CarNotAdminPausedException(carId);
         }
-        // The owner may have lost a document while the car was paused.
-        car.setStatus(statusByRequirements(car, car.getOwner()));
+        car.releaseAdminPause(statusAfterAdminPause(car));
         car.setUpdatedAt(OffsetDateTime.now());
     }
 

@@ -108,6 +108,10 @@ public class Car {
     @Column(nullable = false, length = 40)
     private Status status;
 
+    @Convert(converter = StatusConverter.class)
+    @Column(name = "status_before_admin_pause", length = 40)
+    private Status statusBeforeAdminPause;
+
     @Column(length = 200)
     private String description;
 
@@ -330,6 +334,23 @@ public class Car {
 
     public void setStatus(final Status status) {
         this.status = status;
+    }
+
+    /** The status an admin pause interrupted; empty when the car is not paused by an admin, or was before it was kept. */
+    public Optional<Status> getStatusBeforeAdminPause() {
+        return Optional.ofNullable(statusBeforeAdminPause);
+    }
+
+    /** Pauses the car on behalf of an admin, keeping the status it had. */
+    public void pauseByAdmin() {
+        this.statusBeforeAdminPause = status;
+        this.status = Status.ADMIN_PAUSED;
+    }
+
+    /** Ends the admin pause and leaves the car in {@code next}. */
+    public void releaseAdminPause(final Status next) {
+        this.statusBeforeAdminPause = null;
+        this.status = next;
     }
 
     public void setDescription(final String description) {

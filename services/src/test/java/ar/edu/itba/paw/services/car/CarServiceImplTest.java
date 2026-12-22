@@ -297,6 +297,54 @@ public class CarServiceImplTest {
     }
 
     @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"PAUSED", "UNAVAILABLE"})
+    public void testReleaseAdminCarPauseGivesBackTheStatusTheAdminInterrupted(final Car.Status interrupted) {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, interrupted);
+        car.pauseByAdmin();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.releaseAdminCarPause(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(interrupted, car.getStatus());
+        Assertions.assertEquals(Optional.empty(), car.getStatusBeforeAdminPause());
+    }
+
+    @Test
+    public void testReleaseAdminCarPauseOfAnActiveCarThatLostADocumentSetsLackDoc() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        car.pauseByAdmin();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(CarActivationRequirement.INSURANCE));
+
+        // 2.Act
+        carService.releaseAdminCarPause(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.LACK_DOC, car.getStatus());
+    }
+
+    @Test
+    public void testReleaseAdminCarPauseOfACarWhoseDocumentsWereCompletedMeanwhileSetsActive() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.LACK_DOC);
+        car.pauseByAdmin();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.empty());
+
+        // 2.Act
+        carService.releaseAdminCarPause(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.ACTIVE, car.getStatus());
+    }
+
+    @ParameterizedTest
     @CsvSource({
             "CBU, " + MessageKeys.CAR_ACTIVATE_CBU_REQUIRED,
             "IDENTITY, " + MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED,
@@ -366,10 +414,26 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testMarkCarAsAdminPausedKeepsTheStatusTheCarHad() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final boolean paused = carService.markCarAsAdminPaused(1L);
+
+        // 3.Assert
+        Assertions.assertTrue(paused);
+        Assertions.assertEquals(Car.Status.ADMIN_PAUSED, car.getStatus());
+        Assertions.assertEquals(Optional.of(Car.Status.PAUSED), car.getStatusBeforeAdminPause());
+    }
+
+    @Test
     public void testMarkCarAsAdminPausedLeavesACarAlreadyPausedByAnAdminAsItWas() {
         // 1.Arrange
         final Car car = carLastChangedIn2020(2L);
-        car.setStatus(Car.Status.ADMIN_PAUSED);
+        car.setStatus(Car.Status.PAUSED);
+        car.pauseByAdmin();
         final OffsetDateTime lastChange = car.getUpdatedAt();
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
 
@@ -379,6 +443,7 @@ public class CarServiceImplTest {
         // 3.Assert
         Assertions.assertFalse(paused);
         Assertions.assertEquals(lastChange, car.getUpdatedAt());
+        Assertions.assertEquals(Optional.of(Car.Status.PAUSED), car.getStatusBeforeAdminPause());
     }
 
     @Test

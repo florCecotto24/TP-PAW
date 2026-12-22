@@ -161,6 +161,20 @@ class CarPatchHttpTest {
     }
 
     @Test
+    void testACarItsOwnerPausedIsStillPausedAfterAnAdminPausesAndReleasesIt() throws Exception {
+        // 1.Arrange
+        assertEquals(HttpServletResponse.SC_OK, patch("{\"status\": \"paused\"}", OWNER).getStatus());
+        assertEquals(HttpServletResponse.SC_OK, patch("{\"status\": \"admin_paused\"}", ADMIN).getStatus());
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"active\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("paused", carColumn("status"));
+    }
+
+    @Test
     void testADescriptionLongerThanTheModelLimitIsAccepted() throws Exception {
         // 1.Arrange — the description and the model name have been validated once each, model last
         final String description = "A".repeat(39);

@@ -9,6 +9,7 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -1477,6 +1478,39 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert — the compare-and-set does not overwrite the pause
         Assertions.assertFalse(updated);
+    }
+
+    @Test
+    void testTheStatusAnAdminPauseInterruptedIsStored() {
+        // 1. Arrange
+        final Car car = loadedActiveCar("LCK005");
+        car.setStatus(Car.Status.PAUSED);
+
+        // 2. Act
+        car.pauseByAdmin();
+        em.flush();
+
+        // 3. Assert
+        final Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT status, status_before_admin_pause FROM cars WHERE id = ?", car.getId());
+        Assertions.assertEquals("admin_paused", row.get("status"));
+        Assertions.assertEquals("paused", row.get("status_before_admin_pause"));
+    }
+
+    @Test
+    void testGetCarByIdReadsTheStatusAnAdminPauseInterrupted() {
+        // 1. Arrange
+        final long carId = insertCar(
+                ownerId, "LCK006", insertModel("Lock6", "Model6"),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update(
+                "UPDATE cars SET status = 'admin_paused', status_before_admin_pause = 'paused' WHERE id = ?", carId);
+
+        // 2. Act
+        final Car car = dao.getCarById(carId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(Car.Status.PAUSED), car.getStatusBeforeAdminPause());
     }
 
     @Test

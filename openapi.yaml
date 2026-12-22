@@ -1089,6 +1089,8 @@ paths:
           (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
           estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
           Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
+          Al despausarlo, el auto vuelve al estado que tenía: `paused` o `unavailable` se
+          conservan; si no, queda `active` cuando tiene seguro, CBU e identidad, o `lack_doc`.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
         - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
