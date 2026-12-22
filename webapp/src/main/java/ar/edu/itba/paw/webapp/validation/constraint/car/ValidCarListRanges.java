@@ -11,14 +11,14 @@ import javax.validation.Payload;
 
 import ar.edu.itba.paw.webapp.validation.car.ValidCarListRangesValidator;
 
-/** The price and date ranges of a car search go from the lowest to the highest, and the flexible days fit in the month. */
+/** The prices of a car search go from the lowest to the highest, its dates are searchable, and its flexible days fit in the month. */
 @Documented
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = ValidCarListRangesValidator.class)
 public @interface ValidCarListRanges {
 
-    String message() default "{validation.carSearch.dates.order}";
+    String message() default "{validation.carSearch.prices.order}";
 
     Class<?>[] groups() default {};
 

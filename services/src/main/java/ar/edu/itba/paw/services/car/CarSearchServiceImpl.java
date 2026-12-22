@@ -82,7 +82,10 @@ public class CarSearchServiceImpl implements CarSearchService {
         if (request.getFlexMonth() != null) {
             builder.flexibleMonth(request.getFlexMonth()).flexibleDays(request.getFlexDays());
         } else {
-            builder.availabilityRange(startOfDay(request.getFrom()), endOfDay(request.getUntil()));
+            final LocalDate from = request.getFrom();
+            final LocalDate until = request.getUntil();
+            final boolean inverted = from != null && until != null && from.isAfter(until);
+            builder.availabilityRange(startOfDay(inverted ? until : from), endOfDay(inverted ? from : until));
         }
         return builder.build();
     }

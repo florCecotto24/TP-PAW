@@ -904,7 +904,7 @@ paths:
         - name: until
           in: query
           schema: { type: string, format: date }
-          description: Fin de la ventana, inclusive. Anterior a `from` → `400`.
+          description: Fin de la ventana, inclusive. Si es anterior a `from`, se toman en orden.
         - name: flexible
           in: query
           schema: { type: boolean, default: false }

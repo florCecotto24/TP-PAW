@@ -83,6 +83,21 @@ public class CarSearchServiceImplTest {
     }
 
     @Test
+    void testBuildSearchCriteriaPutsInvertedDatesInOrder() {
+        // 1.Arrange
+        final CarSearchRequest request = CarSearchRequest.builder()
+                .page(0).uiPageSize(12)
+                .from(LocalDate.of(2026, 6, 12)).until(LocalDate.of(2026, 6, 10))
+                .build();
+
+        // 2.Act
+        final CarSearchCriteria criteria = carSearchService.buildSearchCriteria(request);
+
+        // 3.Assert
+        Assertions.assertEquals(3L, criteria.getRangeLengthDays());
+    }
+
+    @Test
     void testBuildSearchCriteriaKeepsAnAskedNeighborhoodThatDoesNotExist() {
         // 1.Arrange
         final CarSearchRequest request = CarSearchRequest.builder()
