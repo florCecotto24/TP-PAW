@@ -16,6 +16,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -423,6 +424,36 @@ class ReviewServiceImplTest {
         Assertions.assertTrue(created.isMadeByRider());
         Assertions.assertEquals(5, created.getRating().orElseThrow());
         Assertions.assertTrue(created.getComment().isEmpty());
+    }
+
+    @Test
+    void testAReviewStoredMeanwhileByAnotherRequestIsReportedAsAlreadySubmitted() {
+        // 1.Arrange: both requests saw no review, and the other one inserted its own first
+        final Reservation res = reservation(true, NOW.minusDays(1));
+        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(res));
+        reviewDao.stubReservation(res);
+        reviewDao.insertReview(RESERVATION_ID, false, 4, null, null);
+        reviewDao.stubExistsReview(RESERVATION_ID, false, false);
+
+        // 2.Act
+        final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
+                () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 5, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.REVIEW_ALREADY_SUBMITTED, ex.getMessageCode());
+    }
+
+    @Test
+    void testReviewingAReservationThatDoesNotExistIsNotFound() {
+        // 1.Arrange: no reservation with that id
+
+        // 2.Act
+        final ReservationNotFoundException ex = Assertions.assertThrows(ReservationNotFoundException.class,
+                () -> service.submitParticipantReview(RIDER_ID, RESERVATION_ID, 5, null, null, null, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_NOT_FOUND, ex.getMessageCode());
     }
 
     @Test

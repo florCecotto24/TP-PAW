@@ -735,7 +735,10 @@ paths:
             application/vnd.paw.review.v1+json:
               schema: { $ref: "#/components/schemas/ReviewDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Quien reseña no es ni el conductor ni el dueño de la reserva.
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Ya existe reseña de ese lado, o la reserva no se puede reseñar (todavía no, o ya venció el plazo).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }

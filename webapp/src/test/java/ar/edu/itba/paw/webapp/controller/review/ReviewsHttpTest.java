@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -14,6 +15,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,6 +54,7 @@ class ReviewsHttpTest {
     private static final String STRANGER = "reviews-stranger@example.com";
     private static final String ADMIN = "reviews-admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
+    private static final String BOUNDARY = "review";
 
     @Autowired
     private DataSource dataSource;
@@ -169,20 +173,6 @@ class ReviewsHttpTest {
     }
 
     @Test
-    void testAReviewWithoutItsReservationIsABadRequestWithItsCode() throws Exception {
-        // 1.Arrange
-        final String body = "--review\r\nContent-Disposition: form-data; name=\"rating\"\r\n\r\n5\r\n--review--\r\n";
-
-        // 2.Act
-        final MockHttpServletResponse response = api.post("/reviews", "multipart/form-data; boundary=review", body,
-                VndMediaType.REVIEW_V1_JSON, basic(RIDER));
-
-        // 3.Assert
-        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
-        assertTrue(response.getContentAsString().contains("\"error.invalidUri\""), response.getContentAsString());
-    }
-
-    @Test
     void testReservationReviewsAreForbiddenToNonParticipants() throws Exception {
         // 1.Arrange
         final String query = "reservation=/api/reservations/" + firstReservationId;
@@ -234,6 +224,94 @@ class ReviewsHttpTest {
         assertEquals(1, json(response).size());
         final String linkHeaders = String.join(", ", response.getHeaders("Link"));
         assertTrue(linkHeaders.contains("rel=\"next\""), linkHeaders);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {STRANGER, ADMIN})
+    void testOnlyAParticipantReviewsAReservation(final String author) throws Exception {
+        // 1.Arrange — neither the rider nor the owner of the reservation
+
+        // 2.Act
+        final MockHttpServletResponse response = review(author, secondReservationId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(
+                jdbcTemplate, "reviews", "reservation_id = " + secondReservationId));
+    }
+
+    @Test
+    void testAParticipantReviewsTheirReservation() throws Exception {
+        // 1.Arrange — a rental that ended yesterday, still inside the window to review it
+        final long reservationId = insertFinishedReservation(
+                carId, jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, RIDER),
+                OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+
+        // 2.Act
+        final MockHttpServletResponse response = review(OWNER, reservationId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        final Long reviewId = jdbcTemplate.queryForObject(
+                "SELECT id FROM reviews WHERE reservation_id = ? AND made_by_rider = FALSE",
+                Long.class, reservationId);
+        assertTrue(response.getHeader("Location").endsWith("/reviews/" + reviewId), response.getHeader("Location"));
+    }
+
+    @Test
+    void testASecondReviewOfTheSameSideIsAConflict() throws Exception {
+        // 1.Arrange — a rental that ended yesterday and that the owner already reviewed
+        final long reservationId = insertFinishedReservation(
+                carId, jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, RIDER),
+                OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        insertReview(reservationId, false, carId, 4, "Careful driver", OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2.Act
+        final MockHttpServletResponse response = review(OWNER, reservationId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertTrue(response.getContentAsString().contains("review.alreadySubmitted"), response.getContentAsString());
+    }
+
+    @Test
+    void testReviewingAReservationThatDoesNotExistIsNotFound() throws Exception {
+        // 1.Arrange
+        final long missingId = secondReservationId + 1000;
+
+        // 2.Act
+        final MockHttpServletResponse response = review(RIDER, missingId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testAReviewWithoutItsReservationIsABadRequestOnThatField() throws Exception {
+        // 1.Arrange
+        final String body = formField("rating", "5");
+
+        // 2.Act
+        final MockHttpServletResponse response = post(RIDER, body);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"field\":\"reservationUri\""),
+                response.getContentAsString());
+    }
+
+    private MockHttpServletResponse review(final String author, final long reservationId) throws Exception {
+        return post(author, formField("reservationUri", "/paw-2026a-08/api/reservations/" + reservationId)
+                + formField("rating", "5"));
+    }
+
+    private MockHttpServletResponse post(final String author, final String fields) throws Exception {
+        return api.post("/reviews", "multipart/form-data; boundary=" + BOUNDARY, fields + "--" + BOUNDARY + "--\r\n",
+                VndMediaType.REVIEW_V1_JSON, basic(author));
+    }
+
+    private static String formField(final String name, final String value) {
+        return "--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n";
     }
 
     private long insertAccount(final String email, final String role) {

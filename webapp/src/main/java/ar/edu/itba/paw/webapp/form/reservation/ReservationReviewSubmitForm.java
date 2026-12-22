@@ -1,22 +1,34 @@
 package ar.edu.itba.paw.webapp.form.reservation;
 
+import javax.validation.constraints.NotBlank;
+
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReviewComment;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReviewImagePayload;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReviewRating;
 
 /**
- * Validated review fields submitted with multipart {@code reservationUri} to {@code POST /reviews}.
+ * The multipart fields of {@code POST /reviews}.
  */
 @ValidReviewRating
 @ValidReviewImagePayload
 public final class ReservationReviewSubmitForm {
 
+    @NotBlank(message = "{validation.review.reservationId.required}")
+    private String reservationUri;
     private Integer rating;
     @ValidReviewComment
     private String comment;
     private byte[] imageBytes;
     private String imageContentType;
     private String imageFileName;
+
+    public String getReservationUri() {
+        return reservationUri;
+    }
+
+    public void setReservationUri(final String reservationUri) {
+        this.reservationUri = reservationUri;
+    }
 
     public Integer getRating() {
         return rating;

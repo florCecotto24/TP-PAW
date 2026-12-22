@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.util;
 
 import java.net.URI;
-import java.util.Optional;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -223,30 +222,6 @@ public final class RestUriUtils {
                 .path("reservations")
                 .path(String.valueOf(reservationId))
                 .build();
-    }
-
-    /**
-     * Extracts the reservation id from a canonical {@code /reservations/{id}} URI
-     * (absolute or relative).
-     */
-    public static Optional<Long> parseReservationId(final String reservationUri) {
-        if (reservationUri == null || reservationUri.isBlank()) {
-            return Optional.empty();
-        }
-        final String path = reservationUri.split("\\?")[0].replaceAll("/+$", "");
-        final int lastSlash = path.lastIndexOf('/');
-        if (lastSlash < 0 || lastSlash == path.length() - 1) {
-            return Optional.empty();
-        }
-        final String parent = path.substring(0, lastSlash);
-        if (!parent.endsWith("/reservations") && !parent.endsWith("reservations")) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Long.parseLong(path.substring(lastSlash + 1)));
-        } catch (final NumberFormatException e) {
-            return Optional.empty();
-        }
     }
 
     public static URI reservationMessagesUri(final UriInfo uriInfo, final long reservationId) {

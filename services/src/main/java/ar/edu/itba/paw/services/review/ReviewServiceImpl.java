@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.review.Review;
@@ -147,6 +148,9 @@ public class ReviewServiceImpl implements ReviewService {
         if (reservationService.getRiderReservationById(actorUserId, reservationId).isPresent()) {
             submitReview(true, actorUserId, reservationId, rating, comment, photo);
             return requireParticipantReview(reservationId, true);
+        }
+        if (reservationService.getReservationById(reservationId).isEmpty()) {
+            throw new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND);
         }
         throw new RiderReservationException(MessageKeys.REVIEW_NOT_ALLOWED);
     }

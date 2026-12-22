@@ -83,8 +83,9 @@ public class ReviewsController {
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @MultipartUpload(MultipartUpload.Kind.REVIEW)
     @Produces(VndMediaType.REVIEW_V1_JSON)
+    @PreAuthorize("@reviewResourceAccess.canReview(#reservationUri, @currentUserResolver.currentPrincipalOrNull())")
     public Response submitReview(
-            @FormDataParam("reservationUri") final String reservationUri,
+            @P("reservationUri") @FormDataParam("reservationUri") final String reservationUri,
             @FormDataParam("rating") final Integer rating,
             @FormDataParam("comment") final String comment,
             @FormDataParam("image") final FormDataBodyPart imagePart) throws IOException {
