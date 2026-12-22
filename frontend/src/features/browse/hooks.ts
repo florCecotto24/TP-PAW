@@ -287,10 +287,7 @@ export function useToggleFavorite() {
 /** Public reviews for car detail (one page, 1-based API page param). */
 export const CAR_REVIEWS_PAGE_SIZE = 6;
 
-/**
- * Página de reseñas del auto siguiendo {@code car.links.reviews} (canónico
- * {@code /reviews?carId=…}), no una URI armada a mano.
- */
+/** One page of the reviews of a car, following {@code car.links.reviews}; without {@code pageSize}, the server's. */
 export function useCarReviewsPage(
   reviewsLink: string | undefined,
   page: number,

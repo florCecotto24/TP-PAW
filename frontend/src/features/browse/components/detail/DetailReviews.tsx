@@ -57,7 +57,6 @@ export default function DetailReviews({
   pageParam,
 }: DetailReviewsProps) {
   const { t } = useTranslation();
-  const shown = listView ? reviews : reviews.slice(0, DETAIL_REVIEWS_PREVIEW);
   const showToggle = toggleHref != null && (listView || total > DETAIL_REVIEWS_PREVIEW);
 
   return (
@@ -94,9 +93,9 @@ export default function DetailReviews({
       {!loading && reviews.length === 0 ? (
         <p className="ry-detail-panel__lead">{t('carDetail.reviews.empty')}</p>
       ) : null}
-      {shown.length > 0 ? (
+      {reviews.length > 0 ? (
         <div className="ry-detail-reviews__grid">
-          {shown.map((review) => (
+          {reviews.map((review) => (
             <ReviewCardWithAuthor review={review} key={review.links.self} />
           ))}
         </div>
