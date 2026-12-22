@@ -20,6 +20,7 @@ import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
@@ -129,6 +130,15 @@ class RydenExceptionHttpStatusTest {
 
         // 2.Act / 3.Assert
         assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(lastPhoto));
+    }
+
+    @Test
+    void testRejectingAnApprovedCatalogEntryIsAConflict() {
+        // 1.Arrange
+        final CatalogEntryValidatedException approved = CatalogEntryValidatedException.brand();
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(approved));
     }
 
     @Test

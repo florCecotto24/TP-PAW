@@ -14,6 +14,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
@@ -21,6 +22,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -558,6 +560,47 @@ public class AdminServiceImplTest {
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(CarModelNotFoundException.class, () -> adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID));
+    }
+
+    @Test
+    public void testRejectCatalogEntryRejectsAValidatedModel() {
+        // 1. Arrange
+        final CarModel model = CarModel.builder().id(8L).name("Cronos").validated(true).type(Car.Type.SEDAN)
+                .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build()).build();
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(model));
+
+        // 2. Act
+        final CatalogEntryValidatedException thrown = Assertions.assertThrows(
+                CatalogEntryValidatedException.class, () -> adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CATALOG_MODEL_VALIDATED, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testRejectCarBrandRejectsAValidatedBrand() {
+        // 1. Arrange
+        final CarBrand brand = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.of(brand));
+
+        // 2. Act
+        final CatalogEntryValidatedException thrown = Assertions.assertThrows(
+                CatalogEntryValidatedException.class, () -> adminService.rejectCarBrand(3L, ACTING_ADMIN_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CATALOG_BRAND_VALIDATED, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testRejectCarBrandRejectsAnUnknownBrand() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarBrandNotFoundException.class, () -> adminService.rejectCarBrand(3L, ACTING_ADMIN_ID));
     }
 
     @Test

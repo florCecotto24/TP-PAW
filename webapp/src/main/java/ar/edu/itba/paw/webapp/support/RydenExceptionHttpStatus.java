@@ -19,6 +19,7 @@ import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarBrandConflictException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
@@ -93,6 +94,7 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarAvailabilityNothingToWithdrawException
                 || exception instanceof CarBrandConflictException
                 || exception instanceof CarModelConflictException
+                || exception instanceof CatalogEntryValidatedException
                 || exception instanceof CarStatusTransitionConflictException
                 || exception instanceof CarHasActiveReservationsException
                 || exception instanceof CarLastPictureException

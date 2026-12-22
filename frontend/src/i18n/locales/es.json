@@ -247,6 +247,8 @@
       "admin.promote.notAdmin": "Solo un administrador puede promover usuarios a administrador.",
       "catalog.brand.alreadyExists": "Ya existe una marca con ese nombre.",
       "catalog.model.alreadyExists": "Ya existe un modelo con ese nombre para esta marca.",
+      "catalog.brand.validated": "Esta marca ya está aprobada: no se puede rechazar.",
+      "catalog.model.validated": "Este modelo ya está aprobado: no se puede rechazar.",
       "car.resume.notAdminPaused": "Este auto no está pausado por un administrador en este momento.",
       "car.minRentalDays.exceedsPeriod": "El mínimo de días supera la duración de uno o más períodos de disponibilidad.",
       "car.minRentalDays.invalid": "El mínimo de días de reserva debe ser al menos 1.",

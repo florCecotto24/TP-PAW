@@ -160,6 +160,8 @@ public final class MessageKeys {
     public static final String CATALOG_MODEL_NOT_FOUND = "catalog.model.notFound";
     public static final String CATALOG_BRAND_ALREADY_EXISTS = "catalog.brand.alreadyExists";
     public static final String CATALOG_MODEL_ALREADY_EXISTS = "catalog.model.alreadyExists";
+    public static final String CATALOG_BRAND_VALIDATED = "catalog.brand.validated";
+    public static final String CATALOG_MODEL_VALIDATED = "catalog.model.validated";
 
     // car (extra)
     public static final String CAR_RESUME_NOT_ADMIN_PAUSED = "car.resume.notAdminPaused";

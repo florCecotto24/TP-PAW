@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.catalog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -111,6 +112,24 @@ class PendingCatalogHttpTest {
 
         // 3.Assert
         assertEquals(expectedStatus, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"car_brands, /brands/, catalog.brand.validated", "car_models, /models/, catalog.model.validated"})
+    void testAnApprovedEntryIsNotRejected(final String table, final String collection, final String code)
+            throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE " + table + " SET validated = TRUE");
+        final long id = jdbcTemplate.queryForObject("SELECT id FROM " + table, Long.class);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.delete(collection + id, null, ApiHttpClient.basic(ADMIN, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertTrue(response.getContentAsString().contains(code));
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, table));
     }
 
     /** {@code signedInAs} null asks without a session. */

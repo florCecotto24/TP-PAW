@@ -24,6 +24,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -247,20 +248,19 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void rejectCarBrand(final long brandId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        carBrandService.findById(brandId).ifPresent(brand -> {
-            LOGGER.atWarn()
-                    .addArgument(brandId)
-                    .addArgument(brand.getName())
-                    .log("Admin rejecting brand id={} name='{}'; clearing car model FKs before delete");
-            // Mirror rejectCatalogEntry: clear cars.model_id before deleting models/brand,
-            // otherwise FK fk_cars_model_id (no ON DELETE SET NULL) yields 500.
-            final List<CarModel> models = carModelService.findByBrandIdOrdered(brandId);
-            carService.clearCarModels(models.stream().map(CarModel::getId).collect(Collectors.toList()));
-            for (final CarModel model : models) {
-                carModelService.deleteById(model.getId());
-            }
-            carBrandService.deleteById(brandId);
-        });
+        final CarBrand brand = carBrandService.findById(brandId)
+                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
+        if (brand.isValidated()) {
+            throw CatalogEntryValidatedException.brand();
+        }
+        LOGGER.atWarn().addArgument(brandId).addArgument(brand.getName()).log("Admin rejecting brand id={} name='{}'");
+        final List<CarModel> models = carModelService.findByBrandIdOrdered(brandId);
+        // Before the deletes: fk_cars_model_id has no ON DELETE SET NULL.
+        carService.clearCarModels(models.stream().map(CarModel::getId).collect(Collectors.toList()));
+        for (final CarModel model : models) {
+            carModelService.deleteById(model.getId());
+        }
+        carBrandService.deleteById(brandId);
     }
 
     @Override
@@ -305,6 +305,9 @@ public class AdminServiceImpl implements AdminService {
         assertAdminCaller(actingAdminId);
         final CarModel model = carModelService.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        if (model.isValidated()) {
+            throw CatalogEntryValidatedException.model();
+        }
         final CarBrand brand = model.getBrand();
         final boolean brandIsPending = !brand.isValidated();
         final boolean isLastModelForBrand = carModelService.countByBrandId(brand.getId()) == 1;

@@ -2079,10 +2079,16 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
-      description: Reemplaza /admin/catalog/.../reject. Borra la fila pendiente.
+      description: Reemplaza /admin/catalog/.../reject. Sólo una marca pendiente, que se borra con sus modelos.
       responses:
         "204": { description: Eliminada. }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: La marca ya está aprobada (`catalog.brand.validated`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /models:
     get:
@@ -2197,10 +2203,16 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar modelo (admin)
+      description: Sólo un modelo pendiente. Si era el único de una marca también pendiente, la marca se borra con él.
       responses:
         "204": { description: Eliminado. }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: El modelo ya está aprobado (`catalog.model.validated`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /models/{modelId}/price-insight:
     parameters:
