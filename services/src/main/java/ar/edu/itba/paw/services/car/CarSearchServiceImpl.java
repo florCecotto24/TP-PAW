@@ -85,11 +85,11 @@ public class CarSearchServiceImpl implements CarSearchService {
         // how their own listings render alongside the rest of the catalog.
         // Bookable eligibility is the DAO SQL predicate (some day still offered from browseWallDate on):
         // one COUNT + one ID page, memory O(pageSize) — no JVM catalogue materialisation.
-        return carSearchDao.getCheapestCarCards(page, pageSize, publicBrowseMinBookableWallDate(), null);
+        return carSearchDao.getCheapestCarCards(page, pageSize, publicBrowseMinBookableWallDate());
     }
 
     private Page<CarCard> getMostRecentCarCards(final int page, final int pageSize) {
-        return carSearchDao.getMostRecentCarCards(page, pageSize, publicBrowseMinBookableWallDate(), null);
+        return carSearchDao.getMostRecentCarCards(page, pageSize, publicBrowseMinBookableWallDate());
     }
 
     private Page<CarCard> findBrowsedCards(final CarSearchRequest request) {
@@ -126,7 +126,6 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .sortBy(sortBy)
                 .sortDirection(sortDir)
                 .browseWallDate(browseWallDate)
-                .excludeOwnerUserId(null)
                 .neighborhoodIds(mergedNeighborhoodIds)
                 .priceMarketPositions(PriceMarketPosition.asFilter(request.getPriceMarketPositions()));
         if (request.getFlexMonth() != null) {

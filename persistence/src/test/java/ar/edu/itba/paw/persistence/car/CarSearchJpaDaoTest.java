@@ -595,26 +595,6 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(List.of(percentId), idsOf(result));
     }
 
-    @Test
-    void testSearchCarCardsLeavesOutTheCarsOfTheExcludedOwner() {
-        // 1. Arrange
-        final long modelId = insertModel("Toyota", "Corolla");
-        insertOfferedCar("COR001", modelId, "100.00");
-        jdbcTemplate.update(
-                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
-                "other-owner@test.com", "Other", "Owner");
-        final long otherOwnerId = jdbcTemplate.queryForObject(
-                "SELECT id FROM users WHERE email = ?", Long.class, "other-owner@test.com");
-        final long otherCarId = insertOfferedCar("COR002", modelId, "100.00");
-        jdbcTemplate.update("UPDATE cars SET owner_id = ? WHERE id = ?", otherOwnerId, otherCarId);
-
-        // 2. Act
-        final Page<CarCard> result = dao.searchCarCards(browseCriteria().excludeOwnerUserId(ownerId).build());
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(otherCarId), idsOf(result));
-    }
-
     @ParameterizedTest
     @CsvSource({"BELOW_MARKET, 50.00", "AT_MARKET, 100.00", "ABOVE_MARKET, 150.00"})
     void testSearchCarCardsKeepsTheCarsOfTheAskedMarketBand(
@@ -754,7 +734,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
                 t.plusDays(1));
 
         // 2. Act
-        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
+        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
         Assertions.assertTrue(result.getContent().isEmpty());
@@ -767,7 +747,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final long visibleCarId = seedBlockedOwnerCatalogFixture();
 
         // 2. Act
-        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1), null);
+        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1));
 
         // 3. Assert
         Assertions.assertEquals(List.of(visibleCarId), idsOf(result));
@@ -784,7 +764,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         publishedAt(newerId, "2026-02-01T10:00:00Z");
 
         // 2. Act
-        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
+        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
         Assertions.assertEquals(List.of(newerId, olderId), idsOf(result));
@@ -804,7 +784,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         insertAvailability(expiredCheapId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
 
         // 2. Act
-        final Page<CarCard> result = dao.getCheapestCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
+        final Page<CarCard> result = dao.getCheapestCarCards(0, 10, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
         Assertions.assertEquals(List.of(cheapestId, expiredCheapId), idsOf(result));

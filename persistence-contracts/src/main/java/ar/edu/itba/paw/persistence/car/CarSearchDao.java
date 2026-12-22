@@ -24,13 +24,13 @@ public interface CarSearchDao {
      * Public browse: page of cheapest cars. Pagination (offset/limit) and total count are computed
      * inside the DAO so callers do not have to compose them.
      */
-    Page<CarCard> getCheapestCarCards(int page, int pageSize, LocalDate browseWallDate, Long excludeOwnerUserId);
+    Page<CarCard> getCheapestCarCards(int page, int pageSize, LocalDate browseWallDate);
 
     /**
      * Public browse: page of most-recent cars. Pagination (offset/limit) and total count are computed
      * inside the DAO so callers do not have to compose them.
      */
-    Page<CarCard> getMostRecentCarCards(int page, int pageSize, LocalDate browseWallDate, Long excludeOwnerUserId);
+    Page<CarCard> getMostRecentCarCards(int page, int pageSize, LocalDate browseWallDate);
 
     /** Public browse with filters. The price filters compare the same "from" price the cards show. */
     Page<CarCard> searchCarCards(CarSearchCriteria criteria);

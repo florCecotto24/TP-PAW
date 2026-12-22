@@ -65,7 +65,7 @@ public class CarSearchServiceImplTest {
     public void testAnUnfilteredBrowseByLowestPriceUsesTheCheapestQuery() {
         // 1. Arrange
         final Page<CarCard> cheapest = new Page<>(List.of(CARD), 0, 12, 0);
-        Mockito.when(carSearchDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
+        Mockito.when(carSearchDao.getCheapestCarCards(0, 12, BROWSE_DATE)).thenReturn(cheapest);
         Mockito.when(carMarketInsightService.withMarketContext(cheapest)).thenReturn(cheapest.withContent(BADGED));
 
         // 2. Act
@@ -113,7 +113,7 @@ public class CarSearchServiceImplTest {
     public void testEveryMarketBandIsNoFilterSoTheShortcutStillApplies() {
         // 1. Arrange
         final Page<CarCard> recent = new Page<>(List.of(CARD), 0, 12, 0);
-        Mockito.when(carSearchDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
+        Mockito.when(carSearchDao.getMostRecentCarCards(0, 12, BROWSE_DATE)).thenReturn(recent);
         Mockito.when(carMarketInsightService.withMarketContext(recent)).thenReturn(recent.withContent(BADGED));
 
         // 2. Act

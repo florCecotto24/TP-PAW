@@ -75,7 +75,7 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
         final Car.Type refType = anchorOpt.get().getType();
         final Map<String, Object> params = new HashMap<>();
-        final StringBuilder fromWhere = new StringBuilder(browseFromWhere(params, browseWallDate, null, null))
+        final StringBuilder fromWhere = new StringBuilder(browseFromWhere(params, browseWallDate, null))
                 .append("AND c.id <> :carId ");
         params.put("carId", carId);
         if (refType != null) {
@@ -88,18 +88,16 @@ public class CarSearchJpaDao implements CarSearchDao {
 
     @Override
     public Page<CarCard> getCheapestCarCards(
-            final int page, final int pageSize,
-            final LocalDate browseWallDate, final Long excludeOwnerUserId) {
+            final int page, final int pageSize, final LocalDate browseWallDate) {
         return loadCarCardsPage(
-                "from_price.min_price ASC, c.id ASC", page, pageSize, browseWallDate, excludeOwnerUserId, null);
+                "from_price.min_price ASC, c.id ASC", page, pageSize, browseWallDate, null);
     }
 
     @Override
     public Page<CarCard> getMostRecentCarCards(
-            final int page, final int pageSize,
-            final LocalDate browseWallDate, final Long excludeOwnerUserId) {
+            final int page, final int pageSize, final LocalDate browseWallDate) {
         return loadCarCardsPage(
-                "c.created_at DESC, c.id ASC", page, pageSize, browseWallDate, excludeOwnerUserId, null);
+                "c.created_at DESC, c.id ASC", page, pageSize, browseWallDate, null);
     }
 
     @Override
@@ -107,7 +105,7 @@ public class CarSearchJpaDao implements CarSearchDao {
         return loadCarCardsPage(
                 buildCarBrowseOrderBy(criteria.getSortBy(), criteria.getSortDirection()),
                 criteria.getPage(), criteria.getUiPageSize(),
-                criteria.getBrowseWallDate(), criteria.getExcludeOwnerUserId(), criteria);
+                criteria.getBrowseWallDate(), criteria);
     }
 
     @Override
@@ -224,10 +222,9 @@ public class CarSearchJpaDao implements CarSearchDao {
             final int page,
             final int pageSize,
             final LocalDate browseWallDate,
-            final Long excludeOwnerUserId,
             final CarSearchCriteria searchCriteria) {
         final Map<String, Object> params = new HashMap<>();
-        final String fromWhere = browseFromWhere(params, browseWallDate, excludeOwnerUserId, searchCriteria);
+        final String fromWhere = browseFromWhere(params, browseWallDate, searchCriteria);
         return loadCarCardsPage(fromWhere, params, orderBy, page, pageSize);
     }
 
@@ -257,7 +254,6 @@ public class CarSearchJpaDao implements CarSearchDao {
     private String browseFromWhere(
             final Map<String, Object> params,
             final LocalDate browseWallDate,
-            final Long excludeOwnerUserId,
             final CarSearchCriteria searchCriteria) {
         final StringBuilder sql = new StringBuilder(
                 "FROM cars c "
@@ -275,10 +271,6 @@ public class CarSearchJpaDao implements CarSearchDao {
             appendMeetingPointFilters(sql, params, searchCriteria);
         }
         sql.append(") ");
-        if (excludeOwnerUserId != null) {
-            sql.append("AND c.owner_id <> :excludeOwnerUserId ");
-            params.put("excludeOwnerUserId", excludeOwnerUserId);
-        }
         if (searchCriteria != null) {
             appendCarSearchFilters(sql, params, searchCriteria);
         }
