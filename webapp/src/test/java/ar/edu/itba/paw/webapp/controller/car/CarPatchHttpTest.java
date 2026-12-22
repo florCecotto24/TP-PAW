@@ -150,17 +150,19 @@ class CarPatchHttpTest {
         assertEquals("Moderated", carColumn("description"));
     }
 
-    @Test
-    void testAnAdminPausingAnotherOwnersCarGetsNotFoundAndChangesNothing() throws Exception {
-        // 1.Arrange — the owner's active car
+    @ParameterizedTest
+    @ValueSource(strings = {"paused", "active", "deactivated"})
+    void testAnAdminMayNotDoTheOwnersStatusChangesAndChangesNothing(final String target) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'paused'");
 
         // 2.Act
         final MockHttpServletResponse response =
-                patch("{\"status\": \"paused\", \"description\": \"Moderated\"}", ADMIN);
+                patch("{\"status\": \"" + target + "\", \"description\": \"Moderated\"}", ADMIN);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
-        assertEquals("active", carColumn("status"));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals("paused", carColumn("status"));
         assertEquals("Original", carColumn("description"));
     }
 

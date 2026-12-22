@@ -397,6 +397,25 @@ public class CarServiceImplTest {
         Assertions.assertThrows(CarStatusTransitionConflictException.class, () -> carService.patchCar(1L, patch, 2L));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "ADMIN, " + MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN,
+            "USER, " + MessageKeys.CAR_NOT_FOUND
+    })
+    public void testPatchCarRejectsAPauseByWhoIsNotTheOwner(final UserRole role, final String messageKey) {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(role));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.patchCar(1L, patch, 9L));
+
+        // 3.Assert
+        Assertions.assertEquals(messageKey, thrown.getMessageCode());
+    }
+
     @Test
     public void testLockForStatusWriteLocksTheOwnerBeforeTheCar() {
         // 1.Arrange
@@ -840,22 +859,6 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(Optional.empty(), car.getDescription());
-    }
-
-    @Test
-    public void testPatchCarRejectsAPauseFromSomeoneOtherThanTheOwner() {
-        // 1.Arrange
-        final Car car = activeCarOwnedBy(2L);
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
-        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
-
-        // 2.Act
-        final CarValidationException thrown =
-                Assertions.assertThrows(CarValidationException.class, () -> carService.patchCar(1L, patch, 9L));
-
-        // 3.Assert
-        Assertions.assertEquals(MessageKeys.CAR_NOT_FOUND, thrown.getMessageCode());
     }
 
     @Test

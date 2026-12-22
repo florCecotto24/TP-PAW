@@ -383,21 +383,26 @@ public class CarServiceImpl implements CarService {
                     if (!actingUserIsAdmin) {
                         throw new AdminPromoterNotAdminException();
                     }
-                } else if (car.getOwnerId() != actingUserId) {
-                    throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
+                } else {
+                    assertOwnerChangesStatus(car, actingUserId, actingUserIsAdmin);
                 }
             }
-            case PAUSED, DEACTIVATED -> {
-                if (car.getOwnerId() != actingUserId) {
-                    throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
-                }
-            }
+            case PAUSED, DEACTIVATED -> assertOwnerChangesStatus(car, actingUserId, actingUserIsAdmin);
             case ADMIN_PAUSED -> {
                 if (!actingUserIsAdmin) {
                     throw new AdminPromoterNotAdminException();
                 }
             }
             default -> throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
+        }
+    }
+
+    /** An admin sees every car, so what they may not do is forbidden; for anyone else the car does not exist. */
+    private static void assertOwnerChangesStatus(
+            final Car car, final long actingUserId, final boolean actingUserIsAdmin) {
+        if (car.getOwnerId() != actingUserId) {
+            throw new CarValidationException(
+                    actingUserIsAdmin ? MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN : MessageKeys.CAR_NOT_FOUND);
         }
     }
 

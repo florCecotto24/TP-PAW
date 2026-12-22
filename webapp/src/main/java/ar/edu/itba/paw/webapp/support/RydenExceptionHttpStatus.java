@@ -61,6 +61,7 @@ public final class RydenExceptionHttpStatus {
             Map.entry(MessageKeys.CATALOG_BRAND_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.CATALOG_MODEL_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.FAV_CAR_NOT_FOUND, Response.Status.NOT_FOUND),
+            Map.entry(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_OWNER_BLOCKED, Response.Status.FORBIDDEN),

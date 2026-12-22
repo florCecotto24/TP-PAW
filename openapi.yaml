@@ -1097,6 +1097,7 @@ paths:
           Al despausarlo, el auto vuelve al estado que tenía: `paused` o `unavailable` se
           conservan; si no, queda `active` cuando tiene seguro, CBU e identidad, o `lack_doc`.
           El dueño no levanta esa pausa aunque sea admin (403): lo hace otro.
+          Un admin no hace en un auto ajeno los cambios del dueño (`paused`, o `active` sobre `paused`): 403.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
         - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
