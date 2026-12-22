@@ -83,7 +83,7 @@ public final class CarPictureHttpSupport {
         }
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<PictureDto>>(dtos) {})
-                        .header("X-Total-Count", totalItems);
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
     }

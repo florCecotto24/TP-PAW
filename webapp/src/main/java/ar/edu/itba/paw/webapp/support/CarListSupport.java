@@ -202,7 +202,7 @@ public final class CarListSupport {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<CarSummaryDto>>(dtos) {})
                         .type(VndMediaType.CAR_SUMMARY_V1_JSON)
-                        .header("X-Total-Count", totalItems);
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
     }
@@ -215,7 +215,7 @@ public final class CarListSupport {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<CarPrivateDto>>(dtos) {})
                         .type(VndMediaType.CAR_PRIVATE_V1_JSON)
-                        .header("X-Total-Count", totalItems);
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
     }

@@ -51,7 +51,7 @@ public final class BookableSegmentRepresentationSupport {
             return Response.noContent().build();
         }
         return Response.ok(new GenericEntity<List<BookableSegmentDto>>(dtos) {})
-                .header("X-Total-Count", dtos.size())
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, dtos.size())
                 .build();
     }
 }

@@ -144,7 +144,7 @@ public final class ReviewRepresentationSupport {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<ReviewDto>>(dtos) {})
                         .type(VndMediaType.REVIEW_V1_JSON)
-                        .header("X-Total-Count", reviews.getTotalItems());
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, reviews.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) reviews.getTotalItems());
         return builder.build();

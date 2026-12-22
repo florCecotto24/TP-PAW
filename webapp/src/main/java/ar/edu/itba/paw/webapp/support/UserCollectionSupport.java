@@ -116,7 +116,7 @@ public final class UserCollectionSupport {
                 userRepresentationSupport.toPrivateDtos(usersPage.getContent(), uriInfo);
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})
                 .type(VndMediaType.USER_PRIVATE_V1_JSON)
-                .header("X-Total-Count", usersPage.getTotalItems());
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, usersPage.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) usersPage.getTotalItems());
         return builder.build();
