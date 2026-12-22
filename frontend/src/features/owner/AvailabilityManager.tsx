@@ -23,6 +23,7 @@ import {
 } from './api';
 import { fetchPriceMarketInsight } from '../browse/api';
 import { useApiErrorMessage } from './hooks';
+import { withoutOpenedMode } from './useUrlMode';
 import type {
   AvailabilityCreateDto,
   AvailabilityDto,
@@ -72,22 +73,16 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const monthParam = searchParams.get('month');
   const month = monthParam && MONTH_PARAM.test(monthParam) ? monthParam : currentMonth();
-  const monthRef = useRef(month);
-  monthRef.current = month;
-  const goToMonth = useCallback(
-    (next: string) => {
-      if (next === monthRef.current) return;
-      setSearchParams(
-        (prev) => {
-          const params = new URLSearchParams(prev);
-          params.set('month', next);
-          return params;
-        },
-        { state: location.state },
-      );
-    },
-    [setSearchParams, location.state],
-  );
+  function changeMonth(next: string) {
+    if (next === month) return;
+    const params = new URLSearchParams(searchParams);
+    params.set('month', next);
+    setSearchParams(params, { state: withoutOpenedMode(location.state) });
+  }
+  // The calendar keeps the handler it was created with, and a mode opened since then is in the URL too.
+  const changeMonthRef = useRef(changeMonth);
+  changeMonthRef.current = changeMonth;
+  const goToMonth = useCallback((next: string) => changeMonthRef.current(next), []);
   const [periods, setPeriods] = useState<OfferedStretchDto[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
   const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);

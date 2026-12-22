@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -288,5 +288,69 @@ describe('OwnerCarDetailPage', () => {
     // 3.Assert
     await waitFor(() => expect(router.state.location.pathname).toBe('/my-cars/reservations/33'));
     expect(router.state.location.state).toEqual({ carSelf: '/cars/33' });
+  });
+
+  const minDaysInput = () => screen.queryByLabelText('Días mínimos de alquiler');
+
+  it('testBackAfterOpeningTheFormOfTheCarClosesIt', async () => {
+    // 1.Arrange
+    stubCarWithStatus('active');
+    const router = renderDetail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await waitFor(() => expect(minDaysInput()).toBeInTheDocument());
+
+    // 2.Act
+    await act(() => router.navigate(-1));
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/my-cars/33');
+    expect(minDaysInput()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['opened in the page', false],
+    ['open when the page was entered', true],
+  ])('testBackAfterCancellingTheFormLeavesThePage_%s', async (_case, openInTheUrl) => {
+    // 1.Arrange
+    stubCarWithStatus('active');
+    const router = renderDetail(openInTheUrl ? '&edit=attributes' : '');
+    if (!openInTheUrl) fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(minDaysInput()).not.toBeInTheDocument());
+
+    // 2.Act
+    await act(() => router.navigate(-1));
+
+    // 3.Assert
+    expect(router.state.location.pathname).toBe('/my-cars');
+  });
+
+  it('testAnUnknownEditModeInTheUrlIsIgnored', async () => {
+    // 1.Arrange
+    stubCarWithStatus('active');
+
+    // 2.Act
+    renderDetail('&edit=bogus');
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(minDaysInput()).not.toBeInTheDocument();
+  });
+
+  it('testOpeningAndSavingTheFormKeepsTheNoticeOfTheNewCar', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      new Response(JSON.stringify(init.method === 'PATCH' ? { ...CAR, minimumRentalDays: 4 } : CAR), { status: 200 }));
+    renderDetail('', { published: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    fireEvent.change(await screen.findByLabelText('Días mínimos de alquiler'), { target: { value: '4' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    // 3.Assert
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(screen.getByText('4')).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('owner.published.title'))).toBeInTheDocument();
   });
 });
