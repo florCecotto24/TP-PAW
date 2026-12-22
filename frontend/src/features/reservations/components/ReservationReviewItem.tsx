@@ -5,7 +5,7 @@ import { formatDateLong } from '../../../i18n/dateFormat';
 import { useUserBrief } from '../../browse/hooks';
 import type { ReviewDto } from '../types';
 
-/** Reseña en detalle de reserva — imagen inline como {@code ryden-review:reviewCard}. */
+/** A review in the reservation detail, with its image inline as in the shared review card. */
 export default function ReservationReviewItem({ review }: { review: ReviewDto }) {
   const { t, i18n } = useTranslation();
   const authorQuery = useUserBrief(review.links.author);

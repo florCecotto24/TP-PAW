@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { reservationsI18n } from './i18n';
 
-// Ninguna es la ruta index de la app -> code-splitting seguro.
+// None of them is the app's index route, so they can be split into their own chunks.
 const NewReservationPage = lazy(() => import('./pages/NewReservationPage'));
 const MyReservationsPage = lazy(() => import('./pages/MyReservationsPage'));
 const ReservationDetailPage = lazy(() => import('./pages/ReservationDetailPage'));
