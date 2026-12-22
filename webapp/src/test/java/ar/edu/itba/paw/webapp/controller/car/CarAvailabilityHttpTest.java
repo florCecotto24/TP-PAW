@@ -107,7 +107,7 @@ class CarAvailabilityHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(
-                jdbcTemplate, "reservations_availabilities", "reservations", "car_availability", "cars", "car_models",
+                jdbcTemplate, "reservations_availabilities", "reservations", "stored_files", "car_availability", "cars", "car_models",
                 "car_brands", "users");
     }
 
@@ -334,7 +334,10 @@ class CarAvailabilityHttpTest {
         assertEquals(resultUri,
                 JSON.readTree(response.getContentAsString()).get("links").get("self").asText());
         assertEquals(termsBefore, termsOf(periodId));
-        assertEquals("Av. Corrientes", reservationBefore.get("pickupStreet").asText());
+        final MockHttpServletResponse asRider = api.get(
+                pathOf(reservationBefore.get("links").get("availability").asText()),
+                VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+        assertEquals("Av. Corrientes", JSON.readTree(asRider.getContentAsString()).get("startPointStreet").asText());
         assertEquals(reservationBefore, getReservation(reservation));
     }
 
@@ -455,9 +458,9 @@ class CarAvailabilityHttpTest {
         // 2.Act
         final MockHttpServletResponse deleted = delete(availabilityPath(periodId));
 
-        // 3.Assert - the reservation still shows the period it was priced with, which nobody can edit any more
+        // 3.Assert - the reservation still links the period it was priced with, which nobody can edit any more
         assertEquals(HttpServletResponse.SC_NO_CONTENT, deleted.getStatus());
-        assertEquals("Av. Corrientes", before.get("pickupStreet").asText());
+        assertEquals(availabilityPath(periodId), pathOf(before.get("links").get("availability").asText()));
         assertEquals(before, getReservation(reservation));
         assertEquals(HttpServletResponse.SC_NOT_FOUND, delete(availabilityPath(periodId)).getStatus());
     }
@@ -519,6 +522,66 @@ class CarAvailabilityHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testTheRiderReadsThePeriodOfTheirReservationOnceItIsCovered() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(5, 10, 0);
+        reserve(periodId, 5, 6, "pending");
+        insertPeriod(1, 20, 1);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(availabilityPath(periodId),
+                VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        final JsonNode period = JSON.readTree(response.getContentAsString());
+        assertEquals("Av. Corrientes", period.get("startPointStreet").asText());
+        assertFalse(period.has("startPointNumber"));
+    }
+
+    @Test
+    void testTheRiderGetsTheStreetNumberOnceTheirReceiptIsIn() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+        reserve(periodId, 5, 6, "accepted");
+        uploadPaymentReceipt();
+
+        // 2.Act
+        final MockHttpServletResponse response = getPrivateAsRider(periodId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("1234", JSON.readTree(response.getContentAsString()).get("startPointNumber").asText());
+    }
+
+    @Test
+    void testTheRiderIsForbiddenTheStreetNumberWithoutAReceipt() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+        reserve(periodId, 5, 6, "pending");
+
+        // 2.Act
+        final MockHttpServletResponse response = getPrivateAsRider(periodId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testTheRiderIsForbiddenTheStreetNumberOfAPeriodTheyDidNotReserve() throws Exception {
+        // 1.Arrange
+        reserve(insertPeriod(1, 10, 0), 5, 6, "accepted");
+        uploadPaymentReceipt();
+        final long otherPeriodId = insertPeriod(11, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = getPrivateAsRider(otherPeriodId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
     @Test
@@ -973,6 +1036,19 @@ class CarAvailabilityHttpTest {
                 "INSERT INTO reservations_availabilities (reservation_id, availability_id)"
                         + " SELECT MAX(id), ? FROM reservations", periodId);
         return "/reservations/" + jdbcTemplate.queryForObject("SELECT MAX(id) FROM reservations", Long.class);
+    }
+
+    /** Gives the only reservation its payment receipt. */
+    private void uploadPaymentReceipt() {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at)"
+                        + " VALUES (?, 'receipt.pdf', 'application/pdf', X'01', 1, NOW())", idOf(OTHER_USER));
+        jdbcTemplate.update("UPDATE reservations SET payment_receipt_file_id = (SELECT MAX(id) FROM stored_files)");
+    }
+
+    private MockHttpServletResponse getPrivateAsRider(final long periodId) throws Exception {
+        return api.get(availabilityPath(periodId), VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+                ApiHttpClient.basic(OTHER_USER, PASSWORD));
     }
 
     private MockHttpServletResponse list(final String query) throws Exception {

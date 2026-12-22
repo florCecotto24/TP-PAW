@@ -36,6 +36,7 @@ import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.car.FavCarService;
+import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -59,6 +60,9 @@ class CarListSupportTest {
     private AdminService adminService;
     @Mock
     private ReservationService reservationService;
+
+    @Mock
+    private ReservationAvailabilityService reservationAvailabilityService;
     @Mock
     private FavCarService favCarService;
     @Mock
@@ -79,7 +83,7 @@ class CarListSupportTest {
         support = new CarListSupport(
                 carService,
                 adminService,
-                new CarResourceAccess(carService, reservationService),
+                new CarResourceAccess(carService, reservationService, reservationAvailabilityService),
                 new PaginationSupport(paginationProperties),
                 favCarService);
     }

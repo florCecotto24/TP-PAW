@@ -99,6 +99,14 @@ export default function ReservationDetailPage() {
 
   const carQuery = useQuery(reservationQueries.car(reservation?.links?.car));
 
+  // The rider gets the street number once their payment receipt is in; the owner always has it.
+  const pickupOptions = reservationQueries.pickup(
+    side === 'none' ? null : reservation?.links.availability,
+    side !== 'rider' || Boolean(reservation?.hasPaymentReceipt),
+  );
+  const pickupQuery = useQuery(pickupOptions);
+  const neighborhoodQuery = useQuery(reservationQueries.neighborhood(pickupQuery.data?.links.neighborhood));
+
   const counterpartyUri = reservation ? otherParticipantUri(reservation, side) : null;
 
   const counterpartyQuery = useQuery({
@@ -234,12 +242,11 @@ export default function ReservationDetailPage() {
 
   const onSaveDates = () => {
     if (!reservation || !editStart || !editEnd) return;
-    // Keep the handover times of the reservation: editing the days must not move them to midnight.
-    const checkIn = normalizeHandoverTime(reservation.checkInTime);
-    const checkOut = normalizeHandoverTime(reservation.checkOutTime);
-    const startIso = `${editStart}T${checkIn}`;
-    const endIso = `${editEnd}T${checkOut}`;
     void runAction('actions', async () => {
+      // Keep the handover times of the reservation: editing the days must not move them to midnight.
+      const pickup = reservation.links.availability ? await queryClient.ensureQueryData(pickupOptions) : null;
+      const startIso = `${editStart}T${normalizeHandoverTime(pickup?.checkInTime)}`;
+      const endIso = `${editEnd}T${normalizeHandoverTime(pickup?.checkOutTime)}`;
       await patchReservation(reservation.links.self, { startDate: startIso, endDate: endIso });
       setEditDatesOpen(false);
       setNotice(t('res.detail.datesSavedNotice'));
@@ -535,7 +542,11 @@ export default function ReservationDetailPage() {
             </div>
           </section>
 
-          <ReservationDetailsList reservation={reservation} />
+          <ReservationDetailsList
+            reservation={reservation}
+            pickup={pickupQuery.data}
+            neighborhood={neighborhoodQuery.data?.name}
+          />
 
           {reviews.length > 0 ? (
             <section className="ry-glass-flat rounded-4 p-4 mt-4">

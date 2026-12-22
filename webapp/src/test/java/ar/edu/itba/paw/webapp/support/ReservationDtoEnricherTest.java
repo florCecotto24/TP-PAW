@@ -22,10 +22,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.services.location.LocationService;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationDto;
 
@@ -38,51 +36,33 @@ class ReservationDtoEnricherTest {
     @Mock
     private ReservationAvailabilityService reservationAvailabilityService;
 
-    @Mock
-    private LocationService locationService;
-
     @InjectMocks
     private ReservationDtoEnricher enricher;
 
     @Test
-    void testToDtoLeavesOutTheDoorNumberUntilThePaymentReceiptIsIn() {
+    void testToDtoLinksThePeriodTheReservationWasPricedWith() {
         // 1.Arrange
-        final Reservation reservation = reservation(null);
+        final Reservation reservation = reservation();
         servePickupAvailability(reservation.getCar());
 
         // 2.Act
         final ReservationDto dto = enricher.toDto(reservation, 10L, uriInfo());
 
         // 3.Assert
-        assertNull(dto.getPickupNumber());
+        assertEquals("http://localhost/paw-2026a-08/api/cars/1/availabilities/99", dto.getLinks().getAvailability());
     }
 
     @Test
-    void testToDtoKeepsTheStreetBeforeThePaymentReceiptIsIn() {
+    void testToDtoLeavesOutTheLinkOfAReservationWithoutAPeriod() {
         // 1.Arrange
-        final Reservation reservation = reservation(null);
-        servePickupAvailability(reservation.getCar());
+        when(reservationAvailabilityService.findEffectivePickupAvailabilityForReservation(RESERVATION_ID))
+                .thenReturn(Optional.empty());
 
         // 2.Act
-        final ReservationDto dto = enricher.toDto(reservation, 10L, uriInfo());
+        final ReservationDto dto = enricher.toDto(reservation(), 10L, uriInfo());
 
         // 3.Assert
-        assertEquals("Av. Corrientes", dto.getPickupStreet());
-    }
-
-    @Test
-    void testToDtoIncludesTheDoorNumberOnceThePaymentReceiptIsIn() {
-        // 1.Arrange
-        final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
-        final Reservation reservation = reservation(
-                StoredFile.identified(7L, rider, "receipt.pdf", "application/pdf", new byte[] {1}, CREATED_AT));
-        servePickupAvailability(reservation.getCar());
-
-        // 2.Act
-        final ReservationDto dto = enricher.toDto(reservation, 10L, uriInfo());
-
-        // 3.Assert
-        assertEquals("1234", dto.getPickupNumber());
+        assertNull(dto.getLinks().getAvailability());
     }
 
     private void servePickupAvailability(final Car car) {
@@ -101,7 +81,7 @@ class ReservationDtoEnricherTest {
                 .thenReturn(Optional.of(pickup));
     }
 
-    private static Reservation reservation(final StoredFile paymentReceipt) {
+    private static Reservation reservation() {
         final User owner = User.identities(10L, "owner@test.com", "Owner", "Test");
         final User rider = User.identities(20L, "rider@test.com", "Rider", "Test");
         final Car car = Car.builder()
@@ -111,11 +91,10 @@ class ReservationDtoEnricherTest {
                 .build();
         return Reservation.builder()
                 .id(RESERVATION_ID).rider(rider).car(car)
-                .status(paymentReceipt == null ? Reservation.Status.PENDING : Reservation.Status.ACCEPTED)
+                .status(Reservation.Status.PENDING)
                 .totalPrice(new BigDecimal("200.00"))
                 .startDate(OffsetDateTime.parse("2030-06-01T13:00:00Z"))
                 .endDate(OffsetDateTime.parse("2030-06-03T21:00:00Z"))
-                .paymentReceiptFile(paymentReceipt)
                 .createdAt(CREATED_AT).updatedAt(CREATED_AT)
                 .build();
     }

@@ -8,6 +8,7 @@ import javax.ws.rs.core.UriInfo;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * REST reservation representation ({@code application/vnd.paw.reservation.v1+json}).
@@ -27,11 +28,6 @@ public final class ReservationDto {
     private Boolean paymentRefundRequired;
     private Boolean hasPaymentReceipt;
     private Boolean hasRefundReceipt;
-    private String pickupStreet;
-    private String pickupNumber;
-    private String pickupNeighborhood;
-    private String checkInTime;
-    private String checkOutTime;
     private String createdAt;
     private ReservationLinksDto links;
 
@@ -62,11 +58,7 @@ public final class ReservationDto {
         private final UriInfo uriInfo;
         private boolean hasPaymentReceipt;
         private boolean hasRefundReceipt;
-        private String pickupStreet;
-        private String pickupNumber;
-        private String pickupNeighborhood;
-        private String checkInTime;
-        private String checkOutTime;
+        private Long pickupAvailabilityId;
 
         private Builder(final Reservation reservation, final long ownerId, final UriInfo uriInfo) {
             this.reservation = reservation;
@@ -84,28 +76,9 @@ public final class ReservationDto {
             return this;
         }
 
-        public Builder pickupStreet(final String pickupStreet) {
-            this.pickupStreet = pickupStreet;
-            return this;
-        }
-
-        public Builder pickupNumber(final String pickupNumber) {
-            this.pickupNumber = pickupNumber;
-            return this;
-        }
-
-        public Builder pickupNeighborhood(final String pickupNeighborhood) {
-            this.pickupNeighborhood = pickupNeighborhood;
-            return this;
-        }
-
-        public Builder checkInTime(final String checkInTime) {
-            this.checkInTime = checkInTime;
-            return this;
-        }
-
-        public Builder checkOutTime(final String checkOutTime) {
-            this.checkOutTime = checkOutTime;
+        /** The period the reservation was priced with, linked as {@code availability}; {@code null} leaves it out. */
+        public Builder pickupAvailabilityId(final Long pickupAvailabilityId) {
+            this.pickupAvailabilityId = pickupAvailabilityId;
             return this;
         }
 
@@ -128,15 +101,14 @@ public final class ReservationDto {
             dto.paymentRefundRequired = reservation.isPaymentRefundRequired();
             dto.hasPaymentReceipt = hasPaymentReceipt;
             dto.hasRefundReceipt = hasRefundReceipt;
-            dto.pickupStreet = pickupStreet;
-            dto.pickupNumber = pickupNumber;
-            dto.pickupNeighborhood = pickupNeighborhood;
-            dto.checkInTime = checkInTime;
-            dto.checkOutTime = checkOutTime;
             dto.createdAt = reservation.getCreatedAt() == null
                     ? null
                     : ISO_OFFSET.format(reservation.getCreatedAt());
             dto.links = ReservationLinks.reservation(reservation, ownerId, uriInfo).build();
+            if (pickupAvailabilityId != null) {
+                dto.links.withAvailability(RestUriUtils.carAvailabilityUri(
+                        uriInfo, reservation.getCarId(), pickupAvailabilityId).toString());
+            }
             return dto;
         }
     }
@@ -243,45 +215,5 @@ public final class ReservationDto {
 
     public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
         this.hasRefundReceipt = hasRefundReceipt;
-    }
-
-    public String getPickupStreet() {
-        return pickupStreet;
-    }
-
-    public void setPickupStreet(final String pickupStreet) {
-        this.pickupStreet = pickupStreet;
-    }
-
-    public String getPickupNumber() {
-        return pickupNumber;
-    }
-
-    public void setPickupNumber(final String pickupNumber) {
-        this.pickupNumber = pickupNumber;
-    }
-
-    public String getPickupNeighborhood() {
-        return pickupNeighborhood;
-    }
-
-    public void setPickupNeighborhood(final String pickupNeighborhood) {
-        this.pickupNeighborhood = pickupNeighborhood;
-    }
-
-    public String getCheckInTime() {
-        return checkInTime;
-    }
-
-    public void setCheckInTime(final String checkInTime) {
-        this.checkInTime = checkInTime;
-    }
-
-    public String getCheckOutTime() {
-        return checkOutTime;
-    }
-
-    public void setCheckOutTime(final String checkOutTime) {
-        this.checkOutTime = checkOutTime;
     }
 }

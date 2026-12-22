@@ -296,11 +296,6 @@ describe('openapi.yaml contract (frontend)', () => {
       'paymentRefundRequired',
       'hasPaymentReceipt',
       'hasRefundReceipt',
-      'pickupStreet',
-      'pickupNumber',
-      'pickupNeighborhood',
-      'checkInTime',
-      'checkOutTime',
       'createdAt',
       'links',
     ];

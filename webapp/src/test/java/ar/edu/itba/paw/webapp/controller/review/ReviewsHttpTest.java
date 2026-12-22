@@ -169,6 +169,20 @@ class ReviewsHttpTest {
     }
 
     @Test
+    void testAReviewWithoutItsReservationIsABadRequestWithItsCode() throws Exception {
+        // 1.Arrange
+        final String body = "--review\r\nContent-Disposition: form-data; name=\"rating\"\r\n\r\n5\r\n--review--\r\n";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post("/reviews", "multipart/form-data; boundary=review", body,
+                VndMediaType.REVIEW_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"error.invalidUri\""), response.getContentAsString());
+    }
+
+    @Test
     void testReservationReviewsAreForbiddenToNonParticipants() throws Exception {
         // 1.Arrange
         final String query = "reservation=/api/reservations/" + firstReservationId;

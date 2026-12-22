@@ -103,9 +103,10 @@ public final class CarAvailabilityHttpSupport {
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         carResourceAccess.requireViewableCar(carId, viewer);
-        return Response.ok(AvailabilityDto.fromPublic(
-                        carAvailabilityService.getCurrentForCar(carId, availabilityId), uriInfo))
-                .build();
+        final CarAvailability availability = carResourceAccess.isRiderOfAvailability(availabilityId, viewer)
+                ? carAvailabilityService.getStoredForCar(carId, availabilityId)
+                : carAvailabilityService.getCurrentForCar(carId, availabilityId);
+        return Response.ok(AvailabilityDto.fromPublic(availability, uriInfo)).build();
     }
 
     /** The period with its street number: whoever can see the car but not that number gets a 403. */

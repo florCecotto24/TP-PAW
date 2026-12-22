@@ -892,11 +892,6 @@ class OpenApiContractTest {
         dto.setPaymentRefundRequired(false);
         dto.setHasPaymentReceipt(false);
         dto.setHasRefundReceipt(false);
-        dto.setPickupStreet("Av. Siempre Viva");
-        dto.setPickupNumber("742");
-        dto.setPickupNeighborhood("Palermo");
-        dto.setCheckInTime("10:00");
-        dto.setCheckOutTime("18:00");
         dto.setCreatedAt("2026-06-01T09:00:00+00:00");
         dto.setLinks(ReservationLinksDto.ofSelf("/reservations/1")
                 .withCar("/cars/10")

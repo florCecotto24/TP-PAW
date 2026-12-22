@@ -11,6 +11,7 @@ import { idFromUri } from '../../api/uri';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
 import type {
   MessageDto,
+  PickupPeriodDto,
   ReservationCreateDto,
   ReservationDto,
   ReservationSummaryDto,
@@ -78,6 +79,17 @@ export async function listReservations(
 
 export function getReservation(uri: string): Promise<ApiResponse<ReservationDto>> {
   return sessionClient.follow<ReservationDto>(uri, { accept: MediaTypes.reservation });
+}
+
+/** The period of `links.availability`; the view with the street number is a 403 until the rider has paid. */
+export function getPickupPeriod(uri: string, withNumber: boolean): Promise<ApiResponse<PickupPeriodDto>> {
+  return sessionClient.follow<PickupPeriodDto>(uri, {
+    accept: withNumber ? MediaTypes.availabilityPrivate : MediaTypes.availability,
+  });
+}
+
+export function getNeighborhood(uri: string): Promise<ApiResponse<{ name: string }>> {
+  return sessionClient.follow<{ name: string }>(uri, { accept: MediaTypes.neighborhood });
 }
 
 // ---- Data for the reservation form ----
