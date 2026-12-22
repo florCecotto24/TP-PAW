@@ -981,7 +981,7 @@ public class CarServiceImpl implements CarService {
         final List<Long> unavailable = cars.stream()
                 .filter(car -> car.getStatus() == Car.Status.UNAVAILABLE)
                 .map(Car::getId)
-                .collect(Collectors.toList());
+                .toList();
         if (!unavailable.isEmpty()) {
             republishAfterCommit(unavailable);
         }
