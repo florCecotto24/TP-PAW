@@ -71,9 +71,9 @@ public interface CarAvailabilityDao {
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
 
     /**
-     * Minimum {@link CarAvailability.Kind#OFFERED OFFERED} day price for each given car. Cars
-     * without any offered availability are absent from the returned map. Useful for "from" pricing
-     * displays.
+     * "From" price of each given car: the lowest day price among its {@link CarAvailability.Kind#OFFERED OFFERED}
+     * rows that still decide some day from today on (wall zone). Expired rows and rows fully covered by newer ones
+     * do not count. Cars without such a row are absent from the returned map.
      */
     Map<Long, BigDecimal> findMinOfferedDayPriceByCarIds(Collection<Long> carIds);
 }

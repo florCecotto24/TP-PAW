@@ -38,19 +38,18 @@ public interface CarSearchDao {
     Page<CarCard> searchCarCards(CarSearchCriteria criteria);
 
     /**
-     * Min, max, average and count of per-car minimum {@code day_price} values from active cars with
-     * validated catalog brand/model and at least one {@code car_availability} row (kind = 'offered').
-     * Each car contributes one price ({@code MIN(day_price)} across its offered segments), matching browse-card
-     * pricing. {@code excludeCarId} omits one car when editing (typically the current one).
+     * Min, max, average and count of the "from" prices of the active cars with validated catalog brand/model that
+     * have one. Each car contributes one price, the same as its card: see
+     * {@link CarAvailabilityDao#findMinOfferedDayPriceByCarIds}. {@code excludeCarId} omits one car when editing
+     * (typically the current one).
      */
     Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
             String brand, String model, Long excludeCarId);
 
     /**
      * Batched variant of {@link #findActiveDayPriceMarketInsightByBrandAndModel}: one row per
-     * eligible active car (same brand/model, catalog validated, owner not blocked, at least one
-     * {@code offered} availability) across every {@code (brands.get(i), models.get(i))} pair, in a
-     * single round trip. Callers group by brand/model and aggregate min/max/average per card,
+     * eligible active car (same brand/model, catalog validated, owner not blocked, with a "from"
+     * price) across every {@code (brands.get(i), models.get(i))} pair, in a single round trip. Callers group by brand/model and aggregate min/max/average per card,
      * excluding that card's own sample, instead of issuing one query per card. Parallel lists (rather
      * than a list of pairs) so callers/tests can pass and match plain {@code List<String>} literals.
      */

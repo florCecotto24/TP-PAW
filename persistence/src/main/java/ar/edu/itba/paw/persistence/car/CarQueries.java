@@ -47,6 +47,46 @@ final class CarQueries {
         return new BigDecimal(value.toString());
     }
 
+    /**
+     * True when the {@code car_availability} row {@code alias} decides some day from {@code :notBeforeParam} on (any day
+     * when it is null): it covers the day and no newer row of the car does ({@link CarAvailability#NEWEST_FIRST}). The
+     * first day it decides is its first candidate day or the day after a newer row ends, so only those are checked.
+     */
+    static String decidesSomeDay(final String alias, final String notBeforeParam) {
+        final String over = alias + "_over";
+        final String edge = alias + "_edge";
+        final String afterEdge = alias + "_after_edge";
+        final boolean anyDay = notBeforeParam == null;
+        return "(" + (anyDay ? "" : alias + ".end_date >= :" + notBeforeParam + " AND ")
+                + "(NOT EXISTS (SELECT 1 FROM car_availability " + over + " WHERE " + isNewerRowOfSameCar(over, alias)
+                + " AND " + (anyDay
+                        ? over + ".start_date <= " + alias + ".start_date"
+                        : "(" + over + ".start_date <= " + alias + ".start_date OR "
+                                + over + ".start_date <= :" + notBeforeParam + ")")
+                + " AND " + over + ".end_date >= " + alias + ".start_date"
+                + (anyDay ? "" : " AND " + over + ".end_date >= :" + notBeforeParam)
+                + ") OR EXISTS (SELECT 1 FROM car_availability " + edge + " WHERE " + isNewerRowOfSameCar(edge, alias)
+                + " AND " + edge + ".end_date >= " + alias + ".start_date"
+                + (anyDay ? "" : " AND " + edge + ".end_date >= :" + notBeforeParam)
+                + " AND " + edge + ".end_date < " + alias + ".end_date"
+                + " AND NOT EXISTS (SELECT 1 FROM car_availability " + afterEdge
+                + " WHERE " + isNewerRowOfSameCar(afterEdge, alias)
+                + " AND " + covers(afterEdge, dayAfter(edge)) + "))))";
+    }
+
+    private static String isNewerRowOfSameCar(final String newer, final String row) {
+        return newer + ".car_id = " + row + ".car_id AND (" + newer + ".created_at > " + row + ".created_at OR ("
+                + newer + ".created_at = " + row + ".created_at AND " + newer + ".id > " + row + ".id))";
+    }
+
+    private static String covers(final String row, final String day) {
+        return row + ".start_date <= " + day + " AND " + row + ".end_date >= " + day;
+    }
+
+    private static String dayAfter(final String row) {
+        return "(" + row + ".end_date + INTERVAL '1' DAY)";
+    }
+
     private CarQueries() {
     }
 }

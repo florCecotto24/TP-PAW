@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 
 @Transactional(readOnly = true)
@@ -172,21 +173,19 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
         if (carIds == null || carIds.isEmpty()) {
             return Map.of();
         }
-        final List<Object[]> rows = em.createQuery(
-                        "SELECT la.car.id, MIN(la.dayPrice) FROM CarAvailability la "
-                                + "WHERE la.car.id IN :carIds AND la.kind = :offeredKind "
-                                + "GROUP BY la.car.id",
-                        Object[].class)
+        @SuppressWarnings("unchecked")
+        final List<Object[]> rows = em.createNativeQuery(
+                        "SELECT la.car_id, MIN(la.day_price) FROM car_availability la "
+                                + "WHERE la.car_id IN (:carIds) AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                                + "AND " + CarQueries.decidesSomeDay("la", "today") + " "
+                                + "GROUP BY la.car_id")
                 .setParameter("carIds", carIds)
-                .setParameter("offeredKind", CarAvailability.Kind.OFFERED)
+                .setParameter("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)))
                 .getResultList();
         final Map<Long, BigDecimal> result = new HashMap<>();
         for (final Object[] row : rows) {
             final long carId = ((Number) row[0]).longValue();
-            final BigDecimal price = (BigDecimal) row[1];
-            if (price != null) {
-                result.put(carId, price);
-            }
+            result.put(carId, CarQueries.toBigDecimal(row[1]));
         }
         return result;
     }

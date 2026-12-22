@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,10 +25,12 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.persistence.config.TestClock;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /** Phase 1 coverage: Car JPA mapping for the new status / description / timestamps / rating columns. */
@@ -39,10 +42,23 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     @Autowired
     private CarSearchDao searchDao;
 
+    @Autowired
+    private TestClock clock;
+
     @PersistenceContext
     private EntityManager em;
 
     private long ownerId;
+
+    @BeforeEach
+    void fixToday() {
+        clock.fixAt(Instant.parse("2026-06-01T15:00:00Z"));
+    }
+
+    @AfterEach
+    void restoreClock() {
+        clock.useSystemTime();
+    }
 
     @BeforeEach
     void seedOwner() {
@@ -208,6 +224,84 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(excluded.getMaxPrice()));
         Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(excluded.getAveragePrice()));
         Assertions.assertEquals(1L, excluded.getSampleCount());
+    }
+
+    @Test
+    void testFindActiveDayPriceMarketInsightByBrandAndModelIgnoresExpiredAndCoveredPrices() {
+        // 1. Arrange — both cars have a cheaper row that decides no day from today on.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long expiredId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long coveredId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(expiredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(expiredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(coveredId, LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20), "10.00", "offered", t);
+        insertAvailability(coveredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "200.00", "offered",
+                t.plusDays(1));
+
+        // 2. Act
+        final Optional<CarPriceMarketInsight> market =
+                searchDao.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null);
+
+        // 3. Assert
+        final CarPriceMarketInsight insight = market.orElseThrow();
+        Assertions.assertEquals(0, new BigDecimal("150.00").compareTo(insight.getAveragePrice()));
+        Assertions.assertEquals(0, new BigDecimal("100.00").compareTo(insight.getMinPrice()));
+        Assertions.assertEquals(2L, insight.getSampleCount());
+    }
+
+    @Test
+    void testFindActiveDayPricesForBrandModelPairsLeavesOutACarWithEveryDayWithdrawn() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long offeredId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long withdrawnId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(withdrawnId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "10.00", "offered", t);
+        insertAvailability(withdrawnId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "10.00", "withdrawn",
+                t.plusDays(1));
+
+        // 2. Act
+        final List<CarModelPriceSample> samples =
+                searchDao.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla"));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(offeredId),
+                samples.stream().map(CarModelPriceSample::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsComparesMarketBandsWithoutExpiredPrices() {
+        // 1. Arrange — with its expired price the 100.00 car would look below the average of its two peers.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long comparedId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long firstPeerId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long secondPeerId = insertCar(
+                ownerId, "COR003", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(comparedId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(comparedId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(firstPeerId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(secondPeerId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        final CarSearchCriteria criteria = CarSearchCriteria.builder()
+                .browseWallDate(LocalDate.of(2026, 6, 2))
+                .priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET))
+                .page(0)
+                .uiPageSize(10)
+                .build();
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
     }
 
     @Test
@@ -703,6 +797,16 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
             final LocalDate endDate,
             final BigDecimal dayPrice,
             final OffsetDateTime createdAt) {
+        insertAvailability(carId, startDate, endDate, dayPrice.toPlainString(), "offered", createdAt);
+    }
+
+    private void insertAvailability(
+            final long carId,
+            final LocalDate startDate,
+            final LocalDate endDate,
+            final String dayPrice,
+            final String kind,
+            final OffsetDateTime createdAt) {
         jdbcTemplate.update(
                 "INSERT INTO car_availability (car_id, start_date, end_date, day_price, "
                         + "start_point_street, check_in_time, check_out_time, kind, created_at, updated_at) "
@@ -710,11 +814,11 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 carId,
                 startDate,
                 endDate,
-                dayPrice,
+                new BigDecimal(dayPrice),
                 "Belgrano",
                 LocalTime.of(10, 0),
                 LocalTime.of(18, 0),
-                "offered",
+                kind,
                 createdAt,
                 createdAt);
     }

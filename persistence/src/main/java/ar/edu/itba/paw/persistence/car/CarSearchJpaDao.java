@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence.car;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -60,15 +61,18 @@ public class CarSearchJpaDao implements CarSearchDao {
     private final CarPictureDao carPictureDao;
     private final CarAvailabilityDao carAvailabilityDao;
     private final CarCardAssembler cardAssembler;
+    private final Clock clock;
 
     @Autowired
     public CarSearchJpaDao(
             final CarPictureDao carPictureDao,
             final CarAvailabilityDao carAvailabilityDao,
-            final CarCardAssembler cardAssembler) {
+            final CarCardAssembler cardAssembler,
+            final Clock clock) {
         this.carPictureDao = carPictureDao;
         this.carAvailabilityDao = carAvailabilityDao;
         this.cardAssembler = cardAssembler;
+        this.clock = clock;
     }
 
     @Override
@@ -207,11 +211,12 @@ public class CarSearchJpaDao implements CarSearchDao {
         //
         // We use a derived-table form so the outer aggregate operates on the per-car minima
         // rather than on the raw availability rows: a car with multiple OFFERED periods at
-        // different prices must contribute exactly one price (its minimum), otherwise high-price
+        // different prices must contribute exactly one price (its "from" price), otherwise high-price
         // periods would inflate AVG and break MAX.
         final Map<String, Object> params = new HashMap<>();
         params.put("brand", brand);
         params.put("model", model);
+        params.put("today", today());
         // The persisted kind/status columns are lowercase (see enumDbValue / DB conventions). Other
         // queries in this DAO inline the CarQueries.KIND_OFFERED / CarQueries.STATUS_ACTIVE constants for that reason;
         // do the same here so the bound parameters match what's actually stored.
@@ -227,6 +232,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                 + "      AND cm.validated = TRUE "
                 + "      AND cb.validated = TRUE "
                 + "      AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                + "      AND " + CarQueries.decidesSomeDay("la", "today") + " "
                 + "      AND c.status = '" + CarQueries.STATUS_ACTIVE + "' "
                 + "      AND LOWER(cb.name) = LOWER(:brand) "
                 + "      AND LOWER(cm.name) = LOWER(:model) ");
@@ -265,6 +271,7 @@ public class CarSearchJpaDao implements CarSearchDao {
         // resolveConsumerPriceMarketContexts uses to resolve a whole page of CarCards without issuing
         // one query per card.
         final Map<String, Object> params = new HashMap<>();
+        params.put("today", today());
         final StringBuilder pairsClause = new StringBuilder();
         for (int i = 0; i < brands.size(); i++) {
             if (i > 0) {
@@ -284,6 +291,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                         + "      JOIN cars c ON c.id = la.car_id "
                         + CarQueries.OWNER_NOT_BLOCKED_JOIN
                         + "      WHERE la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                        + "      AND " + CarQueries.decidesSomeDay("la", "today") + " "
                         + "      AND c.status = '" + CarQueries.STATUS_ACTIVE + "' "
                         + "      GROUP BY c.id, c.model_id) per_car "
                         + "JOIN car_models cm ON cm.id = per_car.model_id AND cm.validated = TRUE "
@@ -405,7 +413,7 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
     }
 
-    private static void appendCarSearchFilters(
+    private void appendCarSearchFilters(
             final StringBuilder sql, final Map<String, Object> params,
             final CarSearchCriteria criteria) {
         if (criteria.getQuery() != null) {
@@ -517,11 +525,11 @@ public class CarSearchJpaDao implements CarSearchDao {
     }
 
     /**
-     * Keeps cars whose minimum offered day price falls in {@code position} vs the peer
+     * Keeps cars whose "from" price falls in {@code position} vs the peer
      * brand/model average (same thresholds as {@link CarPriceMarketInsight#classifyDayPrice}),
      * with at least two other active comparable cars.
      */
-    private static void appendPriceMarketPositionFilter(
+    private void appendPriceMarketPositionFilter(
             final StringBuilder sql,
             final Map<String, Object> params,
             final Collection<PriceMarketPosition> positions) {
@@ -545,6 +553,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .append("    JOIN car_brands cb_peer ON cb_peer.id = cm_peer.brand_id AND cb_peer.validated = TRUE ")
                 .append("    WHERE u_peer.blocked = FALSE ")
                 .append("    AND la_peer.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
+                .append("    AND ").append(CarQueries.decidesSomeDay("la_peer", "today")).append(" ")
                 .append("    AND c_peer.status = '").append(CarQueries.STATUS_ACTIVE).append("' ")
                 .append("    AND c_peer.id <> c.id ")
                 .append("    AND c_peer.model_id = c.model_id ")
@@ -553,9 +562,11 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .append(") market ")
                 .append("CROSS JOIN (")
                 .append("  SELECT MIN(la_self.day_price) AS self_price FROM car_availability la_self ")
-                .append("  WHERE la_self.car_id = c.id AND la_self.kind = '").append(CarQueries.KIND_OFFERED).append("'")
+                .append("  WHERE la_self.car_id = c.id AND la_self.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
+                .append("  AND ").append(CarQueries.decidesSomeDay("la_self", "today")).append(" ")
                 .append(") self ")
                 .append("WHERE market.sample_count >= 2 ");
+        params.put("today", today());
         final List<String> conditions = new ArrayList<>();
         boolean needsBelowThreshold = false;
         boolean needsAboveThreshold = false;
@@ -616,6 +627,10 @@ public class CarSearchJpaDao implements CarSearchDao {
         if (!conditions.isEmpty()) {
             sql.append("AND (").append(String.join(" OR ", conditions)).append(") ");
         }
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(WALL_ZONE));
     }
 
     private static String buildCarBrowseOrderBy(final String sortBy, final String sortDirection) {
