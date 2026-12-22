@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
@@ -327,6 +328,11 @@ class PasswordResetOtpFlowTest {
         @Override
         public void discardCodesOf(final long userId) {
             activeCode = null;
+        }
+
+        @Override
+        public int purgeExpiredCodes(final Instant now) {
+            return 0;
         }
     }
 

@@ -534,4 +534,30 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, code), Instant.now().plus(Duration.ofMinutes(5)));
     }
+
+    @Test
+    void testPurgeExpiredCodesDeletesTheExpiredCode() {
+        // 1.Arrange
+        final Instant now = Instant.parse("2026-06-01T12:00:00Z");
+        dao.seedCode(1L, SALT, otpCodeDigest.digest(SALT, "111111"), now.minus(Duration.ofMinutes(1)));
+
+        // 2.Act
+        service.purgeExpiredCodes(now);
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedRowFor(1L).isEmpty());
+    }
+
+    @Test
+    void testPurgeExpiredCodesKeepsAnActiveCode() {
+        // 1.Arrange
+        final Instant now = Instant.parse("2026-06-01T12:00:00Z");
+        dao.seedCode(2L, SALT, otpCodeDigest.digest(SALT, "222222"), now.plus(Duration.ofMinutes(4)));
+
+        // 2.Act
+        service.purgeExpiredCodes(now);
+
+        // 3.Assert
+        Assertions.assertTrue(dao.storedRowFor(2L).isPresent());
+    }
 }

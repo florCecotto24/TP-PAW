@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.policy;
 
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.regex.Pattern;
 
@@ -13,6 +14,8 @@ public final class VerificationCodePolicy {
 
     /** The generator draws an {@code int} below 10^length, which overflows past 9 digits. */
     private static final int MAX_CODE_LENGTH = 9;
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final int codeLength;
     private final Pattern codePattern;
@@ -57,5 +60,10 @@ public final class VerificationCodePolicy {
 
     public String getCodePatternString() {
         return codePattern.pattern();
+    }
+
+    /** A new random code of {@link #getCodeLength()} digits, leading zeros included. */
+    public String newCode() {
+        return String.format("%0" + codeLength + "d", RANDOM.nextInt((int) Math.pow(10, codeLength)));
     }
 }
