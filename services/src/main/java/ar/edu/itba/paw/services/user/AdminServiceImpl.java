@@ -236,12 +236,9 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void validateCarBrand(final long brandId, final long actingAdminId) {
+    public CarBrand validateCarBrand(final long brandId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        if (carBrandService.findById(brandId).isEmpty()) {
-            throw new CarBrandNotFoundException(brandId);
-        }
-        carBrandService.markAsValidated(brandId);
+        return carBrandService.markAsValidated(brandId);
     }
 
     @Override
@@ -265,7 +262,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void validateCatalogEntry(final long modelId, final long actingAdminId) {
+    public CarModel validateCatalogEntry(final long modelId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
         final CarModel model = carModelService.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
@@ -297,6 +294,7 @@ public class AdminServiceImpl implements AdminService {
                             .brandValidated(brandWillBeValidated)
                             .build());
         }
+        return model;
     }
 
     @Override

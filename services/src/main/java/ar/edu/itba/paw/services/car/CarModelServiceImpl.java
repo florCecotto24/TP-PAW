@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
@@ -103,8 +104,11 @@ public class CarModelServiceImpl implements CarModelService {
 
     @Override
     @Transactional
-    public void markAsValidated(final long modelId) {
-        carModelDao.findById(modelId).ifPresent(model -> model.setValidated(true));
+    public CarModel markAsValidated(final long modelId) {
+        final CarModel model = carModelDao.findById(modelId)
+                .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        model.setValidated(true);
+        return model;
     }
 
     @Override

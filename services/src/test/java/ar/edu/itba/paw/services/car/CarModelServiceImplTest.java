@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -151,5 +152,28 @@ class CarModelServiceImplTest {
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarModelConflictException.class,
                 () -> carModelService.createUnvalidated(BRAND_ID, "Accord", Car.Type.SEDAN));
+    }
+
+    @Test
+    void testMarkAsValidatedApprovesThePendingModel() {
+        // 1. Arrange
+        final CarModel pending = sampleModel(8L, "Prologue", false);
+        Mockito.when(carModelDao.findById(8L)).thenReturn(Optional.of(pending));
+
+        // 2. Act
+        final CarModel approved = carModelService.markAsValidated(8L);
+
+        // 3. Assert
+        Assertions.assertSame(pending, approved);
+        Assertions.assertTrue(approved.isValidated());
+    }
+
+    @Test
+    void testMarkAsValidatedRejectsAnUnknownModel() {
+        // 1. Arrange
+        Mockito.when(carModelDao.findById(8L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> carModelService.markAsValidated(8L));
     }
 }

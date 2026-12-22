@@ -88,7 +88,7 @@ public class BrandController {
     @Consumes(VndMediaType.BRAND_V1_JSON)
     @Produces(VndMediaType.BRAND_V1_JSON)
     public Response approveBrand(@PathParam("id") final long id, @NotNull @Valid final CatalogApprovalDto patch) {
-        return brandCatalogSupport.approveBrand(id, patch, currentUserResolver.requireUserId(), uriInfo);
+        return brandCatalogSupport.approveBrand(id, currentUserResolver.requireUserId(), uriInfo);
     }
 
     @DELETE

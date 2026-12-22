@@ -53,8 +53,13 @@ public interface CarModelService {
      *  should also be removed. */
     int countByBrandId(long brandId);
 
-    /** Admin-only: sets {@code validated = true} on the model row. No-op when model is missing. */
-    void markAsValidated(long modelId);
+    /**
+     * Admin-only: sets {@code validated = true} on the model row.
+     *
+     * @return the approved model
+     * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
+     */
+    CarModel markAsValidated(long modelId);
 
     /** Admin-only: removes the model. The caller is responsible for breaking dangling references on car rows. */
     void deleteById(long modelId);

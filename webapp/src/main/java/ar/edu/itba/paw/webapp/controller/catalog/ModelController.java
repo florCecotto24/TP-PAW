@@ -105,8 +105,7 @@ public class ModelController {
     public Response approveModel(
             @PathParam("modelId") final long modelId,
             @NotNull @Valid final CatalogApprovalDto patch) {
-        return modelCatalogSupport.approveModelIfRequested(
-                modelId, Boolean.TRUE.equals(patch.getValidated()), currentUserResolver.requireUserId(), uriInfo);
+        return modelCatalogSupport.approveModel(modelId, currentUserResolver.requireUserId(), uriInfo);
     }
 
     @DELETE

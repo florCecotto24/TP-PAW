@@ -17,7 +17,6 @@ import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.BrandDto;
-import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
 
 /**
@@ -73,16 +72,8 @@ public final class BrandCatalogSupport {
         return Response.ok(BrandDto.from(brand, uriInfo)).build();
     }
 
-    public Response approveBrand(
-            final long id, final CatalogApprovalDto patch, final long actingAdminId, final UriInfo uriInfo) {
-        carBrandService.findById(id)
-                .orElseThrow(() -> new CarBrandNotFoundException(id));
-        if (Boolean.TRUE.equals(patch.getValidated())) {
-            adminService.validateCarBrand(id, actingAdminId);
-        }
-        final CarBrand updated = carBrandService.findById(id)
-                .orElseThrow(() -> new CarBrandNotFoundException(id));
-        return Response.ok(BrandDto.from(updated, uriInfo)).build();
+    public Response approveBrand(final long id, final long actingAdminId, final UriInfo uriInfo) {
+        return Response.ok(BrandDto.from(adminService.validateCarBrand(id, actingAdminId), uriInfo)).build();
     }
 
     public Response rejectBrand(final long id, final long actingAdminId) {

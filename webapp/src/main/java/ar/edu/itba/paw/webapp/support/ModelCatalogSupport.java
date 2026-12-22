@@ -117,13 +117,8 @@ public final class ModelCatalogSupport {
         return Response.ok(toDto(requireModel(modelId), uriInfo)).build();
     }
 
-    public Response approveModelIfRequested(
-            final long modelId, final boolean validated, final long actingAdminId, final UriInfo uriInfo) {
-        requireModel(modelId);
-        if (validated) {
-            adminService.validateCatalogEntry(modelId, actingAdminId);
-        }
-        return Response.ok(toDto(requireModel(modelId), uriInfo)).build();
+    public Response approveModel(final long modelId, final long actingAdminId, final UriInfo uriInfo) {
+        return Response.ok(toDto(adminService.validateCatalogEntry(modelId, actingAdminId), uriInfo)).build();
     }
 
     /** Admin {@code DELETE /models/{id}}: catalog rejection → {@code 204}. */

@@ -353,11 +353,12 @@ public class AdminServiceImplTest {
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
-        adminService.validateCatalogEntry(modelId, ACTING_ADMIN_ID);
+        final CarModel approved = adminService.validateCatalogEntry(modelId, ACTING_ADMIN_ID);
 
         // 3. Assert — brand stays validated; model validated by the SUT.
         Assertions.assertTrue(brand.isValidated());
-        Assertions.assertTrue(model.isValidated());
+        Assertions.assertSame(model, approved);
+        Assertions.assertTrue(approved.isValidated());
     }
 
     @Test
@@ -533,9 +534,23 @@ public class AdminServiceImplTest {
     }
 
     @Test
+    public void testValidateCarBrandReturnsTheApprovedBrand() {
+        // 1. Arrange
+        final CarBrand approved = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
+        Mockito.when(carBrandService.markAsValidated(3L)).thenReturn(approved);
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+
+        // 2. Act
+        final CarBrand result = adminService.validateCarBrand(3L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertSame(approved, result);
+    }
+
+    @Test
     public void testValidateCarBrandRejectsAnUnknownBrand() {
         // 1. Arrange
-        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.empty());
+        Mockito.when(carBrandService.markAsValidated(3L)).thenThrow(new CarBrandNotFoundException(3L));
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act and 3. Assert
