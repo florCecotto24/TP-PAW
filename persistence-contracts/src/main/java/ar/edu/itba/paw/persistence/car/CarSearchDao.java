@@ -12,7 +12,8 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 
 /**
  * Public car browse: the search with filters, the cheapest and newest shortcuts, similar cars, and the market
- * prices of a model. Only cars that are active, bookable and whose owner is not blocked.
+ * prices of a model. Only cars that are active, have some day still offered and whose owner is not blocked.
+ * {@code browseWallDate} is the first day that can be booked; null means today.
  */
 public interface CarSearchDao {
 
@@ -34,7 +35,7 @@ public interface CarSearchDao {
      */
     Page<CarCard> getMostRecentCarCards(int page, int pageSize, LocalDate browseWallDate, Long excludeOwnerUserId);
 
-    /** Public car-card search across {@code cars} joined with {@code car_availability}. */
+    /** Public browse with filters. The price filters compare the same "from" price the cards show. */
     Page<CarCard> searchCarCards(CarSearchCriteria criteria);
 
     /**

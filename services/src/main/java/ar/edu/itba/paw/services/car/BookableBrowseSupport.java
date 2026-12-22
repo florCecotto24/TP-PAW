@@ -10,7 +10,7 @@ import ar.edu.itba.paw.models.dto.car.CarCard;
 
 /**
  * Public browse/search without explicit rider dates relies on the DAO SQL predicate
- * {@code offered availability end_date >= browseWallDate} (COUNT and ID page share it).
+ * "some day still offered from {@code browseWallDate} on" (COUNT and ID page share it).
  * This helper only applies a bounded in-memory bookable check for small result sets
  * (e.g. similar cars), never materialising the full catalogue.
  */

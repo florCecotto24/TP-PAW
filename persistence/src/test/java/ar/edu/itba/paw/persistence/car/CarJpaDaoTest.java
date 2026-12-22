@@ -305,6 +305,148 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testSearchCarCardsHidesACarWithEveryUpcomingDayWithdrawn() {
+        // 1. Arrange — the withdrawal leaves only May to the offered row, before today.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "withdrawn",
+                t.plusDays(1));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(browseCriteria().build());
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
+        Assertions.assertEquals(0L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetMostRecentCarCardsHidesACarWithEveryUpcomingDayWithdrawn() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "withdrawn",
+                t.plusDays(1));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.getMostRecentCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
+        Assertions.assertEquals(0L, result.getTotalItems());
+    }
+
+    @Test
+    void testFindSimilarCarCardsHidesACarWithEveryUpcomingDayWithdrawn() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long referenceId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long offeredId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long withdrawnId = insertCar(
+                ownerId, "COR003", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(withdrawnId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
+        insertAvailability(withdrawnId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "withdrawn",
+                t.plusDays(1));
+
+        // 2. Act
+        final List<CarCard> similar =
+                searchDao.findSimilarCarCards(referenceId, 10, LocalDate.of(2026, 6, 2), null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(offeredId),
+                similar.stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testGetCheapestCarCardsOrdersAndPricesWithoutExpiredPeriods() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long cheapestId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long expiredCheapId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(cheapestId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        insertAvailability(expiredCheapId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
+        insertAvailability(expiredCheapId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.getCheapestCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(cheapestId, expiredCheapId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(new BigDecimal("50.00"), new BigDecimal("80.00")),
+                result.getContent().stream().map(CarCard::getDayPrice).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsFiltersByThePriceShownOnTheCard() {
+        // 1. Arrange — the card says 50.00, whatever the dearer period costs.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), "100.00", "offered", t);
+
+        // 2. Act
+        final Page<CarCard> result =
+                searchDao.searchCarCards(browseCriteria().minPrice(new BigDecimal("80.00")).build());
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
+    }
+
+    @Test
+    void testSearchCarCardsDoesNotFindACarByTheNeighborhoodOfACoveredPeriod() {
+        // 1. Arrange — the newer row moves the meeting point from neighborhood 5 to 22.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 5 WHERE car_id = ?", carId);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "60.00", "offered",
+                t.plusDays(1));
+        jdbcTemplate.update(
+                "UPDATE car_availability SET neighborhood_id = 22 WHERE car_id = ? AND day_price = 60", carId);
+
+        // 2. Act
+        final Page<CarCard> result =
+                searchDao.searchCarCards(browseCriteria().neighborhoodIds(List.of(5L)).build());
+
+        // 3. Assert
+        Assertions.assertTrue(result.getContent().isEmpty());
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarPriceWhenFilteringByNeighborhood() {
+        // 1. Arrange — the car meets in neighborhood 5 at 50.00 in June and in 22 at 100.00 in July.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), "100.00", "offered", t);
+        jdbcTemplate.update(
+                "UPDATE car_availability SET neighborhood_id = 22 WHERE car_id = ? AND day_price = 100", carId);
+
+        // 2. Act
+        final Page<CarCard> result =
+                searchDao.searchCarCards(browseCriteria().neighborhoodIds(List.of(22L)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(new BigDecimal("50.00")),
+                result.getContent().stream().map(CarCard::getDayPrice).collect(Collectors.toList()));
+    }
+
+    @Test
     void testFindActiveDayPricesForBrandModelPairsReturnsOneRowPerEligibleCarAcrossPairs() {
         // 1. Arrange — same fixture shape as the single-pair insight test, but requesting both
         // brand/model pairs in one batched call.
@@ -777,6 +919,13 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 now);
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM cars WHERE plate = ?", Long.class, plate);
+    }
+
+    private static CarSearchCriteria.Builder browseCriteria() {
+        return CarSearchCriteria.builder()
+                .browseWallDate(LocalDate.of(2026, 6, 2))
+                .page(0)
+                .uiPageSize(10);
     }
 
     private void insertOfferedAvailability(

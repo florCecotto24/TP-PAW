@@ -859,9 +859,11 @@ paths:
         - name: priceMin
           in: query
           schema: { type: number }
+          description: Mínimo del `dayPrice` que muestra el resumen del auto.
         - name: priceMax
           in: query
           schema: { type: number }
+          description: Máximo del `dayPrice` que muestra el resumen del auto.
         - name: priceMarket
           in: query
           style: form

@@ -387,7 +387,7 @@ public class CarServiceImpl implements CarService {
     public Page<CarCard> getCheapestCarCards(final int page, final int pageSize) {
         // Home browse intentionally does not exclude the viewer's own cars: owners want to see
         // how their own listings render alongside the rest of the catalog.
-        // Bookable eligibility is the DAO SQL predicate (offered end_date >= browseWallDate):
+        // Bookable eligibility is the DAO SQL predicate (some day still offered from browseWallDate on):
         // one COUNT + one ID page, memory O(pageSize) — no JVM catalogue materialisation.
         final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
         return carSearchDao.getCheapestCarCards(page, pageSize, minBookableWallDate, null);

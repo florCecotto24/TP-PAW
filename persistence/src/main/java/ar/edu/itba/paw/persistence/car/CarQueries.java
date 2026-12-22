@@ -74,6 +74,13 @@ final class CarQueries {
                 + " AND " + covers(afterEdge, dayAfter(edge)) + "))))";
     }
 
+    /** Derived table {@code (car_id, min_price)} with the "from" price of each car: only rows that decide a day from then on. */
+    static String fromPrices(final String notBeforeParam) {
+        return "(SELECT priced.car_id, MIN(priced.day_price) AS min_price FROM car_availability priced "
+                + "WHERE priced.kind = '" + KIND_OFFERED + "' AND " + decidesSomeDay("priced", notBeforeParam)
+                + " GROUP BY priced.car_id)";
+    }
+
     private static String isNewerRowOfSameCar(final String newer, final String row) {
         return newer + ".car_id = " + row + ".car_id AND (" + newer + ".created_at > " + row + ".created_at OR ("
                 + newer + ".created_at = " + row + ".created_at AND " + newer + ".id > " + row + ".id))";
