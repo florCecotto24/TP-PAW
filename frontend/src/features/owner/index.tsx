@@ -1,8 +1,7 @@
 import { lazy } from 'react';
 import type { RouteObject } from 'react-router-dom';
 
-// Ninguna de estas es la ruta index de la app (esa es browse Home, que se queda
-// eager) -> code-splitting seguro: solo se llega acá navegando.
+// None of these is the index route, so all of them can be lazy.
 const PublishCarPage = lazy(() => import('./PublishCarPage'));
 const MyCarsPage = lazy(() => import('./MyCarsPage'));
 const OwnerCarDetailPage = lazy(() => import('./OwnerCarDetailPage'));

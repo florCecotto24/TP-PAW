@@ -7,7 +7,7 @@ import type { To } from 'react-router-dom';
 import type { CarDetailLocationState } from '../../../routes/navigationState';
 import type { CarSummaryDto } from '../types';
 
-/** Tarjeta de auto para home/búsqueda — delega en {@link ConsumerCarCard}. */
+/** Car card of the home and the search. */
 export default function BrowseCarCard({
   car,
   href,

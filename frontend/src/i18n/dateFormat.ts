@@ -2,7 +2,7 @@ import { Spanish } from 'flatpickr/dist/l10n/es.js';
 import type { CustomLocale } from 'flatpickr/dist/types/locale';
 import type { Options } from 'flatpickr/dist/types/options';
 
-/** Zona horaria de negocio (Argentina). Alineado con AppTimezone.WALL_ZONE del backend. */
+/** Business time zone, the one of AppTimezone.WALL_ZONE in the backend. */
 export const APP_TIMEZONE = 'America/Argentina/Buenos_Aires';
 
 /** Today's calendar date (YYYY-MM-DD) in the business wall timezone — not the browser local TZ. */
@@ -19,7 +19,7 @@ export function wallTodayYmd(now: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Mapea el código i18next (`es`, `en`, …) a un locale BCP 47 para Intl. */
+/** The BCP 47 locale of an i18next language, for Intl. */
 export function resolveIntlLocale(language: string | undefined): string {
   const lang = (language || 'es').toLowerCase();
   if (lang.startsWith('es')) return 'es-AR';
@@ -30,7 +30,7 @@ export function isSpanishLanguage(language: string | undefined): boolean {
   return (language || 'es').toLowerCase().startsWith('es');
 }
 
-/** Tokens Flatpickr para el input visible (legacy: ES dd/MM/yyyy, EN MMM d, yyyy). */
+/** Flatpickr format of the visible input: dd/MM/yyyy in Spanish, MMM d, yyyy in English. */
 export function flatpickrDisplayDateFormat(language: string | undefined): string {
   return isSpanishLanguage(language) ? 'd/m/Y' : 'M j, Y';
 }
@@ -39,7 +39,7 @@ export function flatpickrLocale(language: string | undefined): CustomLocale | 'd
   return isSpanishLanguage(language) ? Spanish : 'default';
 }
 
-/** Opciones Flatpickr para inputs visibles: valor ISO en el modelo, formato local en pantalla. */
+/** Flatpickr options of an input that shows the local format and keeps an ISO value. */
 export function flatpickrLocalizedInputOptions(
   language: string | undefined,
 ): Pick<Options, 'locale' | 'dateFormat' | 'altInput' | 'altFormat'> {
@@ -95,7 +95,7 @@ function timeOptions(language: string | undefined): Intl.DateTimeFormatOptions {
   };
 }
 
-/** Fecha con hora en la zona de negocio. */
+/** Date and time in the business zone. */
 export function formatDateTime(value: string | null | undefined, language?: string): string {
   if (!value) return '';
   const d = new Date(value);
@@ -131,7 +131,7 @@ export function formatWallTime(hhmm: string | null | undefined, language?: strin
   }).format(d);
 }
 
-/** Fecha larga para reseñas y encabezados de chat (p. ej. "5 ene 2026" / "Jan 5, 2026"). */
+/** Long date of the reviews and the chat ("5 ene 2026", "Jan 5, 2026"). */
 export function formatDateLong(value: string | null | undefined, language?: string): string {
   if (!value) return '';
   const d = parseDateValue(value) ?? new Date(value);
@@ -145,7 +145,7 @@ export function formatDateLong(value: string | null | undefined, language?: stri
   }).format(d);
 }
 
-/** Hora corta en la zona de negocio. */
+/** Short time in the business zone. */
 export function formatTime(value: string | null | undefined, language?: string): string {
   if (!value) return '';
   const d = new Date(value);

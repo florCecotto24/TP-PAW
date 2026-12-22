@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { imageAssetUrl } from '../api/uri';
 import AuthenticatedImg from './ryden/media/AuthenticatedImg';
 
-/** Thumbnail de tarjeta de auto: usa {@code links.cover} cuando la API lo proyecta. */
+/** Picture of a car card: `links.cover` when the API sends one. */
 export default function CarCardImage({
   coverUri,
   authenticated = false,

@@ -34,7 +34,7 @@ export default function AdminCarsPage() {
   const [busyLink, setBusyLink] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingCarAction | null>(null);
 
-  // Filtros + página en la URL (?status=&page=N) — bookmarkeable, F5-safe, sanitizados (V-10).
+  // Filters and page live in the URL.
   const [searchParams, setSearchParams] = useSearchParams();
   const pageIndex = pageIndexFromParams(searchParams);
   const statusFilter = parseAdminCarStatus(searchParams);

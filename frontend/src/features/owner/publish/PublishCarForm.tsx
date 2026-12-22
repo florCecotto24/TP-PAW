@@ -41,9 +41,7 @@ const INITIAL_MINIMUM_RENTAL_DAYS = '1';
 
 
 
-// =============================================================================
-// (2) Formulario de publicación.
-// =============================================================================
+// Publish form
 export default function PublishCarForm({
   onPublished,
 }: {
@@ -55,7 +53,6 @@ export default function PublishCarForm({
 
   const catalog = useCatalogChoice(() => setError(errorMessage(null, 'owner.errors.catalogLoad')));
 
-  // Atributos del auto.
   const [plate, setPlate] = useState('');
   const [year, setYear] = useState('');
   const [transmission, setTransmission] = useState<Transmission>(INITIAL_TRANSMISSION);
@@ -76,7 +73,7 @@ export default function PublishCarForm({
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  /** Categoría solo al crear un modelo nuevo ("Otro…"); si el modelo ya existe en catálogo, viene de la BD. */
+  /** Only for a new model: an existing one brings its own. */
   const showCategory = catalog.asksType;
 
   const dirty = catalog.dirty
@@ -255,7 +252,7 @@ export default function PublishCarForm({
 
                 <CatalogFields choice={catalog} idPrefix="publish" />
 
-                {/* ── Datos del auto ──────────────────────────────── */}
+                {/* Car */}
                 <h6 className="fw-semibold text-secondary text-uppercase mb-3 mt-4" style={{ letterSpacing: '.04em' }}>
                   {t('owner.publish.carSection')}
                 </h6>

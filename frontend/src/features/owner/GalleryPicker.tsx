@@ -9,11 +9,8 @@ import {
   validateGalleryFiles,
 } from './publishCarValidation';
 
-// Selector de galería del formulario de publicación:
-// permite elegir VARIAS fotos/videos (acumulando entre selecciones, sin duplicar),
-// muestra una previsualización de cada archivo, deja quitarlos y elegir cuál es la
-// foto "principal" (portada). Al cambiar la selección o la portada emite la lista
-// ORDENADA con la portada primero (displayOrder 0 ⇒ principal en el backend).
+// Gallery of the publish form: several photos and videos, each with its preview, one of them the cover. It gives the list
+// with the cover first.
 
 function isAllowedMedia(file: File): boolean {
   const t = (file.type || '').toLowerCase();
@@ -26,7 +23,7 @@ function isAllowedMedia(file: File): boolean {
 }
 
 export interface GalleryPickerProps {
-  /** Recibe los archivos en orden final (portada primero), listos para subir. */
+  /** Receives the files in their final order, the cover first. */
   onChange: (orderedFiles: File[]) => void;
   /** Id of the file input, so a form can move focus to it. */
   inputId?: string;
@@ -45,14 +42,12 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
   const [error, setError] = useState<string | null>(null);
   const [coverConfirm, setCoverConfirm] = useState(false);
 
-  // Object URLs DERIVADAS de files (no en estado): así la preview nunca queda un
-  // render atrasada respecto a files (evita thumbnails rotos/parpadeo al
-  // agregar/quitar). Se revocan las anteriores cuando cambia la lista o al
-  // desmontar.
+  // Built from `files` instead of kept in state, so the preview is never one render behind. The old ones are revoked when the
+  // list changes and on unmount.
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
-  // La portada debe ser una imagen; default = primera imagen.
+  // The cover has to be a picture; by default, the first one.
   const defaultCoverIndex = useCallback((list: File[]): number => {
     const idx = list.findIndex(isGalleryImageFile);
     return idx >= 0 ? idx : 0;
@@ -77,8 +72,7 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
     if (inputRef.current) inputRef.current.value = ''; // lets the same file be chosen again
     if (incoming.length === 0) return;
 
-    // Descartamos los inválidos individualmente (avisando) en vez de abortar todo
-    // el lote por un solo archivo no soportado.
+    // An unsupported file is left out with a notice; the others stay.
     const valid = incoming.filter(isAllowedMedia);
     if (valid.length < incoming.length) setError(t('owner.publish.errors.notGalleryMedia'));
     if (valid.length === 0) return;

@@ -24,7 +24,7 @@ async function encodeChatMessageBody(
   return encodeMultipart(parts);
 }
 
-/** Envía un mensaje de chat con progreso de subida (multipart vía XHR). */
+/** Sends a chat message and reports the progress of the upload, which fetch cannot do. */
 export async function sendChatMessage(
   messagesUri: string,
   body: string,

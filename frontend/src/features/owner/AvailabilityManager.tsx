@@ -29,11 +29,9 @@ import type {
   OfferedStretchDto,
 } from './types';
 
-// Calendario de disponibilidad: dibuja un calendario inline read-only del mes (vía Flatpickr) con los días
-// reservables marcados y su precio por día; al clickear un día resalta la tarjeta
-// del tramo que lo cubre. Debajo lista los tramos ofrecidos del mes (días seguidos
-// que decide un mismo período). Editar carga el período guardado del que sale el
-// tramo (`links.availability`); retirar quita solo los días del tramo.
+// Availability calendar of the owner. It marks the bookable days of the month with their price, and a click on a day
+// highlights the card of its segment. Below, the segments offered that month (days in a row that one period decides).
+// Editing loads the stored period (`links.availability`); withdrawing removes only the days of the segment.
 
 function currentMonth(): string {
   const ymd = wallTodayYmd();
@@ -125,8 +123,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
       .then((res) => {
         if (!active) return;
         const data = res.data;
-        // Basta 1 peer del mismo modelo (min===max es válido;
-        // PriceMarketInsightCard expande la barra a 0…2×mercado sin spread).
+        // One other car of the same model is enough: with min === max the card widens the bar by itself.
         if (data != null && data.sampleCount >= 1) {
           setPriceInsight({
             minPrice: data.minPrice,
@@ -159,13 +156,12 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car.links['bookable-segments'], reloadTick]);
 
-  // El aviso de guardado o el error quedan arriba del calendario: se traen a la vista.
+  // The notice and the error are above the calendar, so the page scrolls to them.
   useEffect(() => {
     if (notice || error) alertsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }, [notice, error]);
 
-  // Calendario inline read-only del mes: marca los días reservables con su precio
-  // por día y, al hacer clic en un día, resalta la tarjeta del período que lo cubre.
+  // Marks the bookable days with their price; a click highlights the card that covers the day.
   const ownerCalendarOptions = useMemo<Options>(() => {
     const enable = periods
       .map((p) => {
@@ -178,8 +174,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
     const firstDay = periods
       .map((p) => (p.from < monthStart ? monthStart : p.from))
       .sort()[0];
-    // OJO: flatpickr rompe si enable/disable llegan === undefined (parseDateRules
-    // hace .slice sobre undefined). Sólo seteamos la clave que corresponde.
+    // Flatpickr breaks when enable or disable is `undefined`, so only the one that applies is set.
     const opts: Options = {
       inline: true,
       mode: 'single',
@@ -237,7 +232,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
   const onCalendarDayClick = useCallback((dates: Date[]) => {
     if (dates.length === 0) return;
     const d = ymd(dates[0]);
-    // Si varios períodos cubren el día, gana el más reciente (último en la lista).
+    // When several cover the day, the newest one decides it.
     const covering = periods.filter((p) => p.from <= d && d <= p.to);
     const best = covering.length > 0 ? covering[covering.length - 1] : null;
     setHighlightedKey(best ? stretchIdentity(best) : null);
@@ -247,8 +242,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
     formSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }
 
-  // El tramo trae sus propias fechas y la ubicación pública (sin número): el
-  // formulario se llena con el período guardado, que es el recurso que se edita.
+  // The segment has the public location, without the street number, so the form is filled from the stored period.
   useEffect(() => {
     if (!editingLink) return undefined;
     let active = true;
@@ -282,7 +276,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
     setError(null);
     setNotice(null);
     if (!period) {
-      // Un período nuevo decide sus días por encima de los que ya están: se avisa antes.
+      // A new period decides its days over the older ones, so the owner is told first.
       setBusy(true);
       try {
         const covered = stretchesInRange(

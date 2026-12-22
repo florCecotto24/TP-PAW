@@ -1,15 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-// Estilos globales: Bootstrap 5 + íconos, luego el tema Ryden (sobrescribe Bootstrap).
-// Orden de estilos y scripts globales: importa para la cascada.
+// Global styles. The order matters: Bootstrap, then the theme that overrides it.
 import 'bootstrap/dist/css/bootstrap.min.css';
 // The build trims this sheet to the bi-* names written whole in src (build/bootstrapIconsSubset.ts).
 import 'bootstrap-icons/font/bootstrap-icons.css';
 // Self-hosted variable fonts: Vite fingerprints the woff2 files; unicode-range loads only the subsets in use.
 import '@fontsource-variable/montserrat/wght.css';
 import '@fontsource-variable/encode-sans/wght.css';
-// Flatpickr base styles ANTES de styles/components/*.css, que trae los overrides del tema
-// Ryden para los calendarios inline (galería de precios por día, días reservados…).
+// Before styles/components/*.css, which override it for the inline calendars.
 import 'flatpickr/dist/flatpickr.css';
 import './styles/components/forms-and-modals.css';
 import './styles/components/search-car-detail-reservations.css';

@@ -103,7 +103,7 @@ export interface LogoutConfirmModalProps {
   onConfirm: () => void;
 }
 
-/** Modal de confirmación de logout (extraído de {@code navbar.tag}). */
+/** Asks to confirm the logout. */
 export function LogoutConfirmModal({ open, onClose, onConfirm }: LogoutConfirmModalProps) {
   const { t } = useTranslation();
 

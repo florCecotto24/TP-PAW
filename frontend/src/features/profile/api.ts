@@ -6,17 +6,11 @@ import { removeFavorite as removeFavoriteResource } from '../browse/favoritesApi
 import type { CarSummaryDto, DocumentType, UserDto, UserPatchDto } from './types';
 import type { ReviewDto } from '../browse/types';
 
-// =============================================================================
-// Capa de acceso a la API para el área PROFILE.
-// -----------------------------------------------------------------------------
-// Todas las operaciones sobre sub-recursos siguen links tipados del DTO usuario.
-// La URN `self` no autoriza a que el cliente infiera rutas ni ACLs derivadas.
-// =============================================================================
+// Requests of the profile feature. Every sub-resource is reached through the links of the user.
 
 /**
- * GET /users/{id} → UserDto. Por defecto pide la vista PÚBLICA (sirve para perfiles ajenos). Para el
- * perfil propio pasá `{ private: true }`: el server devuelve email/cbu/etc. bajo el media type privado
- * (solo self/admin; 403 si no corresponde). Son DOS representaciones, no el mismo type recortado.
+ * The public view of a user by default. With `{ private: true }`, the private one, which the API gives only to that user and
+ * to an admin.
  */
 export async function fetchUser(userUri: string, opts?: { private?: boolean }): Promise<UserDto> {
   const accept = opts?.private ? MediaTypes.userPrivate : MediaTypes.user;
@@ -24,7 +18,7 @@ export async function fetchUser(userUri: string, opts?: { private?: boolean }): 
   return res.data;
 }
 
-/** PATCH /users/{id} con solo los campos cambiados (perfil propio → vista privada en la respuesta). */
+/** Sends only the fields that changed; the answer is the private view. */
 export async function patchUser(userUri: string, patch: UserPatchDto): Promise<UserDto> {
   const res = await sessionClient.patch<UserDto>(userUri, patch, {
     accept: MediaTypes.userPrivate,
@@ -51,7 +45,7 @@ export async function deleteProfilePicture(user: UserDto): Promise<void> {
   await sessionClient.del(path);
 }
 
-/** Link tipado de un documento (license/identity) — para subir, borrar y descargar. */
+/** Link of a document, to upload, delete or open it. */
 export function documentPath(user: UserDto, type: DocumentType): string {
   const path = type === 'identity'
     ? user.links?.identityDocument
@@ -60,7 +54,7 @@ export function documentPath(user: UserDto, type: DocumentType): string {
   return path;
 }
 
-/** Sube al link tipado del documento (raw octet-stream body). */
+/** Uploads the file to the link of the document. */
 export async function uploadDocument(
   user: UserDto,
   type: DocumentType,
@@ -73,27 +67,20 @@ export async function uploadDocument(
   });
 }
 
-/** Elimina mediante el link tipado del documento. */
+/** Deletes the document. */
 export async function deleteDocument(user: UserDto, type: DocumentType): Promise<void> {
   await sessionClient.del(documentPath(user, type));
 }
 
 /**
- * Abre un documento (license/identity) en una pestaña nueva.
- *
- * El GET del documento exige `Authorization` (self/admin) y devuelve binario
- * (octet-stream / image / pdf). Un `<a href>` plano NO manda el Bearer token
- * (auth stateless por header, no cookies) → daría 401/403. Por eso replicamos
- * el viewer: se baja el binario autenticado (vía el cliente
- * central, con el mismo reintento 401→refresh que cualquier otro request), se
- * crea un blob URL y se abre en una pestaña nueva. Devuelve false si falla
- * (p.ej. no subido, o el navegador bloqueó el popup).
+ * Opens a document in a new tab. Its GET needs the `Authorization` header, which a plain `<a href>` does not send, so the
+ * bytes are fetched first and opened as a blob URL. `false` when it cannot be opened.
  */
 export async function openDocument(user: UserDto, type: DocumentType): Promise<boolean> {
   return openAuthenticatedBinary(documentPath(user, type));
 }
 
-/** Path de la colección de favoritos del usuario. */
+/** Link of the favorites of the user. */
 export function favoritesPath(user: UserDto): string {
   const path = user.links?.favorites;
   if (!path) throw new Error('profile.favorites.missingLink');
@@ -148,14 +135,12 @@ export async function fetchUserCars(carsLink: string) {
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
-/** Link a las reseñas recibidas por el usuario (GET /reviews?recipientUserId=). */
+/** Link of the reviews the user received. */
 export function userReviewsLink(user: UserDto): string | null {
   return user.links?.reviews ?? null;
 }
 
-/**
- * GET reseñas recibidas navegando user.links.reviews (colección canónica).
- */
+/** A page of the reviews the user received. */
 export async function getUserReviews(
   reviewsLink: string,
 ): Promise<{ data: ReviewDto[]; total: number }> {

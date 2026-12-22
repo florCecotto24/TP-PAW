@@ -1,6 +1,4 @@
-// Traducciones del área ADMIN. Todas las claves van bajo el prefijo `admin.`
-// (LINEAMIENTOS §3 i18n client-side). El host merge-ea estos recursos con los
-// globales; estas claves no colisionan con `error.*` ni `app.*`.
+// Texts of the admin feature (`admin.`), merged in src/i18n/index.ts.
 
 export const adminI18n = {
   es: {

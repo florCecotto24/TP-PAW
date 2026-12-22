@@ -2,11 +2,8 @@ import { lazy } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import AdminLayout from './components/AdminLayout';
 
-// Code-splitting: el área admin es solo para rol ADMIN, así que sus páginas se
-// cargan bajo demanda (no inflan el bundle inicial de visitantes anónimos /
-// usuarios comunes). `AdminLayout` (shell + guard + nav) queda eager porque es
-// el punto de entrada de `/admin`; el `<Suspense>` que cubre estos lazy() vive
-// en su `<Outlet>`.
+// The admin pages load on demand, since only an admin sees them. AdminLayout is not lazy: it holds the guard, the nav and
+// the Suspense that covers them.
 const AdminPanelPage = lazy(() => import('./pages/AdminPanelPage'));
 const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
 const AdminCreateUserPage = lazy(() => import('./pages/AdminCreateUserPage'));

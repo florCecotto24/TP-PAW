@@ -17,8 +17,7 @@ export default function AdminLayout({ showNav = true }: AdminLayoutProps) {
         </div>
       ) : null}
       <div className={`container pb-4${showNav ? '' : ' pt-5'}`}>
-        {/* Suspense boundary para las sub-páginas lazy del área admin: mantiene el
-            shell + nav montados mientras carga el chunk de la sección activa. */}
+        {/* Keeps the shell and the nav mounted while the chunk of a section loads. */}
         <Suspense fallback={<LoadingBlock variant="page" className="py-4" />}>
           <Outlet />
         </Suspense>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/** Ejemplos que rota el placeholder animado de la búsqueda. */
+/** Examples that the placeholder of the search bar shows in turn. */
 export const SEARCH_PLACEHOLDER_EXAMPLES = [
   'BMW X5...',
   'Volkswagen Golf...',
@@ -13,8 +13,7 @@ export const SEARCH_PLACEHOLDER_EXAMPLES = [
 const ROTATE_MS = 2800;
 
 /**
- * Rota placeholders de ejemplo en el input de búsqueda.
- * Se detiene con focus / texto; reanuda al blur si el campo queda vacío.
+ * Shows example searches in the placeholder. It stops on focus or with text, and goes on after a blur if the field is empty.
  */
 export function useAnimatedSearchPlaceholder(
   inputRef: RefObject<HTMLInputElement | null>,

@@ -1,11 +1,9 @@
-// Tipos del área BROWSE, derivados de openapi.yaml.
-// Todas las representaciones de lectura traen un bloque `links` (hipermedia):
-// se navega por esos links, nunca se arman URLs a mano.
+// Types of the browse feature, from openapi.yaml.
 
 import type { Links } from '../../api/types';
 import type { PriceMarketPosition } from '../../components/ryden/car/CarCard';
 
-// --- Enums del dominio (openapi.yaml §components/schemas) ---------------------
+// --- Domain enums -------------------------------------------------------------
 export type CarType =
   | 'sedan'
   | 'hatchback'
@@ -53,12 +51,7 @@ export const CAR_SORTS: readonly CarSort[] = [
   'name',
 ];
 
-/**
- * Links de un CarDto. `self` siempre presente (heredado de Links); el resto
- * según openapi: self, owner, model, brand, price-insight, cover, pictures,
- * availabilities, bookable-segments, insurance, reviews, similar. Se tipan
- * como opcionales porque no toda vista trae todos.
- */
+/** Links of a car. Only `self` is always there: each representation has its own. */
 export interface CarLinks {
   self: string;
   owner?: string;
@@ -76,7 +69,7 @@ export interface CarLinks {
   [rel: string]: string | undefined;
 }
 
-/** Teaser de auto para colecciones (browse, favoritos, mis autos). */
+/** Car of a collection. */
 export interface CarSummaryDto {
   brandName: string;
   modelName: string;
@@ -89,7 +82,7 @@ export interface CarSummaryDto {
   links: CarLinks;
 }
 
-/** DTO de auto (lectura completa). No expone id propio; la identidad vive en links.self. */
+/** Full representation of a car. */
 export interface CarDto {
   year?: number | null;
   powertrain: Powertrain;
@@ -106,7 +99,7 @@ export interface CarDto {
   links: CarLinks;
 }
 
-/** DTO de período de disponibilidad. links: self, car, neighborhood. */
+/** Availability period. links: self, car, neighborhood. */
 export interface AvailabilityDto {
   startDate: string;
   endDate: string;
@@ -119,7 +112,7 @@ export interface AvailabilityDto {
   links: { self?: string; car?: string; neighborhood?: string; [rel: string]: string | undefined };
 }
 
-/** DTO de imagen/video. Los bytes se sirven en links.self (binario, sin versionar). */
+/** Picture or video of a car. links.self serves the bytes. */
 export interface PictureDto {
   displayOrder: number;
   kind: 'image' | 'video';
@@ -127,7 +120,7 @@ export interface PictureDto {
   links: Links & { car?: string };
 }
 
-/** DTO de reseña. links: self, reservation, car, author, image (si hay). */
+/** Review. links: self, reservation, car, author, and image if it has one. */
 export interface ReviewDto {
   rating?: number | null;
   comment?: string | null;
@@ -141,7 +134,7 @@ export interface ReviewDto {
   };
 }
 
-/** DTO de barrio (filtro de búsqueda). */
+/** Neighborhood of the search filter. */
 export interface NeighborhoodDto {
   name: string;
   links: Links;

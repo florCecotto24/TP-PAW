@@ -13,7 +13,7 @@ export interface FlatpickrCalendarProps {
   options: Options;
   /** onChange unificado: recibe las fechas seleccionadas. */
   onChange?: (dates: Date[]) => void;
-  /** clase para el contenedor (p.ej. owner-cal-container / detail-reservation-panel). */
+  /** Class of the container (owner-cal-container, detail-reservation-panel). */
   className?: string;
 }
 
@@ -21,7 +21,7 @@ export default function FlatpickrCalendar({ options, onChange, className }: Flat
   const { i18n } = useTranslation();
   const nodeRef = useRef<HTMLDivElement>(null);
   const fpRef = useRef<Instance | null>(null);
-  // Mantener el onChange más reciente sin recrear el calendario.
+  // Keeps the latest onChange without creating the calendar again.
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -42,19 +42,15 @@ export default function FlatpickrCalendar({ options, onChange, className }: Flat
       fpRef.current?.destroy();
       fpRef.current = null;
     };
-    // Recreamos sólo cuando cambian las opciones serializables relevantes o el idioma.
+    // Created again only when the serializable options or the language change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(serializableOptions(options)), i18n.language]);
 
   return <div className={className}><div ref={nodeRef} /></div>;
 }
 
-// Sólo las opciones "de datos" disparan recreación; las funciones (onDayCreate) se
-// capturan en el closure inicial y no son comparables por JSON.
-// NOTA: enable/disable se asumen *array-valued* en todos nuestros call sites
-// (rangos de fechas), por eso JSON.stringify los compara bien. Si alguna vez se
-// pasara una función en enable/disable (forma que Flatpickr también acepta),
-// quedaría fuera de la comparación y el calendario no se recrearía al cambiarla.
+// Only the options that are data create the calendar again. The functions (onDayCreate) stay in the first closure, since
+// JSON cannot compare them. enable and disable must be arrays here: a function in them would not be noticed.
 function serializableOptions(options: Options): Record<string, unknown> {
   const { onDayCreate, onMonthChange, ...rest } = options as Record<string, unknown>;
   void onDayCreate;
@@ -72,7 +68,7 @@ export function ymd(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-/** Inicio de día (hora de pared local) desde 'YYYY-MM-DD'. */
+/** Start of the day (wall time) of a 'YYYY-MM-DD'. */
 export function dayStartFromYmd(s: string): Date | null {
   if (!s || s.length < 10) return null;
   const p = s.substring(0, 10).split('-');
@@ -80,7 +76,7 @@ export function dayStartFromYmd(s: string): Date | null {
   return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
 }
 
-/** Fin de día (hora de pared local) desde 'YYYY-MM-DD'. */
+/** End of the day (wall time) of a 'YYYY-MM-DD'. */
 export function dayEndFromYmd(s: string): Date | null {
   if (!s || s.length < 10) return null;
   const p = s.substring(0, 10).split('-');

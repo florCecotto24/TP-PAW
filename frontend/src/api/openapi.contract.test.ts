@@ -90,7 +90,7 @@ function vendorJsonMediaTypes(yaml: string): Set<string> {
   );
 }
 
-/** Estados del contrato — deben coincidir con openapi ReservationStatus. */
+/** They must match `ReservationStatus` in openapi.yaml. */
 const FRONTEND_RESERVATION_STATUSES: ReservationStatus[] = [
   'pending',
   'accepted',

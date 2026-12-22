@@ -34,7 +34,7 @@
     <listener-class>ar.edu.itba.paw.webapp.listener.SessionTrackingDisablingListener</listener-class>
   </listener>
 
-  <!-- 1. La API REST la atiende el filtro Jersey bajo /api/* (recursos JAX-RS en /users, /cars, …). -->
+  <!-- 1. Jersey serves the REST API under /api/* as a filter. -->
 
   <filter>
     <filter-name>spaFallbackFilter</filter-name>
@@ -153,7 +153,7 @@
     <url-pattern>/</url-pattern>
   </servlet-mapping>
 
-  <!-- 2. Archivos estáticos -> servlet por defecto -->
+  <!-- 2. Static files: default servlet -->
   <servlet-mapping>
     <servlet-name>default</servlet-name>
     <url-pattern>/assets/*</url-pattern>

@@ -2,7 +2,7 @@ import CarCard, { type CarCardProps } from './CarCard';
 import type { To } from 'react-router-dom';
 import type { AppLinkTarget } from '../../../routes/navigationState';
 
-/** Datos mínimos de tarjeta de consumidor para grids de browse. */
+/** What a card of the browse grids needs. */
 export interface ConsumerCarCardData {
   carId: number;
   model: string;
@@ -29,7 +29,7 @@ export interface ConsumerCarCardProps {
   overlay?: CarCardProps['overlay'];
 }
 
-/** Espejo de {@code ryden-car:consumerCarCard}: envuelve {@link CarCard} con periodo día. */
+/** A {@link CarCard} with its price per day. */
 export default function ConsumerCarCard({
   card,
   image,

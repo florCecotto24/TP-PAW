@@ -10,11 +10,11 @@ export interface ReviewCardProps {
   dateLabel: string;
   rating: number;
   comment?: string | null;
-  /** Foto adjunta a la reseña (no el avatar del autor): el original, que abre el link. */
+  /** Picture attached to the review, in full size: the target of the link. */
   imageUrl?: string | null;
-  /** Copia reducida que se muestra en la tarjeta; si falta, se usa {@code imageUrl}. */
+  /** Reduced copy that the card shows; `imageUrl` when missing. */
   imagePreviewUrl?: string | null;
-  /** Foto de perfil del autor; si falta, se muestran iniciales. */
+  /** Profile picture of the author; the initials when missing. */
   avatarUrl?: string | null;
 }
 

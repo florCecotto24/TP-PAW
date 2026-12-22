@@ -18,11 +18,7 @@ export interface CatalogSelectProps {
   disabledPlaceholder?: string;
 }
 
-/**
- * Dropdown de catálogo con buscador, para elegir marca y modelo,
- * sin depender del JS de Bootstrap (estado propio + click-outside, misma técnica
- * que el menú de avatar de `MyProfilePage.tsx`).
- */
+/** Searchable dropdown for the brand and the model. It keeps its own state instead of using the JS of Bootstrap. */
 export default function CatalogSelect({
   id,
   placeholder,

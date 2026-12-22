@@ -53,8 +53,7 @@ export default function AdminReservationChatPage() {
 
   const messagesPath = messagesLinkQuery.data ?? '';
 
-  // La página del chat vive en la URL (?page=N, 0-based como SearchPage) -> bookmarkeable
-  // y resiste refresh: sin state se resuelve messages vía GET reserva (self canónico + links.messages).
+  // The page of the chat lives in the URL (0-based). After a refresh the messages come from the links of the reservation.
   const pageIndex = pageIndexFromParams(searchParams);
 
   const list = usePagedList<MessageDto>(messagesPath, MediaTypes.message, pageIndex + 1, undefined, [

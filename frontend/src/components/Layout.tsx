@@ -30,8 +30,7 @@ export default function Layout() {
         />
       ) : null}
       <main>
-        {/* Suspense boundary: cubre las páginas lazy-loadeadas de browse
-            (excepto Home), owner, reservations, profile y admin. */}
+        {/* Covers the lazy pages: every one but Home. */}
         <Suspense fallback={<LoadingBlock variant="page" className="py-5" />}>
           <Outlet />
         </Suspense>

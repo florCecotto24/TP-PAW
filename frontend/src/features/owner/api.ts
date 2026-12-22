@@ -1,6 +1,4 @@
-// Adaptador de la API para el área OWNER. Centraliza llamadas y MIME types para
-// que las páginas queden delgadas. Sigue el contrato (vendor MIME, hipervínculos,
-// paginación por header). Reusa el cliente del core (sessionClient).
+// Requests of the owner feature.
 
 import { queryClient } from '../../queryClient';
 import { sessionClient } from '../../session/sessionStore';
@@ -29,11 +27,7 @@ import type {
   PictureDto,
 } from './types';
 
-// Las URN de los DTOs son del tipo "/cars/42". Las rutas del SPA usan :id, así
-// que necesitamos pasar de URN -> id y de id -> URN (sin armar URLs "a mano":
-// reconstruimos la MISMA URN canónica que la API ya nos dio en `links.self`).
-// idFromUri vive en api/uri (helper compartido); se re-exporta para no tocar
-// los call sites que lo importan desde aquí.
+// Exported again for the callers that import it from here.
 export { idFromUri };
 
 /** After the owner changes a car, its public page, the search and the home read it again instead of the cached copy. */
@@ -43,16 +37,14 @@ async function refreshingPublicViews<T>(request: Promise<ApiResponse<T>>): Promi
   return response;
 }
 
-// ---- Publisher / prerequisitos (identidad + CBU) ----
-// Antes de publicar hay que tener (a) identidad cargada y (b) CBU: los dos salen del recurso user.
+// Publishing needs the identity document and the CBU, both in the user.
 
-/** GET /users/{id} → UserDto (para releer identidad/cbu tras cargarlos). Es el usuario propio
- *  (publisher), así que pide la vista PRIVADA: necesita el cbu, que no viaja en la vista pública. */
+/** The private view of the own user: the public one has no CBU. */
 export function fetchUser(userUri: string): Promise<ApiResponse<UserDto>> {
   return sessionClient.get<UserDto>(userUri, { accept: MediaTypes.userPrivate });
 }
 
-/** PATCH /users/{id} con { cbu } (carga del CBU del publisher; respuesta en vista privada). */
+/** Saves the CBU. */
 export function patchCbu(userUri: string, cbu: string): Promise<ApiResponse<UserDto>> {
   return sessionClient.patch<UserDto>(userUri, { cbu }, {
     accept: MediaTypes.userPrivate,
@@ -60,12 +52,7 @@ export function patchCbu(userUri: string, cbu: string): Promise<ApiResponse<User
   });
 }
 
-/**
- * Sigue `user.links.identityDocument` para subir el documento de identidad.
- * Mismo mecanismo que usa el área PROFILE y reservas. Tras subirlo, la identidad
- * queda "en revisión" (identityValidated lo fija el admin), pero el documento ya
- * está en el sistema y el prerequisito de publicación se considera cumplido.
- */
+/** Uploads the identity document to its link. An admin validates it later, but it already lets the user publish. */
 export function uploadIdentityDocument(
   user: UserDto,
   file: File,
@@ -79,7 +66,7 @@ export function uploadIdentityDocument(
   });
 }
 
-// ---- Catálogo ----
+// Catalog
 /** Every brand of the catalog, page after page: the picker shows the whole list. */
 export function fetchBrands(): Promise<ApiResponse<BrandDto[]>> {
   return followAllPages<BrandDto>(sessionClient, getCollectionPath('brands'), { accept: MediaTypes.brand });
@@ -149,12 +136,7 @@ export function fetchCar(carSelf: string): Promise<ApiResponse<CarDto>> {
   return sessionClient.follow<CarDto>(carSelf, { accept: MediaTypes.carPrivate });
 }
 
-/**
- * POST /cars como multipart/form-data: parte `car` (JSON, sin filename),
- * `pictures` e `insurance` opcional. El body se arma a mano con boundary
- * explícito: si el browser manda `multipart/form-data` sin boundary, Jersey
- * responde 400 genérico ({@code BadRequestException} / ~68 bytes).
- */
+/** POST /cars as multipart: `car` (JSON, without file name), `pictures` and, optionally, `insurance`. */
 export async function publishCar(
   car: CarCreateDto,
   pictures: File[],
@@ -275,7 +257,7 @@ export function withdrawStretch(
   }));
 }
 
-// ---- Gallery (sub-recurso débil) ----
+// Gallery
 export async function fetchPictures(car: CarDto): Promise<ApiResponse<PictureDto[]>> {
   const pictures = car.links.pictures;
   if (!pictures) throw new Error('owner.pictures.missingLink');
@@ -317,7 +299,7 @@ export function deletePicture(picture: PictureDto): Promise<ApiResponse<unknown>
   return refreshingPublicViews(sessionClient.del(self, { accept: MediaTypes.picture }));
 }
 
-// ---- Insurance (binario, con el tipo del archivo, PUT) ----
+// Insurance
 export function uploadInsurance(car: CarDto, file: File): Promise<ApiResponse<unknown>> {
   const insurance = car.links.insurance;
   if (!insurance) throw new Error('owner.insurance.missingLink');
@@ -339,7 +321,7 @@ export function deleteInsurance(car: CarDto): Promise<ApiResponse<unknown>> {
   return sessionClient.del(insurance);
 }
 
-// ---- Neighborhoods (catálogo para el select de disponibilidad) ----
+// Neighborhoods
 export function fetchNeighborhoods(): Promise<ApiResponse<NeighborhoodDto[]>> {
   return sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
     accept: MediaTypes.neighborhood,

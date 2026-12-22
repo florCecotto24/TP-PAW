@@ -1,16 +1,14 @@
 /**
- * Multipart encoder propio.
- *
- * Evita depender de que el browser arme `Content-Type: multipart/form-data; boundary=…`.
- * Si el header llega sin boundary, Jersey responde 400 genérico (~68 bytes).
+ * Builds a multipart body with its boundary. Jersey answers a 400 when the `Content-Type` arrives without one, so it is
+ * not left to the browser.
  */
 
 export type MultipartPart = {
   name: string;
   value: Blob | string | ArrayBuffer | Uint8Array;
-  /** Si se omite, la parte va sin filename (p.ej. JSON `car`). */
+  /** Without it the part has no file name (the JSON part `car`). */
   filename?: string;
-  /** Content-Type de la parte; si falta y value es Blob, se usa `value.type`. */
+  /** Type of the part; a Blob without it uses `value.type`. */
   contentType?: string;
 };
 
@@ -22,7 +20,7 @@ function newBoundary(): string {
   return `----RydenFormBoundary${rand}`;
 }
 
-/** Evita romper el framing multipart con CR/LF/comillas en el filename. */
+/** CR, LF or quotes in a file name would break the multipart framing. */
 export function sanitizeMultipartFilename(name: string): string {
   return name.replace(/[\r\n"]/g, '_');
 }
@@ -53,10 +51,7 @@ function partContentType(part: MultipartPart): string {
   return '';
 }
 
-/**
- * Arma un body multipart + el Content-Type con boundary incluido.
- * El caller debe mandar ese Content-Type tal cual (no dejar que el browser lo invente).
- */
+/** The body and the `Content-Type` that names its boundary. The caller sends that header as it is. */
 export async function encodeMultipart(
   parts: MultipartPart[],
 ): Promise<{ body: Uint8Array; contentType: string }> {

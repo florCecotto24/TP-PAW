@@ -49,10 +49,10 @@ export interface ReceiptUploadPickerProps {
   id?: string;
   disabled?: boolean;
   busy?: boolean;
-  /** Tras confirmar, el padre sube el archivo; el picker se limpia solo si onConfirm resuelve. */
+  /** The parent uploads the file; the picker is cleared only if onConfirm resolves. */
   onConfirm: (file: File) => void | Promise<void>;
   className?: string;
-  /** Si se omite, usa las claves de comprobante de reserva (`res.confirmation.*`). */
+  /** By default, the keys of the reservation receipts (`res.confirmation.*`). */
   labels?: ConfirmedUploadPickerLabels;
   accept?: string;
   maxBytes?: number;
@@ -60,8 +60,7 @@ export interface ReceiptUploadPickerProps {
 }
 
 /**
- * Flujo de subida con confirmación: elegir archivo → preview →
- * confirmar. Sirve para comprobantes de pago/reintegro, seguro, docs KYC, etc.
+ * Upload with a confirmation: choose a file, see it, confirm. For payment and refund receipts, insurance and documents.
  */
 export default function ReceiptUploadPicker({
   id,

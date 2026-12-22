@@ -11,9 +11,7 @@ export interface PasswordFieldProps {
   isInvalid?: boolean;
 }
 
-/**
- * Input de contraseña con botón de mostrar/ocultar.
- */
+/** Password input with a button that shows or hides it. */
 export default function PasswordField({
   id,
   value,

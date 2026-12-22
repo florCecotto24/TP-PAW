@@ -1,5 +1,4 @@
-// i18n del área PROFILE. Prefijo `profile.`. Se merge-a en los recursos
-// globales por el integrador (App/i18n). es default, en fallback.
+// Texts of the profile feature (`profile.`), merged in src/i18n/index.ts.
 
 export const profileI18n = {
   es: {

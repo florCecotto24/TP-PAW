@@ -1,6 +1,4 @@
-// Filtros avanzados de "Mis autos": búsqueda de texto +
-// dropdowns multi-select (estado/categoría/transmisión/motor/rating) + rango de
-// precio + orden + paginación numerada. Mismo patrón que ownerReservationFilters.ts.
+// Filters of "My cars": text, status, category, transmission, powertrain, rating, price, order and page.
 
 import { paths } from '../../routes/paths';
 import type { SortValue } from '../../components/ryden';

@@ -13,12 +13,7 @@ import { resolveResourceUri } from '../../api/resourceUri';
 import type { PublicProfileLocationState } from '../../routes/navigationState';
 import type { UserDto } from './types';
 
-// =============================================================================
-// PublicProfilePage — perfil público de un usuario (/usuarios/:id).
-//   GET /users/{id} (el server recorta campos sensibles si no sos vos/admin).
-//   Autos activos: navegando user.links.cars (GET /cars?ownerId={id}).
-// Markup counterparty-* + Bootstrap cards.
-// =============================================================================
+// Public profile of a user, with their active cars (`user.links.cars`).
 
 export default function PublicProfilePage() {
   const { t, i18n } = useTranslation();

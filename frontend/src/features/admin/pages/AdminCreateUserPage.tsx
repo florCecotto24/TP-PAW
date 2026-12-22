@@ -11,7 +11,7 @@ import { useAdminErrorMessage } from '../useAdminErrorMessage';
 
 const FIELDS = ['forename', 'surname', 'email'] as const;
 
-/** Alta de un admin pre-verificado; el invitee define la contraseña con el OTP de reset. */
+/** Creates an admin, already verified. They choose their password with a reset code. */
 export default function AdminCreateUserPage() {
   const { t } = useTranslation();
   const errorMessage = useAdminErrorMessage();

@@ -1,8 +1,4 @@
-// Tipos del área ADMIN. Reexportan/estrechan el contrato de la API
-// (openapi.yaml) para las vistas de administración. Las representaciones que
-// llegan a estas vistas son DTOs hypermedia: traen un bloque `links` con al
-// menos `self` (URN canónica), que es de donde derivamos el "id" para PATCH /
-// DELETE — nunca armamos URLs a mano (LINEAMIENTOS, navegación por links).
+// Types of the admin feature, from openapi.yaml. PATCH and DELETE go to `links.self`.
 
 import type { Links } from '../../api/types';
 import type { MessageAttachmentDto } from '../reservations/types';
@@ -10,7 +6,7 @@ import { lastPathSegment } from '../../api/uri';
 
 export type { UserDto } from '../../api/types';
 
-// --- Enums del dominio (subconjunto usado por las vistas admin) -------------
+// Domain enums that the admin views use
 
 export type CarStatus =
   | 'active'
@@ -78,12 +74,7 @@ export interface ReservationDto {
   links: Links;
 }
 
-/**
- * Mensaje del chat de una reserva (lectura). El admin lee el historial para
- * auditoría vía GET /reservations/{id}/messages. El nombre del emisor viene
- * inline (`senderForename` / `senderSurname`); `links.sender` sigue apuntando
- * a la URN canónica del usuario.
- */
+/** A message of a reservation chat. The name of the sender comes with it, and `links.sender` is the user. */
 export interface MessageDto {
   senderForename?: string;
   senderSurname?: string;
@@ -111,7 +102,7 @@ export interface ModelDto {
   links: Links; // self, brand, price-insight
 }
 
-/** Marca pendiente junto a sus modelos pendientes (vista de catálogo admin). */
+/** A pending brand with its pending models. */
 export interface PendingBrandGroup {
   brand: BrandDto;
   models: ModelDto[];
@@ -119,14 +110,7 @@ export interface PendingBrandGroup {
 
 // --- Helpers ----------------------------------------------------------------
 
-/**
- * Deriva el id numérico de una URN `self` (p.ej. `/users/42` -> "42").
- * Tolerante a query/trailing slash. Devuelve "" si no hay match.
- *
- * Firma propia (recibe el bloque `links`, devuelve string no-nullable) por
- * conveniencia de las vistas admin; la extracción del segmento delega en el
- * helper compartido `api/uri#lastPathSegment`.
- */
+/** The id of a `self` URN ("/users/42" is "42"), or an empty string. */
 export function idFromSelf(links: Links | undefined): string {
   const self = links?.self;
   if (!self) return '';

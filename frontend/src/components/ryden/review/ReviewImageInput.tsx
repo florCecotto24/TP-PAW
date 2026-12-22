@@ -7,11 +7,7 @@ export interface ReviewImageInputProps {
   onChange: (file: File | null) => void;
 }
 
-/**
- * Input de imagen de reseña con preview (miniatura + nombre + botón de
- * quitar). Sin archivo: solo “Elegir imagen”. Con archivo: preview + quitar
- * (y reemplazar), sin el botón primario al costado.
- */
+/** Picture of a review: a button to choose it, then its preview with a button to remove it. */
 export default function ReviewImageInput({ id, value, onChange }: ReviewImageInputProps) {
   const { t } = useTranslation();
   const autoId = useId();

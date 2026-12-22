@@ -1,5 +1,4 @@
-// Formateadores de presentación compartidos por las features (browse, reservations…).
-// Locale y moneda salen de GET /config (fallback documentado en clientConfig.ts).
+// Display formatters shared by the features. The locale and the currency come from GET /config (see clientConfig.ts).
 
 import { getClientConfig } from './clientConfig';
 
@@ -22,10 +21,7 @@ export function currencyPrefix(currency: string): string {
   return `${currency} `;
 }
 
-/**
- * Formatea un monto en la moneda de la app: "$12.000" (ARS) u otro prefijo desde config.
- * Tolera valores vacíos/NaN devolviendo string vacío.
- */
+/** An amount in the currency of the app, like "$12.000". An empty or invalid value gives an empty string. */
 export function formatCurrency(amount: number | null | undefined): string {
   if (amount == null || Number.isNaN(amount)) return '';
   const { currency, formatLocale } = getClientConfig().money;

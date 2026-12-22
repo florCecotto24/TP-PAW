@@ -11,9 +11,7 @@ import { profileI18n } from '../features/profile';
 import { adminI18n } from '../features/admin';
 import { rydenI18n } from '../components/ryden/i18n';
 
-// i18n 100% client-side (LINEAMIENTOS §3 / §4). Default es, fallback en.
-// La preferencia del usuario logueado se persiste como atributo `latestLocale`
-// (PATCH /users/{id}); para el anónimo se usa este default + estado de SPA.
+// Texts of the SPA: Spanish by default, English as the fallback. A signed-in user also keeps the choice in `latestLocale`.
 
 export const SUPPORTED_LOCALES = ['es', 'en'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
@@ -24,10 +22,7 @@ export function isSupported(value: string): value is Locale {
   return (SUPPORTED_LOCALES as readonly string[]).includes(value);
 }
 
-/**
- * Idioma inicial (LINEAMIENTOS §3.3, i18n client-side): preferencia previamente elegida
- * (localStorage, sobrevive refresh) → idioma del browser (`navigator.language`) → default `es`.
- */
+/** First language: the one chosen before (localStorage), then the one of the browser, then Spanish. */
 function detectInitialLocale(): Locale {
   try {
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
@@ -35,7 +30,7 @@ function detectInitialLocale(): Locale {
       return saved;
     }
   } catch {
-    /* localStorage no disponible (SSR/test sin jsdom): se ignora */
+    /* no localStorage: go on without it */
   }
   const navLang = typeof navigator !== 'undefined' ? (navigator.language ?? '') : '';
   const prefix = navLang.slice(0, 2).toLowerCase();
@@ -44,12 +39,7 @@ function detectInitialLocale(): Locale {
 
 type Tree = { [key: string]: string | Tree };
 
-/**
- * Normaliza recursos i18n a estructura anidada (keySeparator '.'). Las features
- * se autoran con formas distintas — algunas con claves planas ("auth.login.title")
- * y otras anidadas ({ browse: { home: {...} } }); esto las unifica para que
- * `t('a.b.c')` resuelva en todos los casos.
- */
+/** Nests the flat keys ("auth.login.title") that some features use, so `t('a.b.c')` finds every text. */
 function unflatten(source: Record<string, unknown>): Tree {
   const out: Tree = {};
   for (const [key, value] of Object.entries(source)) {
@@ -148,21 +138,19 @@ function syncDocumentLang(lng: string): void {
   }
 }
 
-// lang inicial = idioma resuelto al arrancar (no el 'es' estático del HTML).
+// The HTML starts with a fixed `lang`; this one is the language in use.
 syncDocumentLang(initialLocale);
 
-// El cliente HTTP manda `Accept-Language` con el idioma activo en cada request (LINEAMIENTOS §3.3),
-// sin acoplar la capa api a i18n: se inyecta el idioma vía este provider.
+// Every request sends the active language in `Accept-Language`, and the client does not depend on i18next.
 setAcceptLanguageProvider(() => i18n.language || null);
 
-// Persistimos la elección para que sobreviva al refresh (y alimente detectInitialLocale)
-// y reflejamos el idioma activo en `<html lang>` (a11y/SEO).
+// Keeps the choice for the next visit and updates `<html lang>`.
 i18n.on('languageChanged', (lng) => {
   syncDocumentLang(lng);
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, lng);
   } catch {
-    /* localStorage no disponible: se ignora */
+    /* no localStorage: go on without it */
   }
 });
 

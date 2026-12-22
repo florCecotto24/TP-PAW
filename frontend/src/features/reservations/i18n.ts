@@ -1,5 +1,4 @@
-// i18n del área RESERVATIONS. Prefijo `res.`. Se mergea en el i18n global
-// desde index.ts (la wiring real la hace el dueño de src/i18n/*).
+// Texts of the reservations feature (`res.`), merged in src/i18n/index.ts.
 
 export const reservationsI18n = {
   es: {

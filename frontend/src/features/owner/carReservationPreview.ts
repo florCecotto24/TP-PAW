@@ -21,7 +21,7 @@ function previewSortKey(reservation: ReservationSummaryDto, nowMs: number): [num
   return [1, Number.isFinite(start) ? start : Number.MAX_SAFE_INTEGER];
 }
 
-/** Hasta 3 reservas activas del auto: en curso primero, luego las más próximas por fecha de inicio. */
+/** Up to 3 active reservations of the car: the ones in progress first, then the next to start. */
 export function pickCarReservationPreview(
   reservations: ReservationSummaryDto[],
   limit = CAR_RESERVATION_PREVIEW_LIMIT,

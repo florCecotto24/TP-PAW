@@ -1,10 +1,5 @@
-// Hooks de fetching de BROWSE (react-query sobre el sessionClient hypermedia).
-//
-// Convenciones del cliente (ver ../../api/client):
-//   - GET de colección: accept MediaTypes.carSummary -> res.data es el ARRAY; la
-//     paginación vive en res.page (NO en el body).
-//   - próxima página = navegar res.page.next (otra request a esa URL absoluta).
-//   - hipervínculos: se navega car.links.* (follow), no se arman URLs.
+// Queries of the browse feature. A collection answers an array in `res.data`, with its pages in `res.page`; the next page is
+// `res.page.next`, and everything else is reached through `car.links`.
 
 import {
   useInfiniteQuery,
@@ -123,7 +118,7 @@ export function useCar(
   });
 }
 
-/** Galería: navega car.links.pictures y sigue res.page.next si hay más de una página. */
+/** Gallery of a car, every page of it. */
 export function useCarPictures(picturesLink: string | undefined) {
   return useQuery({
     queryKey: ['browse', 'pictures', picturesLink],
@@ -157,7 +152,7 @@ export function useCarOwner(ownerLink: string | undefined, privateView = false) 
   });
 }
 
-/** Reseñas paginadas: navega car.links.reviews y luego res.page.next. */
+/** Reviews of a car, one page at a time. */
 export function useCarReviews(reviewsLink: string | undefined) {
   return useInfiniteQuery({
     queryKey: ['browse', 'reviews', reviewsLink],
@@ -173,18 +168,18 @@ export function useCarReviews(reviewsLink: string | undefined) {
   });
 }
 
-/** Total de reseñas (X-Total-Count de la primera página de reviews, si vino). */
+/** How many reviews there are (X-Total-Count of the first page). */
 export function reviewsTotal(
   data: InfiniteData<{ page: { total?: number } }> | undefined,
 ): number | undefined {
   return data?.pages[0]?.page.total;
 }
 
-// --- Barrios para el filtro de búsqueda --------------------------------------
+// Neighborhoods of the search filter
 export function useNeighborhoods() {
   return useQuery({
     queryKey: ['browse', 'neighborhoods'],
-    staleTime: 60 * 60 * 1000, // catálogo casi estático
+    staleTime: 60 * 60 * 1000, // the catalog hardly changes
     queryFn: async () => {
       const res = await sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
         accept: MediaTypes.neighborhood,
@@ -240,7 +235,7 @@ export function useIsFavorite(carSelf: string | undefined) {
   });
 }
 
-/** Estado del corazón en tarjetas de browse (home, búsqueda, similares, perfil público). */
+/** Heart of the browse cards. */
 export function useBrowseCarFavorite(car: CarSummaryDto) {
   const isLoggedIn = useSessionStore((s) => s.status === 'authenticated');
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
@@ -329,7 +324,7 @@ export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 
   });
 }
 
-/** Admin: pausar/reactivar una publicación desde el detalle del auto (`PATCH /cars/{id}`). */
+/** Admin: pauses or resumes a car from its detail page. */
 export function useAdminSetCarStatus() {
   const qc = useQueryClient();
   return useMutation({

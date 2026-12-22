@@ -20,11 +20,11 @@ export interface PriceMarketInsight {
 export interface PriceMarketInsightCardProps {
   insight?: PriceMarketInsight | null;
   priceInputId?: string;
-  /** Precio actual del input controlado (mismo valor que el campo hijo). */
+  /** Current price of the controlled input. */
   value?: number | null;
-  /** Cuando el usuario arrastra o clickea un bound, notifica el nuevo precio. */
+  /** Called with the new price when the user drags or clicks a bound. */
   onPriceChange?: (price: number) => void;
-  /** @deprecated Preferir {@link value}; se usa solo si value no viene. */
+  /** @deprecated Use {@link value}; read only when value is missing. */
   initialUserPrice?: number | null;
   showDefaultPriceHint?: boolean;
   children?: ReactNode;
@@ -73,11 +73,7 @@ function zoneForPct(
   return 'yellow';
 }
 
-/**
- * Espejo de {@code ryden-car:priceMarketInsightCard} + la lógica de
- * {@code price-market-insight.js}, implementada en React para que el drag
- * no pelee con re-renders del input controlado.
- */
+/** Market range of the day price, with a marker the user can drag. */
 export default function PriceMarketInsightCard({
   insight,
   priceInputId = 'pricePerDay',
