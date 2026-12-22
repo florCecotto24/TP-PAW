@@ -16,6 +16,23 @@
     box-shadow: inset 0 0 0 1px var(--bs-warning);
 }
 
+/* "Refund receipt pending" over a reservation card's photo corner. */
+.reservation-card__refund-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-danger);
+    color: var(--color-on-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+
 .text-bg-info {
     color: var(--color-on-primary) !important;
 }
@@ -420,9 +437,9 @@
 }
 
 .ryden-select-menu {
-    border-radius: 12px !important;
+    border-radius: var(--radius-sm) !important;
     border-color: var(--color-border) !important;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12) !important;
+    box-shadow: var(--shadow-card) !important;
     overflow: hidden;
 }
 

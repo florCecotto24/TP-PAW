@@ -227,7 +227,7 @@
 
 .alert-project {
     border: 2px solid var(--color-primary);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     padding: 14px 18px;
     font-weight: 500;
     display: flex;
@@ -241,7 +241,7 @@
 
 .reservation-card {
     display: block;
-    border-radius: 1rem;
+    border-radius: var(--radius-card);
     transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 

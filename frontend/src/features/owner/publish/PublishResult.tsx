@@ -37,7 +37,7 @@ export default function PublishResult({
                 <h1 className="h3 fw-bold mb-2">{t('owner.pending.title')}</h1>
                 <p className="text-secondary mb-4">{t('owner.pending.subtitle')}</p>
 
-                <div className="card mb-4 border-0 text-start bg-body-tertiary">
+                <div className="card mb-4 text-start bg-light">
                   <div className="card-body">
                     <p className="mb-2">
                       <strong>{t('owner.pending.brandLabel')}:</strong> {car.brandName}
@@ -96,7 +96,7 @@ export default function PublishResult({
                 )}
               </p>
 
-              <div className="card mb-4 border-0 text-start bg-body-tertiary">
+              <div className="card mb-4 text-start bg-light">
                 <div className="card-body">
                   <p className="mb-2"><strong>{t('owner.confirmation.brand')}</strong> {car.brandName}</p>
                   <p className="mb-2"><strong>{t('owner.confirmation.model')}</strong> {car.modelName}</p>

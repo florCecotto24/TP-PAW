@@ -4,22 +4,28 @@
 .ryden-price-insight {
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     border: 2px solid transparent !important;
-    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.08) 0%, var(--color-surface) 55%);
+    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.08) 0%, transparent 55%), var(--glass-bg);
 }
 
 .ryden-price-insight--zone-red {
     border-color: rgba(var(--bs-danger-rgb), 0.5) !important;
-    background: linear-gradient(135deg, rgba(var(--bs-danger-rgb), 0.12) 0%, var(--color-surface) 60%);
+    background: linear-gradient(135deg, rgba(var(--bs-danger-rgb), 0.12) 0%, transparent 60%), var(--glass-bg);
 }
 
 .ryden-price-insight--zone-yellow {
     border-color: rgba(var(--bs-warning-rgb), 0.55) !important;
-    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.16) 0%, var(--color-surface) 60%);
+    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.16) 0%, transparent 60%), var(--glass-bg);
 }
 
 .ryden-price-insight--zone-green {
     border-color: rgba(var(--bs-success-rgb), 0.5) !important;
-    background: linear-gradient(135deg, rgba(var(--bs-success-rgb), 0.12) 0%, var(--color-surface) 60%);
+    background: linear-gradient(135deg, rgba(var(--bs-success-rgb), 0.12) 0%, transparent 60%), var(--glass-bg);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .ryden-price-insight {
+        --glass-bg: var(--color-surface);
+    }
 }
 
 .ryden-price-insight__bar-wrap {
@@ -60,7 +66,7 @@
         var(--color-star) calc(var(--avg-pct) + var(--fade-width)),
         var(--color-danger) 100%
     );
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-heading) 8%, transparent);
 }
 
 .ryden-price-insight__marker {
@@ -80,7 +86,7 @@
     height: 0.85rem;
     border-radius: 50%;
     border: 2px solid var(--color-surface);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--color-heading) 20%, transparent);
     flex-shrink: 0;
 }
 
@@ -90,10 +96,10 @@
     line-height: 1.1;
     white-space: nowrap;
     color: var(--color-primary);
-    background: rgba(255, 255, 255, 0.95);
+    background: var(--glass-raised-bg);
     padding: 0.1rem 0.35rem;
     border-radius: 0.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-heading) 12%, transparent);
 }
 
 .ryden-price-insight__marker--bound {
@@ -149,7 +155,7 @@
     width: 1.15rem;
     height: 1.15rem;
     border-width: 3px;
-    box-shadow: 0 0 0 2px var(--color-primary-glow), 0 2px 6px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 0 0 2px var(--color-primary-glow), 0 2px 6px color-mix(in srgb, var(--color-heading) 25%, transparent);
     cursor: inherit;
 }
 
@@ -281,7 +287,7 @@
 .admin-nav-card__icon-wrap {
     width: 48px;
     height: 48px;
-    border-radius: 12px;
+    border-radius: var(--radius-sm);
     background: var(--color-primary-soft);
     color: var(--color-primary);
     display: flex;

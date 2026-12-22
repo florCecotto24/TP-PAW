@@ -19,6 +19,8 @@ export interface ConfirmModalProps {
   onOpenChange?: (open: boolean) => void;
   /** Opens with the focus on the cancel button instead of the dialog. */
   focusCancel?: boolean;
+  /** The action is running: both buttons are disabled. */
+  busy?: boolean;
   /** Campos ocultos u otros inputs dentro del formulario POST. */
   children?: ReactNode;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
@@ -45,6 +47,7 @@ export default function ConfirmModal({
   open,
   onOpenChange,
   focusCancel = false,
+  busy = false,
   children,
   onSubmit,
 }: ConfirmModalProps) {
@@ -70,11 +73,12 @@ export default function ConfirmModal({
             ref={cancelRef}
             type="button"
             className={cancelButtonClass}
+            disabled={busy}
             onClick={() => onOpenChange?.(false)}
           >
             {cancelLabel}
           </button>
-          <button type="submit" className={confirmButtonClass}>
+          <button type="submit" className={confirmButtonClass} disabled={busy}>
             {confirmLabel}
           </button>
         </div>

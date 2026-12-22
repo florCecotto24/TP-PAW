@@ -194,7 +194,7 @@ export default function ReceiptUploadPicker({
       </div>
 
       {file ? (
-        <div className="border rounded-3 p-3 bg-white mt-3 overflow-hidden">
+        <div className="border rounded-3 p-3 bg-light mt-3 overflow-hidden">
           <div className="d-flex gap-2 align-items-center mb-2">
             <div className="ryden-payment-receipt__preview rounded border bg-body-tertiary flex-shrink-0 d-flex align-items-center justify-content-center overflow-hidden">
               {previewUrl ? (

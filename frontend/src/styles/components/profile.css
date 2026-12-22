@@ -185,7 +185,7 @@
     color: var(--color-primary);
     font-size: 0.7rem;
     padding: 0;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--color-heading) 18%, transparent);
     transition: background-color 0.15s ease, color 0.15s ease;
     z-index: 1;
 }
@@ -204,7 +204,7 @@
     min-width: 160px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
+    border-radius: var(--radius-sm);
     box-shadow: var(--shadow-soft);
     z-index: 20;
     overflow: hidden;

@@ -53,6 +53,8 @@
     --color-on-primary:       #FFFFFF;
     --glass-blur:             blur(20px) saturate(160%);
     --glass-border:           1px solid rgba(255, 255, 255, 0.85);
+    --glass-warning-tint:    color-mix(in srgb, var(--color-star) 16%, transparent);
+    --glass-warning-line:    color-mix(in srgb, var(--color-warning-text) 45%, transparent);
     --shadow-glass:           0 22px 48px -34px rgba(28, 51, 84, 0.45);
 
     /* Text */

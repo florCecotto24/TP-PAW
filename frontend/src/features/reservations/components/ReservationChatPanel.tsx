@@ -533,7 +533,7 @@ export default function ReservationChatPanel({
                 <div className="reservation-chat__load-page-host reservation-chat__load-page-host--older">
                   <button
                     type="button"
-                    className="reservation-chat__load-page reservation-chat__load-page--older btn btn-sm btn-light border shadow-sm"
+                    className="reservation-chat__load-page reservation-chat__load-page--older btn btn-sm btn-light border"
                     disabled={paging}
                     onClick={() => void goToPage(pageLinks.prev)}
                   >
@@ -604,7 +604,7 @@ export default function ReservationChatPanel({
                 <div className="reservation-chat__load-page-host reservation-chat__load-page-host--newer">
                   <button
                     type="button"
-                    className="reservation-chat__load-page reservation-chat__load-page--newer btn btn-sm btn-light border shadow-sm"
+                    className="reservation-chat__load-page reservation-chat__load-page--newer btn btn-sm btn-light border"
                     disabled={paging}
                     onClick={() => void goToPage(pageLinks.next)}
                   >
@@ -788,7 +788,7 @@ export default function ReservationChatPanel({
               <i className="bi bi-dash-lg" aria-hidden="true" />
             </button>
           </header>
-          <section className="reservation-chat-card reservation-chat-card--floating bg-white">
+          <section className="reservation-chat-card reservation-chat-card--floating">
             <div className="reservation-chat-card__body">{chatShell}</div>
           </section>
         </div>

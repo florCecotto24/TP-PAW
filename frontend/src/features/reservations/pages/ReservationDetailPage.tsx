@@ -347,7 +347,7 @@ export default function ReservationDetailPage() {
           ) : null}
 
           {side === 'rider' && actions?.canUploadPayment ? (
-            <section className="card border border-warning shadow-sm rounded-4 mb-4 bg-warning-subtle">
+            <section className="card ry-glass-flat ry-glass-warning rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-3">
                   <i className="bi bi-clock text-primary me-1" aria-hidden="true"></i>
@@ -569,7 +569,7 @@ export default function ReservationDetailPage() {
               ) : null}
 
               {counterpartyQuery.data ? (
-                <section className="card border-0 shadow-sm rounded-4 mb-3 counterparty-summary-card">
+                <section className="card ry-glass-flat shadow-none rounded-4 mb-3 counterparty-summary-card">
                   <div className="card-body p-4">
                     <h2 className="h6 fw-semibold mb-3">
                       {side === 'rider'

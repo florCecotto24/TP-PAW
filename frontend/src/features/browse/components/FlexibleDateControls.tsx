@@ -100,7 +100,7 @@ export default function FlexibleDateControls({
             <span className="text-truncate min-w-0 js-flex-month-display">{selectedMonthLabel}</span>
           </button>
           <div
-            className={`dropdown-menu shadow js-flex-month-menu${monthOpen ? ' show' : ''}`}
+            className={`dropdown-menu js-flex-month-menu${monthOpen ? ' show' : ''}`}
             style={{ maxHeight: '14rem', overflowY: 'auto', minWidth: '100%' }}
           >
             {monthOptions.map((option) => (

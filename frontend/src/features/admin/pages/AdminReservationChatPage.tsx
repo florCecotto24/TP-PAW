@@ -104,7 +104,7 @@ export default function AdminReservationChatPage() {
       ) : null}
 
       {!resolvingMessages && !list.loading && list.items.length > 0 ? (
-        <div className="card ry-glass-flat">
+        <div className="card ry-glass-flat rounded-4 overflow-hidden">
           <ul className="list-group list-group-flush">
             {list.items.map((message) => {
               const bodyText = messageBody(message);
@@ -115,7 +115,7 @@ export default function AdminReservationChatPage() {
                 t('admin.reservationChat.unknownSender'),
               );
               return (
-                <li key={message.links.self} className="list-group-item">
+                <li key={message.links.self} className="list-group-item bg-transparent">
                   <div className="d-flex gap-3">
                     <Avatar
                       forename={sender.forename}

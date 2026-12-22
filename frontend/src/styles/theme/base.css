@@ -86,6 +86,12 @@ textarea {
     box-shadow: var(--shadow-glass);
 }
 
+/* With .ry-glass-flat: something is due (the pending payment). An amber veil over the glass. */
+.ry-glass-warning {
+    background: linear-gradient(var(--glass-warning-tint), var(--glass-warning-tint)), var(--glass-card-bg);
+    border-color: var(--glass-warning-line);
+}
+
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .ry-glass {
         -webkit-backdrop-filter: var(--glass-blur);
@@ -105,6 +111,10 @@ textarea {
         background: var(--color-surface);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
+    }
+
+    .ry-glass-warning {
+        background: var(--bs-warning-bg-subtle);
     }
 }
 
@@ -145,19 +155,14 @@ textarea {
    17. BOOTSTRAP COMPONENT OVERRIDES
    ------------------------------------------------------------------ */
 .alert-project {
-    background-color: rgba(110, 141, 184, 0.08) !important;
-    border-color: rgba(110, 141, 184, 0.28) !important;
+    background-color: var(--color-primary-soft) !important;
+    border-color: var(--color-line) !important;
     color: var(--color-text) !important;
 }
 
 hr {
     border-color: var(--color-border) !important;
     opacity: 1 !important;
-}
-
-.counterparty-summary-card {
-    border-color: var(--color-border) !important;
-    background: var(--color-surface-elevated) !important;
 }
 
 .neighborhood-picker__menu .dropdown-item:hover,

@@ -63,7 +63,7 @@ export default function SortBar({
         >
           {activeLabel}
         </button>
-        <ul className="dropdown-menu shadow ryden-select-menu p-1" style={{ minWidth: 200 }}>
+        <ul className="dropdown-menu ryden-select-menu p-1" style={{ minWidth: 200 }}>
           {options.map((sort) => {
             const isAct = active === sort || (!currentSort && sort === 'date,desc');
             return (
