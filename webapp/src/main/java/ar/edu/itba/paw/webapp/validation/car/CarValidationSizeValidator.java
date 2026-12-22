@@ -40,7 +40,7 @@ public final class CarValidationSizeValidator implements ConstraintValidator<Car
 
     @Override
     public boolean isValid(final String value, final ConstraintValidatorContext context) {
-        if (value == null || value.isEmpty()) {
+        if (value == null || value.isBlank()) {
             return true;
         }
         final int min = switch (kind) {
