@@ -124,10 +124,6 @@ class FavCarServiceImplTest {
         final Car paused = carOwnedBy(OWNER_ID);
         paused.setStatus(Car.Status.PAUSED);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(paused));
-        // Lenient: only reached if the hidden car were accepted (then the favorite would be created).
-        Mockito.lenient().when(favCarDao.findFavorite(
-                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED))).thenReturn(Optional.of(new FavCar(
-                paused, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now())));
 
         // 2. Act + 3. Assert: the same error as a car that does not exist
         final FavoriteValidationException ex = Assertions.assertThrows(
@@ -178,7 +174,7 @@ class FavCarServiceImplTest {
                 new CarPriceMarketInsight(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 3), card.getDayPrice()).orElseThrow();
         final Page<CarCard> daoPage = new Page<>(List.of(card), 0, 10, 1L);
         Mockito.when(favCarDao.findFavoriteCarCards(
-                OTHER_USER_ID, java.util.EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED), 0, 10))
+                OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE), 0, 10))
                 .thenReturn(daoPage);
         Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(card)))
                 .thenReturn(Map.of(CAR_ID, context));
@@ -216,7 +212,7 @@ class FavCarServiceImplTest {
         final FavCar expected = new FavCar(
                 car, User.identities(OTHER_USER_ID, "rider@test.com", "Rider", "User"), OffsetDateTime.now());
         Mockito.when(favCarDao.findFavorite(
-                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED)))
+                CAR_ID, OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE)))
                 .thenReturn(Optional.of(expected));
 
         // 2. Act

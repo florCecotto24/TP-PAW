@@ -29,9 +29,12 @@ import ar.edu.itba.paw.persistence.car.FavCarDao;
 @Service
 public class FavCarServiceImpl implements FavCarService {
 
-    /** Cars in any other status are hidden from "Mis favoritos" (e.g. deactivated, lacking docs). */
+    /**
+     * Cars in any other status are hidden from "Mis favoritos" (e.g. deactivated, lacking docs). One that only ran
+     * out of days stays: it comes back by itself once its owner publishes new ones.
+     */
     private static final Set<Car.Status> FAVORITES_VISIBLE_STATUSES =
-            EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED);
+            EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE);
 
     private final FavCarDao favCarDao;
     private final CarService carService;
