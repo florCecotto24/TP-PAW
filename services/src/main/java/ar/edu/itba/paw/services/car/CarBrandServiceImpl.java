@@ -96,6 +96,12 @@ public class CarBrandServiceImpl implements CarBrandService {
 
     @Override
     @Transactional
+    public Optional<CarBrand> findByIdForUpdate(final long brandId) {
+        return carBrandDao.findByIdForUpdate(brandId);
+    }
+
+    @Override
+    @Transactional
     public CarBrand markAsValidated(final long brandId) {
         final CarBrand brand = carBrandDao.findById(brandId)
                 .orElseThrow(() -> new CarBrandNotFoundException(brandId));

@@ -1247,10 +1247,12 @@ public class CarServiceImplTest {
     @Test
     public void testMarkModelValidatedMovesUpdatedAtOfEveryCarOfTheModel() {
         // 1.Arrange
-        final Car first = carLastChangedIn2020(2L);
-        final Car second = carLastChangedIn2020(3L);
+        final Car first = carOfModel(1L, 7L, Car.Status.ACTIVE);
+        final Car second = carOfModel(2L, 7L, Car.Status.ACTIVE);
         final OffsetDateTime lastChange = first.getUpdatedAt();
         Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(first, second));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(first));
+        Mockito.when(carDao.getCarByIdForUpdate(2L)).thenReturn(Optional.of(second));
 
         // 2.Act
         final List<Car> cars = carService.markModelValidated(7L);
@@ -1259,6 +1261,21 @@ public class CarServiceImplTest {
         Assertions.assertEquals(2, cars.size());
         Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
         Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testMarkModelValidatedReturnsTheCarsReadUnderTheLock() {
+        // 1.Arrange: the owner paused the car before the lock
+        final Car paused = carOfModel(1L, 7L, Car.Status.PAUSED);
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(carOfModel(1L, 7L, Car.Status.ACTIVE)));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(paused));
+
+        // 2.Act
+        final List<Car> cars = carService.markModelValidated(7L);
+
+        // 3.Assert
+        Assertions.assertEquals(1, cars.size());
+        Assertions.assertSame(paused, cars.get(0));
     }
 
     @Test

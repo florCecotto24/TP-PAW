@@ -110,6 +110,12 @@ public class CarModelServiceImpl implements CarModelService {
 
     @Override
     @Transactional
+    public Optional<CarModel> findByIdForUpdate(final long modelId) {
+        return carModelDao.findByIdForUpdate(modelId);
+    }
+
+    @Override
+    @Transactional
     public CarModel markAsValidated(final long modelId) {
         final CarModel model = carModelDao.findById(modelId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));

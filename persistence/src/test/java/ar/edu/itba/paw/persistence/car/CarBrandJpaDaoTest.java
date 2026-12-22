@@ -187,6 +187,40 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
                 List.of("Honda"), jdbcTemplate.queryForList("SELECT name FROM car_brands", String.class));
     }
 
+    @Test
+    void testFindByIdForUpdateRereadsABrandAlreadyLoadedInMemory() {
+        // 1. Arrange - the brand is in the persistence context, then its row changes underneath
+        final long brandId = loadedPendingBrandId();
+        jdbcTemplate.update("UPDATE car_brands SET validated = TRUE WHERE id = ?", brandId);
+
+        // 2. Act
+        final CarBrand locked = dao.findByIdForUpdate(brandId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertTrue(locked.isValidated());
+    }
+
+    @Test
+    void testFindByIdForUpdateIsEmptyForABrandDeletedAfterItWasLoaded() {
+        // 1. Arrange
+        final long brandId = loadedPendingBrandId();
+        jdbcTemplate.update("DELETE FROM car_brands WHERE id = ?", brandId);
+
+        // 2. Act
+        final Optional<CarBrand> locked = dao.findByIdForUpdate(brandId);
+
+        // 3. Assert
+        Assertions.assertTrue(locked.isEmpty());
+    }
+
+    private long loadedPendingBrandId() {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
+        final long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Otro");
+        em.find(CarBrand.class, brandId);
+        return brandId;
+    }
+
     private static List<String> names(final Page<CarBrand> page) {
         return page.getContent().stream().map(CarBrand::getName).toList();
     }

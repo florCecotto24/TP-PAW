@@ -20,6 +20,12 @@ public interface CarModelDao {
     /** Single model by id when present. */
     Optional<CarModel> findById(long modelId);
 
+    /**
+     * The model, its row locked ({@code SELECT ... FOR UPDATE}) until the transaction ends and read again from the
+     * database even when it was already loaded. Empty when it does not exist, or was deleted while waiting for it.
+     */
+    Optional<CarModel> findByIdForUpdate(long modelId);
+
     /** Case-insensitive lookup scoped to a brand for de-duplication when creating "Other" models. */
     Optional<CarModel> findByBrandIdAndNameIgnoreCase(long brandId, String name);
 

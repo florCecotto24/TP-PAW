@@ -959,7 +959,11 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public List<Car> markModelValidated(final long modelId) {
-        final List<Car> cars = carDao.findCarsByModelIds(List.of(modelId));
+        final List<Car> cars = new ArrayList<>();
+        carDao.findCarsByModelIds(List.of(modelId)).stream()
+                .map(Car::getId)
+                .sorted()
+                .forEach(carId -> carDao.getCarByIdForUpdate(carId).ifPresent(cars::add));
         final OffsetDateTime now = OffsetDateTime.now();
         cars.forEach(car -> car.setUpdatedAt(now));
         return cars;

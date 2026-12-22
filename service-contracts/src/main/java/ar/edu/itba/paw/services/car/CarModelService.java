@@ -55,6 +55,12 @@ public interface CarModelService {
     int countByBrandId(long brandId);
 
     /**
+     * Admin-only: the row read under its lock, held until the transaction ends. To lock both, the brand goes before
+     * its models. Empty when it does not exist.
+     */
+    Optional<CarModel> findByIdForUpdate(long modelId);
+
+    /**
      * Admin-only: sets {@code validated = true} on the model row.
      *
      * @return the approved model

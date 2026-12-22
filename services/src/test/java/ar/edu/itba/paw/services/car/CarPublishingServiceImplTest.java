@@ -108,7 +108,7 @@ class CarPublishingServiceImplTest {
 
     private void stubOwnerReadyToPublish() {
         final User user = owner(UserRole.USER);
-        Mockito.when(userService.getUserById(OWNER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenReturn(Optional.of(user));
         Mockito.when(userReadinessService.meetsPublishingPrerequisites(user)).thenReturn(true);
     }
 
@@ -170,7 +170,7 @@ class CarPublishingServiceImplTest {
     void testPublishRejectsWhenPublishingPrerequisitesMissing() {
         // 1.Arrange
         final User user = owner(UserRole.USER);
-        Mockito.when(userService.getUserById(OWNER_ID)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(OWNER_ID)).thenReturn(Optional.of(user));
         Mockito.when(userReadinessService.meetsPublishingPrerequisites(user)).thenReturn(false);
 
         // 2.Act / 3.Assert

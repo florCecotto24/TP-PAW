@@ -203,6 +203,19 @@ class CarModelServiceImplTest {
     }
 
     @Test
+    void testFindByIdForUpdateReturnsTheLockedModel() {
+        // 1. Arrange
+        final CarModel locked = sampleModel(8L, "Waiting", false);
+        Mockito.when(carModelDao.findByIdForUpdate(8L)).thenReturn(Optional.of(locked));
+
+        // 2. Act
+        final Optional<CarModel> result = carModelService.findByIdForUpdate(8L);
+
+        // 3. Assert
+        Assertions.assertSame(locked, result.orElseThrow());
+    }
+
+    @Test
     void testMarkAsValidatedRejectsAnUnknownModel() {
         // 1. Arrange
         Mockito.when(carModelDao.findById(8L)).thenReturn(Optional.empty());

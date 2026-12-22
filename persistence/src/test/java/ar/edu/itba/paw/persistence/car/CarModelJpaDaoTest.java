@@ -257,6 +257,40 @@ class CarModelJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT COUNT(*) FROM car_models WHERE id = ?", Integer.class, modelId));
     }
 
+    @Test
+    void testFindByIdForUpdateRereadsAModelAlreadyLoadedInMemory() {
+        // 1. Arrange - the model is in the persistence context, then its row changes underneath
+        final long modelId = loadedPendingModelId();
+        jdbcTemplate.update("UPDATE car_models SET validated = TRUE WHERE id = ?", modelId);
+
+        // 2. Act
+        final CarModel locked = dao.findByIdForUpdate(modelId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertTrue(locked.isValidated());
+    }
+
+    @Test
+    void testFindByIdForUpdateIsEmptyForAModelDeletedAfterItWasLoaded() {
+        // 1. Arrange
+        final long modelId = loadedPendingModelId();
+        jdbcTemplate.update("DELETE FROM car_models WHERE id = ?", modelId);
+
+        // 2. Act
+        final Optional<CarModel> locked = dao.findByIdForUpdate(modelId);
+
+        // 3. Assert
+        Assertions.assertTrue(locked.isEmpty());
+    }
+
+    private long loadedPendingModelId() {
+        insertModel(brandId, "Waiting", false);
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = ?", Long.class, "Waiting");
+        em.find(CarModel.class, modelId);
+        return modelId;
+    }
+
     private void insertModel(final long brand, final String name, final boolean validated) {
         jdbcTemplate.update(
                 "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",

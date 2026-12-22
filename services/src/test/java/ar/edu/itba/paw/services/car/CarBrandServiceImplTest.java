@@ -128,6 +128,19 @@ class CarBrandServiceImplTest {
     }
 
     @Test
+    void testFindByIdForUpdateReturnsTheLockedBrand() {
+        // 1. Arrange
+        final CarBrand locked = CarBrand.builder().id(3L).name("Rivian").validated(false).build();
+        Mockito.when(carBrandDao.findByIdForUpdate(3L)).thenReturn(Optional.of(locked));
+
+        // 2. Act
+        final Optional<CarBrand> result = carBrandService.findByIdForUpdate(3L);
+
+        // 3. Assert
+        Assertions.assertSame(locked, result.orElseThrow());
+    }
+
+    @Test
     void testMarkAsValidatedRejectsAnUnknownBrand() {
         // 1. Arrange
         Mockito.when(carBrandDao.findById(3L)).thenReturn(Optional.empty());

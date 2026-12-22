@@ -50,6 +50,12 @@ public interface CarBrandService {
     // -----------------------------------------------------------------------------------------------------------
 
     /**
+     * Admin-only: the row read under its lock, held until the transaction ends. To lock both, the brand goes before
+     * its models. Empty when it does not exist.
+     */
+    Optional<CarBrand> findByIdForUpdate(long brandId);
+
+    /**
      * Admin-only: sets {@code validated = true} on the brand row.
      *
      * @return the approved brand

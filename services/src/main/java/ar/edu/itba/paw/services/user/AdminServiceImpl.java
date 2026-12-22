@@ -241,6 +241,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public CarBrand validateCarBrand(final long brandId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
+        lockBrand(brandId);
         return carBrandService.markAsValidated(brandId);
     }
 
@@ -248,21 +249,24 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void rejectCarBrand(final long brandId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        final CarBrand brand = carBrandService.findById(brandId)
-                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
+        final CarBrand brand = lockBrand(brandId);
         if (brand.isValidated()) {
             throw CatalogEntryValidatedException.brand();
         }
         LOGGER.atWarn().addArgument(brandId).addArgument(brand.getName()).log("Admin rejecting brand id={} name='{}'");
-        rejectModels(brand, carModelService.findByBrandIdOrdered(brandId), true);
+        final List<CarModel> models = new ArrayList<>();
+        carModelService.findByBrandIdOrdered(brandId).stream()
+                .map(CarModel::getId)
+                .sorted()
+                .forEach(modelId -> carModelService.findByIdForUpdate(modelId).ifPresent(models::add));
+        rejectModels(brand, models, true);
     }
 
     @Override
     @Transactional
     public CarModel validateCatalogEntry(final long modelId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        final CarModel model = carModelService.findById(modelId)
-                .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        final CarModel model = lockModelAfterItsBrand(modelId);
         final CarBrand brand = model.getBrand();
         final boolean brandWillBeValidated = !brand.isValidated();
         final String brandName = brand.getName();
@@ -298,14 +302,30 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void rejectCatalogEntry(final long modelId, final long actingAdminId) {
         assertAdminCaller(actingAdminId);
-        final CarModel model = carModelService.findById(modelId)
-                .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        final CarModel model = lockModelAfterItsBrand(modelId);
         if (model.isValidated()) {
             throw CatalogEntryValidatedException.model();
         }
         final CarBrand brand = model.getBrand();
         final boolean isLastModelOfBrand = carModelService.countByBrandId(brand.getId()) == 1;
         rejectModels(brand, List.of(model), !brand.isValidated() && isLastModelOfBrand);
+    }
+
+    private CarBrand lockBrand(final long brandId) {
+        return carBrandService.findByIdForUpdate(brandId)
+                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
+    }
+
+    /**
+     * Every approval and rejection locks the brand, then its models by id, then their cars. It never locks an owner
+     * after that: an owner who publishes a car, or chooses its model, holds their own row and waits for the model.
+     */
+    private CarModel lockModelAfterItsBrand(final long modelId) {
+        carModelService.findById(modelId)
+                .map(CarModel::getBrandId)
+                .ifPresent(carBrandService::findByIdForUpdate);
+        return carModelService.findByIdForUpdate(modelId)
+                .orElseThrow(() -> new CarModelNotFoundException(modelId));
     }
 
     /**

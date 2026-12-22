@@ -54,7 +54,8 @@ public class CarPublishingServiceImpl implements CarPublishingService {
     @Override
     @Transactional
     public CarWithCover publishCar(final long ownerId, final PublishCarRequest request) {
-        final User owner = userService.getUserById(ownerId)
+        // Before the catalog rows: an admin who publishes a pending model approves it, which locks them.
+        final User owner = userService.getUserByIdForUpdate(ownerId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         if (!userReadinessService.meetsPublishingPrerequisites(owner)) {
             throw new CarPublishPrerequisitesMissingException();

@@ -327,7 +327,7 @@ public class AdminServiceImplTest {
                 .validated(false)
                 .type(Car.Type.CONVERTIBLE)
                 .build();
-        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
+        givenModel(model);
         Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
@@ -352,7 +352,7 @@ public class AdminServiceImplTest {
                 .validated(false)
                 .type(Car.Type.SEDAN)
                 .build();
-        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
+        givenModel(model);
         Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
@@ -541,6 +541,8 @@ public class AdminServiceImplTest {
     public void testValidateCarBrandReturnsTheApprovedBrand() {
         // 1. Arrange
         final CarBrand approved = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(
+                Optional.of(CarBrand.builder().id(3L).name("Fiat").validated(false).build()));
         Mockito.when(carBrandService.markAsValidated(3L)).thenReturn(approved);
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
@@ -554,7 +556,7 @@ public class AdminServiceImplTest {
     @Test
     public void testValidateCarBrandRejectsAnUnknownBrand() {
         // 1. Arrange
-        Mockito.when(carBrandService.markAsValidated(3L)).thenThrow(new CarBrandNotFoundException(3L));
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.empty());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act and 3. Assert
@@ -587,7 +589,7 @@ public class AdminServiceImplTest {
         final CarModel model = CarModel.builder().id(8L).name("Cronos").validated(true).type(Car.Type.SEDAN)
                 .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build()).build();
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(model));
+        givenModel(model);
 
         // 2. Act
         final CatalogEntryValidatedException thrown = Assertions.assertThrows(
@@ -602,7 +604,7 @@ public class AdminServiceImplTest {
         // 1. Arrange
         final CarBrand brand = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.of(brand));
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.of(brand));
 
         // 2. Act
         final CatalogEntryValidatedException thrown = Assertions.assertThrows(
@@ -616,7 +618,7 @@ public class AdminServiceImplTest {
     public void testRejectCarBrandRejectsAnUnknownBrand() {
         // 1. Arrange
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.empty());
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.empty());
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> adminService.rejectCarBrand(3L, ACTING_ADMIN_ID));
@@ -628,7 +630,7 @@ public class AdminServiceImplTest {
         // 1. Arrange: a pending brand goes with its only model
         final CarModel model = pendingModel(8L, "Piruloto");
         givenRejectedCars(List.of(8L), Map.of(8L, List.of(carWithoutModel(5L, Car.Status.LACK_DOC))));
-        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(model));
+        givenModel(model);
         Mockito.when(carModelService.countByBrandId(3L)).thenReturn(modelsOfBrand);
 
         // 2. Act
@@ -651,8 +653,10 @@ public class AdminServiceImplTest {
         givenRejectedCars(List.of(8L, 9L), Map.of(
                 8L, List.of(carWithoutModel(5L, Car.Status.LACK_DOC), carWithoutModel(6L, Car.Status.LACK_DOC)),
                 9L, List.of(carWithoutModel(7L, Car.Status.LACK_DOC))));
-        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.of(first.getBrand()));
-        Mockito.when(carModelService.findByBrandIdOrdered(3L)).thenReturn(List.of(first, second));
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.of(first.getBrand()));
+        Mockito.when(carModelService.findByBrandIdOrdered(3L)).thenReturn(List.of(second, first));
+        Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.of(first));
+        Mockito.when(carModelService.findByIdForUpdate(9L)).thenReturn(Optional.of(second));
 
         // 2. Act
         adminService.rejectCarBrand(3L, ACTING_ADMIN_ID);
@@ -672,7 +676,7 @@ public class AdminServiceImplTest {
     public void testTheRejectionMailSaysWhetherTheCarIsStillPaused(final Car.Status status, final boolean paused) {
         // 1. Arrange
         givenRejectedCars(List.of(8L), Map.of(8L, List.of(carWithoutModel(5L, status))));
-        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        givenModel(pendingModel(8L, "Piruloto"));
 
         // 2. Act
         adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
@@ -685,7 +689,7 @@ public class AdminServiceImplTest {
     public void testRejectCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
         // 1. Arrange
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        givenModel(pendingModel(8L, "Piruloto"));
         Mockito.when(carService.clearCarModels(List.of(8L)))
                 .thenReturn(Map.of(8L, List.of(carWithoutModel(5L, Car.Status.DEACTIVATED))));
 
@@ -694,6 +698,39 @@ public class AdminServiceImplTest {
 
         // 3. Assert
         Assertions.assertTrue(emailService.mailedCarRejections().isEmpty());
+    }
+
+    @Test
+    public void testRejectCatalogEntryDecidesWithTheModelReadUnderTheLock() {
+        // 1. Arrange - another admin approved the model after this request read it
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        final CarModel approved = pendingModel(8L, "Piruloto");
+        approved.setValidated(true);
+        Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.of(approved));
+
+        // 2. Act
+        final CatalogEntryValidatedException thrown = Assertions.assertThrows(
+                CatalogEntryValidatedException.class, () -> adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CATALOG_MODEL_VALIDATED, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testValidateCatalogEntryOfAModelRejectedMeanwhileIsNotFound() {
+        // 1. Arrange - another admin rejected the model after this request read it
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID));
+    }
+
+    private void givenModel(final CarModel model) {
+        Mockito.when(carModelService.findById(model.getId())).thenReturn(Optional.of(model));
+        Mockito.when(carModelService.findByIdForUpdate(model.getId())).thenReturn(Optional.of(model));
     }
 
     private void givenRejectedCars(final List<Long> modelIds, final Map<Long, List<Car>> carsByModel) {

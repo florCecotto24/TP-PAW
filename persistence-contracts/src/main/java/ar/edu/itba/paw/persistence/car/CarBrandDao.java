@@ -29,6 +29,12 @@ public interface CarBrandDao {
     /** Single brand by id when present. */
     Optional<CarBrand> findById(long brandId);
 
+    /**
+     * The brand, its row locked ({@code SELECT ... FOR UPDATE}) until the transaction ends and read again from the
+     * database even when it was already loaded. Empty when it does not exist, or was deleted while waiting for it.
+     */
+    Optional<CarBrand> findByIdForUpdate(long brandId);
+
     /** Case-insensitive name lookup for de-duplication when creating "Other" brands. */
     Optional<CarBrand> findByNameIgnoreCase(String name);
 

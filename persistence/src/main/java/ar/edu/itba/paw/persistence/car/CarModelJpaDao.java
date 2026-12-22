@@ -9,6 +9,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
 
@@ -45,6 +46,20 @@ public class CarModelJpaDao implements CarModelDao {
                 .getResultList()
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    @Transactional
+    public Optional<CarModel> findByIdForUpdate(final long modelId) {
+        // Not em.refresh with the lock: on a row deleted meanwhile it dooms the transaction.
+        final Optional<CarModel> model = em.createQuery("FROM CarModel m WHERE m.id = :modelId", CarModel.class)
+                .setParameter("modelId", modelId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList()
+                .stream()
+                .findFirst();
+        model.ifPresent(em::refresh);
+        return model;
     }
 
     @Override

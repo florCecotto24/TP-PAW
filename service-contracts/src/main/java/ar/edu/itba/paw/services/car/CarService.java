@@ -372,6 +372,6 @@ public interface CarService {
     Map<Long, List<Car>> clearCarModels(Collection<Long> modelIds);
 
     /** Admin-only: moves {@code updatedAt} of every car of the model, whose {@code modelValidated} just flipped, so a
-     *  conditional GET no longer answers 304; returns those cars. */
+     *  conditional GET no longer answers 304; returns those cars. Locks only the cars, in id order. */
     List<Car> markModelValidated(long modelId);
 }
