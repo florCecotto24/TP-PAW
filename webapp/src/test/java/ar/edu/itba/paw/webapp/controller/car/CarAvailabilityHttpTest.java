@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -174,6 +175,60 @@ class CarAvailabilityHttpTest {
         // 3.Assert — one URN and one type give one representation, whoever asks
         assertEquals("Av. Corrientes", period.get("startPointStreet").asText());
         assertFalse(period.has("startPointNumber"));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+            "*/*",
+            "application/*",
+            VndMediaType.AVAILABILITY_V1_JSON + ", " + VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+            VndMediaType.AVAILABILITY_V1_JSON + ", " + VndMediaType.AVAILABILITY_PRIVATE_V1_JSON + ";q=0.9"
+    })
+    void testWithoutAPreferenceForThePrivateTypeThePublicOneIsServed(final String accept) throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(availabilityPath(periodId), accept, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(VndMediaType.AVAILABILITY_V1_JSON, response.getContentType());
+        assertFalse(JSON.readTree(response.getContentAsString()).has("startPointNumber"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            VndMediaType.AVAILABILITY_PRIVATE_V1_JSON + ", " + VndMediaType.AVAILABILITY_V1_JSON + ";q=0.5",
+            VndMediaType.AVAILABILITY_PRIVATE_V1_JSON + ", */*;q=0.1"
+    })
+    void testThePrivateTypeIsServedWhenItIsPreferred(final String accept) throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(availabilityPath(periodId), accept, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, response.getContentType());
+        assertEquals("1234", JSON.readTree(response.getContentAsString()).get("startPointNumber").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"application/pdf", "application/json", VndMediaType.CAR_V1_JSON})
+    void testAClientThatAcceptsNeitherTypeOfAPeriodIsNotAcceptable(final String accept) throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(availabilityPath(periodId), accept, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
     }
 
     @Test

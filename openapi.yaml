@@ -1239,7 +1239,7 @@ paths:
         `availability.v1+json` (pública, sin número de calle, que muchas veces
         es el domicilio del dueño) y `availability.private.v1+json` (con el
         número, solo para el dueño del auto y los admins: cualquier otro recibe
-        403, o 401 sin sesión). Un comodín resuelve a la pública. Quien reserva
+        403, o 401 sin sesión). Un comodín, o ningún `Accept`, resuelve a la pública. Quien reserva
         recibe la dirección completa en la reserva.
 
         La pública da los períodos de la lista: uno inexistente, de otro auto,
@@ -1258,6 +1258,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     patch:
       tags: [cars]
       summary: Editar un período (owner)

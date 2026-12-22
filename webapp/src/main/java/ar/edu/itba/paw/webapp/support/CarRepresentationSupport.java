@@ -48,11 +48,6 @@ public final class CarRepresentationSupport {
         return acceptsExplicitly(headers, VndMediaType.CAR_PRIVATE_V1_JSON);
     }
 
-    /** Same policy for the {@code availability.private} representation of a stored period. */
-    public boolean acceptsPrivateAvailability(final HttpHeaders headers) {
-        return acceptsExplicitly(headers, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON);
-    }
-
     private static boolean acceptsExplicitly(final HttpHeaders headers, final String mediaType) {
         if (headers == null) {
             return false;

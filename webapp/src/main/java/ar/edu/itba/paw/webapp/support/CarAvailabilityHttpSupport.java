@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.core.GenericEntity;
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -41,21 +40,18 @@ public final class CarAvailabilityHttpSupport {
     private final FormValidationSupport formValidationSupport;
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
-    private final CarRepresentationSupport carRepresentationSupport;
 
     public CarAvailabilityHttpSupport(
             final CarService carService,
             final CarAvailabilityService carAvailabilityService,
             final FormValidationSupport formValidationSupport,
             final CarResourceAccess carResourceAccess,
-            final PaginationSupport paginationSupport,
-            final CarRepresentationSupport carRepresentationSupport) {
+            final PaginationSupport paginationSupport) {
         this.carService = carService;
         this.carAvailabilityService = carAvailabilityService;
         this.formValidationSupport = formValidationSupport;
         this.carResourceAccess = carResourceAccess;
         this.paginationSupport = paginationSupport;
-        this.carRepresentationSupport = carRepresentationSupport;
     }
 
     public Response list(
@@ -110,24 +106,26 @@ public final class CarAvailabilityHttpSupport {
             final long carId,
             final long availabilityId,
             final RydenUserDetails viewer,
-            final HttpHeaders httpHeaders,
             final UriInfo uriInfo) {
-        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
-        // Same policy as car.private: an explicit Accept opts into the street number, and only the owner
-        // and admins get it; anyone else asking for it gets 403, never a private type without the field.
-        final boolean asPrivate = carRepresentationSupport.acceptsPrivateAvailability(httpHeaders);
-        if (asPrivate && !carResourceAccess.canViewPrivateAvailability(car, availabilityId, viewer)) {
-            throw new AccessDeniedException("You do not have permission to perform this action.");
-        }
-        if (asPrivate) {
-            return Response.ok(AvailabilityPrivateDto.from(
-                            carAvailabilityService.getStoredForCar(carId, availabilityId), uriInfo))
-                    .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
-                    .build();
-        }
+        carResourceAccess.requireViewableCar(carId, viewer);
         return Response.ok(AvailabilityDto.fromPublic(
                         carAvailabilityService.getCurrentForCar(carId, availabilityId), uriInfo))
-                .type(VndMediaType.AVAILABILITY_V1_JSON)
+                .build();
+    }
+
+    /** The period with its street number: whoever can see the car but not that number gets a 403. */
+    public Response getPrivate(
+            final long carId,
+            final long availabilityId,
+            final RydenUserDetails viewer,
+            final UriInfo uriInfo) {
+        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        if (!carResourceAccess.canViewPrivateAvailability(car, availabilityId, viewer)) {
+            throw new AccessDeniedException("You do not have permission to perform this action.");
+        }
+        return Response.ok(AvailabilityPrivateDto.from(
+                        carAvailabilityService.getStoredForCar(carId, availabilityId), uriInfo))
+                .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                 .build();
     }
 
