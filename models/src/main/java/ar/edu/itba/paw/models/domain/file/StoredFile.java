@@ -149,11 +149,11 @@ public class StoredFile {
         if (!(o instanceof StoredFile)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((StoredFile) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((StoredFile) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

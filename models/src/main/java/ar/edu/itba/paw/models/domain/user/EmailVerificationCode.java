@@ -87,11 +87,11 @@ public class EmailVerificationCode {
         if (!(o instanceof EmailVerificationCode)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((EmailVerificationCode) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((EmailVerificationCode) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

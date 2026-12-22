@@ -184,11 +184,11 @@ public class Review {
         if (!(o instanceof Review)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((Review) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((Review) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

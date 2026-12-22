@@ -590,12 +590,12 @@ public class User {
             return false;
         }
         final User other = (User) o;
-        return EntityEquality.equalsByLongId(this, getId(), other.getId());
+        return EntityEquality.equalsByLongId(getId(), other.getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 
     @Override
