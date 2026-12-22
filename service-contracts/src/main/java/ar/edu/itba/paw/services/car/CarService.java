@@ -34,15 +34,6 @@ public interface CarService {
      */
     String COUNTERPARTY_OTHER_ACTIVE_CARS_SORT = "rating,desc";
 
-    /** Persists a car for {@code ownerId} linked to the given catalog model. {@code year} is optional. */
-    Car createCar(
-            long ownerId,
-            String plate,
-            long carModelId,
-            Integer year,
-            Car.Powertrain powertrain,
-            Car.Transmission transmission);
-
     /**
      * Creates a car (linked to the given catalog model), saves its pictures, and optionally stores an
      * insurance document in one transaction (step 1 of the two-step publish flow). Duplicate plate

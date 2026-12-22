@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -27,7 +26,6 @@ import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
 import ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException;
 import ar.edu.itba.paw.exception.user.InvalidCbuFormatException;
@@ -41,7 +39,6 @@ import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
@@ -55,7 +52,6 @@ import ar.edu.itba.paw.models.util.format.EmailNormalizer;
 import ar.edu.itba.paw.models.util.format.TextTruncationLimits;
 import ar.edu.itba.paw.persistence.user.UserDao;
 import ar.edu.itba.paw.policy.UserValidationPolicy;
-
 
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.email.EmailService;
@@ -431,18 +427,6 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public String getUserCbu(long userId){
-        Optional<String> cbu = userDao.getUserById(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND))
-                .getCbu();
-        if (cbu.isEmpty() || cbu.get().isBlank()) {
-            throw new CBUNotFoundException(userId);
-        }
-        return cbu.get();
-    }
-
     private void assertNewPasswordPair(final String password, final String passwordConfirm) {
         if (password == null || passwordConfirm == null || !password.equals(passwordConfirm)) {
             throw new RegistrationPasswordException(MessageKeys.USER_REGISTRATION_PASSWORD_MISMATCH);
@@ -502,65 +486,9 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Locale> findUserPreferredLocale(final long userId) {
-        return userLocaleService.findUserPreferredLocale(userId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Locale resolveMailLocale(final long userId) {
-        return userLocaleService.resolveMailLocale(userId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Locale resolveMailLocaleOrElse(final long userId, final Locale fallback) {
-        return userLocaleService.resolveMailLocaleOrElse(userId, fallback);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Locale resolveMailLocaleFor(final User user) {
-        return userLocaleService.resolveMailLocaleFor(user);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean hasValidCbu(final User user) {
-        return userReadinessService.hasValidCbu(user);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean hasUploadedLicenseAndIdentity(final User user) {
-        return userReadinessService.hasUploadedLicenseAndIdentity(user);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean meetsPublishingPrerequisites(final User user) {
-        return userReadinessService.meetsPublishingPrerequisites(user);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<StoredFile> findProfileDocument(final long userId, final UserDocumentType documentType) {
-        return userProfileMediaService.findProfileDocument(userId, documentType);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Optional<BinaryContent> findProfileDocumentContent(
             final long userId, final UserDocumentType documentType) {
         return userProfileMediaService.findProfileDocumentContent(userId, documentType);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: pure static-format validation (CbuRules), no persistence.
-     */
-    @Override
-    public boolean isValidCbuFormat(final String cbuRaw) {
-        return userReadinessService.isValidCbuFormat(cbuRaw);
     }
 
     @Override
@@ -663,12 +591,6 @@ public class UserServiceImpl implements UserService {
         } catch (final DataIntegrityViolationException ex) {
             throw EmailAlreadyExistsException.wrapping(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
         }
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<User> findAllUsersPaginated(final int page, final int pageSize) {
-        return userDao.findAllUsersPaginated(page, pageSize);
     }
 
     @Override

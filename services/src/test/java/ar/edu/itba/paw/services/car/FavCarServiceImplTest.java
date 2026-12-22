@@ -8,7 +8,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -221,20 +220,5 @@ class FavCarServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
-    }
-
-    @Test
-    void testFilterFavoritedCarIdsReturnsDaoResult() {
-        // 1. Arrange
-        final List<Long> requestedIds = List.of(1L, 2L, 3L);
-        final Set<Long> favoritedIds = Set.of(1L, 3L);
-        Mockito.when(favCarDao.filterFavoritedCarIds(OTHER_USER_ID, requestedIds))
-                .thenReturn(favoritedIds);
-
-        // 2. Act
-        final Set<Long> result = service.filterFavoritedCarIds(OTHER_USER_ID, requestedIds);
-
-        // 3. Assert
-        Assertions.assertEquals(favoritedIds, result);
     }
 }

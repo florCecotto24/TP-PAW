@@ -347,11 +347,6 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
-    public Page<User> findAllUsersPaginated(final int page, final int pageSize) {
-        return findUsersPaginated(page, pageSize, null, null, null);
-    }
-
-    @Override
     public Page<User> findUsersPaginated(
             final int page,
             final int pageSize,

@@ -377,19 +377,4 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert
         Assertions.assertTrue(favorite.isEmpty());
     }
-
-    @Test
-    void testFilterFavoritedCarIdsReturnsIntersection() {
-        // 1. Arrange
-        final long favoritedCar = insertCar("FAVS01", "active");
-        final long otherCar = insertCar("FAVS02", "active");
-        insertFavorite(favoritedCar, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
-
-        // 2. Act
-        final Set<Long> result = dao.filterFavoritedCarIds(
-                viewerId, List.of(favoritedCar, otherCar, 999L));
-
-        // 3. Assert
-        Assertions.assertEquals(Set.of(favoritedCar), result);
-    }
 }

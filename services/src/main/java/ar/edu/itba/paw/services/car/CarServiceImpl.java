@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -144,21 +143,6 @@ public class CarServiceImpl implements CarService {
         this.clock = clock;
     }
 
-    @Override
-    @Transactional
-    public Car createCar(
-            final long ownerId,
-            final String plate,
-            final long carModelId,
-            final Integer year,
-            final Car.Powertrain powertrain,
-            final Car.Transmission transmission) {
-        if (carDao.existsByOwnerAndPlate(ownerId, plate)) {
-            throw new DuplicatePlateException(plate);
-        }
-        return insertCar(ownerId, plate, carModelId, year, powertrain, transmission);
-    }
-
     /** What another transaction may take meanwhile is the plate or, by deleting it, the model. */
     private Car insertCar(
             final long ownerId,
@@ -234,7 +218,6 @@ public class CarServiceImpl implements CarService {
         car.setUpdatedAt(OffsetDateTime.now(clock));
         return car;
     }
-
 
     @Override
     @Transactional(readOnly = true)

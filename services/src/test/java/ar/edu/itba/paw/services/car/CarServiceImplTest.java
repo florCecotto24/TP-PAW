@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -143,40 +142,6 @@ public class CarServiceImplTest {
 
     @InjectMocks
     private CarServiceImpl carService;
-
-    @Test
-    public void testCreateCar() {
-        // 1.Arrange
-        final long carId = 1L;
-        final long ownerId = 2L;
-        final long carModelId = 10L;
-        final String plate = "testPlate";
-        final Integer year = 2020;
-        final Car.Powertrain powertrain = Car.Powertrain.GASOLINE;
-        final Car.Transmission transmission = Car.Transmission.MANUAL;
-        final Car car = Car.builder()
-                .id(carId)
-                .owner(User.identities(ownerId, "o@test.com", "O", "O"))
-                .plate(plate)
-                .year(year)
-                .powertrain(powertrain)
-                .transmission(transmission)
-                .build();
-        Mockito.when(carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission)).thenReturn(car);
-
-        // 2.Act
-        final Car result = carService.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
-
-        // 3.Assert
-        Assertions.assertNotNull(result);
-        Assertions.assertEquals(car, result);
-        Assertions.assertEquals(carId, result.getId());
-        Assertions.assertEquals(ownerId, result.getOwnerId());
-        Assertions.assertEquals(plate, result.getPlate());
-        Assertions.assertEquals(Optional.of(year), result.getYear());
-        Assertions.assertEquals(powertrain, result.getPowertrain());
-        Assertions.assertEquals(transmission, result.getTransmission());
-    }
 
     @Test
     public void testGetCarByIdWhenCarExists(){

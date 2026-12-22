@@ -2,7 +2,6 @@ package ar.edu.itba.paw.services.car;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Collection;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -120,11 +119,5 @@ public class FavCarServiceImpl implements FavCarService {
                 favCarDao.findFavoriteCarCards(userId, FAVORITES_VISIBLE_STATUSES, page, pageSize);
         return CarCardWithMarket.page(
                 favorites, carMarketInsightService.resolveConsumerPriceMarketContexts(favorites.getContent()));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Set<Long> filterFavoritedCarIds(final long userId, final Collection<Long> carIds) {
-        return favCarDao.filterFavoritedCarIds(userId, carIds);
     }
 }

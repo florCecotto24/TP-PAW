@@ -120,8 +120,6 @@ public interface UserDao {
      */
     boolean unblockUserIfBlockedFor(long userId, UserBlockReason reason);
 
-    Page<User> findAllUsersPaginated(int page, int pageSize);
-
     /**
      * Admin user listing with optional filters. {@code role} and {@code query} may be {@code null}
      * to skip that filter; {@code blocked} is tri-state ({@code null} = any). Deleted accounts are never listed.

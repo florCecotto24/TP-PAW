@@ -38,7 +38,6 @@ import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.security.UserRole;
@@ -276,7 +275,6 @@ public class UserServiceImplTest {
         Assertions.assertEquals(MessageKeys.USER_PROFILE_ABOUT_TOO_LONG, thrown.getMessageCode());
     }
 
-
     @Test
     public void testUpdatePhoneNumberUserMissingThrows() {
         // 1. Arrange
@@ -295,35 +293,6 @@ public class UserServiceImplTest {
         // 2. Execute and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.updateBirthDate(99L, LocalDate.of(2000, 1, 1)));
-    }
-
-    @Test
-    public void testHasUploadedLicenseAndIdentityWhenBothPresentReturnsTrue() {
-        final User user = User.builder()
-                .id(1L)
-                .email("a@test.com")
-                .forename("A")
-                .surname("B")
-                .licenseFile(Mockito.mock(StoredFile.class))
-                .identityFile(Mockito.mock(StoredFile.class))
-                .build();
-        Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(user)).thenReturn(true);
-
-        Assertions.assertTrue(userService.hasUploadedLicenseAndIdentity(user));
-    }
-
-    @Test
-    public void testHasUploadedLicenseAndIdentityWhenIdentityMissingReturnsFalse() {
-        final User user = User.builder()
-                .id(1L)
-                .email("a@test.com")
-                .forename("A")
-                .surname("B")
-                .licenseFile(Mockito.mock(StoredFile.class))
-                .build();
-        Mockito.when(userReadinessService.hasUploadedLicenseAndIdentity(user)).thenReturn(false);
-
-        Assertions.assertFalse(userService.hasUploadedLicenseAndIdentity(user));
     }
 
     @Test

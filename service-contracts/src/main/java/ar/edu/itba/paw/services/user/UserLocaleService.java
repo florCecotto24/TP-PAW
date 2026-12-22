@@ -13,8 +13,6 @@ public interface UserLocaleService {
 
     Optional<Locale> findUserPreferredLocale(long userId);
 
-    Locale resolveMailLocale(long userId);
-
     Locale resolveMailLocaleOrElse(long userId, Locale fallback);
 
     Locale resolveMailLocaleFor(User user);

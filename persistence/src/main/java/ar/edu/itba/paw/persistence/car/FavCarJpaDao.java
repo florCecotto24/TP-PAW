@@ -5,11 +5,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Locale;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -225,25 +223,6 @@ public class FavCarJpaDao implements FavCarDao {
 
         return cardAssembler.assemble(
                 orderedIds, carAvailabilityDao.findMinOfferedDayPriceByCarIds(orderedIds));
-    }
-
-    @Override
-    public Set<Long> filterFavoritedCarIds(final long userId, final Collection<Long> carIds) {
-        if (carIds == null || carIds.isEmpty()) {
-            return Set.of();
-        }
-        @SuppressWarnings("unchecked")
-        final List<Number> rows = em.createQuery(
-                "SELECT fc.id.carId FROM FavCar fc "
-                + "WHERE fc.id.userId = :userId AND fc.id.carId IN :carIds")
-                .setParameter("userId", userId)
-                .setParameter("carIds", carIds)
-                .getResultList();
-        final Set<Long> result = new HashSet<>(rows.size());
-        for (final Number n : rows) {
-            result.add(n.longValue());
-        }
-        return result;
     }
 
     private static List<String> toStatusDbValues(final Collection<Car.Status> statuses) {

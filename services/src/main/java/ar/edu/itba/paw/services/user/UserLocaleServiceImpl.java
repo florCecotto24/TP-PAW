@@ -29,12 +29,6 @@ public class UserLocaleServiceImpl implements UserLocaleService {
 
     @Override
     @Transactional(readOnly = true)
-    public Locale resolveMailLocale(final long userId) {
-        return resolveMailLocaleOrElse(userId, SupportedLocales.DEFAULT);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Locale resolveMailLocaleOrElse(final long userId, final Locale fallback) {
         final Locale fb = fallback != null ? fallback : SupportedLocales.DEFAULT;
         return preferredLocaleFor(userId).orElse(fb);
