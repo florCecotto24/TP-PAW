@@ -58,7 +58,7 @@ describe('reservations api hypermedia', () => {
   it('testListReservationsFollowsTheProvidedUserLinkWithOnlyTheOtherFilters', async () => {
     // 1.Arrange
     vi.mocked(sessionClient.follow).mockImplementation(
-      answersOnlyTo(USER_LINK, MediaTypes.reservationSummary, {
+      answersOnlyTo(USER_LINK, MediaTypes.reservationSummaryList, {
         car: '/cars/7',
         status: ['accepted'],
         page: 1,
@@ -79,7 +79,7 @@ describe('reservations api hypermedia', () => {
   it('testListReservationsRequestsSummariesInOneCall', async () => {
     // 1.Arrange
     vi.mocked(sessionClient.follow).mockImplementation(
-      answersOnlyTo(USER_LINK, MediaTypes.reservationSummary, { page: 1 }, [SUMMARY]) as never,
+      answersOnlyTo(USER_LINK, MediaTypes.reservationSummaryList, { page: 1 }, [SUMMARY]) as never,
     );
 
     // 2.Act

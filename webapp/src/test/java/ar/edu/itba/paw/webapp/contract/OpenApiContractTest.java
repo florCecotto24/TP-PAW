@@ -484,11 +484,11 @@ class OpenApiContractTest {
         final String block = usersGetBlock();
 
         // 2.Act
-        final boolean privateList = block.contains(VndMediaType.USER_PRIVATE_V1_JSON)
+        final boolean privateList = block.contains(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
                 && block.contains("items: { $ref: \"#/components/schemas/UserPrivateDto\" }");
 
         // 3.Assert
-        assertTrue(privateList, "GET /users must list UserPrivateDto items as " + VndMediaType.USER_PRIVATE_V1_JSON);
+        assertTrue(privateList, "GET /users must list UserPrivateDto items as " + VndMediaType.USER_PRIVATE_LIST_V1_JSON);
     }
 
     @Test
@@ -527,25 +527,37 @@ class OpenApiContractTest {
                 VndMediaType.API_V1_JSON,
                 VndMediaType.USER_V1_JSON,
                 VndMediaType.FAVORITE_V1_JSON,
+                VndMediaType.FAVORITE_LIST_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,
+                VndMediaType.USER_PRIVATE_LIST_V1_JSON,
                 VndMediaType.USER_CONTACT_V1_JSON,
                 VndMediaType.CAR_SUMMARY_V1_JSON,
+                VndMediaType.CAR_SUMMARY_LIST_V1_JSON,
                 VndMediaType.CAR_V1_JSON,
                 VndMediaType.CAR_PRIVATE_V1_JSON,
+                VndMediaType.CAR_PRIVATE_LIST_V1_JSON,
                 VndMediaType.CAR_EARNINGS_V1_JSON,
                 VndMediaType.AVAILABILITY_V1_JSON,
+                VndMediaType.AVAILABILITY_LIST_V1_JSON,
                 VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
                 VndMediaType.BRAND_V1_JSON,
+                VndMediaType.BRAND_LIST_V1_JSON,
                 VndMediaType.MODEL_V1_JSON,
+                VndMediaType.MODEL_LIST_V1_JSON,
                 VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
                 VndMediaType.NEIGHBORHOOD_V1_JSON,
+                VndMediaType.NEIGHBORHOOD_LIST_V1_JSON,
                 VndMediaType.RESERVATION_SUMMARY_V1_JSON,
+                VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON,
                 VndMediaType.RESERVATION_V1_JSON,
                 VndMediaType.RESERVATION_CREATE_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,
+                VndMediaType.MESSAGE_LIST_V1_JSON,
                 VndMediaType.REVIEW_V1_JSON,
+                VndMediaType.REVIEW_LIST_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
-                VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
+                VndMediaType.PICTURE_LIST_V1_JSON,
+                VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON,
                 VndMediaType.ERROR_V1_JSON,
                 VndMediaType.VALIDATION_ERROR_V1_JSON);
 
@@ -766,7 +778,7 @@ class OpenApiContractTest {
         assertTrue(bookable.contains("204"));
         assertTrue(priceInsight.contains("200"));
         assertTrue(priceInsight.contains("204"));
-        assertTrue(openapiYaml.contains(VndMediaType.BOOKABLE_SEGMENT_V1_JSON));
+        assertTrue(openapiYaml.contains(VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON));
         assertTrue(openapiYaml.contains(VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON));
     }
 

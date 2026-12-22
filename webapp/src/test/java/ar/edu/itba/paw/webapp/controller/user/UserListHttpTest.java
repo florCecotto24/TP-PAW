@@ -94,7 +94,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "email=nobody@example.com");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "email=nobody@example.com");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -105,7 +105,7 @@ class UserListHttpTest {
         // 1.Arrange — GONE was anonymized in setUp
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "email=" + GONE);
+        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "email=" + GONE);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -139,7 +139,7 @@ class UserListHttpTest {
         // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_V1_JSON, null, "");
+        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, null, "");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
@@ -151,7 +151,7 @@ class UserListHttpTest {
         // 1.Arrange — a signed-in user who is not an admin
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ANA), query);
+        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ANA), query);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
@@ -162,11 +162,11 @@ class UserListHttpTest {
         // 1.Arrange — three live accounts and one deleted in setUp
 
         // 2.Act
-        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "");
+        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
-        assertEquals(VndMediaType.USER_PRIVATE_V1_JSON, response.getContentType().split(";")[0]);
+        assertEquals(VndMediaType.USER_PRIVATE_LIST_V1_JSON, response.getContentType().split(";")[0]);
         assertEquals(json(response).size(), Integer.parseInt(response.getHeader("X-Total-Count")));
     }
 
@@ -175,7 +175,7 @@ class UserListHttpTest {
         // 1.Arrange — the admin reads Ana
 
         // 2.Act
-        final JsonNode ana = findByEmail(json(list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "q=ana")), ANA);
+        final JsonNode ana = findByEmail(json(list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "q=ana")), ANA);
 
         // 3.Assert
         assertEquals(PHONE, ana.path("phoneNumber").asText());
@@ -188,7 +188,7 @@ class UserListHttpTest {
         // 1.Arrange — one admin among the accounts
 
         // 2.Act
-        final JsonNode roster = json(list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "role=admin"));
+        final JsonNode roster = json(list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "role=admin"));
 
         // 3.Assert
         assertEquals(1, roster.size());
@@ -200,7 +200,7 @@ class UserListHttpTest {
         // 1.Arrange — only Ben is blocked
 
         // 2.Act
-        final JsonNode roster = json(list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "blocked=true"));
+        final JsonNode roster = json(list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "blocked=true"));
 
         // 3.Assert
         assertEquals(1, roster.size());
@@ -214,7 +214,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "q=zzzznobody");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "q=zzzznobody");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -226,7 +226,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=5&pageSize=2");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "page=5&pageSize=2");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -238,7 +238,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=5&pageSize=2");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "page=5&pageSize=2");
 
         // 3.Assert
         final String links = String.join(",", response.getHeaders("Link"));
@@ -251,7 +251,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=1&pageSize=2");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "page=1&pageSize=2");
 
         // 3.Assert
         assertEquals(2, json(response).size());
@@ -266,7 +266,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "email=" + ANA);
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "email=" + ANA);
 
         // 3.Assert
         assertEquals(1, json(response).size());
@@ -279,7 +279,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "role=superuser");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "role=superuser");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
@@ -292,7 +292,7 @@ class UserListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                list(VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN), "page=abc");
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "page=abc");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());

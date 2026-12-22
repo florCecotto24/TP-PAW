@@ -57,7 +57,7 @@ export async function listReservations(
     throw new Error('reservations.list.missingLink');
   }
   const res = await sessionClient.follow<ReservationSummaryDto[]>(reservationsLink, {
-    accept: MediaTypes.reservationSummary,
+    accept: MediaTypes.reservationSummaryList,
     query: {
       // The rider or owner is already in the user's link; only the other filters remain.
       car: q.car,
@@ -264,7 +264,7 @@ export async function postReview(
 }
 
 export async function listReviews(reviewsUri: string): Promise<ApiResponse<ReviewDto[]>> {
-  const res = await sessionClient.follow<ReviewDto[]>(reviewsUri, { accept: MediaTypes.review });
+  const res = await sessionClient.follow<ReviewDto[]>(reviewsUri, { accept: MediaTypes.reviewList });
   return { ...res, data: res.data ?? [] };
 }
 
@@ -274,7 +274,7 @@ export function listMessages(
 ): Promise<ApiResponse<MessageDto[]>> {
   // `after` is the URN (`links.self`) of the newest message the client already has.
   return sessionClient.get<MessageDto[]>(messagesUri, {
-    accept: MediaTypes.message,
+    accept: MediaTypes.messageList,
     query: { after: opts.after, page: opts.page, pageSize: opts.pageSize },
   });
 }
@@ -284,14 +284,14 @@ export async function listMessagesLatestPage(
   messagesUri: string,
 ): Promise<ApiResponse<MessageDto[]>> {
   const probe = await sessionClient.get<MessageDto[]>(messagesUri, {
-    accept: MediaTypes.message,
+    accept: MediaTypes.messageList,
     query: { page: 1, pageSize: chatLimits().historyPageSize },
   });
   if (probe.status === 204 || (probe.page.total ?? 0) === 0) {
     return { ...probe, data: [] };
   }
   if (probe.page.last) {
-    return sessionClient.follow<MessageDto[]>(probe.page.last, { accept: MediaTypes.message });
+    return sessionClient.follow<MessageDto[]>(probe.page.last, { accept: MediaTypes.messageList });
   }
   const total = probe.page.total ?? 0;
   const pageSize = chatLimits().historyPageSize;
@@ -301,7 +301,7 @@ export async function listMessagesLatestPage(
 
 /** Follows a page link of the chat history (`Link` rel first/prev/next/last). */
 export function followMessagesPage(link: string): Promise<ApiResponse<MessageDto[]>> {
-  return sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.message });
+  return sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.messageList });
 }
 
 /** At most this many batches per poll: a chat that keeps growing waits for the next poll. */

@@ -27,7 +27,7 @@ export default function AdminReservationsPage() {
   const listPath = guardLoading || !isAdmin ? '' : collectionQueryPath('reservations');
   const list = usePagedList<ReservationSummaryDto>(
     listPath,
-    MediaTypes.reservationSummary,
+    MediaTypes.reservationSummaryList,
     pageIndex + 1,
   );
   const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_PAGE_SIZE);

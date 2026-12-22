@@ -106,13 +106,13 @@ class ReviewsHttpTest {
         final String query = "car=/api/cars/" + carId;
 
         // 2.Act
-        final MockHttpServletResponse anon = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null,
+        final MockHttpServletResponse anon = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
                 request -> request.setQueryString(query));
-        final MockHttpServletResponse rider = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(RIDER),
+        final MockHttpServletResponse rider = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(RIDER),
                 request -> request.setQueryString(query));
-        final MockHttpServletResponse owner = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(OWNER),
+        final MockHttpServletResponse owner = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(OWNER),
                 request -> request.setQueryString(query));
-        final MockHttpServletResponse stranger = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(STRANGER),
+        final MockHttpServletResponse stranger = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(STRANGER),
                 request -> request.setQueryString(query));
 
         // 3.Assert
@@ -133,7 +133,7 @@ class ReviewsHttpTest {
         // 1.Arrange — 1 rated review and 2 omitted reviews
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null);
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -149,7 +149,7 @@ class ReviewsHttpTest {
         final String query = "recipient=/api/users/" + ownerId;
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null,
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
                 request -> request.setQueryString(query));
 
         // 3.Assert
@@ -164,7 +164,7 @@ class ReviewsHttpTest {
         final String query = "reservation=/api/reservations/" + firstReservationId;
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, null,
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
                 request -> request.setQueryString(query));
 
         // 3.Assert
@@ -178,7 +178,7 @@ class ReviewsHttpTest {
         final String query = "reservation=/api/reservations/" + firstReservationId;
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(STRANGER),
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(STRANGER),
                 request -> request.setQueryString(query));
 
         // 3.Assert
@@ -191,11 +191,11 @@ class ReviewsHttpTest {
         final String query = "reservation=/api/reservations/" + firstReservationId;
 
         // 2.Act
-        final MockHttpServletResponse rider = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(RIDER),
+        final MockHttpServletResponse rider = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(RIDER),
                 request -> request.setQueryString(query));
-        final MockHttpServletResponse owner = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(OWNER),
+        final MockHttpServletResponse owner = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(OWNER),
                 request -> request.setQueryString(query));
-        final MockHttpServletResponse admin = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(ADMIN),
+        final MockHttpServletResponse admin = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(ADMIN),
                 request -> request.setQueryString(query));
 
         // 3.Assert
@@ -215,7 +215,7 @@ class ReviewsHttpTest {
         final String query = "reservation=/api/reservations/" + firstReservationId + "&page=1&pageSize=1";
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_V1_JSON, basic(RIDER),
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, basic(RIDER),
                 request -> request.setQueryString(query));
 
         // 3.Assert

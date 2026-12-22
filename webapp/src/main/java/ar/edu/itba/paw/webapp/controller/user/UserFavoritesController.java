@@ -52,7 +52,7 @@ public class UserFavoritesController {
      * to that car's favorite (0 or 1 items).
      */
     @GET
-    @Produces(VndMediaType.FAVORITE_V1_JSON)
+    @Produces(VndMediaType.FAVORITE_LIST_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response listFavorites(
             @P("id") @PathParam("id") final long id,

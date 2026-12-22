@@ -74,7 +74,7 @@ class ReviewRepresentationSupportTest {
         final Response response = support.listReviews(null, null, null, 1, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(MediaType.valueOf(VndMediaType.REVIEW_V1_JSON), response.getMediaType());
+        Assertions.assertEquals(MediaType.valueOf(VndMediaType.REVIEW_LIST_V1_JSON), response.getMediaType());
     }
 
     @Test

@@ -108,7 +108,7 @@ class CarPictureHttpTest {
     void testThePictureJsonIsItsItemOfTheList(final long pictureId, final int position) throws Exception {
         // 1.Arrange — the item of the gallery
         final JsonNode item = JSON.readTree(api.get(
-                "/cars/" + carId(PLATE) + "/pictures", VndMediaType.PICTURE_V1_JSON, null)
+                "/cars/" + carId(PLATE) + "/pictures", VndMediaType.PICTURE_LIST_V1_JSON, null)
                 .getContentAsByteArray()).get(position);
 
         // 2.Act

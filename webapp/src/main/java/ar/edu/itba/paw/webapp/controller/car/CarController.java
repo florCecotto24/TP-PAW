@@ -80,7 +80,7 @@ public class CarController {
     // (car.summary everywhere, car.private only in the admin catalog). Who may use each filter is
     // checked on the query params by @PreAuthorize (CarResourceAccess#canListCars).
     @GET
-    @Produces({VndMediaType.CAR_SUMMARY_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON})
+    @Produces({VndMediaType.CAR_SUMMARY_LIST_V1_JSON, VndMediaType.CAR_PRIVATE_LIST_V1_JSON})
     @PreAuthorize("@carResourceAccess.canListCars(#query.owner, #query.similarTo, #query.favoriteOf, "
             + "#query.status, @currentUserResolver.currentPrincipalOrNull())")
     public Response listCars(

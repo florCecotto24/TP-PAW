@@ -43,9 +43,9 @@ function useCarCarousel(sort: string, pageIndex: number) {
     queryFn: async () => {
       const link = resolvePageLink(scopeKey, apiPage);
       const res = link
-        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummaryList })
         : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-            accept: MediaTypes.carSummary,
+            accept: MediaTypes.carSummaryList,
             query: { sort, page: apiPage, pageSize: HOME_CAROUSEL_PAGE_SIZE },
           });
       rememberPageLinks(scopeKey, apiPage, res.page);
@@ -77,9 +77,9 @@ export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize
     queryFn: async () => {
       const link = resolvePageLink(scopeKey, page);
       const res = link
-        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummaryList })
         : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-            accept: MediaTypes.carSummary,
+            accept: MediaTypes.carSummaryList,
             query: { ...apiParams, page, ...(pageSize != null ? { pageSize } : {}) },
           });
       rememberPageLinks(scopeKey, page, res.page);
@@ -125,7 +125,7 @@ export function useCarPictures(picturesLink: string | undefined) {
     enabled: !!picturesLink,
     queryFn: async () => {
       const res = await followAllPages<PictureDto>(sessionClient, picturesLink as string, {
-        accept: MediaTypes.picture,
+        accept: MediaTypes.pictureList,
       });
       return (res.data ?? []).sort((a, b) => a.displayOrder - b.displayOrder);
     },
@@ -160,7 +160,7 @@ export function useCarReviews(reviewsLink: string | undefined) {
     initialPageParam: reviewsLink ?? null,
     queryFn: async ({ pageParam }) => {
       const res = await sessionClient.follow<ReviewDto[]>(pageParam as string, {
-        accept: MediaTypes.review,
+        accept: MediaTypes.reviewList,
       });
       return { items: res.data ?? [], page: res.page };
     },
@@ -182,7 +182,7 @@ export function useNeighborhoods() {
     staleTime: 60 * 60 * 1000, // the catalog hardly changes
     queryFn: async () => {
       const res = await sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
-        accept: MediaTypes.neighborhood,
+        accept: MediaTypes.neighborhoodList,
       });
       return res.data ?? [];
     },
@@ -296,9 +296,9 @@ export function useCarReviewsPage(
       fetchPageKnowingTotal<ReviewDto>(async (p) => {
         const link = resolvePageLink(scopeKey, p);
         const res = link
-          ? await sessionClient.follow<ReviewDto[] | undefined>(link, { accept: MediaTypes.review })
+          ? await sessionClient.follow<ReviewDto[] | undefined>(link, { accept: MediaTypes.reviewList })
           : await sessionClient.follow<ReviewDto[] | undefined>(reviewsLink as string, {
-              accept: MediaTypes.review,
+              accept: MediaTypes.reviewList,
               query: { page: p, ...(pageSize != null ? { pageSize } : {}) },
             });
         rememberPageLinks(scopeKey, p, res.page);
@@ -316,7 +316,7 @@ export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 
     enabled: !!similarLink,
     queryFn: async () => {
       const res = await sessionClient.follow<CarSummaryDto[]>(similarLink as string, {
-        accept: MediaTypes.carSummary,
+        accept: MediaTypes.carSummaryList,
         query: { pageSize: limit },
       });
       return res.data ?? [];
@@ -376,7 +376,7 @@ export function useCarBookableSegments(bookableSegmentsLink: string | undefined)
     enabled: !!bookableSegmentsLink,
     queryFn: async () => {
       const res = await sessionClient.get<BookableSegmentDto[]>(bookableSegmentsLink!, {
-        accept: MediaTypes.bookableSegment,
+        accept: MediaTypes.bookableSegmentList,
       });
       return res.data ?? [];
     },

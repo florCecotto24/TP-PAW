@@ -103,7 +103,7 @@ export function useCarReservationPreview(carUri: string | null | undefined) {
       );
       const rest = res.page.next
         ? await followAllPages<ReservationSummaryDto>(sessionClient, res.page.next, {
-            accept: MediaTypes.reservationSummary,
+            accept: MediaTypes.reservationSummaryList,
           })
         : null;
       const items = [...(res.data ?? []), ...(rest?.data ?? [])];

@@ -69,12 +69,12 @@ export function uploadIdentityDocument(
 // Catalog
 /** Every brand of the catalog, page after page: the picker shows the whole list. */
 export function fetchBrands(): Promise<ApiResponse<BrandDto[]>> {
-  return followAllPages<BrandDto>(sessionClient, getCollectionPath('brands'), { accept: MediaTypes.brand });
+  return followAllPages<BrandDto>(sessionClient, getCollectionPath('brands'), { accept: MediaTypes.brandList });
 }
 
 /** Every model of a brand, page after page from its `models` link. */
 export function fetchModels(brand: BrandDto): Promise<ApiResponse<ModelDto[]>> {
-  return followAllPages<ModelDto>(sessionClient, brand.links.models, { accept: MediaTypes.model });
+  return followAllPages<ModelDto>(sessionClient, brand.links.models, { accept: MediaTypes.modelList });
 }
 
 export function createBrand(name: string): Promise<ApiResponse<BrandDto>> {
@@ -116,7 +116,7 @@ export function fetchOwnerCars(
 ): Promise<ApiResponse<CarSummaryDto[]>> {
   const link = opts.status?.length ? withoutQueryParam(carsLink, 'status') : carsLink;
   return sessionClient.get<CarSummaryDto[]>(link, {
-    accept: MediaTypes.carSummary,
+    accept: MediaTypes.carSummaryList,
     query: {
       page: opts.page ?? 1,
       q: opts.q || undefined,
@@ -195,7 +195,7 @@ export async function fetchOfferedStretches(car: CarDto): Promise<OfferedStretch
   const segments = car.links['bookable-segments'];
   if (!segments) throw new Error('owner.availability.missingSegmentsLink');
   const res = await sessionClient.follow<OfferedStretchDto[]>(segments, {
-    accept: MediaTypes.bookableSegment,
+    accept: MediaTypes.bookableSegmentList,
     query: { offered: true },
   });
   return res.data ?? [];
@@ -262,7 +262,7 @@ export async function fetchPictures(car: CarDto): Promise<ApiResponse<PictureDto
   const pictures = car.links.pictures;
   if (!pictures) throw new Error('owner.pictures.missingLink');
   const res = await followAllPages<PictureDto>(sessionClient, pictures, {
-    accept: MediaTypes.picture,
+    accept: MediaTypes.pictureList,
   });
   return {
     ...res,
@@ -324,7 +324,7 @@ export function deleteInsurance(car: CarDto): Promise<ApiResponse<unknown>> {
 // Neighborhoods
 export function fetchNeighborhoods(): Promise<ApiResponse<NeighborhoodDto[]>> {
   return sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
-    accept: MediaTypes.neighborhood,
+    accept: MediaTypes.neighborhoodList,
   });
 }
 

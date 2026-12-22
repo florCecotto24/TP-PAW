@@ -121,7 +121,8 @@ class CarAvailabilityHttpTest {
         final long periodId = insertPeriod(1, 20, 1);
 
         // 2.Act
-        final JsonNode periods = getJsonAnonymously("/cars/" + carId() + "/availabilities");
+        final JsonNode periods = getJsonAnonymously(
+                "/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_LIST_V1_JSON);
 
         // 3.Assert
         assertEquals(1, periods.size());
@@ -261,7 +262,8 @@ class CarAvailabilityHttpTest {
         final long periodId = insertPeriod(1, month.lengthOfMonth(), 0);
 
         // 2.Act
-        final JsonNode period = getJsonAnonymously("/cars/" + carId() + "/availabilities/" + periodId);
+        final JsonNode period = getJsonAnonymously(
+                "/cars/" + carId() + "/availabilities/" + periodId, VndMediaType.AVAILABILITY_V1_JSON);
 
         // 3.Assert
         assertFalse(period.has("startPointNumber"));
@@ -273,7 +275,8 @@ class CarAvailabilityHttpTest {
         insertPeriod(1, month.lengthOfMonth(), 0);
 
         // 2.Act
-        final JsonNode period = getJsonAnonymously("/cars/" + carId() + "/availabilities").get(0);
+        final JsonNode period = getJsonAnonymously(
+                "/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_LIST_V1_JSON).get(0);
 
         // 3.Assert
         assertFalse(period.has("startPointNumber"));
@@ -659,10 +662,10 @@ class CarAvailabilityHttpTest {
 
     @ParameterizedTest
     @CsvSource({
-            "/availabilities, " + VndMediaType.AVAILABILITY_V1_JSON,
+            "/availabilities, " + VndMediaType.AVAILABILITY_LIST_V1_JSON,
             "/availabilities/1, " + VndMediaType.AVAILABILITY_V1_JSON,
             "/availabilities/1, " + VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
-            "/bookable-segments, " + VndMediaType.BOOKABLE_SEGMENT_V1_JSON
+            "/bookable-segments, " + VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON
     })
     void testNothingIsReadOfACarThatDoesNotExist(final String subPath, final String accept) throws Exception {
         // 1.Arrange — no car has that id
@@ -1056,7 +1059,7 @@ class CarAvailabilityHttpTest {
     }
 
     private MockHttpServletResponse segments(final String query, final String authorization) throws Exception {
-        return api.get("/cars/" + carId() + "/bookable-segments", VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
+        return api.get("/cars/" + carId() + "/bookable-segments", VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON,
                 authorization, request -> request.setQueryString(query));
     }
 
@@ -1117,7 +1120,7 @@ class CarAvailabilityHttpTest {
     }
 
     private MockHttpServletResponse list(final String query) throws Exception {
-        return api.get("/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_V1_JSON,
+        return api.get("/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_LIST_V1_JSON,
                 null, request -> request.setQueryString(query));
     }
 
@@ -1131,8 +1134,8 @@ class CarAvailabilityHttpTest {
         return JSON.readTree(response.getContentAsString());
     }
 
-    private JsonNode getJsonAnonymously(final String path) throws Exception {
-        final MockHttpServletResponse response = api.get(path, VndMediaType.AVAILABILITY_V1_JSON, null);
+    private JsonNode getJsonAnonymously(final String path, final String accept) throws Exception {
+        final MockHttpServletResponse response = api.get(path, accept, null);
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         return JSON.readTree(response.getContentAsString());
     }

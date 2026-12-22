@@ -13,7 +13,7 @@ export interface FavoriteDto {
 /** The user's favorite for `carSelf` (`GET favorites?car=<URN>`), or `null` when it is not a favorite. */
 export async function findFavorite(favoritesLink: string, carSelf: string): Promise<FavoriteDto | null> {
   const res = await sessionClient.follow<FavoriteDto[]>(favoritesLink, {
-    accept: MediaTypes.favorite,
+    accept: MediaTypes.favoriteList,
     query: { car: carSelf },
   });
   return res.data?.[0] ?? null;
@@ -41,7 +41,7 @@ export async function listAllFavorites(favoritesLink: string): Promise<FavoriteD
   let pageLink: string | undefined = favoritesLink;
   while (pageLink) {
     const res: ApiResponse<FavoriteDto[]> = await sessionClient.follow<FavoriteDto[]>(pageLink, {
-      accept: MediaTypes.favorite,
+      accept: MediaTypes.favoriteList,
     });
     favorites.push(...(res.data ?? []));
     pageLink = res.page.next ?? undefined;

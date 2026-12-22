@@ -44,7 +44,7 @@ describe('admin api', () => {
     const firstPage = response([{ links: { self: '/users/1' } }], '/users?role=admin&page=2');
     const lastPage = response([{ links: { self: '/users/2' } }]);
     vi.mocked(sessionClient.follow).mockImplementation((async (url: string, options: unknown) => {
-      if (JSON.stringify(options) !== JSON.stringify({ accept: MediaTypes.userPrivate })) {
+      if (JSON.stringify(options) !== JSON.stringify({ accept: MediaTypes.userPrivateList })) {
         return Promise.reject(new Error('unexpected accept'));
       }
       if (url === '/users?role=admin') return firstPage;

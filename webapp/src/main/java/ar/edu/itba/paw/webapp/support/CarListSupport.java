@@ -37,8 +37,8 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 @Component
 public final class CarListSupport {
 
-    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
-    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
+    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_LIST_V1_JSON);
+    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_LIST_V1_JSON);
 
     private final CarService carService;
     private final CarSearchService carSearchService;
@@ -204,7 +204,7 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<CarSummaryDto>>(dtos) {})
-                        .type(VndMediaType.CAR_SUMMARY_V1_JSON)
+                        .type(VndMediaType.CAR_SUMMARY_LIST_V1_JSON)
                         .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
@@ -217,7 +217,7 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<CarPrivateDto>>(dtos) {})
-                        .type(VndMediaType.CAR_PRIVATE_V1_JSON)
+                        .type(VndMediaType.CAR_PRIVATE_LIST_V1_JSON)
                         .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();

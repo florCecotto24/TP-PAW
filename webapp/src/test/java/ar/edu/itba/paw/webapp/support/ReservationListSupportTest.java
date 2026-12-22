@@ -57,7 +57,7 @@ class ReservationListSupportTest {
         final Response response = support.pagedReservations(onePage(), paging(), uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(MediaType.valueOf(VndMediaType.RESERVATION_SUMMARY_V1_JSON), response.getMediaType());
+        Assertions.assertEquals(MediaType.valueOf(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON), response.getMediaType());
     }
 
     @Test

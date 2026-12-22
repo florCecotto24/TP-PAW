@@ -37,7 +37,7 @@ describe('usePagedList', () => {
 
     // 2.Act
     const { result } = renderHook(
-      () => usePagedList<{ id: number; name: string }>('/users', MediaTypes.userPrivate, 1),
+      () => usePagedList<{ id: number; name: string }>('/users', MediaTypes.userPrivateList, 1),
       { wrapper: wrapper() },
     );
 
@@ -59,7 +59,7 @@ describe('usePagedList', () => {
 
     // 2.Act
     const { result } = renderHook(
-      () => usePagedList<{ id: number; name: string }>('', MediaTypes.userPrivate, 1),
+      () => usePagedList<{ id: number; name: string }>('', MediaTypes.userPrivateList, 1),
       { wrapper: wrapper() },
     );
 
@@ -87,7 +87,7 @@ describe('usePagedList', () => {
       } as never);
 
     const { result } = renderHook(
-      () => usePagedList<{ id: number; name: string }>('/users', MediaTypes.userPrivate, 1),
+      () => usePagedList<{ id: number; name: string }>('/users', MediaTypes.userPrivateList, 1),
       { wrapper: wrapper() },
     );
     await waitFor(() => expect(result.current.items).toEqual([{ id: 1, name: 'Initial' }]));

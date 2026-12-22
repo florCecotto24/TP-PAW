@@ -95,7 +95,7 @@ public final class UserCollectionSupport {
         }
         final List<UserPrivateDto> dtos = userRepresentationSupport.toPrivateDtos(List.of(user.get()), uriInfo);
         return Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})
-                .type(VndMediaType.USER_PRIVATE_V1_JSON)
+                .type(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
                 .build();
     }
 
@@ -115,7 +115,7 @@ public final class UserCollectionSupport {
         final List<UserPrivateDto> dtos =
                 userRepresentationSupport.toPrivateDtos(usersPage.getContent(), uriInfo);
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})
-                .type(VndMediaType.USER_PRIVATE_V1_JSON)
+                .type(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
                 .header(PaginationLinks.TOTAL_COUNT_HEADER, usersPage.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) usersPage.getTotalItems());

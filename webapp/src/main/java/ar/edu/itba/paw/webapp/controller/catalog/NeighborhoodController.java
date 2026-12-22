@@ -33,7 +33,7 @@ public final class NeighborhoodController {
     }
 
     @GET
-    @Produces(VndMediaType.NEIGHBORHOOD_V1_JSON)
+    @Produces(VndMediaType.NEIGHBORHOOD_LIST_V1_JSON)
     public Response listNeighborhoods() {
         return neighborhoodCatalogSupport.list(uriInfo);
     }

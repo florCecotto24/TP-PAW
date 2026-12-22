@@ -56,7 +56,7 @@ export default function AdminReservationChatPage() {
   // The page of the chat lives in the URL (0-based). After a refresh the messages come from the links of the reservation.
   const pageIndex = pageIndexFromParams(searchParams);
 
-  const list = usePagedList<MessageDto>(messagesPath, MediaTypes.message, pageIndex + 1, undefined, [
+  const list = usePagedList<MessageDto>(messagesPath, MediaTypes.messageList, pageIndex + 1, undefined, [
     messagesPath,
   ]);
   const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_CHAT_PAGE_SIZE);

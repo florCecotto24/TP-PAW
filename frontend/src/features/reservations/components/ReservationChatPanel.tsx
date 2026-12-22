@@ -441,7 +441,7 @@ export default function ReservationChatPanel({
     if (!link || paging) return;
     setPaging(true);
     try {
-      const res = await sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.message });
+      const res = await sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.messageList });
       goToLatest();
       setMessages(res.data ?? []);
       setPageLinks({ prev: res.page.prev, next: res.page.next });

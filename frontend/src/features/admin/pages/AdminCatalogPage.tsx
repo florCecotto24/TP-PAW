@@ -30,12 +30,12 @@ export default function AdminCatalogPage() {
 
   const brands = usePagedList<BrandDto>(
     collectionQueryPath('brands', { validated: 'false' }),
-    MediaTypes.brand,
+    MediaTypes.brandList,
     pageIndex + 1,
   );
   const models = usePagedList<ModelDto>(
     collectionQueryPath('models', { validated: 'false' }),
-    MediaTypes.model,
+    MediaTypes.modelList,
     modelPageIndex + 1,
   );
   const brandsPageSize = pageSizeFromLinks(brands.page, ADMIN_PAGE_SIZE);

@@ -99,7 +99,7 @@ export function favoriteCarsPath(user: UserDto): string {
  * link (next/prev) that already carries the query params.
  */
 export async function fetchFavorites(pathOrLink: string) {
-  const res = await sessionClient.follow<CarSummaryDto[]>(pathOrLink, { accept: MediaTypes.carSummary });
+  const res = await sessionClient.follow<CarSummaryDto[]>(pathOrLink, { accept: MediaTypes.carSummaryList });
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
@@ -110,9 +110,9 @@ export async function fetchFavoritesPage(user: UserDto, pageIndex: number, pageS
   const scopeKey = `profile:favorites:${baseLink}:${pageSize ?? 'default'}`;
   const link = resolvePageLink(scopeKey, apiPage);
   const res = link
-    ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+    ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummaryList })
     : await sessionClient.follow<CarSummaryDto[]>(baseLink, {
-        accept: MediaTypes.carSummary,
+        accept: MediaTypes.carSummaryList,
         query: { page: apiPage, ...(pageSize != null ? { pageSize } : {}) },
       });
   rememberPageLinks(scopeKey, apiPage, res.page);
@@ -131,7 +131,7 @@ export function userCarsLink(user: UserDto): string | null {
 
 /** GET a user's active cars through `user.links.cars`. */
 export async function fetchUserCars(carsLink: string) {
-  const res = await sessionClient.get<CarSummaryDto[]>(carsLink, { accept: MediaTypes.carSummary });
+  const res = await sessionClient.get<CarSummaryDto[]>(carsLink, { accept: MediaTypes.carSummaryList });
   return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
@@ -144,7 +144,7 @@ export function userReviewsLink(user: UserDto): string | null {
 export async function getUserReviews(
   reviewsLink: string,
 ): Promise<{ data: ReviewDto[]; total: number }> {
-  const res = await sessionClient.follow<ReviewDto[]>(reviewsLink, { accept: MediaTypes.review });
+  const res = await sessionClient.follow<ReviewDto[]>(reviewsLink, { accept: MediaTypes.reviewList });
   const data = res.data ?? [];
   return { data, total: res.page.total ?? data.length };
 }

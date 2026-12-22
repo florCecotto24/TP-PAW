@@ -96,11 +96,11 @@ class UserFavoritesHttpTest {
         // 1.Arrange — the favorite of setUp
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON, basic(RIDER));
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON, basic(RIDER));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
-        assertEquals(VndMediaType.FAVORITE_V1_JSON, response.getContentType().split(";")[0]);
+        assertEquals(VndMediaType.FAVORITE_LIST_V1_JSON, response.getContentType().split(";")[0]);
         assertEquals("1", response.getHeader("X-Total-Count"));
     }
 
@@ -110,7 +110,7 @@ class UserFavoritesHttpTest {
 
         // 2.Act
         final JsonNode favorite =
-                json(api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON, basic(RIDER))).get(0);
+                json(api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON, basic(RIDER))).get(0);
 
         // 3.Assert
         assertTrue(!favorite.has("car"), favorite::toString);
@@ -129,7 +129,7 @@ class UserFavoritesHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                api.get(favorites(STRANGER), VndMediaType.FAVORITE_V1_JSON, basic(STRANGER));
+                api.get(favorites(STRANGER), VndMediaType.FAVORITE_LIST_V1_JSON, basic(STRANGER));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -140,7 +140,7 @@ class UserFavoritesHttpTest {
         // 1.Arrange — the rider favorited one of the two cars
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON,
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON,
                 basic(RIDER), request -> request.setQueryString("car=/api/cars/" + favoritedCarId));
 
         // 3.Assert
@@ -153,7 +153,7 @@ class UserFavoritesHttpTest {
         // 1.Arrange — the rider did not favorite the free car
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON,
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON,
                 basic(RIDER), request -> request.setQueryString("car=/api/cars/" + freeCarId));
 
         // 3.Assert
@@ -165,7 +165,7 @@ class UserFavoritesHttpTest {
         // 1.Arrange — the filter is not a car URN
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON,
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON,
                 basic(RIDER), request -> request.setQueryString("car=not-a-car"));
 
         // 3.Assert
@@ -177,7 +177,7 @@ class UserFavoritesHttpTest {
         // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON, null);
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON, null);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
@@ -189,7 +189,7 @@ class UserFavoritesHttpTest {
         // 1.Arrange — the rider's favorites, read by someone else
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON, basic(viewer));
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON, basic(viewer));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
@@ -388,7 +388,7 @@ class UserFavoritesHttpTest {
         jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE id = ?", favoritedCarId);
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_V1_JSON,
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON,
                 basic(RIDER), request -> request.setQueryString("car=/api/cars/" + favoritedCarId));
 
         // 3.Assert

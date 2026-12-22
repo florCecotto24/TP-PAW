@@ -170,7 +170,7 @@ class OwnerCarsHttpTest {
         final String owner = "/users/" + idOf(OWNER);
         return api.get(
                 "/cars",
-                VndMediaType.CAR_SUMMARY_V1_JSON,
+                VndMediaType.CAR_SUMMARY_LIST_V1_JSON,
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
                 request -> request.setQueryString("owner=" + URLEncoder.encode(owner, StandardCharsets.UTF_8)
                         + (status.isEmpty() ? "" : "&status=" + status)));

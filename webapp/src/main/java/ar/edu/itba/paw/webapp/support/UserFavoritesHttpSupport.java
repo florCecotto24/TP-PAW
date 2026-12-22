@@ -56,7 +56,7 @@ public final class UserFavoritesHttpSupport {
                 return Response.noContent().build();
             }
             return Response.ok(new GenericEntity<List<FavoriteDto>>(match) {})
-                    .type(VndMediaType.FAVORITE_V1_JSON)
+                    .type(VndMediaType.FAVORITE_LIST_V1_JSON)
                     .header(PaginationLinks.TOTAL_COUNT_HEADER, match.size())
                     .build();
         }
@@ -70,7 +70,7 @@ public final class UserFavoritesHttpSupport {
                 .map(favorite -> FavoriteDto.from(favorite, uriInfo))
                 .collect(Collectors.toList());
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<FavoriteDto>>(dtos) {})
-                .type(VndMediaType.FAVORITE_V1_JSON)
+                .type(VndMediaType.FAVORITE_LIST_V1_JSON)
                 .header(PaginationLinks.TOTAL_COUNT_HEADER, favorites.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) favorites.getTotalItems());

@@ -172,7 +172,7 @@ describe('owner availability hypermedia', () => {
       {
         op: 'follow',
         path: '/cars/7/bookable-segments',
-        opts: { accept: MediaTypes.bookableSegment, query: { offered: true } },
+        opts: { accept: MediaTypes.bookableSegmentList, query: { offered: true } },
       },
     ]);
   });

@@ -66,7 +66,7 @@ export async function rejectModel(modelSelfLink: string): Promise<ApiResponse<vo
 export async function fetchPendingModels(): Promise<ApiResponse<ModelDto[]>> {
   return sessionClient.get<ModelDto[]>(
     collectionQueryPath('models', { validated: 'false' }),
-    { accept: MediaTypes.model },
+    { accept: MediaTypes.modelList },
   );
 }
 
@@ -85,7 +85,7 @@ export async function fetchAdminUserLinks(): Promise<string[]> {
   const res = await followAllPages<UserDto>(
     sessionClient,
     collectionQueryPath('users', { role: 'admin' }),
-    { accept: MediaTypes.userPrivate },
+    { accept: MediaTypes.userPrivateList },
   );
   return (res.data ?? []).map((u) => u.links.self);
 }

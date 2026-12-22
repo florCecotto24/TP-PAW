@@ -90,7 +90,7 @@ public final class ReservationListSupport {
                 .collect(Collectors.toList());
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<ReservationSummaryDto>>(summaries) {})
-                .type(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
+                .type(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON)
                 .header(PaginationLinks.TOTAL_COUNT_HEADER, page.getTotalItems());
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
         return builder.build();

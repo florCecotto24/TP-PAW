@@ -57,7 +57,7 @@ public class ReviewsController {
     }
 
     @GET
-    @Produces(VndMediaType.REVIEW_V1_JSON)
+    @Produces(VndMediaType.REVIEW_LIST_V1_JSON)
     @PreAuthorize("@reviewResourceAccess.canListReservationReviews("
             + "#reservation, @currentUserResolver.currentPrincipalOrNull())")
     public Response listReviews(

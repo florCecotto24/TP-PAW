@@ -68,7 +68,7 @@ class InvalidFilterHttpTest {
         // 1.Arrange — no session; the car list is public
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null,
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null,
                 request -> request.setQueryString(name + "=" + value));
 
         // 3.Assert
@@ -78,7 +78,7 @@ class InvalidFilterHttpTest {
     @Test
     void testAPageBelowOneNamesItsErrorInTheLanguageOfTheRequest() throws Exception {
         // 2.Act
-        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null,
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null,
                 request -> {
                     request.setQueryString("page=0");
                     request.addHeader("Accept-Language", "es");

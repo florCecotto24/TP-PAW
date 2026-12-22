@@ -148,7 +148,7 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 2.Act
     const declaresPrivateList =
-      usersGetBlock.includes(MediaTypes.userPrivate) &&
+      usersGetBlock.includes(MediaTypes.userPrivateList) &&
       usersGetBlock.includes('items: { $ref: "#/components/schemas/UserPrivateDto" }');
     const declaresPublicList = usersGetBlock.includes(`${MediaTypes.user}:`);
 
@@ -417,7 +417,7 @@ describe('openapi.yaml contract (frontend)', () => {
     // 3.Assert
     expect(yaml).toContain('/cars/{id}/bookable-segments:');
     expect(yaml).toContain('/models/{modelId}/price-insight:');
-    expect(yaml).toContain(MediaTypes.bookableSegment);
+    expect(yaml).toContain(MediaTypes.bookableSegmentList);
     expect(yaml).toContain(MediaTypes.userContact);
     expect(yaml).toContain(MediaTypes.priceMarketInsight);
   });

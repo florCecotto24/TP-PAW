@@ -14,6 +14,8 @@ openapi: 3.0.3
 # en cada una para no inflar el spec):
 #   - Versionado y formato por MIME type propio (Accept / Content-Type):
 #       application/vnd.paw.<entidad>.v1+json
+#     y, para una colección (un array de esas entidades), su propio tipo:
+#       application/vnd.paw.<entidad>.list.v1+json
 #     NUNCA application/json genérico.
 #   - Autenticación stateless por header Authorization (Basic para "loguear",
 #     Bearer para el resto). NO hay /login, /register, /refresh. Ver
@@ -239,7 +241,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.user.private.v1+json:
+            application/vnd.paw.user.private.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/UserPrivateDto" }
@@ -566,7 +568,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.favorite.v1+json:
+            application/vnd.paw.favorite.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/FavoriteDto" }
@@ -687,7 +689,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.review.v1+json:
+            application/vnd.paw.review.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReviewDto" }
@@ -982,11 +984,11 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.car.summary.v1+json:
+            application/vnd.paw.car.summary.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarSummaryDto" }
-            application/vnd.paw.car.private.v1+json:
+            application/vnd.paw.car.private.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarPrivateDto" }
@@ -1211,7 +1213,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.availability.v1+json:
+            application/vnd.paw.availability.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AvailabilityDto" }
@@ -1406,7 +1408,7 @@ paths:
           headers:
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.bookablesegment.v1+json:
+            application/vnd.paw.bookablesegment.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BookableSegmentDto" }
@@ -1439,7 +1441,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.picture.v1+json:
+            application/vnd.paw.picture.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/PictureDto" }
@@ -1686,7 +1688,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.reservation.summary.v1+json:
+            application/vnd.paw.reservation.summary.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReservationSummaryDto" }
@@ -1959,7 +1961,7 @@ paths:
                 Total de mensajes del historial. Emitido solo cuando `after` está ausente.
               schema: { type: integer, format: int64 }
           content:
-            application/vnd.paw.message.v1+json:
+            application/vnd.paw.message.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MessageDto" }
@@ -2094,7 +2096,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.brand.v1+json:
+            application/vnd.paw.brand.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
@@ -2217,7 +2219,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.model.v1+json:
+            application/vnd.paw.model.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
@@ -2364,7 +2366,7 @@ paths:
           headers:
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.neighborhood.v1+json:
+            application/vnd.paw.neighborhood.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/NeighborhoodDto" }
@@ -3218,7 +3220,7 @@ components:
     CarSummaryDto:
       type: object
       description: >
-        Teaser para colecciones (`Accept: application/vnd.paw.car.summary.v1+json`).
+        Teaser de las colecciones (`car.summary.list.v1`) y del ítem (`Accept: application/vnd.paw.car.summary.v1+json`).
         Browse, similares, favoritos, "mis autos", el catálogo del admin y `GET /cars/{id}` dan el mismo teaser de un
         auto, con los mismos campos y links; el detalle completo es `CarDto`.
       properties:
@@ -3414,7 +3416,7 @@ components:
     ReservationSummaryDto:
       type: object
       description: >
-        Teaser para colecciones (`Accept: application/vnd.paw.reservation.summary.v1+json`).
+        Teaser de las colecciones (`reservation.summary.list.v1`) y del ítem (`Accept: application/vnd.paw.reservation.summary.v1+json`).
       properties:
         startDate: { type: string, format: date-time, description: UTC. }
         endDate: { type: string, format: date-time, description: UTC. }

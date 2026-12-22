@@ -60,7 +60,7 @@ public class ReservationController {
     // operation per role (see openapi.yaml): rider (self or admin) / owner (self or admin) / neither
     // (every reservation, admin only). @PreAuthorize checks it on the query params.
     @GET
-    @Produces(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
+    @Produces(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON)
     @PreAuthorize("@reservationResourceAccess.canListReservations("
             + "#query.rider, #query.owner, @currentUserResolver.currentPrincipalOrNull())")
     public Response listReservations(@P("query") @Valid @BeanParam final ReservationListQueryForm query) {

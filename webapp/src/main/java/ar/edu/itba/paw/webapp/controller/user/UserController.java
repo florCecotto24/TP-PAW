@@ -88,7 +88,7 @@ public class UserController {
 
     /** The admin roster, filtered by {@code ?email=}, {@code blocked}, {@code role} or {@code q}. */
     @GET
-    @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
+    @Produces(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
     @PreAuthorize("@userResourceAccess.isAdmin()")
     public Response listUsers(
             @QueryParam("page") @DefaultValue("1") final int page,

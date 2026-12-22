@@ -48,8 +48,8 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 class CarListSupportTest {
 
     private static final int PAGE = 1;
-    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
-    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
+    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_LIST_V1_JSON);
+    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_LIST_V1_JSON);
     private static final List<Variant> ADMIN_CATALOG_VARIANTS =
             Variant.mediaTypes(CAR_SUMMARY, CAR_PRIVATE).build();
     private static final List<Variant> SUMMARY_ONLY_VARIANTS = Variant.mediaTypes(CAR_SUMMARY).build();

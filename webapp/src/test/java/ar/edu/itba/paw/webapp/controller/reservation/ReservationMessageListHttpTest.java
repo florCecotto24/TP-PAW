@@ -153,7 +153,7 @@ class ReservationMessageListHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = api.get("/reservations/" + reservationId + "/messages",
-                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+                VndMediaType.MESSAGE_LIST_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
@@ -188,7 +188,7 @@ class ReservationMessageListHttpTest {
     }
 
     private MockHttpServletResponse list(final String query) throws Exception {
-        return api.get("/reservations/" + reservationId + "/messages", VndMediaType.MESSAGE_V1_JSON,
+        return api.get("/reservations/" + reservationId + "/messages", VndMediaType.MESSAGE_LIST_V1_JSON,
                 ApiHttpClient.basic(RIDER, PASSWORD), request -> request.setQueryString(query));
     }
 

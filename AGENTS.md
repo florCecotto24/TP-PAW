@@ -197,7 +197,7 @@ Configured in **`WebAuthConfig`**: Spring Security 5.8.16, `@EnableWebSecurity`,
   - `i18n/`, `styles/` — locales + `ryden-theme.css` / component CSS (`styles/components/*.css`, imported in a fixed order from `main.tsx` because the cascade depends on it)
 - **Hypermedia**: navigate via DTO `links` with `HypermediaClient.follow()` (**`frontend/src/api/client.ts`**). Never invent API URLs from bare IDs.
 - **API discovery**: on boot, **`frontend/src/api/apiDiscovery.ts`** loads `GET /api/` (`ApiIndex`) and caches top-level `links` (including `config` for **`clientConfig.ts`**). Feature code should follow those links rather than hardcoding `/paw-2026a-08/api/...` paths.
-- **MIME types**: always versioned vendor types from `mediaTypes.ts` (`application/vnd.paw.*.v1+json`). Never use bare `application/json` for API resources.
+- **MIME types**: always versioned vendor types from `mediaTypes.ts` (`application/vnd.paw.*.v1+json`; a collection has its own, `application/vnd.paw.<item>.list.v1+json`, because an array is not the structure of its item). Never use bare `application/json` for API resources.
 - **Feature modules**: pages, hooks, `api.ts`, `types.ts`, routes, and `i18n.ts` live with the feature; shared interaction UI under `components/ryden/`.
 - **SPA routes**: English path shapes in `routes/paths.ts` (aligned with legacy URL shapes for mail CTAs and bookmarks).
 
@@ -320,7 +320,7 @@ A collection that returns only `Links` and makes the client `GET` each `self`. N
 
 Body returns DTOs; **each item must include `links.self`** pointing at the canonical item URI. It fits a primary collection, a sub-resource, a catalog or computed values.
 
-| Endpoint | MIME | Why embedded |
+| Endpoint | Item MIME (the array adds `.list`) | Why embedded |
 |----------|------|--------------|
 | `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection; paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
