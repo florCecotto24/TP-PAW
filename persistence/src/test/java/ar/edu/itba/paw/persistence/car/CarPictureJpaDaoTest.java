@@ -149,7 +149,26 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(1, pageOne.get(0).getDisplayOrder());
         Assertions.assertEquals(2, pageOne.get(1).getDisplayOrder());
         Assertions.assertEquals(3, pageTwo.get(0).getDisplayOrder());
-        Assertions.assertEquals(3L, dao.countByCarId(carId));
+    }
+
+    @Test
+    void testCountByCarIdCountsOnlyThePicturesOfThatCar() {
+        // 1. Arrange — two pictures of the car and one of another car of the same owner
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) "
+                        + "SELECT owner_id, 'GAL02', transmission, powertrain FROM cars WHERE id = ?",
+                carId);
+        final long otherCarId = jdbcTemplate.queryForObject(
+                "SELECT id FROM cars WHERE plate = ?", Long.class, "GAL02");
+        insertCarPicture(imageId, 1);
+        insertCarPicture(imageId, 2);
+        insertCarPictureFromVideo(otherCarId, storedFileId, 1);
+
+        // 2. Act
+        final long count = dao.countByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(2L, count);
     }
 
     @Test

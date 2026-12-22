@@ -722,20 +722,11 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testGetCarByIdForUpdateRereadsACarAlreadyLoadedInMemory() {
         // 1. Arrange — the car is cached in the persistence context, then the row changes underneath.
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Fiat", true);
-        final Long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Fiat");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Cronos", true, "SEDAN");
-        final Long carModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Cronos");
-        final Car created = dao.createCar(
-                ownerId, "LCK001", carModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", created.getId());
+        final Car car = loadedActiveCar("LCK001");
+        jdbcTemplate.update("UPDATE cars SET status = ? WHERE id = ?", "paused", car.getId());
 
         // 2. Act
-        final Car locked = dao.getCarByIdForUpdate(created.getId()).orElseThrow();
+        final Car locked = dao.getCarByIdForUpdate(car.getId()).orElseThrow();
 
         // 3. Assert — the locking read sees the current row, not the stale cached value.
         Assertions.assertEquals(Car.Status.PAUSED, locked.getStatus());
@@ -743,17 +734,10 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
     /** An ACTIVE car already loaded into the persistence context. */
     private Car loadedActiveCar(final String plate) {
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Lock" + plate, true);
-        final Long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Lock" + plate);
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Model" + plate, true, "SEDAN");
-        final Long carModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Model" + plate);
-        final Car created = dao.createCar(
-                ownerId, plate, carModelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        return dao.getCarById(created.getId()).orElseThrow();
+        final long carId = insertCar(
+                ownerId, plate, insertModel("Lock" + plate, "Model" + plate),
+                2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        return em.find(Car.class, carId);
     }
 
     @Test
