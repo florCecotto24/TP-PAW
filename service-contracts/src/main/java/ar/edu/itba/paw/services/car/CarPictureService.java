@@ -40,6 +40,9 @@ public interface CarPictureService {
     /** First gallery item by display order (cover / primary thumbnail). */
     Optional<CarPicture> findPrimaryPictureByCarId(final long carId);
 
+    /** Photos and videos in the gallery of the car. */
+    long countByCarId(long carId);
+
     /** Highest {@code displayOrder} in the gallery, or {@code 0} when empty. */
     int findMaxDisplayOrderByCarId(long carId);
 

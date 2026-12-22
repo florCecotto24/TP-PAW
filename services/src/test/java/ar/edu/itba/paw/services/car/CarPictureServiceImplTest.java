@@ -128,6 +128,15 @@ public class CarPictureServiceImplTest {
                 () -> carPictureService.deleteCarPictureForCar(1L, 10L));
     }
 
+    @Test
+    public void testCountByCarIdCountsTheWholeGallery() {
+        // 1.Arrange
+        Mockito.when(carPictureDao.countByCarId(1L)).thenReturn(3L);
+
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(3L, carPictureService.countByCarId(1L));
+    }
+
     private static Car car(final long carId, final Car.Status status) {
         return Car.builder()
                 .id(carId)

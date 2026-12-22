@@ -105,6 +105,12 @@ public class CarPictureServiceImpl implements CarPictureService {
 
     @Override
     @Transactional(readOnly = true)
+    public long countByCarId(final long carId) {
+        return carPictureDao.countByCarId(carId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public int findMaxDisplayOrderByCarId(final long carId) {
         return carPictureDao.findMaxDisplayOrderByCarId(carId).orElse(0);
     }

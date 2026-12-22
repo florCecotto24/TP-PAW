@@ -31,10 +31,10 @@ export default function GalleryManager({ car }: { car: CarDto }) {
     setBusy(true);
     try {
       for (const f of files) await addPicture(car, f);
-      setTick((n) => n + 1);
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
+      setTick((n) => n + 1);
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
     }

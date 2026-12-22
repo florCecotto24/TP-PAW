@@ -1392,6 +1392,10 @@ paths:
     post:
       tags: [cars, files]
       summary: Agregar una imagen/video a la galería (owner)
+      description: >
+        La galería admite tantas fotos y videos, sumados, como al publicar
+        (`galleryMaxItems` de `GET /config`): con la galería llena, 400 con
+        `car.gallery.tooManyItems`.
       requestBody:
         required: true
         content:

@@ -309,6 +309,27 @@ class CarPictureHttpTest {
         assertEquals(1, picturesOf(PLATE));
     }
 
+    @ParameterizedTest
+    @CsvSource({"7," + HttpServletResponse.SC_CREATED + ",8", "8," + HttpServletResponse.SC_BAD_REQUEST + ",8"})
+    void testAGalleryTakesAsManyPhotosAndVideosAsPublishing(
+            final int before, final int status, final int after) throws Exception {
+        // 1.Arrange — the photo and the video count both
+        for (int order = 3; order <= before; order++) {
+            insertPhoto(SECOND_PHOTO + order, PLATE, order);
+        }
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post(
+                "/cars/" + carId(PLATE) + "/pictures", "multipart/form-data; boundary=gallery",
+                "--gallery\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.mp4\"\r\n"
+                        + "Content-Type: video/mp4\r\n\r\n\0\0\0\u0018ftypisom\r\n--gallery--\r\n",
+                VndMediaType.PICTURE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(status, response.getStatus());
+        assertEquals(after, picturesOf(PLATE));
+    }
+
     private MockHttpServletResponse deleteAsOwner(final long pictureId) throws Exception {
         return api.delete(picture(pictureId), null, ApiHttpClient.basic(OWNER, PASSWORD));
     }
