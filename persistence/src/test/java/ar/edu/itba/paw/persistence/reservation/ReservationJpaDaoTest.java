@@ -643,7 +643,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         jdbcTemplate.update(
                 "UPDATE reservations SET status = 'accepted', payment_receipt_file_id = ? WHERE id = ?",
                 receiptId, reservationId);
-        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+        final OffsetDateTime deadline = OffsetDateTime.parse("2040-06-01T12:00:00Z");
 
         // 2. Act
         dao.updateParticipantCancellationWithRefundMeta(reservationId, Reservation.Status.CANCELLED_BY_OWNER, deadline);
@@ -659,7 +659,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     void testParticipantCancellationOfAnUnpaidReservationNeedsNoRefund() {
         // 1. Arrange
         final long reservationId = loadedPendingReservation();
-        final OffsetDateTime deadline = OffsetDateTime.now(ZoneOffset.UTC).plusHours(24);
+        final OffsetDateTime deadline = OffsetDateTime.parse("2040-06-01T12:00:00Z");
 
         // 2. Act
         dao.updateParticipantCancellationWithRefundMeta(reservationId, Reservation.Status.CANCELLED_BY_RIDER, deadline);
