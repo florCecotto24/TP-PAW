@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -444,6 +445,162 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert
         Assertions.assertEquals(List.of(new BigDecimal("50.00")),
                 result.getContent().stream().map(CarCard::getDayPrice).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByDatesHidesACarWithADayOfTheRangeWithdrawn() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 15), LocalDate.of(2026, 6, 15), "50.00", "withdrawn",
+                t.plusDays(1));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByDatesFindsACarOfferedAgainOverAWithdrawal() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 12), LocalDate.of(2026, 6, 16), "50.00", "withdrawn",
+                t.plusDays(1));
+        insertAvailability(carId, LocalDate.of(2026, 6, 12), LocalDate.of(2026, 6, 16), "50.00", "offered",
+                t.plusDays(2));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(carId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByDatesFindsACarWithAWithdrawalRightOutsideTheRange() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 9), "50.00", "withdrawn",
+                t.plusDays(1));
+        insertAvailability(carId, LocalDate.of(2026, 6, 21), LocalDate.of(2026, 6, 30), "50.00", "withdrawn",
+                t.plusDays(2));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(carId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByDatesHidesACarWhoseRangeCrossesTwoPeriods() {
+        // 1. Arrange — a booking names one availability, so it cannot span both.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 15), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 16), LocalDate.of(2026, 6, 30), "50.00", "offered",
+                t.plusDays(1));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByDatesHidesARangeThatStartsBeforeTheFirstBookableDay() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered",
+                t);
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 5)));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByMonthHidesACarWithTheMonthWithdrawn() {
+        // 1. Arrange — July keeps the car in the catalog.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 7, 31), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "withdrawn",
+                t.plusDays(1));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(browseCriteria().flexibleMonth(YearMonth.of(2026, 6)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByMonthFindsACarWithOneDayOfTheMonthLeft() {
+        // 1. Arrange
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 7, 31), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 14), "50.00", "withdrawn",
+                t.plusDays(1));
+        insertAvailability(carId, LocalDate.of(2026, 6, 16), LocalDate.of(2026, 6, 30), "50.00", "withdrawn",
+                t.plusDays(2));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(browseCriteria().flexibleMonth(YearMonth.of(2026, 6)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(carId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByMonthIgnoresTheDaysOfTheMonthAlreadyPast() {
+        // 1. Arrange — June 1 is before the first bookable day.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 1), "50.00", "offered",
+                t);
+        insertAvailability(carId, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), "50.00", "offered",
+                t.plusDays(1));
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(browseCriteria().flexibleMonth(YearMonth.of(2026, 6)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
     }
 
     @Test
@@ -919,6 +1076,14 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 now);
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM cars WHERE plate = ?", Long.class, plate);
+    }
+
+    private static CarSearchCriteria rangeCriteria(final LocalDate from, final LocalDate until) {
+        return browseCriteria()
+                .availabilityRange(
+                        from.atStartOfDay(AppTimezone.WALL_ZONE).toInstant(),
+                        until.plusDays(1).atStartOfDay(AppTimezone.WALL_ZONE).toInstant())
+                .build();
     }
 
     private static CarSearchCriteria.Builder browseCriteria() {

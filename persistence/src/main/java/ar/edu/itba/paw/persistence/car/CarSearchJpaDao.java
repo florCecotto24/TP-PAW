@@ -383,7 +383,7 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
     }
 
-    private static void appendCarSearchFilters(
+    private void appendCarSearchFilters(
             final StringBuilder sql, final Map<String, Object> params,
             final CarSearchCriteria criteria) {
         if (!criteria.getTransmissions().isEmpty()) {
@@ -421,64 +421,61 @@ public class CarSearchJpaDao implements CarSearchDao {
                 sql.append("AND c.minimum_rental_days <= :rangeLengthDays ");
                 params.put("rangeLengthDays", (int) rangeDays);
             }
-            sql.append("AND EXISTS (")
-                    .append("SELECT 1 FROM car_availability la_cover ")
-                    .append("WHERE la_cover.car_id = c.id ")
-                    .append("AND la_cover.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
-                    .append("AND la_cover.start_date <= :searchFromWallDate ")
-                    .append("AND la_cover.end_date >= :searchUntilWallInclusive) ");
+            sql.append("AND CAST(:searchFromWallDate AS DATE) >= :firstBookableDay AND ")
+                    .append(CarQueries.canBookEveryDay(":searchFromWallDate", ":searchUntilWallInclusive"))
+                    .append(" ");
             sql.append("AND NOT EXISTS (")
                     .append("SELECT 1 FROM reservations r WHERE r.car_id = c.id ")
                     .append("AND r.status IN (").append(CarQueries.ACTIVE_RESERVATION_STATUS_CSV).append(") ")
                     .append("AND r.start_date < :resWindowEnd AND r.end_date > :resWindowStart) ");
-            params.put("searchFromWallDate", java.sql.Date.valueOf(searchFromWallDate));
-            params.put("searchUntilWallInclusive", java.sql.Date.valueOf(searchUntilWallInclusive));
+            params.put("searchFromWallDate", searchFromWallDate);
+            params.put("searchUntilWallInclusive", searchUntilWallInclusive);
             params.put("resWindowEnd", Timestamp.from(criteria.getAvailabilityRangeEndExclusive()));
             params.put("resWindowStart", Timestamp.from(criteria.getAvailabilityRangeStart()));
         }
     }
 
-    private static void appendFlexibleSearchFilter(
+    /**
+     * With {@code flexibleDays}, some stretch of that many days of the month has to be bookable; without it, one offered
+     * day of the month is enough. Days before the first bookable one do not count.
+     */
+    private void appendFlexibleSearchFilter(
             final StringBuilder sql, final Map<String, Object> params,
             final CarSearchCriteria criteria) {
         final YearMonth month = criteria.getFlexibleMonth();
-        final LocalDate monthStart = month.atDay(1);
-        final LocalDate monthEnd = month.atEndOfMonth();
+        final LocalDate firstBookable = firstBookableDay(criteria.getBrowseWallDate());
+        final LocalDate firstDay = month.atDay(1).isBefore(firstBookable) ? firstBookable : month.atDay(1);
+        final LocalDate lastDay = month.atEndOfMonth();
         final Integer flexDays = criteria.getFlexibleDays();
-        if (flexDays == null) {
-            sql.append("AND EXISTS (")
-                    .append("SELECT 1 FROM car_availability la_month ")
-                    .append("WHERE la_month.car_id = c.id ")
-                    .append("AND la_month.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
-                    .append("AND la_month.start_date <= :flexMonthEnd ")
-                    .append("AND la_month.end_date >= :flexMonthStart) ");
-            params.put("flexMonthStart", java.sql.Date.valueOf(monthStart));
-            params.put("flexMonthEnd", java.sql.Date.valueOf(monthEnd));
-        } else {
-            sql.append("AND c.minimum_rental_days <= :flexibleDays ");
-            sql.append("AND EXISTS (")
-                    .append("SELECT 1 FROM car_availability la ")
-                    .append("CROSS JOIN LATERAL generate_series(")
-                    .append("    GREATEST(la.start_date, :flexMonthStart),")
-                    .append("    LEAST(la.end_date, :flexMonthEnd) - (:flexibleDays - 1),")
-                    .append("    INTERVAL '1 day'")
-                    .append(") AS w(window_start) ")
-                    .append("WHERE la.car_id = c.id ")
-                    .append("AND la.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
-                    .append("AND la.start_date <= :flexMonthEnd ")
-                    .append("AND la.end_date >= :flexMonthStart ")
-                    .append("AND NOT EXISTS (")
-                    .append("    SELECT 1 FROM reservations r ")
-                    .append("    WHERE r.car_id = c.id ")
-                    .append("    AND r.status IN (").append(CarQueries.ACTIVE_RESERVATION_STATUS_CSV).append(") ")
-                    .append("    AND r.start_date < ((w.window_start + (:flexibleDays * INTERVAL '1 day')) AT TIME ZONE :wallZone) ")
-                    .append("    AND r.end_date > (w.window_start AT TIME ZONE :wallZone)")
-                    .append(")) ");
-            params.put("flexMonthStart", java.sql.Date.valueOf(monthStart));
-            params.put("flexMonthEnd", java.sql.Date.valueOf(monthEnd));
-            params.put("flexibleDays", flexDays);
-            params.put("wallZone", AppTimezone.ID);
+        final LocalDate lastStart = flexDays == null ? lastDay : lastDay.minusDays(flexDays - 1L);
+        if (firstDay.isAfter(lastStart)) {
+            sql.append("AND 1 = 0 ");
+            return;
         }
+        params.put("flexFirstDay", firstDay);
+        if (flexDays == null) {
+            sql.append("AND ").append(CarQueries.offersSomeDay(":flexFirstDay", ":flexLastDay")).append(" ");
+            params.put("flexLastDay", lastDay);
+            return;
+        }
+        sql.append("AND c.minimum_rental_days <= :flexibleDays ")
+                .append("AND EXISTS (")
+                .append("SELECT 1 FROM generate_series(")
+                .append("CAST(:flexFirstDay AS TIMESTAMP), CAST(:flexLastStart AS TIMESTAMP), INTERVAL '1 day'")
+                .append(") AS w(window_start) ")
+                .append("WHERE ")
+                .append(CarQueries.canBookEveryDay(
+                        "CAST(w.window_start AS DATE)", "(CAST(w.window_start AS DATE) + (:flexibleDays - 1))"))
+                .append(" AND NOT EXISTS (")
+                .append("SELECT 1 FROM reservations r ")
+                .append("WHERE r.car_id = c.id ")
+                .append("AND r.status IN (").append(CarQueries.ACTIVE_RESERVATION_STATUS_CSV).append(") ")
+                .append("AND r.start_date < ((w.window_start + (:flexibleDays * INTERVAL '1 day')) AT TIME ZONE :wallZone) ")
+                .append("AND r.end_date > (w.window_start AT TIME ZONE :wallZone)")
+                .append(")) ");
+        params.put("flexLastStart", lastStart);
+        params.put("flexibleDays", flexDays);
+        params.put("wallZone", AppTimezone.ID);
     }
 
     /**

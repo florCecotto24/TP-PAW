@@ -81,6 +81,40 @@ final class CarQueries {
                 + " GROUP BY priced.car_id)";
     }
 
+    /**
+     * True when a new reservation of car {@code c} can take every day from {@code firstDay} to {@code lastDay} (SQL
+     * expressions): each day is offered and, since a booking names one availability, a single offered row spans them all.
+     */
+    static String canBookEveryDay(final String firstDay, final String lastDay) {
+        return "(EXISTS (SELECT 1 FROM car_availability whole WHERE whole.car_id = c.id AND whole.kind = '" + KIND_OFFERED
+                + "' AND whole.start_date <= " + firstDay + " AND whole.end_date >= " + lastDay + ") "
+                + "AND " + isOfferedDay(firstDay)
+                + " AND NOT EXISTS (" + daysWhereTheDecidingRowMayChange(firstDay, lastDay, "NOT ") + "))";
+    }
+
+    /** True when car {@code c} offers at least one day from {@code firstDay} to {@code lastDay} (SQL expressions). */
+    static String offersSomeDay(final String firstDay, final String lastDay) {
+        return "(" + isOfferedDay(firstDay)
+                + " OR EXISTS (" + daysWhereTheDecidingRowMayChange(firstDay, lastDay, "") + "))";
+    }
+
+    /** Between two row edges the same row decides every day, so checking the days right at the edges checks them all. */
+    private static String daysWhereTheDecidingRowMayChange(
+            final String firstDay, final String lastDay, final String negation) {
+        return "SELECT 1 FROM car_availability turn WHERE turn.car_id = c.id AND ("
+                + "(turn.start_date > " + firstDay + " AND turn.start_date <= " + lastDay
+                + " AND " + negation + isOfferedDay("turn.start_date") + ") "
+                + "OR (turn.end_date >= " + firstDay + " AND turn.end_date < " + lastDay
+                + " AND " + negation + isOfferedDay(dayAfter("turn")) + "))";
+    }
+
+    private static String isOfferedDay(final String day) {
+        return "EXISTS (SELECT 1 FROM car_availability decider WHERE decider.car_id = c.id "
+                + "AND decider.kind = '" + KIND_OFFERED + "' AND " + covers("decider", day)
+                + " AND NOT EXISTS (SELECT 1 FROM car_availability decider_over WHERE "
+                + isNewerRowOfSameCar("decider_over", "decider") + " AND " + covers("decider_over", day) + "))";
+    }
+
     private static String isNewerRowOfSameCar(final String newer, final String row) {
         return newer + ".car_id = " + row + ".car_id AND (" + newer + ".created_at > " + row + ".created_at OR ("
                 + newer + ".created_at = " + row + ".created_at AND " + newer + ".id > " + row + ".id))";

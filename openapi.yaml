@@ -898,7 +898,9 @@ paths:
         - name: from
           in: query
           schema: { type: string, format: date }
-          description: Inicio de la ventana de disponibilidad (wall date, `yyyy-MM-dd`; otro formato → `400`).
+          description: >
+            Inicio de la ventana de disponibilidad (wall date, `yyyy-MM-dd`; otro formato → `400`).
+            Con `from` y `until`, sólo los autos que se pueden reservar todos los días del rango.
         - name: until
           in: query
           schema: { type: string, format: date }
