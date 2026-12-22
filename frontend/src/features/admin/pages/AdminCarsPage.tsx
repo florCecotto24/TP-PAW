@@ -21,6 +21,7 @@ import { idFromSelf, type CarDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 import { carDetailTo } from '../../../routes/navigationState';
+import { STATUS_BADGE } from '../../owner/types';
 
 type PendingCarAction = { car: CarDto; mode: 'pause' | 'resume' };
 
@@ -78,7 +79,7 @@ export default function AdminCarsPage() {
     <>
       <AdminPageHeader title={t('admin.cars.title')} subtitle={t('admin.cars.subtitle')} />
 
-      <div className="mb-3">
+      <div className="mb-4">
         <label className="form-label small mb-1" htmlFor="adminCarStatus">
           {t('admin.cars.filter.status')}
         </label>
@@ -104,10 +105,10 @@ export default function AdminCarsPage() {
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
-        <div className="card ry-glass-flat overflow-hidden">
+        <div className="card ry-glass-flat rounded-4 overflow-hidden">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0 admin-table admin-table--cars">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th scope="col">{t('admin.cars.col.car')}</th>
                   <th scope="col">{t('admin.cars.col.plate')}</th>
@@ -126,14 +127,18 @@ export default function AdminCarsPage() {
                   const canUnpause = car.status === 'admin_paused';
                   return (
                     <tr key={car.links.self}>
-                      <td>
-                        {car.brandName} {car.modelName}
+                      <td title={`${car.brandName} ${car.modelName}`}>
+                        <span className="admin-table__main">{car.brandName} {car.modelName}</span>
                         {car.year ? <span className="text-secondary"> ({car.year})</span> : null}
                       </td>
                       <td>{car.plate}</td>
-                      <td>{t(`admin.cars.statuses.${car.status}`)}</td>
+                      <td>
+                        <span className={`badge ${STATUS_BADGE[car.status]}`}>
+                          {t(`admin.cars.statuses.${car.status}`)}
+                        </span>
+                      </td>
                       <td className="text-end admin-table__cell--wrap">
-                        <div className="d-flex flex-wrap gap-1 justify-content-end">
+                        <div className="d-flex flex-wrap gap-2 justify-content-end">
                           <Link
                             to={carDetailLink.pathname}
                             state={carDetailLink.state}

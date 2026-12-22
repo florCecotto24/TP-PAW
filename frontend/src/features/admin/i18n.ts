@@ -7,9 +7,7 @@ export const adminI18n = {
     admin: {
       panel: {
         title: 'Administración',
-        subtitle: 'Gestioná usuarios, catálogo, autos y reservas.',
         forbidden: 'No tenés permisos para acceder a esta sección.',
-        quickActions: 'Acciones rápidas',
         createAdmin: 'Crear admin',
       },
       common: {
@@ -41,8 +39,7 @@ export const adminI18n = {
           clear: 'Limpiar',
         },
         col: {
-          name: 'Nombre',
-          email: 'Email',
+          user: 'Usuario',
           role: 'Rol',
           status: 'Estado',
           docs: 'Documentos',
@@ -169,7 +166,7 @@ export const adminI18n = {
         subtitle: 'Ver todas las reservas de la plataforma.',
         empty: 'No hay reservas para mostrar.',
         col: {
-          dates: 'Fechas',
+          car: 'Auto',
           start: 'Inicio',
           end: 'Fin',
           status: 'Estado',
@@ -221,9 +218,7 @@ export const adminI18n = {
     admin: {
       panel: {
         title: 'Administration',
-        subtitle: 'Manage users, catalog, cars and reservations.',
         forbidden: 'You do not have permission to access this section.',
-        quickActions: 'Quick actions',
         createAdmin: 'Create admin',
       },
       common: {
@@ -255,8 +250,7 @@ export const adminI18n = {
           clear: 'Clear',
         },
         col: {
-          name: 'Name',
-          email: 'Email',
+          user: 'User',
           role: 'Role',
           status: 'Status',
           docs: 'Documents',
@@ -383,7 +377,7 @@ export const adminI18n = {
         subtitle: 'View all reservations on the platform.',
         empty: 'No reservations to show.',
         col: {
-          dates: 'Dates',
+          car: 'Car',
           start: 'Start',
           end: 'End',
           status: 'Status',

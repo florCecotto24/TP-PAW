@@ -266,7 +266,7 @@
     transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* ─── Admin panel: nav cards + quick-action pill. ─── */
+/* ─── Admin panel: nav cards. ─── */
 
 .admin-nav-card {
     transition: box-shadow var(--transition-base), transform var(--transition-base);
@@ -292,46 +292,9 @@
 }
 
 .admin-nav-card__arrow {
-    opacity: 0;
-    transition: opacity var(--transition-base), transform var(--transition-base);
+    transition: transform var(--transition-base);
 }
 
 .admin-nav-card:hover .admin-nav-card__arrow {
-    opacity: 1;
     transform: translateX(3px);
-}
-
-.admin-action-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.6rem 1.25rem;
-    border-radius: 10px;
-    border: 1.5px solid var(--color-primary);
-    background: var(--color-primary-soft);
-    color: var(--color-primary);
-    font-size: 0.88rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background var(--transition-base), box-shadow var(--transition-base);
-    cursor: pointer;
-}
-
-.admin-action-btn:hover {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
-    box-shadow: var(--shadow-soft);
-}
-
-.admin-action-btn__icon {
-    font-size: 1rem;
-}
-
-.section-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-text-muted);
-    margin-bottom: 1rem;
 }

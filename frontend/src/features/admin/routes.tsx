@@ -15,13 +15,21 @@ const AdminCarsPage = lazy(() => import('./pages/AdminCarsPage'));
 const AdminReservationsPage = lazy(() => import('./pages/AdminReservationsPage'));
 const AdminReservationChatPage = lazy(() => import('./pages/AdminReservationChatPage'));
 
+// Both need an `element`: AppRouter wraps the element of each top-level route in the role check.
 export const adminRoutes: RouteObject[] = [
+  {
+    // The panel's cards are its navigation: the section bar would repeat them.
+    path: 'admin',
+    element: <AdminLayout showNav={false} />,
+    children: [
+      { index: true, element: <AdminPanelPage /> },
+      { path: 'panel', element: <AdminPanelPage /> },
+    ],
+  },
   {
     path: 'admin',
     element: <AdminLayout />,
     children: [
-      { index: true, element: <AdminPanelPage /> },
-      { path: 'panel', element: <AdminPanelPage /> },
       { path: 'users', element: <AdminUsersPage /> },
       { path: 'users/create', element: <AdminCreateUserPage /> },
       { path: 'catalog', element: <AdminCatalogPage /> },

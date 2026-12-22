@@ -105,44 +105,53 @@ export default function AdminCatalogPage() {
           <EmptyState icon="bi-tags" title={t('admin.catalog.empty')} inCard />
         ) : null}
         {!brands.loading && brands.items.length > 0 ? (
-          <div className="card ry-glass-flat">
-            <ul className="list-group list-group-flush">
-              {brands.items.map((brand) => {
-                const busy = busyLink === brand.links.self;
-                return (
-                  <li
-                    key={brand.links.self}
-                    className="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2"
-                  >
-                    <span className="fw-semibold">{brand.name}</span>
-                    <div className="d-flex gap-1">
-                      <button
-                        type="button"
-                        className="btn btn-success btn-sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void runAction(
-                            brand.links.self,
-                            () => approveBrand(brand.links.self),
-                            t('admin.catalog.approved', { name: brand.name }),
-                          )
-                        }
-                      >
-                        {t('admin.catalog.actions.approveBrand')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-danger btn-sm"
-                        disabled={busy}
-                        onClick={() => setPendingReject({ kind: 'brand', link: brand.links.self, name: brand.name })}
-                      >
-                        {t('admin.catalog.actions.rejectBrand')}
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+          <div className="card ry-glass-flat rounded-4 overflow-hidden">
+            <div className="table-responsive">
+              <table className="table table-hover align-middle mb-0 admin-table admin-table--brands">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('admin.catalog.brand')}</th>
+                    <th scope="col" className="text-end admin-table__cell--wrap">{t('admin.users.col.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {brands.items.map((brand) => {
+                    const busy = busyLink === brand.links.self;
+                    return (
+                      <tr key={brand.links.self}>
+                        <td className="admin-table__main" title={brand.name}>{brand.name}</td>
+                        <td className="text-end admin-table__cell--wrap">
+                          <div className="d-flex flex-wrap gap-2 justify-content-end">
+                            <button
+                              type="button"
+                              className="btn btn-success btn-sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void runAction(
+                                  brand.links.self,
+                                  () => approveBrand(brand.links.self),
+                                  t('admin.catalog.approved', { name: brand.name }),
+                                )
+                              }
+                            >
+                              {t('admin.catalog.actions.approveBrand')}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm"
+                              disabled={busy}
+                              onClick={() => setPendingReject({ kind: 'brand', link: brand.links.self, name: brand.name })}
+                            >
+                              {t('admin.catalog.actions.rejectBrand')}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : null}
         <AdminPagination total={brands.page.total} pageSize={ADMIN_PAGE_SIZE} currentPage={pageIndex} />
@@ -155,13 +164,13 @@ export default function AdminCatalogPage() {
           <EmptyState icon="bi-list-ul" title={t('admin.catalog.emptyModels')} inCard />
         ) : null}
         {!models.loading && models.items.length > 0 ? (
-          <div className="card ry-glass-flat overflow-hidden">
+          <div className="card ry-glass-flat rounded-4 overflow-hidden">
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0 admin-table admin-table--catalog">
-                <thead className="table-light">
+                <thead>
                   <tr>
-                    <th scope="col">{t('admin.catalog.brand')}</th>
                     <th scope="col">{t('admin.catalog.col.model')}</th>
+                    <th scope="col">{t('admin.catalog.brand')}</th>
                     <th scope="col">{t('admin.catalog.col.type')}</th>
                     <th scope="col" className="text-end admin-table__cell--wrap">{t('admin.users.col.actions')}</th>
                   </tr>
@@ -172,11 +181,11 @@ export default function AdminCatalogPage() {
                     const typeLabel = model.type ? t(`admin.cars.types.${model.type}`) : '—';
                     return (
                       <tr key={model.links.self}>
-                        <td>{model.brandName ?? '—'}</td>
-                        <td>{model.name}</td>
+                        <td className="admin-table__main" title={model.name}>{model.name}</td>
+                        <td title={model.brandName}>{model.brandName ?? '—'}</td>
                         <td>{typeLabel}</td>
                         <td className="text-end admin-table__cell--wrap">
-                          <div className="d-flex flex-wrap gap-1 justify-content-end">
+                          <div className="d-flex flex-wrap gap-2 justify-content-end">
                             <button
                               type="button"
                               className="btn btn-success btn-sm"
