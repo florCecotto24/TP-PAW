@@ -6,5 +6,6 @@ import ar.edu.itba.paw.models.domain.car.Car;
 public enum CarActivationRequirement {
     CBU,
     IDENTITY,
-    INSURANCE
+    INSURANCE,
+    PHOTO
 }

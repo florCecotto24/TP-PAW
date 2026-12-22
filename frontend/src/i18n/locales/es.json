@@ -143,7 +143,7 @@
       "publish.prerequisites.missing": "Agregá tu CBU y tu documento de identidad antes de publicar un auto.",
       "car.notFound": "No se encontró el auto.",
       "car.picture.notFound": "No se encontró la foto o el video.",
-      "car.picture.lastOfActiveCar": "Un auto activo necesita al menos una foto. Subí otra o pausá el auto antes de quitarla.",
+      "car.picture.lastOfActiveCar": "Un auto activo necesita al menos una foto: subí una, o pausá el auto antes de quitar la última.",
       "car.invalidStatusTransition": "No se puede cambiar el auto a ese estado.",
       "car.deactivate.activeReservations": "El auto tiene reservas pendientes o en curso. Cancelalas antes de desactivarlo.",
       "car.statusTransition.forbidden": "No tenés permiso para cambiar el estado de este auto.",

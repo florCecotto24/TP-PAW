@@ -96,6 +96,18 @@ public class CarPictureServiceImplTest {
     }
 
     @Test
+    public void testCountPhotosByCarIdAnswersThePhotosOfTheGallery() {
+        // 1.Arrange
+        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenReturn(2L);
+
+        // 2.Act
+        final long photos = carPictureService.countPhotosByCarId(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(2L, photos);
+    }
+
+    @Test
     public void testDeleteCarPictureForCarWhenPictureDoesNotExist() {
         // 1.Arrange
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car(1L, Car.Status.ACTIVE)));

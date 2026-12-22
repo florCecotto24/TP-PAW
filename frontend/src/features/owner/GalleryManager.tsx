@@ -5,7 +5,8 @@ import { AuthenticatedImg, AuthenticatedVideo, FileInputField, ConfirmModal } fr
 import { useApiErrorMessage } from './hooks';
 import type { CarDto, PictureDto } from './types';
 
-export default function GalleryManager({ car }: { car: CarDto }) {
+/** `onPhotoAdded` runs after each upload, also a partial one: the first photo can change the status of the car. */
+export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onPhotoAdded?: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
 
@@ -34,6 +35,7 @@ export default function GalleryManager({ car }: { car: CarDto }) {
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
+      onPhotoAdded?.();
       setTick((n) => n + 1);
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';

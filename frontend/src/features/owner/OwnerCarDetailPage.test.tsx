@@ -9,7 +9,11 @@ import { useSessionStore } from '../../session/sessionStore';
 import OwnerCarDetailPage from './OwnerCarDetailPage';
 
 vi.mock('./AvailabilityManager', () => ({ default: () => null }));
-vi.mock('./GalleryManager', () => ({ default: () => null }));
+vi.mock('./GalleryManager', () => ({
+  default: ({ onPhotoAdded }: { onPhotoAdded: () => void }) => (
+    <button type="button" onClick={onPhotoAdded}>Subir foto</button>
+  ),
+}));
 
 const CAR = {
   plate: 'AA123BB',
@@ -130,6 +134,36 @@ describe('OwnerCarDetailPage', () => {
     // 3.Assert
     expect(await screen.findByText(i18n.t(`owner.enums.status.${status}`))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /pausar$/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['without photos', {}, true],
+    ['with a photo', { cover: '/cars/33/pictures/1' }, false],
+  ])('testACarThatLacksSomethingSaysIfItIsThePhoto_%s', async (_case, cover, shown) => {
+    // 1.Arrange
+    const car = { ...CAR, status: 'lack_doc', links: { ...CAR.links, ...cover } };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(car), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    await screen.findByText(i18n.t('owner.enums.status.lack_doc'));
+    expect(screen.queryAllByText(i18n.t('owner.detail.missingPhotoHint'))).toHaveLength(shown ? 1 : 0);
+  });
+
+  it('testAPhotoThatCompletesTheCarShowsItsNewStatus', async () => {
+    // 1.Arrange
+    stubCarWithStatus('lack_doc');
+    renderDetail();
+    const upload = await screen.findByRole('button', { name: 'Subir foto' });
+    stubCarWithStatus('active');
+
+    // 2.Act
+    fireEvent.click(upload);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.enums.status.active'))).toBeInTheDocument();
   });
 
   it('testACarOfAPendingModelCannotBeEditedYet', async () => {

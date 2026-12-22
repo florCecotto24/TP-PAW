@@ -80,13 +80,20 @@ class CarExhaustionHttpTest {
                 "INSERT INTO cars (owner_id, plate, transmission, powertrain, insurance_file_id)"
                         + " SELECT id, ?, 'MANUAL', 'GASOLINE', identity_file_id FROM users",
                 PLATE);
+        jdbcTemplate.update(
+                "INSERT INTO images (image_name, content_type, byte_array) VALUES ('photo', 'image/png', ?)",
+                new byte[] {1});
+        jdbcTemplate.update(
+                "INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at)"
+                        + " SELECT c.id, i.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM cars c, images i");
         api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
     }
 
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "car_availability", "cars", "stored_files", "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "car_availability", "car_pictures", "images", "cars",
+                "stored_files", "users");
     }
 
     @Test

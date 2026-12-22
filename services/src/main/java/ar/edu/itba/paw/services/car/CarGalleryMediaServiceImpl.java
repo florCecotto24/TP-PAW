@@ -92,7 +92,9 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
             throw new CarValidationException(MessageKeys.CAR_GALLERY_TOO_MANY_ITEMS, maxItems);
         }
         final int displayOrder = carPictureService.findMaxDisplayOrderByCarId(carId) + 1;
-        return attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
+        final CarPicture added = attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
+        carService.activateIfComplete(carId);
+        return added;
     }
 
     private CarPicture attachSingleGalleryMedia(

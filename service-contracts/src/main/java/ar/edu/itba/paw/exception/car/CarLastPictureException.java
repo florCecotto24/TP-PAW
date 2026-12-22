@@ -3,7 +3,7 @@ package ar.edu.itba.paw.exception.car;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 
-/** Raised when the owner removes the only photo of an active car; a video does not replace it. */
+/** An active car would have no photo: its last one is being removed, or it is resumed without any. A video is not one. */
 public final class CarLastPictureException extends RydenException {
 
     private final long carId;

@@ -6,8 +6,8 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.user.User;
 
 /**
- * In-memory listing policy and owner mutation guards.
- * No {@code CarDao} — blocked-owner checks go through {@link ar.edu.itba.paw.services.user.UserService}.
+ * What a car needs to be on the market, and owner mutation guards. No DAO of its own: the owner and the photos are
+ * asked to {@link ar.edu.itba.paw.services.user.UserService} and {@link CarPictureService}.
  */
 public interface CarListingPolicyService {
 

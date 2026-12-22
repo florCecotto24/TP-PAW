@@ -112,7 +112,8 @@ public interface CarService {
      * {@link Car.Status#UNAVAILABLE} one is paused, and stays so until its owner resumes it.
      *
      * @return the new {@link Car.Status} after the toggle
-     * @throws ar.edu.itba.paw.exception.car.CarValidationException when a requirement is missing or the
+     * @throws ar.edu.itba.paw.exception.car.CarLastPictureException when the car to resume has no photo
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when another requirement is missing or the
      *         car's current status does not allow toggling (e.g. {@code DEACTIVATED}, {@code ADMIN_PAUSED})
      */
     Car.Status toggleCarStatus(long ownerId, long carId);
@@ -122,6 +123,12 @@ public interface CarService {
      * {@link Car.Status#LACK_DOC} when it misses a {@link CarActivationRequirement}. Any other car stays as it is.
      */
     void republishIfBookable(long carId, Instant now);
+
+    /**
+     * Moves a {@link Car.Status#LACK_DOC} car to {@link Car.Status#ACTIVE} when it has every
+     * {@link CarActivationRequirement} and its owner is not blocked. Any other car stays as it is.
+     */
+    void activateIfComplete(long carId);
 
     /**
      * Permanently deactivates a car (owner-initiated terminal state).

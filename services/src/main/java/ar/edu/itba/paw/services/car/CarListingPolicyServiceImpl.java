@@ -20,12 +20,16 @@ public class CarListingPolicyServiceImpl implements CarListingPolicyService {
 
     private final UserService userService;
     private final UserReadinessService userReadinessService;
+    private final CarPictureService carPictureService;
 
     @Autowired
     public CarListingPolicyServiceImpl(
-            final UserService userService, final UserReadinessService userReadinessService) {
+            final UserService userService,
+            final UserReadinessService userReadinessService,
+            final CarPictureService carPictureService) {
         this.userService = userService;
         this.userReadinessService = userReadinessService;
+        this.carPictureService = carPictureService;
     }
 
     @Override
@@ -48,6 +52,9 @@ public class CarListingPolicyServiceImpl implements CarListingPolicyService {
         }
         if (car.getInsuranceFileId().isEmpty()) {
             return Optional.of(CarActivationRequirement.INSURANCE);
+        }
+        if (carPictureService.countPhotosByCarId(car.getId()) == 0) {
+            return Optional.of(CarActivationRequirement.PHOTO);
         }
         return Optional.empty();
     }

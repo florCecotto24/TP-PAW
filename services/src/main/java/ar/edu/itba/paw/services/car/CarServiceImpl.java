@@ -26,8 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
@@ -273,7 +275,7 @@ public class CarServiceImpl implements CarService {
         } else if (current == Car.Status.PAUSED) {
             final User owner = car.getOwner();
             carListingPolicyService.findMissingActivationRequirement(car, owner).ifPresent(missing -> {
-                throw activationRejected(missing);
+                throw activationRejected(carId, missing);
             });
             // Blocked owners (e.g. unpaid refund proofs) cannot resume their own listings.
             if (owner.isBlocked()) {
@@ -291,6 +293,16 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public void republishIfBookable(final long carId, final Instant now) {
         carExhaustionRowProcessor.republishIfBookable(carId, now);
+    }
+
+    @Override
+    @Transactional
+    public void activateIfComplete(final long carId) {
+        lockForStatusWrite(carId);
+        carDao.getCarById(carId)
+                .filter(car -> car.getStatus() == Car.Status.LACK_DOC && !car.getOwner().isBlocked())
+                .filter(car -> statusByRequirements(car, car.getOwner()) == Car.Status.ACTIVE)
+                .ifPresent(car -> carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC));
     }
 
     @Override
@@ -747,12 +759,13 @@ public class CarServiceImpl implements CarService {
                 : Car.Status.LACK_DOC;
     }
 
-    private static CarValidationException activationRejected(final CarActivationRequirement missing) {
+    private static RydenException activationRejected(final long carId, final CarActivationRequirement missing) {
         return switch (missing) {
             case CBU -> new CarValidationException(
                     MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, CbuRules.REQUIRED_DIGIT_LENGTH);
             case IDENTITY -> new CarValidationException(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED);
             case INSURANCE -> new CarValidationException(MessageKeys.CAR_INSURANCE_INVALID);
+            case PHOTO -> new CarLastPictureException(carId);
         };
     }
 

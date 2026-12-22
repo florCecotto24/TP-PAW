@@ -1086,7 +1086,7 @@ paths:
         Absorbe las "acciones" del MVC sobre el auto vía atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }. Se pausa un auto `active`,
           `lack_doc` o `unavailable`, y sólo el owner lo despausa: completar los documentos no
-          lo reactiva. Despausar pide seguro, CBU e identidad.
+          lo reactiva. Despausar pide CBU, identidad, seguro y al menos una foto.
         - `unavailable` lo pone el server, no un PATCH: cada noche, un auto `active` sin días
           reservables ni reservas por pagar pasa a ese estado. Vuelve a `active` (o a `lack_doc`)
           al crear o editar un período con algún día reservable, o la noche siguiente.
@@ -1095,7 +1095,7 @@ paths:
           estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
           Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
           Al despausarlo, el auto vuelve al estado que tenía: `paused` o `unavailable` se
-          conservan; si no, queda `active` cuando tiene seguro, CBU e identidad, o `lack_doc`.
+          conservan; si no, queda `active` cuando tiene todo lo que pide despausar, o `lack_doc`.
           El dueño no levanta esa pausa aunque sea admin (403): lo hace otro.
           Un admin no hace en un auto ajeno los cambios del dueño (`paused`, o `active` sobre `paused`): 403.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
@@ -1120,8 +1120,8 @@ paths:
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >
-            Transición no permitida desde el estado actual, o intento de
-            desactivar vía PATCH (usar DELETE).
+            Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
+            DELETE), o despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`).
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)
@@ -1407,6 +1407,7 @@ paths:
         La galería admite tantas fotos y videos, sumados, como al publicar
         (`galleryMaxItems` de `GET /config`): con la galería llena, 400 con
         `car.gallery.tooManyItems`.
+        Si era lo último que le faltaba a un auto `lack_doc`, el auto pasa a `active`.
       requestBody:
         required: true
         content:

@@ -43,6 +43,9 @@ public interface CarPictureService {
     /** Photos and videos in the gallery of the car. */
     long countByCarId(long carId);
 
+    /** Photos in the gallery of the car; a video is not one. */
+    long countPhotosByCarId(long carId);
+
     /** Highest {@code displayOrder} in the gallery, or {@code 0} when empty. */
     int findMaxDisplayOrderByCarId(long carId);
 

@@ -258,6 +258,13 @@ export default function OwnerCarDetailPage() {
     }
   }
 
+  function onPhotoAdded() {
+    if (car?.status !== 'lack_doc') return;
+    fetchCar(car.links.self)
+      .then((res) => setCar(res.data))
+      .catch((err) => setError(errorMessage(err, 'owner.detail.errors.loadFailed')));
+  }
+
   async function onDeleteInsurance() {
     if (!car) return;
     const self = car.links.self ?? carSelfUri;
@@ -328,6 +335,7 @@ export default function OwnerCarDetailPage() {
   const canDeactivate = car.status !== 'deactivated' && car.status !== 'admin_paused';
   const missingCbu = car.status === 'lack_doc' && !hasCbu(currentUser);
   const missingIdentity = car.status === 'lack_doc' && !currentUser?.identityUploaded;
+  const missingPhoto = car.status === 'lack_doc' && !modelPending && !car.links.cover;
   const publicCarLink = id ? carDetailTo(id, car.links.self) : null;
 
   return (
@@ -513,7 +521,7 @@ export default function OwnerCarDetailPage() {
             </div>
           </article>
 
-          <GalleryManager car={car} />
+          <GalleryManager car={car} onPhotoAdded={onPhotoAdded} />
           </>
           )}
         </div>
@@ -591,6 +599,10 @@ export default function OwnerCarDetailPage() {
                     {t('owner.detail.missingIdentityCta')}
                   </Link>
                 </div>
+              )}
+
+              {missingPhoto && (
+                <p className="text-secondary small mb-0">{t('owner.detail.missingPhotoHint')}</p>
               )}
 
               {car.status === 'admin_paused' && (

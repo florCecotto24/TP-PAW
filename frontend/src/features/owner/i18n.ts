@@ -201,6 +201,7 @@ export const ownerI18n = {
         missingCbuCta: 'Ir al perfil para cargar CBU',
         missingIdentityHint: 'Pausamos este auto porque no hay un documento de identidad en tu perfil. Subilo en el perfil para reactivarlo.',
         missingIdentityCta: 'Ir al perfil para cargar identidad',
+        missingPhotoHint: 'A este auto le falta una foto. Subí al menos una en la galería: un video solo no alcanza.',
         adminPausedHint: 'Este auto fue suspendido por un administrador. Contactá a soporte.',
         finishedHint: 'Este auto ha sido desactivado permanentemente.',
         errors: {
@@ -496,6 +497,7 @@ export const ownerI18n = {
         missingCbuCta: 'Go to profile to add CBU',
         missingIdentityHint: 'We paused this car because your profile has no identity document. Upload it in your profile to reactivate it.',
         missingIdentityCta: 'Go to profile to upload identity',
+        missingPhotoHint: 'This car has no photo. Upload at least one to its gallery: a video alone is not enough.',
         adminPausedHint: 'This car was suspended by an administrator. Contact support.',
         finishedHint: 'This car has been permanently deactivated.',
         errors: {

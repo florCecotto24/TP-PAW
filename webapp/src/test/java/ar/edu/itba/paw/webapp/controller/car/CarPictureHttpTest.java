@@ -99,7 +99,7 @@ class CarPictureHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(
-                jdbcTemplate, "car_pictures", "image_variants", "images", "stored_files", "cars", "users");
+                jdbcTemplate, "car_pictures", "image_variants", "images", "cars", "stored_files", "users");
     }
 
     @ParameterizedTest
@@ -298,6 +298,40 @@ class CarPictureHttpTest {
     }
 
     @Test
+    void testTheFirstPhotoOfACarThatOnlyLackedItPutsItOnTheMarket() throws Exception {
+        // 1.Arrange - the car keeps its video, which is not a photo
+        completeDocuments();
+        jdbcTemplate.update("DELETE FROM car_pictures WHERE id = ?", PHOTO);
+        jdbcTemplate.update("UPDATE cars SET status = 'lack_doc' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = postPhoto();
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertEquals("active", statusOf(PLATE));
+    }
+
+    @Test
+    void testAPausedCarWithoutPhotosIsNotResumed() throws Exception {
+        // 1.Arrange
+        completeDocuments();
+        jdbcTemplate.update("DELETE FROM car_pictures WHERE id = ?", PHOTO);
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/cars/" + carId(PLATE), VndMediaType.CAR_V1_JSON, "{\"status\": \"active\"}",
+                VndMediaType.CAR_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("car.picture.lastOfActiveCar",
+                JSON.readTree(response.getContentAsByteArray()).path("code").asText());
+        assertEquals("paused", statusOf(PLATE));
+    }
+
+    @Test
     void testAVideoOfAnActiveCarWithOnePhotoIsRemoved() throws Exception {
         // 1.Arrange — the car has one photo and a video
 
@@ -328,6 +362,29 @@ class CarPictureHttpTest {
         // 3.Assert
         assertEquals(status, response.getStatus());
         assertEquals(after, picturesOf(PLATE));
+    }
+
+    /** The CBU, the identity document and the insurance of the car. */
+    private void completeDocuments() {
+        jdbcTemplate.update(
+                "UPDATE users SET cbu = ?, identity_file_id = (SELECT MAX(id) FROM stored_files)", "0".repeat(22));
+        jdbcTemplate.update("UPDATE cars SET insurance_file_id = (SELECT MAX(id) FROM stored_files) WHERE plate = ?",
+                PLATE);
+    }
+
+    private MockHttpServletResponse postPhoto() throws Exception {
+        final ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.write(("--gallery\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.png\"\r\n"
+                + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+        body.write(photoBytes);
+        body.write("\r\n--gallery--\r\n".getBytes(StandardCharsets.ISO_8859_1));
+        return api.post(
+                "/cars/" + carId(PLATE) + "/pictures", "multipart/form-data; boundary=gallery", body.toByteArray(),
+                VndMediaType.PICTURE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private String statusOf(final String plate) {
+        return jdbcTemplate.queryForObject("SELECT status FROM cars WHERE plate = ?", String.class, plate);
     }
 
     private MockHttpServletResponse deleteAsOwner(final long pictureId) throws Exception {

@@ -23,6 +23,7 @@ import ar.edu.itba.paw.services.user.UserService;
 class CarListingPolicyServiceImplTest {
 
     private static final long OWNER_ID = 7L;
+    private static final long CAR_ID = 42L;
 
     @Mock
     private UserService userService;
@@ -30,11 +31,14 @@ class CarListingPolicyServiceImplTest {
     @Mock
     private UserReadinessService userReadinessService;
 
+    @Mock
+    private CarPictureService carPictureService;
+
     private CarListingPolicyServiceImpl policyService;
 
     @BeforeEach
     void setUp() {
-        policyService = new CarListingPolicyServiceImpl(userService, userReadinessService);
+        policyService = new CarListingPolicyServiceImpl(userService, userReadinessService, carPictureService);
     }
 
     @Test
@@ -95,10 +99,26 @@ class CarListingPolicyServiceImplTest {
     }
 
     @Test
-    void testACarWithEveryDocumentLacksNothing() {
+    void testACarWithoutPhotosLacksOne() {
         // 1.Arrange
         final User owner = owner(true);
         Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+        Mockito.when(carPictureService.countPhotosByCarId(CAR_ID)).thenReturn(0L);
+
+        // 2.Act
+        final Optional<CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirement(carOf(owner, true), owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(CarActivationRequirement.PHOTO), missing);
+    }
+
+    @Test
+    void testACarWithEveryRequirementLacksNothing() {
+        // 1.Arrange
+        final User owner = owner(true);
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+        Mockito.when(carPictureService.countPhotosByCarId(CAR_ID)).thenReturn(1L);
 
         // 2.Act
         final Optional<CarActivationRequirement> missing =
@@ -118,6 +138,7 @@ class CarListingPolicyServiceImplTest {
 
     private static Car carOf(final User owner, final boolean withInsurance) {
         final Car car = Car.builder()
+                .id(CAR_ID)
                 .owner(owner)
                 .plate("AA000AA")
                 .powertrain(Car.Powertrain.GASOLINE)

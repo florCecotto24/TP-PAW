@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
@@ -366,6 +367,55 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(messageKey, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testToggleCarStatusDoesNotResumeACarWithoutPhotos() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(CarActivationRequirement.PHOTO));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarLastPictureException.class, () -> carService.toggleCarStatus(2L, 1L));
+    }
+
+    /** {@code missing} empty: the car has every requirement. */
+    @ParameterizedTest
+    @CsvSource({
+            "LACK_DOC, , false, ACTIVE",
+            "LACK_DOC, PHOTO, false, LACK_DOC",
+            "LACK_DOC, , true, LACK_DOC",
+            "PAUSED, , false, PAUSED",
+            "ADMIN_PAUSED, , false, ADMIN_PAUSED",
+            "DEACTIVATED, , false, DEACTIVATED"
+    })
+    public void testActivateIfCompleteOnlyMovesACompleteCarThatLackedSomething(
+            final Car.Status current,
+            final CarActivationRequirement missing,
+            final boolean ownerBlocked,
+            final Car.Status expected) {
+        // 1.Arrange: lenient, only the condition each case names must decide
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(current);
+        if (ownerBlocked) {
+            car.getOwner().block(UserBlockReason.ADMIN);
+        }
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.lenient().when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.ofNullable(missing));
+        Mockito.lenient().when(carDao.updateCarStatusIfCurrent(1L, Car.Status.ACTIVE, Car.Status.LACK_DOC))
+                .thenAnswer(invocation -> {
+                    car.setStatus(Car.Status.ACTIVE);
+                    return true;
+                });
+
+        // 2.Act
+        carService.activateIfComplete(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, car.getStatus());
     }
 
     @ParameterizedTest
