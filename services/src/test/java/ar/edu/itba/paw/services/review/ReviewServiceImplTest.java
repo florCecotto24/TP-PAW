@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services.review;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -31,6 +32,7 @@ import ar.edu.itba.paw.services.user.UserService;
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceImplTest {
 
+    private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 6, 1, 12, 0, 0, 0, ZoneOffset.UTC);
     private static final long OWNER_ID = 100L;
     private static final long RIDER_ID = 200L;
     private static final long RESERVATION_ID = 300L;
@@ -67,7 +69,8 @@ class ReviewServiceImplTest {
                 userService,
                 imageService,
                 ReviewValidationPolicy.fromValidatedCommentMaxLength(500),
-                reservationTimingPolicy);
+                reservationTimingPolicy,
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
     }
 
     private static final long CAR_ID = 77L;
@@ -107,7 +110,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitParticipantReviewAsOwnerPersistsSkipRowWhenRatingNullAndCommentBlank() {
         // 1.Arrange
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubReservation(res);
@@ -125,7 +128,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitParticipantReviewAsRiderPersistsSkipRowWhenRatingNullAndCommentNull() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(true, past);
         Mockito.when(reservationService.getOwnerReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.empty());
@@ -189,7 +192,7 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedWhenCarNotReturned() {
-        final Reservation res = reservation(false, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(false, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
 
@@ -202,7 +205,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedWhenReservationCancelled() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.CANCELLED_BY_RIDER, true, past, past);
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -218,7 +221,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedOnOmitWhenReservationCancelled() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.CANCELLED_BY_RIDER, true, past, past);
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -233,7 +236,7 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitOwnerReviewOfRiderThrowsAlreadySubmittedWhenReviewExists() {
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubExistsReview(RESERVATION_ID, false, true);
@@ -247,7 +250,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitParticipantReviewAsOwnerReturnsPersistedReviewWithTrimmedComment() {
         // 1.Arrange
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubReservation(res);
@@ -267,7 +270,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitParticipantReviewAsOwnerTreatsBlankCommentAsNull() {
         // 1.Arrange
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubReservation(res);
@@ -292,7 +295,7 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitRiderReviewOfOwnerThrowsWhenEndDateInFuture() {
-        final OffsetDateTime future = OffsetDateTime.now(ZoneOffset.UTC).plusDays(7);
+        final OffsetDateTime future = NOW.plusDays(7);
         final Reservation res = reservation(true, future);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -306,7 +309,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitRiderReviewOfOwnerThrowsNotAllowedWhenReservationCancelled() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.CANCELLED_BY_OWNER, false, past, null);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -322,7 +325,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitRiderReviewOfOwnerThrowsNotAllowedOnOmitWhenReservationCancelled() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.CANCELLED_BY_OWNER, false, past, null);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -337,7 +340,7 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitRiderReviewOfOwnerThrowsAlreadySubmittedWhenReviewExists() {
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(true, past);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -352,7 +355,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitRiderReviewOfOwnerRejectsRatedReviewAfterAutoSkipWindow() {
         // 1.Arrange
-        final OffsetDateTime endDate = OffsetDateTime.now(ZoneOffset.UTC).minusDays(16);
+        final OffsetDateTime endDate = NOW.minusDays(16);
         final Reservation res = reservation(true, endDate);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -368,7 +371,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitOwnerReviewOfRiderRejectsRatedReviewAfterAutoSkipWindow() {
         // 1.Arrange
-        final OffsetDateTime returnedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(16);
+        final OffsetDateTime returnedAt = NOW.minusDays(16);
         final Reservation res = reservation(true, returnedAt.minusDays(1), returnedAt);
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -384,7 +387,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitParticipantReviewAsRiderPersistsSkipRowAfterAutoSkipWindow() {
         // 1.Arrange
-        final OffsetDateTime endDate = OffsetDateTime.now(ZoneOffset.UTC).minusDays(16);
+        final OffsetDateTime endDate = NOW.minusDays(16);
         final Reservation res = reservation(true, endDate);
         Mockito.when(reservationService.getOwnerReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.empty());
@@ -404,7 +407,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitParticipantReviewAsRiderReturnsPersistedRatedReviewOnHappyPath() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(true, past);
         Mockito.when(reservationService.getOwnerReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.empty());
@@ -425,7 +428,7 @@ class ReviewServiceImplTest {
     @Test
     void testARatedRiderReviewLocksTheOwnerBeforeInsertingTheReview() {
         // 1.Arrange: the insert share-locks the reservation and the car, and the owner goes before both
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(res.getCar().getOwnerId()).thenReturn(OWNER_ID);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -443,7 +446,7 @@ class ReviewServiceImplTest {
     @Test
     void testARatedOwnerReviewLocksTheRiderBeforeInsertingTheReview() {
         // 1.Arrange
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubReservation(res);
@@ -460,7 +463,7 @@ class ReviewServiceImplTest {
     @Test
     void testAnOmittedOwnerReviewDoesNotWriteTheRidersAverage() {
         // 1.Arrange: the auto-skip holds the reservation here, so it must not go on to lock a user or a car
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubReservation(res);
@@ -481,7 +484,7 @@ class ReviewServiceImplTest {
     @Test
     void testAnOmittedRiderReviewDoesNotWriteTheCarsAverage() {
         // 1.Arrange
-        final Reservation res = reservation(true, OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
+        final Reservation res = reservation(true, NOW.minusDays(1));
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
         reviewDao.stubReservation(res);
@@ -511,7 +514,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedWhenReservationPending() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.PENDING, true, past, past);
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -527,7 +530,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitOwnerReviewOfRiderThrowsNotAllowedOnOmitWhenReservationPending() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.PENDING, true, past, past);
         Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -543,7 +546,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitRiderReviewOfOwnerThrowsNotAllowedWhenReservationPending() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.PENDING, false, past, null);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
@@ -559,7 +562,7 @@ class ReviewServiceImplTest {
     @Test
     void testSubmitRiderReviewOfOwnerThrowsNotAllowedOnOmitWhenReservationPending() {
         // 1.Arrange
-        final OffsetDateTime past = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        final OffsetDateTime past = NOW.minusDays(1);
         final Reservation res = reservation(Reservation.Status.PENDING, false, past, null);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(res));
