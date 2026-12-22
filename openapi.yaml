@@ -1097,7 +1097,8 @@ paths:
         Cambia el estado o los campos editables del auto según los atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }. Se pausa un auto `active`,
           `lack_doc` o `unavailable`, y sólo el owner lo despausa: completar los documentos no
-          lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto.
+          lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto; si no le quedan
+          días reservables ni reservas por pagar, el auto vuelve como `unavailable`.
         - `unavailable` lo pone el server, no un PATCH: cada noche, un auto `active` sin días
           reservables ni reservas por pagar pasa a ese estado. Vuelve a `active` (o a `lack_doc`)
           al crear o editar un período con algún día reservable, al levantar un admin su pausa si tiene

@@ -107,7 +107,8 @@ public interface CarService {
 
     /**
      * The owner's pause: a {@link Car.Status#PAUSED} car goes back to {@link Car.Status#ACTIVE} if it has every
-     * {@link CarActivationRequirement}; an {@link Car.Status#ACTIVE}, {@link Car.Status#LACK_DOC} or
+     * {@link CarActivationRequirement}, or to {@link Car.Status#UNAVAILABLE} if it also has no bookable day nor a
+     * reservation waiting for its payment; an {@link Car.Status#ACTIVE}, {@link Car.Status#LACK_DOC} or
      * {@link Car.Status#UNAVAILABLE} one is paused, and stays so until its owner resumes it.
      *
      * @return the new {@link Car.Status} after the toggle

@@ -325,7 +325,9 @@ public class CarServiceImpl implements CarService {
             if (owner.isBlocked()) {
                 throw new CarValidationException(MessageKeys.CAR_ACTIVATE_OWNER_BLOCKED);
             }
-            newCarStatus = Car.Status.ACTIVE;
+            newCarStatus = carExhaustionRowProcessor.isExhausted(carId, Instant.now(clock))
+                    ? Car.Status.UNAVAILABLE
+                    : Car.Status.ACTIVE;
         } else {
             throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
         }

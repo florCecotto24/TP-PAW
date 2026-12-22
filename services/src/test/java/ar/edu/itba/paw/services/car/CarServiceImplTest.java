@@ -401,6 +401,24 @@ public class CarServiceImplTest {
         Assertions.assertThrows(CarLastPictureException.class, () -> carService.toggleCarStatus(2L, 1L));
     }
 
+    @ParameterizedTest
+    @CsvSource({"false, ACTIVE", "true, UNAVAILABLE"})
+    public void testToggleCarStatusResumesACarAsUnavailableWhenItHasNothingLeftToOffer(
+            final boolean exhausted, final Car.Status expected) {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.empty());
+        Mockito.when(carExhaustionRowProcessor.isExhausted(1L, NOW)).thenReturn(exhausted);
+
+        // 2.Act
+        final Car.Status next = carService.toggleCarStatus(2L, 1L);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, next);
+    }
+
     /** {@code missing} empty: the car has every requirement. */
     @ParameterizedTest
     @CsvSource({

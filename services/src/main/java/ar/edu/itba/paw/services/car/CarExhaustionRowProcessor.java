@@ -53,10 +53,17 @@ public class CarExhaustionRowProcessor {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean markUnavailableIfExhausted(final long carId, final Instant now) {
         carDao.lockForReservationWrite(carId);
-        if (hasBookableDay(carId, now) || hasUnpaidReservation(carId)) {
-            return false;
-        }
-        return carDao.updateCarStatusIfCurrent(carId, Car.Status.UNAVAILABLE, Car.Status.ACTIVE);
+        return hasNothingLeftToOffer(carId, now)
+                && carDao.updateCarStatusIfCurrent(carId, Car.Status.UNAVAILABLE, Car.Status.ACTIVE);
+    }
+
+    /**
+     * Whether an {@link Car.Status#ACTIVE} car would go to {@link Car.Status#UNAVAILABLE}. The caller holds the lock of
+     * the car.
+     */
+    @Transactional(readOnly = true)
+    public boolean isExhausted(final long carId, final Instant now) {
+        return hasNothingLeftToOffer(carId, now);
     }
 
     /**
@@ -85,6 +92,10 @@ public class CarExhaustionRowProcessor {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean republishInNewTransaction(final long carId, final Instant now) {
         return republishIfBookable(carId, now);
+    }
+
+    private boolean hasNothingLeftToOffer(final long carId, final Instant now) {
+        return !hasBookableDay(carId, now) && !hasUnpaidReservation(carId);
     }
 
     private boolean hasUnpaidReservation(final long carId) {
