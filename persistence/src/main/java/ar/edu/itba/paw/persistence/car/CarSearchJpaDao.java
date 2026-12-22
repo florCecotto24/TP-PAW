@@ -33,6 +33,7 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
@@ -318,15 +319,15 @@ public class CarSearchJpaDao implements CarSearchDao {
             final CarSearchCriteria criteria) {
         if (!criteria.getTransmissions().isEmpty()) {
             sql.append("AND c.transmission IN (:transmissions) ");
-            params.put("transmissions", criteria.getTransmissions());
+            params.put("transmissions", enumNames(criteria.getTransmissions()));
         }
         if (!criteria.getPowertrains().isEmpty()) {
             sql.append("AND c.powertrain IN (:powertrains) ");
-            params.put("powertrains", criteria.getPowertrains());
+            params.put("powertrains", enumNames(criteria.getPowertrains()));
         }
         if (!criteria.getCarTypes().isEmpty()) {
             sql.append("AND cm.type IN (:carTypes) ");
-            params.put("carTypes", criteria.getCarTypes());
+            params.put("carTypes", enumNames(criteria.getCarTypes()));
         }
         if (criteria.getMinPrice() != null) {
             sql.append("AND from_price.min_price >= :minPrice ");
@@ -337,7 +338,10 @@ public class CarSearchJpaDao implements CarSearchDao {
             params.put("maxPrice", criteria.getMaxPrice());
         }
         appendPriceMarketPositionFilter(sql, params, criteria.getPriceMarketPositions());
-        appendCarSearchRatingBandFilter(sql, criteria.getRatingBands());
+        criteria.getMinimumRating().ifPresent(rating -> {
+            sql.append("AND c.rating_avg >= :minRating ");
+            params.put("minRating", rating.getStars());
+        });
         if (criteria.isFlexibleSearch()) {
             appendFlexibleSearchFilter(sql, params, criteria);
         } else if (criteria.hasAvailabilityRange()) {
@@ -472,38 +476,6 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
         if (needsAboveThreshold) {
             params.put("aboveMarketThreshold", CarPriceMarketInsight.ABOVE_MARKET_THRESHOLD);
-        }
-    }
-
-    private static void appendCarSearchRatingBandFilter(
-            final StringBuilder sql, final List<String> ratingBands) {
-        if (ratingBands.isEmpty()) {
-            return;
-        }
-        final List<String> conditions = new ArrayList<>();
-        if (ratingBands.contains("UNDER_2")) {
-            conditions.add("c.rating_avg < 2");
-        }
-        if (ratingBands.contains("2_TO_3")) {
-            conditions.add("(c.rating_avg >= 2 AND c.rating_avg < 3)");
-        }
-        if (ratingBands.contains("3_TO_4")) {
-            conditions.add("(c.rating_avg >= 3 AND c.rating_avg < 4)");
-        }
-        if (ratingBands.contains("OVER_4")) {
-            conditions.add("c.rating_avg >= 4");
-        }
-        if (ratingBands.contains("5")) {
-            conditions.add("c.rating_avg >= 5");
-        }
-        if (ratingBands.contains("4")) {
-            conditions.add("c.rating_avg >= 4");
-        }
-        if (ratingBands.contains("3")) {
-            conditions.add("c.rating_avg >= 3");
-        }
-        if (!conditions.isEmpty()) {
-            sql.append("AND (").append(String.join(" OR ", conditions)).append(") ");
         }
     }
 

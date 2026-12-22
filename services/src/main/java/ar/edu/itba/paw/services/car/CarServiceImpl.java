@@ -48,6 +48,7 @@ import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.persistence.car.CarSearchDao;
@@ -460,7 +461,7 @@ public class CarServiceImpl implements CarService {
             final BigDecimal priceMin,
             final BigDecimal priceMax,
             final List<Car.Status> carStatus,
-            final List<String> rating,
+            final List<MinimumRating> rating,
             final String textQuery,
             final int page,
             final int pageSize,
@@ -482,7 +483,7 @@ public class CarServiceImpl implements CarService {
             final BigDecimal priceMin,
             final BigDecimal priceMax,
             final List<Car.Status> carStatus,
-            final List<String> rating,
+            final List<MinimumRating> rating,
             final String textQuery,
             final int page,
             final int pageSize,

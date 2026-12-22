@@ -28,6 +28,7 @@ import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarDao;
@@ -997,9 +998,9 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 .page(0).pageSize(10)
                 .carStatusFilters(List.of("active"))
                 .textQuery("corolla")
-                .carTypes(List.of("SEDAN"))
-                .transmissions(List.of("MANUAL"))
-                .powertrains(List.of("GASOLINE"))
+                .carTypes(List.of(Car.Type.SEDAN))
+                .transmissions(List.of(Car.Transmission.MANUAL))
+                .powertrains(List.of(Car.Powertrain.GASOLINE))
                 .sortBy("name").sortDirection("asc")
                 .build();
 
@@ -1010,6 +1011,72 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(List.of(matchId),
                 result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
         Assertions.assertEquals(1L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetOwnerCarCardsKeepsTheCarsThatReachTheMinimumRating() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        insertRatedCar("COR001", modelId, "3.90");
+        final long ratedFourId = insertRatedCar("COR002", modelId, "4.00");
+        insertRatedCar("COR003", modelId, null);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10)
+                .minimumRatings(List.of(MinimumRating.FIVE, MinimumRating.FOUR))
+                .build();
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(ratedFourId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsThatReachTheMinimumRating() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        final long belowId = insertRatedCar("COR001", modelId, "3.90");
+        final long ratedFourId = insertRatedCar("COR002", modelId, "4.00");
+        insertOfferedAvailability(belowId, new BigDecimal("100.00"), createdAt);
+        insertOfferedAvailability(ratedFourId, new BigDecimal("100.00"), createdAt);
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(
+                browseCriteria().minimumRatings(List.of(MinimumRating.FIVE, MinimumRating.FOUR)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(ratedFourId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsWithTheAskedTypeTransmissionAndPowertrain() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        final long matchId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.HYBRID, Car.Transmission.AUTOMATIC);
+        final long manualId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.HYBRID, Car.Transmission.MANUAL);
+        final long gasolineId = insertCar(
+                ownerId, "COR003", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
+        for (final long carId : new long[] {matchId, manualId, gasolineId}) {
+            insertOfferedAvailability(carId, new BigDecimal("100.00"), createdAt);
+        }
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(browseCriteria()
+                .carTypes(List.of(Car.Type.SEDAN, Car.Type.SUV))
+                .transmissions(List.of(Car.Transmission.AUTOMATIC))
+                .powertrains(List.of(Car.Powertrain.HYBRID, Car.Powertrain.ELECTRIC))
+                .build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(matchId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
     }
 
     /**
@@ -1210,6 +1277,14 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 now);
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM cars WHERE plate = ?", Long.class, plate);
+    }
+
+    private long insertRatedCar(final String plate, final long carModelId, final String ratingAvg) {
+        final long carId = insertCar(
+                ownerId, plate, carModelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET rating_avg = ? WHERE id = ?",
+                ratingAvg == null ? null : new BigDecimal(ratingAvg), carId);
+        return carId;
     }
 
     private static CarSearchCriteria rangeCriteria(final LocalDate from, final LocalDate until) {

@@ -23,6 +23,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /**
@@ -33,8 +34,6 @@ import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
  */
 @Service
 public class ReservationQueryServiceImpl implements ReservationQueryService {
-
-    private static final Set<String> RATING_BANDS = Set.of("UNDER_2", "2_TO_3", "3_TO_4", "OVER_4");
 
     private final ReservationService reservationService;
 
@@ -103,46 +102,20 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
             final String textQuery,
             final Long carId) {
         // Spring already validated each enum token via the Web converters; this layer just normalises
-        // the lists. The criteria DTO and ReservationJpaDao expect uppercase Enum.name() for the car
-        // attribute filters and lowercase DB tokens (matching Reservation.StatusConverter) for the
+        // the lists. The criteria DTO expects lowercase DB tokens (matching Reservation.StatusConverter) for the
         // status filter — invalid values now produce 400 before reaching this method.
-        final List<String> carTypes = enumNames(category);
-        final List<String> transmissions = enumNames(transmission);
-        final List<String> powertrains = enumNames(powertrain);
         final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
         final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
         final List<String> statuses = enumDbTokens(statusFilter);
-        final ArrayList<String> ratingBands = new ArrayList<>();
-        if (rating != null) {
-            for (final String r : rating) {
-                if (r == null || r.isBlank()) {
-                    continue;
-                }
-                final String u = r.trim().toUpperCase(Locale.ROOT);
-                if (RATING_BANDS.contains(u)) {
-                    ratingBands.add(u);
-                }
-            }
-        }
+        final List<MinimumRating> minimumRatings = rating == null
+                ? List.of()
+                : rating.stream().map(MinimumRating::fromStars).flatMap(Optional::stream).toList();
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
         return new ReservationSearchCriteria(
                 ownerId, riderId, carId, page, pageSize, statuses,
-                carTypes, transmissions, powertrains, minPrice, maxPrice, ratingBands, sortBy, sortDir, textQuery);
-    }
-
-    private static <E extends Enum<E>> List<String> enumNames(final List<E> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (final E e : raw) {
-            if (e != null) {
-                out.add(e.name());
-            }
-        }
-        return new ArrayList<>(out);
+                category, transmission, powertrain, minPrice, maxPrice, minimumRatings, sortBy, sortDir, textQuery);
     }
 
     private static <E extends Enum<E>> List<String> enumDbTokens(final List<E> raw) {

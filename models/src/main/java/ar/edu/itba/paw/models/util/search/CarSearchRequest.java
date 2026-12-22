@@ -13,7 +13,7 @@ import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
  *
  * The class is immutable and field-renaming friendly: the controller fills the builder once with
  * the bound request parameters and the service consumes it to produce a {@link CarSearchCriteria}.
- * Bounds and normalisation (rating-band whitelisting, enum-token conversion, flexible-date parsing,
+ * Bounds and normalisation (flexible-date parsing,
  * neighborhood fuzzy-matching, etc.) happen inside the service - not here.
  */
 public final class CarSearchRequest {
@@ -24,7 +24,7 @@ public final class CarSearchRequest {
     private final List<Car.Powertrain> powertrains;
     private final BigDecimal priceMin;
     private final BigDecimal priceMax;
-    private final List<String> ratingBands;
+    private final List<MinimumRating> minimumRatings;
     private final String from;
     private final String until;
     private final int page;
@@ -44,7 +44,7 @@ public final class CarSearchRequest {
         this.powertrains = b.powertrains;
         this.priceMin = b.priceMin;
         this.priceMax = b.priceMax;
-        this.ratingBands = b.ratingBands;
+        this.minimumRatings = b.minimumRatings;
         this.from = b.from;
         this.until = b.until;
         this.page = b.page;
@@ -70,7 +70,7 @@ public final class CarSearchRequest {
                 && (powertrains == null || powertrains.isEmpty())
                 && priceMin == null
                 && priceMax == null
-                && (ratingBands == null || ratingBands.isEmpty())
+                && (minimumRatings == null || minimumRatings.isEmpty())
                 && (neighborhoodIds == null || neighborhoodIds.isEmpty())
                 && (from == null || from.isBlank())
                 && (until == null || until.isBlank())
@@ -84,7 +84,7 @@ public final class CarSearchRequest {
     public List<Car.Powertrain> getPowertrains() { return powertrains; }
     public BigDecimal getPriceMin() { return priceMin; }
     public BigDecimal getPriceMax() { return priceMax; }
-    public List<String> getRatingBands() { return ratingBands; }
+    public List<MinimumRating> getMinimumRatings() { return minimumRatings; }
     public String getFrom() { return from; }
     public String getUntil() { return until; }
     public int getPage() { return page; }
@@ -103,7 +103,7 @@ public final class CarSearchRequest {
         private List<Car.Powertrain> powertrains;
         private BigDecimal priceMin;
         private BigDecimal priceMax;
-        private List<String> ratingBands;
+        private List<MinimumRating> minimumRatings;
         private String from;
         private String until;
         private int page;
@@ -121,7 +121,7 @@ public final class CarSearchRequest {
         public Builder powertrains(final List<Car.Powertrain> v) { this.powertrains = v; return this; }
         public Builder priceMin(final BigDecimal v) { this.priceMin = v; return this; }
         public Builder priceMax(final BigDecimal v) { this.priceMax = v; return this; }
-        public Builder ratingBands(final List<String> v) { this.ratingBands = v; return this; }
+        public Builder minimumRatings(final List<MinimumRating> v) { this.minimumRatings = v; return this; }
         public Builder from(final String v) { this.from = v; return this; }
         public Builder until(final String v) { this.until = v; return this; }
         public Builder page(final int v) { this.page = v; return this; }

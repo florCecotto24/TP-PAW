@@ -939,6 +939,7 @@ paths:
             (default). Un token desconocido → `400`.
       security: []
       responses:
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: >

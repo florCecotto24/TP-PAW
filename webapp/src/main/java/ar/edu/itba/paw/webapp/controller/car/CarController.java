@@ -46,6 +46,8 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatusList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTypeList;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ValidMinimumRatingList;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ValidPriceMarketList;
 import ar.edu.itba.paw.webapp.validation.constraint.common.ValidYearMonth;
 
 /**
@@ -108,8 +110,8 @@ public class CarController {
             @QueryParam("powertrain") @ValidCarPowertrainList final List<String> powertrain,
             @QueryParam("priceMin") final BigDecimal priceMin,
             @QueryParam("priceMax") final BigDecimal priceMax,
-            @QueryParam("priceMarket") final List<String> priceMarket,
-            @QueryParam("rating") final List<String> rating,
+            @QueryParam("priceMarket") @ValidPriceMarketList final List<String> priceMarket,
+            @QueryParam("rating") @ValidMinimumRatingList final List<String> rating,
             @QueryParam("neighborhood") final List<String> neighborhood,
             @QueryParam("from") final String from,
             @QueryParam("until") final String until,

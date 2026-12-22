@@ -24,6 +24,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.models.util.time.WallDateTimeParsing;
@@ -42,11 +43,6 @@ import ar.edu.itba.paw.services.location.LocationService;
  */
 @Service
 public class CarSearchServiceImpl implements CarSearchService {
-
-    private static final Set<String> RATING_BANDS = Set.of("UNDER_2", "2_TO_3", "3_TO_4", "OVER_4");
-
-    /** UI-supplied minimum-rating floors: {@code rating=3&rating=4&rating=5}. */
-    private static final Set<String> RATING_FLOORS = Set.of("3", "4", "5");
 
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final LocationService locationService;
@@ -72,12 +68,8 @@ public class CarSearchServiceImpl implements CarSearchService {
         final BigDecimal priceMax = request.getPriceMax();
         final String sort = request.getSort();
 
-        final List<String> transmissions = enumNames(request.getTransmissions());
-        final List<String> powertrains = enumNames(request.getPowertrains());
-        final List<String> mergedCarTypes = enumNames(request.getCategories());
         final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
         final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
-        final List<String> ratingBands = collectRatingBandParams(request.getRatingBands());
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
@@ -85,12 +77,12 @@ public class CarSearchServiceImpl implements CarSearchService {
         final List<Long> mergedNeighborhoodIds = mergeNeighborhoodIdsForSearch(query, request.getNeighborhoodIds());
         final CarSearchCriteria.Builder builder = CarSearchCriteria.builder()
                 .query(query)
-                .transmissions(transmissions)
-                .powertrains(powertrains)
-                .carTypes(mergedCarTypes)
+                .transmissions(request.getTransmissions())
+                .powertrains(request.getPowertrains())
+                .carTypes(request.getCategories())
                 .minPrice(minPrice)
                 .maxPrice(maxPrice)
-                .ratingBands(ratingBands)
+                .minimumRatings(request.getMinimumRatings())
                 .page(request.getPage())
                 .uiPageSize(request.getUiPageSize())
                 .sortBy(sortBy)
@@ -142,7 +134,7 @@ public class CarSearchServiceImpl implements CarSearchService {
             final BigDecimal priceMin,
             final BigDecimal priceMax,
             final List<Car.Status> carStatus,
-            final List<String> rating,
+            final List<MinimumRating> rating,
             final String textQuery,
             final int page,
             final int pageSize,
@@ -166,7 +158,7 @@ public class CarSearchServiceImpl implements CarSearchService {
             final BigDecimal priceMin,
             final BigDecimal priceMax,
             final List<Car.Status> carStatus,
-            final List<String> rating,
+            final List<MinimumRating> rating,
             final String textQuery,
             final int page,
             final int pageSize,
@@ -197,16 +189,13 @@ public class CarSearchServiceImpl implements CarSearchService {
             final BigDecimal priceMin,
             final BigDecimal priceMax,
             final List<Car.Status> carStatus,
-            final List<String> rating,
+            final List<MinimumRating> rating,
             final String textQuery,
             final int page,
             final int pageSize,
             final String sort,
             final Long excludeCarId,
             final boolean prioritizeRefundPending) {
-        final List<String> carTypes = enumNames(category);
-        final List<String> transmissions = enumNames(transmission);
-        final List<String> powertrains = enumNames(powertrain);
         final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
         final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
         // OwnerCarSearchCriteria persists statuses as the lowercase DB token (matches Car.Status
@@ -214,7 +203,6 @@ public class CarSearchServiceImpl implements CarSearchService {
         // which mismatched the dropdown options the SPA exposes. Trusting the typed enum
         // list lets every Car.Status value flow through correctly.
         final List<String> statuses = enumDbTokens(carStatus);
-        final List<String> ratingBands = collectRatingBandParams(rating);
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
@@ -223,12 +211,12 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .pageSize(pageSize)
                 .carStatusFilters(statuses)
                 .textQuery(textQuery)
-                .carTypes(carTypes)
-                .transmissions(transmissions)
-                .powertrains(powertrains)
+                .carTypes(category)
+                .transmissions(transmission)
+                .powertrains(powertrain)
                 .minPrice(minPrice)
                 .maxPrice(maxPrice)
-                .ratingBands(ratingBands)
+                .minimumRatings(rating)
                 .sortBy(sortBy)
                 .sortDirection(sortDir)
                 .excludeCarId(excludeCarId)
@@ -271,24 +259,6 @@ public class CarSearchServiceImpl implements CarSearchService {
     }
 
     /**
-     * Distinct {@code Enum.name()} tokens for any non-null entry; preserves order, drops nulls.
-     * Matches the wire format the criteria DTO and JPQL/native filters in {@code CarJpaDao} expect
-     * (e.g. {@code SEDAN}, {@code AUTOMATIC}, {@code GASOLINE}).
-     */
-    private static <E extends Enum<E>> List<String> enumNames(final List<E> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (final E e : raw) {
-            if (e != null) {
-                out.add(e.name());
-            }
-        }
-        return new ArrayList<>(out);
-    }
-
-    /**
      * Lowercase DB tokens for any non-null entry (matches {@code Car.StatusConverter} /
      * {@code Reservation.StatusConverter} which persist {@code name().toLowerCase()}). Used by
      * {@code OwnerCarSearchCriteria.carStatusFilters} which feeds a native SQL {@code IN} clause
@@ -305,26 +275,5 @@ public class CarSearchServiceImpl implements CarSearchService {
             }
         }
         return new ArrayList<>(out);
-    }
-
-    private static List<String> collectRatingBandParams(final List<String> raw) {
-        if (raw == null) {
-            return Collections.emptyList();
-        }
-        final List<String> out = new ArrayList<>();
-        for (final String s : raw) {
-            if (s == null || s.isBlank()) {
-                continue;
-            }
-            String u = s.trim().toUpperCase(Locale.ROOT);
-            // Tolerate decimal floors from the UI (e.g. "3.0" -> "3").
-            if (u.endsWith(".0")) {
-                u = u.substring(0, u.length() - 2);
-            }
-            if (RATING_BANDS.contains(u) || RATING_FLOORS.contains(u)) {
-                out.add(u);
-            }
-        }
-        return out;
     }
 }

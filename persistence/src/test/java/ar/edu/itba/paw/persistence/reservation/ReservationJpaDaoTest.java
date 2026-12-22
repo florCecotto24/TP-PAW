@@ -21,6 +21,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
+import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
 /** Phase 1 coverage: refund-overdue queries that drive the owner-blocking sweep. */
@@ -989,6 +994,25 @@ class ReservationJpaDaoTest extends DaoIntegrationTestSupport {
                         "SELECT payment_refund_receipt_file_id FROM reservations WHERE id = ?",
                         Long.class,
                         reservationId));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FOUR, 1", "FIVE, 0"})
+    void testGetRiderReservationCardsKeepsTheCarsThatReachTheMinimumRating(
+            final MinimumRating minimumRating, final long expected) {
+        // 1.Arrange — a reservation of a manual car rated 4.20
+        jdbcTemplate.update("UPDATE cars SET rating_avg = 4.20, transmission = 'MANUAL' WHERE id = ?", carId);
+        createAcceptedReservation(
+                OffsetDateTime.parse("2026-06-10T12:00:00Z"), OffsetDateTime.parse("2026-06-12T12:00:00Z"));
+        final ReservationSearchCriteria criteria = new ReservationSearchCriteria(
+                null, riderId, null, 0, 10, List.of(), List.of(), List.of(Car.Transmission.MANUAL), List.of(),
+                null, null, List.of(minimumRating), "date", "desc", null);
+
+        // 2.Act
+        final Page<ReservationCard> page = dao.getRiderReservationCards(criteria);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, page.getTotalItems());
     }
 
     private long createAcceptedReservation(

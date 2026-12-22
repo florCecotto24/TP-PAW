@@ -1,0 +1,162 @@
+package ar.edu.itba.paw.webapp.controller.car;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
+import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
+import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
+
+/** The query params of {@code GET /cars}: what each one accepts and which ones each listing supports. */
+@SpringJUnitWebConfig(WebContextSmokeConfig.class)
+@TestPropertySource(properties = {
+        "spring.profiles.active=test",
+        "mail.server.password=smoke-test-not-used",
+        "app.security.jwt.secret=smoke-test-jwt-secret-at-least-32-bytes-long",
+        "app.security.otp.pepper=smoke-test-otp-pepper-at-least-32-bytes-long"
+})
+class CarSearchHttpTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String OWNER = "owner@example.com";
+    private static final String ADMIN = "admin@example.com";
+    private static final String OWNER_URN = "{owner}";
+    private static final String PASSWORD = "secret-pass-12";
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WebApplicationContext applicationContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
+    @Autowired
+    @Qualifier("rydenLocaleFilter")
+    private Filter rydenLocaleFilter;
+
+    private JdbcTemplate jdbcTemplate;
+    private ApiHttpClient api;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        insertAccount(OWNER, "USER");
+        insertAccount(ADMIN, "ADMIN");
+        insertCar("ACT001", "active");
+        api = new ApiHttpClient(applicationContext, springSecurityFilterChain, rydenLocaleFilter);
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "cars", "users");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "category,spaceship",
+            "transmission,telepathic",
+            "powertrain,steam",
+            "rating,2",
+            "rating,OVER_4",
+            "priceMarket,bargain"
+    })
+    void testAnUnknownTokenOfAnEnumFilterIsRejected(final String param, final String token) throws Exception {
+        // 1.Arrange — a token the filter does not have
+
+        // 2.Act
+        final MockHttpServletResponse response = search(param + "=" + token, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(param, rejectedField(response));
+    }
+
+    @Test
+    void testEveryFilterOfTheSearchScreenCanBeCombined() throws Exception {
+        // 1.Arrange — an active car without any availability
+
+        // 2.Act
+        final MockHttpServletResponse response = search("q=corolla&category=suv&category=sedan&transmission=semi_automatic"
+                + "&powertrain=gasoline&priceMin=10&priceMax=20.5&priceMarket=below_market&priceMarket=at_market"
+                + "&rating=3&rating=5&neighborhood=%2Fneighborhoods%2F1&from=2030-06-01&until=2030-06-05"
+                + "&sort=price_asc&page=1&pageSize=12", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @Test
+    void testEveryFilterOfAnOwnersCarsCanBeCombined() throws Exception {
+        // 1.Arrange — an active car without a rating
+
+        // 2.Act
+        final MockHttpServletResponse response = search("owner=" + OWNER_URN + "&status=active&status=paused&q=corolla"
+                + "&category=suv&transmission=manual&powertrain=gasoline&priceMin=10&priceMax=20&rating=4"
+                + "&sort=recent&page=1&pageSize=8", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    private MockHttpServletResponse search(final String queryString, final String signedInAs) throws Exception {
+        return api.get(
+                "/cars",
+                VndMediaType.CAR_SUMMARY_V1_JSON,
+                signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
+                request -> request.setQueryString(queryString.replace(OWNER_URN, urn("users", idOf(OWNER)))));
+    }
+
+    private static String urn(final String collection, final long id) {
+        return URLEncoder.encode("/" + collection + "/" + id, StandardCharsets.UTF_8);
+    }
+
+    private static String rejectedField(final MockHttpServletResponse response) throws Exception {
+        final JsonNode body = JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        return body.get("errors").get(0).get("field").asText();
+    }
+
+    private void insertCar(final String plate, final String status) {
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, status)"
+                        + " VALUES (?, ?, 'MANUAL', 'GASOLINE', ?)",
+                idOf(OWNER), plate, status);
+    }
+
+    private long idOf(final String email) {
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private void insertAccount(final String email, final String role) {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
+                        + " VALUES (?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', ?)",
+                email, passwordEncoder.encode(PASSWORD), role);
+    }
+}

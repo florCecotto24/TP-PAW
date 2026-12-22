@@ -1,7 +1,12 @@
 package ar.edu.itba.paw.models.util.search;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+import ar.edu.itba.paw.models.domain.car.Car;
 
 /**
  * Common immutable filters, paging, and sort shared by all search criteria types.
@@ -16,34 +21,34 @@ public abstract class BaseSearchCriteria {
 
     private final int page;
     private final int pageSize;
-    private final List<String> carTypes;
-    private final List<String> transmissions;
-    private final List<String> powertrains;
+    private final List<Car.Type> carTypes;
+    private final List<Car.Transmission> transmissions;
+    private final List<Car.Powertrain> powertrains;
     private final BigDecimal minPrice;
     private final BigDecimal maxPrice;
-    private final List<String> ratingBands;
+    private final MinimumRating minimumRating;
     private final String sortBy;
     private final String sortDirection;
 
     protected BaseSearchCriteria(
             final int page,
             final int pageSize,
-            final List<String> carTypes,
-            final List<String> transmissions,
-            final List<String> powertrains,
+            final List<Car.Type> carTypes,
+            final List<Car.Transmission> transmissions,
+            final List<Car.Powertrain> powertrains,
             final BigDecimal minPrice,
             final BigDecimal maxPrice,
-            final List<String> ratingBands,
+            final List<MinimumRating> minimumRatings,
             final String sortBy,
             final String sortDirection) {
         this.page = Math.max(0, page);
         this.pageSize = pageSize > 0 ? pageSize : MIN_PAGE_SIZE;
-        this.carTypes = carTypes == null ? List.of() : List.copyOf(carTypes);
-        this.transmissions = transmissions == null ? List.of() : List.copyOf(transmissions);
-        this.powertrains = powertrains == null ? List.of() : List.copyOf(powertrains);
+        this.carTypes = distinct(carTypes);
+        this.transmissions = distinct(transmissions);
+        this.powertrains = distinct(powertrains);
         this.minPrice = minPrice;
         this.maxPrice = maxPrice;
-        this.ratingBands = ratingBands == null ? List.of() : List.copyOf(ratingBands);
+        this.minimumRating = distinct(minimumRatings).stream().min(Comparator.naturalOrder()).orElse(null);
         this.sortBy = sortBy != null ? sortBy : "date";
         this.sortDirection = "asc".equalsIgnoreCase(sortDirection) ? "asc" : "desc";
     }
@@ -56,15 +61,15 @@ public abstract class BaseSearchCriteria {
         return pageSize;
     }
 
-    public List<String> getCarTypes() {
+    public List<Car.Type> getCarTypes() {
         return carTypes;
     }
 
-    public List<String> getTransmissions() {
+    public List<Car.Transmission> getTransmissions() {
         return transmissions;
     }
 
-    public List<String> getPowertrains() {
+    public List<Car.Powertrain> getPowertrains() {
         return powertrains;
     }
 
@@ -76,8 +81,9 @@ public abstract class BaseSearchCriteria {
         return maxPrice;
     }
 
-    public List<String> getRatingBands() {
-        return ratingBands;
+    /** The least demanding of the ratings asked for: a car that reaches any of them matches. */
+    public Optional<MinimumRating> getMinimumRating() {
+        return Optional.ofNullable(minimumRating);
     }
 
     public String getSortBy() {
@@ -86,5 +92,9 @@ public abstract class BaseSearchCriteria {
 
     public String getSortDirection() {
         return sortDirection;
+    }
+
+    private static <E> List<E> distinct(final List<E> values) {
+        return values == null ? List.of() : values.stream().filter(Objects::nonNull).distinct().toList();
     }
 }

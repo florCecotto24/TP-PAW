@@ -6,7 +6,6 @@ import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -26,8 +25,8 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
-import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
@@ -225,7 +224,7 @@ public final class CarListSupport {
         final List<Car.Type> categories = toCarTypes(category);
         final List<Car.Transmission> transmissions = toTransmissions(transmission);
         final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
-        final List<String> ratingBands = rating == null ? List.of() : rating;
+        final List<MinimumRating> minimumRatings = toDistinctCarEnums(rating, CarRestEnums::parseMinimumRating);
         // Any status but active is for the owner or an admin only (@PreAuthorize).
         final List<Car.Status> statuses = status == null || status.isEmpty()
                 ? List.of(Car.Status.ACTIVE)
@@ -239,7 +238,7 @@ public final class CarListSupport {
                 priceMin,
                 priceMax,
                 statuses,
-                ratingBands.isEmpty() ? null : ratingBands,
+                minimumRatings,
                 query,
                 paging.getZeroBasedPage(),
                 paging.getPageSize(),
@@ -270,7 +269,7 @@ public final class CarListSupport {
         final List<Car.Type> categories = toCarTypes(category);
         final List<Car.Transmission> transmissions = toTransmissions(transmission);
         final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
-        final List<String> ratingBands = rating == null ? List.of() : rating;
+        final List<MinimumRating> minimumRatings = toDistinctCarEnums(rating, CarRestEnums::parseMinimumRating);
         final CarSearchRequest searchRequest = CarSearchRequest.builder()
                 .query(query)
                 .categories(categories.isEmpty() ? null : categories)
@@ -278,7 +277,7 @@ public final class CarListSupport {
                 .powertrains(powertrains.isEmpty() ? null : powertrains)
                 .priceMin(priceMin)
                 .priceMax(priceMax)
-                .ratingBands(ratingBands.isEmpty() ? null : ratingBands)
+                .minimumRatings(minimumRatings)
                 .from(from)
                 .until(until)
                 .page(paging.getZeroBasedPage())
@@ -289,7 +288,7 @@ public final class CarListSupport {
                 .flexible(flexible)
                 .flexMonth(flexMonth)
                 .flexDays(flexDays)
-                .priceMarketPositions(parsePriceMarketPositions(priceMarket))
+                .priceMarketPositions(toDistinctCarEnums(priceMarket, CarRestEnums::parsePriceMarketPosition))
                 .build();
         final Page<CarCard> searchPage = carService.browseCarCards(searchRequest);
         return pagedCarSummariesFromCards(searchPage, paging, uriInfo);
@@ -388,23 +387,6 @@ public final class CarListSupport {
             return Response.noContent().build();
         }
         return pagedSummariesOk(toConsumerBrowseCarSummaries(cards, uriInfo), paging, cards.size(), uriInfo);
-    }
-
-    static PriceMarketPosition parsePriceMarketPosition(final String priceMarket) {
-        if (priceMarket == null || priceMarket.isBlank()) {
-            return null;
-        }
-        return switch (priceMarket.trim().toLowerCase(Locale.ROOT)) {
-            case "below_market" -> PriceMarketPosition.BELOW_MARKET;
-            case "at_market" -> PriceMarketPosition.AT_MARKET;
-            case "above_market" -> PriceMarketPosition.ABOVE_MARKET;
-            default -> null;
-        };
-    }
-
-    /** Parses the repeatable {@code priceMarket} query param; which bands filter is the service's rule. */
-    static List<PriceMarketPosition> parsePriceMarketPositions(final List<String> priceMarket) {
-        return toDistinctCarEnums(priceMarket, CarListSupport::parsePriceMarketPosition);
     }
 
     private static List<Long> filterNonNullIds(final List<Long> ids) {
