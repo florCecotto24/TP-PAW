@@ -6,7 +6,8 @@ import { paths } from '../../routes/paths';
 import { myCarDetailTo } from '../../routes/navigationState';
 import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
-import { myCarsPageCount, useApiErrorMessage, useCurrentUserId, useMyCarsPage } from './hooks';
+import { carName } from './carName';
+import { useApiErrorMessage, useCarModel, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
   MY_CARS_SORT_OPTIONS,
   filtersToMyCarsSearchParams,
@@ -38,6 +39,19 @@ function OwnerCarCardMedia({ coverUri, alt }: { coverUri?: string; alt: string }
   );
 }
 
+/** Says that the car's model waits for approval; nothing while it loads or when it cannot be read. */
+function PendingModelNote({ modelLink }: { modelLink: string }) {
+  const { t } = useTranslation();
+  const model = useCarModel(modelLink);
+  if (model.data?.validated !== false) return null;
+  return (
+    <span className="small text-info-emphasis">
+      <i className="bi bi-clock me-1" aria-hidden="true" />
+      {t('owner.detail.modelPending')}
+    </span>
+  );
+}
+
 export default function MyCarsPage() {
   const { t } = useTranslation();
   const ownerId = useCurrentUserId();
@@ -50,7 +64,8 @@ export default function MyCarsPage() {
 
   const items = list.data?.items ?? [];
   const total = list.data?.total;
-  const totalPages = myCarsPageCount(total);
+  const totalPages = list.data?.totalPages ?? 1;
+  const pageSize = list.data?.pageSize ?? items.length;
 
   useEffect(() => {
     if (list.isLoading || total == null) return;
@@ -67,8 +82,8 @@ export default function MyCarsPage() {
   const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = myCarsBasePath(searchParams);
   const currentSort = filters.sort ?? 'date,desc';
-  const firstItem = total != null && total > 0 ? pageIndex * 8 + 1 : 0;
-  const lastItem = total != null ? Math.min((pageIndex + 1) * 8, total) : 0;
+  const firstItem = total != null && total > 0 ? pageIndex * pageSize + 1 : 0;
+  const lastItem = total != null ? Math.min((pageIndex + 1) * pageSize, total) : 0;
 
   const applyFilters = (next: MyCarsFilters) => {
     const params = filtersToMyCarsSearchParams(next);
@@ -181,23 +196,18 @@ export default function MyCarsPage() {
                       <div className="col-12 col-md-3 reservation-card__media-wrap">
                         <OwnerCarCardMedia
                           coverUri={car.links.cover}
-                          alt={car.year != null ? `${car.brandName} ${car.modelName} (${car.year})` : `${car.brandName} ${car.modelName}`}
+                          alt={car.year != null ? `${carName(car, t)} (${car.year})` : carName(car, t)}
                         />
                       </div>
                       <div className="col-12 col-md-9 min-w-0">
                         <div className="card-body p-3 p-md-4 h-100 d-flex flex-column justify-content-between gap-2">
                           <div className="min-w-0" style={{ paddingRight: '8rem' }}>
                             <h3 className="h5 fw-semibold mb-1 ryden-text-clamp-2">
-                              {car.brandName} {car.modelName}
+                              {carName(car, t)}
                               {car.year != null ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                             </h3>
                           </div>
-                          {!car.modelValidated && (
-                            <span className="small text-info-emphasis">
-                              <i className="bi bi-clock me-1" aria-hidden="true" />
-                              {t('owner.detail.modelPending')}
-                            </span>
-                          )}
+                          {car.links.model ? <PendingModelNote modelLink={car.links.model} /> : null}
                         </div>
                       </div>
                     </div>

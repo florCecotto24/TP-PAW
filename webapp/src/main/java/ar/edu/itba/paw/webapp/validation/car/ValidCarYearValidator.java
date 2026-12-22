@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.validation.car;
 
+import java.time.Clock;
 import java.time.Year;
 
 import javax.validation.ConstraintValidator;
@@ -19,11 +20,14 @@ public final class ValidCarYearValidator implements ConstraintValidator<ValidCar
 
     private final CarValidationPolicy policy;
     private final MessageSource messageSource;
+    private final Clock clock;
 
     @Autowired
-    public ValidCarYearValidator(final CarValidationPolicy policy, final MessageSource messageSource) {
+    public ValidCarYearValidator(
+            final CarValidationPolicy policy, final MessageSource messageSource, final Clock clock) {
         this.policy = policy;
         this.messageSource = messageSource;
+        this.clock = clock;
     }
 
     @Override
@@ -35,7 +39,7 @@ public final class ValidCarYearValidator implements ConstraintValidator<ValidCar
         if (value < min) {
             return reject(context, "validation.year.min", min);
         }
-        final int max = Year.now(AppTimezone.WALL_ZONE).getValue();
+        final int max = Year.now(clock.withZone(AppTimezone.WALL_ZONE)).getValue();
         if (value > max) {
             return reject(context, "validation.year.max", max);
         }

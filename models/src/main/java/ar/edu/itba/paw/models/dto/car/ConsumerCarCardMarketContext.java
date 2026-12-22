@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.models.dto.car;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 /** Resolved market badge data for one consumer browse card. */
@@ -16,10 +17,10 @@ public final class ConsumerCarCardMarketContext {
     }
 
     public static Optional<ConsumerCarCardMarketContext> fromInsight(
-            final Optional<CarPriceMarketInsight> insight,
-            final java.math.BigDecimal dayPrice) {
-        return insight.flatMap(i -> i.classifyDayPrice(dayPrice)
-                .map(pos -> new ConsumerCarCardMarketContext(pos, i)));
+            final CarPriceMarketInsight insight,
+            final BigDecimal dayPrice) {
+        return insight.classifyDayPrice(dayPrice)
+                .map(position -> new ConsumerCarCardMarketContext(position, insight));
     }
 
     public PriceMarketPosition getPosition() {

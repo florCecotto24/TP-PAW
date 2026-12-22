@@ -12,10 +12,8 @@ import java.util.Optional;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 
 /**
- * Owner-side input for the create-listing / edit-availability flows. Holds the same fields the
- * controller's {@code CreateCarAvailabilityForm} and {@code CarAvailabilityEditForm} hand off
- * to the service, in a transport-neutral shape so {@link ar.edu.itba.paw.services.car.CarAvailabilityService}
- * does not depend on web-tier types.
+ * All the terms of an availability period, in a transport-neutral shape so
+ * {@link ar.edu.itba.paw.services.car.CarAvailabilityService} does not depend on web-tier types.
  *
  * The {@code periodPrices} list mirrors {@code periods} positionally and may be shorter or
  * contain nulls: callers fall back to {@link #pricePerDay()} for any missing slot.
@@ -30,7 +28,6 @@ public final class AvailabilityCreateInput {
     private final LocalTime checkOutTime;
     private final List<AvailabilityPeriod> periods;
     private final List<BigDecimal> periodPrices;
-    private final int minimumRentalDays;
 
     public AvailabilityCreateInput(
             final BigDecimal pricePerDay,
@@ -40,8 +37,7 @@ public final class AvailabilityCreateInput {
             final LocalTime checkInTime,
             final LocalTime checkOutTime,
             final List<AvailabilityPeriod> periods,
-            final List<BigDecimal> periodPrices,
-            final int minimumRentalDays) {
+            final List<BigDecimal> periodPrices) {
         this.pricePerDay = Objects.requireNonNull(pricePerDay, "pricePerDay");
         this.startPointStreet = startPointStreet;
         this.startPointNumber = startPointNumber;
@@ -55,7 +51,6 @@ public final class AvailabilityCreateInput {
         this.periodPrices = periodPrices == null
                 ? List.of()
                 : Collections.unmodifiableList(new ArrayList<>(periodPrices));
-        this.minimumRentalDays = minimumRentalDays;
     }
 
     public BigDecimal pricePerDay() { return pricePerDay; }
@@ -77,8 +72,6 @@ public final class AvailabilityCreateInput {
     public List<AvailabilityPeriod> periods() { return periods; }
 
     public List<BigDecimal> periodPrices() { return periodPrices; }
-
-    public int minimumRentalDays() { return minimumRentalDays; }
 
     /**
      * Per-period price with fallback to {@link #pricePerDay()} when the slot at {@code index}

@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.List;
 
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -11,12 +10,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -31,60 +31,57 @@ public final class CarItemSupport {
 
     private final CarService carService;
     private final CarResourceAccess carResourceAccess;
-    private final CarRepresentationSupport carRepresentationSupport;
     private final CarPictureService carPictureService;
 
     @Autowired
     public CarItemSupport(
             final CarService carService,
             final CarResourceAccess carResourceAccess,
-            final CarRepresentationSupport carRepresentationSupport,
             final CarPictureService carPictureService) {
         this.carService = carService;
         this.carResourceAccess = carResourceAccess;
-        this.carRepresentationSupport = carRepresentationSupport;
         this.carPictureService = carPictureService;
     }
 
     public Response get(
-            final long carId,
-            final RydenUserDetails viewer,
-            final HttpHeaders httpHeaders,
-            final Request request,
-            final UriInfo uriInfo) {
+            final long carId, final RydenUserDetails viewer, final Request request, final UriInfo uriInfo) {
         final Car car = carResourceAccess.requireViewableCar(carId, viewer);
-        if (carRepresentationSupport.acceptsCarSummary(httpHeaders)) {
-            return ConditionalJsonResponses.okOrNotModified(
-                    request,
-                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY),
-                    VndMediaType.CAR_SUMMARY_V1_JSON,
-                    () -> CarSummaryDto.from(car, coverPictureId(car.getId()), uriInfo));
-        }
-        // Same pattern as user.private: explicit Accept opts into the plate-bearing MIME;
-        // non-owner/admin get 403 (not a public car.v1 with plate=null).
-        if (carRepresentationSupport.acceptsPrivateCar(httpHeaders)) {
-            if (!carResourceAccess.isOwnerOrAdmin(car, viewer)) {
-                throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-            }
-            return ConditionalJsonResponses.okOrNotModified(
-                    request,
-                    CarRepresentationVersions.etagValue(car, CarRepresentationVersions.PRIVATE),
-                    VndMediaType.CAR_PRIVATE_V1_JSON,
-                    () -> CarDto.fromPrivate(car, coverPictureId(car.getId()), uriInfo));
-        }
+        final Long coverPictureId = coverPictureId(carId);
         return ConditionalJsonResponses.okOrNotModified(
                 request,
-                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL),
+                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, coverPictureId),
                 VndMediaType.CAR_V1_JSON,
-                () -> CarDto.fromPublic(car, coverPictureId(car.getId()), uriInfo));
+                () -> CarDto.from(car, coverPictureId, uriInfo));
     }
 
-    public Response deactivate(final long carId) {
-        final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
-        if (!carService.deactivateCar(car.getOwnerId(), carId)) {
-            throw new CarNotFoundException(carId);
+    /** The detail with the plate, only for the owner and admins. */
+    public Response getPrivate(
+            final long carId, final RydenUserDetails viewer, final Request request, final UriInfo uriInfo) {
+        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        if (!carResourceAccess.isOwnerOrAdmin(car, viewer)) {
+            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
         }
+        final Long coverPictureId = coverPictureId(carId);
+        return ConditionalJsonResponses.okOrNotModified(
+                request,
+                CarRepresentationVersions.etagValue(car, CarRepresentationVersions.PRIVATE, coverPictureId),
+                VndMediaType.CAR_PRIVATE_V1_JSON,
+                () -> CarPrivateDto.from(car, coverPictureId, uriInfo));
+    }
+
+    public Response getSummary(
+            final long carId, final RydenUserDetails viewer, final Request request, final UriInfo uriInfo) {
+        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        final CarCardWithMarket card = carService.getCarCard(carId);
+        return ConditionalJsonResponses.okOrNotModified(
+                request,
+                CarRepresentationVersions.summaryEtagValue(car, card.card(), card.marketContext()),
+                VndMediaType.CAR_SUMMARY_V1_JSON,
+                () -> CarSummaryDto.from(card, uriInfo));
+    }
+
+    public Response deactivate(final long carId, final long ownerId) {
+        carService.deactivateCar(ownerId, carId);
         return Response.noContent().build();
     }
 

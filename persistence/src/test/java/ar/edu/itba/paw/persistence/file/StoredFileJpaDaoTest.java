@@ -85,9 +85,12 @@ class StoredFileJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testDeleteByIdRemovesPersistedRow() {
         // 1. Arrange
-        final StoredFile created = dao.create(uploaderId, "gone.pdf", "application/pdf", new byte[] {9});
-        em.flush();
-        final long id = created.getId();
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                uploaderId, "gone.pdf", "application/pdf", new byte[] {9}, 1L);
+        final long id = jdbcTemplate.queryForObject(
+                "SELECT id FROM stored_files WHERE file_name = ?", Long.class, "gone.pdf");
 
         // 2. Act
         final boolean removed = dao.deleteById(id);

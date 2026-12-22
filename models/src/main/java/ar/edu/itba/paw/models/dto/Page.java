@@ -19,6 +19,11 @@ public final class Page<T> {
         this.totalItems = totalItems;
     }
 
+    /** This same window (index, size and total) holding other items. */
+    public <R> Page<R> withContent(final List<R> newContent) {
+        return new Page<>(newContent, currentPage, pageSize, totalItems);
+    }
+
     /** Unmodifiable snapshot of the current page items (defensive copy taken at construction). */
     public List<T> getContent() {
         return content;

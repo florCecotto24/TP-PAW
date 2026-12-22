@@ -37,6 +37,15 @@ public interface CarDao {
     /** All cars for the owner (LEFT JOIN to non-finished listings), with the same filters as the owner listing grid. */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
+    /** The cards of the given cars, in that order and whatever their status; an id without a car is left out. */
+    List<CarCard> findCarCards(List<Long> carIds);
+
+    /** Whether the owner has a car, in any status, of that catalog model. */
+    boolean existsByOwnerAndModel(long ownerId, long modelId);
+
+    /** Whether the owner has a car, in any status, of some model of that brand. */
+    boolean existsByOwnerAndBrand(long ownerId, long brandId);
+
     /** Updates a car's lifecycle status via dirty-checking (load + mutate). */
     void setCarStatus(long carId, Car.Status newStatus);
 
@@ -61,7 +70,7 @@ public interface CarDao {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** All cars whose catalog model id is one of {@code modelIds}. */
+    /** All cars whose catalog model id is one of {@code modelIds}, by ascending id: the order to lock them in. */
     List<Car> findCarsByModelIds(Collection<Long> modelIds);
 
     /**
@@ -69,6 +78,9 @@ public interface CarDao {
      * status matches {@code expected}. Returns {@code true} when the row was updated.
      */
     boolean updateCarStatusIfCurrent(long carId, Car.Status newStatus, Car.Status expected);
+
+    /** Links the car to a catalog model, flushing: a model deleted meanwhile fails here and not at commit. */
+    void updateModel(long carId, long modelId);
 
     /** Updates the minimum rental days for a car via dirty-checking (load + mutate). */
     void updateMinimumRentalDays(long carId, int days);

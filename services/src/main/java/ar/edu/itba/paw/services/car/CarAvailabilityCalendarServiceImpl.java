@@ -3,17 +3,13 @@ package ar.edu.itba.paw.services.car;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -23,7 +19,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
@@ -67,101 +62,22 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
 
     @Override
     @Transactional(readOnly = true)
-    public Map<Long, List<AvailabilityPeriod>> getBookableWallAvailabilityPeriodsByCars(
-            final Collection<Long> carIds) {
-        if (carIds == null || carIds.isEmpty()) {
-            return Map.of();
-        }
-        // Two batch reads instead of N+1: all availability rows for the requested cars and all
-        // blocking reservations for the same set. A null min-end filter loads every row; do not
-        // use LocalDate.MIN here — PostgreSQL rejects that year when bound as a DATE parameter.
-        final List<CarAvailability> allRows = carAvailabilityService.findByCarIdsEndingOnOrAfter(
-                carIds, null);
-        final Map<Long, List<CarAvailability>> rowsByCarId = allRows.stream()
-                .collect(Collectors.groupingBy(CarAvailability::getCarId));
-        final Map<Long, List<BlockingReservationProjection>> blockingByCarId =
-                reservationService.findBlockingReservationsByCarIds(carIds);
-        final Map<Long, List<AvailabilityPeriod>> result = new HashMap<>(carIds.size());
-        for (final Long carId : carIds) {
-            if (carId == null) {
-                continue;
-            }
-            final SortedSet<LocalDate> days = computeBookableWallDaysFromRows(
-                    rowsByCarId.getOrDefault(carId, List.of()),
-                    blockingByCarId.getOrDefault(carId, List.of()));
-            result.put(carId, CarAvailabilityCalendarMath.mergeAdjacentWallDaysToPeriods(days));
-        }
-        return result;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
-            final long carId, final Instant now) {
-        return computeBookableSegmentsForRiderDatePicker(carId, now);
+            final long carId, final LocalDate from, final LocalDate until, final Instant now) {
+        CarAvailabilityCalendarMath.requireOrderedRange(from, until);
+        return CarAvailabilityCalendarMath.segmentsTouchingRange(
+                computeBookableSegmentsForRiderDatePicker(carId, now), from, until);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarAvailability> findEffectiveOfferedByCar(final long carId) {
-        return computeEffectiveOffered(carAvailabilityService.findByCarId(carId));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<BookableSegmentProjection> getEffectiveSegmentsForOwnerCalendarInRange(
-            final long carId, final LocalDate from, final LocalDate to) {
-        return computeEffectiveSegmentsForOwnerCalendar(
-                carAvailabilityService.findOverlappingRangeByCar(carId, from, to));
-    }
-
-    /**
-     * Rows with the same createdAt are co-created "peers" (same batch/operation) and
-     * must not supersede each other — otherwise a larger peer could absorb a smaller one
-     * created in the same publish form.  We therefore process rows in groups of identical
-     * createdAt (newest group first).  Within a group every OFFERED row is checked
-     * against days claimed by *previous* (newer) groups only; peers are independent.
-     * WITHDRAWN rows participate in claiming days so that edits — which always produce
-     * WITHDRAWN rows for removed chunks — correctly invalidate overlapping older OFFERED rows.
-     */
-    static List<CarAvailability> computeEffectiveOffered(final List<CarAvailability> rows) {
-        if (rows.isEmpty()) {
-            return List.of();
-        }
-        final Map<OffsetDateTime, List<CarAvailability>> byTime = rows.stream()
-                .collect(Collectors.groupingBy(CarAvailability::getCreatedAt));
-        final List<OffsetDateTime> times = byTime.keySet().stream()
-                .sorted(Comparator.reverseOrder())
-                .collect(Collectors.toList());
-        final Set<LocalDate> claimed = new HashSet<>();
-        final Set<Long> effectiveIds = new HashSet<>();
-        for (final OffsetDateTime time : times) {
-            final List<CarAvailability> group = byTime.get(time);
-            for (final CarAvailability la : group) {
-                if (la.getKind() != CarAvailability.Kind.OFFERED) {
-                    continue;
-                }
-                LocalDate d = la.getStartInclusive();
-                while (!d.isAfter(la.getEndInclusive())) {
-                    if (!claimed.contains(d)) {
-                        effectiveIds.add(la.getId());
-                        break;
-                    }
-                    d = d.plusDays(1);
-                }
-            }
-            for (final CarAvailability la : group) {
-                LocalDate d = la.getStartInclusive();
-                while (!d.isAfter(la.getEndInclusive())) {
-                    claimed.add(d);
-                    d = d.plusDays(1);
-                }
-            }
-        }
-        return rows.stream()
-                .filter(la -> effectiveIds.contains(la.getId()))
-                .sorted(Comparator.comparing(CarAvailability::getStartInclusive))
-                .collect(Collectors.toList());
+    public List<BookableSegmentProjection> getOfferedSegmentsByCar(
+            final long carId, final LocalDate from, final LocalDate until) {
+        CarAvailabilityCalendarMath.requireOrderedRange(from, until);
+        // Every row of the car, not only those in the range: a segment that starts in the range may end outside
+        // it, on days a row beyond the range decides.
+        return CarAvailabilityCalendarMath.segmentsTouchingRange(
+                computeEffectiveSegmentsForOwnerCalendar(carAvailabilityService.findByCarId(carId)), from, until);
     }
 
     private List<BookableSegmentProjection> computeEffectiveSegmentsForOwnerCalendar(
@@ -219,7 +135,8 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
         if (carIds == null || carIds.isEmpty()) {
             return Map.of();
         }
-        final List<CarAvailability> allRows = carAvailabilityService.findByCarIdsEndingOnOrAfter(carIds, null);
+        final List<CarAvailability> allRows = carAvailabilityService.findByCarIdsEndingOnOrAfter(
+                carIds, LocalDate.ofInstant(now, AppTimezone.WALL_ZONE));
         final Map<Long, List<CarAvailability>> rowsByCarId = allRows.stream()
                 .collect(Collectors.groupingBy(CarAvailability::getCarId));
         final Map<Long, List<BlockingReservationProjection>> blockingByCarId =
@@ -305,10 +222,11 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
     /**
      * Shared core of {@link #computeBookableWallDaysByCarInternal} and the batch path: builds the
      * bookable wall-day set from already-fetched OFFERED availability rows and blocking
-     * reservations. Lives here so the per-car and per-batch paths cannot drift.
+     * reservations, none while the model of the car waits for approval. Lives here so the per-car and
+     * per-batch paths cannot drift.
      *
      * In-memory day expansion is intentional and bounded: each availability row is a single
-     * period (owner calendar is month-scoped at the HTTP layer; bookable checks operate on the
+     * period (bookable checks operate on the
      * car's offered rows + blocking projections, not the global catalogue). Global browse/search
      * pagination remains in SQL.
      */
@@ -317,7 +235,7 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
         final ZoneId wall = AppTimezone.WALL_ZONE;
         final SortedSet<LocalDate> days = new TreeSet<>();
         for (final CarAvailability la : rows) {
-            if (la.getKind() != CarAvailability.Kind.OFFERED) {
+            if (la.getKind() != CarAvailability.Kind.OFFERED || la.getCar().isModelPendingValidation()) {
                 continue;
             }
             LocalDate d = la.getStartInclusive();

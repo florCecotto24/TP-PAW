@@ -20,6 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.support.CarInsuranceHttpSupport;
+import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 
 /**
  * Car insurance document ({@code /cars/{id}/insurance}). HTTP routing only.
@@ -30,13 +31,17 @@ import ar.edu.itba.paw.webapp.support.CarInsuranceHttpSupport;
 public class CarInsuranceController {
 
     private final CarInsuranceHttpSupport carInsuranceHttpSupport;
+    private final CurrentUserResolver currentUserResolver;
 
     @Context
     private HttpHeaders httpHeaders;
 
     @Autowired
-    public CarInsuranceController(final CarInsuranceHttpSupport carInsuranceHttpSupport) {
+    public CarInsuranceController(
+            final CarInsuranceHttpSupport carInsuranceHttpSupport,
+            final CurrentUserResolver currentUserResolver) {
         this.carInsuranceHttpSupport = carInsuranceHttpSupport;
+        this.currentUserResolver = currentUserResolver;
     }
 
     @GET
@@ -50,12 +55,13 @@ public class CarInsuranceController {
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response uploadInsurance(@P("id") @PathParam("id") final long carId, final InputStream body)
             throws IOException {
-        return carInsuranceHttpSupport.upload(carId, body, httpHeaders);
+        return carInsuranceHttpSupport.upload(
+                carId, body, currentUserResolver.currentPrincipalOrNull(), httpHeaders);
     }
 
     @DELETE
     @PreAuthorize("@carResourceAccess.isOwnerById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response deleteInsurance(@P("id") @PathParam("id") final long carId) {
-        return carInsuranceHttpSupport.delete(carId);
+        return carInsuranceHttpSupport.delete(carId, currentUserResolver.currentPrincipalOrNull());
     }
 }

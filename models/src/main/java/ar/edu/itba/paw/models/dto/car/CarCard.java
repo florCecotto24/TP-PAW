@@ -12,8 +12,12 @@ import ar.edu.itba.paw.models.domain.car.Car;
 public final class CarCard {
 
     private final long carId;
+    /** Brand and model are {@code null} when an admin rejected the car's catalog model. */
     private final String brand;
     private final String model;
+    /** Catalog ids of the brand and the model, {@code null} along with their names. */
+    private final Long brandId;
+    private final Long modelId;
     private final long coverPictureId;
     private final BigDecimal dayPrice;
     private final Car.Status status;
@@ -30,6 +34,8 @@ public final class CarCard {
         this.carId = b.carId;
         this.brand = b.brand;
         this.model = b.model;
+        this.brandId = b.brandId;
+        this.modelId = b.modelId;
         this.coverPictureId = b.coverPictureId;
         this.dayPrice = b.dayPrice;
         this.status = b.status;
@@ -47,14 +53,15 @@ public final class CarCard {
     /**
      * Builder for {@link CarCard} (Effective Java, Item 2: avoids the telescoping-constructor smell
      * for the many optional fields — cover image, day price, status, rating, owner id, minimum
-     * rental days). Required fields ({@code carId}, {@code brand}, {@code model}) are validated in
-     * {@link #build()}; everything else has a sensible default ({@code coverPictureId=0L}, {@code
+     * rental days). Everything but {@code carId} has a sensible default ({@code coverPictureId=0L}, {@code
      * minimumRentalDays=1}, nulls or {@code false}).
      */
     public static final class Builder {
         private long carId;
         private String brand;
         private String model;
+        private Long brandId;
+        private Long modelId;
         /** {@code 0L} means "no cover image". */
         private long coverPictureId;
         private BigDecimal dayPrice;
@@ -77,6 +84,16 @@ public final class CarCard {
 
         public Builder model(final String model) {
             this.model = model;
+            return this;
+        }
+
+        public Builder brandId(final Long brandId) {
+            this.brandId = brandId;
+            return this;
+        }
+
+        public Builder modelId(final Long modelId) {
+            this.modelId = modelId;
             return this;
         }
 
@@ -121,12 +138,6 @@ public final class CarCard {
         }
 
         public CarCard build() {
-            if (brand == null) {
-                throw new IllegalStateException("brand is required");
-            }
-            if (model == null) {
-                throw new IllegalStateException("model is required");
-            }
             return new CarCard(this);
         }
     }
@@ -141,6 +152,14 @@ public final class CarCard {
 
     public String getModel() {
         return model;
+    }
+
+    public Long getBrandId() {
+        return brandId;
+    }
+
+    public Long getModelId() {
+        return modelId;
     }
 
     public long getCoverPictureId() {

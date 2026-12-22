@@ -7,8 +7,6 @@ import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
-import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
-import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
@@ -25,7 +23,6 @@ public final class AvailabilityDto {
     private String startPointStreet;
     private String checkInTime;
     private String checkOutTime;
-    private String kind;
     private AvailabilityLinksDto links;
 
     public AvailabilityDto() {
@@ -39,7 +36,6 @@ public final class AvailabilityDto {
         dto.startPointStreet = availability.getStartPointStreet();
         dto.checkInTime = availability.getCheckInTime().toString();
         dto.checkOutTime = availability.getCheckOutTime().toString();
-        dto.kind = CarRestEnums.toRestName(availability.getKind());
         final long carId = availability.getCarId();
         dto.links = AvailabilityLinksDto.ofSelf(
                         RestUriUtils.carAvailabilityUri(uriInfo, carId, availability.getId()).toString())
@@ -47,33 +43,6 @@ public final class AvailabilityDto {
         availability.getNeighborhoodId()
                 .map(id -> RestUriUtils.neighborhoodUri(uriInfo, id).toString())
                 .ifPresent(uri -> dto.links.withNeighborhood(uri));
-        return dto;
-    }
-
-    public static AvailabilityDto fromSegment(
-            final BookableSegmentProjection segment,
-            final long carId,
-            final UriInfo uriInfo) {
-        final AvailabilityDto dto = new AvailabilityDto();
-        dto.startDate = ISO_DATE.format(segment.getFrom());
-        dto.endDate = ISO_DATE.format(segment.getTo());
-        dto.dayPrice = segment.getDayPrice();
-        dto.startPointStreet = segment.getPublicLocation();
-        dto.checkInTime = segment.getCheckInTime().toString();
-        dto.checkOutTime = segment.getCheckOutTime().toString();
-        dto.kind = CarRestEnums.toRestName(CarAvailability.Kind.OFFERED);
-        // A month row is a computed stretch, not a resource: no self. Its dates and street are the
-        // stretch's (public location, no street number), so it links the period it comes from instead.
-        dto.links = new AvailabilityLinksDto()
-                .withCar(RestUriUtils.carUri(uriInfo, carId).toString());
-        final Long availabilityId = segment.getAvailabilityId();
-        if (availabilityId != null) {
-            dto.links.withAvailability(RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
-        }
-        final Long neighborhoodId = segment.getNeighborhoodId();
-        if (neighborhoodId != null) {
-            dto.links.withNeighborhood(RestUriUtils.neighborhoodUri(uriInfo, neighborhoodId).toString());
-        }
         return dto;
     }
 
@@ -123,14 +92,6 @@ public final class AvailabilityDto {
 
     public void setCheckOutTime(final String checkOutTime) {
         this.checkOutTime = checkOutTime;
-    }
-
-    public String getKind() {
-        return kind;
-    }
-
-    public void setKind(final String kind) {
-        this.kind = kind;
     }
 
     public AvailabilityLinksDto getLinks() {

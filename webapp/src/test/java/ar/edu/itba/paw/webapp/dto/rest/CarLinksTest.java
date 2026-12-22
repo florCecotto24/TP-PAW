@@ -116,16 +116,43 @@ class CarLinksTest {
     }
 
     @Test
-    void testCatalogLinksAreOmittedWhileTheModelIsPending() {
-        // 1.Arrange: a pending model answers 404 to everyone but admins
+    void testCatalogLinksAreThereWhileTheModelIsPending() {
+        // 1.Arrange
         final Car car = carWithModel(false);
 
         // 2.Act
         final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertNull(links.getModel());
-        Assertions.assertNull(links.getBrand());
-        Assertions.assertNull(links.getPriceInsight());
+        Assertions.assertEquals(BASE + "models/7", links.getModel());
+        Assertions.assertEquals(BASE + "brands/3", links.getBrand());
+    }
+
+    @Test
+    void testACarWithoutAModelHasNoCatalogLinks() {
+        // 1.Arrange — an admin rejected its model
+        final Car car = carWithModel(true);
+        car.setCarModel(null);
+
+        // 2.Act
+        final java.util.Set<String> relations = LinkRelations.of(CarLinks.forCar(car, null, uriInfo));
+
+        // 3.Assert
+        Assertions.assertEquals(java.util.Set.of("self", "owner", "pictures", "availabilities", "bookable-segments",
+                "insurance", "earnings", "reviews", "similar"), relations);
+    }
+
+    @Test
+    void testACardHasTheSameLinksAsTheCar() {
+        // 1.Arrange
+        final CarCard card = CarCard.builder()
+                .carId(42L).ownerId(10L).modelId(7L).brandId(3L).coverPictureId(9L).build();
+        final java.util.Set<String> carRelations = LinkRelations.of(CarLinks.forCar(carWithModel(true), 9L, uriInfo));
+
+        // 2.Act
+        final java.util.Set<String> relations = LinkRelations.of(CarLinks.forCarCard(card, uriInfo));
+
+        // 3.Assert
+        Assertions.assertEquals(carRelations, relations);
     }
 }

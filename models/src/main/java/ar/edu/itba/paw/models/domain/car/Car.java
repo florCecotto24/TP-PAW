@@ -50,7 +50,8 @@ public class Car {
      *   {@code ACTIVE}: published with at least one bookable availability and all required documents.
      *   {@code PAUSED}: paused by the owner; reversible.
      *   {@code ADMIN_PAUSED}: paused by an admin; only admins may un-pause.
-     *   {@code LACK_DOC}: missing insurance, identity file or owner CBU; not bookable until completed.
+     *   {@code LACK_DOC}: lacks something it needs to be {@code ACTIVE} (owner CBU, identity file, insurance, model or
+     *   photo); not bookable until completed.
      *   {@code UNAVAILABLE}: no remaining bookable availability dates.
      *   {@code DEACTIVATED}: definitive removal by the owner; irreversible.
      *
@@ -107,6 +108,10 @@ public class Car {
     @Convert(converter = StatusConverter.class)
     @Column(nullable = false, length = 40)
     private Status status;
+
+    @Convert(converter = StatusConverter.class)
+    @Column(name = "status_before_admin_pause", length = 40)
+    private Status statusBeforeAdminPause;
 
     @Column(length = 200)
     private String description;
@@ -329,6 +334,23 @@ public class Car {
         this.status = status;
     }
 
+    /** The status an admin pause interrupted; empty when the car is not paused by an admin, or was before it was kept. */
+    public Optional<Status> getStatusBeforeAdminPause() {
+        return Optional.ofNullable(statusBeforeAdminPause);
+    }
+
+    /** Pauses the car on behalf of an admin, keeping the status it had. */
+    public void pauseByAdmin() {
+        this.statusBeforeAdminPause = status;
+        this.status = Status.ADMIN_PAUSED;
+    }
+
+    /** Ends the admin pause and leaves the car in {@code next}. */
+    public void releaseAdminPause(final Status next) {
+        this.statusBeforeAdminPause = null;
+        this.status = next;
+    }
+
     public void setDescription(final String description) {
         this.description = description;
     }
@@ -349,7 +371,7 @@ public class Car {
      * Returns {@code true} when the linked catalog model exists but has not yet been validated by an
      * admin (i.e. it was created on the fly through the publish-car flow). The car may still be
      * {@link Status#ACTIVE} if all other documents are present; this flag signals that it will not
-     * appear in public search until the model is approved.
+     * appear in public search, nor have bookable days, until the model is approved.
      */
     public boolean isModelPendingValidation() {
         return carModel != null && !carModel.isValidated();

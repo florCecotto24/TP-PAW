@@ -3,12 +3,8 @@ package ar.edu.itba.paw.services.reservation;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +19,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /**
@@ -33,8 +30,6 @@ import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
  */
 @Service
 public class ReservationQueryServiceImpl implements ReservationQueryService {
-
-    private static final Set<String> RATING_BANDS = Set.of("UNDER_2", "2_TO_3", "3_TO_4", "OVER_4");
 
     private final ReservationService reservationService;
 
@@ -102,25 +97,12 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
             final String sort,
             final String textQuery,
             final Long carId) {
-        // The resource already rejected unknown tokens with a 400; this layer only normalises the lists. The car
-        // attribute filters travel as Enum.name(), the statuses as the enum itself.
-        final List<String> carTypes = enumNames(category);
-        final List<String> transmissions = enumNames(transmission);
-        final List<String> powertrains = enumNames(powertrain);
+        // The resource already rejected unknown tokens with a 400; this layer only normalises the lists.
         final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
         final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
-        final ArrayList<String> ratingBands = new ArrayList<>();
-        if (rating != null) {
-            for (final String r : rating) {
-                if (r == null || r.isBlank()) {
-                    continue;
-                }
-                final String u = r.trim().toUpperCase(Locale.ROOT);
-                if (RATING_BANDS.contains(u)) {
-                    ratingBands.add(u);
-                }
-            }
-        }
+        final List<MinimumRating> minimumRatings = rating == null
+                ? List.of()
+                : rating.stream().map(MinimumRating::fromStars).flatMap(Optional::stream).toList();
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
@@ -131,29 +113,16 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
                 .page(page)
                 .pageSize(pageSize)
                 .statusFilters(statusFilter)
-                .carTypes(carTypes)
-                .transmissions(transmissions)
-                .powertrains(powertrains)
+                .carTypes(category)
+                .transmissions(transmission)
+                .powertrains(powertrain)
                 .minPrice(minPrice)
                 .maxPrice(maxPrice)
-                .ratingBands(ratingBands)
+                .minimumRatings(minimumRatings)
                 .sortBy(sortBy)
                 .sortDirection(sortDir)
                 .textQuery(textQuery)
                 .build();
-    }
-
-    private static <E extends Enum<E>> List<String> enumNames(final List<E> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (final E e : raw) {
-            if (e != null) {
-                out.add(e.name());
-            }
-        }
-        return new ArrayList<>(out);
     }
 
     @Override

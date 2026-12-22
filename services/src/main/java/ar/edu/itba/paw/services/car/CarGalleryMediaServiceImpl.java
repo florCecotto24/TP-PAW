@@ -9,11 +9,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.util.media.CarGalleryMediaContentTypes;
+import ar.edu.itba.paw.policy.CarGalleryUploadPolicy;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.file.StoredFileService;
 
@@ -24,6 +26,7 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
     private final StoredFileService storedFileService;
     private final CarPictureService carPictureService;
     private final CarService carService;
+    private final CarGalleryUploadPolicy carGalleryUploadPolicy;
 
     /** {@code @Lazy} on {@link CarService} breaks the cycle with {@link CarServiceImpl}, which injects this service. */
     @Autowired
@@ -31,11 +34,13 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
             final ImageService imageService,
             final StoredFileService storedFileService,
             final CarPictureService carPictureService,
-            @Lazy final CarService carService) {
+            @Lazy final CarService carService,
+            final CarGalleryUploadPolicy carGalleryUploadPolicy) {
         this.imageService = imageService;
         this.storedFileService = storedFileService;
         this.carPictureService = carPictureService;
         this.carService = carService;
+        this.carGalleryUploadPolicy = carGalleryUploadPolicy;
     }
 
     /**
@@ -77,10 +82,19 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
     @Override
     @Transactional
     public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
+        carService.getCarById(carId)
+                .filter(car -> car.getOwnerId() == ownerId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
         // Same transaction as the insert, under the car lock: a concurrent upload waits and reads our order.
         carService.lockForGalleryWrite(ownerId, carId);
+        final int maxItems = carGalleryUploadPolicy.getMaxItems();
+        if (carPictureService.countByCarId(carId) >= maxItems) {
+            throw new CarValidationException(MessageKeys.CAR_GALLERY_TOO_MANY_ITEMS, maxItems);
+        }
         final int displayOrder = carPictureService.findMaxDisplayOrderByCarId(carId) + 1;
-        return attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
+        final CarPicture added = attachSingleGalleryMedia(ownerId, carId, media, displayOrder);
+        carService.activateIfComplete(carId);
+        return added;
     }
 
     private CarPicture attachSingleGalleryMedia(

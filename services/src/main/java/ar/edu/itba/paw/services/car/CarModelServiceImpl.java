@@ -8,7 +8,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
@@ -19,10 +21,12 @@ import ar.edu.itba.paw.persistence.car.CarModelDao;
 public class CarModelServiceImpl implements CarModelService {
 
     private final CarModelDao carModelDao;
+    private final CarBrandService carBrandService;
 
     @Autowired
-    public CarModelServiceImpl(final CarModelDao carModelDao) {
+    public CarModelServiceImpl(final CarModelDao carModelDao, final CarBrandService carBrandService) {
         this.carModelDao = carModelDao;
+        this.carBrandService = carBrandService;
     }
 
     @Override
@@ -33,14 +37,9 @@ public class CarModelServiceImpl implements CarModelService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarModel> findValidatedByBrandIdOrdered(final long brandId) {
-        return carModelDao.findValidatedByBrandIdOrdered(brandId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CarModel> findAllOrderedGroupedByBrand() {
-        return carModelDao.findAllOrderedGroupedByBrand();
+    public Page<CarModel> findPage(
+            final Long brandId, final boolean validated, final int page, final int pageSize) {
+        return carModelDao.findPage(brandId, validated, page, pageSize);
     }
 
     @Override
@@ -88,6 +87,9 @@ public class CarModelServiceImpl implements CarModelService {
         if (normalized.isEmpty() || type == null) {
             return Optional.empty();
         }
+        if (carBrandService.findById(brandId).isEmpty()) {
+            throw new CarBrandNotFoundException(brandId);
+        }
         final Optional<CarModel> existing = carModelDao.findByBrandIdAndNameIgnoreCase(brandId, normalized);
         if (existing.isPresent()) {
             throw new CarModelConflictException();
@@ -102,20 +104,23 @@ public class CarModelServiceImpl implements CarModelService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarModel> findPendingPage(final int page, final int pageSize) {
-        return carModelDao.findPendingPage(page, pageSize);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public int countByBrandId(final long brandId) {
         return carModelDao.countByBrandId(brandId);
     }
 
     @Override
     @Transactional
-    public void markAsValidated(final long modelId) {
-        carModelDao.findById(modelId).ifPresent(model -> model.setValidated(true));
+    public Optional<CarModel> findByIdForUpdate(final long modelId) {
+        return carModelDao.findByIdForUpdate(modelId);
+    }
+
+    @Override
+    @Transactional
+    public CarModel markAsValidated(final long modelId) {
+        final CarModel model = carModelDao.findById(modelId)
+                .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        model.setValidated(true);
+        return model;
     }
 
     @Override

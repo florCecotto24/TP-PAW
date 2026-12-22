@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.car.CarBrandConflictException;
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.car.CarBrandDao;
@@ -95,8 +96,17 @@ public class CarBrandServiceImpl implements CarBrandService {
 
     @Override
     @Transactional
-    public void markAsValidated(final long brandId) {
-        carBrandDao.findById(brandId).ifPresent(brand -> brand.setValidated(true));
+    public Optional<CarBrand> findByIdForUpdate(final long brandId) {
+        return carBrandDao.findByIdForUpdate(brandId);
+    }
+
+    @Override
+    @Transactional
+    public CarBrand markAsValidated(final long brandId) {
+        final CarBrand brand = carBrandDao.findById(brandId)
+                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
+        brand.setValidated(true);
+        return brand;
     }
 
     @Override

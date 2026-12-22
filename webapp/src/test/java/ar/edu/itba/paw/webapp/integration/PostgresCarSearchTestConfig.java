@@ -54,6 +54,11 @@ public class PostgresCarSearchTestConfig {
     }
 
     @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(final DataSource dataSource) {
         final LocalContainerEntityManagerFactoryBean factoryBean = new LocalContainerEntityManagerFactoryBean();
         factoryBean.setPackagesToScan("ar.edu.itba.paw.models");
@@ -79,11 +84,5 @@ public class PostgresCarSearchTestConfig {
     @Bean
     public JdbcTemplate jdbcTemplate(final DataSource dataSource) {
         return new JdbcTemplate(dataSource);
-    }
-
-    /** The scanned DAOs read the current time from it. */
-    @Bean
-    public Clock clock() {
-        return Clock.systemUTC();
     }
 }

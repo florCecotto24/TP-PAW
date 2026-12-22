@@ -27,6 +27,7 @@ import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.ModelCatalogSupport;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
+import ar.edu.itba.paw.webapp.support.RestQueryParams;
 
 /**
  * Catalog models: one collection ({@code /models}) and one canonical item ({@code /models/{modelId}}).
@@ -59,11 +60,14 @@ public class ModelController {
     @Produces(VndMediaType.MODEL_V1_JSON)
     public Response listModels(
             @QueryParam("brand") final String brand,
-            @QueryParam("validated") final Boolean validated,
+            @QueryParam("validated") final String validated,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSize) {
         return modelCatalogSupport.listModels(
-                brand, validated, paginationSupport.forDefaultCollection(page, pageSize), uriInfo);
+                brand,
+                RestQueryParams.optionalBoolean(validated),
+                paginationSupport.forCatalog(page, pageSize),
+                uriInfo);
     }
 
     @POST
@@ -101,8 +105,7 @@ public class ModelController {
     public Response approveModel(
             @PathParam("modelId") final long modelId,
             @NotNull @Valid final CatalogApprovalDto patch) {
-        return modelCatalogSupport.approveModelIfRequested(
-                modelId, Boolean.TRUE.equals(patch.getValidated()), currentUserResolver.requireUserId(), uriInfo);
+        return modelCatalogSupport.approveModel(modelId, currentUserResolver.requireUserId(), uriInfo);
     }
 
     @DELETE

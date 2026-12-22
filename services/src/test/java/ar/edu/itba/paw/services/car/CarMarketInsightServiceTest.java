@@ -13,6 +13,8 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -26,63 +28,118 @@ import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 @ExtendWith(MockitoExtension.class)
 class CarMarketInsightServiceTest {
 
+    private static final long MODEL_ID = 10L;
+
     @Mock
     private CarService carService;
+    @Mock
+    private CarModelService carModelService;
 
     private CarMarketInsightServiceImpl insightService;
 
     @BeforeEach
     void setUp() {
-        insightService = new CarMarketInsightServiceImpl(carService);
+        insightService = new CarMarketInsightServiceImpl(carService, carModelService);
     }
 
-    @Test
-    void testGetPriceMarketInsightForCarWhenCarIsNull() {
-        Assertions.assertTrue(insightService.getPriceMarketInsightForCar(null, null).isEmpty());
-    }
-
-    @Test
-    void testGetPriceMarketInsightForCarWhenBrandOrModelBlank() {
-        // 1. Arrange
-        final Car car = Car.builder()
-                .id(1L)
-                .owner(User.identities(2L, "o@test.com", "O", "O"))
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .build();
-        // 2. Act
-        final boolean result = insightService.getPriceMarketInsightForCar(car, null).isEmpty();
-        
-        // 3. Assert
-        Assertions.assertTrue(result);
-    }
-
-    @Test
-    void testGetPriceMarketInsightForCarReturnsInsightFromCarService() {
-        // 1. Arrange
+    private static CarModel model(final long id, final String name) {
         final CarBrand brand = CarBrand.builder().id(1L).name("Toyota").validated(true).build();
-        final CarModel carModel = CarModel.builder()
-                .id(10L).brand(brand).name("Corolla").validated(true).type(Car.Type.SEDAN).build();
+        return CarModel.builder().id(id).brand(brand).name(name).validated(true).type(Car.Type.SEDAN).build();
+    }
+
+    private static Car carOf(final CarModel model) {
         final Car car = Car.builder()
-                .id(1L)
+                .id(42L)
                 .owner(User.identities(2L, "o@test.com", "O", "O"))
                 .plate("ABC123")
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
                 .build();
-        car.setCarModel(carModel);
-        final CarPriceMarketInsight insight = new CarPriceMarketInsight(
-                new BigDecimal("10000.00"), new BigDecimal("15000.00"), new BigDecimal("12500.50"), 3L);
+        car.setCarModel(model);
+        return car;
+    }
+
+    private static CarPriceMarketInsight insightOf(final long cars) {
+        return new CarPriceMarketInsight(
+                new BigDecimal("10000.00"), new BigDecimal("15000.00"), new BigDecimal("12500.50"), cars);
+    }
+
+    @Test
+    void testTheInsightOfAModelCoversAllItsCars() {
+        // 1. Arrange
+        final CarPriceMarketInsight insight = insightOf(2L);
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(MODEL_ID, "Corolla")));
+        Mockito.when(carService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null))
+                .thenReturn(Optional.of(insight));
+
+        // 2. Act
+        final Optional<CarPriceMarketInsight> result = insightService.getPriceMarketInsightForModel(MODEL_ID, null);
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(insight), result);
+    }
+
+    @Test
+    void testAModelWithASingleCarHasNoInsight() {
+        // 1. Arrange
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(MODEL_ID, "Corolla")));
+        Mockito.when(carService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null))
+                .thenReturn(Optional.of(insightOf(1L)));
+
+        // 2. Act
+        final Optional<CarPriceMarketInsight> result = insightService.getPriceMarketInsightForModel(MODEL_ID, null);
+
+        // 3. Assert
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void testACarIsComparedEvenWithASingleOtherCar() {
+        // 1. Arrange
+        final CarModel corolla = model(MODEL_ID, "Corolla");
+        final CarPriceMarketInsight insight = insightOf(1L);
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(corolla));
+        Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(carOf(corolla)));
         Mockito.when(carService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", 42L))
                 .thenReturn(Optional.of(insight));
 
         // 2. Act
-        final Optional<CarPriceMarketInsight> result = insightService.getPriceMarketInsightForCar(car, 42L);
+        final Optional<CarPriceMarketInsight> result = insightService.getPriceMarketInsightForModel(MODEL_ID, 42L);
 
         // 3. Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(insight, result.get());
+        Assertions.assertEquals(Optional.of(insight), result);
+    }
+
+    @Test
+    void testTheInsightOfAMissingModelIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class,
+                () -> insightService.getPriceMarketInsightForModel(MODEL_ID, null));
+    }
+
+    @Test
+    void testExcludingACarOfAnotherModelIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(MODEL_ID, "Corolla")));
+        Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(carOf(model(99L, "Etios"))));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> insightService.getPriceMarketInsightForModel(MODEL_ID, 42L));
+    }
+
+    @Test
+    void testExcludingACarWithoutAModelIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(MODEL_ID, "Corolla")));
+        Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(carOf(null)));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> insightService.getPriceMarketInsightForModel(MODEL_ID, 42L));
     }
 
     @Test
@@ -93,6 +150,23 @@ class CarMarketInsightServiceTest {
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
         Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00"))));
+
+        // 2. Act
+        final Map<Long, ConsumerCarCardMarketContext> contexts =
+                insightService.resolveConsumerPriceMarketContexts(List.of(card));
+
+        // 3. Assert
+        Assertions.assertTrue(contexts.isEmpty());
+    }
+
+    @Test
+    void testResolveConsumerPriceMarketContextsSkipsTheOnlyCarOfItsModel() {
+        // 1. Arrange
+        final CarCard card = CarCard.builder()
+                .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
+                .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
+        Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+                .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 5L, new BigDecimal("9000.00"))));
 
         // 2. Act
         final Map<Long, ConsumerCarCardMarketContext> contexts =

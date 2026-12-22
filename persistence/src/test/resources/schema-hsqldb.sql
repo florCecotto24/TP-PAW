@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS cars (
     transmission VARCHAR(50) NOT NULL,
     powertrain VARCHAR(50) NOT NULL,
     status VARCHAR(50) DEFAULT 'active' NOT NULL,
+    status_before_admin_pause VARCHAR(40),
     description VARCHAR(200),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -72,6 +73,8 @@ CREATE TABLE IF NOT EXISTS cars (
     minimum_rental_days INTEGER DEFAULT 1 NOT NULL,
 
     CONSTRAINT cars_status_check CHECK (status IN ('active', 'paused', 'admin_paused', 'lack_doc', 'unavailable', 'deactivated')),
+    CONSTRAINT cars_status_before_admin_pause_check
+        CHECK (status_before_admin_pause IN ('active', 'paused', 'lack_doc', 'unavailable')),
     CONSTRAINT cars_manufacture_year_check CHECK (manufacture_year IS NULL OR manufacture_year >= 1886),
     CONSTRAINT cars_minimum_rental_days_positive CHECK (minimum_rental_days >= 1),
     CONSTRAINT cars_insurance_file_id_unique UNIQUE (insurance_file_id),

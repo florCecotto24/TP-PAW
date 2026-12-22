@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { filtersToMyCarsSearchParams, hasActiveMyCarsFilters, parseMyCarsFilters } from './myCarsFilters';
+import {
+  filtersToMyCarsSearchParams,
+  hasActiveMyCarsFilters,
+  myCarsBasePath,
+  myCarsPageIndex,
+  parseMyCarsFilters,
+  showMyCarsFilterClear,
+} from './myCarsFilters';
 
 describe('myCarsFilters', () => {
   it('testMyCarsParseDropsOldestSort', () => {
@@ -60,5 +67,35 @@ describe('myCarsFilters', () => {
 
     // 2.Act / 3.Assert
     expect(hasActiveMyCarsFilters(params)).toBe(true);
+  });
+
+  it.each([
+    ['', 0],
+    ['page=2', 2],
+    ['page=-1', 0],
+    ['page=1.5', 0],
+    ['page=abc', 0],
+  ])('testMyCarsPageOfTheUrl_%s', (query, expected) => {
+    // 1.Arrange / 2.Act / 3.Assert
+    expect(myCarsPageIndex(new URLSearchParams(query))).toBe(expected);
+  });
+
+  it('testMyCarsBasePathKeepsTheFiltersWithoutPageOrSort', () => {
+    // 1.Arrange
+    const params = new URLSearchParams('category=suv&rating=4&page=3&sort=price,asc');
+
+    // 2.Act / 3.Assert
+    expect(myCarsBasePath(params)).toBe('/my-cars?category=suv&rating=4');
+    expect(params.get('page')).toBe('3');
+  });
+
+  it.each([
+    ['nothing chosen', '', false],
+    ['the default sort', 'sort=date,desc', false],
+    ['another sort', 'sort=price,asc', true],
+    ['a filter', 'listingStatus=paused', true],
+  ])('testMyCarsOffersToClearOnlyWhatWasChosen_%s', (_case, query, expected) => {
+    // 1.Arrange / 2.Act / 3.Assert
+    expect(showMyCarsFilterClear(new URLSearchParams(query))).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -11,7 +11,6 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
@@ -34,16 +33,17 @@ public final class BookableSegmentRepresentationSupport {
 
     public Response listBookableSegments(
             final long carId,
+            final String from,
+            final String until,
+            final boolean offered,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
-        // Bookable calendar must match POST /reservations: only ACTIVE listings are bookable.
-        // Owner/admin still use availabilities / effective calendar endpoints for management.
-        if (car.getStatus() != Car.Status.ACTIVE) {
-            return Response.noContent().build();
-        }
-        final List<BookableSegmentProjection> segments =
-                carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(carId, Instant.now());
+        carResourceAccess.requireViewableCar(carId, viewer);
+        final LocalDate fromDay = WallDateParams.parse(from);
+        final LocalDate untilDay = WallDateParams.parse(until);
+        final List<BookableSegmentProjection> segments = offered
+                ? carAvailabilityService.getOfferedSegmentsByCar(carId, fromDay, untilDay)
+                : carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(carId, fromDay, untilDay);
         final List<BookableSegmentDto> dtos = segments.stream()
                 .map(segment -> BookableSegmentDto.from(segment, uriInfo))
                 .collect(Collectors.toList());

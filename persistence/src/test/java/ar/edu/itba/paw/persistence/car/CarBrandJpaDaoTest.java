@@ -8,6 +8,9 @@ import javax.persistence.PersistenceContext;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.car.CarBrand;
@@ -84,54 +87,75 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("Mercedes-Benz", result.get().getName());
     }
 
-    @Test
-    void testFindByNameIgnoreCaseReturnsEmptyForBlankInput() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void testFindByNameIgnoreCaseReturnsEmptyForBlankInput(final String name) {
         // 1. Arrange
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", true);
 
         // 2. Act
-        final Optional<CarBrand> blank = dao.findByNameIgnoreCase("   ");
-        final Optional<CarBrand> nullArg = dao.findByNameIgnoreCase(null);
+        final Optional<CarBrand> result = dao.findByNameIgnoreCase(name);
 
         // 3. Assert
-        Assertions.assertTrue(blank.isEmpty());
-        Assertions.assertTrue(nullArg.isEmpty());
+        Assertions.assertTrue(result.isEmpty());
     }
 
     @Test
-    void testFindPageWithNullValidatedPaginatesAtSqlLevelValidatedFirst() {
-        // 1. Arrange — 3 brands, paged 2-per-page; validated-first then alphabetical.
+    void testFindPageWithNullValidatedBringsTheValidatedBrandsFirst() {
+        // 1. Arrange
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "zeta", true);
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Alpha", false);
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Beta", true);
 
         // 2. Act
-        final Page<CarBrand> firstPage = dao.findPage(null, 0, 2);
-        final Page<CarBrand> secondPage = dao.findPage(null, 1, 2);
+        final Page<CarBrand> page = dao.findPage(null, 0, 10);
 
         // 3. Assert
-        Assertions.assertEquals(3L, firstPage.getTotalItems());
-        Assertions.assertEquals(List.of("Beta", "zeta"),
-                firstPage.getContent().stream().map(CarBrand::getName).toList());
-        Assertions.assertEquals(List.of("Alpha"),
-                secondPage.getContent().stream().map(CarBrand::getName).toList());
+        Assertions.assertEquals(List.of("Beta", "zeta", "Alpha"), names(page));
     }
 
     @Test
-    void testFindPageFiltersByValidatedFlag() {
+    void testFindPageReturnsTheRowsAfterTheFirstPageAndTheWholeTotal() {
+        // 1. Arrange
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "zeta", true);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Alpha", false);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Beta", true);
+
+        // 2. Act
+        final Page<CarBrand> page = dao.findPage(null, 1, 2);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of("Alpha"), names(page));
+        Assertions.assertEquals(3L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindPageHasOnlyTheValidatedBrands() {
         // 1. Arrange
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", true);
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
 
         // 2. Act
-        final Page<CarBrand> validatedPage = dao.findPage(true, 0, 10);
-        final Page<CarBrand> pendingPage = dao.findPage(false, 0, 10);
+        final Page<CarBrand> page = dao.findPage(true, 0, 10);
 
         // 3. Assert
-        Assertions.assertEquals(1L, validatedPage.getTotalItems());
-        Assertions.assertEquals("Honda", validatedPage.getContent().get(0).getName());
-        Assertions.assertEquals(1L, pendingPage.getTotalItems());
-        Assertions.assertEquals("Otro", pendingPage.getContent().get(0).getName());
+        Assertions.assertEquals(List.of("Honda"), names(page));
+        Assertions.assertEquals(1L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindPageHasOnlyThePendingBrands() {
+        // 1. Arrange
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", true);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
+
+        // 2. Act
+        final Page<CarBrand> page = dao.findPage(false, 0, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of("Otro"), names(page));
+        Assertions.assertEquals(1L, page.getTotalItems());
     }
 
     @Test
@@ -147,18 +171,57 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testDeleteByIdRemovesTheBrand() {
+    void testDeleteByIdRemovesOnlyThatBrand() {
         // 1. Arrange
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", false);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Honda", true);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
         final long brandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Honda");
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Otro");
 
         // 2. Act
         dao.deleteById(brandId);
         em.flush();
 
         // 3. Assert
-        Assertions.assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM car_brands WHERE id = ?", Integer.class, brandId));
+        Assertions.assertEquals(
+                List.of("Honda"), jdbcTemplate.queryForList("SELECT name FROM car_brands", String.class));
+    }
+
+    @Test
+    void testFindByIdForUpdateRereadsABrandAlreadyLoadedInMemory() {
+        // 1. Arrange - the brand is in the persistence context, then its row changes underneath
+        final long brandId = loadedPendingBrandId();
+        jdbcTemplate.update("UPDATE car_brands SET validated = TRUE WHERE id = ?", brandId);
+
+        // 2. Act
+        final CarBrand locked = dao.findByIdForUpdate(brandId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertTrue(locked.isValidated());
+    }
+
+    @Test
+    void testFindByIdForUpdateIsEmptyForABrandDeletedAfterItWasLoaded() {
+        // 1. Arrange
+        final long brandId = loadedPendingBrandId();
+        jdbcTemplate.update("DELETE FROM car_brands WHERE id = ?", brandId);
+
+        // 2. Act
+        final Optional<CarBrand> locked = dao.findByIdForUpdate(brandId);
+
+        // 3. Assert
+        Assertions.assertTrue(locked.isEmpty());
+    }
+
+    private long loadedPendingBrandId() {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
+        final long brandId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Otro");
+        em.find(CarBrand.class, brandId);
+        return brandId;
+    }
+
+    private static List<String> names(final Page<CarBrand> page) {
+        return page.getContent().stream().map(CarBrand::getName).toList();
     }
 }

@@ -137,12 +137,12 @@ export async function removeFavorite(user: UserDto, carSelfLink: string): Promis
   await removeFavoriteResource(favoritesPath(user), carSelfLink);
 }
 
-/** Path para listar los autos de un usuario (perfil público): GET /cars?ownerId=. */
+/** Link to a user's active cars (public profile): `GET /cars?owner=<URN>`. */
 export function userCarsLink(user: UserDto): string | null {
   return user.links?.cars ?? null;
 }
 
-/** GET autos activos de un usuario navegando user.links.cars. */
+/** GET a user's active cars through `user.links.cars`. */
 export async function fetchUserCars(carsLink: string) {
   const res = await sessionClient.get<CarSummaryDto[]>(carsLink, { accept: MediaTypes.carSummary });
   return { data: res.data ?? [], page: res.page, status: res.status };

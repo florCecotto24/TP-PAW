@@ -31,6 +31,15 @@ public final class RestUriUtils {
                 .build();
     }
 
+    /** Every car of {@code userId}, whatever its status: only for that user or an admin. */
+    public static URI userOwnedCarsUri(final UriInfo uriInfo, final long userId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("cars")
+                .queryParam("owner", userUri(uriInfo, userId).toString())
+                .queryParam("status", "all")
+                .build();
+    }
+
     /**
      * Reservations made by {@code userId} as a rider: {@code GET /reservations} keys collection filters off
      * the {@code rider}/{@code owner} user URNs (without either, the list is the admin-only branch).
@@ -146,27 +155,6 @@ public final class RestUriUtils {
                 .build();
     }
 
-    /**
-     * Extracts the neighborhood primary key from a canonical {@code /neighborhoods/{id}} link
-     * (absolute or relative). Returns empty for null/blank input or when the path suffix is not
-     * a numeric id.
-     */
-    public static Optional<Long> parseNeighborhoodId(final String neighborhoodUri) {
-        if (neighborhoodUri == null || neighborhoodUri.isBlank()) {
-            return Optional.empty();
-        }
-        final String path = neighborhoodUri.split("\\?")[0].replaceAll("/+$", "");
-        final int lastSlash = path.lastIndexOf('/');
-        if (lastSlash < 0 || lastSlash == path.length() - 1) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Long.parseLong(path.substring(lastSlash + 1)));
-        } catch (final NumberFormatException e) {
-            return Optional.empty();
-        }
-    }
-
     public static URI carPicturesUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
@@ -199,19 +187,6 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
                 .path("availabilities").path(String.valueOf(availabilityId))
-                .build();
-    }
-
-    public static URI carAvailabilityRangeUri(
-            final UriInfo uriInfo,
-            final long carId,
-            final String startDate,
-            final String endDate) {
-        return uriInfo.getBaseUriBuilder()
-                .path("cars").path(String.valueOf(carId))
-                .path("availabilities")
-                .queryParam("from", startDate)
-                .queryParam("until", endDate)
                 .build();
     }
 

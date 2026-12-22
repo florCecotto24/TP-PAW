@@ -16,7 +16,10 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
@@ -26,22 +29,30 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 public class CarMarketInsightServiceImpl implements CarMarketInsightService {
 
     private final CarService carService;
+    private final CarModelService carModelService;
 
     @Autowired
-    public CarMarketInsightServiceImpl(@Lazy final CarService carService) {
+    public CarMarketInsightServiceImpl(@Lazy final CarService carService, final CarModelService carModelService) {
         this.carService = carService;
+        this.carModelService = carModelService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<CarPriceMarketInsight> getPriceMarketInsightForCar(
-            final Car car, final Long excludeCarId) {
-        if (car == null) {
-            return Optional.empty();
+    public Optional<CarPriceMarketInsight> getPriceMarketInsightForModel(
+            final long modelId, final Long excludeCarId) {
+        final CarModel model = carModelService.findById(modelId)
+                .orElseThrow(() -> new CarModelNotFoundException(modelId));
+        if (excludeCarId != null) {
+            carService.getCarById(excludeCarId)
+                    .flatMap(Car::getCarModel)
+                    .filter(carModel -> carModel.getId() == modelId)
+                    .orElseThrow(() -> new CarNotFoundException(excludeCarId));
         }
-        return normalizedBrandModel(car.getBrand(), car.getModel())
-                .flatMap(bm -> carService.findActiveDayPriceMarketInsightByBrandAndModel(
-                        bm[0], bm[1], excludeCarId));
+        final long minimumCars = excludeCarId == null ? CarPriceMarketInsight.MIN_COMPARABLE_CARS : 1;
+        return carService.findActiveDayPriceMarketInsightByBrandAndModel(
+                        model.getBrand().getName(), model.getName(), excludeCarId)
+                .filter(insight -> insight.getSampleCount() >= minimumCars);
     }
 
     @Override
@@ -81,8 +92,8 @@ public class CarMarketInsightServiceImpl implements CarMarketInsightService {
                                 .filter(s -> s.getCarId() != card.getCarId())
                                 .map(CarModelPriceSample::getMinPrice)
                                 .collect(Collectors.toList());
-                        return ConsumerCarCardMarketContext.fromInsight(
-                                aggregate(otherPrices), card.getDayPrice());
+                        return aggregate(otherPrices).flatMap(insight ->
+                                ConsumerCarCardMarketContext.fromInsight(insight, card.getDayPrice()));
                     })
                     .ifPresent(ctx -> contexts.put(card.getCarId(), ctx));
         }

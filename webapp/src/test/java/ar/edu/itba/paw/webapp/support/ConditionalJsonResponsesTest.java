@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 import javax.ws.rs.core.EntityTag;
 import javax.ws.rs.core.HttpHeaders;
@@ -15,6 +16,7 @@ import javax.ws.rs.core.Response;
 import org.junit.jupiter.api.Test;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 
 class ConditionalJsonResponsesTest {
 
@@ -61,19 +63,22 @@ class ConditionalJsonResponsesTest {
     }
 
     @Test
-    void testCarRepresentationVersionsUsesUpdatedAtMillis() {
+    void testCarRepresentationVersionsUsesUpdatedAtMillisTheCoverAndTheModel() {
         // 1.Arrange
         final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-07-12T12:34:56-03:00");
         final Car car = mock(Car.class);
         when(car.getId()).thenReturn(12L);
         when(car.getUpdatedAt()).thenReturn(updatedAt);
+        final CarModel model = mock(CarModel.class);
+        when(model.getId()).thenReturn(4L);
+        when(car.getCarModel()).thenReturn(Optional.of(model));
 
         // 2.Act
-        final String summaryTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY);
-        final String detailTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL);
+        final String summaryTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY, 7L);
+        final String detailTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, null);
 
         // 3.Assert
-        assertEquals("car-12-summary-" + updatedAt.toInstant().toEpochMilli(), summaryTag);
-        assertEquals("car-12-detail-" + updatedAt.toInstant().toEpochMilli(), detailTag);
+        assertEquals("car-12-summary-" + updatedAt.toInstant().toEpochMilli() + "-7-4", summaryTag);
+        assertEquals("car-12-detail-" + updatedAt.toInstant().toEpochMilli() + "-none-4", detailTag);
     }
 }

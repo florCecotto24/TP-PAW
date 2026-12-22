@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services.car;
 
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -11,20 +13,33 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -37,10 +52,15 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.car.CarWithCover;
+import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
+import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.persistence.car.CarSearchDao;
 
@@ -49,7 +69,6 @@ import ar.edu.itba.paw.services.file.StoredFileService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
-import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
 /**
  * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
@@ -61,6 +80,11 @@ public class CarServiceImplTest {
 
     private static final byte[] PDF = {0x25, 0x50, 0x44, 0x46, 0x2d};
 
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
+    private static final String UNIQUE_VIOLATION = "23505";
+    private static final List<GalleryMediaUpload> PHOTOS =
+            List.of(new GalleryMediaUpload("photo.png", "image/png", new byte[] {1}));
+
     @Mock
     private CarDao carDao;
 
@@ -69,9 +93,6 @@ public class CarServiceImplTest {
 
     @Mock
     private UserService userService;
-
-    @Mock
-    private UserReadinessService userReadinessService;
 
     @Mock
     private UserLocaleService userLocaleService;
@@ -105,6 +126,12 @@ public class CarServiceImplTest {
 
     @Mock
     private ReservationService reservationService;
+
+    @Mock
+    private CarModelService carModelService;
+
+    @Mock
+    private CarPictureService carPictureService;
 
     @InjectMocks
     private CarServiceImpl carService;
@@ -182,32 +209,6 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testGetPriceMarketInsightForCarDelegatesToMarketInsightService() {
-        final Car car = Car.builder()
-                .id(1L)
-                .owner(User.identities(2L, "o@test.com", "O", "O"))
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .build();
-        final CarPriceMarketInsight insight = new CarPriceMarketInsight(
-                new BigDecimal("10000.00"), new BigDecimal("15000.00"), new BigDecimal("12500.50"), 3L);
-        Mockito.when(carMarketInsightService.getPriceMarketInsightForCar(car, 42L))
-                .thenReturn(Optional.of(insight));
-
-        Assertions.assertEquals(Optional.of(insight), carService.getPriceMarketInsightForCar(car, 42L));
-    }
-
-    @Test
-    public void testResolveOwnerListingStatusesDelegatesToListingPolicyService() {
-        final List<Car.Status> requested = List.of(Car.Status.PAUSED);
-        Mockito.when(carListingPolicyService.resolveOwnerListingStatuses(requested, false))
-                .thenReturn(requested);
-
-        Assertions.assertEquals(requested, carService.resolveOwnerListingStatuses(requested, false));
-    }
-
-    @Test
     public void testToggleCarStatusFromPausedToActiveThrowsWhenOwnerIsBlocked() {
         // 1.Arrange
         final long ownerId = 42L;
@@ -233,8 +234,6 @@ public class CarServiceImplTest {
         pausedCar.setInsuranceFile(StoredFile.identified(
                 7L, blockedOwner, "policy.pdf", "application/pdf", new byte[]{1}, null));
         Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(pausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(blockedOwner));
-        Mockito.when(userReadinessService.hasValidCbu(blockedOwner)).thenReturn(true);
 
         // 2.Act
         final CarValidationException thrown = Assertions.assertThrows(
@@ -277,103 +276,333 @@ public class CarServiceImplTest {
         Assertions.assertEquals(Car.Status.PAUSED, next);
     }
 
-    @Test
-    public void testReleaseAdminCarPauseSetsLackDocWhenInsuranceMissing() {
+    @ParameterizedTest
+    @EnumSource(CarActivationRequirement.class)
+    public void testReleaseAdminCarPauseSetsLackDocWhenARequirementIsMissing(final CarActivationRequirement missing) {
         // 1.Arrange
-        // markCarAsAdminPaused accepts LACK_DOC inputs, so unpausing must re-check documentation
-        // before promoting the listing back to ACTIVE; otherwise the car becomes bookable without
-        // the insurance file the Car.Status javadoc requires for ACTIVE.
-        final long ownerId = 42L;
-        final long carId = 99L;
-        final User owner = User.builder()
-                .id(ownerId)
-                .email("o@test.com")
-                .forename("O")
-                .surname("O")
-                .cbu("0000000000000000000000")
-                .build();
-        final Car adminPausedCar = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("AA000AA")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ADMIN_PAUSED)
-                .build();
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(owner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(owner)).thenReturn(true);
+        final Car car = carWithInsurance(70L, Car.Status.ADMIN_PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(missing));
 
         // 2.Act
-        carService.releaseAdminCarPause(carId);
+        carService.releaseAdminCarPause(1L);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
-    }
-
-    @Test
-    public void testReleaseAdminCarPauseSetsLackDocWhenCbuMissing() {
-        // 1.Arrange
-        final long ownerId = 42L;
-        final long carId = 99L;
-        final User owner = User.builder()
-                .id(ownerId)
-                .email("o@test.com")
-                .forename("O")
-                .surname("O")
-                .build();
-        final Car adminPausedCar = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("AA000AA")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ADMIN_PAUSED)
-                .build();
-        adminPausedCar.setInsuranceFile(StoredFile.identified(
-                7L, owner, "policy.pdf", "application/pdf", new byte[]{1}, null));
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(owner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(owner)).thenReturn(false);
-
-        // 2.Act
-        carService.releaseAdminCarPause(carId);
-
-        // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
+        Assertions.assertEquals(Car.Status.LACK_DOC, car.getStatus());
     }
 
     @Test
     public void testReleaseAdminCarPauseSetsActiveWhenDocumentationComplete() {
         // 1.Arrange
-        final long ownerId = 42L;
-        final long carId = 99L;
-        final User owner = User.builder()
-                .id(ownerId)
-                .email("o@test.com")
-                .forename("O")
-                .surname("O")
-                .cbu("0000000000000000000000")
-                .build();
-        final Car adminPausedCar = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("AA000AA")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .status(Car.Status.ADMIN_PAUSED)
-                .build();
-        adminPausedCar.setInsuranceFile(StoredFile.identified(
-                7L, owner, "policy.pdf", "application/pdf", new byte[]{1}, null));
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(adminPausedCar));
-        Mockito.when(userService.getUserById(ownerId)).thenReturn(Optional.of(owner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(owner)).thenReturn(true);
+        final Car car = carWithInsurance(70L, Car.Status.ADMIN_PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.empty());
 
         // 2.Act
-        carService.releaseAdminCarPause(carId);
+        carService.releaseAdminCarPause(1L);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.ACTIVE, adminPausedCar.getStatus());
+        Assertions.assertEquals(Car.Status.ACTIVE, car.getStatus());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"PAUSED", "UNAVAILABLE"})
+    public void testReleaseAdminCarPauseGivesBackTheStatusTheAdminInterrupted(final Car.Status interrupted) {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, interrupted);
+        car.pauseByAdmin();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        carService.releaseAdminCarPause(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(interrupted, car.getStatus());
+        Assertions.assertEquals(Optional.empty(), car.getStatusBeforeAdminPause());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, LACK_DOC", "UNAVAILABLE, LACK_DOC", "LACK_DOC, LACK_DOC", "PAUSED, PAUSED"})
+    public void testReleaseAdminCarPauseOfACarThatLostItsModelMeanwhile(
+            final Car.Status interrupted, final Car.Status expected) {
+        // 1.Arrange: lenient, the owner's pause does not depend on the requirements
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(interrupted);
+        car.pauseByAdmin();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.lenient().when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(CarActivationRequirement.MODEL));
+
+        // 2.Act
+        carService.releaseAdminCarPause(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, car.getStatus());
+    }
+
+    @Test
+    public void testReleaseAdminCarPauseOfACarWhoseDocumentsWereCompletedMeanwhileSetsActive() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.LACK_DOC);
+        car.pauseByAdmin();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.empty());
+
+        // 2.Act
+        carService.releaseAdminCarPause(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.ACTIVE, car.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "CBU, " + MessageKeys.CAR_ACTIVATE_CBU_REQUIRED,
+            "IDENTITY, " + MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED,
+            "INSURANCE, " + MessageKeys.CAR_INSURANCE_INVALID,
+            "MODEL, " + MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED
+    })
+    public void testToggleCarStatusToActiveSaysWhichRequirementIsMissing(
+            final CarActivationRequirement missing, final String messageKey) {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(missing));
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.toggleCarStatus(2L, 1L));
+
+        // 3.Assert
+        Assertions.assertEquals(messageKey, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testToggleCarStatusDoesNotResumeACarWithoutPhotos() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(CarActivationRequirement.PHOTO));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarLastPictureException.class, () -> carService.toggleCarStatus(2L, 1L));
+    }
+
+    /** {@code missing} empty: the car has every requirement. */
+    @ParameterizedTest
+    @CsvSource({
+            "LACK_DOC, , false, ACTIVE",
+            "LACK_DOC, PHOTO, false, LACK_DOC",
+            "LACK_DOC, , true, LACK_DOC",
+            "PAUSED, , false, PAUSED",
+            "ADMIN_PAUSED, , false, ADMIN_PAUSED",
+            "DEACTIVATED, , false, DEACTIVATED"
+    })
+    public void testActivateIfCompleteOnlyMovesACompleteCarThatLackedSomething(
+            final Car.Status current,
+            final CarActivationRequirement missing,
+            final boolean ownerBlocked,
+            final Car.Status expected) {
+        // 1.Arrange: lenient, only the condition each case names must decide
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(current);
+        if (ownerBlocked) {
+            car.getOwner().block(UserBlockReason.ADMIN);
+        }
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.lenient().when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.ofNullable(missing));
+        Mockito.lenient().when(carDao.updateCarStatusIfCurrent(1L, Car.Status.ACTIVE, Car.Status.LACK_DOC))
+                .thenAnswer(invocation -> {
+                    car.setStatus(Car.Status.ACTIVE);
+                    return true;
+                });
+
+        // 2.Act
+        carService.activateIfComplete(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, car.getStatus());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"ACTIVE", "LACK_DOC", "UNAVAILABLE"})
+    public void testToggleCarStatusPausesACarThatIsNotPausedYet(final Car.Status current) {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(current);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final Car.Status next = carService.toggleCarStatus(2L, 1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Car.Status.PAUSED, next);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"ADMIN_PAUSED", "DEACTIVATED"})
+    public void testPatchCarRejectsTheOwnersPauseOfACarTheyDoNotControl(final Car.Status current) {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(current);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(userService.findRolesForUser(2L)).thenReturn(List.of(UserRole.USER));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
+
+        // 2.Act and 3.Assert
+        Assertions.assertThrows(CarStatusTransitionConflictException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "ADMIN, " + MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN,
+            "USER, " + MessageKeys.CAR_NOT_FOUND
+    })
+    public void testPatchCarRejectsAPauseByWhoIsNotTheOwner(final UserRole role, final String messageKey) {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(role));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.patchCar(1L, patch, 9L));
+
+        // 3.Assert
+        Assertions.assertEquals(messageKey, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testPatchCarDoesNotFindAModelDeletedWhileItWasBeingChosen() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(catalogModel(7L)));
+        Mockito.doThrow(integrityViolation(FOREIGN_KEY_VIOLATION)).when(carDao).updateModel(1L, 7L);
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchCarKeepsAnyOtherViolationOfTheModelItChooses() {
+        // 1.Arrange
+        final DataIntegrityViolationException violation = integrityViolation(UNIQUE_VIOLATION);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(catalogModel(7L)));
+        Mockito.doThrow(violation).when(carDao).updateModel(1L, 7L);
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act
+        final DataIntegrityViolationException thrown = Assertions.assertThrows(
+                DataIntegrityViolationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertSame(violation, thrown);
+    }
+
+    @Test
+    public void testPublishCarDoesNotFindAModelDeletedMeanwhile() {
+        // 1.Arrange
+        givenTheInsertFailsWith(integrityViolation(FOREIGN_KEY_VIOLATION));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, this::publishWithAPhoto);
+    }
+
+    @Test
+    public void testPublishCarDoesNotFindAModelDeletedJustBeforeTheInsert() {
+        // 1.Arrange
+        givenTheInsertFailsWith(new EmptyResultDataAccessException(1));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, this::publishWithAPhoto);
+    }
+
+    @Test
+    public void testPublishCarRejectsAPlateTakenMeanwhile() {
+        // 1.Arrange
+        givenTheInsertFailsWith(integrityViolation(UNIQUE_VIOLATION));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(DuplicatePlateException.class, this::publishWithAPhoto);
+    }
+
+    private void givenTheInsertFailsWith(final DataAccessException failure) {
+        Mockito.when(userService.getUserByIdForUpdate(2L))
+                .thenReturn(Optional.of(User.identities(2L, "o@test.com", "O", "O")));
+        Mockito.when(carGalleryMediaService.countNonEmptyGalleryUploads(PHOTOS)).thenReturn(1);
+        Mockito.when(carGalleryMediaService.hasNonEmptyImageUpload(PHOTOS)).thenReturn(true);
+        Mockito.when(carDao.createCar(
+                2L, "ABC123", 7L, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL)).thenThrow(failure);
+    }
+
+    private void publishWithAPhoto() {
+        carService.publishCar(2L, "ABC123", 7L, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL, null,
+                PHOTOS, null, null, null);
+    }
+
+    private static DataIntegrityViolationException integrityViolation(final String sqlState) {
+        return new DataIntegrityViolationException(
+                "violation", new RuntimeException(new SQLException("violation", sqlState)));
+    }
+
+    @Test
+    public void testPatchCarKeepsTheModelOfACarThatHasOne() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        final CarModel current = catalogModel(7L);
+        car.setCarModel(current);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(8L).build();
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_MODEL_ALREADY_SET, thrown.getMessageCode());
+        Assertions.assertEquals(Optional.of(current), car.getCarModel());
+    }
+
+    @Test
+    public void testPatchCarRejectsAnUnknownModel() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.empty());
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchCarRejectsTheModelABlockedOwnerChooses() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.doThrow(new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED))
+                .when(carListingPolicyService).requireOwnerNotBlocked(2L);
+        final CarPatchCommand patch = CarPatchCommand.builder().modelId(7L).build();
+
+        // 2.Act
+        final CarValidationException thrown = Assertions.assertThrows(
+                CarValidationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_MUTATION_OWNER_BLOCKED, thrown.getMessageCode());
+        Assertions.assertTrue(car.getCarModel().isEmpty());
+    }
+
+    private static CarModel catalogModel(final long id) {
+        return CarModel.builder().id(id).name("Cronos").type(Car.Type.SEDAN).validated(true)
+                .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build()).build();
     }
 
     @Test
@@ -402,6 +631,39 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testMarkCarAsAdminPausedKeepsTheStatusTheCarHad() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.PAUSED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final boolean paused = carService.markCarAsAdminPaused(1L);
+
+        // 3.Assert
+        Assertions.assertTrue(paused);
+        Assertions.assertEquals(Car.Status.ADMIN_PAUSED, car.getStatus());
+        Assertions.assertEquals(Optional.of(Car.Status.PAUSED), car.getStatusBeforeAdminPause());
+    }
+
+    @Test
+    public void testMarkCarAsAdminPausedLeavesACarAlreadyPausedByAnAdminAsItWas() {
+        // 1.Arrange
+        final Car car = carLastChangedIn2020(2L);
+        car.setStatus(Car.Status.PAUSED);
+        car.pauseByAdmin();
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final boolean paused = carService.markCarAsAdminPaused(1L);
+
+        // 3.Assert
+        Assertions.assertFalse(paused);
+        Assertions.assertEquals(lastChange, car.getUpdatedAt());
+        Assertions.assertEquals(Optional.of(Car.Status.PAUSED), car.getStatusBeforeAdminPause());
+    }
+
+    @Test
     public void testReleaseAdminCarPauseMovesUpdatedAtForward() {
         // 1.Arrange
         final long carId = 99L;
@@ -422,7 +684,6 @@ public class CarServiceImplTest {
         carService.releaseAdminCarPause(carId);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, adminPausedCar.getStatus());
         Assertions.assertTrue(adminPausedCar.getUpdatedAt().isAfter(lastChange));
     }
 
@@ -536,11 +797,28 @@ public class CarServiceImplTest {
         Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 1L)));
         Mockito.when(reservationService.findBlockingReservationsByCarId(5L)).thenReturn(List.of());
 
-        // 2. Act
-        final boolean deactivated = carService.deactivateCar(1L, 5L);
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> carService.deactivateCar(1L, 5L));
+    }
 
-        // 3. Assert
-        Assertions.assertTrue(deactivated);
+    @Test
+    public void testDeactivateCarDoesNotFindACarAlreadyDeactivated() {
+        // 1.Arrange
+        final Car car = ownedCar(5L, 1L);
+        car.setStatus(Car.Status.DEACTIVATED);
+        Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.deactivateCar(1L, 5L));
+    }
+
+    @Test
+    public void testDeactivateCarDoesNotFindTheCarOfAnotherOwner() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 2L)));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.deactivateCar(1L, 5L));
     }
 
     @Test
@@ -571,6 +849,21 @@ public class CarServiceImplTest {
     }
 
     @Test
+    public void testPatchCarReturnsTheCarItPatchedWithItsCover() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carPictureService.findCoverPictureIdsByCarIds(List.of(1L))).thenReturn(Map.of(1L, 9L));
+
+        // 2.Act
+        final CarWithCover patched =
+                carService.patchCar(1L, CarPatchCommand.builder().description("Updated").build(), 2L);
+
+        // 3.Assert
+        Assertions.assertEquals(new CarWithCover(car, 9L), patched);
+    }
+
+    @Test
     public void testPatchCarReadsTheCarAfterTakingItsLock() {
         // 1.Arrange: the lock refreshes the row, so a car read before it would be the stale one
         final Car stale = activeCarOwnedBy(2L);
@@ -598,7 +891,10 @@ public class CarServiceImplTest {
         final User refreshedOwner = User.identities(2L, "o@test.com", "O", "O");
         final Car car = carWithInsurance(70L, Car.Status.LACK_DOC);
         Mockito.when(userService.getUserByIdForUpdate(2L)).thenReturn(Optional.of(refreshedOwner));
-        Mockito.when(userReadinessService.meetsPublishingPrerequisites(refreshedOwner)).thenReturn(true);
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, refreshedOwner))
+                .thenAnswer(invocation -> invocation.getArgument(1) == refreshedOwner
+                        ? Optional.empty()
+                        : Optional.of(CarActivationRequirement.IDENTITY));
         Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
         Mockito.when(storedFileService.create(2L, "policy.pdf", "application/pdf", PDF)).thenReturn(storedFile(80L));
@@ -642,6 +938,63 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(Set.of(80L), storedFiles);
+    }
+
+    @Test
+    public void testUploadInsuranceOfACarOfSomeoneElseIsNotFound() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.ACTIVE);
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.uploadValidatedCarInsuranceDocument(
+                9L, 1L, "policy.pdf", "application/pdf", PDF));
+    }
+
+    @Test
+    public void testClearInsuranceOfAMissingCarIsNotFound() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.clearCarInsuranceDocument(2L, 1L));
+    }
+
+    @Test
+    public void testFindInsuranceReturnsTheStoredFile() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.ACTIVE);
+        final BinaryContent policy = new BinaryContent(PDF, "application/pdf", "policy.pdf");
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(storedFileService.findContentById(70L)).thenReturn(Optional.of(policy));
+
+        // 2.Act
+        final Optional<BinaryContent> found = carService.findCarInsuranceDocument(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(policy), found);
+    }
+
+    @Test
+    public void testFindInsuranceIsEmptyWhenTheCarHasNone() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final Optional<BinaryContent> found = carService.findCarInsuranceDocument(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.empty(), found);
+    }
+
+    @Test
+    public void testFindInsuranceOfAMissingCarIsNotFound() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.findCarInsuranceDocument(1L));
     }
 
     @Test
@@ -694,22 +1047,6 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testPatchCarRejectsAPauseFromSomeoneOtherThanTheOwner() {
-        // 1.Arrange
-        final Car car = activeCarOwnedBy(2L);
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(userService.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
-        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
-
-        // 2.Act
-        final CarValidationException thrown =
-                Assertions.assertThrows(CarValidationException.class, () -> carService.patchCar(1L, patch, 9L));
-
-        // 3.Assert
-        Assertions.assertEquals(MessageKeys.CAR_NOT_FOUND, thrown.getMessageCode());
-    }
-
-    @Test
     public void testPatchCarRejectsDeactivationByStatus() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);
@@ -732,17 +1069,46 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testRefreshExhaustedCarsToPausedReachesTheNextCarWhenOneFails() {
-        // 1.Arrange: strict stubs fail the test if the second car is never reached
+    public void testRefreshExhaustedCarsReachesTheNextCarWhenOneFails() {
+        // 1.Arrange
+        final Instant now = Instant.parse("2026-05-01T12:00:00Z");
         Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(List.of(1L, 2L));
-        Mockito.when(carAvailabilityService.getBookableWallAvailabilityPeriodsByCars(List.of(1L, 2L)))
-                .thenReturn(Map.of());
-        Mockito.when(carExhaustionRowProcessor.pauseIfStillExhausted(1L))
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of());
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(1L, 2L), now))
+                .thenReturn(Map.of(1L, false, 2L, false));
+        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(1L, now))
                 .thenThrow(new IllegalStateException("lock timeout"));
-        Mockito.when(carExhaustionRowProcessor.pauseIfStillExhausted(2L)).thenReturn(true);
+        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(2L, now)).thenReturn(true);
 
-        // 2.Act and 3.Assert
-        Assertions.assertDoesNotThrow(() -> carService.refreshExhaustedCarsToPaused());
+        // 2.Act
+        final int changed = carService.refreshExhaustedCars(now);
+
+        // 3.Assert
+        Assertions.assertEquals(1, changed);
+    }
+
+    @Test
+    public void testRefreshExhaustedCarsReachesTheNextBatchAndTheUnavailableCarsWhenABatchCannotBeRead() {
+        // 1.Arrange
+        final Instant now = Instant.parse("2026-05-01T12:00:00Z");
+        final List<Long> unreadable = LongStream.rangeClosed(1, 200).boxed().toList();
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(unreadable);
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, 200L, 200)).thenReturn(List.of(201L));
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of(300L));
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(unreadable, now))
+                .thenThrow(new IllegalStateException("query timeout"));
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(201L), now))
+                .thenReturn(Map.of(201L, false));
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(300L), now))
+                .thenReturn(Map.of(300L, true));
+        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(201L, now)).thenReturn(true);
+        Mockito.when(carExhaustionRowProcessor.republishIfBookable(300L, now)).thenReturn(true);
+
+        // 2.Act
+        final int changed = carService.refreshExhaustedCars(now);
+
+        // 3.Assert
+        Assertions.assertEquals(2, changed);
     }
 
     private static Car carWithInsurance(final long storedFileId, final Car.Status status) {
@@ -785,46 +1151,91 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testClearCarModelsRemovesTheModelOfEveryCarOfTheModels() {
+    public void testClearCarModelsReturnsTheCarsOfEachModelWithoutIt() {
         // 1.Arrange
-        final Car first = carLastChangedIn2020(2L);
-        final Car second = carLastChangedIn2020(3L);
-        final CarBrand brand = CarBrand.builder().id(1L).name("Fiat").build();
-        first.setCarModel(CarModel.builder().id(7L).brand(brand).name("Cronos").type(Car.Type.SEDAN).build());
-        second.setCarModel(CarModel.builder().id(8L).brand(brand).name("Argo").type(Car.Type.HATCHBACK).build());
+        final Car first = carOfModel(1L, 7L, Car.Status.ACTIVE);
+        final Car second = carOfModel(2L, 8L, Car.Status.ACTIVE);
         Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(first));
+        Mockito.when(carDao.getCarByIdForUpdate(2L)).thenReturn(Optional.of(second));
 
         // 2.Act
-        carService.clearCarModels(List.of(7L, 8L));
+        final Map<Long, List<Car>> cleared = carService.clearCarModels(List.of(7L, 8L));
 
         // 3.Assert
+        Assertions.assertEquals(Map.of(7L, List.of(first), 8L, List.of(second)), cleared);
         Assertions.assertTrue(first.getCarModel().isEmpty());
         Assertions.assertTrue(second.getCarModel().isEmpty());
     }
 
-    @Test
-    public void testClearCarModelsMovesUpdatedAtOfEveryCarOfTheModels() {
+    @ParameterizedTest
+    @CsvSource({
+            "ACTIVE, LACK_DOC",
+            "UNAVAILABLE, LACK_DOC",
+            "LACK_DOC, LACK_DOC",
+            "PAUSED, PAUSED",
+            "ADMIN_PAUSED, ADMIN_PAUSED",
+            "DEACTIVATED, DEACTIVATED"
+    })
+    public void testClearCarModelsTakesOffTheMarketOnlyWhatWasOnIt(
+            final Car.Status current, final Car.Status expected) {
         // 1.Arrange
-        final Car first = carLastChangedIn2020(2L);
-        final Car second = carLastChangedIn2020(3L);
-        final OffsetDateTime lastChange = first.getUpdatedAt();
-        Mockito.when(carDao.findCarsByModelIds(List.of(7L, 8L))).thenReturn(List.of(first, second));
+        final Car car = carOfModel(1L, 7L, current);
+        final OffsetDateTime lastChange = car.getUpdatedAt();
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(car));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
 
         // 2.Act
-        carService.clearCarModels(List.of(7L, 8L));
+        carService.clearCarModels(List.of(7L));
 
         // 3.Assert
-        Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
-        Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+        Assertions.assertEquals(expected, car.getStatus());
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testClearCarModelsDecidesWithTheCarReadUnderTheLock() {
+        // 1.Arrange: the owner paused the first car, and the second one got another model, before the lock
+        final Car paused = carOfModel(1L, 7L, Car.Status.PAUSED);
+        final Car ofAnotherModel = carOfModel(2L, 9L, Car.Status.ACTIVE);
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(
+                List.of(carOfModel(1L, 7L, Car.Status.ACTIVE), carOfModel(2L, 7L, Car.Status.ACTIVE)));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(paused));
+        Mockito.when(carDao.getCarByIdForUpdate(2L)).thenReturn(Optional.of(ofAnotherModel));
+
+        // 2.Act
+        final Map<Long, List<Car>> cleared = carService.clearCarModels(List.of(7L));
+
+        // 3.Assert
+        Assertions.assertEquals(Map.of(7L, List.of(paused)), cleared);
+        Assertions.assertEquals(Car.Status.PAUSED, paused.getStatus());
+        Assertions.assertEquals(Car.Status.ACTIVE, ofAnotherModel.getStatus());
+        Assertions.assertTrue(ofAnotherModel.getCarModel().isPresent());
+    }
+
+    private static Car carOfModel(final long carId, final long modelId, final Car.Status status) {
+        final Car car = Car.builder()
+                .id(carId)
+                .owner(User.identities(2L, "o@test.com", "O", "O"))
+                .plate("ABC" + carId)
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(status)
+                .updatedAt(OffsetDateTime.parse("2020-01-01T10:00:00Z"))
+                .build();
+        car.setCarModel(catalogModel(modelId));
+        return car;
     }
 
     @Test
     public void testMarkModelValidatedMovesUpdatedAtOfEveryCarOfTheModel() {
         // 1.Arrange
-        final Car first = carLastChangedIn2020(2L);
-        final Car second = carLastChangedIn2020(3L);
+        final Car first = carOfModel(1L, 7L, Car.Status.ACTIVE);
+        final Car second = carOfModel(2L, 7L, Car.Status.ACTIVE);
         final OffsetDateTime lastChange = first.getUpdatedAt();
         Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(first, second));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(first));
+        Mockito.when(carDao.getCarByIdForUpdate(2L)).thenReturn(Optional.of(second));
 
         // 2.Act
         final List<Car> cars = carService.markModelValidated(7L);
@@ -833,6 +1244,41 @@ public class CarServiceImplTest {
         Assertions.assertEquals(2, cars.size());
         Assertions.assertTrue(first.getUpdatedAt().isAfter(lastChange));
         Assertions.assertTrue(second.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
+    public void testMarkModelValidatedReturnsTheCarsReadUnderTheLock() {
+        // 1.Arrange: the owner paused the car before the lock
+        final Car paused = carOfModel(1L, 7L, Car.Status.PAUSED);
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(carOfModel(1L, 7L, Car.Status.ACTIVE)));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(paused));
+
+        // 2.Act
+        final List<Car> cars = carService.markModelValidated(7L);
+
+        // 3.Assert
+        Assertions.assertEquals(1, cars.size());
+        Assertions.assertSame(paused, cars.get(0));
+    }
+
+    @Test
+    public void testAnApprovalAlreadyCommittedDoesNotFailWhenACarCannotBeRepublished() {
+        // 1.Arrange
+        final Car car = carOfModel(1L, 7L, Car.Status.UNAVAILABLE);
+        Mockito.when(carDao.findCarsByModelIds(List.of(7L))).thenReturn(List.of(car));
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+        Mockito.when(carExhaustionRowProcessor.republishInNewTransaction(Mockito.eq(1L), Mockito.any(Instant.class)))
+                .thenThrow(new IllegalStateException("the owner's row is gone"));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            carService.markModelValidated(7L);
+
+            // 2.Act / 3.Assert
+            Assertions.assertDoesNotThrow(() -> TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
@@ -866,20 +1312,36 @@ public class CarServiceImplTest {
     // ---- Public browse: which query answers it is the service's decision ----
 
     private static final LocalDate BROWSE_DATE = LocalDate.of(2030, 1, 1);
+    private static final CarCard CARD =
+            CarCard.builder().carId(42L).status(Car.Status.ACTIVE).dayPrice(new BigDecimal("50")).build();
 
     @Test
     public void testAnUnfilteredBrowseByLowestPriceUsesTheCheapestQuery() {
         // 1. Arrange
-        final Page<CarCard> cheapest = new Page<>(List.of(), 0, 12, 0);
+        final Page<CarCard> cheapest = new Page<>(List.of(CARD), 0, 12, 0);
         Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
         Mockito.when(carSearchDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
 
         // 2. Act
-        final Page<CarCard> result = carService.browseCarCards(
+        final Page<CarCardWithMarket> result = carService.browseCarCards(
                 CarSearchRequest.builder().sort("price,asc").page(0).uiPageSize(12).build());
 
         // 3. Assert
-        Assertions.assertSame(cheapest, result);
+        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
+    }
+
+    @Test
+    public void testFindSimilarCarCardsLooksFromTheFirstBookableDay() {
+        // 1. Arrange
+        final Page<CarCard> similar = new Page<>(List.of(CARD), 1, 4, 5);
+        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
+        Mockito.when(carSearchDao.findSimilarCarCards(7L, 1, 4, BROWSE_DATE)).thenReturn(similar);
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carService.findSimilarCarCards(7L, 1, 4);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
     }
 
     @Test
@@ -890,31 +1352,136 @@ public class CarServiceImplTest {
                 .priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET, PriceMarketPosition.AT_MARKET))
                 .build();
         final CarSearchCriteria criteria = CarSearchCriteria.builder().build();
-        final Page<CarCard> searched = new Page<>(List.of(), 0, 12, 0);
+        final Page<CarCard> searched = new Page<>(List.of(CARD), 0, 12, 0);
         Mockito.when(carSearchService.buildSearchCriteria(request)).thenReturn(criteria);
         Mockito.when(carSearchDao.searchCarCards(criteria)).thenReturn(searched);
 
         // 2. Act
-        final Page<CarCard> result = carService.browseCarCards(request);
+        final Page<CarCardWithMarket> result = carService.browseCarCards(request);
 
         // 3. Assert
-        Assertions.assertSame(searched, result);
+        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
     }
 
     @Test
     public void testEveryMarketBandIsNoFilterSoTheShortcutStillApplies() {
         // 1. Arrange
-        final Page<CarCard> recent = new Page<>(List.of(), 0, 12, 0);
+        final Page<CarCard> recent = new Page<>(List.of(CARD), 0, 12, 0);
         Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
         Mockito.when(carSearchDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
 
         // 2. Act
-        final Page<CarCard> result = carService.browseCarCards(CarSearchRequest.builder()
+        final Page<CarCardWithMarket> result = carService.browseCarCards(CarSearchRequest.builder()
                 .sort("date,desc").page(0).uiPageSize(12)
                 .priceMarketPositions(List.of(PriceMarketPosition.values()))
                 .build());
 
         // 3. Assert
-        Assertions.assertSame(recent, result);
+        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
+    }
+
+    private static ConsumerCarCardMarketContext marketContextOf(final CarCard card) {
+        return ConsumerCarCardMarketContext.fromInsight(
+                new CarPriceMarketInsight(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 3), card.getDayPrice()).orElseThrow();
+    }
+
+    @Test
+    public void testTheCardsOfAnOwnerComeWithTheirMarketContextInTheSamePage() {
+        // 1. Arrange
+        final ConsumerCarCardMarketContext context = marketContextOf(CARD);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(2L).build();
+        Mockito.when(carDao.getOwnerCarCards(criteria)).thenReturn(new Page<>(List.of(CARD), 1, 12, 13));
+        Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(CARD)))
+                .thenReturn(Map.of(42L, context));
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carService.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, context)), result.getContent());
+        Assertions.assertEquals(1, result.getCurrentPage());
+        Assertions.assertEquals(13, result.getTotalItems());
+    }
+
+    @Test
+    public void testGetCarCardReturnsTheCardWithItsMarketContext() {
+        // 1. Arrange
+        final ConsumerCarCardMarketContext context = marketContextOf(CARD);
+        Mockito.when(carDao.findCarCards(List.of(42L))).thenReturn(List.of(CARD));
+        Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(CARD)))
+                .thenReturn(Map.of(42L, context));
+
+        // 2. Act
+        final CarCardWithMarket result = carService.getCarCard(42L);
+
+        // 3. Assert
+        Assertions.assertEquals(new CarCardWithMarket(CARD, context), result);
+    }
+
+    @Test
+    public void testGetCarCardOfAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carDao.findCarCards(List.of(42L))).thenReturn(List.of());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.getCarCard(42L));
+    }
+
+    @Test
+    public void testTheAdminCatalogPairsEachCarWithItsCover() {
+        // 1. Arrange
+        final Car withPhoto = ownedCar(5L, 1L);
+        final Car withoutPhoto = ownedCar(6L, 1L);
+        Mockito.when(carDao.findAllCarsPaginated(List.of(), 1, 2))
+                .thenReturn(new Page<>(List.of(withPhoto, withoutPhoto), 1, 2, 9));
+        Mockito.when(carPictureService.findCoverPictureIdsByCarIds(List.of(5L, 6L))).thenReturn(Map.of(5L, 90L));
+
+        // 2. Act
+        final Page<CarWithCover> result = carService.findAllCarsPaginated(List.of(), 1, 2);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(new CarWithCover(withPhoto, 90L), new CarWithCover(withoutPhoto, null)), result.getContent());
+        Assertions.assertEquals(9, result.getTotalItems());
+    }
+
+    @Test
+    public void testTheCardsOfTheAdminCatalogKeepThePageOfTheCars() {
+        // 1. Arrange
+        Mockito.when(carDao.findAllCarsPaginated(List.of(), 1, 2))
+                .thenReturn(new Page<>(List.of(ownedCar(42L, 1L)), 1, 2, 3));
+        Mockito.when(carDao.findCarCards(List.of(42L))).thenReturn(List.of(CARD));
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carService.findAllCarCardsPaginated(List.of(), 1, 2);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
+        Assertions.assertEquals(1, result.getCurrentPage());
+        Assertions.assertEquals(3, result.getTotalItems());
+    }
+
+    @Test
+    public void testAUserWithACarOfTheModelOwnsOne() {
+        // 1. Arrange
+        Mockito.when(carDao.existsByOwnerAndModel(5L, 7L)).thenReturn(true);
+
+        // 2. Act
+        final boolean owns = carService.ownsCarOfModel(5L, 7L);
+
+        // 3. Assert
+        Assertions.assertTrue(owns);
+    }
+
+    @Test
+    public void testAUserWithoutCarsOfTheBrandDoesNotOwnOne() {
+        // 1. Arrange
+        Mockito.when(carDao.existsByOwnerAndBrand(5L, 3L)).thenReturn(false);
+
+        // 2. Act
+        final boolean owns = carService.ownsCarOfBrand(5L, 3L);
+
+        // 3. Assert
+        Assertions.assertFalse(owns);
     }
 }

@@ -11,17 +11,23 @@ import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarBrandConflictException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPublishPrerequisitesMissingException;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
+import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
@@ -55,9 +61,8 @@ public final class RydenExceptionHttpStatus {
             Map.entry(MessageKeys.CAR_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.CATALOG_BRAND_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.CATALOG_MODEL_NOT_FOUND, Response.Status.NOT_FOUND),
-            Map.entry(MessageKeys.CAR_AVAILABILITY_NOT_FOUND, Response.Status.NOT_FOUND),
             Map.entry(MessageKeys.FAV_CAR_NOT_FOUND, Response.Status.NOT_FOUND),
-            Map.entry(MessageKeys.CAR_AVAILABILITY_NOT_OWNED, Response.Status.FORBIDDEN),
+            Map.entry(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_ACTIVATE_OWNER_BLOCKED, Response.Status.FORBIDDEN),
@@ -65,6 +70,8 @@ public final class RydenExceptionHttpStatus {
             Map.entry(MessageKeys.CAR_MUTATION_OWNER_BLOCKED, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.FAV_CAR_CANNOT_FAV_OWN, Response.Status.FORBIDDEN),
             Map.entry(MessageKeys.CAR_INVALID_STATUS_TRANSITION, Response.Status.CONFLICT),
+            Map.entry(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED, Response.Status.CONFLICT),
+            Map.entry(MessageKeys.CAR_MODEL_ALREADY_SET, Response.Status.CONFLICT),
             Map.entry(MessageKeys.CAR_CREATE_MODEL_PENDING, Response.Status.CONFLICT),
             Map.entry(MessageKeys.FAV_CAR_ALREADY_FAVORITED, Response.Status.CONFLICT),
             Map.entry(MessageKeys.REVIEW_ALREADY_SUBMITTED, Response.Status.CONFLICT),
@@ -78,16 +85,21 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarBrandNotFoundException
                 || exception instanceof CarModelNotFoundException
                 || exception instanceof CarNotFoundException
+                || exception instanceof CarPictureNotFoundException
+                || exception instanceof CarAvailabilityNotFoundException
                 || exception instanceof CBUNotFoundException
                 || exception instanceof ReservationNotFoundException) {
             return Response.Status.NOT_FOUND;
         }
         if (exception instanceof EmailAlreadyExistsException
                 || exception instanceof DuplicatePlateException
+                || exception instanceof CarAvailabilityNothingToWithdrawException
                 || exception instanceof CarBrandConflictException
                 || exception instanceof CarModelConflictException
+                || exception instanceof CatalogEntryValidatedException
                 || exception instanceof CarStatusTransitionConflictException
                 || exception instanceof CarHasActiveReservationsException
+                || exception instanceof CarLastPictureException
                 || exception instanceof ReservationConflictException
                 || exception instanceof ReservationCancelNotAllowedException
                 || exception instanceof UserDeletedException
@@ -113,7 +125,8 @@ public final class RydenExceptionHttpStatus {
         if (exception instanceof ReservationAccessDeniedException
                 || exception instanceof CarPublishPrerequisitesMissingException
                 || exception instanceof UserForbiddenException
-                || exception instanceof AdminPromoterNotAdminException) {
+                || exception instanceof AdminPromoterNotAdminException
+                || exception instanceof AdminCannotResumeOwnCarException) {
             return Response.Status.FORBIDDEN;
         }
         if (exception instanceof CarValidationException

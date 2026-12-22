@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import ar.edu.itba.paw.models.domain.reservation.ReservationAvailabilityCoverage;
 import ar.edu.itba.paw.persistence.reservation.ReservationAvailabilityDao;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
 
@@ -237,16 +238,19 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testReplacingTheCoverageWithTheSameAvailabilityInOneTransactionKeepsIt() {
-        // 1. Arrange — the edit flow: the reservation's coverage was written (and read) earlier in the
-        //              transaction, then the rider moves the period within the same availability
+        // 1. Arrange — the edit flow: the reservation's coverage was read earlier in the transaction,
+        //              then the rider moves the period within the same availability
         final long reservationId = insertReservation("2026-06-08T10:00", "2026-06-09T18:00");
-        dao.insertCoveringAvailabilities(reservationId, List.of(availabilityId100));
-        em.flush();
-        dao.findEffectivePickupAvailabilityForReservation(reservationId);
+        insertCoverages(reservationId, availabilityId100);
+        final ReservationAvailabilityCoverage loaded = em.createQuery(
+                        "FROM ReservationAvailabilityCoverage ra WHERE ra.reservation.id = :reservationId",
+                        ReservationAvailabilityCoverage.class)
+                .setParameter("reservationId", reservationId)
+                .getSingleResult();
 
         // 2. Act
         dao.deleteCoveringAvailabilities(reservationId);
-        dao.insertCoveringAvailabilities(reservationId, List.of(availabilityId100));
+        em.persist(new ReservationAvailabilityCoverage(loaded.getReservation(), loaded.getAvailability()));
         em.flush();
 
         // 3. Assert

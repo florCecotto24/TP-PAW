@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence.car;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -12,11 +13,8 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -26,7 +24,6 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
@@ -36,6 +33,7 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
+import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 
 @Transactional(readOnly = true)
@@ -45,7 +43,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     private static final ZoneId WALL_ZONE = AppTimezone.WALL_ZONE;
 
     private static final Map<String, String> CAR_BROWSE_SORT_COLUMNS = Map.of(
-            "price",  "min_price",
+            "price",  "from_price.min_price",
             "date",   "c.created_at",
             "rating", "c.rating_avg"
     );
@@ -53,30 +51,18 @@ public class CarSearchJpaDao implements CarSearchDao {
     @PersistenceContext
     private EntityManager em;
 
-    /**
-     * Cross-aggregate DAOs, on purpose: similar cars read cover pictures and prices in batch
-     * ({@code findXxxByCarIds}), so a page stays at three queries instead of one per car.
-     */
-    private final CarPictureDao carPictureDao;
-    private final CarAvailabilityDao carAvailabilityDao;
     private final CarCardAssembler cardAssembler;
+    private final Clock clock;
 
     @Autowired
-    public CarSearchJpaDao(
-            final CarPictureDao carPictureDao,
-            final CarAvailabilityDao carAvailabilityDao,
-            final CarCardAssembler cardAssembler) {
-        this.carPictureDao = carPictureDao;
-        this.carAvailabilityDao = carAvailabilityDao;
+    public CarSearchJpaDao(final CarCardAssembler cardAssembler, final Clock clock) {
         this.cardAssembler = cardAssembler;
+        this.clock = clock;
     }
 
     @Override
-    public List<CarCard> findSimilarCarCards(
-            final long carId,
-            final int limit,
-            final LocalDate browseWallDate,
-            final Long excludeOwnerUserId) {
+    public Page<CarCard> findSimilarCarCards(
+            final long carId, final int page, final int pageSize, final LocalDate browseWallDate) {
         final Optional<Car> anchorOpt = em.createQuery(
                         "FROM Car c LEFT JOIN FETCH c.carModel m LEFT JOIN FETCH m.brand WHERE c.id = :id", Car.class)
                 .setParameter("id", carId)
@@ -84,117 +70,43 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .stream()
                 .findFirst();
         if (anchorOpt.isEmpty()) {
-            return List.of();
+            return new Page<>(List.of(), Math.max(0, page), Math.max(1, pageSize), 0L);
         }
-        final Car ref = anchorOpt.get();
-
-        final Car.Type refType = ref.getType();
+        final Car.Type refType = anchorOpt.get().getType();
         final Map<String, Object> params = new HashMap<>();
+        final StringBuilder fromWhere = new StringBuilder(browseFromWhere(params, browseWallDate, null, null))
+                .append("AND c.id <> :carId ");
         params.put("carId", carId);
-
-        final StringBuilder idSql = new StringBuilder(
-                "SELECT c.id FROM cars c "
-                + CarQueries.OWNER_NOT_BLOCKED_JOIN
-                + "JOIN car_models cm ON cm.id = c.model_id AND cm.validated = TRUE "
-                + "JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
-                + "JOIN car_availability la ON la.car_id = c.id AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
-                + "WHERE c.status = '" + CarQueries.STATUS_ACTIVE + "' "
-                + "AND c.id <> :carId ");
         if (refType != null) {
-            idSql.append("AND UPPER(cm.type) = :refType ");
+            fromWhere.append("AND UPPER(cm.type) = :refType ");
             params.put("refType", refType.name());
         }
-        if (browseWallDate != null) {
-            idSql.append("AND la.end_date >= :browseWallDate ");
-            params.put("browseWallDate", browseWallDate);
-        }
-        if (excludeOwnerUserId != null) {
-            idSql.append("AND c.owner_id <> :excludeOwnerUserId ");
-            params.put("excludeOwnerUserId", excludeOwnerUserId);
-        }
-        idSql.append("GROUP BY c.id ORDER BY c.rating_avg DESC NULLS LAST, c.id ASC LIMIT :limit");
-        params.put("limit", Math.max(1, limit));
-
-        // The id-only query already encodes browse eligibility (active, offered availability,
-        // validated brand/model, owner not blocked, same type, optional date / exclude-owner).
-        // Cap at the exact limit — no overfetch for a filter that only drops hard-deleted races.
-        @SuppressWarnings("unchecked")
-        final List<Number> ids = bindParams(em.createNativeQuery(idSql.toString()), params)
-                .getResultList();
-
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-
-        final List<Long> idLongs = ids.stream().map(Number::longValue).collect(Collectors.toList());
-        @SuppressWarnings("unchecked")
-        final List<Car> cars = em.createQuery(
-                        "FROM Car c LEFT JOIN FETCH c.carModel cm LEFT JOIN FETCH cm.brand "
-                        + "WHERE c.id IN :ids", Car.class)
-                .setParameter("ids", idLongs)
-                .getResultList();
-
-        final Map<Long, Car> carById = cars.stream().collect(Collectors.toMap(Car::getId, Function.identity()));
-
-        // Cover image and "from" price are owned by other DAOs; delegate to them.
-        final Map<Long, Long> imageMap = carPictureDao.findCoverPictureIdsByCarIds(idLongs);
-        final Map<Long, BigDecimal> priceMap = carAvailabilityDao.findMinOfferedDayPriceByCarIds(idLongs);
-
-        return idLongs.stream()
-                .limit(limit)
-                .map(carById::get)
-                .filter(Objects::nonNull)
-                .map(c -> CarCard.builder()
-                        .carId(c.getId())
-                        .brand(c.getBrand())
-                        .model(c.getModel())
-                        .coverPictureId(imageMap.getOrDefault(c.getId(), 0L))
-                        .dayPrice(priceMap.get(c.getId()))
-                        .status(c.getStatus())
-                        .ratingAvg(c.getRatingAvg().orElse(null))
-                        .year(c.getYear().orElse(null))
-                        .build())
-                .collect(Collectors.toList());
+        return loadCarCardsPage(
+                fromWhere.toString(), params, "c.rating_avg DESC NULLS LAST, c.id ASC", page, pageSize);
     }
 
     @Override
     public Page<CarCard> getCheapestCarCards(
             final int page, final int pageSize,
             final LocalDate browseWallDate, final Long excludeOwnerUserId) {
-        return browseCarCardsPage(
-                "min_price ASC, c.id ASC", page, pageSize, browseWallDate, excludeOwnerUserId);
+        return loadCarCardsPage(
+                "from_price.min_price ASC, c.id ASC", page, pageSize, browseWallDate, excludeOwnerUserId, null);
     }
 
     @Override
     public Page<CarCard> getMostRecentCarCards(
             final int page, final int pageSize,
             final LocalDate browseWallDate, final Long excludeOwnerUserId) {
-        return browseCarCardsPage(
-                "c.created_at DESC, c.id ASC", page, pageSize, browseWallDate, excludeOwnerUserId);
+        return loadCarCardsPage(
+                "c.created_at DESC, c.id ASC", page, pageSize, browseWallDate, excludeOwnerUserId, null);
     }
 
     @Override
     public Page<CarCard> searchCarCards(final CarSearchCriteria criteria) {
-        final int safePage = Math.max(0, criteria.getPage());
-        final int safePageSize = Math.max(1, criteria.getUiPageSize());
-
-        final Map<String, Object> countParams = new HashMap<>();
-        final StringBuilder countSql = new StringBuilder(
-                "SELECT COUNT(DISTINCT c.id) FROM cars c "
-                + CarQueries.OWNER_NOT_BLOCKED_JOIN
-                + "INNER JOIN car_models cm ON cm.id = c.model_id AND cm.validated = TRUE "
-                + "INNER JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
-                + "INNER JOIN car_availability la ON la.car_id = c.id AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
-                + "WHERE c.status = '" + CarQueries.STATUS_ACTIVE + "' ");
-        appendBrowseEligibilityFilters(countSql, countParams, criteria.getBrowseWallDate(), criteria.getExcludeOwnerUserId());
-        appendCarSearchFilters(countSql, countParams, criteria);
-        final long total = ((Number) bindParams(em.createNativeQuery(countSql.toString()), countParams).getSingleResult()).longValue();
-
-        final String orderBy = buildCarBrowseOrderBy(criteria.getSortBy(), criteria.getSortDirection());
-        final List<CarCard> content = loadCarCardsWindow(
-                orderBy, safePage * safePageSize, safePageSize,
+        return loadCarCardsPage(
+                buildCarBrowseOrderBy(criteria.getSortBy(), criteria.getSortDirection()),
+                criteria.getPage(), criteria.getUiPageSize(),
                 criteria.getBrowseWallDate(), criteria.getExcludeOwnerUserId(), criteria);
-        return new Page<>(content, safePage, safePageSize, total);
     }
 
     @Override
@@ -207,11 +119,12 @@ public class CarSearchJpaDao implements CarSearchDao {
         //
         // We use a derived-table form so the outer aggregate operates on the per-car minima
         // rather than on the raw availability rows: a car with multiple OFFERED periods at
-        // different prices must contribute exactly one price (its minimum), otherwise high-price
+        // different prices must contribute exactly one price (its "from" price), otherwise high-price
         // periods would inflate AVG and break MAX.
         final Map<String, Object> params = new HashMap<>();
         params.put("brand", brand);
         params.put("model", model);
+        params.put("today", today());
         // The persisted kind/status columns are lowercase (see enumDbValue / DB conventions). Other
         // queries in this DAO inline the CarQueries.KIND_OFFERED / CarQueries.STATUS_ACTIVE constants for that reason;
         // do the same here so the bound parameters match what's actually stored.
@@ -227,6 +140,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                 + "      AND cm.validated = TRUE "
                 + "      AND cb.validated = TRUE "
                 + "      AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                + "      AND " + CarQueries.decidesSomeDay("la", "today") + " "
                 + "      AND c.status = '" + CarQueries.STATUS_ACTIVE + "' "
                 + "      AND LOWER(cb.name) = LOWER(:brand) "
                 + "      AND LOWER(cm.name) = LOWER(:model) ");
@@ -265,6 +179,7 @@ public class CarSearchJpaDao implements CarSearchDao {
         // resolveConsumerPriceMarketContexts uses to resolve a whole page of CarCards without issuing
         // one query per card.
         final Map<String, Object> params = new HashMap<>();
+        params.put("today", today());
         final StringBuilder pairsClause = new StringBuilder();
         for (int i = 0; i < brands.size(); i++) {
             if (i > 0) {
@@ -284,6 +199,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                         + "      JOIN cars c ON c.id = la.car_id "
                         + CarQueries.OWNER_NOT_BLOCKED_JOIN
                         + "      WHERE la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                        + "      AND " + CarQueries.decidesSomeDay("la", "today") + " "
                         + "      AND c.status = '" + CarQueries.STATUS_ACTIVE + "' "
                         + "      GROUP BY c.id, c.model_id) per_car "
                         + "JOIN car_models cm ON cm.id = per_car.model_id AND cm.validated = TRUE "
@@ -300,79 +216,78 @@ public class CarSearchJpaDao implements CarSearchDao {
     }
 
     /**
-     * Owns the full browse-page pipeline: the COUNT (JPQL navigating entities), the paginated
-     * window (native SQL only for {@code LIMIT/OFFSET}) and the assembly into {@link CarCard}.
-     * Callers receive a ready-to-render {@link Page}; the service layer does not compute offsets
-     * or assemble the page object.
+     * One page of the public browse: the COUNT and the page of ids share the same {@code FROM … WHERE}, so the total
+     * always matches the content. {@code searchCriteria} is null for the browse shortcuts, which have no filters.
      */
-    private Page<CarCard> browseCarCardsPage(
+    private Page<CarCard> loadCarCardsPage(
             final String orderBy,
             final int page,
             final int pageSize,
             final LocalDate browseWallDate,
-            final Long excludeOwnerUserId) {
-        final int safePage = Math.max(0, page);
-        final int safePageSize = Math.max(1, pageSize);
-        final long total = countBrowseEligibleActiveCars(browseWallDate, excludeOwnerUserId);
-        final List<CarCard> content = loadCarCardsWindow(
-                orderBy, safePage * safePageSize, safePageSize,
-                browseWallDate, excludeOwnerUserId, null);
-        return new Page<>(content, safePage, safePageSize, total);
-    }
-
-    private long countBrowseEligibleActiveCars(final LocalDate browseWallDate, final Long excludeOwnerUserId) {
-        final Map<String, Object> params = new HashMap<>();
-        final StringBuilder jpql = new StringBuilder(
-                "SELECT COUNT(DISTINCT la.car) FROM CarAvailability la "
-                + "JOIN la.car c "
-                + "JOIN c.owner u "
-                + "JOIN c.carModel cm "
-                + "JOIN cm.brand cb "
-                + "WHERE u.blocked = FALSE "
-                + "AND cm.validated = TRUE "
-                + "AND cb.validated = TRUE "
-                + "AND la.kind = :offeredKind "
-                + "AND c.status = :activeStatus ");
-        params.put("offeredKind", CarAvailability.Kind.OFFERED);
-        params.put("activeStatus", Car.Status.ACTIVE);
-        if (browseWallDate != null) {
-            jpql.append("AND la.endInclusive >= :browseWallDate ");
-            params.put("browseWallDate", browseWallDate);
-        }
-        if (excludeOwnerUserId != null) {
-            jpql.append("AND c.owner.id <> :excludeOwnerUserId ");
-            params.put("excludeOwnerUserId", excludeOwnerUserId);
-        }
-        final Number count = (Number) bindParams(em.createQuery(jpql.toString()), params).getSingleResult();
-        return count == null ? 0L : count.longValue();
-    }
-
-    private List<CarCard> loadCarCardsWindow(
-            final String orderBy,
-            final int offset,
-            final int limit,
-            final LocalDate browseWallDate,
             final Long excludeOwnerUserId,
             final CarSearchCriteria searchCriteria) {
         final Map<String, Object> params = new HashMap<>();
-        params.put("limit", limit);
-        params.put("offset", offset);
+        final String fromWhere = browseFromWhere(params, browseWallDate, excludeOwnerUserId, searchCriteria);
+        return loadCarCardsPage(fromWhere, params, orderBy, page, pageSize);
+    }
+
+    private Page<CarCard> loadCarCardsPage(
+            final String fromWhere,
+            final Map<String, Object> params,
+            final String orderBy,
+            final int page,
+            final int pageSize) {
+        final int safePage = Math.max(0, page);
+        final int safePageSize = Math.max(1, pageSize);
+        final long total = ((Number) bindParams(
+                em.createNativeQuery("SELECT COUNT(*) " + fromWhere), params).getSingleResult()).longValue();
+        params.put("limit", safePageSize);
+        params.put("offset", safePage * safePageSize);
+        final List<CarCard> content = loadCarCards(
+                "SELECT c.id, from_price.min_price " + fromWhere
+                        + "ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset",
+                params);
+        return new Page<>(content, safePage, safePageSize, total);
+    }
+
+    /**
+     * Active cars of the catalog with some day still offered, priced by {@link CarQueries#fromPrices}. The text and
+     * neighborhood filters look at the meeting point, so they go on the availability row that makes the car eligible.
+     */
+    private String browseFromWhere(
+            final Map<String, Object> params,
+            final LocalDate browseWallDate,
+            final Long excludeOwnerUserId,
+            final CarSearchCriteria searchCriteria) {
         final StringBuilder sql = new StringBuilder(
-                "SELECT c.id, MIN(la.day_price) AS min_price FROM cars c "
+                "FROM cars c "
                 + CarQueries.OWNER_NOT_BLOCKED_JOIN
                 + "INNER JOIN car_models cm ON cm.id = c.model_id AND cm.validated = TRUE "
                 + "INNER JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
-                + "INNER JOIN car_availability la ON la.car_id = c.id AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
-                + "WHERE c.status = '" + CarQueries.STATUS_ACTIVE + "' ");
-        appendBrowseEligibilityFilters(sql, params, browseWallDate, excludeOwnerUserId);
+                + "INNER JOIN " + CarQueries.fromPrices("today") + " from_price ON from_price.car_id = c.id "
+                + "WHERE c.status = '" + CarQueries.STATUS_ACTIVE + "' "
+                + "AND EXISTS (SELECT 1 FROM car_availability la WHERE la.car_id = c.id "
+                + "AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                + "AND " + CarQueries.decidesSomeDay("la", "firstBookableDay") + " ");
+        params.put("today", today());
+        params.put("firstBookableDay", firstDayToOffer(browseWallDate, searchCriteria));
+        if (searchCriteria != null) {
+            appendMeetingPointFilters(sql, params, searchCriteria);
+        }
+        sql.append(") ");
+        if (excludeOwnerUserId != null) {
+            sql.append("AND c.owner_id <> :excludeOwnerUserId ");
+            params.put("excludeOwnerUserId", excludeOwnerUserId);
+        }
         if (searchCriteria != null) {
             appendCarSearchFilters(sql, params, searchCriteria);
         }
-        sql.append("GROUP BY c.id, c.created_at, c.rating_avg ")
-           .append("ORDER BY ").append(orderBy)
-           .append(" LIMIT :limit OFFSET :offset");
+        return sql.toString();
+    }
+
+    private List<CarCard> loadCarCards(final String idsAndPricesSql, final Map<String, Object> params) {
         @SuppressWarnings("unchecked")
-        final List<Object[]> rows = bindParams(em.createNativeQuery(sql.toString()), params).getResultList();
+        final List<Object[]> rows = bindParams(em.createNativeQuery(idsAndPricesSql), params).getResultList();
         if (rows.isEmpty()) {
             return List.of();
         }
@@ -381,33 +296,13 @@ public class CarSearchJpaDao implements CarSearchDao {
         for (final Object[] row : rows) {
             final long id = ((Number) row[0]).longValue();
             orderedCarIds.add(id);
-            if (row[1] != null) {
-                priceById.put(id, CarQueries.toBigDecimal(row[1]));
-            }
+            priceById.put(id, CarQueries.toBigDecimal(row[1]));
         }
         return cardAssembler.assemble(orderedCarIds, priceById);
     }
 
-    private static void appendBrowseEligibilityFilters(
-            final StringBuilder sql, final Map<String, Object> params,
-            final LocalDate browseWallDate, final Long excludeOwnerUserId) {
-        if (browseWallDate != null) {
-            // Bookable predicate (COUNT + ID page share this): OFFERED period end_date on/after
-            // the pickup-lead floor. Equivalent to EXISTS (… la_book.end_date >= :browseWallDate).
-            // Applied on the joined availability row so MIN(day_price) only considers remaining
-            // periods. Fully reserved leftovers are paused by the exhaustion sweep.
-            sql.append("AND la.end_date >= :browseWallDate ");
-            params.put("browseWallDate", java.sql.Date.valueOf(browseWallDate));
-        }
-        if (excludeOwnerUserId != null) {
-            sql.append("AND c.owner_id <> :excludeOwnerUserId ");
-            params.put("excludeOwnerUserId", excludeOwnerUserId);
-        }
-    }
-
-    private static void appendCarSearchFilters(
-            final StringBuilder sql, final Map<String, Object> params,
-            final CarSearchCriteria criteria) {
+    private static void appendMeetingPointFilters(
+            final StringBuilder sql, final Map<String, Object> params, final CarSearchCriteria criteria) {
         if (criteria.getQuery() != null) {
             final String q = "%" + escapeLike(criteria.getQuery()) + "%";
             sql.append("AND (LOWER(cb.name) LIKE LOWER(:search) ESCAPE '\\' "
@@ -417,109 +312,141 @@ public class CarSearchJpaDao implements CarSearchDao {
                     + "LIKE LOWER(:search) ESCAPE '\\') ");
             params.put("search", q);
         }
-        if (!criteria.getTransmissions().isEmpty()) {
-            sql.append("AND c.transmission IN (:transmissions) ");
-            params.put("transmissions", criteria.getTransmissions());
-        }
-        if (!criteria.getPowertrains().isEmpty()) {
-            sql.append("AND c.powertrain IN (:powertrains) ");
-            params.put("powertrains", criteria.getPowertrains());
-        }
         if (!criteria.getNeighborhoodIds().isEmpty()) {
             sql.append("AND la.neighborhood_id IN (:searchNeighborhoodIds) ");
             params.put("searchNeighborhoodIds", criteria.getNeighborhoodIds());
         }
+    }
+
+    private void appendCarSearchFilters(
+            final StringBuilder sql, final Map<String, Object> params,
+            final CarSearchCriteria criteria) {
+        if (!criteria.getTransmissions().isEmpty()) {
+            sql.append("AND c.transmission IN (:transmissions) ");
+            params.put("transmissions", enumNames(criteria.getTransmissions()));
+        }
+        if (!criteria.getPowertrains().isEmpty()) {
+            sql.append("AND c.powertrain IN (:powertrains) ");
+            params.put("powertrains", enumNames(criteria.getPowertrains()));
+        }
         if (!criteria.getCarTypes().isEmpty()) {
             sql.append("AND cm.type IN (:carTypes) ");
-            params.put("carTypes", criteria.getCarTypes());
+            params.put("carTypes", enumNames(criteria.getCarTypes()));
         }
         if (criteria.getMinPrice() != null) {
-            sql.append("AND la.day_price >= :minPrice ");
+            sql.append("AND from_price.min_price >= :minPrice ");
             params.put("minPrice", criteria.getMinPrice());
         }
         if (criteria.getMaxPrice() != null) {
-            sql.append("AND la.day_price <= :maxPrice ");
+            sql.append("AND from_price.min_price <= :maxPrice ");
             params.put("maxPrice", criteria.getMaxPrice());
         }
         appendPriceMarketPositionFilter(sql, params, criteria.getPriceMarketPositions());
-        appendCarSearchRatingBandFilter(sql, criteria.getRatingBands());
+        criteria.getMinimumRating().ifPresent(rating -> {
+            sql.append("AND c.rating_avg >= :minRating ");
+            params.put("minRating", rating.getStars());
+        });
         if (criteria.isFlexibleSearch()) {
             appendFlexibleSearchFilter(sql, params, criteria);
         } else if (criteria.hasAvailabilityRange()) {
             final LocalDate searchFromWallDate = criteria.getAvailabilityRangeStart().atZone(WALL_ZONE).toLocalDate();
-            final LocalDate searchUntilWallInclusive = criteria.getAvailabilityRangeEndExclusive()
-                    .atZone(WALL_ZONE)
-                    .toLocalDate()
-                    .minusDays(1);
+            final LocalDate searchUntilWallInclusive = lastDayOf(criteria);
             final long rangeDays = criteria.getRangeLengthDays();
             if (rangeDays > 0) {
                 sql.append("AND c.minimum_rental_days <= :rangeLengthDays ");
                 params.put("rangeLengthDays", (int) rangeDays);
             }
-            sql.append("AND EXISTS (")
-                    .append("SELECT 1 FROM car_availability la_cover ")
-                    .append("WHERE la_cover.car_id = c.id ")
-                    .append("AND la_cover.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
-                    .append("AND la_cover.start_date <= :searchFromWallDate ")
-                    .append("AND la_cover.end_date >= :searchUntilWallInclusive) ");
+            sql.append("AND CAST(:searchFromWallDate AS DATE) >= :firstBookableDay AND ")
+                    .append(CarQueries.canBookEveryDay(":searchFromWallDate", ":searchUntilWallInclusive"))
+                    .append(" ");
             sql.append("AND NOT EXISTS (")
                     .append("SELECT 1 FROM reservations r WHERE r.car_id = c.id ")
                     .append("AND r.status IN (").append(CarQueries.ACTIVE_RESERVATION_STATUS_CSV).append(") ")
                     .append("AND r.start_date < :resWindowEnd AND r.end_date > :resWindowStart) ");
-            params.put("searchFromWallDate", java.sql.Date.valueOf(searchFromWallDate));
-            params.put("searchUntilWallInclusive", java.sql.Date.valueOf(searchUntilWallInclusive));
+            params.put("searchFromWallDate", searchFromWallDate);
+            params.put("searchUntilWallInclusive", searchUntilWallInclusive);
             params.put("resWindowEnd", Timestamp.from(criteria.getAvailabilityRangeEndExclusive()));
             params.put("resWindowStart", Timestamp.from(criteria.getAvailabilityRangeStart()));
+        } else if (criteria.getAvailabilityRangeEndExclusive() != null) {
+            appendOfferedUntilFilter(sql, params, criteria);
         }
     }
 
-    private static void appendFlexibleSearchFilter(
-            final StringBuilder sql, final Map<String, Object> params,
-            final CarSearchCriteria criteria) {
-        final YearMonth month = criteria.getFlexibleMonth();
-        final LocalDate monthStart = month.atDay(1);
-        final LocalDate monthEnd = month.atEndOfMonth();
-        final Integer flexDays = criteria.getFlexibleDays();
-        if (flexDays == null) {
-            sql.append("AND EXISTS (")
-                    .append("SELECT 1 FROM car_availability la_month ")
-                    .append("WHERE la_month.car_id = c.id ")
-                    .append("AND la_month.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
-                    .append("AND la_month.start_date <= :flexMonthEnd ")
-                    .append("AND la_month.end_date >= :flexMonthStart) ");
-            params.put("flexMonthStart", java.sql.Date.valueOf(monthStart));
-            params.put("flexMonthEnd", java.sql.Date.valueOf(monthEnd));
-        } else {
-            sql.append("AND c.minimum_rental_days <= :flexibleDays ");
-            sql.append("AND EXISTS (")
-                    .append("SELECT 1 FROM car_availability la ")
-                    .append("CROSS JOIN LATERAL generate_series(")
-                    .append("    GREATEST(la.start_date, :flexMonthStart),")
-                    .append("    LEAST(la.end_date, :flexMonthEnd) - (:flexibleDays - 1),")
-                    .append("    INTERVAL '1 day'")
-                    .append(") AS w(window_start) ")
-                    .append("WHERE la.car_id = c.id ")
-                    .append("AND la.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
-                    .append("AND la.start_date <= :flexMonthEnd ")
-                    .append("AND la.end_date >= :flexMonthStart ")
-                    .append("AND NOT EXISTS (")
-                    .append("    SELECT 1 FROM reservations r ")
-                    .append("    WHERE r.car_id = c.id ")
-                    .append("    AND r.status IN (").append(CarQueries.ACTIVE_RESERVATION_STATUS_CSV).append(") ")
-                    .append("    AND r.start_date < ((w.window_start + (:flexibleDays * INTERVAL '1 day')) AT TIME ZONE :wallZone) ")
-                    .append("    AND r.end_date > (w.window_start AT TIME ZONE :wallZone)")
-                    .append(")) ");
-            params.put("flexMonthStart", java.sql.Date.valueOf(monthStart));
-            params.put("flexMonthEnd", java.sql.Date.valueOf(monthEnd));
-            params.put("flexibleDays", flexDays);
-            params.put("wallZone", AppTimezone.ID);
+    /** With only an end date, one offered day up to it is enough. */
+    private void appendOfferedUntilFilter(
+            final StringBuilder sql, final Map<String, Object> params, final CarSearchCriteria criteria) {
+        final LocalDate firstDay = firstBookableDay(criteria.getBrowseWallDate());
+        final LocalDate lastDay = lastDayOf(criteria);
+        if (firstDay.isAfter(lastDay)) {
+            sql.append("AND 1 = 0 ");
+            return;
         }
+        sql.append("AND ").append(CarQueries.offersSomeDay(":firstBookableDay", ":searchLastDay")).append(" ");
+        params.put("searchLastDay", lastDay);
+    }
+
+    private static LocalDate lastDayOf(final CarSearchCriteria criteria) {
+        return criteria.getAvailabilityRangeEndExclusive().atZone(WALL_ZONE).toLocalDate().minusDays(1);
+    }
+
+    /** With only a start date, one offered day from it on is enough: the same check as the browse, from a later day. */
+    private LocalDate firstDayToOffer(final LocalDate browseWallDate, final CarSearchCriteria criteria) {
+        final LocalDate firstBookable = firstBookableDay(browseWallDate);
+        if (criteria == null || criteria.isFlexibleSearch() || criteria.getAvailabilityRangeStart() == null
+                || criteria.getAvailabilityRangeEndExclusive() != null) {
+            return firstBookable;
+        }
+        final LocalDate from = criteria.getAvailabilityRangeStart().atZone(WALL_ZONE).toLocalDate();
+        return from.isAfter(firstBookable) ? from : firstBookable;
     }
 
     /**
-     * Keeps cars whose minimum offered day price falls in {@code position} vs the peer
+     * With {@code flexibleDays}, some stretch of that many days of the month has to be bookable; without it, one offered
+     * day of the month is enough. Days before the first bookable one do not count.
+     */
+    private void appendFlexibleSearchFilter(
+            final StringBuilder sql, final Map<String, Object> params,
+            final CarSearchCriteria criteria) {
+        final YearMonth month = criteria.getFlexibleMonth();
+        final LocalDate firstBookable = firstBookableDay(criteria.getBrowseWallDate());
+        final LocalDate firstDay = month.atDay(1).isBefore(firstBookable) ? firstBookable : month.atDay(1);
+        final LocalDate lastDay = month.atEndOfMonth();
+        final Integer flexDays = criteria.getFlexibleDays();
+        final LocalDate lastStart = flexDays == null ? lastDay : lastDay.minusDays(flexDays - 1L);
+        if (firstDay.isAfter(lastStart)) {
+            sql.append("AND 1 = 0 ");
+            return;
+        }
+        params.put("flexFirstDay", firstDay);
+        if (flexDays == null) {
+            sql.append("AND ").append(CarQueries.offersSomeDay(":flexFirstDay", ":flexLastDay")).append(" ");
+            params.put("flexLastDay", lastDay);
+            return;
+        }
+        sql.append("AND c.minimum_rental_days <= :flexibleDays ")
+                .append("AND EXISTS (")
+                .append("SELECT 1 FROM generate_series(")
+                .append("CAST(:flexFirstDay AS TIMESTAMP), CAST(:flexLastStart AS TIMESTAMP), INTERVAL '1 day'")
+                .append(") AS w(window_start) ")
+                .append("WHERE ")
+                .append(CarQueries.canBookEveryDay(
+                        "CAST(w.window_start AS DATE)", "(CAST(w.window_start AS DATE) + (:flexibleDays - 1))"))
+                .append(" AND NOT EXISTS (")
+                .append("SELECT 1 FROM reservations r ")
+                .append("WHERE r.car_id = c.id ")
+                .append("AND r.status IN (").append(CarQueries.ACTIVE_RESERVATION_STATUS_CSV).append(") ")
+                .append("AND r.start_date < ((w.window_start + (:flexibleDays * INTERVAL '1 day')) AT TIME ZONE :wallZone) ")
+                .append("AND r.end_date > (w.window_start AT TIME ZONE :wallZone)")
+                .append(")) ");
+        params.put("flexLastStart", lastStart);
+        params.put("flexibleDays", flexDays);
+        params.put("wallZone", AppTimezone.ID);
+    }
+
+    /**
+     * Keeps cars whose "from" price falls in {@code position} vs the peer
      * brand/model average (same thresholds as {@link CarPriceMarketInsight#classifyDayPrice}),
-     * with at least two other active comparable cars.
+     * with at least {@link CarPriceMarketInsight#MIN_COMPARABLE_CARS} other active comparable cars.
      */
     private static void appendPriceMarketPositionFilter(
             final StringBuilder sql,
@@ -545,34 +472,32 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .append("    JOIN car_brands cb_peer ON cb_peer.id = cm_peer.brand_id AND cb_peer.validated = TRUE ")
                 .append("    WHERE u_peer.blocked = FALSE ")
                 .append("    AND la_peer.kind = '").append(CarQueries.KIND_OFFERED).append("' ")
+                .append("    AND ").append(CarQueries.decidesSomeDay("la_peer", "today")).append(" ")
                 .append("    AND c_peer.status = '").append(CarQueries.STATUS_ACTIVE).append("' ")
                 .append("    AND c_peer.id <> c.id ")
                 .append("    AND c_peer.model_id = c.model_id ")
                 .append("    GROUP BY c_peer.id")
                 .append("  ) peer")
                 .append(") market ")
-                .append("CROSS JOIN (")
-                .append("  SELECT MIN(la_self.day_price) AS self_price FROM car_availability la_self ")
-                .append("  WHERE la_self.car_id = c.id AND la_self.kind = '").append(CarQueries.KIND_OFFERED).append("'")
-                .append(") self ")
-                .append("WHERE market.sample_count >= 2 ");
+                .append("WHERE market.sample_count >= :minComparableCars ");
+        params.put("minComparableCars", CarPriceMarketInsight.MIN_COMPARABLE_CARS);
         final List<String> conditions = new ArrayList<>();
         boolean needsBelowThreshold = false;
         boolean needsAboveThreshold = false;
         for (final PriceMarketPosition position : distinct) {
             switch (position) {
                 case BELOW_MARKET -> {
-                    conditions.add("self.self_price <= market.avg_price * :belowMarketThreshold");
+                    conditions.add("from_price.min_price <= market.avg_price * :belowMarketThreshold");
                     needsBelowThreshold = true;
                 }
                 case AT_MARKET -> {
-                    conditions.add("(self.self_price > market.avg_price * :belowMarketThreshold "
-                            + "AND self.self_price <= market.avg_price * :aboveMarketThreshold)");
+                    conditions.add("(from_price.min_price > market.avg_price * :belowMarketThreshold "
+                            + "AND from_price.min_price <= market.avg_price * :aboveMarketThreshold)");
                     needsBelowThreshold = true;
                     needsAboveThreshold = true;
                 }
                 case ABOVE_MARKET -> {
-                    conditions.add("self.self_price > market.avg_price * :aboveMarketThreshold");
+                    conditions.add("from_price.min_price > market.avg_price * :aboveMarketThreshold");
                     needsAboveThreshold = true;
                 }
             }
@@ -586,42 +511,19 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
     }
 
-    private static void appendCarSearchRatingBandFilter(
-            final StringBuilder sql, final List<String> ratingBands) {
-        if (ratingBands.isEmpty()) {
-            return;
-        }
-        final List<String> conditions = new ArrayList<>();
-        if (ratingBands.contains("UNDER_2")) {
-            conditions.add("c.rating_avg < 2");
-        }
-        if (ratingBands.contains("2_TO_3")) {
-            conditions.add("(c.rating_avg >= 2 AND c.rating_avg < 3)");
-        }
-        if (ratingBands.contains("3_TO_4")) {
-            conditions.add("(c.rating_avg >= 3 AND c.rating_avg < 4)");
-        }
-        if (ratingBands.contains("OVER_4")) {
-            conditions.add("c.rating_avg >= 4");
-        }
-        if (ratingBands.contains("5")) {
-            conditions.add("c.rating_avg >= 5");
-        }
-        if (ratingBands.contains("4")) {
-            conditions.add("c.rating_avg >= 4");
-        }
-        if (ratingBands.contains("3")) {
-            conditions.add("c.rating_avg >= 3");
-        }
-        if (!conditions.isEmpty()) {
-            sql.append("AND (").append(String.join(" OR ", conditions)).append(") ");
-        }
+    /** The callers pass the pickup-lead floor; without it, any day from today on counts. */
+    private LocalDate firstBookableDay(final LocalDate browseWallDate) {
+        return browseWallDate != null ? browseWallDate : today();
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(WALL_ZONE));
     }
 
     private static String buildCarBrowseOrderBy(final String sortBy, final String sortDirection) {
         final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
         if ("name".equals(sortBy)) {
-            return "LOWER(MAX(cb.name)) " + dir + ", LOWER(MAX(cm.name)) " + dir + ", c.id ASC";
+            return "LOWER(cb.name) " + dir + ", LOWER(cm.name) " + dir + ", c.id ASC";
         }
         final String col = CAR_BROWSE_SORT_COLUMNS.getOrDefault(sortBy, "c.created_at");
         if ("rating".equals(sortBy)) {

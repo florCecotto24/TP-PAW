@@ -23,6 +23,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.JacksonConfig;
 import ar.edu.itba.paw.webapp.dto.rest.ApiIndexDto;
 import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
+import ar.edu.itba.paw.webapp.dto.rest.CarDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
 import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.dto.rest.ClientConfigDto;
@@ -148,6 +149,18 @@ class OpenApiContractTest {
 
         // 3.Assert
         assertEquals(expected, wire);
+    }
+
+    @Test
+    void testCarDtoFieldsMatchOpenApi() throws Exception {
+        // 1.Arrange
+        final Set<String> specProps = OpenApiContractSupport.schemaProperties(openapiYaml, "CarDto");
+
+        // 2.Act
+        final Set<String> dtoProps = beanPropertyNames(CarDto.class);
+
+        // 3.Assert
+        assertEquals(specProps, dtoProps);
     }
 
     @Test
@@ -382,15 +395,15 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testAvailabilityRangeDeleteDocumentsNoContent() {
+    void testAvailabilityCreationDocumentsTheCreatedRowAndItsConflicts() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
         final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/cars/{id}/availabilities", "delete");
+                openapiYaml, "/cars/{id}/availabilities", "post");
 
         // 3.Assert
-        assertTrue(statuses.contains("204"));
+        assertTrue(statuses.containsAll(Set.of("201", "400", "409")));
     }
 
     @Test
@@ -846,6 +859,7 @@ class OpenApiContractTest {
         dto.setRatingAvg(new BigDecimal("4.50"));
         dto.setDayPrice(new BigDecimal("12000.00"));
         dto.setModelValidated(true);
+        dto.setPriceMarketPosition("at_market");
         dto.setPriceMarketPositionModifier("at_market");
         dto.setMarketAveragePrice(new BigDecimal("11800.00"));
         dto.setMarketSampleCount(12L);

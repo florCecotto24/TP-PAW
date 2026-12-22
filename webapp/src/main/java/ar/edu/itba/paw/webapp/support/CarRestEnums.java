@@ -3,6 +3,8 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.Locale;
 
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.webapp.exception.UnknownEnumValueException;
 
 /** Parses REST enum tokens ({@code openapi.yaml}) into domain enums; an unknown token is a 400. */
@@ -45,6 +47,21 @@ public final class CarRestEnums {
             return null;
         }
         return valueOf(Car.Status.class, raw.trim().toUpperCase(Locale.ROOT));
+    }
+
+    public static PriceMarketPosition parsePriceMarketPosition(final String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return valueOf(PriceMarketPosition.class, raw.trim().toUpperCase(Locale.ROOT));
+    }
+
+    public static MinimumRating parseMinimumRating(final String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return MinimumRating.fromStars(raw)
+                .orElseThrow(() -> UnknownEnumValueException.of(MinimumRating.class));
     }
 
     private static <E extends Enum<E>> E valueOf(final Class<E> type, final String name) {

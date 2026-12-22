@@ -25,6 +25,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.webapp.api.common.BinaryMediaTypes;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.CarPictureHttpSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
@@ -84,12 +85,27 @@ public class CarPictureController {
     public Response addPicture(
             @P("id") @PathParam("id") final long carId,
             @FormDataParam("file") final FormDataBodyPart filePart) throws IOException {
-        return carPictureHttpSupport.add(carId, filePart, uriInfo);
+        return carPictureHttpSupport.add(carId, filePart, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+    }
+
+    // The lower qs keeps a wildcard or missing Accept, as an <img> or a <video> sends, on getPictureBytes.
+    @GET
+    @Path("/{pictureId}")
+    @Produces(VndMediaType.PICTURE_V1_JSON + ";qs=0.5")
+    public Response getPicture(
+            @PathParam("id") final long carId,
+            @PathParam("pictureId") final long pictureId) {
+        return carPictureHttpSupport.picture(
+                carId, pictureId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
     /** {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original. */
+    // Concrete types only: against a wildcard Accept, JAX-RS ranks image/* below the JSON whatever its qs.
     @GET
     @Path("/{pictureId}")
+    @Produces({BinaryMediaTypes.IMAGE_JPEG, BinaryMediaTypes.IMAGE_PNG, BinaryMediaTypes.IMAGE_GIF,
+            BinaryMediaTypes.IMAGE_WEBP, BinaryMediaTypes.VIDEO_MP4, BinaryMediaTypes.VIDEO_WEBM,
+            BinaryMediaTypes.VIDEO_QUICKTIME})
     public Response getPictureBytes(
             @PathParam("id") final long carId,
             @PathParam("pictureId") final long pictureId,

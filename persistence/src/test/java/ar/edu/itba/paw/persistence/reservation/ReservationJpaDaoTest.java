@@ -9,11 +9,15 @@ import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /** Reservation rows: locked writes, lists and overlaps. */
@@ -479,6 +483,25 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
 
         // 3.Assert
         Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FOUR, 1", "FIVE, 0"})
+    void testGetRiderReservationCardsKeepsTheCarsThatReachTheMinimumRating(
+            final MinimumRating minimumRating, final long expected) {
+        // 1.Arrange — a reservation of a manual car rated 4.20
+        jdbcTemplate.update("UPDATE cars SET rating_avg = 4.20, transmission = 'MANUAL' WHERE id = ?", carId);
+        createAcceptedReservation(
+                OffsetDateTime.parse("2026-06-10T12:00:00Z"), OffsetDateTime.parse("2026-06-12T12:00:00Z"));
+        final ReservationSearchCriteria criteria = ReservationSearchCriteria.builder()
+                .riderId(riderId).pageSize(10).transmissions(List.of(Car.Transmission.MANUAL))
+                .minimumRatings(List.of(minimumRating)).build();
+
+        // 2.Act
+        final Page<ReservationCard> page = dao.getRiderReservationCards(criteria);
+
+        // 3.Assert
+        Assertions.assertEquals(expected, page.getTotalItems());
     }
 
     private long createAcceptedReservation(

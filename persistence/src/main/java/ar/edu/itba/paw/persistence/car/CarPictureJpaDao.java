@@ -2,13 +2,11 @@ package ar.edu.itba.paw.persistence.car;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -27,6 +25,12 @@ import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
 @Transactional(readOnly = true)
 @Repository
 public class CarPictureJpaDao implements CarPictureDao {
+
+    private static final String SELECT_SUMMARY =
+            "SELECT cp.id, cp.car_id, cp.display_order, img.content_type AS image_content_type, sf.content_type AS stored_file_content_type "
+                    + "FROM car_pictures cp "
+                    + "LEFT JOIN images img ON img.id = cp.image_id "
+                    + "LEFT JOIN stored_files sf ON sf.id = cp.stored_file_id ";
 
     @PersistenceContext
     private EntityManager em;
@@ -75,11 +79,6 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
-    public List<CarPicture> getCarPicturesByCarId(final long carId) {
-        return findByCarIdOrderByDisplayOrderAsc(carId, 0, Integer.MAX_VALUE);
-    }
-
-    @Override
     public long countByCarId(final long carId) {
         final Long count = em.createQuery(
                         "SELECT COUNT(cp) FROM CarPicture cp WHERE cp.car.id = :carId", Long.class)
@@ -89,33 +88,12 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public List<CarPicture> findByCarIdOrderByDisplayOrderAsc(
-            final long carId, final int offset, final int limit) {
-        final int safeOffset = Math.max(0, offset);
-        final int safeLimit = Math.max(1, limit);
-        final List<Number> idRows = em.createNativeQuery(
-                        "SELECT cp.id FROM car_pictures cp "
-                                + "WHERE cp.car_id = :carId "
-                                + "ORDER BY cp.display_order ASC, cp.id ASC "
-                                + "LIMIT :limit OFFSET :offset")
+    public long countPhotosByCarId(final long carId) {
+        return em.createQuery(
+                        "SELECT COUNT(cp) FROM CarPicture cp WHERE cp.car.id = :carId AND cp.image IS NOT NULL",
+                        Long.class)
                 .setParameter("carId", carId)
-                .setParameter("limit", safeLimit)
-                .setParameter("offset", safeOffset)
-                .getResultList();
-        if (idRows.isEmpty()) {
-            return List.of();
-        }
-        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
-        final List<CarPicture> hydrated = em.createQuery(
-                        "FROM CarPicture cp "
-                                + "LEFT JOIN FETCH cp.image "
-                                + "LEFT JOIN FETCH cp.storedFile "
-                                + "WHERE cp.id IN :ids",
-                        CarPicture.class)
-                .setParameter("ids", ids)
-                .getResultList();
-        return hydratePicturesInOrder(ids, hydrated);
+                .getSingleResult();
     }
 
     @Override
@@ -126,10 +104,7 @@ public class CarPictureJpaDao implements CarPictureDao {
         final int safeOffset = Math.max(0, offset);
         final int safeLimit = Math.max(1, limit);
         final List<Object[]> rows = em.createNativeQuery(
-                        "SELECT cp.id, cp.car_id, cp.display_order, img.content_type AS image_content_type, sf.content_type AS stored_file_content_type "
-                                + "FROM car_pictures cp "
-                                + "LEFT JOIN images img ON img.id = cp.image_id "
-                                + "LEFT JOIN stored_files sf ON sf.id = cp.stored_file_id "
+                        SELECT_SUMMARY
                                 + "WHERE cp.car_id = :carId "
                                 + "ORDER BY cp.display_order ASC, cp.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
@@ -137,16 +112,27 @@ public class CarPictureJpaDao implements CarPictureDao {
                 .setParameter("limit", safeLimit)
                 .setParameter("offset", safeOffset)
                 .getResultList();
-        final List<CarPictureSummary> summaries = new ArrayList<>(rows.size());
-        for (final Object[] row : rows) {
-            summaries.add(new CarPictureSummary(
-                    ((Number) row[0]).longValue(),
-                    ((Number) row[1]).longValue(),
-                    ((Number) row[2]).intValue(),
-                    (String) row[3],
-                    (String) row[4]));
-        }
-        return summaries;
+        return rows.stream().map(CarPictureJpaDao::toSummary).collect(Collectors.toList());
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Optional<CarPictureSummary> findSummaryByCarIdAndId(final long carId, final long pictureId) {
+        final List<Object[]> rows = em.createNativeQuery(
+                        SELECT_SUMMARY + "WHERE cp.id = :pictureId AND cp.car_id = :carId")
+                .setParameter("pictureId", pictureId)
+                .setParameter("carId", carId)
+                .getResultList();
+        return rows.stream().map(CarPictureJpaDao::toSummary).findFirst();
+    }
+
+    private static CarPictureSummary toSummary(final Object[] row) {
+        return new CarPictureSummary(
+                ((Number) row[0]).longValue(),
+                ((Number) row[1]).longValue(),
+                ((Number) row[2]).intValue(),
+                (String) row[3],
+                (String) row[4]);
     }
 
     @Override
@@ -172,20 +158,6 @@ public class CarPictureJpaDao implements CarPictureDao {
                 .setParameter("pictureId", pictureId)
                 .getResultList();
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
-    }
-
-    private static List<CarPicture> hydratePicturesInOrder(
-            final List<Long> ids, final List<CarPicture> hydrated) {
-        final Map<Long, CarPicture> byId = hydrated.stream()
-                .collect(Collectors.toMap(CarPicture::getId, Function.identity()));
-        final List<CarPicture> ordered = new ArrayList<>(ids.size());
-        for (final Long id : ids) {
-            final CarPicture picture = byId.get(id);
-            if (picture != null) {
-                ordered.add(picture);
-            }
-        }
-        return ordered;
     }
 
     @Override

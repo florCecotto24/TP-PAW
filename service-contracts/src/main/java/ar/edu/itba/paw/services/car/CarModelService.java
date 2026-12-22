@@ -17,11 +17,8 @@ public interface CarModelService {
     /** All models for a brand, validated-first then alphabetical. */
     List<CarModel> findByBrandIdOrdered(long brandId);
 
-    /** Only validated models for a brand, alphabetical. */
-    List<CarModel> findValidatedByBrandIdOrdered(long brandId);
-
-    /** All models in catalog ordered by brand id, validated-first then name. Used by render-once pickers. */
-    List<CarModel> findAllOrderedGroupedByBrand();
+    /** Paginated validated or pending models, of one brand or of every brand when {@code brandId} is null. */
+    Page<CarModel> findPage(Long brandId, boolean validated, int page, int pageSize);
 
     /** Catalog row by id when present. */
     Optional<CarModel> findById(long modelId);
@@ -40,6 +37,7 @@ public interface CarModelService {
      * Creates a new unvalidated model for the brand. Empty/blank name or null {@code type} returns
      * {@link Optional#empty()}.
      *
+     * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
      * @throws ar.edu.itba.paw.exception.car.CarModelConflictException when a model with the same name exists
      */
     Optional<CarModel> createUnvalidated(long brandId, String rawName, Car.Type type);
@@ -52,15 +50,23 @@ public interface CarModelService {
     // (cascading car-row cleanup, notification emails, etc.).
     // -----------------------------------------------------------------------------------------------------------
 
-    /** Paginated models awaiting admin validation. */
-    Page<CarModel> findPendingPage(int page, int pageSize);
-
     /** Number of models attached to a brand. Used by admin reject-catalog flow to decide whether the brand
      *  should also be removed. */
     int countByBrandId(long brandId);
 
-    /** Admin-only: sets {@code validated = true} on the model row. No-op when model is missing. */
-    void markAsValidated(long modelId);
+    /**
+     * Admin-only: the row read under its lock, held until the transaction ends. To lock both, the brand goes before
+     * its models. Empty when it does not exist.
+     */
+    Optional<CarModel> findByIdForUpdate(long modelId);
+
+    /**
+     * Admin-only: sets {@code validated = true} on the model row.
+     *
+     * @return the approved model
+     * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
+     */
+    CarModel markAsValidated(long modelId);
 
     /** Admin-only: removes the model. The caller is responsible for breaking dangling references on car rows. */
     void deleteById(long modelId);

@@ -3,23 +3,31 @@ package ar.edu.itba.paw.services.user;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
+import ar.edu.itba.paw.exception.admin.AdminCannotResumeOwnCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
+import ar.edu.itba.paw.exception.car.CatalogEntryValidatedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
@@ -176,6 +184,7 @@ public class AdminServiceImplTest {
 
     private static final long GRANTOR_ID = 10L;
     private static final long ACTING_ADMIN_ID = 20L;
+    private static final User CAR_OWNER = User.identities(50L, "owner@test.com", "Car", "Owner");
     private static final long PROMOTED_ADMIN_ID = 30L;
     private static final long DELETED_USER_ID = 40L;
 
@@ -320,7 +329,7 @@ public class AdminServiceImplTest {
                 .validated(false)
                 .type(Car.Type.CONVERTIBLE)
                 .build();
-        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
+        givenModel(model);
         Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
@@ -345,16 +354,56 @@ public class AdminServiceImplTest {
                 .validated(false)
                 .type(Car.Type.SEDAN)
                 .build();
-        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(model));
+        givenModel(model);
         Mockito.when(carService.markModelValidated(modelId)).thenReturn(List.of());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act
-        adminService.validateCatalogEntry(modelId, ACTING_ADMIN_ID);
+        final CarModel approved = adminService.validateCatalogEntry(modelId, ACTING_ADMIN_ID);
 
         // 3. Assert — brand stays validated; model validated by the SUT.
         Assertions.assertTrue(brand.isValidated());
-        Assertions.assertTrue(model.isValidated());
+        Assertions.assertSame(model, approved);
+        Assertions.assertTrue(approved.isValidated());
+    }
+
+    @Test
+    public void testValidateCatalogEntryMailsTheOwnerOfACarOfThePendingModel() {
+        // 1. Arrange
+        givenModel(pendingModel(8L, "Piruloto"));
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.markModelValidated(8L)).thenReturn(List.of(carWithoutModel(5L, Car.Status.ACTIVE)));
+        Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(1, emailService.mailedCarApprovals().size());
+        Assertions.assertEquals("Pirulete Piruloto", emailService.mailedCarApprovals().get(0).getVehicleLabel());
+        Assertions.assertTrue(emailService.mailedCarApprovals().get(0).isBrandValidated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void testValidateCatalogEntryOfAnApprovedModelMailsNobody(final boolean brandValidated) {
+        // 1. Arrange
+        final CarModel model = pendingModel(8L, "Piruloto");
+        model.setValidated(true);
+        model.getBrand().setValidated(brandValidated);
+        givenModel(model);
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.lenient().when(carService.markModelValidated(8L))
+                .thenReturn(List.of(carWithoutModel(5L, Car.Status.ACTIVE)));
+        Mockito.lenient().when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        final CarModel approved = adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertSame(model, approved);
+        Assertions.assertTrue(approved.getBrand().isValidated());
+        Assertions.assertTrue(emailService.mailedCarApprovals().isEmpty());
     }
 
     @Test
@@ -457,6 +506,59 @@ public class AdminServiceImplTest {
                 () -> adminService.adminPauseCar(5L, ACTING_ADMIN_ID));
     }
 
+    private static Car carOfAUser() {
+        return Car.builder()
+                .id(5L)
+                .owner(User.identities(50L, "owner@test.com", "Owner", "Test"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+    }
+
+    @Test
+    public void testAdminPauseCarMailsTheOwnerOfACarWithoutModel() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        final Car car = carOfAUser();
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+        Mockito.when(carService.markCarAsAdminPaused(5L)).thenReturn(true);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(car.getOwner())).thenReturn(Locale.ENGLISH);
+
+        // 2. Act
+        adminService.adminPauseCar(5L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(1, emailService.mailedCarPauses().size());
+        Assertions.assertEquals("owner@test.com", emailService.mailedCarPauses().get(0).getOwnerEmail());
+    }
+
+    @Test
+    public void testAdminPauseCarDoesNotMailTheOwnerOfACarAlreadyPausedByAnAdmin() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(carOfAUser()));
+        Mockito.when(carService.markCarAsAdminPaused(5L)).thenReturn(false);
+
+        // 2. Act
+        adminService.adminPauseCar(5L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertTrue(emailService.mailedCarPauses().isEmpty());
+    }
+
+    @Test
+    public void testAdminResumeCarRejectsAnAdminThatOwnsTheCar() {
+        // 1. Arrange - the owner was promoted after another admin paused the car
+        final Car car = carOfAUser();
+        Mockito.when(userService.findRolesForUser(50L)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(AdminCannotResumeOwnCarException.class,
+                () -> adminService.adminResumeCar(5L, 50L));
+    }
+
     @Test
     public void testAdminResumeCarRejectsNonAdminCaller() {
         // 1. Arrange
@@ -477,9 +579,25 @@ public class AdminServiceImplTest {
     }
 
     @Test
+    public void testValidateCarBrandReturnsTheApprovedBrand() {
+        // 1. Arrange
+        final CarBrand approved = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(
+                Optional.of(CarBrand.builder().id(3L).name("Fiat").validated(false).build()));
+        Mockito.when(carBrandService.markAsValidated(3L)).thenReturn(approved);
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+
+        // 2. Act
+        final CarBrand result = adminService.validateCarBrand(3L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertSame(approved, result);
+    }
+
+    @Test
     public void testValidateCarBrandRejectsAnUnknownBrand() {
         // 1. Arrange
-        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.empty());
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.empty());
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
 
         // 2. Act and 3. Assert
@@ -507,38 +625,175 @@ public class AdminServiceImplTest {
     }
 
     @Test
-    public void testRejectCatalogEntryMailsTheOwnerTheRejectedBrandAndModel() {
+    public void testRejectCatalogEntryRejectsAValidatedModel() {
         // 1. Arrange
-        final CarBrand brand = CarBrand.builder().id(3L).name("Pirulete").validated(false).build();
-        final CarModel model = CarModel.builder()
-                .id(8L)
-                .name("Piruloto")
-                .brand(brand)
-                .validated(false)
-                .type(Car.Type.CONVERTIBLE)
-                .build();
-        final User owner = User.builder().id(50L).email("owner@test.com").forename("Car").surname("Owner").build();
-        final Car car = Car.builder()
-                .id(5L)
-                .owner(owner)
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .build();
+        final CarModel model = CarModel.builder().id(8L).name("Cronos").validated(true).type(Car.Type.SEDAN)
+                .brand(CarBrand.builder().id(3L).name("Fiat").validated(true).build()).build();
         Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
-        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(model));
-        Mockito.when(carModelService.countByBrandId(3L)).thenReturn(1);
-        Mockito.when(carService.clearCarModels(List.of(8L))).thenReturn(List.of(car));
-        Mockito.when(userLocaleService.resolveMailLocaleFor(owner)).thenReturn(Locale.ENGLISH);
+        givenModel(model);
+
+        // 2. Act
+        final CatalogEntryValidatedException thrown = Assertions.assertThrows(
+                CatalogEntryValidatedException.class, () -> adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CATALOG_MODEL_VALIDATED, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testRejectCarBrandRejectsAValidatedBrand() {
+        // 1. Arrange
+        final CarBrand brand = CarBrand.builder().id(3L).name("Fiat").validated(true).build();
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.of(brand));
+
+        // 2. Act
+        final CatalogEntryValidatedException thrown = Assertions.assertThrows(
+                CatalogEntryValidatedException.class, () -> adminService.rejectCarBrand(3L, ACTING_ADMIN_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CATALOG_BRAND_VALIDATED, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testRejectCarBrandRejectsAnUnknownBrand() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarBrandNotFoundException.class, () -> adminService.rejectCarBrand(3L, ACTING_ADMIN_ID));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, true", "2, false"})
+    public void testRejectCatalogEntryMailsTheOwnerWhatWasRejected(final int modelsOfBrand, final boolean brandRejected) {
+        // 1. Arrange: a pending brand goes with its only model
+        final CarModel model = pendingModel(8L, "Piruloto");
+        givenRejectedCars(List.of(8L), Map.of(8L, List.of(carWithoutModel(5L, Car.Status.LACK_DOC))));
+        givenModel(model);
+        Mockito.when(carModelService.countByBrandId(3L)).thenReturn(modelsOfBrand);
 
         // 2. Act
         adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
 
         // 3. Assert
+        Assertions.assertEquals(1, emailService.mailedCarRejections().size());
         final CarRejectedByAdminOwnerEmailPayload mail = emailService.mailedCarRejections().get(0);
         Assertions.assertEquals("owner@test.com", mail.getOwnerEmail());
-        Assertions.assertEquals("Pirulete", mail.getBrandName());
-        Assertions.assertEquals("Piruloto", mail.getModelName());
+        Assertions.assertEquals("Pirulete Piruloto", mail.getVehicleLabel());
+        Assertions.assertEquals(brandRejected, mail.isBrandRejected());
+        Assertions.assertTrue(mail.isModelRejected());
+    }
+
+    @Test
+    public void testRejectCarBrandMailsOncePerCarOfItsModels() {
+        // 1. Arrange
+        final CarModel first = pendingModel(8L, "Piruloto");
+        final CarModel second = pendingModel(9L, "Pirulin");
+        givenRejectedCars(List.of(8L, 9L), Map.of(
+                8L, List.of(carWithoutModel(5L, Car.Status.LACK_DOC), carWithoutModel(6L, Car.Status.LACK_DOC)),
+                9L, List.of(carWithoutModel(7L, Car.Status.LACK_DOC))));
+        Mockito.when(carBrandService.findByIdForUpdate(3L)).thenReturn(Optional.of(first.getBrand()));
+        Mockito.when(carModelService.findByBrandIdOrdered(3L)).thenReturn(List.of(second, first));
+        Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.of(first));
+        Mockito.when(carModelService.findByIdForUpdate(9L)).thenReturn(Optional.of(second));
+
+        // 2. Act
+        adminService.rejectCarBrand(3L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of("5 Pirulete Piruloto", "6 Pirulete Piruloto", "7 Pirulete Pirulin"),
+                emailService.mailedCarRejections().stream()
+                        .map(mail -> mail.getCarId() + " " + mail.getVehicleLabel())
+                        .collect(Collectors.toList()));
+        Assertions.assertTrue(emailService.mailedCarRejections().stream()
+                .allMatch(CarRejectedByAdminOwnerEmailPayload::isBrandRejected));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LACK_DOC, false", "PAUSED, true", "ADMIN_PAUSED, true"})
+    public void testTheRejectionMailSaysWhetherTheCarIsStillPaused(final Car.Status status, final boolean paused) {
+        // 1. Arrange
+        givenRejectedCars(List.of(8L), Map.of(8L, List.of(carWithoutModel(5L, status))));
+        givenModel(pendingModel(8L, "Piruloto"));
+
+        // 2. Act
+        adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(paused, emailService.mailedCarRejections().get(0).isCarPaused());
+    }
+
+    @Test
+    public void testRejectCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
+        // 1. Arrange
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        givenModel(pendingModel(8L, "Piruloto"));
+        Mockito.when(carService.clearCarModels(List.of(8L)))
+                .thenReturn(Map.of(8L, List.of(carWithoutModel(5L, Car.Status.DEACTIVATED))));
+
+        // 2. Act
+        adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertTrue(emailService.mailedCarRejections().isEmpty());
+    }
+
+    @Test
+    public void testRejectCatalogEntryDecidesWithTheModelReadUnderTheLock() {
+        // 1. Arrange - another admin approved the model after this request read it
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        final CarModel approved = pendingModel(8L, "Piruloto");
+        approved.setValidated(true);
+        Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.of(approved));
+
+        // 2. Act
+        final CatalogEntryValidatedException thrown = Assertions.assertThrows(
+                CatalogEntryValidatedException.class, () -> adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CATALOG_MODEL_VALIDATED, thrown.getMessageCode());
+    }
+
+    @Test
+    public void testValidateCatalogEntryOfAModelRejectedMeanwhileIsNotFound() {
+        // 1. Arrange - another admin rejected the model after this request read it
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carModelService.findById(8L)).thenReturn(Optional.of(pendingModel(8L, "Piruloto")));
+        Mockito.when(carModelService.findByIdForUpdate(8L)).thenReturn(Optional.empty());
+
+        // 2. Act and 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID));
+    }
+
+    private void givenModel(final CarModel model) {
+        Mockito.when(carModelService.findById(model.getId())).thenReturn(Optional.of(model));
+        Mockito.when(carModelService.findByIdForUpdate(model.getId())).thenReturn(Optional.of(model));
+    }
+
+    private void givenRejectedCars(final List<Long> modelIds, final Map<Long, List<Car>> carsByModel) {
+        Mockito.when(userService.findRolesForUser(ACTING_ADMIN_ID)).thenReturn(List.of(UserRole.ADMIN));
+        Mockito.when(carService.clearCarModels(modelIds)).thenReturn(carsByModel);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
+    }
+
+    private static CarModel pendingModel(final long id, final String name) {
+        return CarModel.builder().id(id).name(name).validated(false).type(Car.Type.CONVERTIBLE)
+                .brand(CarBrand.builder().id(3L).name("Pirulete").validated(false).build()).build();
+    }
+
+    private static Car carWithoutModel(final long id, final Car.Status status) {
+        return Car.builder()
+                .id(id)
+                .owner(CAR_OWNER)
+                .plate("ABC" + id)
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(status)
+                .build();
     }
 
     @Test

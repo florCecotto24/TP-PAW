@@ -20,12 +20,11 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  * See {@link UserResourceAccess} for the {@code is*} vs. {@code require*} split rationale. The
  * {@code *ById}
  * variants exist for {@code @PreAuthorize}, which runs before the resource method body loads the
- * {@link Car} entity: they resolve the car themselves and, if it does not exist, allow the request
- * through so the resource's own lookup raises the 404. When the car exists but the viewer is not
- * authorized, they raise {@link CarNotFoundException} so "not found" masks "forbidden" (same policy
- * as {@link #requireViewableCar}).
+ * {@link Car} entity: they resolve the car themselves with {@link #requireViewableCar}, so a car that
+ * does not exist or that the viewer cannot read is a 404, and answer {@code false} (403) when the viewer
+ * can read the car but not do that to it.
  *
- * Public browse stays limited to {@link Car.Status#ACTIVE}. Reservation riders may also read a car
+ * Public browse stays limited to {@link Car.Status#ACTIVE} cars of owners who are not blocked. Reservation riders may also read a car
  * so hypermedia {@code links.car} on reservation DTOs remains followable after the listing is paused
  * or deactivated.
  */
@@ -50,7 +49,8 @@ public final class CarResourceAccess {
     /**
      * {@code GET /cars} ({@code @PreAuthorize}), in the order the list resolves its filters: {@code status}
      * without {@code owner} is the admin catalog; {@code similarTo} is public; {@code favoriteOf} is private to
-     * that user; {@code status} with {@code owner} is for that owner or an admin. Everything else is public.
+     * that user; {@code status} with {@code owner} is for that owner or an admin, except {@code active}, which
+     * is what everyone gets without it. Everything else is public.
      */
     public boolean canListCars(
             final String owner,
@@ -70,7 +70,11 @@ public final class CarResourceAccess {
             final Long favoritesOf = RestUriPaths.optionalId(favoriteOf, "users");
             return favoritesOf == null || isSelfOrAdmin(favoritesOf, viewer);
         }
-        return !byStatus || isSelfOrAdmin(ownerId, viewer);
+        return !byStatus || isOnlyActive(status) || isSelfOrAdmin(ownerId, viewer);
+    }
+
+    private static boolean isOnlyActive(final List<String> status) {
+        return status.stream().allMatch(CarRestEnums.toRestName(Car.Status.ACTIVE)::equalsIgnoreCase);
     }
 
     public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
@@ -87,9 +91,12 @@ public final class CarResourceAccess {
         return isAdmin();
     }
 
-    /** Only {@link Car.Status#ACTIVE} cars are readable without owner/admin/rider context (public browse). */
+    /**
+     * Only {@link Car.Status#ACTIVE} cars of an owner who is not blocked are readable without
+     * owner/admin/rider context, the same cars public browse lists.
+     */
     public boolean isPubliclyReadable(final Car car) {
-        return car.getStatus() == Car.Status.ACTIVE;
+        return car.getStatus() == Car.Status.ACTIVE && !car.getOwner().isBlocked();
     }
 
     /**
@@ -127,6 +134,23 @@ public final class CarResourceAccess {
         return car;
     }
 
+    /**
+     * {@code GET /cars/{id}/bookable-segments} ({@code @PreAuthorize}): the bookable days are public; every
+     * offered day ({@code offered=true}: reserved days, a paused car) is for the owner and admins.
+     */
+    public boolean canListBookableSegments(final long carId, final boolean offered, final RydenUserDetails viewer) {
+        return !offered || viewer != null && isOwnerOrAdmin(requireViewableCar(carId, viewer), viewer);
+    }
+
+    /**
+     * Who gets {@code GET /cars/{id}/availabilities/{availabilityId}} with the private type, which carries the
+     * street number of the pickup point.
+     */
+    public boolean canViewPrivateAvailability(
+            final Car car, final long availabilityId, final RydenUserDetails viewer) {
+        return isOwnerOrAdmin(car, viewer);
+    }
+
     public void requireCanViewCar(final Car car, final RydenUserDetails viewer) {
         if (!canViewCar(car, viewer)) {
             throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
@@ -137,45 +161,14 @@ public final class CarResourceAccess {
         return viewer != null && car.getOwnerId() == viewer.getUserId();
     }
 
-    /**
-     * Owner gate for mutations. Missing cars return {@code true} so the resource body can 404.
-     * Existing cars the viewer does not own raise {@link CarNotFoundException} (same 404 mask as
-     * {@link #requireViewableCar}) instead of a 403 existence oracle.
-     */
+    /** Owner gate for mutations: 404 for a car the viewer cannot read, {@code false} (403) for one they can. */
     public boolean isOwnerById(final long carId, final RydenUserDetails viewer) {
-        final Car car = carService.getCarById(carId).orElse(null);
-        if (car == null) {
-            return true;
-        }
-        if (!isOwner(car, viewer)) {
-            throw new CarNotFoundException(carId);
-        }
-        return true;
+        return isOwner(requireViewableCar(carId, viewer), viewer);
     }
 
-    /**
-     * Owner-or-admin gate for car earnings. Missing cars return {@code true} so the resource body
-     * can 404; existing cars owned by someone else return {@code false} so the caller gets 403.
-     */
-    public boolean canViewEarningsById(final long carId, final RydenUserDetails viewer) {
-        return carService.getCarById(carId)
-                .map(car -> isOwnerOrAdmin(car, viewer))
-                .orElse(true);
-    }
-
-    /**
-     * Owner-or-admin gate. Same 404-masking policy as {@link #isOwnerById} when the car exists
-     * but the viewer is neither owner nor admin.
-     */
+    /** Owner-or-admin gate, with the same 404 and 403 as {@link #isOwnerById}. */
     public boolean isOwnerOrAdminById(final long carId, final RydenUserDetails viewer) {
-        final Car car = carService.getCarById(carId).orElse(null);
-        if (car == null) {
-            return true;
-        }
-        if (!isOwnerOrAdmin(car, viewer)) {
-            throw new CarNotFoundException(carId);
-        }
-        return true;
+        return isOwnerOrAdmin(requireViewableCar(carId, viewer), viewer);
     }
 
     public void requireOwner(final Car car, final RydenUserDetails viewer) {

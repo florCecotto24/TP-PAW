@@ -8,6 +8,7 @@ import java.util.List;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 
 /**
@@ -34,7 +35,7 @@ public interface CarSearchService {
             BigDecimal priceMin,
             BigDecimal priceMax,
             List<Car.Status> carStatus,
-            List<String> rating,
+            List<MinimumRating> rating,
             String textQuery,
             int page,
             int pageSize,
@@ -49,7 +50,7 @@ public interface CarSearchService {
             BigDecimal priceMin,
             BigDecimal priceMax,
             List<Car.Status> carStatus,
-            List<String> rating,
+            List<MinimumRating> rating,
             String textQuery,
             int page,
             int pageSize,

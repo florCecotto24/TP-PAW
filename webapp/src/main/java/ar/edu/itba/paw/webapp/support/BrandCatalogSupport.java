@@ -18,7 +18,6 @@ import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.BrandDto;
-import ar.edu.itba.paw.webapp.dto.rest.CatalogApprovalDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
 
 /**
@@ -29,24 +28,20 @@ public final class BrandCatalogSupport {
 
     private final CarBrandService carBrandService;
     private final AdminService adminService;
-    private final CatalogResourceAccess catalogResourceAccess;
 
     @Autowired
     public BrandCatalogSupport(
             final CarBrandService carBrandService,
-            final AdminService adminService,
-            final CatalogResourceAccess catalogResourceAccess) {
+            final AdminService adminService) {
         this.carBrandService = carBrandService;
         this.adminService = adminService;
-        this.catalogResourceAccess = catalogResourceAccess;
     }
 
     public Response listBrands(
             final Boolean validated,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        // validated=false is admin-only (WebAuthConfig). Without the param, non-admins get only validated brands.
-        final Boolean visible = validated == null && !catalogResourceAccess.isAdmin() ? Boolean.TRUE : validated;
+        final Boolean visible = validated == null ? Boolean.TRUE : validated;
         final Page<CarBrand> brandPage =
                 carBrandService.findPage(visible, paging.getZeroBasedPage(), paging.getPageSize());
         final List<BrandDto> dtos = brandPage.getContent().stream()
@@ -79,22 +74,11 @@ public final class BrandCatalogSupport {
         return Response.ok(BrandDto.from(brand, uriInfo)).build();
     }
 
-    public Response approveBrand(
-            final long id, final CatalogApprovalDto patch, final long actingAdminId, final UriInfo uriInfo) {
-        carBrandService.findById(id)
-                .orElseThrow(() -> new CarBrandNotFoundException(id));
-        if (Boolean.TRUE.equals(patch.getValidated())) {
-            adminService.validateCarBrand(id, actingAdminId);
-        }
-        final CarBrand updated = carBrandService.findById(id)
-                .orElseThrow(() -> new CarBrandNotFoundException(id));
-        return Response.ok(BrandDto.from(updated, uriInfo)).build();
+    public Response approveBrand(final long id, final long actingAdminId, final UriInfo uriInfo) {
+        return Response.ok(BrandDto.from(adminService.validateCarBrand(id, actingAdminId), uriInfo)).build();
     }
 
     public Response rejectBrand(final long id, final long actingAdminId) {
-        if (carBrandService.findById(id).isEmpty()) {
-            throw new CarBrandNotFoundException(id);
-        }
         adminService.rejectCarBrand(id, actingAdminId);
         return Response.noContent().build();
     }

@@ -146,6 +146,23 @@ class CarCreateFormTest {
         Assertions.assertEquals(List.of(field), rejected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "T, Corolla, brandName",
+            "A brand name of 31 characters !, Corolla, brandName",
+            "Toyota, A model name of 31 characters !, modelName"
+    })
+    void testABrandOrModelNameOutOfItsLengthIsRejected(final String brand, final String model, final String field) {
+        // 1.Arrange
+        final CarCreateForm form = namedModelForm(brand, model, "sedan");
+
+        // 2.Act
+        final List<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(field), rejected);
+    }
+
     private static CarCreateForm validForm() {
         final CarCreateForm form = new CarCreateForm();
         form.setPlate("ABC123");

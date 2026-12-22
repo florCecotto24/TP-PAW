@@ -6,7 +6,6 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.reservation.CarEarningsSummary;
 
 /**
@@ -73,6 +72,10 @@ public interface ReservationLifecycleSchedulerService {
     /** Earliest {@code start_date} of an {@code accepted} or {@code started} reservation strictly after now. */
     Optional<OffsetDateTime> getCarNextReservationDate(long ownerId, long carId);
 
-    /** Aggregated earnings and reservation counts for {@code car}'s owner dashboard. */
-    CarEarningsSummary getCarEarningsSummary(Car car);
+    /**
+     * Aggregated earnings and reservation counts of the car, for its owner's dashboard.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     */
+    CarEarningsSummary getCarEarningsSummary(long carId);
 }

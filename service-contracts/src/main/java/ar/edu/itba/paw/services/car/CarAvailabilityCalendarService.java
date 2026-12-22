@@ -7,8 +7,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
-import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 
 /**
@@ -18,31 +16,24 @@ import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 public interface CarAvailabilityCalendarService {
 
     /**
-     * Returns the merged bookable wall-day periods for each {@code carId}, fetching every car's
-     * offered availability + blocking reservations in a single round trip rather than {@code N}
-     * per-car queries. Cars with no bookable periods map to an empty list.
-     */
-    Map<Long, List<AvailabilityPeriod>> getBookableWallAvailabilityPeriodsByCars(Collection<Long> carIds);
-
-    /**
      * Batch variant of the rider date-picker check: {@code true} when
-     * {@link #getBookableSegmentsForRiderDatePickerByCar(long, Instant)} would return a non-empty list
+     * {@link #getBookableSegmentsForRiderDatePickerByCar} would return a non-empty list
      * (pickup lead + blocking reservations applied).
      */
     Map<Long, Boolean> hasRiderBookableSegmentsByCarIds(Collection<Long> carIds, Instant now);
 
-    /** Rider-facing bookable wall-day segments for the car (pickup lead + blocking applied). */
-    List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(long carId, Instant now);
+    /**
+     * Rider-facing bookable wall-day segments for the car, whatever its status (pickup lead + blocking applied).
+     * None while its model waits for approval.
+     * {@code from} and
+     * {@code until} may be null; with them, only the segments that share a day with that range, each one whole.
+     */
+    List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
+            long carId, LocalDate from, LocalDate until, Instant now);
 
     /**
-     * Currently-effective {@link CarAvailability.Kind#OFFERED} rows for the car
-     * (most recent {@code createdAt} wins per day).
+     * Every offered wall-day segment for the car, for the owner's calendar: reserved days and days inside the
+     * pickup lead included. Same range rule as {@link #getBookableSegmentsForRiderDatePickerByCar}.
      */
-    List<CarAvailability> findEffectiveOfferedByCar(long carId);
-
-    /**
-     * Owner-calendar segments overlapping {@code [from, to]} (no reservation clipping).
-     */
-    List<BookableSegmentProjection> getEffectiveSegmentsForOwnerCalendarInRange(
-            long carId, LocalDate from, LocalDate to);
+    List<BookableSegmentProjection> getOfferedSegmentsByCar(long carId, LocalDate from, LocalDate until);
 }

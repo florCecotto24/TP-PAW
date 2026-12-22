@@ -16,6 +16,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
  */
 public final class PublishCarRequest {
 
+    private final Long modelId;
     private final String brand;
     private final String model;
     private final Car.Type type;
@@ -32,6 +33,7 @@ public final class PublishCarRequest {
     private final byte[] insuranceBytes;
 
     private PublishCarRequest(final Builder b) {
+        this.modelId = b.modelId;
         this.brand = b.brand;
         this.model = b.model;
         this.type = b.type;
@@ -47,6 +49,8 @@ public final class PublishCarRequest {
         this.insuranceBytes = b.insuranceBytes;
     }
 
+    /** The catalog model chosen; without it, brand, model and type name one. */
+    public Optional<Long> getModelId() { return Optional.ofNullable(modelId); }
     public String getBrand() { return brand; }
     public String getModel() { return model; }
     public Car.Type getType() { return type; }
@@ -66,6 +70,7 @@ public final class PublishCarRequest {
     }
 
     public static final class Builder {
+        private Long modelId;
         private String brand;
         private String model;
         private Car.Type type;
@@ -80,6 +85,7 @@ public final class PublishCarRequest {
         private String insuranceContentType;
         private byte[] insuranceBytes;
 
+        public Builder modelId(final Long v) { this.modelId = v; return this; }
         public Builder brand(final String v) { this.brand = v; return this; }
         public Builder model(final String v) { this.model = v; return this; }
         public Builder type(final Car.Type v) { this.type = v; return this; }

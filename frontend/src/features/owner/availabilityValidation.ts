@@ -59,21 +59,6 @@ export function minAvailabilityStartDateYmd(
   ].join('-');
 }
 
-/** Client-side mirror of {@code AvailabilityCreateForm} validators. */
-export function firstAvailabilityValidationError(
-  form: AvailabilityCreateDto,
-  minStartDate?: string,
-): AvailabilityValidationError | null {
-  return (
-    availabilityDatesError(form, minStartDate)
-    ?? availabilityPriceError(form.dayPrice)
-    ?? availabilityStreetError(form.startPointStreet)
-    ?? availabilityNumberError(form.startPointNumber)
-    ?? availabilityNeighborhoodError(form.neighborhoodUri)
-    ?? availabilityCheckTimesError(form.checkInTime, form.checkOutTime)
-  );
-}
-
 export function availabilityDatesError(
   form: Pick<AvailabilityCreateDto, 'startDate' | 'endDate'>,
   minStartDate?: string,

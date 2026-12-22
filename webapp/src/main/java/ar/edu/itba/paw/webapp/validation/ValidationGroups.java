@@ -36,7 +36,11 @@ public final class ValidationGroups {
     public interface OnCreateListing {
     }
 
-    /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}, before the absent fields are filled in. */
+    /** {@code POST /cars/{id}/availabilities} with {@code kind: withdrawn}: only the dates matter. */
+    public interface OnWithdrawAvailability {
+    }
+
+    /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}: the fields sent; the absent ones are null. */
     public interface OnPatchAvailability {
     }
 

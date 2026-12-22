@@ -18,6 +18,7 @@ public final class CarRejectedByAdminOwnerEmailPayload {
     private final String modelName;
     private final boolean brandRejected;
     private final boolean modelRejected;
+    private final boolean carPaused;
 
     private CarRejectedByAdminOwnerEmailPayload(final Builder builder) {
         this.messageLocale = Objects.requireNonNull(builder.messageLocale, "messageLocale");
@@ -29,6 +30,7 @@ public final class CarRejectedByAdminOwnerEmailPayload {
         this.modelName = builder.modelName;
         this.brandRejected = builder.brandRejected;
         this.modelRejected = builder.modelRejected;
+        this.carPaused = builder.carPaused;
         if (!this.brandRejected && !this.modelRejected) {
             throw new IllegalArgumentException("At least one of brandRejected or modelRejected must be true");
         }
@@ -74,6 +76,11 @@ public final class CarRejectedByAdminOwnerEmailPayload {
         return modelRejected;
     }
 
+    /** Whether the owner or an admin had paused the car, which the rejection does not change. */
+    public boolean isCarPaused() {
+        return carPaused;
+    }
+
     public static final class Builder {
         private Locale messageLocale;
         private String ownerEmail;
@@ -84,6 +91,7 @@ public final class CarRejectedByAdminOwnerEmailPayload {
         private String modelName;
         private boolean brandRejected;
         private boolean modelRejected;
+        private boolean carPaused;
 
         private Builder() {
         }
@@ -130,6 +138,11 @@ public final class CarRejectedByAdminOwnerEmailPayload {
 
         public Builder modelRejected(final boolean value) {
             this.modelRejected = value;
+            return this;
+        }
+
+        public Builder carPaused(final boolean value) {
+            this.carPaused = value;
             return this;
         }
 

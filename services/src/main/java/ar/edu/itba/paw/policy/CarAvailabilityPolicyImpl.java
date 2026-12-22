@@ -51,7 +51,6 @@ public final class CarAvailabilityPolicyImpl implements CarAvailabilityPolicy {
         if (periods == null || periods.isEmpty()) {
             return;
         }
-        final LocalDate latestAllowedInclusive = referenceWallDay.plusDays(maxAvailabilityForwardWallDays);
         for (final AvailabilityPeriod period : periods) {
             if (period == null || !period.isValidOrder()) {
                 continue;
@@ -62,12 +61,16 @@ public final class CarAvailabilityPolicyImpl implements CarAvailabilityPolicy {
             if (period.getEndInclusive().isBefore(referenceWallDay)) {
                 throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INCLUDES_PAST_DATES);
             }
-            if (period.getStartInclusive().isAfter(latestAllowedInclusive)
-                    || period.getEndInclusive().isAfter(latestAllowedInclusive)) {
-                throw new CarValidationException(
-                        MessageKeys.CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON,
-                        maxAvailabilityForwardWallDays);
-            }
+            validateEndWithinHorizon(referenceWallDay, period.getEndInclusive());
+        }
+    }
+
+    @Override
+    public void validateEndWithinHorizon(final LocalDate referenceWallDay, final LocalDate endInclusive) {
+        if (endInclusive.isAfter(referenceWallDay.plusDays(maxAvailabilityForwardWallDays))) {
+            throw new CarValidationException(
+                    MessageKeys.CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON,
+                    maxAvailabilityForwardWallDays);
         }
     }
 }

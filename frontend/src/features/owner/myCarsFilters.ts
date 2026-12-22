@@ -16,8 +16,6 @@ import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS } from '../browse/types';
 import type { CarType, Powertrain, Transmission } from '../browse/types';
 import type { CarStatus } from './types';
 
-export const MY_CARS_PAGE_SIZE = 8;
-
 const CAR_STATUSES: readonly CarStatus[] = [
   'active',
   'paused',
@@ -27,7 +25,7 @@ const CAR_STATUSES: readonly CarStatus[] = [
   'deactivated',
 ];
 
-/** Sorts permitidos en la URL — valores fuera de lista se descartan (V-10). */
+/** The sorts the URL accepts; any other value is dropped. */
 export const MY_CARS_SORT_OPTIONS: readonly SortValue[] = [
   'date,desc',
   'price,asc',

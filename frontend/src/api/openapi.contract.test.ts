@@ -208,6 +208,7 @@ describe('openapi.yaml contract (frontend)', () => {
       'ratingAvg',
       'dayPrice',
       'modelValidated',
+      'priceMarketPosition',
       'priceMarketPositionModifier',
       'marketAveragePrice',
       'marketSampleCount',
@@ -248,7 +249,6 @@ describe('openapi.yaml contract (frontend)', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'CarDto');
     const frontendShape = [
-      'plate',
       'year',
       'powertrain',
       'transmission',
@@ -257,14 +257,10 @@ describe('openapi.yaml contract (frontend)', () => {
       'description',
       'minimumRentalDays',
       'ratingAvg',
-      'dayPrice',
       'brandName',
       'modelName',
       'modelValidated',
       'hasInsurance',
-      'priceMarketPositionModifier',
-      'marketAveragePrice',
-      'marketSampleCount',
       'createdAt',
       'links',
     ];

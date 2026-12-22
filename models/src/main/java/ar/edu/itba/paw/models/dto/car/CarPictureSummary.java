@@ -1,7 +1,7 @@
 package ar.edu.itba.paw.models.dto.car;
 
 /**
- * Lightweight projection of a car gallery item for the paginated list view. Carries only the metadata
+ * Lightweight projection of a car gallery item, for the list and for one picture. Carries only the metadata
  * the gallery representation needs (id, order, media kind + content type) and deliberately NOT the
  * binary {@code byte[]}: the list query builds this via {@code SELECT NEW} with a plain {@code LEFT JOIN}
  * (not {@code JOIN FETCH}), so the image/stored-file blobs are never materialized. The bytes are fetched

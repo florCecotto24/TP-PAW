@@ -45,6 +45,11 @@
     </p>
 
     <p style="font-size:14px; color:#374151; line-height:1.6; margin-bottom:20px;"
+       th:text="${carPaused} ? #{mail.carRejectedByAdmin.stillPaused} : #{mail.carRejectedByAdmin.outOfCatalog}">
+        What happened to the car
+    </p>
+
+    <p style="font-size:14px; color:#374151; line-height:1.6; margin-bottom:20px;"
        th:text="#{mail.carRejectedByAdmin.nextSteps}">
         Next steps
     </p>

@@ -3,13 +3,14 @@ package ar.edu.itba.paw.models.util.search;
 import java.math.BigDecimal;
 import java.util.List;
 
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 
 /**
  * Immutable filters and paging for the reservation card lists of a rider, of an owner or of the whole platform
  * (status, vehicle facets, price, rating, sort).
  *
- * Paging, vehicle facets, price range, rating bands and sort are normalized by {@link BaseSearchCriteria}; this
+ * Paging, vehicle facets, price range, minimum rating and sort are normalized by {@link BaseSearchCriteria}; this
  * class adds the reservation scope: participant ids, car id, statuses and free-text query. Built through
  * {@link Builder}, as its sibling criteria are: every property is optional, and fifteen positional arguments were
  * easy to swap at a call site.
@@ -24,7 +25,7 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
 
     private ReservationSearchCriteria(final Builder b) {
         super(b.page, b.pageSize, b.carTypes, b.transmissions, b.powertrains,
-                b.minPrice, b.maxPrice, b.ratingBands, b.sortBy, b.sortDirection);
+                b.minPrice, b.maxPrice, b.minimumRatings, b.sortBy, b.sortDirection);
         this.ownerId = b.ownerId;
         this.riderId = b.riderId;
         this.carId = b.carId;
@@ -69,12 +70,12 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
         private int pageSize;
         private List<Reservation.Status> statusFilters;
         private String textQuery;
-        private List<String> carTypes;
-        private List<String> transmissions;
-        private List<String> powertrains;
+        private List<Car.Type> carTypes;
+        private List<Car.Transmission> transmissions;
+        private List<Car.Powertrain> powertrains;
         private BigDecimal minPrice;
         private BigDecimal maxPrice;
-        private List<String> ratingBands;
+        private List<MinimumRating> minimumRatings;
         private String sortBy = "date";
         private String sortDirection = "desc";
 
@@ -116,17 +117,17 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder carTypes(final List<String> carTypes) {
+        public Builder carTypes(final List<Car.Type> carTypes) {
             this.carTypes = carTypes;
             return this;
         }
 
-        public Builder transmissions(final List<String> transmissions) {
+        public Builder transmissions(final List<Car.Transmission> transmissions) {
             this.transmissions = transmissions;
             return this;
         }
 
-        public Builder powertrains(final List<String> powertrains) {
+        public Builder powertrains(final List<Car.Powertrain> powertrains) {
             this.powertrains = powertrains;
             return this;
         }
@@ -141,8 +142,8 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder ratingBands(final List<String> ratingBands) {
-            this.ratingBands = ratingBands;
+        public Builder minimumRatings(final List<MinimumRating> minimumRatings) {
+            this.minimumRatings = minimumRatings;
             return this;
         }
 

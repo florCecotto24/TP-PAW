@@ -16,6 +16,11 @@ public final class CarModelNotFoundException extends RydenException {
         this.modelId = modelId;
     }
 
+    public CarModelNotFoundException(final long modelId, final Throwable cause) {
+        super(cause, MessageKeys.CATALOG_MODEL_NOT_FOUND);
+        this.modelId = modelId;
+    }
+
     public long getModelId() {
         return modelId;
     }

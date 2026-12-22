@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ApiResponse } from './client';
-import { fetchPageKnowingTotal, pagelessUrl, totalPagesOf } from './pageParam';
+import { fetchPageKnowingTotal, pagelessUrl, pagingFromLinks, totalPagesOf } from './pageParam';
 
 function response(status: number, data: string[] | undefined, total?: number): ApiResponse<string[] | undefined> {
   return { data, status, page: total == null ? {} : { total }, location: null, headers: new Headers() };
@@ -28,6 +28,27 @@ describe('pageParam', () => {
 
     // 3.Assert
     expect(pages).toBe(1);
+  });
+
+  it('testPagingComesFromTheLastLink', () => {
+    // 1.Arrange
+    const last = 'http://localhost/api/cars?owner=http%3A%2F%2Flocalhost%2Fapi%2Fusers%2F5&page=4&pageSize=6';
+
+    // 2.Act
+    const paging = pagingFromLinks({ last, total: 20 });
+
+    // 3.Assert
+    expect(paging).toEqual({ totalPages: 4, pageSize: 6 });
+  });
+
+  it('testPagingWithoutLinksIsOnePage', () => {
+    // 1.Arrange — a 204 with no links
+
+    // 2.Act
+    const paging = pagingFromLinks({});
+
+    // 3.Assert
+    expect(paging).toEqual({ totalPages: 1, pageSize: undefined });
   });
 
   it('testPagelessUrlKeepsTheOtherParams', () => {

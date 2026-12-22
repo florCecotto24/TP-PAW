@@ -2,13 +2,13 @@ package ar.edu.itba.paw.webapp.validation.car;
 
 import ar.edu.itba.paw.services.location.LocationService;
 import ar.edu.itba.paw.webapp.form.car.AvailabilityCreateForm;
-import ar.edu.itba.paw.webapp.util.RestUriUtils;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
-import java.util.Optional;
+import javax.ws.rs.BadRequestException;
 
 /** Spring {@link Validator} ensuring create/edit neighborhood id exists in {@link LocationService}. */
 @Component
@@ -31,19 +31,21 @@ public final class CarAvailabilityNeighborhoodFormValidator implements Validator
         if (!(target instanceof AvailabilityCreateForm availabilityCreateForm)) {
             return;
         }
-        // A missing neighborhood is @NotNull's call (creation, or a PATCH once its missing fields are filled):
-        // a partial PATCH that leaves it out keeps the current one.
+        // A missing neighborhood is @NotNull's call on creation; a PATCH that leaves it out keeps the current one.
         if (availabilityCreateForm.getNeighborhoodUri() == null) {
             return;
         }
-        final Optional<Long> neighborhoodId =
-                RestUriUtils.parseNeighborhoodId(availabilityCreateForm.getNeighborhoodUri());
-        if (neighborhoodId.isEmpty()) {
+        if (!isNeighborhood(availabilityCreateForm.getNeighborhoodUri())) {
             errors.rejectValue("neighborhoodUri", "validation.neighborhood.invalid");
-            return;
         }
-        if (locationService.findNeighborhoodById(neighborhoodId.get()).isEmpty()) {
-            errors.rejectValue("neighborhoodUri", "validation.neighborhood.invalid");
+    }
+
+    private boolean isNeighborhood(final String uri) {
+        try {
+            final Long id = RestUriPaths.optionalId(uri, "neighborhoods");
+            return id != null && locationService.findNeighborhoodById(id).isPresent();
+        } catch (final BadRequestException ex) {
+            return false;
         }
     }
 }

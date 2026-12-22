@@ -24,8 +24,8 @@ import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailP
 import ar.edu.itba.paw.services.email.EmailService;
 
 /**
- * State-based fake for {@link EmailService}: keeps the codes, the reservation requests and the car rejections it
- * mailed, so a test can tell what the user received from what the DAO stored. Every other mail is discarded.
+ * State-based fake for {@link EmailService}: keeps the codes, the reservation requests, and the car pauses,
+ * rejections and approvals it mailed, so a test can tell what the user received from what the DAO stored. Every other mail is discarded.
  */
 public final class RecordingEmailService implements EmailService {
 
@@ -33,6 +33,10 @@ public final class RecordingEmailService implements EmailService {
     private final List<String> mailedResetCodes = new ArrayList<>();
     private final List<ReservationMailPayload> mailedReservationRequests = new ArrayList<>();
     private final List<CarRejectedByAdminOwnerEmailPayload> mailedCarRejections = new ArrayList<>();
+
+    private final List<CarValidatedByAdminOwnerEmailPayload> mailedCarApprovals = new ArrayList<>();
+
+    private final List<CarPausedByAdminOwnerEmailPayload> mailedCarPauses = new ArrayList<>();
 
     private RecordingEmailService() {
     }
@@ -56,6 +60,14 @@ public final class RecordingEmailService implements EmailService {
 
     public List<CarRejectedByAdminOwnerEmailPayload> mailedCarRejections() {
         return mailedCarRejections;
+    }
+
+    public List<CarValidatedByAdminOwnerEmailPayload> mailedCarApprovals() {
+        return mailedCarApprovals;
+    }
+
+    public List<CarPausedByAdminOwnerEmailPayload> mailedCarPauses() {
+        return mailedCarPauses;
     }
 
     @Override
@@ -140,6 +152,7 @@ public final class RecordingEmailService implements EmailService {
 
     @Override
     public void sendCarPausedByAdmin(final CarPausedByAdminOwnerEmailPayload payload) {
+        mailedCarPauses.add(payload);
     }
 
     @Override
@@ -149,6 +162,7 @@ public final class RecordingEmailService implements EmailService {
 
     @Override
     public void sendCarValidatedByAdmin(final CarValidatedByAdminOwnerEmailPayload payload) {
+        mailedCarApprovals.add(payload);
     }
 
     @Override

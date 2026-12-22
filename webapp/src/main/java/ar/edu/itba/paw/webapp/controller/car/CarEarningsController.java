@@ -36,7 +36,7 @@ public class CarEarningsController {
 
     @GET
     @Produces(VndMediaType.CAR_EARNINGS_V1_JSON)
-    @PreAuthorize("@carResourceAccess.canViewEarningsById(#id, @currentUserResolver.currentPrincipalOrNull())")
+    @PreAuthorize("@carResourceAccess.isOwnerOrAdminById(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response getCarEarnings(@P("id") @PathParam("id") final long carId) {
         return carEarningsHttpSupport.getEarnings(carId, uriInfo);
     }

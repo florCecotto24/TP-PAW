@@ -7,6 +7,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarValidationException;
+
 /** Reads {@code app.listing.min-hours-between-checkin-checkout} to back {@link CarAvailabilityCheckInOutPolicy}. */
 @Component
 public final class CarAvailabilityCheckInOutPolicyImpl implements CarAvailabilityCheckInOutPolicy {
@@ -33,5 +36,16 @@ public final class CarAvailabilityCheckInOutPolicyImpl implements CarAvailabilit
             return true;
         }
         return Duration.between(checkInTime, checkOutTime).toMinutes() >= minHoursBetweenCheckInAndCheckOut * 60L;
+    }
+
+    @Override
+    public void validateTimes(final LocalTime checkInTime, final LocalTime checkOutTime) {
+        if (!checkOutTime.isAfter(checkInTime)) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN);
+        }
+        if (!hasMinimumGap(checkInTime, checkOutTime)) {
+            throw new CarValidationException(
+                    MessageKeys.CAR_AVAILABILITY_CHECKINOUT_MIN_GAP, minHoursBetweenCheckInAndCheckOut);
+        }
     }
 }

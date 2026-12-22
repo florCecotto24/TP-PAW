@@ -98,6 +98,33 @@ class CarPatchFormTest {
         Assertions.assertEquals(Set.of("minimumRentalDays"), rejected);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/brands/1", "/models/0", "Cronos"})
+    void testAUrnThatIsNotOfAModelIsRejected(final String modelUri) {
+        // 1.Arrange
+        final CarPatchForm form = new CarPatchForm();
+        form.setModelUri(modelUri);
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of("modelUri"), rejected);
+    }
+
+    @Test
+    void testAModelAloneIsAPatch() {
+        // 1.Arrange
+        final CarPatchForm form = new CarPatchForm();
+        form.setModelUri("/models/7");
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of(), rejected);
+    }
+
     private Set<String> rejectedFields(final CarPatchForm form) {
         return validator.validate(form).stream()
                 .map(violation -> violation.getPropertyPath().toString())

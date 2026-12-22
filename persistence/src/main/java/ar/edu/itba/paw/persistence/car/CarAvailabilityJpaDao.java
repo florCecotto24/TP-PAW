@@ -11,9 +11,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
+import javax.persistence.TypedQuery;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -22,11 +25,16 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 
 @Transactional(readOnly = true)
 @Repository
 public class CarAvailabilityJpaDao implements CarAvailabilityDao {
+
+    private static final String IS_CURRENT =
+            "AND ca.kind = :offeredKind AND " + CarQueries.decidesSomeDay("ca", null) + " ";
 
     @PersistenceContext
     private EntityManager em;
@@ -73,7 +81,7 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
 
     @Override
     public List<CarAvailability> findOverlappingRangeByCar(final long carId, final LocalDate from, final LocalDate to) {
-        return em.createQuery(
+        final TypedQuery<CarAvailability> query = em.createQuery(
                         "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood "
                                 + "WHERE la.car.id = :carId "
                                 + "AND la.startInclusive <= :to AND la.endInclusive >= :from "
@@ -81,28 +89,31 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
                         CarAvailability.class)
                 .setParameter("carId", carId)
                 .setParameter("from", from)
-                .setParameter("to", to)
-                .getResultList();
+                .setParameter("to", to);
+        // A query keeps the old values of the rows already loaded, and em.refresh on a row deleted meanwhile
+        // dooms the transaction: detach them and read again.
+        query.getResultList().forEach(em::detach);
+        return query.getResultList();
     }
 
     @Override
-    public CarAvailability updateTerms(
+    @Transactional
+    public Optional<CarAvailability> update(
             final long availabilityId,
+            final LocalDate startInclusive,
+            final LocalDate endInclusive,
             final BigDecimal dayPrice,
             final String startPointStreet,
             final String startPointNumber,
             final Long neighborhoodId,
             final LocalTime checkInTime,
             final LocalTime checkOutTime) {
-        final CarAvailability availability = em.find(CarAvailability.class, availabilityId);
-        if (availability == null) {
-            throw new IllegalArgumentException("Unknown availability " + availabilityId);
-        }
+        final Optional<CarAvailability> availability = findById(availabilityId);
         final Neighborhood neighborhoodRef = neighborhoodId == null
                 ? null
                 : em.getReference(Neighborhood.class, neighborhoodId);
-        availability.changeTerms(dayPrice, startPointStreet, startPointNumber, neighborhoodRef,
-                checkInTime, checkOutTime, OffsetDateTime.now(clock));
+        availability.ifPresent(row -> row.change(startInclusive, endInclusive, dayPrice, startPointStreet,
+                startPointNumber, neighborhoodRef, checkInTime, checkOutTime, OffsetDateTime.now(clock)));
         return availability;
     }
 
@@ -145,10 +156,78 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     @Override
     public List<CarAvailability> findByCarId(final long carId) {
         return em.createQuery(
-                        "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood WHERE la.car.id = :carId ORDER BY la.startInclusive ASC",
+                        "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood "
+                                + "JOIN FETCH la.car c LEFT JOIN FETCH c.carModel "
+                                + "WHERE c.id = :carId ORDER BY la.startInclusive ASC",
                         CarAvailability.class)
                 .setParameter("carId", carId)
                 .getResultList();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Page<CarAvailability> findCurrentByCar(
+            final long carId, final LocalDate from, final LocalDate until, final int page, final int pageSize) {
+        final int safePage = Math.max(0, page);
+        final int safePageSize = Math.max(1, pageSize);
+        final String where = "WHERE ca.car_id = :carId " + IS_CURRENT
+                + (from == null ? "" : "AND ca.end_date >= :from ")
+                + (until == null ? "" : "AND ca.start_date <= :until ");
+        final Query countQuery = em.createNativeQuery("SELECT COUNT(*) FROM car_availability ca " + where);
+        final Query idQuery = em.createNativeQuery(
+                        "SELECT ca.id FROM car_availability ca " + where
+                                + "ORDER BY ca.start_date ASC, ca.id ASC "
+                                + "LIMIT :limit OFFSET :offset")
+                .setParameter("limit", safePageSize)
+                .setParameter("offset", safePage * safePageSize);
+        for (final Query query : List.of(countQuery, idQuery)) {
+            query.setParameter("carId", carId).setParameter("offeredKind", CarQueries.KIND_OFFERED);
+            if (from != null) {
+                query.setParameter("from", from);
+            }
+            if (until != null) {
+                query.setParameter("until", until);
+            }
+        }
+        final long total = ((Number) countQuery.getSingleResult()).longValue();
+        final List<Long> ids = ((List<Number>) idQuery.getResultList()).stream()
+                .map(Number::longValue)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new Page<>(List.of(), safePage, safePageSize, total);
+        }
+        final List<CarAvailability> rows = em.createQuery(
+                        "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood WHERE la.id IN :ids "
+                                + "ORDER BY la.startInclusive ASC, la.id ASC",
+                        CarAvailability.class)
+                .setParameter("ids", ids)
+                .getResultList();
+        return new Page<>(rows, safePage, safePageSize, total);
+    }
+
+    @Override
+    public Optional<CarAvailability> findCurrentById(final long carId, final long availabilityId) {
+        final boolean current = !em.createNativeQuery(
+                        "SELECT ca.id FROM car_availability ca WHERE ca.id = :id AND ca.car_id = :carId " + IS_CURRENT)
+                .setParameter("id", availabilityId)
+                .setParameter("carId", carId)
+                .setParameter("offeredKind", CarQueries.KIND_OFFERED)
+                .getResultList()
+                .isEmpty();
+        return current ? findById(availabilityId) : Optional.empty();
+    }
+
+    @Override
+    public Optional<CarAvailability> reloadCurrentById(final long carId, final long availabilityId) {
+        final Optional<CarAvailability> current = findCurrentById(carId, availabilityId);
+        current.ifPresent(em::refresh);
+        return current;
+    }
+
+    @Override
+    @Transactional
+    public void delete(final long availabilityId) {
+        findById(availabilityId).ifPresent(em::remove);
     }
 
     @Override
@@ -157,7 +236,8 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
             return Collections.emptyList();
         }
         final StringBuilder jpql = new StringBuilder(
-                "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood WHERE la.car.id IN :carIds");
+                "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood "
+                        + "JOIN FETCH la.car c LEFT JOIN FETCH c.carModel WHERE c.id IN :carIds");
         if (minEndDate != null) {
             jpql.append(" AND la.endInclusive >= :minEndDate");
         }
@@ -174,21 +254,19 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
         if (carIds == null || carIds.isEmpty()) {
             return Map.of();
         }
-        final List<Object[]> rows = em.createQuery(
-                        "SELECT la.car.id, MIN(la.dayPrice) FROM CarAvailability la "
-                                + "WHERE la.car.id IN :carIds AND la.kind = :offeredKind "
-                                + "GROUP BY la.car.id",
-                        Object[].class)
+        @SuppressWarnings("unchecked")
+        final List<Object[]> rows = em.createNativeQuery(
+                        "SELECT la.car_id, MIN(la.day_price) FROM car_availability la "
+                                + "WHERE la.car_id IN (:carIds) AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
+                                + "AND " + CarQueries.decidesSomeDay("la", "today") + " "
+                                + "GROUP BY la.car_id")
                 .setParameter("carIds", carIds)
-                .setParameter("offeredKind", CarAvailability.Kind.OFFERED)
+                .setParameter("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)))
                 .getResultList();
         final Map<Long, BigDecimal> result = new HashMap<>();
         for (final Object[] row : rows) {
             final long carId = ((Number) row[0]).longValue();
-            final BigDecimal price = (BigDecimal) row[1];
-            if (price != null) {
-                result.put(carId, price);
-            }
+            result.put(carId, CarQueries.toBigDecimal(row[1]));
         }
         return result;
     }

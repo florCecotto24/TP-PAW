@@ -45,9 +45,7 @@ class ImageJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testDeleteImageRemovesRow() {
         // 1. Arrange
-        final Image created = dao.createImage("temp.jpg", "image/jpeg", new byte[] {1});
-        em.flush();
-        final long imageId = created.getId();
+        final long imageId = insertImage();
 
         // 2. Act
         dao.deleteImage(imageId);

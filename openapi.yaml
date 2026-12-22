@@ -20,6 +20,10 @@ openapi: 3.0.3
 #     securitySchemes.
 #   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
 #     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
+#   - Lo que sólo el dueño de un auto (o un admin) puede hacer con él o con sus
+#     sub-recursos da 403 a quien ve el auto y no puede hacerlo, y 404 a quien no
+#     lo ve: un auto que no está activo, o de un dueño bloqueado, sólo lo ven su
+#     dueño, los admins y quien tiene o tuvo una reserva de ese auto.
 #   - Tras autenticar con Basic o renovar con un Refresh token, el server
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
@@ -780,19 +784,28 @@ paths:
         (1) `status` sin `owner` y
         con autenticación admin → catálogo admin filtrado por esos estados
         (`status=all` → TODO el catálogo); (2) `owner` →
-        "autos de este usuario": si el llamante es ese
-        usuario o admin, ve cualquier estado (o el filtro `status` explícito que
-        mande); cualquier otro llamante ve solo `active` y no puede pasar
-        `status` (403); (3) browse público → siempre `active` únicamente.
+        "autos de este usuario": sin `status`, solo los `active`, la misma lista
+        para cualquier llamante; `status=active` es lo mismo, y cualquier otro
+        estado (o `status=all`, todos) es solo para ese usuario o un admin
+        (403 al resto). La lista pública de un dueño bloqueado está vacía; (3) `similarTo` → parecidos a un auto;
+        (4) `favoriteOf` → favoritos de un usuario; (5) sin ninguno de ésos, browse público → siempre
+        `active` únicamente.
+
+        Un filtro que el caso no aplica devuelve `400` con el nombre del parámetro, nunca se ignora:
+        el catálogo admin (1) sólo admite `status`; `similarTo` y `favoriteOf` no se combinan con otro
+        filtro ni con `sort`; `owner` admite `status`, `q`, `category`, `transmission`, `powertrain`,
+        `priceMin`, `priceMax`, `rating` y `sort`; el browse, todos los demás. `page` y `pageSize` valen
+        en todos. Un parámetro en blanco cuenta como ausente.
+
         `Accept` solo selecciona la representación entre las que ofrece cada
         caso y nunca modifica la membresía de la colección: `car.summary` en
-        los tres casos (default ante `*/*`) y `car.private` (con patente) solo
+        todos los casos (default ante `*/*`) y `car.private` (con patente) solo
         en el catálogo admin (1). Pedir una representación que el caso no
         ofrece devuelve `406`.
 
         **Representación embebida (patrón B):** esta URI es la colección
         *principal* de autos (browse, home, mis autos, admin): el body es la
-        lista de autos (teasers `CarSummaryDto` o `CarDto`),
+        lista de autos (teasers `CarSummaryDto` o, en el catálogo admin, `CarPrivateDto`),
         no links sueltos. Cada ítem trae `links.self` → `GET /cars/{id}`; no
         duplica el recurso en otra URN. Los autos similares son el filtro
         `similarTo` (URN en `car.links.similar`), no otra colección.
@@ -815,7 +828,10 @@ paths:
         - name: owner
           in: query
           schema: { type: string, format: uri }
-          description: 'URN del dueño (`?owner=/users/5`): sus autos; con la propia URN, los del llamante.'
+          description: >
+            URN del dueño (`?owner=/users/5`): sus autos activos, los mismos para cualquier llamante
+            (`user.links.cars`). Con `status=all`, todos los suyos, solo para él o un admin
+            (`links.owned-cars` de `user.private`).
         - name: favoriteOf
           in: query
           schema: { type: string, format: uri }
@@ -829,9 +845,10 @@ paths:
           schema: { type: string, format: uri }
           description: >
             URN canónica de un auto (`GET /cars/{id}`): devuelve autos activos
-            similares a ese (misma categoría, sin incluirlo), como resúmenes. La
-            URI completa se publica en `car.links.similar`. `pageSize` acota la
-            cantidad. URN inválida → `400`.
+            similares a ese (misma categoría, sin incluirlo), los mejor calificados
+            primero, como resúmenes. La URI completa se publica en
+            `car.links.similar`. `pageSize` vale 4 por defecto y como máximo. URN
+            inválida → `400`.
         - name: category
           in: query
           style: form
@@ -852,10 +869,12 @@ paths:
           description: Repetible, igual que `category`.
         - name: priceMin
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
+          description: Mínimo del `dayPrice` que muestra el resumen del auto. Mayor que `priceMax` → `400`.
         - name: priceMax
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
+          description: Máximo del `dayPrice` que muestra el resumen del auto.
         - name: priceMarket
           in: query
           style: form
@@ -890,22 +909,28 @@ paths:
         - name: from
           in: query
           schema: { type: string, format: date }
-          description: Inicio de la ventana de disponibilidad (wall date, `yyyy-MM-dd`; otro formato → `400`).
+          description: >
+            Inicio de la ventana de disponibilidad (wall date, `yyyy-MM-dd`; otro formato → `400`).
+            Con `from` y `until`, sólo los autos que se pueden reservar todos los días del rango. Con uno
+            solo, los que ofrecen algún día desde `from`, o hasta `until`.
         - name: until
           in: query
           schema: { type: string, format: date }
+          description: Fin de la ventana, inclusive. Si es anterior a `from`, se toman en orden.
         - name: flexible
           in: query
           schema: { type: boolean, default: false }
-          description: Activa búsqueda por ventana flexible; ignora `from`/`until`.
+          description: Activa búsqueda por ventana flexible. Con `from` o `until` → `400`.
         - name: flexMonth
           in: query
           schema: { type: string, pattern: '^\d{4}-\d{2}$' }
-          description: Mes de búsqueda flexible. Requerido cuando `flexible=true`.
+          description: Mes de búsqueda flexible, sólo con `flexible=true`. Sin él, `flexible=true` no filtra por disponibilidad.
         - name: flexDays
           in: query
           schema: { type: integer, minimum: 1, nullable: true }
-          description: Duración deseada dentro de `flexMonth`; omitido significa cualquier duración válida.
+          description: >
+            Duración deseada dentro de `flexMonth`; omitido significa cualquier duración válida. Más días
+            que los del mes, o sin `flexMonth` → `400`.
         - name: status
           in: query
           style: form
@@ -918,10 +943,9 @@ paths:
                 - type: string
                   enum: [all]
           description: >
-            Repetible. Filtro por estado. Solo el dueño (vía `owner` propio) o un admin pueden
-            filtrar por estado. Sin `owner`, cualquier `status` selecciona el catálogo admin
-            filtrado por esos estados y requiere admin; el valor especial único `all` lo trae
-            completo.
+            Repetible. Filtro por estado; el valor especial único `all` trae todos. Con `owner`,
+            `active` es público y los demás son solo para ese dueño o un admin. Sin `owner`,
+            cualquier `status` selecciona el catálogo admin y requiere admin.
         - name: sort
           in: query
           schema: { type: string, enum: [price_asc, price_desc, rating_desc, recent, name] }
@@ -930,10 +954,11 @@ paths:
             (default). Un token desconocido → `400`.
       security: []
       responses:
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: >
-            `status` sin `owner` sin ser admin, `status` con el `owner` de otro usuario sin ser admin,
+            `status` sin `owner` sin ser admin, un `status` distinto de `active` con el `owner` de otro usuario sin ser admin,
             o `favoriteOf` de otro usuario sin ser admin. Sin sesión, esos mismos casos responden `401`.
           content:
             application/vnd.paw.error.v1+json:
@@ -1013,8 +1038,9 @@ paths:
         `Accept: application/vnd.paw.car.private.v1+json` → detalle owner/admin (`CarPrivateDto`,
         con patente); 403 si no sos owner/admin.
         `Accept: application/vnd.paw.car.summary.v1+json` → teaser (`CarSummaryDto`).
-        Sin Accept de summary/private explícito se responde el detalle público.
-        Respuestas incluyen `ETag` derivado de `updatedAt` y el MIME negociado.
+        Entre varios tipos gana el de mayor `q`; a igual `q`, con un comodín o sin `Accept`, el detalle público.
+        Respuestas incluyen `ETag` derivado de `updatedAt`, la foto de portada, el modelo y el MIME negociado; el del
+        teaser suma el precio desde y su posición en el mercado.
       parameters:
         - name: Accept
           in: header
@@ -1030,7 +1056,7 @@ paths:
           description: Auto.
           headers:
             ETag:
-              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}`).
+              description: Versión de la representación (`car-{id}-{summary|detail|private}-{updatedAtMillis}-{coverPictureId|none}-{modelId|none}`; `summary` agrega `-{dayPrice|none}-{position-average-count|none}`).
               schema: { type: string }
             Vary:
               description: Negociación por `Accept`; varía también según quién pide (`Authorization`).
@@ -1049,19 +1075,36 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     patch:
       tags: [cars]
       summary: Transiciones de estado y campos editables del auto
       description: >
         Cambia el estado o los campos editables del auto según los atributos del body:
-        - Owner pausa/despausa → { "status": "paused" | "active" }.
+        - Owner pausa/despausa → { "status": "paused" | "active" }. Se pausa un auto `active`,
+          `lack_doc` o `unavailable`, y sólo el owner lo despausa: completar los documentos no
+          lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto.
+        - `unavailable` lo pone el server, no un PATCH: cada noche, un auto `active` sin días
+          reservables ni reservas por pagar pasa a ese estado. Vuelve a `active` (o a `lack_doc`)
+          al crear o editar un período con algún día reservable, al levantar un admin su pausa si tiene
+          alguno, o la noche siguiente.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
           (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
           estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
+          Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
+          Al despausarlo, un auto que estaba `paused` lo sigue estando. Los demás quedan `lack_doc`
+          si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba y sigue sin
+          días reservables, o `active`.
+          El dueño no levanta esa pausa aunque sea admin (403): lo hace otro.
+          Un admin no hace en un auto ajeno los cambios del dueño (`paused`, o `active` sobre `paused`): 403.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
         - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
+        - `modelUri` le da modelo a un auto que no tiene (el suyo fue rechazado); con modelo, 409
+          `car.model.alreadySet`. Acepta los mismos modelos que `POST /cars`: uno pendiente que elige un
+          admin queda aprobado, y uno que no existe da 404. Si era lo último que le faltaba a un auto
+          `lack_doc`, queda `active`. Se aplica antes que `status`, y no con el dueño bloqueado (403).
         El resource valida transición permitida y permisos (owner vs admin). El body se aplica
         entero o nada: si un campo falla, el estado tampoco cambia.
       requestBody:
@@ -1076,19 +1119,37 @@ paths:
             application/vnd.paw.car.private.v1+json:
               schema: { $ref: "#/components/schemas/CarPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: >-
+            Quien llama ve el auto, pero no puede hacer esto con él: no es el owner ni un admin, un admin pide
+            un cambio de estado del dueño (`car.statusTransition.forbidden`), el dueño pide uno de admin, o un admin
+            levanta la pausa de su propio auto. También si el dueño despausa sin CBU (`car.activate.cbuRequired`),
+            sin documento de identidad (`car.activate.identityRequired`) o bloqueado
+            (`car.activate.ownerBlocked`), y con `modelUri` si el dueño está bloqueado (`car.mutation.ownerBlocked`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >
-            Transición no permitida desde el estado actual, o intento de
-            desactivar vía PATCH (usar DELETE).
+            Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
+            DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
+            modelo (`car.activate.modelRequired`), o darle modelo a un auto que ya tiene (`car.model.alreadySet`)
+            o que está `deactivated` (`car.invalidStatusTransition`).
     delete:
       tags: [cars]
-      summary: Desactivar (soft-delete) el auto (owner)
+      summary: Dar de baja el auto (owner)
+      description: >
+        El auto deja de existir para el resto: un `GET` de esta URN o de sus fotos, períodos y
+        segmentos da 404 a un anónimo y a cualquier otro usuario, y un segundo `DELETE` también.
+        Lo siguen viendo el dueño, los admins y quien tuvo una reserva de ese auto, para que
+        `links.car` de esa reserva funcione.
       responses:
-        "204": { description: Desactivado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "204": { description: Dado de baja. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
             El auto tiene reservas pendientes, aceptadas o en curso; hay que
@@ -1103,24 +1164,26 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [cars]
-      summary: Períodos de disponibilidad efectivos del auto
+      summary: Períodos de disponibilidad vigentes del auto
       description: >
-        Devuelve las filas OFFERED efectivas (las que "ganan" por createdAt).
-        Para el calendario del rider. Admite ?month=YYYY-MM para la vista mensual.
+        Los períodos guardados que todavía deciden al menos un día (cada día es del
+        más nuevo que lo cubre), ordenados por fecha de inicio e iguales para todos.
+        Uno retirado, o tapado entero por otros más nuevos, no está. Con `from` o
+        `until`, los que tocan ese rango. Los días que se pueden reservar, ya
+        calculados, son `GET /cars/{id}/bookable-segments`.
 
         **Representación embebida (patrón B):** sub-colección de
-        `/cars/{id}/availabilities`; la lista *es* la vista de calendario y
-        necesita fechas/precios en un round-trip. Las filas normales tienen
-        `links.self` → `GET /cars/{id}/availabilities/{availabilityId}`. Con
-        `month`, cada ítem es un tramo calculado (los días seguidos que decide un
-        mismo período): no tiene `self`, porque no es un recurso; trae las fechas
-        del tramo, la ubicación pública en `startPointStreet` (calle y barrio, sin
-        número) y `links.availability` → el período del que sale, que es el que
-        se edita o retira.
+        `/cars/{id}/availabilities`, con fechas y precios en un round-trip. Cada
+        ítem tiene `links.self` → `GET /cars/{id}/availabilities/{availabilityId}`.
       parameters:
-        - name: month
+        - name: from
           in: query
-          schema: { type: string, pattern: '^\d{4}-\d{2}$' }
+          description: Primer día del rango. Un `until` anterior a `from` es un 400.
+          schema: { type: string, format: date }
+        - name: until
+          in: query
+          description: Último día del rango, inclusive.
+          schema: { type: string, format: date }
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeAvailabilities"
       security: []
@@ -1136,54 +1199,53 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/AvailabilityDto" }
         "204": { description: Colección vacía. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars]
-      summary: Crear un período de disponibilidad (owner)
-      description: Inserta una fila OFFERED. Valida lead time, overlaps, horizonte.
+      summary: Ofrecer un período o retirar días (owner)
+      description: >
+        Crea una fila, que decide sus días por encima de las anteriores. Sin `kind`, o con
+        `kind: offered`, un período ofrecido: valida lead time, overlaps y horizonte, y que no sea
+        más corto que el mínimo de días del auto (`car.minRentalDays.exceedsPeriod`). Con
+        `kind: withdrawn`, un retiro: solo lleva las fechas y deja sin ofrecer esos días, sin
+        importar de qué período sea cada uno. Puede empezar en el pasado, pero no terminar
+        después del horizonte de publicación (`carAvailability.beyondPublishHorizon`).
       requestBody:
         required: true
         content:
           application/vnd.paw.availability.v1+json:
-            schema: { $ref: "#/components/schemas/AvailabilityCreateDto" }
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/AvailabilityCreateDto"
+                - $ref: "#/components/schemas/AvailabilityWithdrawDto"
       responses:
         "201":
-          description: Período creado, con el número de calle (lo creó el dueño).
+          description: Fila creada, con el número de calle (la creó el dueño).
           headers:
             Location: { $ref: "#/components/headers/Location" }
           content:
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: >-
+            Quien llama ve el auto, pero no es el owner. También si el owner está bloqueado
+            (`car.mutation.ownerBlocked`) o, al ofrecer un período, no tiene un CBU válido
+            (`car.publish.cbuRequired`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
-            El modelo del auto todavía está pendiente de validación; los períodos se agregan cuando el modelo se valida.
-    delete:
-      tags: [cars]
-      summary: Retirar disponibilidad por rango de fechas (owner)
-      description: >
-        DELETE sobre la colección `/cars/{id}/availabilities` con query params
-        `from` y `until` (wall-local `YYYY-MM-DD`). Inserta una fila WITHDRAWN
-        que cubre el rango, sin importar de qué período sea cada día (retira un
-        tramo de la vista mensual). Si ningún día del rango está ofrecido, no
-        hace nada. Falla con 409 si hay reservas activas solapadas.
-      parameters:
-        - name: from
-          in: query
-          required: true
-          schema: { type: string, format: date }
-        - name: until
-          in: query
-          required: true
-          schema: { type: string, format: date }
-      responses:
-        "204": { description: Rango retirado. }
-        "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409":
-          description: Hay reservas activas que se solapan.
+            El auto no tiene modelo (`car.activate.modelRequired`), su modelo todavía está pendiente de validación
+            (`car.create.modelPending`; los períodos se agregan cuando el modelo se valida), hay reservas activas en esos días, o el retiro no tiene ningún día ofrecido
+            (`carAvailability.nothingToWithdraw`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /cars/{id}/availabilities/{availabilityId}:
     parameters:
@@ -1200,8 +1262,13 @@ paths:
         `availability.v1+json` (pública, sin número de calle, que muchas veces
         es el domicilio del dueño) y `availability.private.v1+json` (con el
         número, solo para el dueño del auto y los admins: cualquier otro recibe
-        403, o 401 sin sesión). Un comodín resuelve a la pública. Quien reserva
+        403, o 401 sin sesión). Un comodín, o ningún `Accept`, resuelve a la pública. Quien reserva
         recibe la dirección completa en la reserva.
+
+        La pública da los períodos de la lista: uno inexistente, de otro auto,
+        retirado o tapado entero por otros más nuevos es 404
+        (`carAvailability.notFound`), también para el dueño. La privada da además
+        las filas de un retiro y los períodos con los que se cotizó una reserva.
       security: []
       responses:
         "200":
@@ -1213,7 +1280,8 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     patch:
       tags: [cars]
       summary: Editar un período (owner)
@@ -1221,12 +1289,12 @@ paths:
         Edición parcial: los campos que no vienen en el body conservan su valor
         actual, y tiene que venir al menos uno. Solo cambia los días que decide
         este período: los días que decide un período más nuevo (por createdAt)
-        siguen con ese período. Si no cambian las fechas y ninguna reserva se
-        cotizó con este período, se actualiza en el lugar y conserva su URN. Si
-        cambian las fechas, o si una reserva lo usa (es la foto de su punto de
-        encuentro y horarios, que no cambia), el resultado son filas nuevas:
-        OFFERED para los días nuevos y WITHDRAWN para los que se quitan; la URN
-        del período resultante viene en `links.self` de la respuesta.
+        siguen con ese período. Los que el período suelta quedan sin ofrecer,
+        también si los cubre uno más viejo. Se actualiza en el lugar y conserva
+        su URN, salvo que una reserva se haya cotizado con él: es la foto de su
+        punto de encuentro y sus horarios, que no cambia, así que los datos
+        nuevos van en un período nuevo encima. La URN del período resultante
+        viene en `Content-Location` y en `links.self`.
       requestBody:
         required: true
         content:
@@ -1235,35 +1303,43 @@ paths:
       responses:
         "200":
           description: Período editado, con el número de calle.
+          headers:
+            Content-Location:
+              description: URN del período resultante, distinta de la pedida si una reserva usa el original.
+              schema: { type: string, format: uri }
           content:
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400":
           description: >-
-            Datos inválidos, un período retirado (`carAvailability.notOffered`), o fechas que ya cubre
-            entero un período más nuevo (`carAvailability.editHidden`).
+            Datos inválidos, o fechas que ya cubre entero un período más nuevo
+            (`carAvailability.editHidden`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: Hay reservas activas en los días que se quitan.
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
       description: >
-        Inserta filas WITHDRAWN sobre los días que este período todavía decide;
-        los días que decide un período más nuevo siguen con ese período. Falla
-        si hay reservas activas en esos días.
+        El período deja de existir (un `GET` o un segundo `DELETE` dan 404) y los días
+        que decidía quedan sin ofrecer, también si los cubre un período más viejo;
+        los que decide uno más nuevo siguen con ése. Si una reserva se cotizó con él,
+        conserva su precio y su punto de encuentro. Falla si hay reservas activas en
+        los días que decide.
       responses:
         "204": { description: Retirado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Hay reservas activas que se solapan (CarValidationException).
+          description: Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`).
 
   # --- Galería del auto (sub-recurso débil) ---
   /cars/{id}/bookable-segments:
@@ -1271,15 +1347,34 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [cars]
-      summary: Segmentos de días reservables para el selector de fechas del rider
+      summary: Segmentos de días reservables del auto, u ofrecidos para el calendario del dueño
       description: >
-        Colección acotada por diseño (los tramos de disponibilidad efectiva ya
-        publicados del auto desde "ahora"): sin paginación por page/pageSize,
+        Sin parámetros, los días que un rider puede reservar desde "ahora", iguales
+        para todos: sin los reservados, sin los que caen dentro del plazo de retiro
+        y ninguno si el auto no está activo o su modelo está pendiente de validación. `offered=true` da todos los días
+        ofrecidos, esos incluidos, para el calendario del dueño: solo para él y los
+        admins. Con `from` o `until`, los segmentos que tocan ese rango, enteros.
+        Colección acotada por diseño: sin paginación por page/pageSize,
         solo X-Total-Count con el tamaño de la lista devuelta.
         Los ítems son proyecciones calculadas (no recursos con URN propia); no
         aplica el patrón link-only. **Patrón B
         (valor embebido):** segmentos derivados de disponibilidad efectiva;
         no existen como `GET /bookable-segments/{id}`.
+      parameters:
+        - name: from
+          in: query
+          description: Primer día del rango. Un `until` anterior a `from` es un 400.
+          schema: { type: string, format: date }
+        - name: until
+          in: query
+          description: Último día del rango, inclusive.
+          schema: { type: string, format: date }
+        - name: offered
+          in: query
+          description: >-
+            `true`: todos los días ofrecidos, para el dueño del auto y los admins (401 sin sesión, 403 a
+            cualquier otro).
+          schema: { type: boolean, default: false }
       security: []
       responses:
         "200":
@@ -1291,8 +1386,11 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BookableSegmentDto" }
-        "204": { description: Sin segmentos reservables. }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "204": { description: Sin segmentos. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
 
   /cars/{id}/pictures:
     parameters:
@@ -1323,9 +1421,15 @@ paths:
                 items: { $ref: "#/components/schemas/PictureDto" }
         "204":
           description: Galería vacía.
+        "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars, files]
       summary: Agregar una imagen/video a la galería (owner)
+      description: >
+        La galería admite tantas fotos y videos, sumados, como al publicar
+        (`galleryMaxItems` de `GET /config`): con la galería llena, 400 con
+        `car.gallery.tooManyItems`.
+        Si era lo último que le faltaba a un auto `lack_doc`, el auto pasa a `active`.
       requestBody:
         required: true
         content:
@@ -1344,8 +1448,9 @@ paths:
             application/vnd.paw.picture.v1+json:
               schema: { $ref: "#/components/schemas/PictureDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}/pictures/{pictureId}:
@@ -1357,9 +1462,13 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [cars, files]
-      summary: Bytes de una imagen/video de la galería (público)
+      summary: Una imagen/video de la galería, sus metadatos o sus bytes (público)
       description: >
-        Única URN de cada foto de la galería. `links.cover` de autos y reservas
+        Única URN de cada foto de la galería, con dos representaciones.
+        `Accept: application/vnd.paw.picture.v1+json` → los metadatos (`PictureDto`),
+        iguales a su ítem en `GET /cars/{id}/pictures`. `image/*`, `video/*`, `*/*` o
+        sin `Accept` → los bytes, con su tipo real: un `<img>` o un `<video>` usa la
+        URN tal cual. `links.cover` de autos y reservas
         apunta acá (a la foto de portada: la primera con imagen según
         `displayOrder`) y se omite cuando el auto no tiene fotos. `size` aplica
         solo a imágenes: un video se sirve siempre completo.
@@ -1367,15 +1476,35 @@ paths:
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
-        "200": { $ref: "#/components/responses/BinaryFile" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "200":
+          description: Metadatos o bytes de la foto o el video, según `Accept`.
+          headers:
+            Vary:
+              description: Negociación por `Accept`; varía también según quién pide (`Authorization`).
+              schema: { type: string, example: "Accept, Authorization" }
+          content:
+            application/vnd.paw.picture.v1+json:
+              schema: { $ref: "#/components/schemas/PictureDto" }
+            image/*:
+              schema: { type: string, format: binary }
+            video/*:
+              schema: { type: string, format: binary }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
     delete:
       tags: [cars, files]
       summary: Quitar item de la galería (owner)
       responses:
         "204": { description: Quitado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: Es la única foto de un auto activo (`car.picture.lastOfActiveCar`); un video no la reemplaza.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   # --- Seguro del auto (sub-recurso binario débil) ---
   /cars/{id}/insurance:
@@ -1388,8 +1517,9 @@ paths:
         - bearerAuth: []
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
     put:
       tags: [cars, files]
       summary: Subir/reemplazar el seguro (owner)
@@ -1403,8 +1533,9 @@ paths:
       responses:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [cars, files]
@@ -1413,8 +1544,9 @@ paths:
         - bearerAuth: []
       responses:
         "204": { description: Quitado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
 
   /cars/{id}/earnings:
     parameters:
@@ -1905,10 +2037,10 @@ paths:
           in: query
           schema: { type: boolean }
           description: >
-            `false` lista las pendientes (solo admin: 401 sin sesión, 403 para el resto). Sin el parámetro, un admin
-            recibe todas y el resto solo las validadas: las pendientes nunca se muestran a un no-admin.
+            Omitido o `true` = marcas validadas (público). `false` = pendientes (solo admin: 401 sin sesión, 403
+            para el resto).
         - $ref: "#/components/parameters/page"
-        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/pageSizeCatalog"
       security: []
       responses:
         "200":
@@ -1922,6 +2054,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
         "204": { description: Colección vacía. }
+        "400": { description: "`validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -1956,8 +2089,8 @@ paths:
       tags: [catalog]
       summary: Detalle de marca
       description: >
-        Marcas validadas son públicas. Marcas pendientes (`validated = false`) solo las ve un admin;
-        para el resto de callers la API responde 404 (mismo cuerpo que marca inexistente).
+        Marcas validadas son públicas. Marcas pendientes (`validated = false`) las ven un admin y el dueño
+        de un auto de esa marca; para el resto de callers la API responde 404 (mismo cuerpo que marca inexistente).
       security: []
       responses:
         "200":
@@ -1987,10 +2120,18 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
-      description: Borra la fila pendiente.
+      description: >
+        Sólo una marca pendiente, que se borra con sus modelos. Los autos de esos modelos se quedan sin
+        modelo, como al rechazar un modelo.
       responses:
         "204": { description: Eliminada. }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: La marca ya está aprobada (`catalog.brand.validated`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /models:
     get:
@@ -2000,12 +2141,12 @@ paths:
         Única colección de modelos; cada uno tiene una sola URN canónica,
         `/models/{modelId}`. Los modelos de una marca son el filtro
         `brand=<URN de la marca>` (URI completa en `brand.links.models`), no una
-        segunda colección bajo la marca. Sin `brand`, devuelve todos los
-        modelos validados. `validated=false` (solo admin) devuelve los
-        pendientes: con `brand`, todos los de esa marca; sin `brand`, la cola de
-        moderación de todas las marcas, paginada con `page` / `pageSize`,
-        headers `Link` + `X-Total-Count`. Una `brand` pendiente da 404 a quien
-        no es admin, igual que una marca inexistente.
+        segunda colección bajo la marca; sin `brand`, son los de todas. Devuelve
+        los modelos validados o, con `validated=false` (solo admin), los
+        pendientes. Siempre paginada (`page` / `pageSize`, headers `Link` +
+        `X-Total-Count`) y ordenada por marca y nombre. Una `brand` pendiente da
+        404 a quien no puede leerla (mismas reglas que `GET /brands/{id}`), igual
+        que una marca inexistente.
 
         **Representación embebida (patrón B):** catálogo de referencia; cada
         `ModelDto` incluye `links.self`.
@@ -2019,7 +2160,7 @@ paths:
           schema: { type: boolean }
           description: Omitido o true = modelos validados (público). false = pendientes (admin).
         - $ref: "#/components/parameters/page"
-        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/pageSizeCatalog"
       security: []
       responses:
         "200":
@@ -2033,7 +2174,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
         "204": { description: Colección vacía. }
-        "400": { description: "`brand` no es una URN de marca válida." }
+        "400": { description: "`brand` no es una URN de marca válida, o `validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2073,9 +2214,9 @@ paths:
       tags: [catalog]
       summary: Detalle de modelo (URN canónica)
       description: >
-        Modelos validados son públicos. Modelos pendientes (`validated = false`) solo los ve un admin;
-        para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente). Los links
-        `model`, `brand` y `price-insight` de un auto se omiten mientras su modelo está pendiente.
+        Modelos validados son públicos. Modelos pendientes (`validated = false`) los ven un admin y el dueño
+        de un auto de ese modelo; para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente).
+        Un auto lleva los links `model`, `brand` y `price-insight` siempre que tiene modelo, también pendiente.
       security: []
       responses:
         "200":
@@ -2105,10 +2246,19 @@ paths:
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar modelo (admin)
+      description: >
+        Sólo un modelo pendiente. Si era el único de una marca también pendiente, la marca se borra con él.
+        Sus autos se quedan sin modelo: los `active` y `unavailable` pasan a `lack_doc`, los demás conservan
+        su estado, y sale un mail al dueño por cada auto que no esté `deactivated`.
       responses:
         "204": { description: Eliminado. }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: El modelo ya está aprobado (`catalog.model.validated`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /models/{modelId}/price-insight:
     parameters:
@@ -2118,13 +2268,13 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [catalog]
-      summary: Estadísticas de precio comparables para el modelo
+      summary: Estadísticas de precio de los autos del modelo
       description: >
-        Sin `excludeCar`, 204 (no hay auto de referencia a excluir). Con
-        `excludeCar` (URN del auto), agrega min/max/promedio de `dayPrice` entre los autos
-        elegibles del mismo modelo (catálogo validado, dueño no bloqueado, con
-        disponibilidad activa), excluyendo ese auto; 204 si no hay comparables.
-        Un modelo pendiente responde 404 a quien no es admin, como `GET /models/{modelId}`.
+        Mínimo, máximo y promedio de `dayPrice` entre los autos elegibles del modelo (catálogo
+        validado, dueño no bloqueado, con disponibilidad activa). Sin `excludeCar`, de todos,
+        si son al menos dos; con `excludeCar` (URN de un auto del modelo), de los demás, para
+        comparar ese auto con ellos. 204 si no alcanzan.
+        Un modelo pendiente responde 404 a quien no puede leerlo, como `GET /models/{modelId}`.
         `excludeCar` tiene que ser un auto que el caller puede leer (mismas reglas que
         `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
       parameters:
@@ -2132,7 +2282,8 @@ paths:
           in: query
           schema: { type: string, format: uri }
           description: >
-            Viene completo en `links.price-insight` del auto; el cliente sigue ese link.
+            Auto que queda afuera. Viene completo en `links.price-insight` del auto; el cliente sigue ese
+            link. El `links.price-insight` del modelo no lo lleva.
       security: []
       responses:
         "200":
@@ -2140,7 +2291,8 @@ paths:
           content:
             application/vnd.paw.pricemarketinsight.v1+json:
               schema: { $ref: "#/components/schemas/PriceMarketInsightDto" }
-        "204": { description: Sin auto de referencia o sin comparables. }
+        "204": { description: No hay autos suficientes. }
+        "400": { description: "`excludeCar` no es una URN de auto válida." }
         "404": { $ref: "#/components/responses/NotFound" }
 
   #############################################################################
@@ -2253,7 +2405,14 @@ components:
       schema: { type: integer, minimum: 1, maximum: 100, default: 8 }
       description: >
         Tamaño de página efectivo (clamp máx. 100). Default 8 para colecciones
-        generales (usuarios, reservas, favoritos, marcas).
+        generales (usuarios, reservas, favoritos).
+    pageSizeCatalog:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      description: >
+        Default 100 — marcas y modelos: un selector recorre el catálogo entero
+        por `Link: rel=next`.
     pageSizeBrowse:
       name: pageSize
       in: query
@@ -2350,6 +2509,18 @@ components:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     NotFound:
       description: 404 — El recurso no existe.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    CarForbidden:
+      description: 403 — Quien llama ve el auto, pero no puede hacer esto con él.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    CarNotFound:
+      description: >-
+        404 — El auto no existe o quien llama no lo puede ver, o el auto no tiene
+        el sub-recurso pedido.
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -2567,7 +2738,14 @@ components:
             Con foto, lleva `?v=` con la versión de la foto actual: una foto nueva es un link nuevo
             (el `ETag` del binario se queda). Sin foto, sin `v`. El cliente usa el link tal cual y le
             agrega `size`.
-        cars: { type: string, format: uri }
+        cars:
+          type: string
+          format: uri
+          description: "Sus autos activos: `GET /cars?owner=<URN>`."
+        owned-cars:
+          type: string
+          format: uri
+          description: "Solo en `user.private`: todos sus autos, en cualquier estado (`GET /cars?owner=<URN>&status=all`)."
         reservations: { type: string, format: uri }
         owned-reservations: { type: string, format: uri }
         favorites: { type: string, format: uri }
@@ -2592,7 +2770,7 @@ components:
 
     AvailabilityLinks:
       type: object
-      description: Links of an availability period, a month stretch or a bookable segment. Only a stored period has self.
+      description: Links of an availability period or a bookable segment. Only the period has self.
       additionalProperties: false
       properties:
         self: { type: string, format: uri }
@@ -2977,16 +3155,17 @@ components:
     PriceMarketPosition:
       type: string
       enum: [below_market, at_market, above_market]
-      description: Consumer browse card badge relative to same brand/model market average.
+      description: Precio de un auto frente al promedio de los de su marca y modelo (por debajo, en línea, por encima).
 
     CarSummaryDto:
       type: object
       description: >
         Teaser para colecciones (`Accept: application/vnd.paw.car.summary.v1+json`).
-        Browse, favoritos y "mis autos" usan esta vista; el detalle completo es `CarDto`.
+        Browse, similares, favoritos, "mis autos", el catálogo del admin y `GET /cars/{id}` dan el mismo teaser de un
+        auto, con los mismos campos y links; el detalle completo es `CarDto`.
       properties:
-        brandName: { type: string }
-        modelName: { type: string }
+        brandName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
+        modelName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
         year: { type: integer, nullable: true }
         status: { $ref: "#/components/schemas/CarStatus" }
         minimumRentalDays: { type: integer }
@@ -2996,57 +3175,60 @@ components:
           nullable: true
           description: Lowest active day price when published.
         modelValidated: { type: boolean }
-        priceMarketPositionModifier:
+        priceMarketPosition:
           allOf:
             - $ref: "#/components/schemas/PriceMarketPosition"
           nullable: true
-        marketAveragePrice: { type: number, nullable: true }
-        marketSampleCount: { type: integer, format: int64, nullable: true }
-        links:
-          allOf:
-            - $ref: "#/components/schemas/CarLinks"
           description: >
-            self, owner, cover (browse), pictures, availabilities, bookable-segments,
-            insurance, reviews, similar; model, brand y price-insight solo cuando el
-            teaser se sirve desde el recurso completo (GET /cars/{id} con Accept summary).
-
-    CarDto:
-      type: object
-      description: >
-        Detalle público (`Accept: application/vnd.paw.car.v1+json`). El campo `plate`
-        es siempre null / omitible — la patente solo viaja en `CarPrivateDto`.
-      properties:
-        plate: { type: string, nullable: true, description: Siempre null en la representación pública. }
-        year: { type: integer, nullable: true }
-        powertrain: { $ref: "#/components/schemas/Powertrain" }
-        transmission: { $ref: "#/components/schemas/Transmission" }
-        type: { $ref: "#/components/schemas/CarType" }
-        status: { $ref: "#/components/schemas/CarStatus" }
-        description: { type: string, nullable: true }
-        minimumRentalDays: { type: integer }
-        ratingAvg: { type: number, nullable: true }
-        dayPrice:
-          type: number
-          nullable: true
-          description: Lowest active day price; populated on browse card projections only.
-        brandName: { type: string }
-        modelName: { type: string }
-        modelValidated: { type: boolean }
-        hasInsurance: { type: boolean }
+            Posición del precio desde de este auto frente al promedio de su marca y modelo; null sin precio o
+            sin autos con los que compararlo. Las cifras son de `price-insight`.
         priceMarketPositionModifier:
           allOf:
             - $ref: "#/components/schemas/PriceMarketPosition"
           nullable: true
-          description: Consumer browse/favorites cards when comparable market data exists.
+          deprecated: true
+          description: Mismo valor que `priceMarketPosition`.
         marketAveragePrice:
           type: number
           nullable: true
-          description: Same brand/model market average day price backing the badge.
+          deprecated: true
+          description: Es de `price-insight` (`links.price-insight`).
         marketSampleCount:
           type: integer
           format: int64
           nullable: true
-          description: Number of comparable active listings used for the badge.
+          deprecated: true
+          description: Es de `price-insight` (`links.price-insight`).
+        links:
+          allOf:
+            - $ref: "#/components/schemas/CarLinks"
+          description: >
+            self, owner, pictures, availabilities, bookable-segments, insurance, reviews, similar; cover si el
+            auto tiene foto; model, brand y price-insight si tiene modelo (un auto cuyo modelo fue rechazado no
+            tiene).
+
+    CarDto:
+      type: object
+      description: >
+        Detalle público (`Accept: application/vnd.paw.car.v1+json`). No tiene la patente, que
+        solo viaja en `CarPrivateDto`.
+      properties:
+        year: { type: integer, nullable: true }
+        powertrain: { $ref: "#/components/schemas/Powertrain" }
+        transmission: { $ref: "#/components/schemas/Transmission" }
+        type:
+          allOf:
+            - $ref: "#/components/schemas/CarType"
+          nullable: true
+          description: El del modelo; null sin modelo.
+        status: { $ref: "#/components/schemas/CarStatus" }
+        description: { type: string, nullable: true }
+        minimumRentalDays: { type: integer }
+        ratingAvg: { type: number, nullable: true }
+        brandName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
+        modelName: { type: string, nullable: true, description: Null si se rechazó su marca o su modelo. }
+        modelValidated: { type: boolean }
+        hasInsurance: { type: boolean }
         createdAt: { type: string, format: date-time }
         links:
           allOf:
@@ -3074,8 +3256,8 @@ components:
         description: { type: string, maxLength: 200 }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365, default: 1 }
         # Catálogo: por URN de modelo existente o, sin `modelUri`, con los tres: marca, modelo y tipo.
-        brandName: { type: string }
-        modelName: { type: string }
+        brandName: { type: string, minLength: 2, maxLength: 30 }
+        modelName: { type: string, maxLength: 30 }
         type: { $ref: "#/components/schemas/CarType" }
         modelUri:
           type: string
@@ -3089,6 +3271,10 @@ components:
       description: Transiciones de estado y ediciones parciales del auto.
       properties:
         status: { $ref: "#/components/schemas/CarStatus" }
+        modelUri:
+          type: string
+          format: uri
+          description: URN de un modelo del catálogo (`/models/{modelId}`), sólo para un auto sin modelo.
         description: { type: string, maxLength: 200, description: Vacía la borra. }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 
@@ -3101,30 +3287,28 @@ components:
         startPointStreet: { type: string, description: Calle del punto de retiro, sin la altura. }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
-        kind: { type: string, enum: [offered, withdrawn] }
         links:
           allOf:
             - $ref: "#/components/schemas/AvailabilityLinks"
-          description: >
-            car and neighborhood links. A stored period has self; a computed
-            month stretch has no self (it is not a resource) and links the
-            period it comes from as availability.
+          description: self, car, neighborhood.
 
     AvailabilityPrivateDto:
       description: >
         Representación privada (`Accept: application/vnd.paw.availability.private.v1+json`), para el
         dueño del auto y admins: la pública más la altura del punto de retiro, que suele ser la casa
-        del dueño. Quien reserva la recibe en la reserva.
+        del dueño (quien reserva la recibe en la reserva), y si la fila ofrece sus días o los retira.
       allOf:
         - $ref: "#/components/schemas/AvailabilityDto"
         - type: object
           properties:
             startPointNumber: { type: string, nullable: true, description: Null si no la cargó. }
+            kind: { type: string, enum: [offered, withdrawn] }
 
     AvailabilityCreateDto:
       type: object
       required: [startDate, endDate, dayPrice, startPointStreet, neighborhoodUri, checkInTime, checkOutTime]
       properties:
+        kind: { type: string, enum: [offered], default: offered, description: Solo en el POST. }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }
@@ -3133,6 +3317,14 @@ components:
         neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
+
+    AvailabilityWithdrawDto:
+      type: object
+      required: [kind, startDate, endDate]
+      properties:
+        kind: { type: string, enum: [withdrawn] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
 
     PictureDto:
       type: object
@@ -3143,24 +3335,28 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/PictureLinks"
-          description: self (bytes), car.
+          description: self (metadatos o bytes, según `Accept`), car.
 
     BookableSegmentDto:
       type: object
       description: >
         Recurso de solo lectura, sin URN propia (no es una entidad de dominio): una fila
-        agregada de disponibilidad efectiva para el selector de fechas del rider.
+        agregada de disponibilidad efectiva para el selector de fechas del rider y el
+        calendario del dueño.
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
         dayPrice: { type: number, nullable: true }
         checkInTime: { type: string, nullable: true, example: "10:00" }
         checkOutTime: { type: string, nullable: true, example: "10:00" }
-        location: { type: string }
+        location:
+          type: string
+          description: Calle del retiro, sin la altura, y nombre del barrio si el período tiene uno.
         links:
           allOf:
             - $ref: "#/components/schemas/AvailabilityLinks"
-          description: neighborhood, availability (URN del período), car (opcional).
+          description: >
+            car y availability (URN del período); neighborhood siempre que `location` nombra un barrio.
 
     # ----- RESERVATION -----
     ReservationStatus:
@@ -3335,7 +3531,10 @@ components:
       type: object
       required: [validated]
       properties:
-        validated: { type: boolean, example: true }
+        validated:
+          type: boolean
+          enum: [true]
+          description: Sólo `true`; cualquier otro valor, o su ausencia, es 400.
     ModelDto:
       type: object
       properties:
@@ -3351,9 +3550,8 @@ components:
     PriceMarketInsightDto:
       type: object
       description: >
-        Estadísticas de `dayPrice` entre autos comparables (mismo par
-        marca/modelo, catálogo validado, dueño no bloqueado, con disponibilidad
-        activa), excluyendo el auto de referencia.
+        Estadísticas de `dayPrice` de los autos de un modelo (catálogo validado, dueño no
+        bloqueado, con disponibilidad activa), sin el auto de `excludeCar` si se pidió.
       properties:
         minPrice: { type: number }
         maxPrice: { type: number }
@@ -3362,7 +3560,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/SelfLinks"
-          description: self (URI canónica del insight bajo el modelo).
+          description: self (la URL pedida, con su `excludeCar` si lo tenía).
 
     ModelCreateDto:
       type: object

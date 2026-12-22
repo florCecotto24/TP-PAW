@@ -12,7 +12,9 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
@@ -25,6 +27,8 @@ class CarModelServiceImplTest {
 
     @Mock
     private CarModelDao carModelDao;
+    @Mock
+    private CarBrandService carBrandService;
 
     @InjectMocks
     private CarModelServiceImpl carModelService;
@@ -37,6 +41,11 @@ class CarModelServiceImplTest {
                 .validated(validated)
                 .type(Car.Type.SEDAN)
                 .build();
+    }
+
+    private void givenTheBrandExists() {
+        Mockito.when(carBrandService.findById(BRAND_ID)).thenReturn(
+                Optional.of(CarBrand.builder().id(BRAND_ID).name("Honda").validated(true).build()));
     }
 
     @Test
@@ -144,6 +153,7 @@ class CarModelServiceImplTest {
     @Test
     void testCreateUnvalidatedAnswersConflictWhenAConcurrentRequestCreatesItFirst() {
         // 1. Arrange — the lookup finds nothing, but the insert hits the unique (brand, name).
+        givenTheBrandExists();
         Mockito.when(carModelDao.findByBrandIdAndNameIgnoreCase(BRAND_ID, "Accord")).thenReturn(Optional.empty());
         Mockito.when(carModelDao.create(BRAND_ID, "Accord", false, Car.Type.SEDAN))
                 .thenThrow(new DataIntegrityViolationException("car_models_brand_name_lower_uidx"));
@@ -151,5 +161,66 @@ class CarModelServiceImplTest {
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarModelConflictException.class,
                 () -> carModelService.createUnvalidated(BRAND_ID, "Accord", Car.Type.SEDAN));
+    }
+
+    @Test
+    void testCreateUnvalidatedCreatesAPendingModelOfTheBrand() {
+        // 1. Arrange
+        final CarModel created = sampleModel(99L, "Prelude", false);
+        givenTheBrandExists();
+        Mockito.when(carModelDao.findByBrandIdAndNameIgnoreCase(BRAND_ID, "Prelude")).thenReturn(Optional.empty());
+        Mockito.when(carModelDao.create(BRAND_ID, "Prelude", false, Car.Type.COUPE)).thenReturn(created);
+
+        // 2. Act
+        final Optional<CarModel> result = carModelService.createUnvalidated(BRAND_ID, " Prelude ", Car.Type.COUPE);
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(created), result);
+    }
+
+    @Test
+    void testCreateUnvalidatedRejectsAModelOfAMissingBrand() {
+        // 1. Arrange
+        Mockito.when(carBrandService.findById(BRAND_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarBrandNotFoundException.class,
+                () -> carModelService.createUnvalidated(BRAND_ID, "Accord", Car.Type.SEDAN));
+    }
+
+    @Test
+    void testMarkAsValidatedApprovesThePendingModel() {
+        // 1. Arrange
+        final CarModel pending = sampleModel(8L, "Prologue", false);
+        Mockito.when(carModelDao.findById(8L)).thenReturn(Optional.of(pending));
+
+        // 2. Act
+        final CarModel approved = carModelService.markAsValidated(8L);
+
+        // 3. Assert
+        Assertions.assertSame(pending, approved);
+        Assertions.assertTrue(approved.isValidated());
+    }
+
+    @Test
+    void testFindByIdForUpdateReturnsTheLockedModel() {
+        // 1. Arrange
+        final CarModel locked = sampleModel(8L, "Waiting", false);
+        Mockito.when(carModelDao.findByIdForUpdate(8L)).thenReturn(Optional.of(locked));
+
+        // 2. Act
+        final Optional<CarModel> result = carModelService.findByIdForUpdate(8L);
+
+        // 3. Assert
+        Assertions.assertSame(locked, result.orElseThrow());
+    }
+
+    @Test
+    void testMarkAsValidatedRejectsAnUnknownModel() {
+        // 1. Arrange
+        Mockito.when(carModelDao.findById(8L)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> carModelService.markAsValidated(8L));
     }
 }
