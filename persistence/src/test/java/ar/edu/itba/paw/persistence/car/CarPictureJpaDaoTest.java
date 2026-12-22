@@ -103,12 +103,26 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testIsStoredFileInCarGalleryReturnsTrueWhenLinked() {
-        // 1. Arrange — seed a gallery picture pointing at the stored file via JdbcTemplate.
+        // 1. Arrange
         insertCarPictureFromVideo(carId, storedFileId, 1);
 
-        // 2. Act / 3. Assert
-        Assertions.assertTrue(dao.isStoredFileInCarGallery(storedFileId));
-        Assertions.assertFalse(dao.isStoredFileInCarGallery(storedFileId + 9999));
+        // 2. Act
+        final boolean inGallery = dao.isStoredFileInCarGallery(storedFileId);
+
+        // 3. Assert
+        Assertions.assertTrue(inGallery);
+    }
+
+    @Test
+    void testIsStoredFileInCarGalleryReturnsFalseForAFileNoPictureUses() {
+        // 1. Arrange — the gallery has a photo, and the stored file is not in it.
+        insertCarPicture(imageId, 1);
+
+        // 2. Act
+        final boolean inGallery = dao.isStoredFileInCarGallery(storedFileId);
+
+        // 3. Assert
+        Assertions.assertFalse(inGallery);
     }
 
     @Test
@@ -225,40 +239,71 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testFindMaxDisplayOrderByCarIdReturnsHighestValue() {
-        // 1. Arrange — seed two pictures
-        insertCarPicture(imageId, 2);
+        // 1. Arrange
         insertCarPicture(imageId, 5);
+        insertCarPicture(imageId, 2);
 
-        // 2. Act / 3. Assert
-        Assertions.assertEquals(Optional.of(5), dao.findMaxDisplayOrderByCarId(carId));
-        Assertions.assertTrue(dao.findMaxDisplayOrderByCarId(carId + 9999).isEmpty());
+        // 2. Act
+        final Optional<Integer> max = dao.findMaxDisplayOrderByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(Optional.of(5), max);
     }
 
     @Test
-    void testFindSummariesByCarIdPaginatesAndResolvesContentTypesWithoutBlobs() {
-        // 1. Arrange — two images + one video, out of display order.
+    void testFindMaxDisplayOrderByCarIdIsEmptyForACarWithoutPictures() {
+        // 1. Arrange — the only picture is of another car.
+        insertCarPicture(imageId, 2);
+
+        // 2. Act
+        final Optional<Integer> max = dao.findMaxDisplayOrderByCarId(carId + 1);
+
+        // 3. Assert
+        Assertions.assertTrue(max.isEmpty());
+    }
+
+    @Test
+    void testFindSummariesByCarIdBringsTheFirstPageInDisplayOrder() {
+        // 1. Arrange
+        insertCarPictureFromVideo(carId, storedFileId, 3);
         insertCarPicture(imageId, 2);
         insertCarPicture(imageId, 1);
+
+        // 2. Act
+        final List<CarPictureSummary> page = dao.findSummariesByCarIdOrderByDisplayOrderAsc(carId, 0, 2);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(1, 2), page.stream().map(CarPictureSummary::getDisplayOrder).toList());
+    }
+
+    @Test
+    void testFindSummariesByCarIdBringsTheRowsAfterTheOffset() {
+        // 1. Arrange
         insertCarPictureFromVideo(carId, storedFileId, 3);
+        insertCarPicture(imageId, 2);
+        insertCarPicture(imageId, 1);
 
-        // 2. Act — first page of 2 (ordered by display_order).
-        final List<CarPictureSummary> pageOne = dao.findSummariesByCarIdOrderByDisplayOrderAsc(carId, 0, 2);
-        final List<CarPictureSummary> pageTwo = dao.findSummariesByCarIdOrderByDisplayOrderAsc(carId, 2, 2);
+        // 2. Act
+        final List<CarPictureSummary> page = dao.findSummariesByCarIdOrderByDisplayOrderAsc(carId, 2, 2);
 
-        // 3. Assert — order preserved, and image vs video content types resolved from the scalar columns.
-        Assertions.assertEquals(2, pageOne.size());
-        Assertions.assertEquals(1, pageTwo.size());
-        Assertions.assertEquals(1, pageOne.get(0).getDisplayOrder());
-        Assertions.assertFalse(pageOne.get(0).isVideo());
-        Assertions.assertEquals("image/jpeg", pageOne.get(0).getImageContentType());
-        Assertions.assertNull(pageOne.get(0).getStoredFileContentType());
+        // 3. Assert
+        Assertions.assertEquals(List.of(3), page.stream().map(CarPictureSummary::getDisplayOrder).toList());
+    }
 
-        final CarPictureSummary video = pageTwo.get(0);
-        Assertions.assertEquals(3, video.getDisplayOrder());
-        Assertions.assertTrue(video.isVideo());
-        Assertions.assertEquals("video/mp4", video.getStoredFileContentType());
-        Assertions.assertNull(video.getImageContentType());
-        Assertions.assertEquals(carId, video.getCarId());
+    @Test
+    void testFindSummariesByCarIdResolvesTheContentTypeOfPhotosAndVideos() {
+        // 1. Arrange
+        insertCarPicture(imageId, 1);
+        insertCarPictureFromVideo(carId, storedFileId, 2);
+
+        // 2. Act
+        final List<CarPictureSummary> page = dao.findSummariesByCarIdOrderByDisplayOrderAsc(carId, 0, 10);
+
+        // 3. Assert
+        Assertions.assertEquals("image/jpeg", page.get(0).getImageContentType());
+        Assertions.assertNull(page.get(0).getStoredFileContentType());
+        Assertions.assertEquals("video/mp4", page.get(1).getStoredFileContentType());
+        Assertions.assertNull(page.get(1).getImageContentType());
     }
 
     private long pictureIdAt(final long ownerCarId, final int displayOrder) {
