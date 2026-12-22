@@ -72,32 +72,14 @@ export function uploadIdentityDocument(
 }
 
 // ---- Catálogo ----
-/**
- * Todas las marcas del catálogo. {@code GET /brands} pagina (máx. 100); hay ~190+
- * en la DB local, así que se siguen los {@code Link: next} hasta completar.
- */
-export async function fetchBrands(): Promise<ApiResponse<BrandDto[]>> {
-  const first = await sessionClient.get<BrandDto[]>(getCollectionPath('brands'), {
-    accept: MediaTypes.brand,
-    query: { page: 1, pageSize: 100 },
-  });
-  if (!first.page.next) {
-    return { ...first, data: first.data ?? [] };
-  }
-  const rest = await followAllPages<BrandDto>(sessionClient, first.page.next, {
-    accept: MediaTypes.brand,
-  });
-  return {
-    ...rest,
-    data: [...(first.data ?? []), ...(rest.data ?? [])],
-  };
+/** Every brand of the catalog, page after page: the picker shows the whole list. */
+export function fetchBrands(): Promise<ApiResponse<BrandDto[]>> {
+  return followAllPages<BrandDto>(sessionClient, getCollectionPath('brands'), { accept: MediaTypes.brand });
 }
 
-/** Modelos de una marca: se navega su link `models` (hipervínculo, no URL armada). */
+/** Every model of a brand, page after page from its `models` link. */
 export function fetchModels(brand: BrandDto): Promise<ApiResponse<ModelDto[]>> {
-  return sessionClient.follow<ModelDto[]>(brand.links.models, {
-    accept: MediaTypes.model,
-  });
+  return followAllPages<ModelDto>(sessionClient, brand.links.models, { accept: MediaTypes.model });
 }
 
 export function createBrand(name: string): Promise<ApiResponse<BrandDto>> {

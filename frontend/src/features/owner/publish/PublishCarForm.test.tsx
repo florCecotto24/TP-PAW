@@ -112,6 +112,7 @@ describe('PublishCarForm', () => {
   afterEach(() => {
     cleanup();
     vi.resetAllMocks();
+    vi.unstubAllGlobals();
     useSessionStore.setState({ status: 'anonymous' });
   });
 
@@ -152,6 +153,39 @@ describe('PublishCarForm', () => {
     expect(screen.getByText('Mínimo rechazado')).toBeTruthy();
     expect(screen.getByText('Descripción rechazada')).toBeTruthy();
     expect(document.getElementById('publishPlate')).toHaveFocus();
+  });
+
+  it('testABrandWithMoreModelsThanAPageOffersThemAll', async () => {
+    // 1.Arrange
+    const fiat = {
+      name: 'Fiat',
+      validated: true,
+      links: { self: '/brands/1', models: 'http://localhost/api/models?brand=1' },
+    } as unknown as BrandDto;
+    const lastPage = 'http://localhost/api/models?brand=1&page=2&pageSize=8';
+    const pageOf = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => ({
+        name: `Modelo ${from + i}`,
+        validated: true,
+        links: { self: `/models/${from + i}` },
+      }));
+    vi.stubGlobal('fetch', async (url: string) =>
+      url === lastPage
+        ? new Response(JSON.stringify(pageOf(9, 10)))
+        : new Response(JSON.stringify(pageOf(1, 8)), { headers: { Link: `<${lastPage}>; rel="next"` } }));
+    const actual = await vi.importActual<typeof import('../api')>('../api');
+    vi.mocked(api.fetchBrands).mockResolvedValue(ok([fiat]));
+    vi.mocked(api.fetchModels).mockImplementation(actual.fetchModels);
+    await renderForm();
+    fireEvent.click(document.getElementById('publishBrand') as HTMLButtonElement);
+
+    // 2.Act
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fiat' })); });
+    fireEvent.click(document.getElementById('publishModel') as HTMLButtonElement);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Modelo 10' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Modelo \d+$/ })).toHaveLength(10);
   });
 
   it('testServerErrorsFocusTheFirstFieldOnScreenWhateverTheirOrder', async () => {
