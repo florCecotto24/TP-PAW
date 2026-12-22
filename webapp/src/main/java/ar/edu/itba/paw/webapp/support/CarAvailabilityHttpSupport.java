@@ -18,6 +18,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
+import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -138,13 +139,8 @@ public final class CarAvailabilityHttpSupport {
             final UriInfo uriInfo) {
         requireCarExists(carId);
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
-        final CarAvailability current = carAvailabilityService.getCurrentForCar(carId, availabilityId);
-        form.fillMissingFrom(current, current.getNeighborhoodId()
-                .map(id -> RestUriUtils.neighborhoodUri(uriInfo, id).toString())
-                .orElse(null));
-        formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
-                viewer.getUserId(), carId, availabilityId, toInput(form), Instant.now());
+                viewer.getUserId(), carId, availabilityId, toPatch(form), Instant.now());
         // A period a reservation uses is edited in a new row, so the result may have another URN.
         return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
                 .contentLocation(RestUriUtils.carAvailabilityUri(uriInfo, carId, updated.getId()))
@@ -176,6 +172,19 @@ public final class CarAvailabilityHttpSupport {
                         .header("X-Total-Count", totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
+    }
+
+    private static AvailabilityPatchCommand toPatch(final AvailabilityCreateForm form) {
+        return AvailabilityPatchCommand.builder()
+                .startDate(form.getStartDate())
+                .endDate(form.getEndDate())
+                .dayPrice(form.getDayPrice())
+                .startPointStreet(form.getStartPointStreet())
+                .startPointNumber(form.getStartPointNumber())
+                .neighborhoodId(RestUriUtils.parseNeighborhoodId(form.getNeighborhoodUri()).orElse(null))
+                .checkInTime(form.getCheckInTime())
+                .checkOutTime(form.getCheckOutTime())
+                .build();
     }
 
     private static AvailabilityCreateInput toInput(final AvailabilityCreateForm form) {

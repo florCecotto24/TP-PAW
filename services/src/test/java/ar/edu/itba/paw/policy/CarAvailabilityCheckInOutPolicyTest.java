@@ -10,6 +10,9 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.env.Environment;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarValidationException;
+
 @ExtendWith(MockitoExtension.class)
 class CarAvailabilityCheckInOutPolicyTest {
 
@@ -99,5 +102,41 @@ class CarAvailabilityCheckInOutPolicyTest {
         // 2.Act / 3.Assert: 4h exact passes; 3h59m fails.
         Assertions.assertTrue(policy.hasMinimumGap(LocalTime.of(8, 0), LocalTime.of(12, 0)));
         Assertions.assertFalse(policy.hasMinimumGap(LocalTime.of(8, 0), LocalTime.of(11, 59)));
+    }
+
+    @Test
+    void testValidateTimesAcceptsTheMinimumGap() {
+        // 1.Arrange
+        final CarAvailabilityCheckInOutPolicy policy = new CarAvailabilityCheckInOutPolicyImpl(environment);
+
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> policy.validateTimes(LocalTime.of(8, 0), LocalTime.of(14, 0)));
+    }
+
+    @Test
+    void testValidateTimesRejectsACheckOutThatIsNotAfterTheCheckIn() {
+        // 1.Arrange
+        final CarAvailabilityCheckInOutPolicy policy = new CarAvailabilityCheckInOutPolicyImpl(environment);
+
+        // 2.Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> policy.validateTimes(LocalTime.of(10, 0), LocalTime.of(10, 0)));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN, ex.getMessageCode());
+    }
+
+    @Test
+    void testValidateTimesRejectsAGapBelowTheMinimum() {
+        // 1.Arrange
+        final CarAvailabilityCheckInOutPolicy policy = new CarAvailabilityCheckInOutPolicyImpl(environment);
+
+        // 2.Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> policy.validateTimes(LocalTime.of(8, 0), LocalTime.of(13, 59)));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_CHECKINOUT_MIN_GAP, ex.getMessageCode());
+        Assertions.assertArrayEquals(new Object[]{6}, ex.getMessageArgs());
     }
 }

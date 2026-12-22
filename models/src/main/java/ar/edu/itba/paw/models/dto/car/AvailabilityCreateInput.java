@@ -12,10 +12,8 @@ import java.util.Optional;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 
 /**
- * Owner-side input for the create-listing / edit-availability flows. Holds the same fields the
- * controller's {@code CreateCarAvailabilityForm} and {@code CarAvailabilityEditForm} hand off
- * to the service, in a transport-neutral shape so {@link ar.edu.itba.paw.services.car.CarAvailabilityService}
- * does not depend on web-tier types.
+ * All the terms of an availability period, in a transport-neutral shape so
+ * {@link ar.edu.itba.paw.services.car.CarAvailabilityService} does not depend on web-tier types.
  *
  * <p>The {@code periodPrices} list mirrors {@code periods} positionally and may be shorter or
  * contain nulls: callers fall back to {@link #pricePerDay()} for any missing slot.</p>

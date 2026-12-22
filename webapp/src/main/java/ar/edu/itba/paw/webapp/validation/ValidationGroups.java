@@ -40,7 +40,7 @@ public final class ValidationGroups {
     public interface OnWithdrawAvailability {
     }
 
-    /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}, before the absent fields are filled in. */
+    /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}: the fields sent; the absent ones are null. */
     public interface OnPatchAvailability {
     }
 

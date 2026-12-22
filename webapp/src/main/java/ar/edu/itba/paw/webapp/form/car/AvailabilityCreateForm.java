@@ -22,8 +22,11 @@ import ar.edu.itba.paw.webapp.validation.constraint.reservation.CheckOutAfterChe
 
 /** REST body for availability create/edit ({@code AvailabilityCreateDto}). */
 @AvailabilityPatchHasField(groups = ValidationGroups.OnPatchAvailability.class)
-@CheckOutAfterCheckIn(groups = ValidationGroups.OnCreateListing.class)
-@EndDateOnOrAfterStartDate(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
+@CheckOutAfterCheckIn(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnPatchAvailability.class})
+@EndDateOnOrAfterStartDate(groups = {
+        ValidationGroups.OnCreateListing.class,
+        ValidationGroups.OnWithdrawAvailability.class,
+        ValidationGroups.OnPatchAvailability.class})
 public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
 
     /** What a {@code POST} creates: {@code offered} (also when absent) or {@code withdrawn}. */
@@ -40,21 +43,28 @@ public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
     private LocalDate endDate;
 
     @NotNull(message = "{validation.pricePerDay.notNull}", groups = ValidationGroups.OnCreateListing.class)
-    @ListingPricePerDay(groups = ValidationGroups.OnCreateListing.class)
+    @ListingPricePerDay(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnPatchAvailability.class})
     private BigDecimal dayPrice;
 
     @NotBlank(message = "{validation.startPointStreet.notBlank}", groups = ValidationGroups.OnCreateListing.class)
+    @Pattern(
+            regexp = "(?s).*\\S.*",
+            message = "{validation.startPointStreet.notBlank}",
+            groups = ValidationGroups.OnPatchAvailability.class)
     @ListingFormValidationSize(
             kind = ListingFormValidationSize.Kind.ADDRESS_STREET,
             messageKey = "validation.startPointStreet.size",
-            groups = ValidationGroups.OnCreateListing.class)
+            groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnPatchAvailability.class})
     private String startPointStreet;
 
     @ListingFormValidationSize(
             kind = ListingFormValidationSize.Kind.ADDRESS_NUMBER,
             messageKey = "validation.startPointNumber.size",
-            groups = ValidationGroups.OnCreateListing.class)
-    @Pattern(regexp = "^[0-9]*$", message = "{validation.startPointNumber.digitsOnly}", groups = ValidationGroups.OnCreateListing.class)
+            groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnPatchAvailability.class})
+    @Pattern(
+            regexp = "^[0-9]*$",
+            message = "{validation.startPointNumber.digitsOnly}",
+            groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnPatchAvailability.class})
     private String startPointNumber;
 
     @NotNull(message = "{validation.neighborhood.notNull}", groups = ValidationGroups.OnCreateListing.class)
@@ -75,37 +85,6 @@ public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
         }
         if (checkOutTime == null) {
             checkOutTime = CarAvailability.DEFAULT_CHECK_OUT_TIME;
-        }
-    }
-
-    /**
-     * {@code PATCH}: fields absent from the body keep the current values of the period, so only the
-     * fields sent are changed.
-     */
-    public void fillMissingFrom(final CarAvailability current, final String currentNeighborhoodUri) {
-        if (startDate == null) {
-            startDate = current.getStartInclusive();
-        }
-        if (endDate == null) {
-            endDate = current.getEndInclusive();
-        }
-        if (dayPrice == null) {
-            dayPrice = current.getDayPrice().orElse(null);
-        }
-        if (startPointStreet == null) {
-            startPointStreet = current.getStartPointStreet();
-        }
-        if (startPointNumber == null) {
-            startPointNumber = current.getStartPointNumber().orElse(null);
-        }
-        if (neighborhoodUri == null) {
-            neighborhoodUri = currentNeighborhoodUri;
-        }
-        if (checkInTime == null) {
-            checkInTime = current.getCheckInTime();
-        }
-        if (checkOutTime == null) {
-            checkOutTime = current.getCheckOutTime();
         }
     }
 

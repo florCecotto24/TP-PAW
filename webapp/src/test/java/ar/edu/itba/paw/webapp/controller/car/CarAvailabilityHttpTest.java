@@ -296,6 +296,29 @@ class CarAvailabilityHttpTest {
         assertEquals("Elegí un barrio de la lista", error.get("message").asText());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"startPointStreet\": \" \"}",
+            "{\"dayPrice\": -5}",
+            "{\"startPointNumber\": \"12b\"}",
+            "{\"checkInTime\": \"15:00\", \"checkOutTime\": \"12:00\"}",
+            "{\"endDate\": \"2020-01-01\"}",
+            "{\"checkOutTime\": \"09:00\"}",
+            "{\"checkInTime\": \"19:00\"}"
+    })
+    void testAnEditWithAnInvalidFieldIsRejected(final String body) throws Exception {
+        // 1.Arrange - from 10:00 to 20:00; the last three are only wrong next to what the period already has
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+        final String termsBefore = termsOf(periodId);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(availabilityPath(periodId), body);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(termsBefore, termsOf(periodId));
+    }
+
     @Test
     void testWithdrawingAPeriodLeavesTheDaysOfANewerOne() throws Exception {
         // 1.Arrange - the month, and a newer period on days 10-15

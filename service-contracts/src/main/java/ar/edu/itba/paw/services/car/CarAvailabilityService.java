@@ -12,6 +12,7 @@ import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
+import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 
 /**
@@ -170,9 +171,11 @@ public interface CarAvailabilityService {
     List<CarAvailability> createListing(long ownerUserId, long carId, AvailabilityCreateInput input, Instant now);
 
     /**
-     * Atomic owner-side edit of one current period ({@code PATCH} on it): {@code input} has its new terms and
-     * one period, its new dates. Re-validates the rider pickup lead (skipped when the start is unchanged) and
-     * the publish horizon. Days a newer row decides keep it.
+     * Atomic owner-side edit of one current period ({@code PATCH} on it). What {@code patch} leaves out keeps the
+     * value the period has once the car is locked, so two edits of different fields at the same time both stay.
+     * The resulting terms are validated: order of the dates, check-in and check-out times, a neighborhood, the
+     * rider pickup lead (skipped when the start is unchanged) and the publish horizon. Days a newer row decides
+     * keep it.
      *
      * <p>The row changes in place, so it keeps its URN and its precedence, unless a reservation was priced with
      * it (its pickup snapshot): then OFFERED rows with the new terms go on top of it, and the first of them is
@@ -185,5 +188,5 @@ public interface CarAvailabilityService {
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when the
      *         new start violates the rider pickup lead (and changed vs. the original start)
      */
-    CarAvailability editAvailability(long ownerUserId, long carId, long availabilityId, AvailabilityCreateInput input, Instant now);
+    CarAvailability editAvailability(long ownerUserId, long carId, long availabilityId, AvailabilityPatchCommand patch, Instant now);
 }

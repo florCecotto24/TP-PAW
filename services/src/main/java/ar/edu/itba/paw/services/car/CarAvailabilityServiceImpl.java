@@ -13,11 +13,13 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
+import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.models.util.time.RiderPickupLeadTime;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
+import ar.edu.itba.paw.policy.CarAvailabilityCheckInOutPolicy;
 import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.util.CarAvailabilityCalendarMath;
@@ -67,6 +69,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     private final CarAvailabilityPolicy carAvailabilityPolicy;
     private final CarAvailabilityCalendarService carAvailabilityCalendarService;
     private final ReservationAvailabilityService reservationAvailabilityService;
+    private final CarAvailabilityCheckInOutPolicy carAvailabilityCheckInOutPolicy;
 
     @Autowired
     public CarAvailabilityServiceImpl(
@@ -78,7 +81,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final ReservationTimingPolicy reservationTimingPolicy,
             final CarAvailabilityPolicy carAvailabilityPolicy,
             @Lazy final CarAvailabilityCalendarService carAvailabilityCalendarService,
-            final ReservationAvailabilityService reservationAvailabilityService) {
+            final ReservationAvailabilityService reservationAvailabilityService,
+            final CarAvailabilityCheckInOutPolicy carAvailabilityCheckInOutPolicy) {
         this.carAvailabilityDao = carAvailabilityDao;
         this.reservationService = reservationService;
         this.carService = carService;
@@ -88,6 +92,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         this.carAvailabilityPolicy = carAvailabilityPolicy;
         this.carAvailabilityCalendarService = carAvailabilityCalendarService;
         this.reservationAvailabilityService = reservationAvailabilityService;
+        this.carAvailabilityCheckInOutPolicy = carAvailabilityCheckInOutPolicy;
     }
 
     @Override
@@ -404,26 +409,25 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final long ownerUserId,
             final long carId,
             final long availabilityId,
-            final AvailabilityCreateInput input,
+            final AvailabilityPatchCommand patch,
             final Instant now) {
-        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(patch, "patch");
         Objects.requireNonNull(now, "now");
-        if (input.periods().isEmpty()) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_REQUIRED);
-        }
-        if (input.periods().size() > 1) {
-            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_EDIT_ONE_PERIOD);
-        }
-        final AvailabilityPeriod newPeriod = input.periods().get(0);
-        CarAvailabilityCalendarMath.requireOrderedRange(
-                newPeriod.getStartInclusive(), newPeriod.getEndInclusive());
-        validatePublicationAvailabilityAgainstWallCalendar(input.periods());
         // Defense-in-depth: an edit can extend a window or move it forward, which both re-introduce
         // bookable days. Withdrawing is left unguarded: it only reduces bookability.
         requireOwnerOfCarNotBlocked(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForReservationWrite(carId);
         final CarAvailability old = reloadCurrentForCar(carId, availabilityId);
+        final AvailabilityCreateInput input = termsAfter(old, patch);
+        final AvailabilityPeriod newPeriod = input.periods().get(0);
+        CarAvailabilityCalendarMath.requireOrderedRange(
+                newPeriod.getStartInclusive(), newPeriod.getEndInclusive());
+        validatePublicationAvailabilityAgainstWallCalendar(input.periods());
+        carAvailabilityCheckInOutPolicy.validateTimes(input.checkInTime(), input.checkOutTime());
+        if (input.rawNeighborhoodId() == null) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_PICKUP_LOCATION_REQUIRED);
+        }
         validateEditAvailabilityRiderLead(
                 input.periods(), input.checkInTime(), now, old.getStartInclusive());
 
@@ -461,6 +465,27 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                         input.pricePerDay(), input.startPointStreet(), input.rawStartPointNumber(),
                         input.rawNeighborhoodId(), input.checkInTime(), input.checkOutTime())
                 .orElseThrow(() -> new CarAvailabilityNotFoundException(availabilityId));
+    }
+
+    /** The terms of {@code current} with the ones {@code patch} changes. */
+    private static AvailabilityCreateInput termsAfter(
+            final CarAvailability current, final AvailabilityPatchCommand patch) {
+        final BigDecimal dayPrice = changedOr(patch.getDayPrice(), current.getDayPriceValue());
+        return new AvailabilityCreateInput(
+                dayPrice,
+                changedOr(patch.getStartPointStreet(), current.getStartPointStreet()),
+                changedOr(patch.getStartPointNumber(), current.getStartPointNumber().orElse(null)),
+                changedOr(patch.getNeighborhoodId(), current.getNeighborhoodId().orElse(null)),
+                changedOr(patch.getCheckInTime(), current.getCheckInTime()),
+                changedOr(patch.getCheckOutTime(), current.getCheckOutTime()),
+                List.of(AvailabilityPeriod.of(
+                        changedOr(patch.getStartDate(), current.getStartInclusive()),
+                        changedOr(patch.getEndDate(), current.getEndInclusive()))),
+                List.of(dayPrice));
+    }
+
+    private static <T> T changedOr(final T changed, final T current) {
+        return changed != null ? changed : current;
     }
 
     /** The current period once the car is locked, with the values other writes left in it. */

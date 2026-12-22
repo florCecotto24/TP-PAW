@@ -20,10 +20,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
+import ar.edu.itba.paw.policy.CarAvailabilityCheckInOutPolicy;
 import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
@@ -35,6 +37,7 @@ import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
+import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
@@ -54,6 +57,9 @@ public class CarAvailabilityServiceImplTest {
 
     @Mock
     private CarAvailabilityPolicy carAvailabilityPolicy;
+
+    @Mock
+    private CarAvailabilityCheckInOutPolicy carAvailabilityCheckInOutPolicy;
 
     @Mock
     private CarService carService;
@@ -160,6 +166,7 @@ public class CarAvailabilityServiceImplTest {
     private static final OffsetDateTime NEWER = OLDER.plusDays(1);
     private static final BigDecimal NEW_PRICE = new BigDecimal("120.00");
     private static final Instant NOW = OLDER.toInstant();
+    private static final Neighborhood NEIGHBORHOOD = new Neighborhood(7L, "Palermo");
 
     private static LocalDate aug(final int day) {
         return LocalDate.of(2030, 8, day);
@@ -171,13 +178,17 @@ public class CarAvailabilityServiceImplTest {
         Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
         return CarAvailability.builder()
                 .id(id).car(carRef).startInclusive(start).endInclusive(end)
-                .dayPrice(PRICE).startPointStreet("Street").checkInTime(CHECK_IN).checkOutTime(CHECK_OUT)
+                .dayPrice(PRICE).startPointStreet("Street").neighborhood(NEIGHBORHOOD).checkInTime(CHECK_IN).checkOutTime(CHECK_OUT)
                 .kind(CarAvailability.Kind.OFFERED).createdAt(createdAt)
                 .build();
     }
 
-    private static AvailabilityCreateInput editTo(final LocalDate start, final LocalDate end) {
-        return new AvailabilityCreateInput(NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT,
+    private static AvailabilityPatchCommand editTo(final LocalDate start, final LocalDate end) {
+        return AvailabilityPatchCommand.builder().dayPrice(NEW_PRICE).startDate(start).endDate(end).build();
+    }
+
+    private static AvailabilityCreateInput newPeriod(final LocalDate start, final LocalDate end) {
+        return new AvailabilityCreateInput(NEW_PRICE, "Street", null, NEIGHBORHOOD.getId(), CHECK_IN, CHECK_OUT,
                 List.of(AvailabilityPeriod.of(start, end)), List.of(NEW_PRICE));
     }
 
@@ -221,14 +232,14 @@ public class CarAvailabilityServiceImplTest {
             final LocalDate start, final LocalDate end, final BigDecimal price, final CarAvailability.Kind kind) {
         final CarAvailability inserted = row(100L + start.getDayOfMonth(), start, end, NEWER.plusDays(1));
         Mockito.when(carAvailabilityDao.createFullForCar(
-                        CAR_ID, start, end, price, "Street", null, null, CHECK_IN, CHECK_OUT, kind))
+                        CAR_ID, start, end, price, "Street", null, NEIGHBORHOOD.getId(), CHECK_IN, CHECK_OUT, kind))
                 .thenReturn(inserted);
         return inserted;
     }
 
     private CarAvailability givenUpdate(final CarAvailability period, final LocalDate start, final LocalDate end) {
         final CarAvailability updated = row(period.getId(), start, end, period.getCreatedAt());
-        Mockito.when(carAvailabilityDao.update(period.getId(), start, end, NEW_PRICE, "Street", null, null,
+        Mockito.when(carAvailabilityDao.update(period.getId(), start, end, NEW_PRICE, "Street", null, NEIGHBORHOOD.getId(),
                         CHECK_IN, CHECK_OUT))
                 .thenReturn(Optional.of(updated));
         return updated;
@@ -325,19 +336,76 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
-    public void testEditingAPeriodWithTwoRangesIsRejected() {
+    public void testEditingOneFieldKeepsWhatAnotherEditChangedWhileItWaitedForTheLock() {
+        // 1. Arrange - the period costs 100 until the lock is granted; by then another edit has set NEW_PRICE
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period);
+        givenLockedPeriod(period, false);
+        givenOwnerNotBlocked();
+        Mockito.doAnswer(lock -> {
+            period.change(aug(1), aug(31), NEW_PRICE, "Street", null, NEIGHBORHOOD, CHECK_IN, CHECK_OUT, NEWER);
+            return null;
+        }).when(carService).lockForReservationWrite(CAR_ID);
+        final CarAvailability updated = givenUpdate(period, aug(1), aug(20));
+
+        // 2. Act - strict stubs: an update with the old price would not match
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                5L, CAR_ID, 1L, AvailabilityPatchCommand.builder().endDate(aug(20)).build(), NOW);
+
+        // 3. Assert
+        Assertions.assertSame(updated, result);
+    }
+
+    @Test
+    public void testEditingTheEndBeforeTheStartThePeriodKeepsIsRejected() {
         // 1. Arrange
-        final AvailabilityCreateInput twoRanges = new AvailabilityCreateInput(
-                NEW_PRICE, "Street", null, null, CHECK_IN, CHECK_OUT,
-                List.of(AvailabilityPeriod.of(aug(1), aug(5)), AvailabilityPeriod.of(aug(10), aug(15))),
-                List.of(NEW_PRICE, NEW_PRICE));
+        final CarAvailability period = row(1L, aug(10), aug(20), OLDER);
+        givenOwnerNotBlocked();
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
 
         // 2. Act
         final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
-                () -> carAvailabilityService.editAvailability(5L, CAR_ID, 1L, twoRanges, NOW));
+                () -> carAvailabilityService.editAvailability(
+                        5L, CAR_ID, 1L, AvailabilityPatchCommand.builder().endDate(aug(9)).build(), NOW));
 
         // 3. Assert
-        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_EDIT_ONE_PERIOD, ex.getMessageCode());
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER, ex.getMessageCode());
+    }
+
+    @Test
+    public void testEditingTheCheckOutIsValidatedAgainstTheCheckInThePeriodKeeps() {
+        // 1. Arrange
+        final LocalTime tooEarly = LocalTime.of(9, 0);
+        final CarAvailability period = row(1L, aug(10), aug(20), OLDER);
+        givenOwnerNotBlocked();
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
+        Mockito.doThrow(new CarValidationException(MessageKeys.CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN))
+                .when(carAvailabilityCheckInOutPolicy).validateTimes(CHECK_IN, tooEarly);
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.editAvailability(
+                        5L, CAR_ID, 1L, AvailabilityPatchCommand.builder().checkOutTime(tooEarly).build(), NOW));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN, ex.getMessageCode());
+    }
+
+    @Test
+    public void testEditingAPeriodWithoutNeighborhoodAsksForOne() {
+        // 1. Arrange
+        final CarAvailability period =
+                buildAvailability(1L, CAR_ID, aug(10), aug(20), CarAvailability.Kind.OFFERED);
+        givenOwnerNotBlocked();
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.editAvailability(
+                        5L, CAR_ID, 1L, AvailabilityPatchCommand.builder().dayPrice(NEW_PRICE).build(), NOW));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_PICKUP_LOCATION_REQUIRED, ex.getMessageCode());
     }
 
     @Test
@@ -348,7 +416,7 @@ public class CarAvailabilityServiceImplTest {
 
         // 2. Act
         final List<CarAvailability> created =
-                carAvailabilityService.createListing(5L, CAR_ID, editTo(aug(1), aug(3)), NOW);
+                carAvailabilityService.createListing(5L, CAR_ID, newPeriod(aug(1), aug(3)), NOW);
 
         // 3. Assert
         Assertions.assertEquals(List.of(offered), created);
@@ -361,7 +429,7 @@ public class CarAvailabilityServiceImplTest {
 
         // 2. Act
         final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
-                () -> carAvailabilityService.createListing(5L, CAR_ID, editTo(aug(1), aug(2)), NOW));
+                () -> carAvailabilityService.createListing(5L, CAR_ID, newPeriod(aug(1), aug(2)), NOW));
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD, ex.getMessageCode());
