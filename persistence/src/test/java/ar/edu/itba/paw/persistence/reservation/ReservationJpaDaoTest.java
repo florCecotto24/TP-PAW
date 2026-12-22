@@ -23,6 +23,9 @@ import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 /** Reservation rows: locked writes, lists and overlaps. */
 class ReservationJpaDaoTest extends ReservationDaoTestSupport {
 
+    private static final OffsetDateTime TAKEN_FROM = OffsetDateTime.parse("2026-06-15T10:00:00Z");
+    private static final OffsetDateTime TAKEN_UNTIL = OffsetDateTime.parse("2026-06-20T18:00:00Z");
+
     @Autowired
     private ReservationDao dao;
 
@@ -454,18 +457,68 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
                         "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
     }
 
-    @Test
-    void testHasActiveOverlapByCarReturnsTrueWhenBlockingReservationExists() {
+    /** The car is taken from 2026-06-15T10:00Z to 2026-06-20T18:00Z. */
+    @ParameterizedTest
+    @CsvSource({
+        "2026-06-15T10:00:00Z, 2026-06-20T18:00:00Z, true",
+        "2026-06-16T10:00:00Z, 2026-06-17T10:00:00Z, true",
+        "2026-06-14T10:00:00Z, 2026-06-21T10:00:00Z, true",
+        "2026-06-12T10:00:00Z, 2026-06-15T10:01:00Z, true",
+        "2026-06-12T10:00:00Z, 2026-06-15T10:00:00Z, false",
+        "2026-06-20T17:59:00Z, 2026-06-22T10:00:00Z, true",
+        "2026-06-20T18:00:00Z, 2026-06-22T10:00:00Z, false"
+    })
+    void testHasActiveOverlapByCarLeavesTheEdgesFree(
+            final OffsetDateTime start, final OffsetDateTime end, final boolean expected) {
         // 1. Arrange
-        final OffsetDateTime start = OffsetDateTime.parse("2026-06-15T10:00:00Z");
-        final OffsetDateTime end = OffsetDateTime.parse("2026-06-20T18:00:00Z");
-        insertDatedReservation(
-                "pending", start, end, OffsetDateTime.parse("2026-06-14T10:00:00Z"), null);
-        em.flush();
-        em.clear();
+        insertDatedReservation("accepted", TAKEN_FROM, TAKEN_UNTIL, null, null);
 
         // 2. Act
         final boolean overlaps = dao.hasActiveOverlapByCar(carId, start, end);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, overlaps);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "pending, true", "accepted, true", "started, true",
+        "finished, false", "cancelled_by_rider, false", "cancelled_by_owner, false"
+    })
+    void testHasActiveOverlapByCarCountsOnlyTheReservationsThatHoldTheCar(
+            final String status, final boolean expected) {
+        // 1. Arrange
+        insertDatedReservation(status, TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        final boolean overlaps = dao.hasActiveOverlapByCar(carId, TAKEN_FROM, TAKEN_UNTIL);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, overlaps);
+    }
+
+    @Test
+    void testHasActiveOverlapByCarExcludingIgnoresTheReservationBeingEdited() {
+        // 1. Arrange
+        final long editedId = insertDatedReservation("pending", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        final boolean overlaps = dao.hasActiveOverlapByCarExcluding(carId, TAKEN_FROM, TAKEN_UNTIL, editedId);
+
+        // 3. Assert
+        Assertions.assertFalse(overlaps);
+    }
+
+    @Test
+    void testHasActiveOverlapByCarExcludingSeesTheOtherReservations() {
+        // 1. Arrange
+        insertDatedReservation("accepted", TAKEN_FROM, TAKEN_UNTIL, null, null);
+        final long editedId = insertDatedReservation(
+                "pending", TAKEN_UNTIL, TAKEN_UNTIL.plusDays(2), null, null);
+
+        // 2. Act
+        final boolean overlaps =
+                dao.hasActiveOverlapByCarExcluding(carId, TAKEN_FROM, TAKEN_UNTIL, editedId);
 
         // 3. Assert
         Assertions.assertTrue(overlaps);
@@ -776,102 +829,31 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         Assertions.assertEquals(List.of(riderId, ownerId), List.of(card.getRiderId(), card.getOwnerId()));
     }
 
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsTrueForTheRiderOfARunningReservation() {
+    @ParameterizedTest
+    @CsvSource({
+        "rider, pending,            false, false, true",
+        "owner, pending,            false, false, true",
+        "rider, accepted,           false, false, true",
+        "owner, accepted,           false, false, true",
+        "rider, finished,           false, false, false",
+        "owner, finished,           false, false, false",
+        "rider, cancelled_by_owner, true,  false, true",
+        "owner, cancelled_by_owner, true,  false, true",
+        "rider, cancelled_by_rider, true,  true,  false",
+        "owner, cancelled_by_rider, true,  true,  false"
+    })
+    void testHasActiveReservationsOrPendingRefundsHoldsBothSidesUntilTheReservationIsSettled(
+            final String side, final String status, final boolean refundRequired, final boolean receiptUploaded,
+            final boolean expected) {
         // 1. Arrange
-        insertReservation("accepted", false, null, null);
+        insertReservation(status, refundRequired, receiptUploaded ? insertStoredFile("refund.pdf") : null,
+                refundRequired ? OffsetDateTime.parse("2026-06-10T00:00:00Z") : null);
 
         // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
+        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds("rider".equals(side) ? riderId : ownerId);
 
         // 3. Assert
-        Assertions.assertTrue(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsTrueForTheOwnerOfARunningReservation() {
-        // 1. Arrange
-        insertReservation("pending", false, null, null);
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
-
-        // 3. Assert
-        Assertions.assertTrue(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsTrueForTheRiderWhileARefundReceiptIsMissing() {
-        // 1. Arrange — cancelled, refund required, no receipt yet: the rider still waits for the money.
-        insertReservation("cancelled_by_owner", true, null, OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
-
-        // 3. Assert
-        Assertions.assertTrue(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsTrueForTheOwnerWhileARefundReceiptIsMissing() {
-        // 1. Arrange — cancelled, refund required, no receipt yet: the owner still owes the money.
-        insertReservation("cancelled_by_owner", true, null, OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
-
-        // 3. Assert
-        Assertions.assertTrue(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsFalseForTheRiderOfAFinishedReservation() {
-        // 1. Arrange
-        insertReservation("finished", false, null, null);
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
-
-        // 3. Assert
-        Assertions.assertFalse(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsFalseForTheOwnerOfAFinishedReservation() {
-        // 1. Arrange
-        insertReservation("finished", false, null, null);
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
-
-        // 3. Assert
-        Assertions.assertFalse(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsFalseForTheRiderOnceTheRefundReceiptIsUploaded() {
-        // 1. Arrange
-        insertReservation("cancelled_by_rider", true, insertStoredFile("refund.pdf"),
-                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(riderId);
-
-        // 3. Assert
-        Assertions.assertFalse(blocked);
-    }
-
-    @Test
-    void testHasActiveReservationsOrPendingRefundsIsFalseForTheOwnerOnceTheRefundReceiptIsUploaded() {
-        // 1. Arrange
-        insertReservation("cancelled_by_rider", true, insertStoredFile("refund.pdf"),
-                OffsetDateTime.parse("2026-06-10T00:00:00Z"));
-
-        // 2. Act
-        final boolean blocked = dao.hasActiveReservationsOrPendingRefunds(ownerId);
-
-        // 3. Assert
-        Assertions.assertFalse(blocked);
+        Assertions.assertEquals(expected, blocked);
     }
 
     @Test
