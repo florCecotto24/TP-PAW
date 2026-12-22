@@ -4,6 +4,7 @@ import { sameResource } from '../../api/uri';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button } from 'react-bootstrap';
 import { ApiError } from '../../api/client';
+import { megabytesToBytes, useClientConfig } from '../../api/clientConfig';
 import { useSessionStore } from '../../session/sessionStore';
 import {
   deactivateCar,
@@ -32,6 +33,7 @@ import { carDetailTo, ownerReservationsCarTo, type OwnerCarDetailLocationState }
 
 export default function OwnerCarDetailPage() {
   const { t } = useTranslation();
+  const maxDocumentMegabytes = useClientConfig().upload.maxProfileDocumentMegabytes;
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -543,6 +545,7 @@ export default function OwnerCarDetailPage() {
                       id="detailInsurance"
                       disabled={busy}
                       busy={busy}
+                      maxBytes={megabytesToBytes(maxDocumentMegabytes)}
                       onConfirm={onInsuranceConfirm}
                       labels={{
                         chooseFile: t('owner.detail.insurance.chooseFile'),
@@ -554,7 +557,7 @@ export default function OwnerCarDetailPage() {
                         replaceFile: t('owner.detail.insurance.replaceFile'),
                         removeFile: t('owner.detail.insurance.removeFile'),
                         invalidFile: t('owner.detail.insurance.invalidFile'),
-                        fileTooLarge: t('owner.detail.insurance.fileTooLarge', { maxMb: 5 }),
+                        fileTooLarge: t('owner.detail.insurance.fileTooLarge', { maxMb: maxDocumentMegabytes }),
                         uploadError: t('owner.detail.errors.insuranceFailed'),
                       }}
                     />
