@@ -85,7 +85,7 @@ public class CarPictureController {
     public Response addPicture(
             @P("id") @PathParam("id") final long carId,
             @FormDataParam("file") final FormDataBodyPart filePart) throws IOException {
-        return carPictureHttpSupport.add(carId, filePart, uriInfo);
+        return carPictureHttpSupport.add(carId, filePart, currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
     // The lower qs keeps a wildcard or missing Accept, as an <img> or a <video> sends, on getPictureBytes.

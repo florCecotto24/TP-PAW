@@ -18,16 +18,13 @@ import org.glassfish.jersey.media.multipart.FormDataBodyPart;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
-import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
 import ar.edu.itba.paw.services.car.CarGalleryMediaService;
 import ar.edu.itba.paw.services.car.CarPictureService;
-import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.file.StoredFileService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
@@ -40,7 +37,6 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 @Component
 public final class CarPictureHttpSupport {
 
-    private final CarService carService;
     private final CarPictureService carPictureService;
     private final ImageService imageService;
     private final StoredFileService storedFileService;
@@ -50,7 +46,6 @@ public final class CarPictureHttpSupport {
     private final CarResourceAccess carResourceAccess;
 
     public CarPictureHttpSupport(
-            final CarService carService,
             final CarPictureService carPictureService,
             final ImageService imageService,
             final StoredFileService storedFileService,
@@ -59,7 +54,6 @@ public final class CarPictureHttpSupport {
             final UploadLimits uploadLimits,
             final CarResourceAccess carResourceAccess) {
         this.carResourceAccess = carResourceAccess;
-        this.carService = carService;
         this.carPictureService = carPictureService;
         this.imageService = imageService;
         this.storedFileService = storedFileService;
@@ -95,8 +89,8 @@ public final class CarPictureHttpSupport {
     public Response add(
             final long carId,
             final FormDataBodyPart filePart,
+            final RydenUserDetails viewer,
             final UriInfo uriInfo) throws IOException {
-        final Car car = requireCarExists(carId);
         final InputStream stream = filePart == null ? null : filePart.getEntityAs(InputStream.class);
         final byte[] bytes = binaryPayloadSupport.readValidatedBody(stream, uploadLimits.galleryMedia(filePart));
         final String filename = filePart.getContentDisposition() != null
@@ -106,7 +100,7 @@ public final class CarPictureHttpSupport {
                 ? filePart.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
         final CarPicture created = carGalleryMediaService.appendGalleryMedia(
-                car.getOwnerId(),
+                viewer.getUserId(),
                 carId,
                 new GalleryMediaUpload(filename, contentType, bytes));
         final URI location = uriInfo.getBaseUriBuilder()
@@ -147,7 +141,6 @@ public final class CarPictureHttpSupport {
     }
 
     public Response delete(final long carId, final long pictureId) {
-        requireCarExists(carId);
         carPictureService.deleteCarPictureForCar(carId, pictureId);
         return Response.noContent().build();
     }
@@ -169,10 +162,5 @@ public final class CarPictureHttpSupport {
         return imageService.getImageContent(imageId, size)
                 .map(content -> CacheableBinaryResponses.of(request, content))
                 .orElseThrow(NotFoundException::new);
-    }
-
-    private Car requireCarExists(final long carId) {
-        return carService.getCarById(carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
     }
 }

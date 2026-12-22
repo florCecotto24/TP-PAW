@@ -10,11 +10,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
@@ -50,7 +53,15 @@ class CarGalleryMediaServiceImplTest {
     void setUp() {
         service = new CarGalleryMediaServiceImpl(
                 imageService, storedFileService, carPictureService, carService, carGalleryUploadPolicy);
-        Mockito.when(carGalleryUploadPolicy.getMaxItems()).thenReturn(8);
+        Mockito.lenient().when(carGalleryUploadPolicy.getMaxItems()).thenReturn(8);
+        final Car car = Car.builder()
+                .id(CAR_ID)
+                .owner(User.identities(OWNER_ID, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
     }
 
     private void givenThePngIsStored() {
@@ -141,6 +152,27 @@ class CarGalleryMediaServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(expected, created);
+    }
+
+    @Test
+    void testAppendGalleryMediaToAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+        final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(
+                CarNotFoundException.class, () -> service.appendGalleryMedia(OWNER_ID, CAR_ID, photo));
+    }
+
+    @Test
+    void testAppendGalleryMediaToACarOfSomeoneElseIsNotFound() {
+        // 1. Arrange
+        final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(
+                CarNotFoundException.class, () -> service.appendGalleryMedia(OWNER_ID + 1, CAR_ID, photo));
     }
 
     @Test

@@ -21,6 +21,7 @@ public interface CarGalleryMediaService {
      * Adds one picture or video at the end of the car's gallery. Locks the car first, so reading the last
      * {@code displayOrder} and inserting the next one run one upload at a time (UNIQUE (car_id, display_order)).
      *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException if {@code ownerId} has no such car
      * @throws ar.edu.itba.paw.exception.car.CarValidationException if the file is neither a photo nor a video, or
      *     the gallery already has {@link ar.edu.itba.paw.policy.CarGalleryUploadPolicy#getMaxItems()} of them
      */

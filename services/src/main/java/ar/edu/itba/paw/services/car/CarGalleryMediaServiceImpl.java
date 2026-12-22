@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
@@ -81,6 +82,9 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
     @Override
     @Transactional
     public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
+        carService.getCarById(carId)
+                .filter(car -> car.getOwnerId() == ownerId)
+                .orElseThrow(() -> new CarNotFoundException(carId));
         // Same transaction as the insert, under the car lock: a concurrent upload waits and reads our order.
         carService.lockForGalleryWrite(ownerId, carId);
         final int maxItems = carGalleryUploadPolicy.getMaxItems();
