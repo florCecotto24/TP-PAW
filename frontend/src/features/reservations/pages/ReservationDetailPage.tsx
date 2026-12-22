@@ -160,14 +160,17 @@ export default function ReservationDetailPage() {
   const chatExpanded = searchParams.get('chat') === 'open';
   const setChatExpanded = useCallback(
     (open: boolean) => {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        if (open) next.set('chat', 'open');
-        else next.delete('chat');
-        return next;
-      });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (open) next.set('chat', 'open');
+          else next.delete('chat');
+          return next;
+        },
+        { state: location.state },
+      );
     },
-    [setSearchParams],
+    [setSearchParams, location.state],
   );
 
   const carId = reservation ? idFromUri(reservation.links?.car) : null;

@@ -296,6 +296,24 @@ describe('ReservationDetailPage actions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('res.detail.actionError.validation'));
   });
 
+  it('testOpeningTheChatKeepsFollowingTheReservationLink', async () => {
+    // 1.Arrange — the page came with the reservation link and the API index has no item template
+    serveReservation({
+      ...PENDING_RESERVATION,
+      status: 'accepted',
+      hasPaymentReceipt: true,
+      links: { ...PENDING_RESERVATION.links, messages: `${RESERVATION_URI}/messages` },
+    });
+    renderAs(RIDER_URI);
+    const openChat = await screen.findByRole('button', { name: i18n.t('res.detail.openChat') });
+
+    // 2.Act
+    fireEvent.click(openChat);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: i18n.t('res.chat.minimize') })).toBeInTheDocument();
+  });
+
   it('testAFailedReceiptUploadShowsItsErrorOnceBesideThePicker', async () => {
     // 1.Arrange
     serveReservation({
