@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import javax.persistence.Persistence;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -618,7 +620,7 @@ public final class ReservationMailComposer {
      */
     private Optional<User> resolveRider(final Reservation reservation) {
         final User rider = reservation.getRider();
-        if (rider != null && javax.persistence.Persistence.getPersistenceUtil().isLoaded(rider)) {
+        if (rider != null && Persistence.getPersistenceUtil().isLoaded(rider)) {
             return Optional.of(rider);
         }
         return userService.getUserById(reservation.getRiderId());

@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
+import java.util.List;
+
 import javax.ws.rs.core.Response;
 import javax.ws.rs.ext.ExceptionMapper;
 import javax.ws.rs.ext.Provider;
@@ -53,7 +55,7 @@ public final class ParamExceptionMapper implements ExceptionMapper<ParamExceptio
         final ValidationErrorDto.FieldError fieldError = new ValidationErrorDto.FieldError();
         fieldError.setField(exception.getParameterName());
         fieldError.setMessage(message);
-        body.setErrors(java.util.List.of(fieldError));
+        body.setErrors(List.of(fieldError));
         return Response.status(Response.Status.BAD_REQUEST)
                 .type(ValidationErrorDto.mediaType())
                 .entity(body)

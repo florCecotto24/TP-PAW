@@ -6,9 +6,14 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Spliterators;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Minimal OpenAPI reader for contract tests (no YAML parser dependency).
@@ -122,12 +127,12 @@ final class OpenApiContractSupport {
         return types;
     }
 
-    static Set<String> jsonFieldNames(final String json, final com.fasterxml.jackson.databind.ObjectMapper mapper)
+    static Set<String> jsonFieldNames(final String json, final ObjectMapper mapper)
             throws IOException {
-        final com.fasterxml.jackson.databind.JsonNode root = mapper.readTree(json);
+        final JsonNode root = mapper.readTree(json);
         return root.fieldNames().hasNext()
-                ? java.util.stream.StreamSupport.stream(
-                                java.util.Spliterators.spliteratorUnknownSize(root.fieldNames(), 0), false)
+                ? StreamSupport.stream(
+                                Spliterators.spliteratorUnknownSize(root.fieldNames(), 0), false)
                         .collect(Collectors.toCollection(LinkedHashSet::new))
                 : Set.of();
     }

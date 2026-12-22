@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.models.domain.file;
 
+import java.util.Locale;
+
 import javax.persistence.Basic;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -60,7 +62,7 @@ public class Image {
         if (contentType == null) {
             return false;
         }
-        final String t = contentType.trim().toLowerCase(java.util.Locale.ROOT);
+        final String t = contentType.trim().toLowerCase(Locale.ROOT);
         if (t.isEmpty()) {
             return false;
         }

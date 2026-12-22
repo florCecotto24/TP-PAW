@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
+import javax.ws.rs.NotAuthorizedException;
+
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,7 +21,7 @@ public final class CurrentUserResolver {
         if (details == null) {
             // 2-arg overload: (message, challenge). The 1-arg form would treat its String as the
             // WWW-Authenticate challenge, emitting a malformed header; pass the challenge explicitly (RFC 7235).
-            throw new javax.ws.rs.NotAuthorizedException("Authentication required.", BearerChallenge.DEFAULT);
+            throw new NotAuthorizedException("Authentication required.", BearerChallenge.DEFAULT);
         }
         return details;
     }

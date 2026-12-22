@@ -282,8 +282,8 @@ class ReservationPricingServiceImplTest {
                 .endInclusive(LocalDate.of(2099, 6, 30))
                 .dayPrice(new BigDecimal("100.00"))
                 .kind(CarAvailability.Kind.OFFERED)
-                .checkInTime(java.time.LocalTime.of(10, 0))
-                .checkOutTime(java.time.LocalTime.of(18, 0))
+                .checkInTime(LocalTime.of(10, 0))
+                .checkOutTime(LocalTime.of(18, 0))
                 .build();
         final OffsetDateTime start = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2099-06-08T10:00");
         final OffsetDateTime end = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2099-06-12T18:00");

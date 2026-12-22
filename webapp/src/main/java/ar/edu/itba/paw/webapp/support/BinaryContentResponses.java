@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import java.net.URI;
+import java.util.Locale;
 
 import javax.ws.rs.core.Response;
 
@@ -32,7 +33,7 @@ public final class BinaryContentResponses {
         if (contentType == null || contentType.isBlank()) {
             return baseName;
         }
-        final String lower = contentType.toLowerCase(java.util.Locale.ROOT);
+        final String lower = contentType.toLowerCase(Locale.ROOT);
         if (lower.contains("pdf")) {
             return baseName + ".pdf";
         }

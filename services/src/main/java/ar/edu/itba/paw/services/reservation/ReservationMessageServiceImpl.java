@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.reservation;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -317,7 +318,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional
-    public int markEmailNotified(final java.util.Collection<Long> messageIds) {
+    public int markEmailNotified(final Collection<Long> messageIds) {
         return reservationMessageDao.markEmailNotified(messageIds);
     }
 
@@ -462,14 +463,14 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     }
 
     private static boolean isDeclaredVideo(final String contentType) {
-        return contentType != null && contentType.trim().toLowerCase(java.util.Locale.ROOT).startsWith("video/");
+        return contentType != null && contentType.trim().toLowerCase(Locale.ROOT).startsWith("video/");
     }
 
     private static boolean requiresMagicBytes(final String contentType) {
         if (contentType == null || contentType.isBlank()) {
             return false;
         }
-        final String t = contentType.trim().toLowerCase(java.util.Locale.ROOT);
+        final String t = contentType.trim().toLowerCase(Locale.ROOT);
         final int semi = t.indexOf(';');
         final String normalized = semi < 0 ? t : t.substring(0, semi).trim();
         return normalized.startsWith("image/") || "application/pdf".equals(normalized);

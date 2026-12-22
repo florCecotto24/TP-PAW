@@ -8,6 +8,9 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 
 import javax.ws.rs.container.ContainerRequestContext;
@@ -172,9 +175,9 @@ class ApiCacheHeadersFilterTest {
         final BinaryContent content = new BinaryContent(new byte[] {1, 2, 3}, "image/png", "car.png");
         final String sha256;
         try {
-            sha256 = java.util.HexFormat.of().formatHex(
-                    java.security.MessageDigest.getInstance("SHA-256").digest(content.getBytes()));
-        } catch (final java.security.NoSuchAlgorithmException e) {
+            sha256 = HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(content.getBytes()));
+        } catch (final NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
         headers = CacheableBinaryResponses.of(requestWithoutMatchingEtag(sha256), content).getMetadata();

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -199,9 +201,9 @@ class ReservationMessageListHttpTest {
         for (final String header : response.getHeaders("Link")) {
             for (final String link : header.split(",\\s*(?=<)")) {
                 if (link.contains("rel=\"" + rel + "\"")) {
-                    return java.net.URLDecoder.decode(
+                    return URLDecoder.decode(
                             link.substring(link.indexOf('<') + 1, link.indexOf('>')),
-                            java.nio.charset.StandardCharsets.UTF_8);
+                            StandardCharsets.UTF_8);
                 }
             }
         }

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.car;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -83,5 +84,5 @@ public interface CarDao {
     void updateMinimumRentalDays(long carId, int days);
 
     /** Persists the car's average rating with its row locked; {@code null} clears the value. */
-    void updateRatingAvg(long carId, java.math.BigDecimal average);
+    void updateRatingAvg(long carId, BigDecimal average);
 }

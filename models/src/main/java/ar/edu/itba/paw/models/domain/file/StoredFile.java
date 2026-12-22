@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.models.domain.file;
 
 import java.time.OffsetDateTime;
+import java.util.Locale;
 
 import javax.persistence.Basic;
 import javax.persistence.Column;
@@ -135,7 +136,7 @@ public class StoredFile {
         if (contentType == null) {
             return false;
         }
-        final String t = contentType.trim().toLowerCase(java.util.Locale.ROOT);
+        final String t = contentType.trim().toLowerCase(Locale.ROOT);
         final int semi = t.indexOf(';');
         final String bare = semi < 0 ? t : t.substring(0, semi).trim();
         return Image.isImageContentType(bare) || "application/pdf".equals(bare);

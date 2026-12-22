@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.BadRequestException;
@@ -164,7 +165,7 @@ public final class ReservationListSupport {
 
     private static <E> List<E> toDistinctCarEnums(
             final List<String> raw,
-            final java.util.function.Function<String, E> parser) {
+            final Function<String, E> parser) {
         if (raw == null || raw.isEmpty()) {
             return List.of();
         }

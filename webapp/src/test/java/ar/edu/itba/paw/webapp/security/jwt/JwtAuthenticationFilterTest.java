@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -329,7 +332,7 @@ class JwtAuthenticationFilterTest {
     /** A deleted account whose email was verified: {@code anonymize} moves its epoch from 3 to 4. */
     private static User deletedDbUser() {
         final User user = dbUser(true, 3);
-        user.anonymize(java.time.OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, java.time.ZoneOffset.UTC),
+        user.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC),
                 "unusable-hash");
         return user;
     }
@@ -343,7 +346,7 @@ class JwtAuthenticationFilterTest {
                 .emailValidated(emailValidated)
                 .passwordVersion(passwordVersion)
                 .userRole(UserRole.USER)
-                .memberSince(java.time.LocalDate.of(2024, 1, 1))
+                .memberSince(LocalDate.of(2024, 1, 1))
                 .build();
     }
 
