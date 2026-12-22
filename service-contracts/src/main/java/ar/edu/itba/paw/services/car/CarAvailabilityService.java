@@ -162,12 +162,14 @@ public interface CarAvailabilityService {
     List<CarAvailability> createListing(long ownerUserId, long carId, AvailabilityCreateInput input, Instant now);
 
     /**
-     * Atomic owner-side edit of one offered availability row ({@code PATCH} on the period). Enforces that
-     * the row belongs to {@code carId}, re-validates the rider pickup lead (skipped when the start is
-     * unchanged) and the publish horizon. The edit only touches the days this row decides: days a newer row
-     * decides keep it. With the same dates the row changes in place and keeps its URN, unless a reservation
-     * was priced with it (its pickup snapshot): then, as for new dates, OFFERED rows are inserted over the
-     * new days and WITHDRAWN rows over the removed ones.
+     * Atomic owner-side edit of one current period ({@code PATCH} on it): {@code input} has its new terms and
+     * one period, its new dates. Re-validates the rider pickup lead (skipped when the start is unchanged) and
+     * the publish horizon. Days a newer row decides keep it.
+     *
+     * <p>The row changes in place, so it keeps its URN and its precedence, unless a reservation was priced with
+     * it (its pickup snapshot): then OFFERED rows with the new terms go on top of it, and the first of them is
+     * returned. In both cases, the days the period drops are no longer offered: a WITHDRAWN row covers those an
+     * offered row would decide again.</p>
      *
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException         when it is not a
      *         current period of {@code carId}

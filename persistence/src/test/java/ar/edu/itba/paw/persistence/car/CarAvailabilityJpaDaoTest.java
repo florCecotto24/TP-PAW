@@ -81,39 +81,40 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testUpdateTermsChangesThePriceOfTheSameRow() {
+    void testUpdateChangesTheRowInPlace() {
         // 1. Arrange
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-07-01T10:00:00Z");
         final long id = insertAvailability(
-                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10),
-                new BigDecimal("100.00"), "offered", OffsetDateTime.parse("2026-07-01T10:00:00Z"));
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10), new BigDecimal("100.00"), "offered", createdAt);
 
         // 2. Act
-        dao.updateTerms(id, new BigDecimal("130.00"), "Belgrano", null, null,
-                LocalTime.of(10, 0), LocalTime.of(18, 0));
+        dao.update(id, LocalDate.of(2026, 9, 2), LocalDate.of(2026, 9, 12), new BigDecimal("130.00"),
+                "Palermo", "123", null, LocalTime.of(9, 0), LocalTime.of(19, 0));
         em.flush();
 
-        // 3. Assert
-        final BigDecimal price = jdbcTemplate.queryForObject(
-                "SELECT day_price FROM car_availability WHERE id = ?", BigDecimal.class, id);
-        Assertions.assertEquals(0, new BigDecimal("130.00").compareTo(price));
+        // 3. Assert - the only row of the car, with the same id and createdAt, which decides its precedence
+        final Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT id, day_price, CAST(start_date AS VARCHAR(10)) AS first_day,"
+                        + " CAST(end_date AS VARCHAR(10)) AS last_day FROM car_availability WHERE car_id = ?", carId);
+        Assertions.assertEquals(id, ((Number) row.get("id")).longValue());
+        Assertions.assertEquals(0, new BigDecimal("130.00").compareTo((BigDecimal) row.get("day_price")));
+        Assertions.assertEquals("2026-09-02", row.get("first_day"));
+        Assertions.assertEquals("2026-09-12", row.get("last_day"));
+        Assertions.assertEquals(createdAt.toInstant(), jdbcTemplate.queryForObject(
+                "SELECT created_at FROM car_availability WHERE id = ?", OffsetDateTime.class, id).toInstant());
     }
 
     @Test
-    void testUpdateTermsDoesNotCreateNewRows() {
-        // 1. Arrange
-        final long id = insertAvailability(
-                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10),
-                new BigDecimal("100.00"), "offered", OffsetDateTime.parse("2026-07-01T10:00:00Z"));
+    void testUpdateIsEmptyWhenTheRowDoesNotExist() {
+        // 1. Arrange - no rows
 
         // 2. Act
-        dao.updateTerms(id, new BigDecimal("130.00"), "Palermo", "123", null,
-                LocalTime.of(9, 0), LocalTime.of(19, 0));
-        em.flush();
+        final Optional<CarAvailability> updated = dao.update(
+                999_999L, LocalDate.of(2026, 9, 2), LocalDate.of(2026, 9, 12), new BigDecimal("130.00"),
+                "Palermo", "123", null, LocalTime.of(9, 0), LocalTime.of(19, 0));
 
         // 3. Assert
-        final Long rows = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM car_availability WHERE car_id = ?", Long.class, carId);
-        Assertions.assertEquals(1L, rows);
+        Assertions.assertTrue(updated.isEmpty());
     }
 
     @Test

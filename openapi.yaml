@@ -1226,12 +1226,12 @@ paths:
         Edición parcial: los campos que no vienen en el body conservan su valor
         actual, y tiene que venir al menos uno. Solo cambia los días que decide
         este período: los días que decide un período más nuevo (por createdAt)
-        siguen con ese período. Si no cambian las fechas y ninguna reserva se
-        cotizó con este período, se actualiza en el lugar y conserva su URN. Si
-        cambian las fechas, o si una reserva lo usa (es la foto de su punto de
-        encuentro y horarios, que no cambia), el resultado son filas nuevas:
-        OFFERED para los días nuevos y WITHDRAWN para los que se quitan; la URN
-        del período resultante viene en `links.self` de la respuesta.
+        siguen con ese período. Los que el período suelta quedan sin ofrecer,
+        también si los cubre uno más viejo. Se actualiza en el lugar y conserva
+        su URN, salvo que una reserva se haya cotizado con él: es la foto de su
+        punto de encuentro y sus horarios, que no cambia, así que los datos
+        nuevos van en un período nuevo encima. La URN del período resultante
+        viene en `Content-Location` y en `links.self`.
       requestBody:
         required: true
         content:
@@ -1240,6 +1240,10 @@ paths:
       responses:
         "200":
           description: Período editado, con el número de calle.
+          headers:
+            Content-Location:
+              description: URN del período resultante, distinta de la pedida si una reserva usa el original.
+              schema: { type: string, format: uri }
           content:
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }

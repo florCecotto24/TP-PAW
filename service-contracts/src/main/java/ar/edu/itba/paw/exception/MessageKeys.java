@@ -111,6 +111,7 @@ public final class MessageKeys {
     public static final String CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON = "carAvailability.beyondPublishHorizon";
     public static final String CAR_AVAILABILITY_EDIT_CONFLICT = "carAvailability.editConflict";
     public static final String CAR_AVAILABILITY_EDIT_HIDDEN = "carAvailability.editHidden";
+    public static final String CAR_AVAILABILITY_EDIT_ONE_PERIOD = "carAvailability.editOnePeriod";
     public static final String CAR_AVAILABILITY_WITHDRAW_CONFLICT = "carAvailability.withdrawConflict";
     public static final String CAR_AVAILABILITY_NOTHING_TO_WITHDRAW = "carAvailability.nothingToWithdraw";
     public static final String CAR_AVAILABILITY_PUBLISH_CONFLICT = "carAvailability.publishConflict";

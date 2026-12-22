@@ -154,6 +154,7 @@
       "favCar.cannotFavOwn": "You can't add your own car to favorites.",
       "favCar.notFound": "This car is no longer available.",
       "carAvailability.editConflict": "There are active reservations overlapping those days.",
+      "carAvailability.editOnePeriod": "A period is edited with a single range of dates.",
       "carAvailability.editHidden": "A newer period already covers those dates. Edit that period or pick other dates.",
       "carAvailability.withdrawConflict": "Can't withdraw: there are active reservations.",
       "carAvailability.nothingToWithdraw": "There is nothing to withdraw: the car offers none of those days.",

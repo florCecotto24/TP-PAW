@@ -145,7 +145,9 @@ public final class CarAvailabilityHttpSupport {
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
                 viewer.getUserId(), carId, availabilityId, toInput(form), Instant.now());
+        // A period a reservation uses is edited in a new row, so the result may have another URN.
         return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
+                .contentLocation(RestUriUtils.carAvailabilityUri(uriInfo, carId, updated.getId()))
                 .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                 .build();
     }

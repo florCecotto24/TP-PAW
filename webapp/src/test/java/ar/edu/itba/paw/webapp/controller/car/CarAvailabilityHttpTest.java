@@ -236,6 +236,46 @@ class CarAvailabilityHttpTest {
     }
 
     @Test
+    void testEditingTheDatesKeepsThePeriodUrn() throws Exception {
+        // 1.Arrange - an older period is under the days the edit drops
+        insertPeriod(15, 25, 0);
+        final long periodId = insertPeriod(1, 20, 1, neighborhoodId());
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(availabilityPath(periodId),
+                "{\"dayPrice\": 150, \"endDate\": \"" + month.atDay(17) + "\"}");
+
+        // 3.Assert - same row in the database, and days 18 to 20 are not offered by the older one
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(response.getHeader("Content-Location").endsWith("/availabilities/" + periodId));
+        assertEquals("150.00 " + month.atDay(17), termsOf(periodId));
+        assertEquals(List.of("1-17", "21-25"), days(segments("", null)));
+    }
+
+    @Test
+    void testEditingAPeriodAReservationUsesDoesNotChangeItsRow() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+        final String reservation = reserve(periodId, 10, 12, "accepted");
+        final String termsBefore = termsOf(periodId);
+        final JsonNode reservationBefore = getReservation(reservation);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(availabilityPath(periodId),
+                "{\"dayPrice\": 150, \"startPointStreet\": \"Av. Santa Fe\"}");
+
+        // 3.Assert - the new terms are in another period, and the reservation reads the same
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        final String resultUri = response.getHeader("Content-Location");
+        assertFalse(resultUri.endsWith("/availabilities/" + periodId));
+        assertEquals(resultUri,
+                JSON.readTree(response.getContentAsString()).get("links").get("self").asText());
+        assertEquals(termsBefore, termsOf(periodId));
+        assertEquals("Av. Corrientes", reservationBefore.get("pickupStreet").asText());
+        assertEquals(reservationBefore, getReservation(reservation));
+    }
+
+    @Test
     void testARejectedEditSaysWhyInTheRequestLanguage() throws Exception {
         // 1.Arrange — a neighborhood that does not exist
         final long periodId = insertPeriod(1, month.lengthOfMonth(), 0, neighborhoodId());
@@ -552,6 +592,13 @@ class CarAvailabilityHttpTest {
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
         assertEquals("carAvailability.withdrawConflict",
                 JSON.readTree(response.getContentAsString()).get("code").asText());
+    }
+
+    /** The price and last day the database has for the period. */
+    private String termsOf(final long periodId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT day_price, end_date FROM car_availability WHERE id = ?",
+                (rs, rowNum) -> rs.getBigDecimal("day_price").setScale(2) + " " + rs.getDate("end_date"), periodId);
     }
 
     private String availabilityPath(final long periodId) {

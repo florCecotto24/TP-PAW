@@ -91,23 +91,23 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     }
 
     @Override
-    public CarAvailability updateTerms(
+    @Transactional
+    public Optional<CarAvailability> update(
             final long availabilityId,
+            final LocalDate startInclusive,
+            final LocalDate endInclusive,
             final BigDecimal dayPrice,
             final String startPointStreet,
             final String startPointNumber,
             final Long neighborhoodId,
             final LocalTime checkInTime,
             final LocalTime checkOutTime) {
-        final CarAvailability availability = em.find(CarAvailability.class, availabilityId);
-        if (availability == null) {
-            throw new IllegalArgumentException("Unknown availability " + availabilityId);
-        }
+        final Optional<CarAvailability> availability = findById(availabilityId);
         final Neighborhood neighborhoodRef = neighborhoodId == null
                 ? null
                 : em.getReference(Neighborhood.class, neighborhoodId);
-        availability.changeTerms(dayPrice, startPointStreet, startPointNumber, neighborhoodRef,
-                checkInTime, checkOutTime, OffsetDateTime.now(clock));
+        availability.ifPresent(row -> row.change(startInclusive, endInclusive, dayPrice, startPointStreet,
+                startPointNumber, neighborhoodRef, checkInTime, checkOutTime, OffsetDateTime.now(clock)));
         return availability;
     }
 

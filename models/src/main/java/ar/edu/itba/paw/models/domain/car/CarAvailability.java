@@ -28,8 +28,8 @@ import ar.edu.itba.paw.models.domain.location.Neighborhood;
 
 /**
  * Wall-calendar inclusive availability segment for a {@link Car}: carries its own pricing, pickup
- * location and check-in/out times. Rows are immutable from the owner's point of view; "edits" insert
- * new rows. When two rows overlap the same calendar day, the one with the most recent {@code createdAt}
+ * location and check-in/out times. A row a reservation was priced with never changes: editing it inserts
+ * new rows on top. When two rows overlap the same calendar day, the one with the most recent {@code createdAt}
  * wins (see {@link Kind} for the offered/withdrawn discriminator).
  */
 @Entity
@@ -155,11 +155,12 @@ public class CarAvailability {
     }
 
     /**
-     * Changes the terms of this period in place (price, meeting point and times). The dates are not
-     * touched: moving the period creates new rows instead, because the effective calendar is derived
-     * from them.
+     * Changes this period in place: its dates, price, meeting point and times. {@code createdAt} stays, so
+     * the row keeps its precedence over the other rows of the car ({@link #NEWEST_FIRST}).
      */
-    public void changeTerms(
+    public void change(
+            final LocalDate newStartInclusive,
+            final LocalDate newEndInclusive,
             final BigDecimal newDayPrice,
             final String newStartPointStreet,
             final String newStartPointNumber,
@@ -167,6 +168,8 @@ public class CarAvailability {
             final LocalTime newCheckInTime,
             final LocalTime newCheckOutTime,
             final OffsetDateTime changedAt) {
+        this.startInclusive = Objects.requireNonNull(newStartInclusive);
+        this.endInclusive = Objects.requireNonNull(newEndInclusive);
         this.dayPrice = newDayPrice;
         this.startPointStreet = newStartPointStreet;
         this.startPointNumber = newStartPointNumber;
