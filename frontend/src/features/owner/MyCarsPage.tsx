@@ -6,7 +6,7 @@ import { paths } from '../../routes/paths';
 import { myCarDetailTo } from '../../routes/navigationState';
 import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
-import { useApiErrorMessage, useCurrentUserId, useMyCarsPage } from './hooks';
+import { useApiErrorMessage, useCarModel, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
   MY_CARS_SORT_OPTIONS,
   filtersToMyCarsSearchParams,
@@ -35,6 +35,19 @@ function OwnerCarCardMedia({ coverUri, alt }: { coverUri?: string; alt: string }
       style={{ objectFit: 'cover' }}
       fallback={placeholder}
     />
+  );
+}
+
+/** Says that the car's model waits for approval; nothing while it loads or when it cannot be read. */
+function PendingModelNote({ modelLink }: { modelLink: string }) {
+  const { t } = useTranslation();
+  const model = useCarModel(modelLink);
+  if (model.data?.validated !== false) return null;
+  return (
+    <span className="small text-info-emphasis">
+      <i className="bi bi-clock me-1" aria-hidden="true" />
+      {t('owner.detail.modelPending')}
+    </span>
   );
 }
 
@@ -193,12 +206,7 @@ export default function MyCarsPage() {
                               {car.year != null ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                             </h3>
                           </div>
-                          {!car.modelValidated && (
-                            <span className="small text-info-emphasis">
-                              <i className="bi bi-clock me-1" aria-hidden="true" />
-                              {t('owner.detail.modelPending')}
-                            </span>
-                          )}
+                          {car.links.model ? <PendingModelNote modelLink={car.links.model} /> : null}
                         </div>
                       </div>
                     </div>

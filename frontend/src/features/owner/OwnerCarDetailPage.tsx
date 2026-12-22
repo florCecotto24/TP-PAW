@@ -15,7 +15,7 @@ import {
   patchCar,
   uploadInsurance,
 } from './api';
-import { hasCbu, useApiErrorMessage, useCarReservationPreview, useCurrentUserId } from './hooks';
+import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
 import { LoadingBlock, FieldView, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import {
   validatePublishDescription,
@@ -63,6 +63,7 @@ export default function OwnerCarDetailPage() {
   const [insuranceViewBusy, setInsuranceViewBusy] = useState(false);
 
   const reservationsPreview = useCarReservationPreview(carSelfUri);
+  const carModel = useCarModel(car?.links.model);
 
   // Edición de atributos (mismo patrón que perfil: vista → Editar → Cancelar/Guardar).
   const [editingAttributes, setEditingAttributes] = useState(false);
@@ -302,7 +303,7 @@ export default function OwnerCarDetailPage() {
     );
   }
 
-  if (!car) {
+  if (!car || carModel.isLoading) {
     return (
       <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
@@ -313,6 +314,7 @@ export default function OwnerCarDetailPage() {
     );
   }
 
+  const modelPending = carModel.data?.validated === false;
   const isPaused = car.status === 'paused';
   // El bloqueo de cuenta (comprobante de devolución
   // vencido) pisa el estado ACTIVE/PAUSED/LACK_DOC en el sidebar, salvo que el
@@ -385,7 +387,7 @@ export default function OwnerCarDetailPage() {
                     <span className="small text-secondary">{t('owner.publish.plate')}:</span>
                     <span className="small fw-medium">{car.plate}</span>
                   </div>
-                  {!car.modelValidated && (
+                  {modelPending && (
                     <p className="small text-info-emphasis mt-3 mb-0">
                       <i className="bi bi-clock-history me-1" aria-hidden="true" />
                       {t('owner.detail.modelPending')}
@@ -398,7 +400,7 @@ export default function OwnerCarDetailPage() {
 
           {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
               ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
-          {!car.modelValidated ? (
+          {modelPending ? (
             <article className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-column align-items-center text-center gap-3">
                 <i className="bi bi-clock-history fs-2 text-info-emphasis" aria-hidden="true" />
@@ -721,7 +723,7 @@ export default function OwnerCarDetailPage() {
         </div>
 
         <div className="col-lg-8">
-          {car.modelValidated && <AvailabilityManager car={car} />}
+          {!modelPending && <AvailabilityManager car={car} />}
 
           <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4">

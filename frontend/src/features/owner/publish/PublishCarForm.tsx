@@ -357,9 +357,7 @@ export default function PublishCarForm({
         ...catalog,
       };
       const res = await publishCar(body, pictures, insurance);
-      // El POST devuelve el CarDto (con status + modelValidated): de ahí derivamos
-      // si mostramos "pendiente" (modelo nuevo) o "confirmación". Si por algún
-      // motivo no viene cuerpo, lo releemos desde Location.
+      // El POST devuelve el CarDto; si por algún motivo no viene cuerpo, lo releemos desde Location.
       let car = res.data;
       if (!car) {
         const loc = res.location;

@@ -10,7 +10,7 @@ import { MediaTypes } from '../../api/mediaTypes';
 import { pagingFromLinks } from '../../api/pageParam';
 import { listReservations } from '../reservations/api';
 import type { ReservationSummaryDto } from '../reservations/types';
-import { fetchOwnerCars, idFromUri } from './api';
+import { fetchModel, fetchOwnerCars, idFromUri } from './api';
 import { pickCarReservationPreview } from './carReservationPreview';
 import { urlSortToApiSort, type MyCarsFilters } from './myCarsFilters';
 import type { CarSummaryDto } from './types';
@@ -95,5 +95,14 @@ export function useCarReservationPreview(carUri: string | null | undefined) {
         total: res.page.total,
       };
     },
+  });
+}
+
+/** The model a car links to. Cars of the same model share the query; a car without a model asks for nothing. */
+export function useCarModel(modelLink: string | undefined) {
+  return useQuery({
+    queryKey: ['owner', 'model', modelLink],
+    enabled: !!modelLink,
+    queryFn: async () => (await fetchModel(modelLink as string)).data,
   });
 }

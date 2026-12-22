@@ -18,17 +18,12 @@ const CAR = {
   minimumRentalDays: 1,
   brandName: 'Fiat',
   modelName: 'Cronos',
-  modelValidated: true,
   links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities' },
 };
 
-async function saveAnswered(status: number, body: unknown) {
-  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
-    init.method === 'PATCH'
-      ? new Response(JSON.stringify(body), { status })
-      : new Response(JSON.stringify(CAR), { status: 200 }));
+function renderDetail() {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/my-cars/33?self=/cars/33']}>
         <Routes>
           <Route path="/my-cars/:id" element={<OwnerCarDetailPage />} />
@@ -36,6 +31,23 @@ async function saveAnswered(status: number, body: unknown) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/** The car links the model 7, whose request gets this answer. */
+function stubCarWithModel(status: number, model: unknown) {
+  const car = { ...CAR, links: { ...CAR.links, model: '/models/7' } };
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.includes('/models/7')
+      ? new Response(JSON.stringify(model), { status })
+      : new Response(JSON.stringify(car), { status: 200 }));
+}
+
+async function saveAnswered(status: number, body: unknown) {
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+    init.method === 'PATCH'
+      ? new Response(JSON.stringify(body), { status })
+      : new Response(JSON.stringify(CAR), { status: 200 }));
+  renderDetail();
   fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
   fireEvent.change(screen.getByLabelText('Días mínimos de alquiler'), { target: { value: '400' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -86,5 +98,32 @@ describe('OwnerCarDetailPage', () => {
     // 3.Assert
     expect(alert).toHaveTextContent('No se pudieron guardar los cambios.');
     expect(screen.getByLabelText('Días mínimos de alquiler')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('testACarOfAPendingModelCannotBeEditedYet', async () => {
+    // 1.Arrange
+    stubCarWithModel(200, { name: 'Cronos', validated: false });
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.detail.modelPendingHint'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['validated', 200, { name: 'Cronos', validated: true }],
+    ['not readable', 404, { status: 404 }],
+  ])('testACarWhoseModelIsNotPendingCanBeEdited_%s', async (_case, status, model) => {
+    // 1.Arrange
+    stubCarWithModel(status, model);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('owner.detail.modelPendingHint'))).not.toBeInTheDocument();
   });
 });

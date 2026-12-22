@@ -332,3 +332,8 @@ export function fetchNeighborhoods(): Promise<ApiResponse<NeighborhoodDto[]>> {
     accept: MediaTypes.neighborhood,
   });
 }
+
+/** The catalog model a car links to (`links.model`); a pending one is for admins and the owner of a car of it. */
+export function fetchModel(modelLink: string): Promise<ApiResponse<ModelDto>> {
+  return sessionClient.follow<ModelDto>(modelLink, { accept: MediaTypes.model });
+}

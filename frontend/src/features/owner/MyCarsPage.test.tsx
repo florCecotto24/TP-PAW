@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,22 +9,25 @@ import MyCarsPage from './MyCarsPage';
 
 const paging = vi.hoisted(() => ({ total: 1, totalPages: 1, pageSize: 6 }));
 
+function carOf(id: number, modelName: string, model?: string) {
+  return {
+    brandName: 'Fiat',
+    modelName,
+    status: 'active',
+    minimumRentalDays: 1,
+    links: { self: `/cars/${id}`, ...(model ? { model } : {}) },
+  };
+}
+
+let cars = [carOf(9, 'Cronos')];
+
 vi.mock('./hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./hooks')>()),
   useMyCarsPage: () => ({
     isLoading: false,
     isError: false,
     data: {
-      items: [
-        {
-          brandName: 'Fiat',
-          modelName: 'Cronos',
-          status: 'active',
-          minimumRentalDays: 1,
-          modelValidated: true,
-          links: { self: '/cars/9' },
-        },
-      ],
+      items: cars,
       ...paging,
     },
   }),
@@ -44,11 +48,13 @@ function Harness() {
 
 function renderAt(entry: string) {
   return render(
-    <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Routes>
-        <Route path="/my-cars" element={<Harness />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Routes>
+          <Route path="/my-cars" element={<Harness />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -72,6 +78,8 @@ describe('MyCarsPage', () => {
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
+    cars = [carOf(9, 'Cronos')];
     useSessionStore.setState({ currentUserUri: null });
   });
 
@@ -149,5 +157,39 @@ describe('MyCarsPage', () => {
 
     // 3.Assert
     expect(queryField().value).toBe('fiat');
+  });
+
+  it('testTwoCarsOfAPendingModelSaySoWithOneRequest', async () => {
+    // 1.Arrange
+    cars = [carOf(9, 'Cronos', '/models/7'), carOf(10, 'Cronos', '/models/7')];
+    const requested: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      requested.push(url);
+      return new Response(JSON.stringify({ name: 'Cronos', validated: false }), { status: 200 });
+    });
+
+    // 2.Act
+    renderAt('/my-cars');
+
+    // 3.Assert
+    expect(await screen.findAllByText(i18n.t('owner.detail.modelPending'))).toHaveLength(2);
+    expect(requested).toEqual([expect.stringContaining('/models/7')]);
+  });
+
+  it('testAModelThatCannotBeReadLeavesItsRowWithoutTheNote', async () => {
+    // 1.Arrange — one model was just deleted, the other one is pending
+    cars = [carOf(9, 'Cronos', '/models/7'), carOf(10, 'Toro', '/models/8')];
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.includes('/models/7')
+        ? new Response(JSON.stringify({ status: 404 }), { status: 404 })
+        : new Response(JSON.stringify({ name: 'Toro', validated: false }), { status: 200 }));
+
+    // 2.Act
+    renderAt('/my-cars');
+
+    // 3.Assert
+    const note = await screen.findByText(i18n.t('owner.detail.modelPending'));
+    expect(note.closest('a')).toHaveTextContent('Toro');
+    expect(screen.getByRole('heading', { name: 'Fiat Cronos' })).toBeInTheDocument();
   });
 });

@@ -2,8 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { UserDto } from '../../../api/types';
 import { paths, myCarDetail } from '../../../routes/paths';
-import { BreadcrumbTrail } from '../../../components/ryden';
+import { BreadcrumbTrail, LoadingBlock } from '../../../components/ryden';
 import { idFromUri } from '../api';
+import { useCarModel } from '../hooks';
 import type { CarDto } from '../types';
 
 // =============================================================================
@@ -21,9 +22,18 @@ export default function PublishResult({
 }) {
   const { t } = useTranslation();
   const carId = idFromUri(car.links.self);
+  const model = useCarModel(car.links.model);
+
+  if (model.isLoading) {
+    return (
+      <div className="container py-5">
+        <LoadingBlock variant="page" className="py-4" />
+      </div>
+    );
+  }
 
   // Pending: la marca/modelo quedó pendiente de aprobación admin.
-  if (!car.modelValidated) {
+  if (model.data?.validated === false) {
     return (
       <div className="container py-5">
         <BreadcrumbTrail currentLabel={t('owner.pending.title')} />
