@@ -50,7 +50,8 @@ public class Car {
      *   {@code ACTIVE}: published with at least one bookable availability and all required documents.
      *   {@code PAUSED}: paused by the owner; reversible.
      *   {@code ADMIN_PAUSED}: paused by an admin; only admins may un-pause.
-     *   {@code LACK_DOC}: missing insurance, identity file or owner CBU; not bookable until completed.
+     *   {@code LACK_DOC}: lacks something it needs to be {@code ACTIVE} (owner CBU, identity file, insurance, model or
+     *   photo); not bookable until completed.
      *   {@code UNAVAILABLE}: no remaining bookable availability dates.
      *   {@code DEACTIVATED}: definitive removal by the owner; irreversible.
      *

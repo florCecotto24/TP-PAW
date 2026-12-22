@@ -53,6 +53,9 @@ public class CarListingPolicyServiceImpl implements CarListingPolicyService {
         if (car.getInsuranceFileId().isEmpty()) {
             return Optional.of(CarActivationRequirement.INSURANCE);
         }
+        if (car.getCarModel().isEmpty()) {
+            return Optional.of(CarActivationRequirement.MODEL);
+        }
         if (carPictureService.countPhotosByCarId(car.getId()) == 0) {
             return Optional.of(CarActivationRequirement.PHOTO);
         }

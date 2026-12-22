@@ -7,5 +7,6 @@ public enum CarActivationRequirement {
     CBU,
     IDENTITY,
     INSURANCE,
+    MODEL,
     PHOTO
 }

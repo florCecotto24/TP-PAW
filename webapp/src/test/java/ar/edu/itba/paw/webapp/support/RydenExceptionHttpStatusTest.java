@@ -218,6 +218,7 @@ class RydenExceptionHttpStatusTest {
         assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_MUTATION_OWNER_BLOCKED));
         assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_INVALID_STATUS_TRANSITION));
         assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_CREATE_MODEL_PENDING));
+        assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED));
         assertEquals(Response.Status.BAD_REQUEST, statusOfCar(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER));
     }
 

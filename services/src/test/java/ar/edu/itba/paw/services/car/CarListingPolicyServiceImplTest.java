@@ -13,6 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
@@ -99,6 +101,22 @@ class CarListingPolicyServiceImplTest {
     }
 
     @Test
+    void testACarWithoutAModelLacksIt() {
+        // 1.Arrange
+        final User owner = owner(true);
+        final Car car = carOf(owner, true);
+        car.setCarModel(null);
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+
+        // 2.Act
+        final Optional<CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirement(car, owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(CarActivationRequirement.MODEL), missing);
+    }
+
+    @Test
     void testACarWithoutPhotosLacksOne() {
         // 1.Arrange
         final User owner = owner(true);
@@ -144,6 +162,8 @@ class CarListingPolicyServiceImplTest {
                 .powertrain(Car.Powertrain.GASOLINE)
                 .transmission(Car.Transmission.MANUAL)
                 .build();
+        car.setCarModel(CarModel.builder().id(8L).name("Cronos").type(Car.Type.SEDAN)
+                .brand(CarBrand.builder().id(3L).name("Fiat").build()).build());
         if (withInsurance) {
             car.setInsuranceFile(document(7L, owner));
         }

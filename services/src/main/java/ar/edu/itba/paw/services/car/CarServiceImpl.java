@@ -771,13 +771,16 @@ public class CarServiceImpl implements CarService {
     }
 
     /**
-     * The car goes back to the status the admin interrupted. ACTIVE and LACK_DOC depend on the documents, which the
-     * owner may have added or lost during the pause, so they are worked out again.
+     * The car goes back to the status the admin interrupted, unless it lacks a requirement by now: only the owner's
+     * pause does not depend on them.
      */
     private Car.Status statusAfterAdminPause(final Car car) {
-        return car.getStatusBeforeAdminPause()
-                .filter(previous -> previous == Car.Status.PAUSED || previous == Car.Status.UNAVAILABLE)
-                .orElseGet(() -> statusByRequirements(car, car.getOwner()));
+        final Car.Status interrupted = car.getStatusBeforeAdminPause().orElse(Car.Status.ACTIVE);
+        if (interrupted == Car.Status.PAUSED) {
+            return Car.Status.PAUSED;
+        }
+        final Car.Status next = statusByRequirements(car, car.getOwner());
+        return next == Car.Status.ACTIVE && interrupted == Car.Status.UNAVAILABLE ? Car.Status.UNAVAILABLE : next;
     }
 
     private Car.Status statusByRequirements(final Car car, final User owner) {
@@ -792,6 +795,7 @@ public class CarServiceImpl implements CarService {
                     MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, CbuRules.REQUIRED_DIGIT_LENGTH);
             case IDENTITY -> new CarValidationException(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED);
             case INSURANCE -> new CarValidationException(MessageKeys.CAR_INSURANCE_INVALID);
+            case MODEL -> new CarValidationException(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED);
             case PHOTO -> new CarLastPictureException(carId);
         };
     }

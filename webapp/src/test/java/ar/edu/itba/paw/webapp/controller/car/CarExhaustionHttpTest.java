@@ -76,9 +76,13 @@ class CarExhaustionHttpTest {
                         + " SELECT id, 'document.pdf', 'application/pdf', ?, 1, CURRENT_TIMESTAMP FROM users",
                 new byte[] {1});
         jdbcTemplate.update("UPDATE users SET identity_file_id = (SELECT MAX(id) FROM stored_files)");
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Fiat', TRUE)");
         jdbcTemplate.update(
-                "INSERT INTO cars (owner_id, plate, transmission, powertrain, insurance_file_id)"
-                        + " SELECT id, ?, 'MANUAL', 'GASOLINE', identity_file_id FROM users",
+                "INSERT INTO car_models (brand_id, name, validated, type)"
+                        + " SELECT id, 'Cronos', TRUE, 'SEDAN' FROM car_brands");
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, insurance_file_id, model_id)"
+                        + " SELECT u.id, ?, 'MANUAL', 'GASOLINE', u.identity_file_id, m.id FROM users u, car_models m",
                 PLATE);
         jdbcTemplate.update(
                 "INSERT INTO images (image_name, content_type, byte_array) VALUES ('photo', 'image/png', ?)",
@@ -93,7 +97,7 @@ class CarExhaustionHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(jdbcTemplate, "car_availability", "car_pictures", "images", "cars",
-                "stored_files", "users");
+                "car_models", "car_brands", "stored_files", "users");
     }
 
     @Test

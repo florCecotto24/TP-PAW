@@ -355,8 +355,9 @@ public interface CarService {
 
     /**
      * Admin-only: takes a car out of {@link Car.Status#ADMIN_PAUSED}, back to {@link Car.Status#PAUSED} or
-     * {@link Car.Status#UNAVAILABLE} if that is how the admin found it; otherwise to {@link Car.Status#ACTIVE} when
-     * it has every document, or {@link Car.Status#LACK_DOC}. Throws when the car is not currently admin-paused.
+     * {@link Car.Status#UNAVAILABLE} if that is how the admin found it; otherwise to {@link Car.Status#ACTIVE}. A car
+     * that misses a {@link CarActivationRequirement}, unless paused, goes to {@link Car.Status#LACK_DOC}. Throws when
+     * the car is not currently admin-paused.
      */
     void releaseAdminCarPause(long carId);
 

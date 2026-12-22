@@ -126,6 +126,7 @@ public final class MessageKeys {
     public static final String CAR_PUBLISH_CBU_REQUIRED = "car.publish.cbuRequired";
     public static final String CAR_ACTIVATE_CBU_REQUIRED = "car.activate.cbuRequired";
     public static final String CAR_ACTIVATE_IDENTITY_REQUIRED = "car.activate.identityRequired";
+    public static final String CAR_ACTIVATE_MODEL_REQUIRED = "car.activate.modelRequired";
     public static final String CAR_ACTIVATE_OWNER_BLOCKED = "car.activate.ownerBlocked";
     public static final String CAR_MODEL_ALREADY_SET = "car.model.alreadySet";
     public static final String CAR_CREATE_MODEL_PENDING = "car.create.modelPending";

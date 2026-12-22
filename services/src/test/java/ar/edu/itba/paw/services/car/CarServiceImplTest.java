@@ -300,20 +300,23 @@ public class CarServiceImplTest {
         Assertions.assertEquals(Optional.empty(), car.getStatusBeforeAdminPause());
     }
 
-    @Test
-    public void testReleaseAdminCarPauseOfAnActiveCarThatLostADocumentSetsLackDoc() {
-        // 1.Arrange
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, LACK_DOC", "UNAVAILABLE, LACK_DOC", "LACK_DOC, LACK_DOC", "PAUSED, PAUSED"})
+    public void testReleaseAdminCarPauseOfACarThatLostItsModelMeanwhile(
+            final Car.Status interrupted, final Car.Status expected) {
+        // 1.Arrange: lenient, the owner's pause does not depend on the requirements
         final Car car = activeCarOwnedBy(2L);
+        car.setStatus(interrupted);
         car.pauseByAdmin();
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
-                .thenReturn(Optional.of(CarActivationRequirement.INSURANCE));
+        Mockito.lenient().when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+                .thenReturn(Optional.of(CarActivationRequirement.MODEL));
 
         // 2.Act
         carService.releaseAdminCarPause(1L);
 
         // 3.Assert
-        Assertions.assertEquals(Car.Status.LACK_DOC, car.getStatus());
+        Assertions.assertEquals(expected, car.getStatus());
     }
 
     @Test
@@ -336,7 +339,8 @@ public class CarServiceImplTest {
     @CsvSource({
             "CBU, " + MessageKeys.CAR_ACTIVATE_CBU_REQUIRED,
             "IDENTITY, " + MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED,
-            "INSURANCE, " + MessageKeys.CAR_INSURANCE_INVALID
+            "INSURANCE, " + MessageKeys.CAR_INSURANCE_INVALID,
+            "MODEL, " + MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED
     })
     public void testToggleCarStatusToActiveSaysWhichRequirementIsMissing(
             final CarActivationRequirement missing, final String messageKey) {

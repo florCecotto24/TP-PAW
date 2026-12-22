@@ -99,7 +99,8 @@ class CarPictureHttpTest {
     void tearDown() {
         api.close();
         JdbcTestUtils.deleteFromTables(
-                jdbcTemplate, "car_pictures", "image_variants", "images", "cars", "stored_files", "users");
+                jdbcTemplate, "car_pictures", "image_variants", "images", "cars", "car_models", "car_brands",
+                "stored_files", "users");
     }
 
     @ParameterizedTest
@@ -300,7 +301,7 @@ class CarPictureHttpTest {
     @Test
     void testTheFirstPhotoOfACarThatOnlyLackedItPutsItOnTheMarket() throws Exception {
         // 1.Arrange - the car keeps its video, which is not a photo
-        completeDocuments();
+        completeAllButPhotos();
         jdbcTemplate.update("DELETE FROM car_pictures WHERE id = ?", PHOTO);
         jdbcTemplate.update("UPDATE cars SET status = 'lack_doc' WHERE plate = ?", PLATE);
 
@@ -315,7 +316,7 @@ class CarPictureHttpTest {
     @Test
     void testAPausedCarWithoutPhotosIsNotResumed() throws Exception {
         // 1.Arrange
-        completeDocuments();
+        completeAllButPhotos();
         jdbcTemplate.update("DELETE FROM car_pictures WHERE id = ?", PHOTO);
         jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE plate = ?", PLATE);
 
@@ -364,12 +365,15 @@ class CarPictureHttpTest {
         assertEquals(after, picturesOf(PLATE));
     }
 
-    /** The CBU, the identity document and the insurance of the car. */
-    private void completeDocuments() {
+    /** Everything the car needs to be active but its photos. */
+    private void completeAllButPhotos() {
         jdbcTemplate.update(
                 "UPDATE users SET cbu = ?, identity_file_id = (SELECT MAX(id) FROM stored_files)", "0".repeat(22));
-        jdbcTemplate.update("UPDATE cars SET insurance_file_id = (SELECT MAX(id) FROM stored_files) WHERE plate = ?",
-                PLATE);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Fiat', TRUE)");
+        jdbcTemplate.update("INSERT INTO car_models (brand_id, name, validated, type)"
+                + " SELECT id, 'Cronos', TRUE, 'SEDAN' FROM car_brands");
+        jdbcTemplate.update("UPDATE cars SET insurance_file_id = (SELECT MAX(id) FROM stored_files),"
+                + " model_id = (SELECT MAX(id) FROM car_models) WHERE plate = ?", PLATE);
     }
 
     private MockHttpServletResponse postPhoto() throws Exception {

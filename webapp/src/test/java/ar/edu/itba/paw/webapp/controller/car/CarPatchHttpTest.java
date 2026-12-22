@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.controller.car;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -288,14 +289,8 @@ class CarPatchHttpTest {
     void testTheModelThatCompletesACarPublishesIt() throws Exception {
         // 1.Arrange
         insertModel(true);
-        final long documentId = insertDocumentOf(OWNER);
-        jdbcTemplate.update("UPDATE users SET cbu = ?, identity_file_id = ? WHERE email = ?",
-                "0".repeat(22), documentId, OWNER);
-        jdbcTemplate.update("UPDATE cars SET status = 'lack_doc', insurance_file_id = ?", documentId);
-        jdbcTemplate.update("INSERT INTO images (image_name, content_type, byte_array) VALUES ('photo', 'image/png', ?)",
-                new byte[] {1});
-        jdbcTemplate.update("INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at)"
-                + " SELECT c.id, i.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM cars c, images i");
+        completeAllButTheModel();
+        jdbcTemplate.update("UPDATE cars SET status = 'lack_doc'");
 
         // 2.Act
         final MockHttpServletResponse response = patch(CHOOSE_MODEL, OWNER);
@@ -303,6 +298,21 @@ class CarPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals("active", carColumn("status"));
+    }
+
+    @Test
+    void testAPausedCarWithoutAModelIsNotResumed() throws Exception {
+        // 1.Arrange
+        completeAllButTheModel();
+        jdbcTemplate.update("UPDATE cars SET status = 'paused'");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"active\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertTrue(response.getContentAsString().contains("car.activate.modelRequired"));
+        assertEquals("paused", carColumn("status"));
     }
 
     @ParameterizedTest
@@ -323,6 +333,18 @@ class CarPatchHttpTest {
     }
 
     /** The one {@link #CHOOSE_MODEL} asks for. */
+    /** The CBU, the identity document and the insurance of the car, and a photo. */
+    private void completeAllButTheModel() {
+        final long documentId = insertDocumentOf(OWNER);
+        jdbcTemplate.update("UPDATE users SET cbu = ?, identity_file_id = ? WHERE email = ?",
+                "0".repeat(22), documentId, OWNER);
+        jdbcTemplate.update("UPDATE cars SET insurance_file_id = ?", documentId);
+        jdbcTemplate.update("INSERT INTO images (image_name, content_type, byte_array) VALUES ('photo', 'image/png', ?)",
+                new byte[] {1});
+        jdbcTemplate.update("INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at)"
+                + " SELECT c.id, i.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM cars c, images i");
+    }
+
     private void insertModel(final boolean validated) {
         jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Fiat', ?)", BRAND_ID, validated);
         jdbcTemplate.update("INSERT INTO car_models (id, brand_id, name, validated, type)"
