@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -184,8 +185,8 @@ class UserFavoritesHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {STRANGER, OWNER, ADMIN})
-    void testTheFavoritesOfAUserAreForbiddenToAnyoneElseAnAdminIncluded(final String viewer) throws Exception {
+    @ValueSource(strings = {STRANGER, OWNER})
+    void testTheFavoritesOfAUserAreForbiddenToAnotherUser(final String viewer) throws Exception {
         // 1.Arrange — the rider's favorites, read by someone else
 
         // 2.Act
@@ -193,6 +194,22 @@ class UserFavoritesHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "'', " + VndMediaType.FAVORITE_LIST_V1_JSON,
+        "/{carId}, " + VndMediaType.FAVORITE_V1_JSON
+    })
+    void testAnAdminReadsTheFavoritesOfAUser(final String path, final String mediaType) throws Exception {
+        // 1.Arrange
+        final String uri = favorites(RIDER) + path.replace("{carId}", String.valueOf(favoritedCarId));
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(uri, mediaType, basic(ADMIN));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
     }
 
     @Test

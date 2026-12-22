@@ -546,7 +546,7 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [users]
-      summary: Favoritos del usuario (self) — colección paginada
+      summary: Favoritos del usuario (self o admin) — colección paginada
       description: >
         Cada favorito es un recurso propio (`FavoriteDto`) con su URN canónica
         `/users/{id}/favorites/{carId}` en `links.self` y la URN del auto en
@@ -626,7 +626,7 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [users]
-      summary: Un favorito (self)
+      summary: Un favorito (self o admin)
       description: >
         URN canónica del favorito, la que devuelve el `Location` del `POST` y
         `links.self` en la colección. `404` si el auto no está en favoritos.
