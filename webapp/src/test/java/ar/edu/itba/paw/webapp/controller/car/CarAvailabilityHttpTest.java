@@ -11,6 +11,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -19,6 +21,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -52,6 +56,7 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 class CarAvailabilityHttpTest {
 
     private static final String OWNER = "availability-owner@example.com";
+    private static final String OTHER_USER = "availability-other@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String PLATE = "AVL001";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -76,10 +81,12 @@ class CarAvailabilityHttpTest {
     @BeforeEach
     void setUp() throws Exception {
         jdbcTemplate = new JdbcTemplate(dataSource);
-        jdbcTemplate.update(
-                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
-                        + " VALUES (?, 'Test', 'Owner', ?, TRUE, DATE '2024-01-01', 'USER')",
-                OWNER, passwordEncoder.encode(PASSWORD));
+        for (final String email : new String[] {OWNER, OTHER_USER}) {
+            jdbcTemplate.update(
+                    "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since,"
+                            + " user_role) VALUES (?, 'Test', 'User', ?, TRUE, DATE '2024-01-01', 'USER')",
+                    email, passwordEncoder.encode(PASSWORD));
+        }
         jdbcTemplate.update(
                 "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, 'MANUAL', 'GASOLINE')",
                 idOf(OWNER), PLATE);
@@ -90,7 +97,8 @@ class CarAvailabilityHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "car_availability", "cars", "users");
+        JdbcTestUtils.deleteFromTables(
+                jdbcTemplate, "reservations_availabilities", "reservations", "car_availability", "cars", "users");
     }
 
     @Test
@@ -236,6 +244,101 @@ class CarAvailabilityHttpTest {
                 Integer.class, Date.valueOf(month.atDay(12)), Date.valueOf(month.atDay(12))));
         assertEquals(2, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM car_availability WHERE kind = 'withdrawn'", Integer.class));
+    }
+
+    @Test
+    void testAnyoneGetsTheBookableSegmentsWithoutTheReservedDays() throws Exception {
+        // 1.Arrange — days 10 to 12 are reserved
+        reserve(insertPeriod(1, 20, 0), 10, 12, "accepted");
+
+        // 2.Act
+        final MockHttpServletResponse response = segments("", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(List.of("1-9", "13-20"), days(response));
+    }
+
+    @Test
+    void testTheOwnerGetsEveryOfferedDayOfAPausedCar() throws Exception {
+        // 1.Arrange
+        reserve(insertPeriod(1, 20, 0), 10, 12, "accepted");
+        jdbcTemplate.update("UPDATE cars SET status = 'paused'");
+
+        // 2.Act
+        final MockHttpServletResponse response = segments(
+                "offered=true&from=" + month.atDay(1) + "&until=" + month.atEndOfMonth(),
+                ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(List.of("1-20"), days(response));
+    }
+
+    @Test
+    void testTheOfferedSegmentsNeedASession() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = segments("offered=true", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @Test
+    void testTheOfferedSegmentsAreForbiddenToAnotherUser() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = segments("offered=true", ApiHttpClient.basic(OTHER_USER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"from=2030-13-45", "until=tomorrow", "from=2030-02-10&until=2030-02-01"})
+    void testAnInvalidRangeOfSegmentsIsRejected(final String query) throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = segments(query, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    private MockHttpServletResponse segments(final String query, final String authorization) throws Exception {
+        return api.get("/cars/" + carId() + "/bookable-segments", VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
+                authorization, request -> request.setQueryString(query));
+    }
+
+    /** The segments of the answer as {@code firstDay-lastDay} of the month. */
+    private static List<String> days(final MockHttpServletResponse response) throws Exception {
+        final List<String> days = new ArrayList<>();
+        for (final JsonNode segment : JSON.readTree(response.getContentAsString())) {
+            days.add(LocalDate.parse(segment.get("from").asText()).getDayOfMonth()
+                    + "-" + LocalDate.parse(segment.get("to").asText()).getDayOfMonth());
+        }
+        return days;
+    }
+
+    /** A reservation of days {@code fromDay} to {@code toDay} priced with {@code periodId}. */
+    private void reserve(final long periodId, final int fromDay, final int toDay, final String status) {
+        jdbcTemplate.update(
+                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at)"
+                        + " VALUES (?, ?, ?, ?, ?, NOW(), NOW())",
+                idOf(OTHER_USER), carId(),
+                Timestamp.from(month.atDay(fromDay).atTime(10, 0).atZone(AppTimezone.WALL_ZONE).toInstant()),
+                Timestamp.from(month.atDay(toDay).atTime(18, 0).atZone(AppTimezone.WALL_ZONE).toInstant()),
+                status);
+        jdbcTemplate.update(
+                "INSERT INTO reservations_availabilities (reservation_id, availability_id)"
+                        + " SELECT MAX(id), ? FROM reservations", periodId);
     }
 
     private void monthQuery(final org.springframework.mock.web.MockHttpServletRequest request) {

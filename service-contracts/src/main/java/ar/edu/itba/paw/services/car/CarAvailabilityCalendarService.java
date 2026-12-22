@@ -26,13 +26,23 @@ public interface CarAvailabilityCalendarService {
 
     /**
      * Batch variant of the rider date-picker check: {@code true} when
-     * {@link #getBookableSegmentsForRiderDatePickerByCar(long, Instant)} would return a non-empty list
+     * {@link #getBookableSegmentsForRiderDatePickerByCar} would return a non-empty list
      * (pickup lead + blocking reservations applied).
      */
     Map<Long, Boolean> hasRiderBookableSegmentsByCarIds(Collection<Long> carIds, Instant now);
 
-    /** Rider-facing bookable wall-day segments for the car (pickup lead + blocking applied). */
-    List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(long carId, Instant now);
+    /**
+     * Rider-facing bookable wall-day segments for the car (pickup lead + blocking applied). {@code from} and
+     * {@code until} may be null; with them, only the segments that share a day with that range, each one whole.
+     */
+    List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
+            long carId, LocalDate from, LocalDate until, Instant now);
+
+    /**
+     * Every offered wall-day segment for the car, for the owner's calendar: reserved days and days inside the
+     * pickup lead included. Same range rule as {@link #getBookableSegmentsForRiderDatePickerByCar}.
+     */
+    List<BookableSegmentProjection> getOfferedSegmentsByCar(long carId, LocalDate from, LocalDate until);
 
     /**
      * Currently-effective {@link CarAvailability.Kind#OFFERED} rows for the car

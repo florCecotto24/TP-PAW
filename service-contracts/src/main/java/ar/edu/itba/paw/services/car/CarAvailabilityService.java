@@ -96,7 +96,7 @@ public interface CarAvailabilityService {
 
     /**
      * Batch variant of the rider date-picker check: {@code true} when
-     * {@link #getBookableSegmentsForRiderDatePickerByCar(long, Instant)} would return a non-empty list.
+     * {@link #getBookableSegmentsForRiderDatePickerByCar} would return a non-empty list.
      */
     Map<Long, Boolean> hasRiderBookableSegmentsByCarIds(Collection<Long> carIds, Instant now);
 
@@ -106,9 +106,22 @@ public interface CarAvailabilityService {
      * pickup location string. Each day's effective values come from the most recently created OFFERED
      * availability that covers that day. Contiguous days are merged into the same segment iff their full
      * projection is identical. The first day of each segment is clipped using its own {@code checkInTime}
-     * and the rider pickup-lead policy relative to {@code now}.
+     * and the rider pickup-lead policy relative to {@code now}. With {@code from} or {@code until} (both may be
+     * null), only the segments that share a day with that range, each one whole.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code until} is before {@code from}
      */
-    List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(long carId, Instant now);
+    List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
+            long carId, LocalDate from, LocalDate until, Instant now);
+
+    /**
+     * Every offered wall-day segment for the car, for the owner's calendar: reserved days and days inside the
+     * pickup lead included, whatever the status of the car. Same merging and range rules as
+     * {@link #getBookableSegmentsForRiderDatePickerByCar}.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code until} is before {@code from}
+     */
+    List<BookableSegmentProjection> getOfferedSegmentsByCar(long carId, LocalDate from, LocalDate until);
 
     /**
      * Atomic owner-side "publish availability" flow used by {@code MyCarsController.createListing}.

@@ -289,8 +289,15 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional(readOnly = true)
     public List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
-            final long carId, final Instant now) {
-        return carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(carId, now);
+            final long carId, final LocalDate from, final LocalDate until, final Instant now) {
+        return carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(carId, from, until, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookableSegmentProjection> getOfferedSegmentsByCar(
+            final long carId, final LocalDate from, final LocalDate until) {
+        return carAvailabilityCalendarService.getOfferedSegmentsByCar(carId, from, until);
     }
 
     private void rejectIfReservationsOverlapAnyChunkByCar(

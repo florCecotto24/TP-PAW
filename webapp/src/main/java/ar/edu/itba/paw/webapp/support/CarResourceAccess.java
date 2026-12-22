@@ -133,6 +133,14 @@ public final class CarResourceAccess {
         return car;
     }
 
+    /**
+     * {@code GET /cars/{id}/bookable-segments} ({@code @PreAuthorize}): the bookable days are public; every
+     * offered day ({@code offered=true}: reserved days, a paused car) is for the owner and admins.
+     */
+    public boolean canListBookableSegments(final long carId, final boolean offered, final RydenUserDetails viewer) {
+        return !offered || viewer != null && isOwnerOrAdmin(requireViewableCar(carId, viewer), viewer);
+    }
+
     public void requireCanViewCar(final Car car, final RydenUserDetails viewer) {
         if (!canViewCar(car, viewer)) {
             throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);

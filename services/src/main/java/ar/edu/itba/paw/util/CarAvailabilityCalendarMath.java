@@ -38,6 +38,22 @@ public final class CarAvailabilityCalendarMath {
         return days;
     }
 
+    /** Rejects a range that ends before it starts; either end may be null (open). */
+    public static void requireOrderedRange(final LocalDate from, final LocalDate until) {
+        if (from != null && until != null && until.isBefore(from)) {
+            throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER);
+        }
+    }
+
+    /** The segments that share a day with {@code [from, until]}, whole; either end may be null (open). */
+    public static List<BookableSegmentProjection> segmentsTouchingRange(
+            final List<BookableSegmentProjection> segments, final LocalDate from, final LocalDate until) {
+        return segments.stream()
+                .filter(segment -> from == null || !segment.getTo().isBefore(from))
+                .filter(segment -> until == null || !segment.getFrom().isAfter(until))
+                .toList();
+    }
+
     /** The runs of consecutive days in {@code days}, as inclusive ranges ordered by start. */
     public static List<DateRange> contiguousRanges(final SortedSet<LocalDate> days) {
         final List<DateRange> ranges = new ArrayList<>();

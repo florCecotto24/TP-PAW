@@ -97,8 +97,21 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
     @Override
     @Transactional(readOnly = true)
     public List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
-            final long carId, final Instant now) {
-        return computeBookableSegmentsForRiderDatePicker(carId, now);
+            final long carId, final LocalDate from, final LocalDate until, final Instant now) {
+        CarAvailabilityCalendarMath.requireOrderedRange(from, until);
+        return CarAvailabilityCalendarMath.segmentsTouchingRange(
+                computeBookableSegmentsForRiderDatePicker(carId, now), from, until);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookableSegmentProjection> getOfferedSegmentsByCar(
+            final long carId, final LocalDate from, final LocalDate until) {
+        CarAvailabilityCalendarMath.requireOrderedRange(from, until);
+        // Every row of the car, not only those in the range: a segment that starts in the range may end outside
+        // it, on days a row beyond the range decides.
+        return CarAvailabilityCalendarMath.segmentsTouchingRange(
+                computeEffectiveSegmentsForOwnerCalendar(carAvailabilityService.findByCarId(carId)), from, until);
     }
 
     @Override
