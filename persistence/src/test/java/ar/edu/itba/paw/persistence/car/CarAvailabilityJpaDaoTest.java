@@ -118,27 +118,29 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindEffectiveForDayPicksMostRecentCreatedAtWhenTwoRowsOverlap() {
-        // 1. Arrange — two overlapping offers, second one is more recent.
-        final OffsetDateTime t1 = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        final OffsetDateTime t2 = OffsetDateTime.parse("2026-07-02T10:00:00Z");
-        final long oldId = insertAvailability(
-                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 10),
-                new BigDecimal("100.00"), "offered", t1);
-        final long newId = insertAvailability(
-                LocalDate.of(2026, 8, 2), LocalDate.of(2026, 8, 9),
-                new BigDecimal("150.00"), "offered", t2);
+    void testFindEffectiveForDayPicksTheMostRecentRowOfADayTwoRowsCover() {
+        // 1. Arrange
+        insertLayer(1, 10, "offered", 0);
+        final long newer = insertLayer(2, 9, "offered", 1);
 
         // 2. Act
-        final Optional<CarAvailability> winnerDay5 = dao.findEffectiveForDayByCar(carId, LocalDate.of(2026, 8, 5));
-        final Optional<CarAvailability> winnerDay1 = dao.findEffectiveForDayByCar(carId, LocalDate.of(2026, 8, 1));
+        final Optional<CarAvailability> winner = dao.findEffectiveForDayByCar(carId, sep(5));
 
-        // 3. Assert — day 5 only the more recent covers it (and even if both did, more recent wins).
-        Assertions.assertTrue(winnerDay5.isPresent());
-        Assertions.assertEquals(newId, winnerDay5.get().getId());
-        Assertions.assertEquals(0, new BigDecimal("150.00").compareTo(winnerDay5.get().getDayPriceValue()));
-        Assertions.assertTrue(winnerDay1.isPresent());
-        Assertions.assertEquals(oldId, winnerDay1.get().getId());
+        // 3. Assert
+        Assertions.assertEquals(newer, winner.orElseThrow().getId());
+    }
+
+    @Test
+    void testFindEffectiveForDayPicksTheOlderRowOfADayTheNewerOneDoesNotCover() {
+        // 1. Arrange
+        final long older = insertLayer(1, 10, "offered", 0);
+        insertLayer(2, 9, "offered", 1);
+
+        // 2. Act
+        final Optional<CarAvailability> winner = dao.findEffectiveForDayByCar(carId, sep(1));
+
+        // 3. Assert
+        Assertions.assertEquals(older, winner.orElseThrow().getId());
     }
 
     @Test
@@ -226,7 +228,7 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testCreateFullForCarPersistsCarId() {
+    void testCreateFullForCarPersistsTheRow() {
         // 1. Arrange — no extra setup beyond @BeforeEach.
 
         // 2. Act
@@ -244,10 +246,15 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         em.flush();
 
         // 3. Assert
-        final Long persistedCarId = jdbcTemplate.queryForObject(
-                "SELECT car_id FROM car_availability WHERE id = ?", Long.class, created.getId());
-        Assertions.assertEquals(carId, persistedCarId.longValue());
-        Assertions.assertEquals(carId, created.getCarId());
+        final Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT car_id, day_price, kind, CAST(start_date AS VARCHAR(10)) AS first_day,"
+                        + " CAST(end_date AS VARCHAR(10)) AS last_day FROM car_availability WHERE id = ?",
+                created.getId());
+        Assertions.assertEquals(carId, ((Number) row.get("car_id")).longValue());
+        Assertions.assertEquals(new BigDecimal("120.00"), row.get("day_price"));
+        Assertions.assertEquals("offered", row.get("kind"));
+        Assertions.assertEquals("2026-11-01", row.get("first_day"));
+        Assertions.assertEquals("2026-11-05", row.get("last_day"));
     }
 
     @Test
