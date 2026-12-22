@@ -26,7 +26,7 @@ class ReservationQueryServiceImplTest {
     @Test
     void testBuildReservationSearchCriteriaReadsTheMinimumRating() {
         // 1.Arrange
-        final List<String> rating = List.of("5", "4");
+        final List<MinimumRating> rating = List.of(MinimumRating.FIVE, MinimumRating.FOUR);
 
         // 2.Act
         final ReservationSearchCriteria criteria = queryService.buildReservationSearchCriteria(

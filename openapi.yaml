@@ -1638,15 +1638,16 @@ paths:
           schema: { type: array, items: { $ref: "#/components/schemas/Powertrain" } }
         - name: priceMin
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
         - name: priceMax
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
         - name: rating
           in: query
           style: form
           explode: true
-          schema: { type: array, items: { type: number, minimum: 0, maximum: 5 } }
+          schema: { type: array, items: { type: string, enum: ["3", "4", "5"] } }
+          description: Piso de calificación, como en `GET /cars`. Otro valor es un `400`.
         - name: sort
           in: query
           schema: { type: string, enum: [recent, start_date, price_asc, price_desc] }

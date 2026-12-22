@@ -19,6 +19,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
@@ -103,7 +104,7 @@ public final class ReservationListSupport {
                 toPowertrains(powertrain),
                 priceMin,
                 priceMax,
-                rating,
+                toMinimumRatings(rating),
                 parseStatuses(status),
                 page,
                 pageSize,
@@ -155,6 +156,10 @@ public final class ReservationListSupport {
 
     private static List<Car.Powertrain> toPowertrains(final List<String> raw) {
         return toDistinctCarEnums(raw, CarRestEnums::parsePowertrain);
+    }
+
+    private static List<MinimumRating> toMinimumRatings(final List<String> raw) {
+        return toDistinctCarEnums(raw, CarRestEnums::parseMinimumRating);
     }
 
     private static <E> List<E> toDistinctCarEnums(

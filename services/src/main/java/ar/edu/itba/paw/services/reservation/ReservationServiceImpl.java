@@ -25,6 +25,7 @@ import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.reservation.ReservationCarStatsDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationDao;
@@ -175,11 +176,11 @@ public class ReservationServiceImpl implements ReservationService {
             final List<Car.Type> category, final List<Car.Transmission> transmission,
             final List<Car.Powertrain> powertrain,
             final BigDecimal priceMin, final BigDecimal priceMax,
-            final List<String> rating, final List<Reservation.Status> statusFilter,
+            final List<MinimumRating> minimumRatings, final List<Reservation.Status> statusFilter,
             final int page, final int pageSize, final String sort, final String textQuery, final Long carId) {
         return queryService.buildReservationSearchCriteria(
                 ownerId, riderId, category, transmission, powertrain,
-                priceMin, priceMax, rating, statusFilter, page, pageSize, sort, textQuery, carId);
+                priceMin, priceMax, minimumRatings, statusFilter, page, pageSize, sort, textQuery, carId);
     }
 
     @Override
