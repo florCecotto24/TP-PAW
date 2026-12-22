@@ -16,7 +16,7 @@ import {
 } from './api';
 import { carName } from './carName';
 import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
-import { LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
+import { ApiErrorView, LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
 import CarAttributesCard from './components/CarAttributesCard';
@@ -51,6 +51,7 @@ export default function OwnerCarDetailPage() {
   const [car, setCar] = useState<CarDto | null>(null);
   const [coverMedia, setCoverMedia] = useState<PictureDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailure, setLoadFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [showDeactivate, setShowDeactivate] = useState(false);
   const [showPause, setShowPause] = useState(false);
@@ -72,12 +73,13 @@ export default function OwnerCarDetailPage() {
     setCar(null);
     setCoverMedia(null);
     setError(null);
+    setLoadFailure(null);
     setModelSaved(false);
     fetchCar(carSelfUri)
       .then((res) => {
         if (!active) return;
         if (!sameResource(res.data.links.owner, currentUser?.links?.self) && currentUserRole !== 'admin') {
-          navigate(paths.myCars, { replace: true });
+          setLoadFailure(new ApiError(403));
           return;
         }
         setCar(res.data);
@@ -85,7 +87,7 @@ export default function OwnerCarDetailPage() {
       .catch((err) => {
         if (!active) return;
         if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
-          navigate(paths.myCars, { replace: true });
+          setLoadFailure(err);
           return;
         }
         setError(errorMessage(err, 'owner.detail.errors.loadFailed'));
@@ -233,6 +235,10 @@ export default function OwnerCarDetailPage() {
     } finally {
       setInsuranceViewBusy(false);
     }
+  }
+
+  if (loadFailure) {
+    return <ApiErrorView error={loadFailure} backHref={paths.myCars} />;
   }
 
   if (error && !car) {

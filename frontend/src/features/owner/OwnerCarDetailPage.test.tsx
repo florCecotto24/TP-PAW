@@ -286,6 +286,29 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Elegir modelo' })).not.toBeInTheDocument();
   });
 
+  it('testAMissingCarShowsTheNotFoundView', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ status: 404 }), { status: 404 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('notFound.title'))).toBeInTheDocument();
+  });
+
+  it('testACarOfSomeoneElseShowsTheForbiddenView', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ ...CAR, links: { ...CAR.links, owner: '/users/99' } }), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('forbidden.title'))).toBeInTheDocument();
+  });
+
   it('testACarOfAPendingModelCannotBeEditedYet', async () => {
     // 1.Arrange
     stubCarWithModel(200, { name: 'Cronos', validated: false });
