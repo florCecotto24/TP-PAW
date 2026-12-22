@@ -2032,12 +2032,11 @@ paths:
         Única colección de modelos; cada uno tiene una sola URN canónica,
         `/models/{modelId}`. Los modelos de una marca son el filtro
         `brand=<URN de la marca>` (URI completa en `brand.links.models`), no una
-        segunda colección bajo la marca. Sin `brand`, devuelve todos los
-        modelos validados. `validated=false` (solo admin) devuelve los
-        pendientes: con `brand`, todos los de esa marca; sin `brand`, la cola de
-        moderación de todas las marcas, paginada con `page` / `pageSize`,
-        headers `Link` + `X-Total-Count`. Una `brand` pendiente da 404 a quien
-        no es admin, igual que una marca inexistente.
+        segunda colección bajo la marca; sin `brand`, son los de todas. Devuelve
+        los modelos validados o, con `validated=false` (solo admin), los
+        pendientes. Siempre paginada (`page` / `pageSize`, headers `Link` +
+        `X-Total-Count`) y ordenada por marca y nombre. Una `brand` pendiente da
+        404 a quien no es admin, igual que una marca inexistente.
 
         **Representación embebida (patrón B):** catálogo de referencia; cada
         `ModelDto` incluye `links.self`.
@@ -2285,7 +2284,7 @@ components:
       schema: { type: integer, minimum: 1, maximum: 100, default: 8 }
       description: >
         Tamaño de página efectivo (clamp máx. 100). Default 8 para colecciones
-        generales (usuarios, reservas, favoritos, marcas).
+        generales (usuarios, reservas, favoritos, marcas, modelos).
     pageSizeBrowse:
       name: pageSize
       in: query

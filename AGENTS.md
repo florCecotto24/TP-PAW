@@ -330,7 +330,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 | `GET /cars/{id}/availabilities` | `availability` | The car's current periods; dates and prices needed together. |
 | `GET /cars/{id}/bookable-segments` | `bookablesegment` | Computed segments; no per-item REST URI. |
 | `GET /reservations/{id}/messages` | `message` | Chat/polling; body needed in list. |
-| `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. Models have one collection (`/models`, item `/models/{id}`); a brand's models are the `brand=<brand URN>` filter (`brand.links.models`), never a nested collection (one canonical URN per entity). |
+| `GET /brands`, `/models`, `/neighborhoods` | catalog MIMEs | Small reference catalogues. Models have one collection (`/models`, item `/models/{id}`); a brand's models are the `brand=<brand URN>` filter (`brand.links.models`), never a nested collection (one canonical URN per entity). `/brands` and `/models` are paginated: a picker that needs the whole list follows `Link: rel=next`. |
 | `GET /users` (admin) | `user.private` | Admin roster of the collection itself. |
 
 When adding a collection of **existing canonical resources** referenced from another aggregate, use **pattern B**: DTOs with content and `links.self` to the canonical URN, documented in OpenAPI.

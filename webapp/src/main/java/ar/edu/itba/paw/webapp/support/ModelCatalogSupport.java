@@ -59,24 +59,33 @@ public final class ModelCatalogSupport {
     }
 
     /**
-     * {@code GET /models}: with {@code brand} the brand's models; without it, every validated model,
-     * or the admin moderation queue with {@code validated=false}. Pending models are admin-only.
+     * {@code GET /models}: one page of validated models, or of pending ones with {@code validated=false}
+     * (admin-only in {@code WebAuthConfig}); {@code brand} narrows either to that brand.
      */
     public Response listModels(
             final String brandUri,
             final Boolean validated,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        if (brandUri != null) {
-            return listModelsForBrand(RestUriPaths.parseBrandId(brandUri), validated, uriInfo);
+        final Long brandId = brandUri == null ? null : RestUriPaths.parseBrandId(brandUri);
+        if (brandId != null) {
+            // A pending brand is hidden from non-admins: filtering by it is the same 404 as by a missing brand.
+            catalogResourceAccess.requireViewableBrand(brandId);
         }
-        if (Boolean.FALSE.equals(validated)) {
-            return listPendingModels(paging, uriInfo);
-        }
-        final List<CarModel> models = carModelService.findAllOrderedGroupedByBrand().stream()
-                .filter(CarModel::isValidated)
+        final Page<CarModel> modelPage = carModelService.findPage(
+                brandId, !Boolean.FALSE.equals(validated), paging.getZeroBasedPage(), paging.getPageSize());
+        final List<ModelDto> dtos = modelPage.getContent().stream()
+                .map(model -> ModelDto.from(model, uriInfo))
                 .collect(Collectors.toList());
-        return modelList(models, uriInfo);
+        if (dtos.isEmpty()) {
+            return PaginationLinks.emptyPage(
+                    uriInfo, paging.getPage(), paging.getPageSize(), modelPage.getTotalItems());
+        }
+        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
+                .header("X-Total-Count", modelPage.getTotalItems());
+        PaginationLinks.add(
+                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) modelPage.getTotalItems());
+        return builder.build();
     }
 
     /** {@code POST /models}: the brand comes as a URN in the body; {@code 201} + {@code Location}. */
@@ -147,46 +156,5 @@ public final class ModelCatalogSupport {
         return carMarketInsightService.getPriceMarketInsightForCar(car, excludeCarId)
                 .map(insight -> Response.ok(PriceMarketInsightDto.from(insight, modelId, uriInfo)).build())
                 .orElse(Response.noContent().build());
-    }
-
-    private Response listModelsForBrand(final long brandId, final Boolean validated, final UriInfo uriInfo) {
-        // A pending brand is hidden from non-admins: filtering by it is the same 404 as by a missing brand.
-        catalogResourceAccess.requireViewableBrand(brandId);
-        final List<CarModel> models;
-        if (validated == null || Boolean.TRUE.equals(validated)) {
-            models = carModelService.findValidatedByBrandIdOrdered(brandId);
-        } else {
-            models = carModelService.findByBrandIdOrdered(brandId);
-        }
-        return modelList(models, uriInfo);
-    }
-
-    /** Admin moderation queue of pending models, across brands, SQL-paginated (admin-only in WebAuthConfig). */
-    private Response listPendingModels(final PaginationParams paging, final UriInfo uriInfo) {
-        final Page<CarModel> modelPage =
-                carModelService.findPendingPage(paging.getZeroBasedPage(), paging.getPageSize());
-        final List<ModelDto> dtos = modelPage.getContent().stream()
-                .map(model -> ModelDto.from(model, uriInfo))
-                .collect(Collectors.toList());
-        if (dtos.isEmpty()) {
-            return Response.noContent().build();
-        }
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
-                .header("X-Total-Count", modelPage.getTotalItems());
-        PaginationLinks.add(
-                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) modelPage.getTotalItems());
-        return builder.build();
-    }
-
-    private static Response modelList(final List<CarModel> models, final UriInfo uriInfo) {
-        final List<ModelDto> dtos = models.stream()
-                .map(model -> ModelDto.from(model, uriInfo))
-                .collect(Collectors.toList());
-        if (dtos.isEmpty()) {
-            return Response.noContent().build();
-        }
-        return Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
-                .header("X-Total-Count", dtos.size())
-                .build();
     }
 }

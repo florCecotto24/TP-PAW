@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,24 +33,6 @@ public class CarModelJpaDao implements CarModelDao {
                 "FROM CarModel m JOIN FETCH m.brand WHERE m.brand.id = :brandId "
                         + "ORDER BY m.validated DESC, LOWER(m.name) ASC", CarModel.class)
                 .setParameter("brandId", brandId)
-                .getResultList();
-    }
-
-    @Override
-    public List<CarModel> findValidatedByBrandIdOrdered(final long brandId) {
-        return em.createQuery(
-                "FROM CarModel m JOIN FETCH m.brand WHERE m.brand.id = :brandId AND m.validated = TRUE "
-                        + "ORDER BY LOWER(m.name) ASC", CarModel.class)
-                .setParameter("brandId", brandId)
-                .getResultList();
-    }
-
-    @Override
-    public List<CarModel> findAllOrderedGroupedByBrand() {
-        return em.createQuery(
-                "FROM CarModel m JOIN FETCH m.brand "
-                        + "ORDER BY m.brand.id ASC, m.validated DESC, LOWER(m.name) ASC",
-                CarModel.class)
                 .getResultList();
     }
 
@@ -102,25 +85,32 @@ public class CarModelJpaDao implements CarModelDao {
 
     @Override
     @SuppressWarnings("unchecked")
-    public Page<CarModel> findPendingPage(final int page, final int pageSize) {
+    public Page<CarModel> findPage(
+            final Long brandId, final boolean validated, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
         final int safePageSize = Math.max(1, pageSize);
+        final String where = "WHERE m.validated = :validated " + (brandId == null ? "" : "AND m.brand_id = :brandId ");
 
-        final long total = ((Number) em.createNativeQuery(
-                        "SELECT COUNT(*) FROM car_models m WHERE m.validated = FALSE")
-                .getSingleResult()).longValue();
+        final Query countQuery = em.createNativeQuery("SELECT COUNT(*) FROM car_models m " + where)
+                .setParameter("validated", validated);
+        final Query idQuery = em.createNativeQuery(
+                        "SELECT m.id FROM car_models m " + where
+                                + "ORDER BY m.brand_id ASC, LOWER(m.name) ASC, m.id ASC "
+                                + "LIMIT :limit OFFSET :offset")
+                .setParameter("validated", validated)
+                .setParameter("limit", safePageSize)
+                .setParameter("offset", safePage * safePageSize);
+        if (brandId != null) {
+            countQuery.setParameter("brandId", brandId);
+            idQuery.setParameter("brandId", brandId);
+        }
+
+        final long total = ((Number) countQuery.getSingleResult()).longValue();
         if (total == 0L) {
             return new Page<>(List.of(), safePage, safePageSize, 0L);
         }
 
-        final List<Number> idRows = em.createNativeQuery(
-                        "SELECT m.id FROM car_models m "
-                                + "WHERE m.validated = FALSE "
-                                + "ORDER BY m.brand_id ASC, LOWER(m.name) ASC, m.id ASC "
-                                + "LIMIT :limit OFFSET :offset")
-                .setParameter("limit", safePageSize)
-                .setParameter("offset", safePage * safePageSize)
-                .getResultList();
+        final List<Number> idRows = idQuery.getResultList();
         if (idRows.isEmpty()) {
             return new Page<>(List.of(), safePage, safePageSize, total);
         }

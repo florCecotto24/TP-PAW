@@ -33,14 +33,9 @@ public class CarModelServiceImpl implements CarModelService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarModel> findValidatedByBrandIdOrdered(final long brandId) {
-        return carModelDao.findValidatedByBrandIdOrdered(brandId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CarModel> findAllOrderedGroupedByBrand() {
-        return carModelDao.findAllOrderedGroupedByBrand();
+    public Page<CarModel> findPage(
+            final Long brandId, final boolean validated, final int page, final int pageSize) {
+        return carModelDao.findPage(brandId, validated, page, pageSize);
     }
 
     @Override
@@ -98,12 +93,6 @@ public class CarModelServiceImpl implements CarModelService {
             // Concurrent POST with the same name under this brand passed the check above; same 409.
             throw new CarModelConflictException(ex);
         }
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarModel> findPendingPage(final int page, final int pageSize) {
-        return carModelDao.findPendingPage(page, pageSize);
     }
 
     @Override

@@ -17,11 +17,8 @@ public interface CarModelService {
     /** All models for a brand, validated-first then alphabetical. */
     List<CarModel> findByBrandIdOrdered(long brandId);
 
-    /** Only validated models for a brand, alphabetical. */
-    List<CarModel> findValidatedByBrandIdOrdered(long brandId);
-
-    /** All models in catalog ordered by brand id, validated-first then name. Used by render-once pickers. */
-    List<CarModel> findAllOrderedGroupedByBrand();
+    /** Paginated validated or pending models, of one brand or of every brand when {@code brandId} is null. */
+    Page<CarModel> findPage(Long brandId, boolean validated, int page, int pageSize);
 
     /** Catalog row by id when present. */
     Optional<CarModel> findById(long modelId);
@@ -51,9 +48,6 @@ public interface CarModelService {
     // "each service may only call its own DAO". The calling {@link AdminService} owns the surrounding flow
     // (cascading car-row cleanup, notification emails, etc.).
     // -----------------------------------------------------------------------------------------------------------
-
-    /** Paginated models awaiting admin validation. */
-    Page<CarModel> findPendingPage(int page, int pageSize);
 
     /** Number of models attached to a brand. Used by admin reject-catalog flow to decide whether the brand
      *  should also be removed. */
