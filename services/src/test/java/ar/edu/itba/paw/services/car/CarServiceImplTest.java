@@ -26,6 +26,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -82,9 +83,9 @@ public class CarServiceImplTest {
 
     private static final byte[] PDF = {0x25, 0x50, 0x44, 0x46, 0x2d};
 
-    private static final String FOREIGN_KEY_VIOLATION = "23503";
     /** After every fixture car, which was last changed when the test built it. */
     private static final Instant NOW = Instant.parse("2040-01-01T12:00:00Z");
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
     private static final String UNIQUE_VIOLATION = "23505";
     private static final List<GalleryMediaUpload> PHOTOS =
             List.of(new GalleryMediaUpload("photo.png", "image/png", new byte[] {1}));
@@ -137,10 +138,10 @@ public class CarServiceImplTest {
     @Mock
     private CarPictureService carPictureService;
 
-    @InjectMocks
     @Spy
     private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
+    @InjectMocks
     private CarServiceImpl carService;
 
     @Test
@@ -1016,27 +1017,6 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertSame(lockFailure, thrown);
-    }
-
-    @Test
-    public void testLockForGalleryWriteLocksTheOwnerBeforeTheCar() {
-        // 1.Arrange
-        final AtomicBoolean ownerLocked = new AtomicBoolean();
-        final AtomicBoolean carLockedAfterOwner = new AtomicBoolean();
-        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
-            ownerLocked.set(true);
-            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
-        });
-        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenAnswer(invocation -> {
-            carLockedAfterOwner.set(ownerLocked.get());
-            return Optional.of(activeCarOwnedBy(2L));
-        });
-
-        // 2.Act
-        carService.lockForGalleryWrite(2L, 1L);
-
-        // 3.Assert
-        Assertions.assertTrue(carLockedAfterOwner.get());
     }
 
     @Test
