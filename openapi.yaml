@@ -566,7 +566,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/FavoriteDto" }
-        "204": { description: Sin favoritos. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`car` no es una URN de auto válida." }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -684,7 +687,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReviewDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -977,7 +983,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarPrivateDto" }
-        "204": { description: Sin resultados. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "406":
           description: >
             El `Accept` no admite ninguna representación de este caso (por ejemplo,
@@ -1198,7 +1207,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AvailabilityDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/CarNotFound" }
     post:
@@ -1420,7 +1432,9 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/PictureDto" }
         "204":
-          description: Galería vacía.
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars, files]
@@ -1937,7 +1951,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MessageDto" }
-        "204": { description: Sin mensajes (nuevos). }
+        "204":
+          description: Sin mensajes (nuevos); pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -2069,7 +2086,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2189,7 +2209,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
-        "204": { description: Colección vacía. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`brand` no es una URN de marca válida, o `validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
