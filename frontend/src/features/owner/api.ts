@@ -2,6 +2,7 @@
 // que las páginas queden delgadas. Sigue el contrato (vendor MIME, hipervínculos,
 // paginación por header). Reusa el cliente del core (sessionClient).
 
+import { queryClient } from '../../queryClient';
 import { sessionClient } from '../../session/sessionStore';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
@@ -34,6 +35,13 @@ import type {
 // idFromUri vive en api/uri (helper compartido); se re-exporta para no tocar
 // los call sites que lo importan desde aquí.
 export { idFromUri };
+
+/** After the owner changes a car, its public page, the search and the home read it again instead of the cached copy. */
+async function refreshingPublicViews<T>(request: Promise<ApiResponse<T>>): Promise<ApiResponse<T>> {
+  const response = await request;
+  void queryClient.invalidateQueries({ queryKey: ['browse'] });
+  return response;
+}
 
 // ---- Publisher / prerequisitos (identidad + CBU) ----
 // Antes de publicar hay que tener (a) identidad cargada y (b) CBU: los dos salen del recurso user.
@@ -175,21 +183,21 @@ export async function publishCar(
   }
 
   const { body, contentType } = await encodeMultipart(parts);
-  return sessionClient.post<CarDto>(getCollectionPath('cars'), body, {
+  return refreshingPublicViews(sessionClient.post<CarDto>(getCollectionPath('cars'), body, {
     accept: MediaTypes.carPrivate,
     contentType,
-  });
+  }));
 }
 
 export function patchCar(carSelf: string, patch: CarPatchDto): Promise<ApiResponse<CarDto>> {
-  return sessionClient.patch<CarDto>(carSelf, patch, {
+  return refreshingPublicViews(sessionClient.patch<CarDto>(carSelf, patch, {
     accept: MediaTypes.carPrivate,
     contentType: MediaTypes.car,
-  });
+  }));
 }
 
 export function deactivateCar(carSelf: string): Promise<ApiResponse<unknown>> {
-  return sessionClient.del(carSelf, { accept: MediaTypes.car });
+  return refreshingPublicViews(sessionClient.del(carSelf, { accept: MediaTypes.car }));
 }
 
 export function fetchCarEarnings(earningsLink: string): Promise<ApiResponse<CarEarningsDto>> {
@@ -220,12 +228,12 @@ export function createAvailability(
   car: CarDto,
   body: AvailabilityCreateDto,
 ): Promise<ApiResponse<AvailabilityDto>> {
-  return sessionClient.request<AvailabilityDto>(car.links.availabilities, {
+  return refreshingPublicViews(sessionClient.request<AvailabilityDto>(car.links.availabilities, {
     method: 'POST',
     accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
     body,
-  });
+  }));
 }
 
 /** Stable UI key of a stretch: a computed value with no URN of its own, but its days belong to no other. */
@@ -247,10 +255,10 @@ export function updateAvailability(
   period: AvailabilityDto,
   body: AvailabilityCreateDto,
 ): Promise<ApiResponse<AvailabilityDto>> {
-  return sessionClient.patch<AvailabilityDto>(period.links.self, body, {
+  return refreshingPublicViews(sessionClient.patch<AvailabilityDto>(period.links.self, body, {
     accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
-  });
+  }));
 }
 
 /** Withdraws exactly the days of a stretch: a POST that creates a withdrawn row over them. */
@@ -259,12 +267,12 @@ export function withdrawStretch(
   stretch: OfferedStretchDto,
 ): Promise<ApiResponse<AvailabilityDto>> {
   const body: AvailabilityWithdrawDto = { kind: 'withdrawn', startDate: stretch.from, endDate: stretch.to };
-  return sessionClient.request<AvailabilityDto>(car.links.availabilities, {
+  return refreshingPublicViews(sessionClient.request<AvailabilityDto>(car.links.availabilities, {
     method: 'POST',
     accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
     body,
-  });
+  }));
 }
 
 // ---- Gallery (sub-recurso débil) ----
@@ -295,18 +303,18 @@ export async function addPicture(
     },
   ];
   const { body, contentType } = await encodeMultipart(parts);
-  return sessionClient.request(pictures, {
+  return refreshingPublicViews(sessionClient.request(pictures, {
     method: 'POST',
     accept: MediaTypes.picture,
     body,
     contentType,
-  });
+  }));
 }
 
 export function deletePicture(picture: PictureDto): Promise<ApiResponse<unknown>> {
   const self = picture.links.self;
   if (!self) throw new Error('owner.pictures.missingSelfLink');
-  return sessionClient.del(self, { accept: MediaTypes.picture });
+  return refreshingPublicViews(sessionClient.del(self, { accept: MediaTypes.picture }));
 }
 
 // ---- Insurance (binario, con el tipo del archivo, PUT) ----

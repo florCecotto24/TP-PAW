@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaTypes } from '../../api/mediaTypes';
+import { queryClient } from '../../queryClient';
 import { sessionClient } from '../../session/sessionStore';
 import type { AvailabilityDto, CarDto, OfferedStretchDto } from './types';
 import {
@@ -88,6 +89,15 @@ describe('owner availability hypermedia', () => {
   it('testAStretchIsIdentifiedByItsDays', () => {
     // 1.Arrange / 2.Act / 3.Assert
     expect(stretchIdentity(stretch)).toBe('2026-08-01:2026-08-10');
+  });
+
+  it('testAnOwnerWriteMakesTheCachedPublicViewsStale', async () => {
+    // 1.Arrange
+    queryClient.setQueryData(['browse', 'car', '/cars/7'], { description: 'Before' });
+    // 2.Act
+    await withdrawStretch(car, stretch);
+    // 3.Assert
+    expect(queryClient.getQueryState(['browse', 'car', '/cars/7'])?.isInvalidated).toBe(true);
   });
 
   it('testWithdrawStretchCreatesAWithdrawalOfOnlyItsDays', async () => {
