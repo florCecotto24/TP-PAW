@@ -12,6 +12,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 public final class CarCard {
 
     private final long carId;
+    /** Brand and model are {@code null} when an admin rejected the car's catalog model. */
     private final String brand;
     private final String model;
     private final long coverPictureId;
@@ -47,8 +48,7 @@ public final class CarCard {
     /**
      * Builder for {@link CarCard} (Effective Java, Item 2: avoids the telescoping-constructor smell
      * for the many optional fields — cover image, day price, status, rating, owner id, minimum
-     * rental days). Required fields ({@code carId}, {@code brand}, {@code model}) are validated in
-     * {@link #build()}; everything else has a sensible default ({@code coverPictureId=0L}, {@code
+     * rental days). Everything but {@code carId} has a sensible default ({@code coverPictureId=0L}, {@code
      * minimumRentalDays=1}, nulls or {@code false}).
      */
     public static final class Builder {
@@ -121,12 +121,6 @@ public final class CarCard {
         }
 
         public CarCard build() {
-            if (brand == null) {
-                throw new IllegalStateException("brand is required");
-            }
-            if (model == null) {
-                throw new IllegalStateException("model is required");
-            }
             return new CarCard(this);
         }
     }
