@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.List;
 import java.util.Objects;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.MediaType;
@@ -75,9 +74,6 @@ public final class CarListSupport {
             final Request request,
             final UriInfo uriInfo) {
         final PaginationParams paging = paginationSupport.forBrowseCars(query.getPage(), query.getPageSize());
-        if (!RestCarSortMapper.isKnown(query.getSort())) {
-            throw new BadRequestException("Unknown sort: " + query.getSort());
-        }
         final CarListQueryForm.Listing listing = query.getListing();
         if (listing == CarListQueryForm.Listing.ADMIN_CATALOG) {
             return listAdminCatalog(paging, toCarStatuses(query.getStatus()), request, uriInfo);

@@ -50,7 +50,7 @@ public final class CarResourceAccess {
      * {@code GET /cars} ({@code @PreAuthorize}), in the order the list resolves its filters: {@code status}
      * without {@code owner} is the admin catalog; {@code similarTo} is public; {@code favoriteOf} is private to
      * that user; {@code status} with {@code owner} is for that owner or an admin, except {@code active}, which
-     * is what everyone gets without it. Everything else is public.
+     * is what everyone gets without it. Everything else is public. A blank param counts as absent.
      */
     public boolean canListCars(
             final String owner,
@@ -59,12 +59,12 @@ public final class CarResourceAccess {
             final List<String> status,
             final RydenUserDetails viewer) {
         final Long ownerId = RestUriPaths.optionalId(owner, "users");
-        final boolean byStatus = status != null && !status.isEmpty();
+        final boolean byStatus = status != null && status.stream().anyMatch(token -> !isBlank(token));
         if (ownerId == null) {
             if (byStatus) {
                 return isAdmin();
             }
-            if (similarTo != null) {
+            if (!isBlank(similarTo)) {
                 return true;
             }
             final Long favoritesOf = RestUriPaths.optionalId(favoriteOf, "users");
@@ -73,8 +73,12 @@ public final class CarResourceAccess {
         return !byStatus || isOnlyActive(status) || isSelfOrAdmin(ownerId, viewer);
     }
 
+    private static boolean isBlank(final String param) {
+        return param == null || param.isBlank();
+    }
+
     private static boolean isOnlyActive(final List<String> status) {
-        return status.stream().allMatch(CarRestEnums.toRestName(Car.Status.ACTIVE)::equalsIgnoreCase);
+        return status.stream().filter(token -> !isBlank(token)).allMatch(CarRestEnums.toRestName(Car.Status.ACTIVE)::equalsIgnoreCase);
     }
 
     public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {

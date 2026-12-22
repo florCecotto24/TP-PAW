@@ -24,6 +24,7 @@ import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.validation.constraint.car.SupportedCarListFilters;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarListRanges;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
+import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarSort;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatusList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTypeList;
@@ -157,6 +158,7 @@ public final class CarListQueryForm {
     private List<String> status;
 
     @QueryParam(SORT)
+    @ValidCarSort
     private String sort;
 
     public int getPage() {
@@ -240,7 +242,7 @@ public final class CarListQueryForm {
     }
 
     public List<String> getStatus() {
-        return status == null ? List.of() : status;
+        return status == null ? List.of() : status.stream().filter(token -> !isBlank(token)).toList();
     }
 
     public String getSort() {
@@ -254,10 +256,10 @@ public final class CarListQueryForm {
         if (!getStatus().isEmpty()) {
             return Listing.ADMIN_CATALOG;
         }
-        if (similarTo != null) {
+        if (!isBlank(similarTo)) {
             return Listing.SIMILAR_CARS;
         }
-        return favoriteOf != null ? Listing.FAVORITE_CARS : Listing.PUBLIC_BROWSE;
+        return isBlank(favoriteOf) ? Listing.PUBLIC_BROWSE : Listing.FAVORITE_CARS;
     }
 
     /** Query params of the request that its listing would leave out. */

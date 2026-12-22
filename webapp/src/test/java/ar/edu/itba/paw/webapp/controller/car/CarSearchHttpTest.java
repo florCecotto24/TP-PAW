@@ -112,6 +112,7 @@ class CarSearchHttpTest {
             "from=%2B999999999-01-01, from",
             "priceMin=-1, priceMin",
             "priceMax=-0.01, priceMax",
+            "sort=cheapest, sort",
             "priceMin=1e999999, priceMin",
             "priceMin=cheap, priceMin",
             "priceMin=20&priceMax=10, priceMax",
@@ -188,7 +189,8 @@ class CarSearchHttpTest {
     @ParameterizedTest
     @ValueSource(strings = {"from=2030-06-05&until=2030-06-05", "from=2030-06-05&until=2030-06-01",
             "from=2020-01-01&until=2020-01-03", "flexible=true",
-            "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort="})
+            "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort=", "status=",
+            "similarTo=", "favoriteOf="})
     void testTheEdgesOfARangeAndBlankParamsAreAccepted(final String queryString) throws Exception {
         // 1.Arrange — an active car without any availability
 
@@ -236,7 +238,7 @@ class CarSearchHttpTest {
         }
 
         // 2.Act
-        final MockHttpServletResponse firstPage = search("similarTo=" + CAR_URN + "&pageSize=50", null);
+        final MockHttpServletResponse firstPage = search("similarTo=" + CAR_URN, null);
         final MockHttpServletResponse secondPage = search("similarTo=" + CAR_URN + "&page=2", null);
 
         // 3.Assert

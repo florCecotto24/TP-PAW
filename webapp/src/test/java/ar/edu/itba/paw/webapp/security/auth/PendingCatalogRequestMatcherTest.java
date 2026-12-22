@@ -46,15 +46,27 @@ class PendingCatalogRequestMatcherTest {
     }
 
     @Test
-    void testMatchesAnyValueJerseyReadsAsFalse() {
-        // 1. Arrange — Jersey parses every value other than "true" as false
-        final MockHttpServletRequest request = get("/api/models", "no");
+    void testMatchesFalseInAnyCase() {
+        // 1. Arrange — the resource reads FALSE as false
+        final MockHttpServletRequest request = get("/api/models", "FALSE");
 
         // 2. Act
         final boolean matches = matcher.matches(request);
 
         // 3. Assert
         Assertions.assertTrue(matches);
+    }
+
+    @Test
+    void testDoesNotMatchAValueTheResourceRejects() {
+        // 1. Arrange — the resource answers 400 to a text that is neither true nor false
+        final MockHttpServletRequest request = get("/api/models", "no");
+
+        // 2. Act
+        final boolean matches = matcher.matches(request);
+
+        // 3. Assert
+        Assertions.assertFalse(matches);
     }
 
     @Test
