@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
@@ -30,8 +29,6 @@ import ar.edu.itba.paw.services.email.EmailService;
 public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EmailVerificationServiceImpl.class);
-
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final EmailVerificationCodeDao emailVerificationCodeDao;
     private final EmailService emailService;
@@ -113,7 +110,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     }
 
     private void insertAndSend(final long userId, final String email, final Locale locale) {
-        final String code = generateNumericCode();
+        final String code = verificationCodePolicy.newCode();
         final String salt = otpCodeDigest.newSalt();
         final Instant now = Instant.now(clock);
         emailVerificationCodeDao.insert(
@@ -129,12 +126,6 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                 .recipientEmail(email)
                 .code(code)
                 .build());
-    }
-
-    private String generateNumericCode() {
-        final int length = verificationCodePolicy.getCodeLength();
-        final int upperBound = (int) Math.pow(10, length);
-        return String.format("%0" + length + "d", RANDOM.nextInt(upperBound));
     }
 
     /** Deliberately NOT {@code @Transactional}: the attempt commits before the code is checked. */
@@ -183,5 +174,11 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     @Transactional
     public void discardCodesOf(final long userId) {
         emailVerificationCodeDao.deleteForUser(userId);
+    }
+
+    @Override
+    @Transactional
+    public int purgeExpiredCodes(final Instant now) {
+        return emailVerificationCodeDao.deleteExpired(now);
     }
 }

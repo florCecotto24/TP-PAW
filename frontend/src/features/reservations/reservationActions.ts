@@ -1,11 +1,11 @@
-// Reglas de qué acciones puede ver/ejecutar cada lado según estado de la reserva.
-// El server es la autoridad final (valida 403/409); esto es solo gating de UI.
+// Which actions each side may see and run for the state of the reservation. The server has the last word
+// (403/409); this only decides what the UI offers.
 import { sameResource } from '../../api/uri';
 import type { ReservationDto } from './types';
 
 export type Side = 'rider' | 'owner' | 'none';
 
-/** Deriva el lado del usuario actual en la reserva comparando su URN con links.rider/owner. */
+/** The side of the signed-in user in the reservation, comparing their URN with links.rider and links.owner. */
 export function sideOf(reservation: ReservationDto, currentUserUri: string | null): Side {
   if (!currentUserUri) return 'none';
   if (sameResource(reservation.links.rider, currentUserUri)) return 'rider';
@@ -24,13 +24,13 @@ export function otherParticipantUri(
 }
 
 export interface ReservationActions {
-  /** Rider puede subir comprobante de pago (PENDING). */
+  /** Rider: may upload the payment receipt (pending). */
   canUploadPayment: boolean;
-  /** Owner puede subir comprobante de reintegro. */
+  /** Owner: may upload the refund receipt. */
   canUploadRefund: boolean;
   /** Rider: pending without a receipt and before its payment deadline (as the server allows). */
   canEditDates: boolean;
-  /** Owner marca el auto como devuelto. */
+  /** Owner: marks the car returned. */
   canMarkReturned: boolean;
   /** Rider or owner: pending without a receipt, or accepted before its start (as the server allows). */
   canCancel: boolean;
@@ -40,10 +40,10 @@ export interface ReservationActions {
 
 const REVIEWABLE = new Set(['accepted', 'started', 'finished']);
 
-/** Estados cancelados en los que aplica la obligación de reintegro (espeja el MVC). */
+/** The cancelled states in which a refund may be owed. */
 const REFUNDABLE_CANCELLED = new Set(['cancelled_by_rider', 'cancelled_by_owner']);
 
-/** Espeja {@code ReservationViewServiceImpl}: {@code nowUtc.isAfter(endDate)}. */
+/** Whether the period is over: now is after endDate, as the server checks it. */
 export function reservationPeriodEnded(
   reservation: Pick<ReservationDto, 'endDate'>,
   now: Date = new Date(),
@@ -99,17 +99,16 @@ export function availableActions(
   return {
     // A pending reservation with a receipt is one whose confirmation failed: the rider uploads again.
     canUploadPayment: side === 'rider' && isPending,
-    // El reintegro solo aplica si: el server marcó la obligación, la reserva
-    // fue cancelada (no por falta de pago) y todavía no se subió el comprobante.
-    // Mismo guard que el detalle de reserva.
+    // A refund is owed only when the server flagged it, the reservation was cancelled (not for lack of
+    // payment) and the receipt is not uploaded yet. Same guard as the reservation detail.
     canUploadRefund:
       side === 'owner' &&
       reservation.paymentRefundRequired &&
       REFUNDABLE_CANCELLED.has(status) &&
       !hasRefundReceipt,
     canEditDates: side === 'rider' && isPending && !hasPaymentReceipt && !paymentDeadlinePassed,
-    // owner && periodEnded && !carReturned. Server también exige
-    // ACCEPTED|STARTED|FINISHED (incluye finished sin return para destrabar reseña).
+    // owner && periodEnded && !carReturned. The server also requires accepted, started or finished
+    // (finished without a return included, so the owner's review can open).
     canMarkReturned:
       side === 'owner' &&
       !reservation.carReturned &&
@@ -167,7 +166,7 @@ export function cancelRefundNotice(
   return side;
 }
 
-/** Status que produce una cancelación según el lado. */
+/** The status a cancellation leaves, by side. */
 export function cancelStatusFor(side: Side): 'cancelled_by_rider' | 'cancelled_by_owner' {
   return side === 'owner' ? 'cancelled_by_owner' : 'cancelled_by_rider';
 }

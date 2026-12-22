@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.user;
 
+import java.time.Instant;
 import java.util.Locale;
 
 /**
@@ -43,4 +44,7 @@ public interface PasswordResetService {
 
     /** Deletes every password-reset code of {@code userId}, used or not: on account deletion and password change. */
     void discardCodesOf(long userId);
+
+    /** Deletes the password-reset codes that expired before {@code now} and returns how many. */
+    int purgeExpiredCodes(Instant now);
 }

@@ -271,8 +271,8 @@ public final class RestUriUtils {
     }
 
     /**
-     * Collection of read receipts for a reservation chat. {@code POST} marks counterparty
-     * messages as seen for the caller (GET on messages must stay read-only).
+     * One message of a reservation chat. Its recipient marks it, and the earlier messages they received, as seen
+     * with {@code PATCH {"seen": true}}; the GET of the messages never changes them.
      */
     public static URI reservationMessageUri(
             final UriInfo uriInfo, final long reservationId, final long messageId) {

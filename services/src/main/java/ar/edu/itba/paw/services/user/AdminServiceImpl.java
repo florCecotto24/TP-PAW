@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotUnblockRefundDebtorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
@@ -182,6 +183,11 @@ public class AdminServiceImpl implements AdminService {
         }
         assertTargetNotDeleted(targetUserId);
         assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
+        // Locks the owner before reading their refunds, as the sweep that blocks them does.
+        userService.getUserByIdForUpdate(targetUserId);
+        if (!reservationService.findOverdueRefundProofReservationIdsForOwner(targetUserId).isEmpty()) {
+            throw new AdminCannotUnblockRefundDebtorException();
+        }
         userService.unblockUser(targetUserId);
     }
 

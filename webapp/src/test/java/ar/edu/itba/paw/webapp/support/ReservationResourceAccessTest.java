@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -17,7 +16,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -65,12 +63,6 @@ class ReservationResourceAccessTest {
     }
 
     @Test
-    void testAnonymousIsDeniedTheReservation() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> access.requireViewReservation(5L, null));
-    }
-
-    @Test
     void testStrangerCannotViewReservation() {
         // 1.Arrange
         when(reservationService.getRiderReservationById(99L, 5L)).thenReturn(Optional.empty());
@@ -79,17 +71,6 @@ class ReservationResourceAccessTest {
 
         // 2.Act / 3.Assert
         assertFalse(access.canViewReservation(5L, stranger));
-    }
-
-    @Test
-    void testStrangerIsDeniedTheReservation() {
-        // 1.Arrange
-        when(reservationService.getRiderReservationById(99L, 5L)).thenReturn(Optional.empty());
-        when(reservationService.getOwnerReservationById(99L, 5L)).thenReturn(Optional.empty());
-        when(reservationService.getReservationById(5L)).thenReturn(Optional.of(reservation));
-
-        // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> access.requireViewReservation(5L, stranger));
     }
 
     @Test

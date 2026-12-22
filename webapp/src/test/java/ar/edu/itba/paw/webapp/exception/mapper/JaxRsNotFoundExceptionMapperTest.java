@@ -57,6 +57,18 @@ class JaxRsNotFoundExceptionMapperTest {
     }
 
     @Test
+    void testAKeyThatDoesNotResolveBecomesTheGenericNotFound() {
+        // 1.Arrange
+        final NotFoundException exception = new NotFoundException("car.somethingNobodyDefined");
+
+        // 2.Act
+        final Response response = mapper.toResponse(exception);
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.ERROR_NOT_FOUND, ((ErrorDto) response.getEntity()).getCode());
+    }
+
+    @Test
     void testTheAnswerIsA404ErrorDto() {
         // 1.Arrange
         final NotFoundException exception = new NotFoundException();

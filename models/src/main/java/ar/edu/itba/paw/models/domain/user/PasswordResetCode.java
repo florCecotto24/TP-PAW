@@ -87,11 +87,11 @@ public class PasswordResetCode {
         if (!(o instanceof PasswordResetCode)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((PasswordResetCode) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((PasswordResetCode) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 }

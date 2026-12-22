@@ -337,12 +337,12 @@ public class CarAvailability {
         if (!(o instanceof CarAvailability)) {
             return false;
         }
-        return EntityEquality.equalsByLongId(this, getId(), ((CarAvailability) o).getId());
+        return EntityEquality.equalsByLongId(getId(), ((CarAvailability) o).getId());
     }
 
     @Override
     public int hashCode() {
-        return EntityEquality.hashByLongId(this, id);
+        return EntityEquality.hashByLongId(getId());
     }
 
     @Override

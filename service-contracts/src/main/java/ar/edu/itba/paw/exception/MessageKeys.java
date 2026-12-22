@@ -156,6 +156,7 @@ public final class MessageKeys {
     // admin
     public static final String ADMIN_BLOCK_CANNOT_BLOCK_GRANTOR = "admin.block.cannotBlockGrantor";
     public static final String ADMIN_BLOCK_CANNOT_BLOCK_SELF = "admin.block.cannotBlockSelf";
+    public static final String ADMIN_UNBLOCK_REFUNDS_OVERDUE = "admin.unblock.refundsOverdue";
     public static final String ADMIN_ROLE_CANNOT_DEMOTE_SELF = "admin.role.cannotDemoteSelf";
     public static final String ADMIN_ROLE_CANNOT_DEMOTE_GRANTOR = "admin.role.cannotDemoteGrantor";
     public static final String ADMIN_PROMOTE_NOT_ADMIN = "admin.promote.notAdmin";
@@ -210,6 +211,9 @@ public final class MessageKeys {
 
     /** A body or parameter failed its {@code @Valid} constraints; each field carries its own message. */
     public static final String ERROR_VALIDATION_FAILED = "error.validationFailed";
+
+    /** A link in the request that does not name a resource of the expected collection (400). */
+    public static final String ERROR_INVALID_URI = "error.invalidUri";
 
     /** A {@code page} query param below 1. */
     public static final String ERROR_INVALID_PAGE = "error.invalidPage";

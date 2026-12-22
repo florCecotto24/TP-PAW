@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+
 class RestUriPathsTest {
 
     @ParameterizedTest
@@ -93,5 +95,46 @@ class RestUriPathsTest {
 
         // 3.Assert
         Assertions.assertNull(id);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/users/5/favorites/9", "/api/users/5/documents/identity"})
+    void testAFilterUrnNestedUnderAnItemOfTheCollectionIsABadRequest(final String uri) {
+        // 1.Arrange / 2.Act / 3.Assert — ?owner= with a URN below a user
+        assertThrows(BadRequestException.class, () -> RestUriPaths.optionalId(uri, "users"));
+    }
+
+    @Test
+    void testAnInvalidUriAnswersItsMessageKey() {
+        // 2.Act
+        final BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> RestUriPaths.parseCarId("/cars/5/pictures/2"));
+
+        // 3.Assert
+        assertEquals(MessageKeys.ERROR_INVALID_URI, ex.getMessage());
+    }
+
+    @Test
+    void testParseAvailabilityUriReadsTheCarAndTheAvailability() {
+        // 2.Act
+        final RestUriPaths.CarAvailabilityIds ids =
+                RestUriPaths.parseAvailabilityUri("http://localhost/paw-2026a-08/api/cars/4/availabilities/12");
+
+        // 3.Assert
+        assertEquals(new RestUriPaths.CarAvailabilityIds(4L, 12L), ids);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/cars/4", "/api/cars/4/availabilities", "/api/cars/4/availabilities/12/extra"})
+    void testParseAvailabilityUriRejectsAnythingButAnAvailability(final String uri) {
+        // 2.Act / 3.Assert
+        assertThrows(BadRequestException.class, () -> RestUriPaths.parseAvailabilityUri(uri));
+    }
+
+    @Test
+    void testOptionalMessageIdRejectsAUrnNestedUnderTheMessage() {
+        // 2.Act / 3.Assert
+        assertThrows(BadRequestException.class,
+                () -> RestUriPaths.optionalMessageId("/api/reservations/7/messages/33/attachment", 7L));
     }
 }
