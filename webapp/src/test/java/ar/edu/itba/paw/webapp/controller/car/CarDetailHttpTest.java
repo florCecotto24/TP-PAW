@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -127,6 +128,59 @@ class CarDetailHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+            "",
+            "*/*",
+            "application/*",
+            VndMediaType.CAR_PRIVATE_V1_JSON + ", " + VndMediaType.CAR_SUMMARY_V1_JSON + ", " + VndMediaType.CAR_V1_JSON,
+            VndMediaType.CAR_PRIVATE_V1_JSON + ";q=0.5, " + VndMediaType.CAR_V1_JSON
+    })
+    void testWithoutAPreferenceForAnotherTypeThePublicDetailIsServed(final String accept) throws Exception {
+        // 1.Arrange — another user, who may not see the private detail
+
+        // 2.Act
+        final MockHttpServletResponse response = getCar(accept, OTHER_USER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(VndMediaType.CAR_V1_JSON, response.getContentType());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            VndMediaType.CAR_PRIVATE_V1_JSON + ", " + VndMediaType.CAR_V1_JSON + ";q=0.5|"
+                    + VndMediaType.CAR_PRIVATE_V1_JSON,
+            VndMediaType.CAR_PRIVATE_V1_JSON + ", */*;q=0.1|" + VndMediaType.CAR_PRIVATE_V1_JSON,
+            VndMediaType.CAR_SUMMARY_V1_JSON + ", " + VndMediaType.CAR_V1_JSON + ";q=0.5|"
+                    + VndMediaType.CAR_SUMMARY_V1_JSON,
+            VndMediaType.CAR_SUMMARY_V1_JSON + ";q=0.4, " + VndMediaType.CAR_PRIVATE_V1_JSON + ";q=0.9|"
+                    + VndMediaType.CAR_PRIVATE_V1_JSON
+    })
+    void testThePreferredTypeIsServed(final String accept, final String served) throws Exception {
+        // 1.Arrange — the owner, who may see the three types
+
+        // 2.Act
+        final MockHttpServletResponse response = getCar(accept, OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(served, response.getContentType());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"application/pdf", "application/json", VndMediaType.MODEL_V1_JSON})
+    void testAClientThatAcceptsNoTypeOfACarIsNotAcceptable(final String accept) throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response = getCar(accept, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
     }
 
     private MockHttpServletResponse getCar(final String accept, final String email) throws Exception {

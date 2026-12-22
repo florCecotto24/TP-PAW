@@ -16,7 +16,6 @@ import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
@@ -56,9 +55,6 @@ public class CarController {
 
     @Context
     private UriInfo uriInfo;
-
-    @Context
-    private HttpHeaders httpHeaders;
 
     @Autowired
     public CarController(
@@ -113,10 +109,24 @@ public class CarController {
 
     @GET
     @Path("/{id}")
-    @Produces({VndMediaType.CAR_SUMMARY_V1_JSON, VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON})
+    @Produces(VndMediaType.CAR_V1_JSON)
     public Response getCar(@PathParam("id") final long id, @Context final Request request) {
-        return carItemSupport.get(
-                id, currentUserResolver.currentPrincipalOrNull(), httpHeaders, request, uriInfo);
+        return carItemSupport.get(id, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
+    }
+
+    // The lower qs of the other two keeps a wildcard or missing Accept on getCar.
+    @GET
+    @Path("/{id}")
+    @Produces(VndMediaType.CAR_SUMMARY_V1_JSON + ";qs=0.5")
+    public Response getCarSummary(@PathParam("id") final long id, @Context final Request request) {
+        return carItemSupport.getSummary(id, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
+    }
+
+    @GET
+    @Path("/{id}")
+    @Produces(VndMediaType.CAR_PRIVATE_V1_JSON + ";qs=0.4")
+    public Response getPrivateCar(@PathParam("id") final long id, @Context final Request request) {
+        return carItemSupport.getPrivate(id, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
     }
 
     @PATCH
