@@ -37,6 +37,7 @@ public interface CarModelService {
      * Creates a new unvalidated model for the brand. Empty/blank name or null {@code type} returns
      * {@link Optional#empty()}.
      *
+     * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
      * @throws ar.edu.itba.paw.exception.car.CarModelConflictException when a model with the same name exists
      */
     Optional<CarModel> createUnvalidated(long brandId, String rawName, Car.Type type);

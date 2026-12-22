@@ -11,13 +11,11 @@ import javax.ws.rs.core.UriInfo;
 
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.user.AdminService;
@@ -36,7 +34,6 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 @Component
 public final class ModelCatalogSupport {
 
-    private final CarBrandService carBrandService;
     private final CarModelService carModelService;
     private final CarMarketInsightService carMarketInsightService;
     private final AdminService adminService;
@@ -44,13 +41,11 @@ public final class ModelCatalogSupport {
     private final CarResourceAccess carResourceAccess;
 
     public ModelCatalogSupport(
-            final CarBrandService carBrandService,
             final CarModelService carModelService,
             final CarMarketInsightService carMarketInsightService,
             final AdminService adminService,
             final CatalogResourceAccess catalogResourceAccess,
             final CarResourceAccess carResourceAccess) {
-        this.carBrandService = carBrandService;
         this.carModelService = carModelService;
         this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
@@ -94,8 +89,6 @@ public final class ModelCatalogSupport {
             throw new BadRequestException("The model needs the brand URN.");
         }
         final long brandId = RestUriPaths.parseBrandId(form.getBrand());
-        carBrandService.findById(brandId)
-                .orElseThrow(() -> new CarBrandNotFoundException(brandId));
         final Car.Type type = CarRestEnums.parseType(form.getType());
         final CarModel model = carModelService.createUnvalidated(brandId, form.getName(), type)
                 .orElseThrow(() -> new IllegalStateException("Model name and type required"));

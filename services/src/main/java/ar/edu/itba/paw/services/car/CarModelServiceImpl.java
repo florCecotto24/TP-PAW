@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelConflictException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -20,10 +21,12 @@ import ar.edu.itba.paw.persistence.car.CarModelDao;
 public class CarModelServiceImpl implements CarModelService {
 
     private final CarModelDao carModelDao;
+    private final CarBrandService carBrandService;
 
     @Autowired
-    public CarModelServiceImpl(final CarModelDao carModelDao) {
+    public CarModelServiceImpl(final CarModelDao carModelDao, final CarBrandService carBrandService) {
         this.carModelDao = carModelDao;
+        this.carBrandService = carBrandService;
     }
 
     @Override
@@ -83,6 +86,9 @@ public class CarModelServiceImpl implements CarModelService {
         final String normalized = rawName.trim();
         if (normalized.isEmpty() || type == null) {
             return Optional.empty();
+        }
+        if (carBrandService.findById(brandId).isEmpty()) {
+            throw new CarBrandNotFoundException(brandId);
         }
         final Optional<CarModel> existing = carModelDao.findByBrandIdAndNameIgnoreCase(brandId, normalized);
         if (existing.isPresent()) {
