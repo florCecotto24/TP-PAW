@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 
@@ -26,4 +28,7 @@ public interface CarMarketInsightService {
 
     /** Market badge context per car id. A missing key means no badge for that card. */
     Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(List<CarCard> cards);
+
+    /** The same page, each card with its market badge context. */
+    Page<CarCardWithMarket> withMarketContext(Page<CarCard> cards);
 }

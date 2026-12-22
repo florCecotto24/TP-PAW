@@ -6,7 +6,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -151,8 +150,8 @@ class FavCarServiceImplTest {
         Mockito.when(favCarDao.findFavoriteCarCards(
                 OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE), 0, 10))
                 .thenReturn(daoPage);
-        Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(card)))
-                .thenReturn(Map.of(CAR_ID, context));
+        Mockito.when(carMarketInsightService.withMarketContext(daoPage))
+                .thenReturn(daoPage.withContent(List.of(new CarCardWithMarket(card, context))));
 
         // 2. Act
         final Page<CarCardWithMarket> page = service.findMyFavorites(OTHER_USER_ID, 0, 10);

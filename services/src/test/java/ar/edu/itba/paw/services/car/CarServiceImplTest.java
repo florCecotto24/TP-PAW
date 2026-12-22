@@ -8,13 +8,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
-import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -22,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -49,11 +48,8 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
-import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
-import ar.edu.itba.paw.models.util.search.CarSearchRequest;
-import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
@@ -64,14 +60,13 @@ import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
-import ar.edu.itba.paw.persistence.car.CarSearchDao;
-
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.file.StoredFileService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.UserLocaleService;
 import ar.edu.itba.paw.services.user.UserService;
+
 /**
  * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
  * car it locks, which a test with a mocked DAO could only see through interaction checks (banned by
@@ -93,9 +88,6 @@ public class CarServiceImplTest {
     private CarDao carDao;
 
     @Mock
-    private CarSearchDao carSearchDao;
-
-    @Mock
     private UserService userService;
 
     @Mock
@@ -109,9 +101,6 @@ public class CarServiceImplTest {
 
     @Mock
     private StoredFileService storedFileService;
-
-    @Mock
-    private CarSearchService carSearchService;
 
     @Mock
     private AdminService adminService;
@@ -1038,49 +1027,6 @@ public class CarServiceImplTest {
         Assertions.assertThrows(CarNotFoundException.class, () -> carService.patchCar(1L, patch, 2L));
     }
 
-    @Test
-    public void testRefreshExhaustedCarsReachesTheNextCarWhenOneFails() {
-        // 1.Arrange
-        final Instant now = Instant.parse("2026-05-01T12:00:00Z");
-        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(List.of(1L, 2L));
-        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of());
-        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(1L, 2L), now))
-                .thenReturn(Map.of(1L, false, 2L, false));
-        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(1L, now))
-                .thenThrow(new IllegalStateException("lock timeout"));
-        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(2L, now)).thenReturn(true);
-
-        // 2.Act
-        final int changed = carService.refreshExhaustedCars(now);
-
-        // 3.Assert
-        Assertions.assertEquals(1, changed);
-    }
-
-    @Test
-    public void testRefreshExhaustedCarsReachesTheNextBatchAndTheUnavailableCarsWhenABatchCannotBeRead() {
-        // 1.Arrange
-        final Instant now = Instant.parse("2026-05-01T12:00:00Z");
-        final List<Long> unreadable = LongStream.rangeClosed(1, 200).boxed().toList();
-        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(unreadable);
-        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, 200L, 200)).thenReturn(List.of(201L));
-        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of(300L));
-        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(unreadable, now))
-                .thenThrow(new IllegalStateException("query timeout"));
-        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(201L), now))
-                .thenReturn(Map.of(201L, false));
-        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(300L), now))
-                .thenReturn(Map.of(300L, true));
-        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(201L, now)).thenReturn(true);
-        Mockito.when(carExhaustionRowProcessor.republishIfBookable(300L, now)).thenReturn(true);
-
-        // 2.Act
-        final int changed = carService.refreshExhaustedCars(now);
-
-        // 3.Assert
-        Assertions.assertEquals(2, changed);
-    }
-
     private static Car carWithInsurance(final long storedFileId, final Car.Status status) {
         final Car car = activeCarOwnedBy(2L);
         car.setStatus(status);
@@ -1279,76 +1225,8 @@ public class CarServiceImplTest {
                 .build();
     }
 
-    // ---- Public browse: which query answers it is the service's decision ----
-
-    private static final LocalDate BROWSE_DATE = LocalDate.of(2030, 1, 1);
     private static final CarCard CARD =
             CarCard.builder().carId(42L).status(Car.Status.ACTIVE).dayPrice(new BigDecimal("50")).build();
-
-    @Test
-    public void testAnUnfilteredBrowseByLowestPriceUsesTheCheapestQuery() {
-        // 1. Arrange
-        final Page<CarCard> cheapest = new Page<>(List.of(CARD), 0, 12, 0);
-        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
-        Mockito.when(carSearchDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
-
-        // 2. Act
-        final Page<CarCardWithMarket> result = carService.browseCarCards(
-                CarSearchRequest.builder().sort("price,asc").page(0).uiPageSize(12).build());
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
-    }
-
-    @Test
-    public void testFindSimilarCarCardsLooksFromTheFirstBookableDay() {
-        // 1. Arrange
-        final Page<CarCard> similar = new Page<>(List.of(CARD), 1, 4, 5);
-        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
-        Mockito.when(carSearchDao.findSimilarCarCards(7L, 1, 4, BROWSE_DATE)).thenReturn(similar);
-
-        // 2. Act
-        final Page<CarCardWithMarket> result = carService.findSimilarCarCards(7L, 1, 4);
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
-    }
-
-    @Test
-    public void testAFilteredBrowseUsesTheFullSearch() {
-        // 1. Arrange — choosing two of the three market bands is a filter
-        final CarSearchRequest request = CarSearchRequest.builder()
-                .sort("price,asc").page(0).uiPageSize(12)
-                .priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET, PriceMarketPosition.AT_MARKET))
-                .build();
-        final CarSearchCriteria criteria = CarSearchCriteria.builder().build();
-        final Page<CarCard> searched = new Page<>(List.of(CARD), 0, 12, 0);
-        Mockito.when(carSearchService.buildSearchCriteria(request)).thenReturn(criteria);
-        Mockito.when(carSearchDao.searchCarCards(criteria)).thenReturn(searched);
-
-        // 2. Act
-        final Page<CarCardWithMarket> result = carService.browseCarCards(request);
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
-    }
-
-    @Test
-    public void testEveryMarketBandIsNoFilterSoTheShortcutStillApplies() {
-        // 1. Arrange
-        final Page<CarCard> recent = new Page<>(List.of(CARD), 0, 12, 0);
-        Mockito.when(carSearchService.publicBrowseMinBookableWallDate()).thenReturn(BROWSE_DATE);
-        Mockito.when(carSearchDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
-
-        // 2. Act
-        final Page<CarCardWithMarket> result = carService.browseCarCards(CarSearchRequest.builder()
-                .sort("date,desc").page(0).uiPageSize(12)
-                .priceMarketPositions(List.of(PriceMarketPosition.values()))
-                .build());
-
-        // 3. Assert
-        Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
-    }
 
     private static ConsumerCarCardMarketContext marketContextOf(final CarCard card) {
         return ConsumerCarCardMarketContext.fromInsight(
@@ -1360,9 +1238,10 @@ public class CarServiceImplTest {
         // 1. Arrange
         final ConsumerCarCardMarketContext context = marketContextOf(CARD);
         final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(2L).build();
-        Mockito.when(carDao.getOwnerCarCards(criteria)).thenReturn(new Page<>(List.of(CARD), 1, 12, 13));
-        Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(CARD)))
-                .thenReturn(Map.of(42L, context));
+        final Page<CarCard> cards = new Page<>(List.of(CARD), 1, 12, 13);
+        Mockito.when(carDao.getOwnerCarCards(criteria)).thenReturn(cards);
+        Mockito.when(carMarketInsightService.withMarketContext(cards))
+                .thenReturn(cards.withContent(List.of(new CarCardWithMarket(CARD, context))));
 
         // 2. Act
         final Page<CarCardWithMarket> result = carService.getOwnerCarCards(criteria);
@@ -1418,9 +1297,12 @@ public class CarServiceImplTest {
     @Test
     public void testTheCardsOfTheAdminCatalogKeepThePageOfTheCars() {
         // 1. Arrange
-        Mockito.when(carDao.findAllCarsPaginated(List.of(), 1, 2))
-                .thenReturn(new Page<>(List.of(ownedCar(42L, 1L)), 1, 2, 3));
+        final Page<Car> cars = new Page<>(List.of(ownedCar(42L, 1L)), 1, 2, 3);
+        Mockito.when(carDao.findAllCarsPaginated(List.of(), 1, 2)).thenReturn(cars);
         Mockito.when(carDao.findCarCards(List.of(42L))).thenReturn(List.of(CARD));
+        Mockito.when(carMarketInsightService.withMarketContext(ArgumentMatchers.argThat(
+                page -> page != null && page.getContent().equals(List.of(CARD)) && page.getTotalItems() == 3)))
+                .thenReturn(cars.withContent(List.of(new CarCardWithMarket(CARD, null))));
 
         // 2. Act
         final Page<CarCardWithMarket> result = carService.findAllCarCardsPaginated(List.of(), 1, 2);

@@ -29,7 +29,7 @@ import org.springframework.web.context.WebApplicationContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.models.util.time.AppTimezone;
-import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.car.CarExhaustionService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
@@ -53,7 +53,7 @@ class CarExhaustionHttpTest {
     @Autowired
     private DataSource dataSource;
     @Autowired
-    private CarService carService;
+    private CarExhaustionService carExhaustionService;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -184,7 +184,7 @@ class CarExhaustionHttpTest {
         insertPeriod(TODAY.minusDays(10), TODAY.minusDays(1));
 
         // 2.Act
-        carService.refreshExhaustedCars(Instant.now());
+        carExhaustionService.refreshExhaustedCars(Instant.now());
 
         // 3.Assert
         assertEquals("unavailable", status());
@@ -197,7 +197,7 @@ class CarExhaustionHttpTest {
         insertPeriod(TODAY.plusDays(20), TODAY.plusDays(30));
 
         // 2.Act
-        carService.refreshExhaustedCars(Instant.now());
+        carExhaustionService.refreshExhaustedCars(Instant.now());
 
         // 3.Assert
         assertEquals("active", status());
@@ -211,7 +211,7 @@ class CarExhaustionHttpTest {
         jdbcTemplate.update("UPDATE car_models SET validated = FALSE");
 
         // 2.Act
-        carService.refreshExhaustedCars(Instant.now());
+        carExhaustionService.refreshExhaustedCars(Instant.now());
 
         // 3.Assert
         assertEquals("unavailable", status());
@@ -246,7 +246,7 @@ class CarExhaustionHttpTest {
         insertPeriod(TODAY.plusDays(firstDay), TODAY.plusDays(firstDay + 10));
 
         // 2.Act
-        carService.refreshExhaustedCars(Instant.now());
+        carExhaustionService.refreshExhaustedCars(Instant.now());
 
         // 3.Assert
         assertEquals("paused", status());

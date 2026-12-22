@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -10,28 +11,39 @@ import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.persistence.car.CarSearchDao;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
-
 import ar.edu.itba.paw.services.location.LocationService;
 
-/**
- * Architectural rules under test:
- *   The search service no longer touches {@code CarDao}; the query/browse methods
- *   (cheapest, most-recent, search, owner cards, similar) moved to {@code CarServiceImpl}.
- *   The search service no longer reads any pagination policy: {@code uiPageSize} is supplied
- *       by the controller layer and threaded through {@code buildSearchCriteria}.
- */
 @ExtendWith(MockitoExtension.class)
 public class CarSearchServiceImplTest {
+
+    /** The day of the fixed clock in the business zone; the mocked policy asks for no lead time. */
+    private static final LocalDate BROWSE_DATE = LocalDate.of(2026, 5, 1);
+    private static final CarCard CARD =
+            CarCard.builder().carId(42L).status(Car.Status.ACTIVE).dayPrice(new BigDecimal("50")).build();
+    private static final List<CarCardWithMarket> BADGED = List.of(new CarCardWithMarket(CARD, null));
+
+    @Mock
+    private CarSearchDao carSearchDao;
+
+    @Mock
+    private CarMarketInsightService carMarketInsightService;
 
     @Mock
     private ReservationTimingPolicy reservationTimingPolicy;
@@ -44,6 +56,73 @@ public class CarSearchServiceImplTest {
 
     @InjectMocks
     private CarSearchServiceImpl carSearchService;
+
+    // ---- Public browse: which query answers it is the service's decision ----
+
+    @Test
+    public void testAnUnfilteredBrowseByLowestPriceUsesTheCheapestQuery() {
+        // 1. Arrange
+        final Page<CarCard> cheapest = new Page<>(List.of(CARD), 0, 12, 0);
+        Mockito.when(carSearchDao.getCheapestCarCards(0, 12, BROWSE_DATE, null)).thenReturn(cheapest);
+        Mockito.when(carMarketInsightService.withMarketContext(cheapest)).thenReturn(cheapest.withContent(BADGED));
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carSearchService.browseCarCards(
+                CarSearchRequest.builder().sort("price,asc").page(0).uiPageSize(12).build());
+
+        // 3. Assert
+        Assertions.assertEquals(BADGED, result.getContent());
+    }
+
+    @Test
+    public void testFindSimilarCarCardsLooksFromTheFirstBookableDay() {
+        // 1. Arrange
+        final Page<CarCard> similar = new Page<>(List.of(CARD), 1, 4, 5);
+        Mockito.when(carSearchDao.findSimilarCarCards(7L, 1, 4, BROWSE_DATE)).thenReturn(similar);
+        Mockito.when(carMarketInsightService.withMarketContext(similar)).thenReturn(similar.withContent(BADGED));
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carSearchService.findSimilarCarCards(7L, 1, 4);
+
+        // 3. Assert
+        Assertions.assertEquals(BADGED, result.getContent());
+    }
+
+    @Test
+    public void testAFilteredBrowseUsesTheFullSearch() {
+        // 1. Arrange — choosing two of the three market bands is a filter
+        final CarSearchRequest request = CarSearchRequest.builder()
+                .sort("price,asc").page(0).uiPageSize(12)
+                .priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET, PriceMarketPosition.AT_MARKET))
+                .build();
+        final Page<CarCard> searched = new Page<>(List.of(CARD), 0, 12, 0);
+        Mockito.when(carSearchDao.searchCarCards(ArgumentMatchers.argThat(
+                criteria -> criteria != null && criteria.getPriceMarketPositions().size() == 2))).thenReturn(searched);
+        Mockito.when(carMarketInsightService.withMarketContext(searched)).thenReturn(searched.withContent(BADGED));
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carSearchService.browseCarCards(request);
+
+        // 3. Assert
+        Assertions.assertEquals(BADGED, result.getContent());
+    }
+
+    @Test
+    public void testEveryMarketBandIsNoFilterSoTheShortcutStillApplies() {
+        // 1. Arrange
+        final Page<CarCard> recent = new Page<>(List.of(CARD), 0, 12, 0);
+        Mockito.when(carSearchDao.getMostRecentCarCards(0, 12, BROWSE_DATE, null)).thenReturn(recent);
+        Mockito.when(carMarketInsightService.withMarketContext(recent)).thenReturn(recent.withContent(BADGED));
+
+        // 2. Act
+        final Page<CarCardWithMarket> result = carSearchService.browseCarCards(CarSearchRequest.builder()
+                .sort("date,desc").page(0).uiPageSize(12)
+                .priceMarketPositions(List.of(PriceMarketPosition.values()))
+                .build());
+
+        // 3. Assert
+        Assertions.assertEquals(BADGED, result.getContent());
+    }
 
     @Test
     public void testBuildSearchCriteriaWithFlexibleMonthSetsFlexibleSearchTrue() {

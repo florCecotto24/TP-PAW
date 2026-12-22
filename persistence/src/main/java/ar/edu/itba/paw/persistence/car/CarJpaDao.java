@@ -287,10 +287,6 @@ public class CarJpaDao implements CarDao {
             sql.append("AND from_price.min_price <= :ownerMaxPrice ");
             params.put("ownerMaxPrice", criteria.getMaxPrice());
         }
-        if (criteria.getExcludeCarId() != null) {
-            sql.append("AND c.id <> :excludeCarId ");
-            params.put("excludeCarId", criteria.getExcludeCarId());
-        }
         criteria.getMinimumRating().ifPresent(rating -> {
             sql.append("AND c.rating_avg >= :ownerMinRating ");
             params.put("ownerMinRating", rating.getStars());

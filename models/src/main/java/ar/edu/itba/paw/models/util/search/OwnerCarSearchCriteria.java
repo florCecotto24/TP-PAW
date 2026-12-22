@@ -32,8 +32,6 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
     private final long ownerId;
     private final List<String> carStatusFilters;
     private final String textQuery;
-    /** When set, rows for this car id are omitted (used by the counterparty profile "other active cars" grid). */
-    private final Long excludeCarId;
     /**
      * When true, the DAO pre-sorts the result so cars with at least one reservation pending a refund-proof
      * upload come first (then the user-selected sort applies as a secondary criterion). Only the owner's
@@ -48,7 +46,6 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         this.ownerId = b.ownerId;
         this.carStatusFilters = b.carStatusFilters == null ? List.of() : List.copyOf(b.carStatusFilters);
         this.textQuery = b.textQuery != null && !b.textQuery.isBlank() ? b.textQuery.trim() : null;
-        this.excludeCarId = b.excludeCarId;
         this.prioritizeRefundPending = b.prioritizeRefundPending && !isPublicListing();
     }
 
@@ -72,10 +69,6 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
     public String getTextQuery() {
         return textQuery;
-    }
-
-    public Long getExcludeCarId() {
-        return excludeCarId;
     }
 
     public boolean isPrioritizeRefundPending() {
@@ -102,7 +95,6 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         private List<MinimumRating> minimumRatings;
         private String sortBy = "date";
         private String sortDirection = "desc";
-        private Long excludeCarId;
         private boolean prioritizeRefundPending;
 
         private Builder(final long ownerId) {
@@ -166,11 +158,6 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
         public Builder sortDirection(final String sortDirection) {
             this.sortDirection = sortDirection;
-            return this;
-        }
-
-        public Builder excludeCarId(final Long excludeCarId) {
-            this.excludeCarId = excludeCarId;
             return this;
         }
 

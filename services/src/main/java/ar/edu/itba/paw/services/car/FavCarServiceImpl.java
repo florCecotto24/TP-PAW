@@ -117,7 +117,6 @@ public class FavCarServiceImpl implements FavCarService {
     public Page<CarCardWithMarket> findMyFavorites(final long userId, final int page, final int pageSize) {
         final Page<CarCard> favorites =
                 favCarDao.findFavoriteCarCards(userId, FAVORITES_VISIBLE_STATUSES, page, pageSize);
-        return CarCardWithMarket.page(
-                favorites, carMarketInsightService.resolveConsumerPriceMarketContexts(favorites.getContent()));
+        return carMarketInsightService.withMarketContext(favorites);
     }
 }

@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,9 +47,7 @@ import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
-import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.Page;
@@ -58,12 +55,8 @@ import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPayload;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
-import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
-import ar.edu.itba.paw.models.util.search.CarSearchRequest;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
-import ar.edu.itba.paw.persistence.car.CarSearchDao;
 
 import ar.edu.itba.paw.services.email.EmailService;
 import ar.edu.itba.paw.services.file.StoredFileService;
@@ -79,8 +72,6 @@ public class CarServiceImpl implements CarService {
     /** SQLState shared by PostgreSQL and HSQLDB. */
     private static final String FOREIGN_KEY_VIOLATION = "23503";
 
-    private static final int EXHAUSTION_SWEEP_BATCH_SIZE = 200;
-
     private static final Set<Car.Status> NOT_DEACTIVATED_STATUSES =
             Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(Car.Status.DEACTIVATED)));
 
@@ -88,13 +79,11 @@ public class CarServiceImpl implements CarService {
             EnumSet.of(Car.Status.ACTIVE, Car.Status.LACK_DOC, Car.Status.UNAVAILABLE));
 
     private final CarDao carDao;
-    private final CarSearchDao carSearchDao;
     private final UserService userService;
     private final UserLocaleService userLocaleService;
     private final CarAvailabilityService carAvailabilityService;
     private final EmailService emailService;
     private final StoredFileService storedFileService;
-    private final CarSearchService carSearchService;
     private final AdminService adminService;
     private final CarListingPolicyService carListingPolicyService;
     private final CarMarketInsightService carMarketInsightService;
@@ -108,13 +97,11 @@ public class CarServiceImpl implements CarService {
     @Autowired
     public CarServiceImpl(
             final CarDao carDao,
-            final CarSearchDao carSearchDao,
             final UserService userService,
             final UserLocaleService userLocaleService,
             @Lazy final CarAvailabilityService carAvailabilityService,
             final EmailService emailService,
             final StoredFileService storedFileService,
-            @Lazy final CarSearchService carSearchService,
             @Lazy final AdminService adminService,
             final CarListingPolicyService carListingPolicyService,
             final CarMarketInsightService carMarketInsightService,
@@ -125,13 +112,11 @@ public class CarServiceImpl implements CarService {
             final CarPictureService carPictureService,
             final Clock clock) {
         this.carDao = carDao;
-        this.carSearchDao = carSearchDao;
         this.userService = userService;
         this.userLocaleService = userLocaleService;
         this.carAvailabilityService = carAvailabilityService;
         this.emailService = emailService;
         this.storedFileService = storedFileService;
-        this.carSearchService = carSearchService;
         this.adminService = adminService;
         this.carListingPolicyService = carListingPolicyService;
         this.carMarketInsightService = carMarketInsightService;
@@ -267,7 +252,7 @@ public class CarServiceImpl implements CarService {
                 && userService.getUserById(criteria.getOwnerId()).map(User::isBlocked).orElse(false)) {
             return new Page<>(List.of(), criteria.getPage(), criteria.getPageSize(), 0L);
         }
-        return withMarketContext(carDao.getOwnerCarCards(criteria));
+        return carMarketInsightService.withMarketContext(carDao.getOwnerCarCards(criteria));
     }
 
     @Override
@@ -279,11 +264,6 @@ public class CarServiceImpl implements CarService {
         }
         return new CarCardWithMarket(
                 cards.get(0), carMarketInsightService.resolveConsumerPriceMarketContexts(cards).get(carId));
-    }
-
-    private Page<CarCardWithMarket> withMarketContext(final Page<CarCard> cards) {
-        return CarCardWithMarket.page(
-                cards, carMarketInsightService.resolveConsumerPriceMarketContexts(cards.getContent()));
     }
 
     @Override
@@ -478,174 +458,6 @@ public class CarServiceImpl implements CarService {
             throw new CarValidationException(
                     actingUserIsAdmin ? MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN : MessageKeys.CAR_NOT_FOUND);
         }
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarCardWithMarket> findSimilarCarCards(final long carId, final int page, final int pageSize) {
-        return withMarketContext(carSearchDao.findSimilarCarCards(
-                carId, page, pageSize, carSearchService.publicBrowseMinBookableWallDate()));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarCard> getCheapestCarCards(final int page, final int pageSize) {
-        // Home browse intentionally does not exclude the viewer's own cars: owners want to see
-        // how their own listings render alongside the rest of the catalog.
-        // Bookable eligibility is the DAO SQL predicate (some day still offered from browseWallDate on):
-        // one COUNT + one ID page, memory O(pageSize) — no JVM catalogue materialisation.
-        final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
-        return carSearchDao.getCheapestCarCards(page, pageSize, minBookableWallDate, null);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarCard> getMostRecentCarCards(final int page, final int pageSize) {
-        final LocalDate minBookableWallDate = carSearchService.publicBrowseMinBookableWallDate();
-        return carSearchDao.getMostRecentCarCards(page, pageSize, minBookableWallDate, null);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarCard> searchCarCards(final CarSearchCriteria criteria) {
-        // When browseWallDate is set (no explicit rider range), CarJpaDao applies the same
-        // EXISTS/JOIN bookable predicate on COUNT and the ID page — totals match the page.
-        return carSearchDao.searchCarCards(criteria);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarCardWithMarket> browseCarCards(final CarSearchRequest request) {
-        return withMarketContext(findBrowsedCards(request));
-    }
-
-    private Page<CarCard> findBrowsedCards(final CarSearchRequest request) {
-        if (request.hasNoFilters()) {
-            if ("price,asc".equals(request.getSort())) {
-                return getCheapestCarCards(request.getPage(), request.getUiPageSize());
-            }
-            if ("date,desc".equals(request.getSort())) {
-                return getMostRecentCarCards(request.getPage(), request.getUiPageSize());
-            }
-        }
-        return searchCarCards(buildSearchCriteria(request));
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: delegates to criteria builder (no persistence here).
-     */
-    @Override
-    public CarSearchCriteria buildSearchCriteria(final CarSearchRequest request) {
-        return carSearchService.buildSearchCriteria(request);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: delegates to criteria builder (no persistence here).
-     */
-    @Override
-    public OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            final long ownerId,
-            final List<Car.Type> category,
-            final List<Car.Transmission> transmission,
-            final List<Car.Powertrain> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<Car.Status> carStatus,
-            final List<MinimumRating> rating,
-            final String textQuery,
-            final int page,
-            final int pageSize,
-            final String sort) {
-        return carSearchService.buildOwnerCarSearchCriteria(
-                ownerId, category, transmission, powertrain, priceMin, priceMax,
-                carStatus, rating, textQuery, page, pageSize, sort);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: delegates to criteria builder (no persistence here).
-     */
-    @Override
-    public OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            final long ownerId,
-            final List<Car.Type> category,
-            final List<Car.Transmission> transmission,
-            final List<Car.Powertrain> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<Car.Status> carStatus,
-            final List<MinimumRating> rating,
-            final String textQuery,
-            final int page,
-            final int pageSize,
-            final String sort,
-            final Long excludeCarId) {
-        return carSearchService.buildOwnerCarSearchCriteria(
-                ownerId, category, transmission, powertrain, priceMin, priceMax,
-                carStatus, rating, textQuery, page, pageSize, sort, excludeCarId);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: each change commits on its own in {@link CarExhaustionRowProcessor};
-     * an outer TX would hold the connection for the whole catalog scan and roll back every change on a single
-     * failure.
-     */
-    @Override
-    public int refreshExhaustedCars(final Instant now) {
-        final int exhausted = sweepCars(Car.Status.ACTIVE, now, (carId, bookable) ->
-                !bookable && carExhaustionRowProcessor.markUnavailableIfExhausted(carId, now));
-        final int republished = sweepCars(Car.Status.UNAVAILABLE, now, (carId, bookable) ->
-                bookable && carExhaustionRowProcessor.republishIfBookable(carId, now));
-        LOGGER.atInfo()
-                .addArgument(exhausted)
-                .addArgument(republished)
-                .log("Car exhaustion sweep: {} active cars ran out of bookable days, {} unavailable cars got some back");
-        return exhausted + republished;
-    }
-
-    @FunctionalInterface
-    private interface CarSweepStep {
-        boolean apply(long carId, boolean bookable);
-    }
-
-    private int sweepCars(final Car.Status status, final Instant now, final CarSweepStep step) {
-        Long afterId = null;
-        int changed = 0;
-        while (true) {
-            final List<Long> carIds = carDao.findCarIdsByStatusAfter(status, afterId, EXHAUSTION_SWEEP_BATCH_SIZE);
-            if (carIds.isEmpty()) {
-                return changed;
-            }
-            afterId = carIds.get(carIds.size() - 1);
-            changed += sweepBatch(carIds, status, now, step);
-            if (carIds.size() < EXHAUSTION_SWEEP_BATCH_SIZE) {
-                return changed;
-            }
-        }
-    }
-
-    private int sweepBatch(
-            final List<Long> carIds, final Car.Status status, final Instant now, final CarSweepStep step) {
-        final Map<Long, Boolean> bookableByCarId;
-        try {
-            // One batch per page: two queries in all, not two per car.
-            bookableByCarId = carAvailabilityService.hasRiderBookableSegmentsByCarIds(carIds, now);
-        } catch (final RuntimeException e) {
-            LOGGER.atError().setCause(e).addArgument(carIds.size()).addArgument(status).addArgument(carIds.get(0))
-                    .log("Failed to read the bookable days of a batch of {} cars in status {} from id={} on");
-            return 0;
-        }
-        int changed = 0;
-        for (final Long carId : carIds) {
-            try {
-                if (step.apply(carId, bookableByCarId.getOrDefault(carId, false))) {
-                    changed++;
-                }
-            } catch (final RuntimeException e) {
-                LOGGER.atError().setCause(e).addArgument(carId).addArgument(status)
-                        .log("Failed to sweep the car id={} in status {}");
-            }
-        }
-        return changed;
     }
 
     @Override
@@ -883,7 +695,7 @@ public class CarServiceImpl implements CarService {
     public Page<CarCardWithMarket> findAllCarCardsPaginated(
             final Collection<Car.Status> statuses, final int page, final int pageSize) {
         final Page<Car> cars = carDao.findAllCarsPaginated(statuses, page, pageSize);
-        return withMarketContext(cars.withContent(carDao.findCarCards(idsOf(cars))));
+        return carMarketInsightService.withMarketContext(cars.withContent(carDao.findCarCards(idsOf(cars))));
     }
 
     private static List<Long> idsOf(final Page<Car> cars) {
@@ -997,19 +809,5 @@ public class CarServiceImpl implements CarService {
         final String model = car.getModel() != null ? car.getModel() : "";
         final String sep = !brand.isEmpty() && !model.isEmpty() ? " " : "";
         return brand + sep + model;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
-            final String brand, final String model, final Long excludeCarId) {
-        return carSearchDao.findActiveDayPriceMarketInsightByBrandAndModel(brand, model, excludeCarId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
-            final List<String> brands, final List<String> models) {
-        return carSearchDao.findActiveDayPricesForBrandModelPairs(brands, models);
     }
 }

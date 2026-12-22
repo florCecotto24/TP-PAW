@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -11,46 +10,51 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.domain.car.Car;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
+import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
+import ar.edu.itba.paw.persistence.car.CarSearchDao;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
+import ar.edu.itba.paw.services.location.LocationService;
 import ar.edu.itba.paw.util.NeighborhoodNameMatcher;
 
-import ar.edu.itba.paw.services.location.LocationService;
-/**
- * Search-criteria construction service. Architectural rule: this impl no longer touches
- * {@code CarDao} — the actual query/browse methods (cheapest, most-recent, search, owner cards,
- * similar) live on {@link CarServiceImpl} which owns the DAO.
- *
- * Pagination rule: this impl does not read any pagination policy. Controllers inject
- * {@code AppPaginationProperties} (webapp) and pass {@code uiPageSize}/{@code pageSize} into the
- * builder methods. The persistence layer reads its own DB fetch window.
- */
+/** The page sizes come with each request: the controllers read them from {@code AppPaginationProperties}. */
 @Service
 public class CarSearchServiceImpl implements CarSearchService {
 
     private static final int NEIGHBORHOOD_MAX_TYPOS = 2;
     private static final int NEIGHBORHOOD_MIN_TOKEN_LENGTH = 3;
 
+    private final CarSearchDao carSearchDao;
+    private final CarMarketInsightService carMarketInsightService;
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final LocationService locationService;
     private final Clock clock;
 
     @Autowired
     public CarSearchServiceImpl(
+            final CarSearchDao carSearchDao,
+            final CarMarketInsightService carMarketInsightService,
             final ReservationTimingPolicy reservationTimingPolicy,
             final LocationService locationService,
             final Clock clock) {
+        this.carSearchDao = carSearchDao;
+        this.carMarketInsightService = carMarketInsightService;
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.locationService = locationService;
         this.clock = clock;
@@ -58,7 +62,56 @@ public class CarSearchServiceImpl implements CarSearchService {
 
     @Override
     @Transactional(readOnly = true)
-    public CarSearchCriteria buildSearchCriteria(final CarSearchRequest request) {
+    public Page<CarCardWithMarket> findSimilarCarCards(final long carId, final int page, final int pageSize) {
+        return carMarketInsightService.withMarketContext(carSearchDao.findSimilarCarCards(
+                carId, page, pageSize, publicBrowseMinBookableWallDate()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CarCardWithMarket> browseCarCards(final CarSearchRequest request) {
+        return carMarketInsightService.withMarketContext(findBrowsedCards(request));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
+            final String brand, final String model, final Long excludeCarId) {
+        return carSearchDao.findActiveDayPriceMarketInsightByBrandAndModel(brand, model, excludeCarId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
+            final List<String> brands, final List<String> models) {
+        return carSearchDao.findActiveDayPricesForBrandModelPairs(brands, models);
+    }
+
+    private Page<CarCard> getCheapestCarCards(final int page, final int pageSize) {
+        // Home browse intentionally does not exclude the viewer's own cars: owners want to see
+        // how their own listings render alongside the rest of the catalog.
+        // Bookable eligibility is the DAO SQL predicate (some day still offered from browseWallDate on):
+        // one COUNT + one ID page, memory O(pageSize) — no JVM catalogue materialisation.
+        return carSearchDao.getCheapestCarCards(page, pageSize, publicBrowseMinBookableWallDate(), null);
+    }
+
+    private Page<CarCard> getMostRecentCarCards(final int page, final int pageSize) {
+        return carSearchDao.getMostRecentCarCards(page, pageSize, publicBrowseMinBookableWallDate(), null);
+    }
+
+    private Page<CarCard> findBrowsedCards(final CarSearchRequest request) {
+        if (request.hasNoFilters()) {
+            if ("price,asc".equals(request.getSort())) {
+                return getCheapestCarCards(request.getPage(), request.getUiPageSize());
+            }
+            if ("date,desc".equals(request.getSort())) {
+                return getMostRecentCarCards(request.getPage(), request.getUiPageSize());
+            }
+        }
+        return carSearchDao.searchCarCards(buildSearchCriteria(request));
+    }
+
+    CarSearchCriteria buildSearchCriteria(final CarSearchRequest request) {
         final String query = request.getQuery();
         final String sort = request.getSort();
 
@@ -112,67 +165,6 @@ public class CarSearchServiceImpl implements CarSearchService {
             final int page,
             final int pageSize,
             final String sort) {
-        // /my-cars hub: surfacing cars with pending refund-proof obligations at the top is the desired UX.
-        // The counterparty profile grid uses the overload that takes excludeCarId and keeps the flag false.
-        return buildOwnerCarSearchCriteriaInternal(
-                ownerId, category, transmission, powertrain, priceMin, priceMax,
-                carStatus, rating, textQuery, page, pageSize, sort, null, /* prioritizeRefundPending */ true);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: criteria builder only (no persistence).
-     */
-    @Override
-    public OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            final long ownerId,
-            final List<Car.Type> category,
-            final List<Car.Transmission> transmission,
-            final List<Car.Powertrain> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<Car.Status> carStatus,
-            final List<MinimumRating> rating,
-            final String textQuery,
-            final int page,
-            final int pageSize,
-            final String sort,
-            final Long excludeCarId) {
-        return buildOwnerCarSearchCriteriaInternal(
-                ownerId, category, transmission, powertrain, priceMin, priceMax,
-                carStatus, rating, textQuery, page, pageSize, sort, excludeCarId,
-                /* prioritizeRefundPending */ false);
-    }
-
-    /**
-     * Deliberately NOT {@code @Transactional}: pure clock arithmetic (now + lead hours) on WALL_ZONE;
-     * reads only {@link ReservationTimingPolicy} — no DAO / EntityManager.
-     */
-    @Override
-    public LocalDate publicBrowseMinBookableWallDate() {
-        return LocalDate.ofInstant(
-                Instant.now(clock).plus(reservationTimingPolicy.getPickupLeadHours(), ChronoUnit.HOURS),
-                AppTimezone.WALL_ZONE);
-    }
-
-    private OwnerCarSearchCriteria buildOwnerCarSearchCriteriaInternal(
-            final long ownerId,
-            final List<Car.Type> category,
-            final List<Car.Transmission> transmission,
-            final List<Car.Powertrain> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<Car.Status> carStatus,
-            final List<MinimumRating> rating,
-            final String textQuery,
-            final int page,
-            final int pageSize,
-            final String sort,
-            final Long excludeCarId,
-            final boolean prioritizeRefundPending) {
-        // OwnerCarSearchCriteria persists statuses as the lowercase DB token (matches Car.Status
-        // converter); the previous LISTING_STATUSES whitelist hard-coded {active,paused,finished}
-        // which mismatched the dropdown options the SPA exposes. Trusting the typed enum
-        // list lets every Car.Status value flow through correctly.
         final List<String> statuses = enumDbTokens(carStatus);
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
@@ -190,9 +182,15 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .minimumRatings(rating)
                 .sortBy(sortBy)
                 .sortDirection(sortDir)
-                .excludeCarId(excludeCarId)
-                .prioritizeRefundPending(prioritizeRefundPending)
+                .prioritizeRefundPending(true)
                 .build();
+    }
+
+    /** The first day a rider could pick a car up: the public browse shows only the cars with some day from it on. */
+    private LocalDate publicBrowseMinBookableWallDate() {
+        return LocalDate.ofInstant(
+                Instant.now(clock).plus(reservationTimingPolicy.getPickupLeadHours(), ChronoUnit.HOURS),
+                AppTimezone.WALL_ZONE);
     }
 
     private static Instant startOfDay(final LocalDate day) {
