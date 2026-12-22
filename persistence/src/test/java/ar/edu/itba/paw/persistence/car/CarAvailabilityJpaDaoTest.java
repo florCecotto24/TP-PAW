@@ -614,6 +614,52 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindOverlappingRangeReadsWhatTheDatabaseHasNow() {
+        // 1. Arrange - the row is already in the persistence context when another write changes it
+        final long id = insertLayer(1, 20, "offered", 0);
+        em.find(CarAvailability.class, id);
+        jdbcTemplate.update("UPDATE car_availability SET day_price = 180, end_date = ? WHERE id = ?", sep(10), id);
+
+        // 2. Act
+        final List<CarAvailability> rows = dao.findOverlappingRangeByCar(carId, sep(8), sep(15));
+
+        // 3. Assert
+        Assertions.assertEquals(1, rows.size());
+        Assertions.assertEquals(0, new BigDecimal("180").compareTo(rows.get(0).getDayPriceValue()));
+        Assertions.assertEquals(sep(10), rows.get(0).getEndInclusive());
+    }
+
+    @Test
+    void testFindOverlappingRangeSkipsALoadedRowThatIsGone() {
+        // 1. Arrange
+        final long gone = insertLayer(1, 20, "offered", 0);
+        final long kept = insertLayer(5, 12, "offered", 1);
+        em.find(CarAvailability.class, gone);
+        jdbcTemplate.update("DELETE FROM car_availability WHERE id = ?", gone);
+
+        // 2. Act
+        final List<CarAvailability> rows = dao.findOverlappingRangeByCar(carId, sep(8), sep(15));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(kept), rows.stream().map(CarAvailability::getId).toList());
+    }
+
+    @Test
+    void testFindOverlappingRangeKeepsAChangeNotYetWritten() {
+        // 1. Arrange - this transaction changed the row and has not flushed it
+        final long id = insertLayer(1, 20, "offered", 0);
+        final CarAvailability row = em.find(CarAvailability.class, id);
+        row.change(sep(1), sep(20), new BigDecimal("250.00"), "Av. Santa Fe", null, null,
+                row.getCheckInTime(), row.getCheckOutTime(), FIRST);
+
+        // 2. Act
+        final List<CarAvailability> rows = dao.findOverlappingRangeByCar(carId, sep(8), sep(15));
+
+        // 3. Assert
+        Assertions.assertEquals(0, new BigDecimal("250").compareTo(rows.get(0).getDayPriceValue()));
+    }
+
+    @Test
     void testDeleteRemovesOnlyThatRow() {
         // 1. Arrange
         final long id = insertLayer(1, 10, "offered", 0);

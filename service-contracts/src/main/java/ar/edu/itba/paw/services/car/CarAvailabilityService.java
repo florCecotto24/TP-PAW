@@ -49,7 +49,10 @@ public interface CarAvailabilityService {
      */
     Optional<CarAvailability> findEffectiveForDayByCar(long carId, LocalDate day);
 
-    /** All availability rows for {@code carId} whose window overlaps {@code [from, to]}, ordered by {@code createdAt} descending. */
+    /**
+     * All availability rows for {@code carId} whose window overlaps {@code [from, to]}, ordered by {@code createdAt}
+     * descending, with the values the database has now even when the request had already loaded them.
+     */
     List<CarAvailability> findOverlappingRangeByCar(long carId, LocalDate from, LocalDate to);
 
     /** All availability segments for the car. */

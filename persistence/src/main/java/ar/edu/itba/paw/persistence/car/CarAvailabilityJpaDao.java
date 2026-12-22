@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
+import javax.persistence.TypedQuery;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,7 +79,7 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
 
     @Override
     public List<CarAvailability> findOverlappingRangeByCar(final long carId, final LocalDate from, final LocalDate to) {
-        return em.createQuery(
+        final TypedQuery<CarAvailability> query = em.createQuery(
                         "FROM CarAvailability la LEFT JOIN FETCH la.neighborhood "
                                 + "WHERE la.car.id = :carId "
                                 + "AND la.startInclusive <= :to AND la.endInclusive >= :from "
@@ -86,8 +87,11 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
                         CarAvailability.class)
                 .setParameter("carId", carId)
                 .setParameter("from", from)
-                .setParameter("to", to)
-                .getResultList();
+                .setParameter("to", to);
+        // A query keeps the old values of the rows already loaded, and em.refresh on a row deleted meanwhile
+        // dooms the transaction: detach them and read again.
+        query.getResultList().forEach(em::detach);
+        return query.getResultList();
     }
 
     @Override
