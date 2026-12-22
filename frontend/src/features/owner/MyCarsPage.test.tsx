@@ -6,6 +6,8 @@ import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import MyCarsPage from './MyCarsPage';
 
+const paging = vi.hoisted(() => ({ total: 1, totalPages: 1, pageSize: 6 }));
+
 vi.mock('./hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./hooks')>()),
   useMyCarsPage: () => ({
@@ -22,7 +24,7 @@ vi.mock('./hooks', async (importOriginal) => ({
           links: { self: '/cars/9' },
         },
       ],
-      total: 1,
+      ...paging,
     },
   }),
 }));
@@ -65,11 +67,24 @@ describe('MyCarsPage', () => {
 
   beforeEach(() => {
     useSessionStore.setState({ currentUserUri: '/users/5' });
+    Object.assign(paging, { total: 1, totalPages: 1, pageSize: 6 });
   });
 
   afterEach(() => {
     cleanup();
     useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testTheRangeAndThePagesUseTheSizeOfTheServer', () => {
+    // 1.Arrange
+    Object.assign(paging, { total: 13, totalPages: 3, pageSize: 6 });
+
+    // 2.Act
+    renderAt('/my-cars?page=1');
+
+    // 3.Assert
+    expect(screen.getByText(i18n.t('myCars.resultsRange', { from: 7, to: 12, count: 13 }))).toBeTruthy();
+    expect(screen.getByRole('link', { name: i18n.t('pagination.pageAria', { page: 3 }) })).toBeTruthy();
   });
 
   it('testTickingAStatusIsOneHistoryEntry', () => {

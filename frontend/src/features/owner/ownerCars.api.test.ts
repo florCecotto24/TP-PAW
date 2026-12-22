@@ -30,6 +30,18 @@ describe('fetchOwnerCars', () => {
     expect(requested[0]).toMatchObject({ path: link, query: { status: undefined } });
   });
 
+  it('testLeavesThePageSizeToTheServer', async () => {
+    // 1.Arrange
+    const link = `/cars?owner=${OWNER}&status=all`;
+
+    // 2.Act
+    await fetchOwnerCars(link, { page: 2 });
+
+    // 3.Assert
+    expect(requested[0].query).toMatchObject({ page: 2 });
+    expect(requested[0].query).not.toHaveProperty('pageSize');
+  });
+
   it('testTheChosenStatusesReplaceTheOneOfTheLink', async () => {
     // 1.Arrange
     const link = `/cars?owner=${OWNER}&status=all`;

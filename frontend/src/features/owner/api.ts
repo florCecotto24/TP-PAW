@@ -121,7 +121,6 @@ export function createModel(
 // ---- Cars ----
 export interface OwnerCarsQuery {
   page?: number;
-  pageSize?: number;
   q?: string;
   status?: CarStatus[];
   category?: string[];
@@ -143,7 +142,6 @@ export function fetchOwnerCars(
     accept: MediaTypes.carSummary,
     query: {
       page: opts.page ?? 1,
-      pageSize: opts.pageSize ?? 12,
       q: opts.q || undefined,
       status: opts.status?.length ? opts.status : undefined,
       category: opts.category?.length ? opts.category : undefined,

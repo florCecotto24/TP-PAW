@@ -16,8 +16,6 @@ import { CAR_TYPES, POWERTRAINS, TRANSMISSIONS } from '../browse/types';
 import type { CarType, Powertrain, Transmission } from '../browse/types';
 import type { CarStatus } from './types';
 
-export const MY_CARS_PAGE_SIZE = 8;
-
 const CAR_STATUSES: readonly CarStatus[] = [
   'active',
   'paused',

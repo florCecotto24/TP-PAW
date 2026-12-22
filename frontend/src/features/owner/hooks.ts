@@ -5,12 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '../../session/sessionStore';
 import { ownerErrorMessage } from './ownerErrorMessage';
-import { pageCount } from '../browse/hooks';
+import { pagingFromLinks } from '../../api/pageParam';
 import { listReservations } from '../reservations/api';
 import type { ReservationSummaryDto } from '../reservations/types';
 import { fetchOwnerCars, idFromUri } from './api';
 import { pickCarReservationPreview } from './carReservationPreview';
-import { urlSortToApiSort, MY_CARS_PAGE_SIZE, type MyCarsFilters } from './myCarsFilters';
+import { urlSortToApiSort, type MyCarsFilters } from './myCarsFilters';
 import type { CarSummaryDto } from './types';
 import type { UserDto } from '../../api/types';
 
@@ -46,7 +46,6 @@ export function useMyCarsPage(
     queryFn: async () => {
       const res = await fetchOwnerCars(carsLink as string, {
         page: pageIndex + 1,
-        pageSize: MY_CARS_PAGE_SIZE,
         q: filters.q,
         status: filters.status,
         category: filters.category,
@@ -60,13 +59,10 @@ export function useMyCarsPage(
       return {
         items: (res.data ?? []) as CarSummaryDto[],
         total: res.page.total,
+        ...pagingFromLinks(res.page),
       };
     },
   });
-}
-
-export function myCarsPageCount(total: number | undefined): number {
-  return pageCount(total, MY_CARS_PAGE_SIZE);
 }
 
 /** Vista previa de reservas activas del auto (en curso o próximas) para el detalle owner. */

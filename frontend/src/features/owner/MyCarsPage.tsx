@@ -6,7 +6,7 @@ import { paths } from '../../routes/paths';
 import { myCarDetailTo } from '../../routes/navigationState';
 import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
-import { myCarsPageCount, useApiErrorMessage, useCurrentUserId, useMyCarsPage } from './hooks';
+import { useApiErrorMessage, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
   MY_CARS_SORT_OPTIONS,
   filtersToMyCarsSearchParams,
@@ -50,7 +50,8 @@ export default function MyCarsPage() {
 
   const items = list.data?.items ?? [];
   const total = list.data?.total;
-  const totalPages = myCarsPageCount(total);
+  const totalPages = list.data?.totalPages ?? 1;
+  const pageSize = list.data?.pageSize ?? items.length;
 
   useEffect(() => {
     if (list.isLoading || total == null) return;
@@ -67,8 +68,8 @@ export default function MyCarsPage() {
   const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = myCarsBasePath(searchParams);
   const currentSort = filters.sort ?? 'date,desc';
-  const firstItem = total != null && total > 0 ? pageIndex * 8 + 1 : 0;
-  const lastItem = total != null ? Math.min((pageIndex + 1) * 8, total) : 0;
+  const firstItem = total != null && total > 0 ? pageIndex * pageSize + 1 : 0;
+  const lastItem = total != null ? Math.min((pageIndex + 1) * pageSize, total) : 0;
 
   const applyFilters = (next: MyCarsFilters) => {
     const params = filtersToMyCarsSearchParams(next);
