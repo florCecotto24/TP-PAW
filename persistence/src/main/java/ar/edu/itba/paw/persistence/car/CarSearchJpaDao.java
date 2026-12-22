@@ -266,7 +266,7 @@ public class CarSearchJpaDao implements CarSearchDao {
                 + "AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
                 + "AND " + CarQueries.decidesSomeDay("la", "firstBookableDay") + " ");
         params.put("today", today());
-        params.put("firstBookableDay", firstBookableDay(browseWallDate));
+        params.put("firstBookableDay", firstDayToOffer(browseWallDate, searchCriteria));
         if (searchCriteria != null) {
             appendMeetingPointFilters(sql, params, searchCriteria);
         }
@@ -346,10 +346,7 @@ public class CarSearchJpaDao implements CarSearchDao {
             appendFlexibleSearchFilter(sql, params, criteria);
         } else if (criteria.hasAvailabilityRange()) {
             final LocalDate searchFromWallDate = criteria.getAvailabilityRangeStart().atZone(WALL_ZONE).toLocalDate();
-            final LocalDate searchUntilWallInclusive = criteria.getAvailabilityRangeEndExclusive()
-                    .atZone(WALL_ZONE)
-                    .toLocalDate()
-                    .minusDays(1);
+            final LocalDate searchUntilWallInclusive = lastDayOf(criteria);
             final long rangeDays = criteria.getRangeLengthDays();
             if (rangeDays > 0) {
                 sql.append("AND c.minimum_rental_days <= :rangeLengthDays ");
@@ -366,7 +363,37 @@ public class CarSearchJpaDao implements CarSearchDao {
             params.put("searchUntilWallInclusive", searchUntilWallInclusive);
             params.put("resWindowEnd", Timestamp.from(criteria.getAvailabilityRangeEndExclusive()));
             params.put("resWindowStart", Timestamp.from(criteria.getAvailabilityRangeStart()));
+        } else if (criteria.getAvailabilityRangeEndExclusive() != null) {
+            appendOfferedUntilFilter(sql, params, criteria);
         }
+    }
+
+    /** With only an end date, one offered day up to it is enough. */
+    private void appendOfferedUntilFilter(
+            final StringBuilder sql, final Map<String, Object> params, final CarSearchCriteria criteria) {
+        final LocalDate firstDay = firstBookableDay(criteria.getBrowseWallDate());
+        final LocalDate lastDay = lastDayOf(criteria);
+        if (firstDay.isAfter(lastDay)) {
+            sql.append("AND 1 = 0 ");
+            return;
+        }
+        sql.append("AND ").append(CarQueries.offersSomeDay(":firstBookableDay", ":searchLastDay")).append(" ");
+        params.put("searchLastDay", lastDay);
+    }
+
+    private static LocalDate lastDayOf(final CarSearchCriteria criteria) {
+        return criteria.getAvailabilityRangeEndExclusive().atZone(WALL_ZONE).toLocalDate().minusDays(1);
+    }
+
+    /** With only a start date, one offered day from it on is enough: the same check as the browse, from a later day. */
+    private LocalDate firstDayToOffer(final LocalDate browseWallDate, final CarSearchCriteria criteria) {
+        final LocalDate firstBookable = firstBookableDay(browseWallDate);
+        if (criteria == null || criteria.isFlexibleSearch() || criteria.getAvailabilityRangeStart() == null
+                || criteria.getAvailabilityRangeEndExclusive() != null) {
+            return firstBookable;
+        }
+        final LocalDate from = criteria.getAvailabilityRangeStart().atZone(WALL_ZONE).toLocalDate();
+        return from.isAfter(firstBookable) ? from : firstBookable;
     }
 
     /**

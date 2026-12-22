@@ -165,6 +165,8 @@ class CarSearchHttpTest {
             "owner={owner}, , 200",
             "owner={owner}&status=all&page=1&pageSize=12&sort=price_asc, OWNER, 200",
             "flexible=true&flexMonth=2030-06&pageSize=12&sort=recent, , 204",
+            "from=2030-06-01&pageSize=12, , 204",
+            "until=2030-06-01&pageSize=12, , 204",
             "sort=price_asc&page=1&pageSize=4, , 204"
     })
     void testTheListingsOfTheScreensAreAccepted(

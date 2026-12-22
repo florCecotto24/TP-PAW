@@ -19,6 +19,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -567,6 +569,40 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(List.of(),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-06-20, , true",
+            "2026-06-21, , false",
+            "2020-01-01, , true",
+            ", 2026-06-10, true",
+            ", 2026-06-09, false",
+            ", 2026-06-01, false"
+    })
+    void testSearchCarCardsByOneDateFindsACarThatOffersSomeDayOnItsSide(
+            final LocalDate from, final LocalDate until, final boolean found) {
+        // 1. Arrange — of June, only the days from the 10th to the 20th stay offered.
+        final long carId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"),
+                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "50.00", "offered", t);
+        insertAvailability(carId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 9), "50.00", "withdrawn",
+                t.plusDays(1));
+        insertAvailability(carId, LocalDate.of(2026, 6, 21), LocalDate.of(2026, 6, 30), "50.00", "withdrawn",
+                t.plusDays(2));
+        final CarSearchCriteria criteria = browseCriteria()
+                .availabilityRange(
+                        from == null ? null : from.atStartOfDay(AppTimezone.WALL_ZONE).toInstant(),
+                        until == null ? null : until.plusDays(1).atStartOfDay(AppTimezone.WALL_ZONE).toInstant())
+                .build();
+
+        // 2. Act
+        final Page<CarCard> result = searchDao.searchCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(found ? List.of(carId) : List.of(),
                 result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
     }
 
