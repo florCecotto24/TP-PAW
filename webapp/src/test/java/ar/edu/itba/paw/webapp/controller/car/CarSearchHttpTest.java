@@ -46,6 +46,7 @@ class CarSearchHttpTest {
     private static final String OWNER = "owner@example.com";
     private static final String ADMIN = "admin@example.com";
     private static final String OWNER_URN = "{owner}";
+    private static final String CAR_URN = "{car}";
     private static final String PASSWORD = "secret-pass-12";
 
     @Autowired
@@ -127,6 +128,57 @@ class CarSearchHttpTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+            "status=all&q=corolla, ADMIN, q",
+            "status=active&favoriteOf={owner}, ADMIN, favoriteOf",
+            "status=all&sort=name, ADMIN, sort",
+            "similarTo={car}&category=suv, , category",
+            "similarTo={car}&favoriteOf={owner}, OWNER, favoriteOf",
+            "favoriteOf={owner}&priceMin=10, OWNER, priceMin",
+            "owner={owner}&similarTo={car}, , similarTo",
+            "owner={owner}&from=2030-06-01, , from",
+            "owner={owner}&priceMarket=at_market, , priceMarket",
+            "owner={owner}&neighborhood=%2Fneighborhoods%2F1, , neighborhood",
+            "flexMonth=2030-06, , flexMonth",
+            "flexDays=3, , flexDays",
+            "flexible=true&flexDays=3, , flexDays",
+            "flexible=true&flexMonth=2030-06&from=2030-06-01, , from"
+    })
+    void testAFilterTheListingDoesNotApplyIsRejected(
+            final String queryString, final String account, final String field) throws Exception {
+        // 1.Arrange — a listing with one filter it would leave out
+
+        // 2.Act
+        final MockHttpServletResponse response = search(queryString, emailOf(account));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(field, rejectedField(response));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "status=all&page=1&pageSize=8, ADMIN, 200",
+            "status=paused&status=lack_doc&q=, ADMIN, 204",
+            "similarTo={car}&pageSize=4, , 204",
+            "favoriteOf={owner}&page=1&pageSize=8, OWNER, 204",
+            "owner={owner}, , 200",
+            "owner={owner}&status=all&page=1&pageSize=12&sort=price_asc, OWNER, 200",
+            "flexible=true&flexMonth=2030-06&pageSize=12&sort=recent, , 204",
+            "sort=price_asc&page=1&pageSize=4, , 204"
+    })
+    void testTheListingsOfTheScreensAreAccepted(
+            final String queryString, final String account, final int expectedStatus) throws Exception {
+        // 1.Arrange — one active car, without availability
+
+        // 2.Act
+        final MockHttpServletResponse response = search(queryString, emailOf(account));
+
+        // 3.Assert
+        assertEquals(expectedStatus, response.getStatus());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"from=2030-06-05&until=2030-06-05", "from=2030-06-05&until=2030-06-01",
             "from=2020-01-01&until=2020-01-03", "flexible=true",
             "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort="})
@@ -172,7 +224,20 @@ class CarSearchHttpTest {
                 "/cars",
                 VndMediaType.CAR_SUMMARY_V1_JSON,
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
-                request -> request.setQueryString(queryString.replace(OWNER_URN, urn("users", idOf(OWNER)))));
+                request -> request.setQueryString(queryString
+                        .replace(OWNER_URN, urn("users", idOf(OWNER)))
+                        .replace(CAR_URN, urn("cars", carId()))));
+    }
+
+    private static String emailOf(final String account) {
+        if (account == null) {
+            return null;
+        }
+        return "ADMIN".equals(account) ? ADMIN : OWNER;
+    }
+
+    private long carId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = 'ACT001'", Long.class);
     }
 
     private static String urn(final String collection, final long id) {

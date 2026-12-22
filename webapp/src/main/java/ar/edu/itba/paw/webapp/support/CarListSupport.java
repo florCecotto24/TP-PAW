@@ -86,27 +86,20 @@ public final class CarListSupport {
         if (!RestCarSortMapper.isKnown(query.getSort())) {
             throw new BadRequestException("Unknown sort: " + query.getSort());
         }
-        final Long ownerId = query.getOwnerId();
-
-        if (ownerId == null && !query.getStatus().isEmpty()) {
+        final CarListQueryForm.Listing listing = query.getListing();
+        if (listing == CarListQueryForm.Listing.ADMIN_CATALOG) {
             return listAdminCatalog(paging, toCarStatuses(query.getStatus()), request, uriInfo);
         }
 
         selectRepresentation(request, CAR_SUMMARY);
 
-        if (ownerId == null && query.getSimilarTo() != null) {
-            return listSimilarCars(RestUriPaths.parseCarId(query.getSimilarTo()), paging, viewer, uriInfo);
-        }
-
-        if (ownerId == null && query.getFavoriteOf() != null) {
-            return listFavoriteCars(RestUriPaths.parseUserId(query.getFavoriteOf()), paging, uriInfo);
-        }
-
-        if (ownerId != null) {
-            return listOwnerCars(query, ownerId, paging, uriInfo);
-        }
-
-        return listPublicBrowse(query, paging, uriInfo);
+        return switch (listing) {
+            case SIMILAR_CARS ->
+                    listSimilarCars(RestUriPaths.parseCarId(query.getSimilarTo()), paging, viewer, uriInfo);
+            case FAVORITE_CARS -> listFavoriteCars(RestUriPaths.parseUserId(query.getFavoriteOf()), paging, uriInfo);
+            case OWNER_CARS -> listOwnerCars(query, query.getOwnerId(), paging, uriInfo);
+            default -> listPublicBrowse(query, paging, uriInfo);
+        };
     }
 
     boolean isStatusAll(final List<String> status) {

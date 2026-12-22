@@ -786,10 +786,19 @@ paths:
         "autos de este usuario": sin `status`, solo los `active`, la misma lista
         para cualquier llamante; `status=active` es lo mismo, y cualquier otro
         estado (o `status=all`, todos) es solo para ese usuario o un admin
-        (403 al resto). La lista pública de un dueño bloqueado está vacía; (3) browse público → siempre `active` únicamente.
+        (403 al resto). La lista pública de un dueño bloqueado está vacía; (3) `similarTo` → parecidos a un auto;
+        (4) `favoriteOf` → favoritos de un usuario; (5) sin ninguno de ésos, browse público → siempre
+        `active` únicamente.
+
+        Un filtro que el caso no aplica devuelve `400` con el nombre del parámetro, nunca se ignora:
+        el catálogo admin (1) sólo admite `status`; `similarTo` y `favoriteOf` no se combinan con otro
+        filtro ni con `sort`; `owner` admite `status`, `q`, `category`, `transmission`, `powertrain`,
+        `priceMin`, `priceMax`, `rating` y `sort`; el browse, todos los demás. `page` y `pageSize` valen
+        en todos. Un parámetro en blanco cuenta como ausente.
+
         `Accept` solo selecciona la representación entre las que ofrece cada
         caso y nunca modifica la membresía de la colección: `car.summary` en
-        los tres casos (default ante `*/*`) y `car.private` (con patente) solo
+        todos los casos (default ante `*/*`) y `car.private` (con patente) solo
         en el catálogo admin (1). Pedir una representación que el caso no
         ofrece devuelve `406`.
 
@@ -908,17 +917,17 @@ paths:
         - name: flexible
           in: query
           schema: { type: boolean, default: false }
-          description: Activa búsqueda por ventana flexible; ignora `from`/`until`.
+          description: Activa búsqueda por ventana flexible. Con `from` o `until` → `400`.
         - name: flexMonth
           in: query
           schema: { type: string, pattern: '^\d{4}-\d{2}$' }
-          description: Mes de búsqueda flexible. Sin él, `flexible=true` no filtra por disponibilidad.
+          description: Mes de búsqueda flexible, sólo con `flexible=true`. Sin él, `flexible=true` no filtra por disponibilidad.
         - name: flexDays
           in: query
           schema: { type: integer, minimum: 1, nullable: true }
           description: >
             Duración deseada dentro de `flexMonth`; omitido significa cualquier duración válida. Más días
-            que los del mes → `400`.
+            que los del mes, o sin `flexMonth` → `400`.
         - name: status
           in: query
           style: form
