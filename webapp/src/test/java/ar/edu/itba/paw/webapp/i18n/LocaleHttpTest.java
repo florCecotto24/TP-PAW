@@ -89,7 +89,8 @@ class LocaleHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "email_verification_codes", "users");
+        JdbcTestUtils.deleteFromTables(
+                jdbcTemplate, "otp_attempt_windows", "email_verification_codes", "users");
     }
 
     @Test
