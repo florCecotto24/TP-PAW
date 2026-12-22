@@ -140,6 +140,7 @@ class MalformedJsonHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertTrue(response.getContentType().startsWith(ErrorDto.mediaType()), response.getContentType());
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("\"error.malformedJson\""));
     }
 
     private MockHttpServletResponse register(final String body) throws Exception {

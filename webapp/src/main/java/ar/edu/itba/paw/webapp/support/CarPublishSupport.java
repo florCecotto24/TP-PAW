@@ -112,7 +112,7 @@ public final class CarPublishSupport {
         final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart, uploadLimits.carForm());
         final CarCreateForm form = objectMapper.readValue(carJson, CarCreateForm.class);
         if (form == null) {
-            throw new BadRequestException("The car part is null.");
+            throw new BadRequestException(MessageKeys.ERROR_MALFORMED_JSON);
         }
         return form;
     }

@@ -11,6 +11,7 @@ import org.glassfish.jersey.media.multipart.FormDataBodyPart;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.webapp.dto.rest.ReviewDto;
@@ -47,7 +48,7 @@ public final class ReviewSubmitSupport {
             final FormDataBodyPart imagePart,
             final UriInfo uriInfo) throws IOException {
         final long reservationId = RestUriUtils.parseReservationId(reservationUri)
-                .orElseThrow(() -> new BadRequestException("reservationUri required"));
+                .orElseThrow(() -> new BadRequestException(MessageKeys.ERROR_INVALID_URI));
         formValidationSupport.validate(ReviewSubmitQueryForm.of(reservationId));
         final ReservationReviewSubmitForm form = buildValidatedSubmitForm(rating, comment, imagePart);
         final Review created = submitForReservation(actorUserId, reservationId, form);
