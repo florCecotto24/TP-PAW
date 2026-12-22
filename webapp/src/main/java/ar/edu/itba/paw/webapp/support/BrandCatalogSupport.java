@@ -79,9 +79,6 @@ public final class BrandCatalogSupport {
     }
 
     public Response rejectBrand(final long id, final long actingAdminId) {
-        if (carBrandService.findById(id).isEmpty()) {
-            throw new CarBrandNotFoundException(id);
-        }
         adminService.rejectCarBrand(id, actingAdminId);
         return Response.noContent().build();
     }

@@ -78,8 +78,11 @@ public interface AdminService {
     CarBrand validateCarBrand(long brandId, long actingAdminId);
 
     /**
-     * Rejects a pending brand.
+     * Rejects a pending brand: removes it with its models. Its cars are left without a model, and the owner of each
+     * one that is not deactivated gets a mail.
      *
+     * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
+     * @throws ar.edu.itba.paw.exception.car.CatalogEntryValidatedException when the brand is already approved
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
      *         an admin
      */
@@ -100,8 +103,10 @@ public interface AdminService {
     /**
      * Rejects a pending catalog entry: removes the model and, if its brand is pending and has no remaining models,
      * removes the brand too. Notifies by email each affected car owner (in each owner's mail locale) indicating
-     * whether the rejection targeted only the model or both brand and model.
+     * whether the rejection targeted only the model or both brand and model, but for a deactivated car.
      *
+     * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
+     * @throws ar.edu.itba.paw.exception.car.CatalogEntryValidatedException when the model is already approved
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
      *         an admin
      */

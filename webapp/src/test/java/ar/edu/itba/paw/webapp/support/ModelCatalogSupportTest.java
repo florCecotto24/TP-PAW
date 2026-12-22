@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.Optional;
 
-import javax.ws.rs.core.Response;
 
 import javax.ws.rs.BadRequestException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,7 +17,6 @@ import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
-import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
@@ -65,24 +63,6 @@ class ModelCatalogSupportTest {
         // 2.Act / 3.Assert: the same 404 as a car that does not exist
         Assertions.assertThrows(CarNotFoundException.class,
                 () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
-    }
-
-    @Test
-    void testRejectModelForBrandReturnsNoContent() {
-        // 1.Arrange
-        final long brandId = 1L;
-        final long modelId = 10L;
-        stubModel(modelId);
-
-        // 2.Act
-        final Response response = support.rejectModelById(modelId, 1L);
-
-        // 3.Assert
-        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
-    }
-
-    private void stubModel(final long modelId) {
-        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
     }
 
     @Test

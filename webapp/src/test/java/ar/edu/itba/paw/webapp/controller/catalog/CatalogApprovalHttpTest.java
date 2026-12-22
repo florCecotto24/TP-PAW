@@ -169,6 +169,50 @@ class CatalogApprovalHttpTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"/brands/, car_brands", "/models/, car_models"})
+    void testRejectingAPendingEntryDeletesIt(final String collection, final String table) throws Exception {
+        // 1.Arrange - the pending entries of setUp
+
+        // 2.Act
+        final MockHttpServletResponse response = reject(collection + idIn(table));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, table));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "/brands/, car_brands, catalog.brand.validated",
+        "/models/, car_models, catalog.model.validated"})
+    void testRejectingAnApprovedEntryIsAConflict(final String collection, final String table, final String code)
+            throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE " + table + " SET validated = TRUE");
+
+        // 2.Act
+        final MockHttpServletResponse response = reject(collection + idIn(table));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals(code, JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, table));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/brands/, catalog.brand.notFound", "/models/, catalog.model.notFound"})
+    void testRejectingAMissingEntryIsNotFound(final String collection, final String code) throws Exception {
+        // 1.Arrange - no entry has that id
+
+        // 2.Act
+        final MockHttpServletResponse response = reject(collection + "999999");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals(code, JSON.readTree(response.getContentAsString()).get("code").asText());
+    }
+
+    @ParameterizedTest
     @CsvSource({
         "/brands/, car_brands, " + VndMediaType.BRAND_V1_JSON,
         "/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
@@ -181,6 +225,10 @@ class CatalogApprovalHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    private MockHttpServletResponse reject(final String path) throws Exception {
+        return api.delete(path, VndMediaType.ERROR_V1_JSON, ApiHttpClient.basic(ADMIN, PASSWORD));
     }
 
     private MockHttpServletResponse patch(

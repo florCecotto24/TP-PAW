@@ -113,7 +113,6 @@ public final class ModelCatalogSupport {
 
     /** Admin {@code DELETE /models/{id}}: catalog rejection → {@code 204}. */
     public Response rejectModelById(final long modelId, final long actingAdminId) {
-        requireModel(modelId);
         adminService.rejectCatalogEntry(modelId, actingAdminId);
         return Response.noContent().build();
     }
