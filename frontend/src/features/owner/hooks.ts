@@ -3,8 +3,10 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSessionStore } from '../../session/sessionStore';
+import { sessionClient, useSessionStore } from '../../session/sessionStore';
 import { ownerErrorMessage } from './ownerErrorMessage';
+import { followAllPages } from '../../api/client';
+import { MediaTypes } from '../../api/mediaTypes';
 import { pagingFromLinks } from '../../api/pageParam';
 import { listReservations } from '../reservations/api';
 import type { ReservationSummaryDto } from '../reservations/types';
@@ -79,12 +81,15 @@ export function useCarReservationPreview(carUri: string | null | undefined) {
         {
           car: carUri as string,
           status: ['pending', 'accepted', 'started'],
-          page: 1,
-          pageSize: 20,
         },
         ownedReservationsLink,
       );
-      const items = (res.data ?? []) as ReservationSummaryDto[];
+      const rest = res.page.next
+        ? await followAllPages<ReservationSummaryDto>(sessionClient, res.page.next, {
+            accept: MediaTypes.reservationSummary,
+          })
+        : null;
+      const items = [...(res.data ?? []), ...(rest?.data ?? [])];
       return {
         preview: pickCarReservationPreview(items),
         total: res.page.total,
