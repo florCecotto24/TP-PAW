@@ -212,7 +212,10 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const filters = useMemo(() => parseOwnerReservationFilters(searchParams), [searchParams]);
   const pageIndex = ownerPageIndex(searchParams);
   const scopedToCar = carIdParam != null && carIdParam !== '';
-  const carQuery = useCar(scopedToCar ? carIdParam : undefined);
+  const location = useLocation();
+  // The owner car page passes the car link in the navigation state; the route id is only for a reload.
+  const carSelf = (location.state as { carSelf?: string } | null)?.carSelf;
+  const carQuery = useCar(scopedToCar ? carIdParam : undefined, scopedToCar ? carSelf : undefined);
   const selectedCar = scopedToCar ? carQuery.data : null;
 
   // Scoped to a car: filter by its URN once it loaded (the route id is only for the deep link).
