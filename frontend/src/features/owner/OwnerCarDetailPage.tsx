@@ -15,6 +15,7 @@ import {
   patchCar,
   uploadInsurance,
 } from './api';
+import { carName } from './carName';
 import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
 import { LoadingBlock, FieldView, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import {
@@ -25,6 +26,7 @@ import {
 } from './publishCarValidation';
 import ReservationListCard from '../reservations/components/ReservationListCard';
 import AvailabilityManager from './AvailabilityManager';
+import ChooseModelCard from './components/ChooseModelCard';
 import GalleryManager from './GalleryManager';
 import { STATUS_BADGE, TOGGLEABLE_STATUSES, type CarDto, type PictureDto } from './types';
 import { paths, ownerReservationsCar } from '../../routes/paths';
@@ -57,6 +59,7 @@ export default function OwnerCarDetailPage() {
   const [showPause, setShowPause] = useState(false);
   const [showRemoveInsurance, setShowRemoveInsurance] = useState(false);
   const [showReplaceInsurance, setShowReplaceInsurance] = useState(false);
+  const [modelSaved, setModelSaved] = useState(false);
   const [insuranceSuccess, setInsuranceSuccess] = useState(false);
   const [insuranceRemoved, setInsuranceRemoved] = useState(false);
   const [insuranceViewError, setInsuranceViewError] = useState(false);
@@ -84,6 +87,7 @@ export default function OwnerCarDetailPage() {
     setError(null);
     setEditingAttributes(false);
     setAttributesSaved(false);
+    setModelSaved(false);
     fetchCar(carSelfUri)
       .then((res) => {
         if (!active) return;
@@ -258,6 +262,11 @@ export default function OwnerCarDetailPage() {
     }
   }
 
+  function onModelChosen(updated: CarDto) {
+    setCar(updated);
+    setModelSaved(true);
+  }
+
   function onPhotoAdded() {
     if (car?.status !== 'lack_doc') return;
     fetchCar(car.links.self)
@@ -322,6 +331,7 @@ export default function OwnerCarDetailPage() {
   }
 
   const modelPending = carModel.data?.validated === false;
+  const needsModel = !car.links.model && car.status !== 'deactivated';
   const isPaused = car.status === 'paused';
   // El bloqueo de cuenta (comprobante de devolución
   // vencido) pisa el estado ACTIVE/PAUSED/LACK_DOC en el sidebar, salvo que el
@@ -346,12 +356,13 @@ export default function OwnerCarDetailPage() {
             <Link to={paths.myCars}>{t('owner.myCars.title')}</Link>
           </li>
           <li className="breadcrumb-item active" aria-current="page">
-            {car.brandName} {car.modelName}
+            {carName(car, t)}
           </li>
         </ol>
       </nav>
 
       {error && <Alert variant="danger" role="alert">{error}</Alert>}
+      {modelSaved && <Alert variant="success" role="status">{t('owner.detail.noModel.saved')}</Alert>}
 
       <div className="row g-4 align-items-start">
         {/* Columna principal */}
@@ -366,7 +377,7 @@ export default function OwnerCarDetailPage() {
                       src={coverMedia.links.self}
                       size="thumb"
                       preferVideo={coverMedia.kind === 'video'}
-                      alt={`${car.brandName} ${car.modelName}`}
+                      alt={carName(car, t)}
                       className="w-100 h-100 bg-dark"
                       style={{ objectFit: 'cover' }}
                       fallback={
@@ -383,11 +394,13 @@ export default function OwnerCarDetailPage() {
                 </div>
                 <div className="flex-grow-1 min-w-0">
                   <h2 className="h5 fw-semibold mb-2 ryden-text-break">
-                    {car.brandName} {car.modelName}
+                    {carName(car, t)}
                     {car.year ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                   </h2>
                   <div className="d-flex flex-wrap gap-2 mb-3">
-                    <span className="badge text-bg-light border">{t(`owner.enums.type.${car.type}`)}</span>
+                    {car.type ? (
+                      <span className="badge text-bg-light border">{t(`owner.enums.type.${car.type}`)}</span>
+                    ) : null}
                     <span className="badge text-bg-light border">{t(`owner.enums.transmission.${car.transmission}`)}</span>
                     <span className="badge text-bg-light border">{t(`owner.enums.powertrain.${car.powertrain}`)}</span>
                   </div>
@@ -420,6 +433,10 @@ export default function OwnerCarDetailPage() {
             </article>
           ) : (
           <>
+          {needsModel ? (
+            <ChooseModelCard car={car} blocked={!!currentUser?.blocked} onChosen={onModelChosen} />
+          ) : null}
+
           {/* Datos del auto: vista → Editar → Cancelar/Guardar (como perfil). */}
           <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">

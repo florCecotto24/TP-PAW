@@ -6,6 +6,7 @@ import { paths } from '../../routes/paths';
 import { myCarDetailTo } from '../../routes/navigationState';
 import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
+import { carName } from './carName';
 import { useApiErrorMessage, useCarModel, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
   MY_CARS_SORT_OPTIONS,
@@ -195,14 +196,14 @@ export default function MyCarsPage() {
                       <div className="col-12 col-md-3 reservation-card__media-wrap">
                         <OwnerCarCardMedia
                           coverUri={car.links.cover}
-                          alt={car.year != null ? `${car.brandName} ${car.modelName} (${car.year})` : `${car.brandName} ${car.modelName}`}
+                          alt={car.year != null ? `${carName(car, t)} (${car.year})` : carName(car, t)}
                         />
                       </div>
                       <div className="col-12 col-md-9 min-w-0">
                         <div className="card-body p-3 p-md-4 h-100 d-flex flex-column justify-content-between gap-2">
                           <div className="min-w-0" style={{ paddingRight: '8rem' }}>
                             <h3 className="h5 fw-semibold mb-1 ryden-text-clamp-2">
-                              {car.brandName} {car.modelName}
+                              {carName(car, t)}
                               {car.year != null ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                             </h3>
                           </div>

@@ -7,8 +7,19 @@ import type { UserDto } from '../../api/types';
 import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import OwnerCarDetailPage from './OwnerCarDetailPage';
+import type { CarDto } from './types';
 
 vi.mock('./AvailabilityManager', () => ({ default: () => null }));
+vi.mock('./components/ChooseModelCard', () => ({
+  default: ({ car, onChosen }: { car: CarDto; onChosen: (updated: CarDto) => void }) => (
+    <button
+      type="button"
+      onClick={() => onChosen({ ...car, brandName: 'Tesla', modelName: 'Model 3', links: { ...car.links, model: '/models/9' } })}
+    >
+      Elegir modelo
+    </button>
+  ),
+}));
 vi.mock('./GalleryManager', () => ({
   default: ({ onPhotoAdded }: { onPhotoAdded: () => void }) => (
     <button type="button" onClick={onPhotoAdded}>Subir foto</button>
@@ -22,7 +33,15 @@ const CAR = {
   minimumRentalDays: 1,
   brandName: 'Fiat',
   modelName: 'Cronos',
-  links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities' },
+  links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities', model: '/models/7' },
+};
+
+const CAR_WITHOUT_MODEL = {
+  ...CAR,
+  brandName: null,
+  modelName: null,
+  type: null,
+  links: { ...CAR.links, model: undefined },
 };
 
 function renderDetail() {
@@ -37,13 +56,12 @@ function renderDetail() {
   );
 }
 
-/** The car links the model 7, whose request gets this answer. */
+/** The request of the car's model gets this answer. */
 function stubCarWithModel(status: number, model: unknown) {
-  const car = { ...CAR, links: { ...CAR.links, model: '/models/7' } };
   vi.stubGlobal('fetch', async (url: string) =>
     url.includes('/models/7')
       ? new Response(JSON.stringify(model), { status })
-      : new Response(JSON.stringify(car), { status: 200 }));
+      : new Response(JSON.stringify(CAR), { status: 200 }));
 }
 
 async function saveAnswered(status: number, body: unknown) {
@@ -164,6 +182,49 @@ describe('OwnerCarDetailPage', () => {
 
     // 3.Assert
     expect(await screen.findByText(i18n.t('owner.enums.status.active'))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['without a model', CAR_WITHOUT_MODEL, true],
+    ['with a model', CAR, false],
+    ['deactivated', { ...CAR_WITHOUT_MODEL, status: 'deactivated' }, false],
+  ])('testOnlyACarInUseWithoutAModelLetsItsOwnerChooseOne_%s', async (_case, car, offered) => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(car), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    await screen.findByRole('button', { name: 'Editar' });
+    expect(screen.queryAllByRole('button', { name: 'Elegir modelo' })).toHaveLength(offered ? 1 : 0);
+  });
+
+  it('testACarWithoutAModelHasATitleAndNoBadgeOfItsType', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR_WITHOUT_MODEL), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Auto sin marca ni modelo' })).toBeInTheDocument();
+    expect(screen.queryByText(/owner\.enums\.type/)).not.toBeInTheDocument();
+  });
+
+  it('testTheChosenModelReplacesTheFormAndNamesTheCar', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR_WITHOUT_MODEL), { status: 200 }));
+    renderDetail();
+    const choose = await screen.findByRole('button', { name: 'Elegir modelo' });
+
+    // 2.Act
+    fireEvent.click(choose);
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Tesla Model 3' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Marca y modelo guardados.');
+    expect(screen.queryByRole('button', { name: 'Elegir modelo' })).not.toBeInTheDocument();
   });
 
   it('testACarOfAPendingModelCannotBeEditedYet', async () => {

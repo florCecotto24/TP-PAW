@@ -192,4 +192,15 @@ describe('MyCarsPage', () => {
     expect(note.closest('a')).toHaveTextContent('Toro');
     expect(screen.getByRole('heading', { name: 'Fiat Cronos' })).toBeInTheDocument();
   });
+
+  it('testACarWhoseModelWasRejectedStillHasAName', () => {
+    // 1.Arrange
+    cars = [{ ...carOf(9, ''), brandName: '' }];
+
+    // 2.Act
+    renderAt('/my-cars');
+
+    // 3.Assert
+    expect(screen.getByRole('heading', { name: 'Auto sin marca ni modelo' })).toBeInTheDocument();
+  });
 });

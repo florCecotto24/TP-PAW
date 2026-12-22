@@ -4,6 +4,7 @@
 export const ownerI18n = {
   es: {
     owner: {
+      carWithoutModel: 'Auto sin marca ni modelo',
       prereq: {
         title: 'Antes de publicar',
         intro: 'Para publicar un auto necesitás completar estos requisitos:',
@@ -204,6 +205,14 @@ export const ownerI18n = {
         missingPhotoHint: 'A este auto le falta una foto. Subí al menos una en la galería: un video solo no alcanza.',
         adminPausedHint: 'Este auto fue suspendido por un administrador. Contactá a soporte.',
         finishedHint: 'Este auto ha sido desactivado permanentemente.',
+        noModel: {
+          title: 'Marca y modelo',
+          reason: 'Un administrador rechazó la marca o el modelo que tenía este auto.',
+          choose: 'Elegí otros para completar el auto.',
+          blocked: 'Vas a poder elegir otros cuando se desbloquee tu cuenta.',
+          submit: 'Guardar marca y modelo',
+          saved: 'Marca y modelo guardados.',
+        },
         errors: {
           loadFailed: 'No se pudo cargar el auto.',
           saveFailed: 'No se pudieron guardar los cambios.',
@@ -211,6 +220,7 @@ export const ownerI18n = {
           deactivateFailed: 'No se pudo desactivar el auto.',
           insuranceFailed: 'No se pudo subir el seguro.',
           insuranceDeleteFailed: 'No se pudo eliminar el seguro.',
+          modelFailed: 'No se pudieron guardar la marca y el modelo.',
         },
       },
       availability: {
@@ -300,6 +310,7 @@ export const ownerI18n = {
   },
   en: {
     owner: {
+      carWithoutModel: 'Car without a brand or model',
       prereq: {
         title: 'Before publishing',
         intro: 'To publish a car you need to complete these requirements:',
@@ -500,6 +511,14 @@ export const ownerI18n = {
         missingPhotoHint: 'This car has no photo. Upload at least one to its gallery: a video alone is not enough.',
         adminPausedHint: 'This car was suspended by an administrator. Contact support.',
         finishedHint: 'This car has been permanently deactivated.',
+        noModel: {
+          title: 'Brand and model',
+          reason: 'An administrator rejected the brand or the model this car had.',
+          choose: 'Choose others to complete the car.',
+          blocked: 'You will be able to choose others once your account is unblocked.',
+          submit: 'Save brand and model',
+          saved: 'Brand and model saved.',
+        },
         errors: {
           loadFailed: 'Could not load the car.',
           saveFailed: 'Could not save changes.',
@@ -507,6 +526,7 @@ export const ownerI18n = {
           deactivateFailed: 'Could not deactivate the car.',
           insuranceFailed: 'Could not upload the insurance.',
           insuranceDeleteFailed: 'Could not delete the insurance.',
+          modelFailed: 'Could not save the brand and the model.',
         },
       },
       availability: {
