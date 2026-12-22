@@ -1,8 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -184,26 +182,6 @@ public class CarPictureServiceImplTest {
     }
 
     @Test
-    public void testGetCarPicturesByCarIdWhenCarExists() {
-        // 1. Arrange
-        final long carId = 7L;
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-04-01T08:00:00Z");
-        final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-04-02T08:00:00Z");
-        final CarPicture p1 = CarPicture.identifiedForImage(100L, Mockito.mock(Car.class), Image.identified(20L, "img.jpg", "image/jpeg", new byte[0]), 1, createdAt, updatedAt);
-        final CarPicture p2 = CarPicture.identifiedForImage(101L, Mockito.mock(Car.class), Image.identified(21L, "img.jpg", "image/jpeg", new byte[0]), 2, createdAt, updatedAt);
-        final List<CarPicture> pictures = new ArrayList<>();
-        pictures.add(p1);
-        pictures.add(p2);
-        Mockito.when(carPictureDao.getCarPicturesByCarId(carId)).thenReturn(pictures);
-
-        // 2. Execute
-        final List<CarPicture> result = carPictureService.getCarPicturesByCarId(carId);
-
-        // 3. Assert
-        Assertions.assertEquals(pictures, result);
-    }
-
-    @Test
     public void testCreateCarPictureFromVideoWhenStoredFileExists() {
         // 1. Arrange
         final long carId = 1L;
@@ -246,20 +224,6 @@ public class CarPictureServiceImplTest {
                 ImageValidationException.class,
                 () -> carPictureService.createCarPictureFromVideo(carId, storedFileId, displayOrder));
         Assertions.assertEquals(MessageKeys.IMAGE_INVALID_ID, ex.getMessageCode());
-    }
-
-    @Test
-    public void testGetCarPicturesByCarIdWhenCarDoesNotExist() {
-        // 1. Arrange
-        final long carId = 8L;
-        final List<CarPicture> empty = Collections.emptyList();
-        Mockito.when(carPictureDao.getCarPicturesByCarId(carId)).thenReturn(empty);
-
-        // 2. Execute
-        final List<CarPicture> result = carPictureService.getCarPicturesByCarId(carId);
-
-        // 3. Assert
-        Assertions.assertTrue(result.isEmpty());
     }
 
     @Test
@@ -307,22 +271,17 @@ public class CarPictureServiceImplTest {
     }
 
     @Test
-    public void testFindByCarPaginatedReturnsSqlPage() {
+    public void testFindSummariesByCarPaginatedReturnsSqlPage() {
         // 1.Arrange
-        final long carId = 11L;
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-03-01T12:00:00Z");
-        final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-03-02T12:00:00Z");
-        final CarPicture first = CarPicture.identifiedForImage(
-                1L, Mockito.mock(Car.class), Image.identified(11L, "a.jpg", "image/jpeg", new byte[0]), 1, createdAt, updatedAt);
-        Mockito.when(carPictureDao.countByCarId(carId)).thenReturn(3L);
-        Mockito.when(carPictureDao.findByCarIdOrderByDisplayOrderAsc(carId, 0, 2)).thenReturn(List.of(first));
+        final CarPictureSummary third = new CarPictureSummary(12L, 11L, 3, "image/png", null);
+        Mockito.when(carPictureDao.countByCarId(11L)).thenReturn(3L);
+        Mockito.when(carPictureDao.findSummariesByCarIdOrderByDisplayOrderAsc(11L, 2, 2)).thenReturn(List.of(third));
 
         // 2. Execute
-        final Page<CarPicture> page =
-                carPictureService.findByCarPaginated(carId, 0, 2);
+        final Page<CarPictureSummary> page = carPictureService.findSummariesByCarPaginated(11L, 1, 2);
 
         // 3. Assert
-        Assertions.assertEquals(1, page.getContent().size());
+        Assertions.assertEquals(List.of(third), page.getContent());
         Assertions.assertEquals(3L, page.getTotalItems());
         Assertions.assertEquals(2, page.getPageSize());
     }

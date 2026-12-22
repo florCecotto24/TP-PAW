@@ -26,12 +26,6 @@ public interface CarPictureService {
     /** Loads one gallery row by id when present. */
     Optional<CarPicture> getCarPictureById(final long id);
 
-    /** All pictures for a car ordered for display (typically ascending {@code display_order}). */
-    List<CarPicture> getCarPicturesByCarId(final long carId);
-
-    /** Gallery rows for one SQL page (ascending {@code display_order}). */
-    Page<CarPicture> findByCarPaginated(long carId, int zeroBasedPage, int pageSize);
-
     /** Metadata-only paginated gallery (no blobs loaded); backs the list endpoint. */
     Page<CarPictureSummary> findSummariesByCarPaginated(long carId, int zeroBasedPage, int pageSize);
 

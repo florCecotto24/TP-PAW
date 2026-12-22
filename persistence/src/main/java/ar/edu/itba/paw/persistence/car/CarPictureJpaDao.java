@@ -2,13 +2,11 @@ package ar.edu.itba.paw.persistence.car;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -79,47 +77,12 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
-    public List<CarPicture> getCarPicturesByCarId(final long carId) {
-        return findByCarIdOrderByDisplayOrderAsc(carId, 0, Integer.MAX_VALUE);
-    }
-
-    @Override
     public long countByCarId(final long carId) {
         final Long count = em.createQuery(
                         "SELECT COUNT(cp) FROM CarPicture cp WHERE cp.car.id = :carId", Long.class)
                 .setParameter("carId", carId)
                 .getSingleResult();
         return count != null ? count : 0L;
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public List<CarPicture> findByCarIdOrderByDisplayOrderAsc(
-            final long carId, final int offset, final int limit) {
-        final int safeOffset = Math.max(0, offset);
-        final int safeLimit = Math.max(1, limit);
-        final List<Number> idRows = em.createNativeQuery(
-                        "SELECT cp.id FROM car_pictures cp "
-                                + "WHERE cp.car_id = :carId "
-                                + "ORDER BY cp.display_order ASC, cp.id ASC "
-                                + "LIMIT :limit OFFSET :offset")
-                .setParameter("carId", carId)
-                .setParameter("limit", safeLimit)
-                .setParameter("offset", safeOffset)
-                .getResultList();
-        if (idRows.isEmpty()) {
-            return List.of();
-        }
-        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
-        final List<CarPicture> hydrated = em.createQuery(
-                        "FROM CarPicture cp "
-                                + "LEFT JOIN FETCH cp.image "
-                                + "LEFT JOIN FETCH cp.storedFile "
-                                + "WHERE cp.id IN :ids",
-                        CarPicture.class)
-                .setParameter("ids", ids)
-                .getResultList();
-        return hydratePicturesInOrder(ids, hydrated);
     }
 
     @Override
@@ -184,20 +147,6 @@ public class CarPictureJpaDao implements CarPictureDao {
                 .setParameter("pictureId", pictureId)
                 .getResultList();
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
-    }
-
-    private static List<CarPicture> hydratePicturesInOrder(
-            final List<Long> ids, final List<CarPicture> hydrated) {
-        final Map<Long, CarPicture> byId = hydrated.stream()
-                .collect(Collectors.toMap(CarPicture::getId, Function.identity()));
-        final List<CarPicture> ordered = new ArrayList<>(ids.size());
-        for (final Long id : ids) {
-            final CarPicture picture = byId.get(id);
-            if (picture != null) {
-                ordered.add(picture);
-            }
-        }
-        return ordered;
     }
 
     @Override

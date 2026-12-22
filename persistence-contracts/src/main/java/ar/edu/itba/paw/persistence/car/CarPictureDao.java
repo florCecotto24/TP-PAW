@@ -16,11 +16,7 @@ public interface CarPictureDao {
 
     Optional<CarPicture> getCarPictureById(final long id);
 
-    List<CarPicture> getCarPicturesByCarId(final long carId);
-
     long countByCarId(long carId);
-
-    List<CarPicture> findByCarIdOrderByDisplayOrderAsc(long carId, int offset, int limit);
 
     /**
      * Metadata-only projection of a gallery page (no blobs materialized). Used by the paginated list

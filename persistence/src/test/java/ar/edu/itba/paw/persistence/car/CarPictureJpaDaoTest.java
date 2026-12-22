@@ -133,25 +133,6 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindByCarIdOrderByDisplayOrderAscPaginatesInSql() {
-        // 1. Arrange — seed three pictures
-        insertCarPicture(imageId, 1);
-        insertCarPicture(imageId, 2);
-        insertCarPicture(imageId, 3);
-
-        // 2. Act
-        final List<CarPicture> pageOne = dao.findByCarIdOrderByDisplayOrderAsc(carId, 0, 2);
-        final List<CarPicture> pageTwo = dao.findByCarIdOrderByDisplayOrderAsc(carId, 2, 2);
-
-        // 3. Assert
-        Assertions.assertEquals(2, pageOne.size());
-        Assertions.assertEquals(1, pageTwo.size());
-        Assertions.assertEquals(1, pageOne.get(0).getDisplayOrder());
-        Assertions.assertEquals(2, pageOne.get(1).getDisplayOrder());
-        Assertions.assertEquals(3, pageTwo.get(0).getDisplayOrder());
-    }
-
-    @Test
     void testFindSummaryByCarIdAndIdProjectsAPhoto() {
         // 1. Arrange
         insertCarPicture(imageId, 2);

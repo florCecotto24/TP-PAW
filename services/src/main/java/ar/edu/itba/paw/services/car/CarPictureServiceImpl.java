@@ -65,27 +65,6 @@ public class CarPictureServiceImpl implements CarPictureService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarPicture> getCarPicturesByCarId(final long carId) {
-        return carPictureDao.getCarPicturesByCarId(carId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<CarPicture> findByCarPaginated(
-            final long carId, final int zeroBasedPage, final int pageSize) {
-        final int safePage = Math.max(0, zeroBasedPage);
-        final int safePageSize = Math.max(1, pageSize);
-        final long total = carPictureDao.countByCarId(carId);
-        if (total == 0L) {
-            return new Page<>(List.of(), safePage, safePageSize, 0L);
-        }
-        final List<CarPicture> content = carPictureDao.findByCarIdOrderByDisplayOrderAsc(
-                carId, safePage * safePageSize, safePageSize);
-        return new Page<>(content, safePage, safePageSize, total);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Page<CarPictureSummary> findSummariesByCarPaginated(
             final long carId, final int zeroBasedPage, final int pageSize) {
         final int safePage = Math.max(0, zeroBasedPage);
