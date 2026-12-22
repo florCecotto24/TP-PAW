@@ -550,6 +550,25 @@ class CarAvailabilityHttpTest {
         assertEquals(HttpServletResponse.SC_NOT_FOUND, deleted.getStatus());
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "/availabilities, " + VndMediaType.AVAILABILITY_V1_JSON,
+            "/availabilities/1, " + VndMediaType.AVAILABILITY_V1_JSON,
+            "/availabilities/1, " + VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+            "/bookable-segments, " + VndMediaType.BOOKABLE_SEGMENT_V1_JSON
+    })
+    void testNothingIsReadOfACarThatDoesNotExist(final String subPath, final String accept) throws Exception {
+        // 1.Arrange — no car has that id
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get("/cars/999999" + subPath, accept, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals("car.notFound", JSON.readTree(response.getContentAsString()).get("code").asText());
+    }
+
     @Test
     void testAnyoneGetsTheBookableSegmentsWithoutTheReservedDays() throws Exception {
         // 1.Arrange — days 10 to 12 are reserved

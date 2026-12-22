@@ -5,6 +5,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -202,6 +203,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional
     public void applyOwnerWithdrawByCar(final long carId, final long availabilityId) {
+        requireCar(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForReservationWrite(carId);
         final CarAvailability target = reloadCurrentForCar(carId, availabilityId);
@@ -226,6 +228,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final LocalDate endInclusive) {
         Objects.requireNonNull(startInclusive, "startInclusive");
         Objects.requireNonNull(endInclusive, "endInclusive");
+        requireCar(carId);
         if (endInclusive.isBefore(startInclusive)) {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER);
         }
@@ -362,7 +365,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);
         }
         final User owner = userService.getUserById(ownerUserId)
-                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_NOT_FOUND));
+                .orElseThrow(() -> new CarNotFoundException(carId));
         if (!userReadinessService.hasValidCbu(owner)) {
             throw new CarValidationException(MessageKeys.CAR_PUBLISH_CBU_REQUIRED);
         }
@@ -374,10 +377,9 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         // here keeps the picker's disabled-days contract honest server-side.
         // Serialize against concurrent booking before the overlap check + OFFERED writes.
         carService.lockForStatusWrite(carId);
-        final Car car = carService.getCarById(carId)
-                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_NOT_FOUND));
+        final Car car = requireCar(carId);
         if (car.getOwnerId() != ownerUserId) {
-            throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
+            throw new CarNotFoundException(carId);
         }
         // Publishing availability is only meaningful for listings that can return to the market
         // (ACTIVE, PAUSED or UNAVAILABLE). DEACTIVATED / LACK_DOC / ADMIN_PAUSED must be restored first.
@@ -570,13 +572,17 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
      * owner of {@code carId} is currently blocked. Used by mutations that could re-introduce a bookable car
      * (create / edit availability). Reads the car through {@link CarService} and the owner through
      * {@link UserService} to respect the "service may only call its own DAO" rule.
+     *
+     * @throws CarNotFoundException when there is no such car
      */
     private void requireOwnerOfCarNotBlocked(final long carId) {
-        final long ownerId = carService.getCarById(carId)
-                .map(c -> c.getOwnerId())
-                .orElseThrow(() -> new CarValidationException(MessageKeys.CAR_NOT_FOUND));
+        final long ownerId = requireCar(carId).getOwnerId();
         if (userService.getUserById(ownerId).map(u -> u.isBlocked()).orElse(false)) {
             throw new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED);
         }
+    }
+
+    private Car requireCar(final long carId) {
+        return carService.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
     }
 }

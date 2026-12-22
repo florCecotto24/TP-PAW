@@ -11,7 +11,6 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
@@ -19,7 +18,6 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.AvailabilityCreateInput;
 import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
-import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.AvailabilityDto;
@@ -35,19 +33,16 @@ import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 @Component
 public final class CarAvailabilityHttpSupport {
 
-    private final CarService carService;
     private final CarAvailabilityService carAvailabilityService;
     private final FormValidationSupport formValidationSupport;
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
 
     public CarAvailabilityHttpSupport(
-            final CarService carService,
             final CarAvailabilityService carAvailabilityService,
             final FormValidationSupport formValidationSupport,
             final CarResourceAccess carResourceAccess,
             final PaginationSupport paginationSupport) {
-        this.carService = carService;
         this.carAvailabilityService = carAvailabilityService;
         this.formValidationSupport = formValidationSupport;
         this.carResourceAccess = carResourceAccess;
@@ -81,7 +76,6 @@ public final class CarAvailabilityHttpSupport {
             final AvailabilityCreateForm form,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        requireCarExists(carId);
         if (form.withdraws()) {
             formValidationSupport.validate(form, ValidationGroups.OnWithdrawAvailability.class);
             return created(carAvailabilityService.applyOwnerWithdrawRangeByCar(
@@ -135,7 +129,6 @@ public final class CarAvailabilityHttpSupport {
             final AvailabilityCreateForm form,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        requireCarExists(carId);
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
                 viewer.getUserId(), carId, availabilityId, toPatch(form), Instant.now());
@@ -147,14 +140,8 @@ public final class CarAvailabilityHttpSupport {
     }
 
     public Response deleteOne(final long carId, final long availabilityId) {
-        requireCarExists(carId);
         carAvailabilityService.applyOwnerWithdrawByCar(carId, availabilityId);
         return Response.noContent().build();
-    }
-
-    private Car requireCarExists(final long carId) {
-        return carService.getCarById(carId)
-                .orElseThrow(() -> new CarNotFoundException(carId));
     }
 
     private static Response pagedAvailabilityDtos(

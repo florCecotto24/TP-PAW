@@ -79,6 +79,7 @@ public interface CarAvailabilityService {
      * pickup snapshot): then it stays, covered. Where an offered row would decide one of those days again, a
      * {@link CarAvailability.Kind#WITHDRAWN} row covers it.
      *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException when it is not a current period of
      *         {@code carId}
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
@@ -92,6 +93,7 @@ public interface CarAvailabilityService {
      * past.
      *
      * @return the created row
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the dates are out of order
      *         or the range ends after the last day an owner may publish
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
@@ -154,6 +156,7 @@ public interface CarAvailabilityService {
      *                    + CBU + model state)
      * @param input       form-derived availability payload
      * @param now         clock used by the rider-lead validation
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerUserId} has no such car
      * @throws ar.edu.itba.paw.exception.car.CarValidationException                   on any of the
      *         publish-gate failures listed above
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when a
@@ -173,6 +176,7 @@ public interface CarAvailabilityService {
      * returned. In both cases, the days the period drops are no longer offered: a WITHDRAWN row covers those an
      * offered row would decide again.</p>
      *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException         when it is not a
      *         current period of {@code carId}
      * @throws ar.edu.itba.paw.exception.car.CarValidationException                   when any other gate fails

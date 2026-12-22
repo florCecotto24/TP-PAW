@@ -32,6 +32,7 @@ import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
+import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -204,6 +205,10 @@ public class CarAvailabilityServiceImplTest {
         final long id = period.getId();
         Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, id)).thenReturn(Optional.of(period));
         Mockito.when(reservationAvailabilityService.isReferencedByReservation(id)).thenReturn(usedByAReservation);
+    }
+
+    private void givenTheCarExists() {
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(Mockito.mock(Car.class)));
     }
 
     private void givenOwnerNotBlocked() {
@@ -442,6 +447,7 @@ public class CarAvailabilityServiceImplTest {
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
         givenLockedPeriod(period, true);
+        givenTheCarExists();
         // Strict stubs: one WITHDRAWN row over the whole of August (over the newer period too) would not match.
         givenInsert(aug(1), aug(9), PRICE, CarAvailability.Kind.WITHDRAWN);
         givenInsert(aug(16), aug(31), PRICE, CarAvailability.Kind.WITHDRAWN);
@@ -460,6 +466,7 @@ public class CarAvailabilityServiceImplTest {
                 .build();
         givenCarRows(row(1L, aug(20), aug(25), OLDER), withdrawn, period);
         givenLockedPeriod(period, false);
+        givenTheCarExists();
         givenInsert(aug(20), aug(21), PRICE, CarAvailability.Kind.WITHDRAWN);
         givenInsert(aug(24), aug(25), PRICE, CarAvailability.Kind.WITHDRAWN);
 
@@ -471,6 +478,7 @@ public class CarAvailabilityServiceImplTest {
     public void testWithdrawingAPeriodWithActiveReservationsIsAConflict() {
         // 1. Arrange
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenTheCarExists();
         Mockito.when(carAvailabilityDao.findByCarId(CAR_ID)).thenReturn(List.of(period));
         Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
         final BlockingReservationProjection reservation = Mockito.mock(BlockingReservationProjection.class);
@@ -505,6 +513,7 @@ public class CarAvailabilityServiceImplTest {
     @Test
     public void testWithdrawingARangeThatEndsAfterTheHorizonIsRejected() {
         // 1. Arrange
+        givenTheCarExists();
         Mockito.doThrow(new CarValidationException(MessageKeys.CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON, 365))
                 .when(carAvailabilityPolicy)
                 .validateEndWithinHorizon(LocalDate.now(AppTimezone.WALL_ZONE), aug(10));
@@ -535,6 +544,7 @@ public class CarAvailabilityServiceImplTest {
     @Test
     public void testWithdrawingAPeriodThatIsNotCurrentIsNotFound() {
         // 1. Arrange
+        givenTheCarExists();
         Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
 
         // 2. Act / 3. Assert
@@ -551,6 +561,65 @@ public class CarAvailabilityServiceImplTest {
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarAvailabilityNotFoundException.class,
                 () -> carAvailabilityService.editAvailability(5L, CAR_ID, 1L, editTo(aug(1), aug(31)), NOW));
+    }
+
+    // ---- A car that does not exist ----
+
+    @Test
+    public void testAddingAPeriodToAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carAvailabilityService.createListing(5L, CAR_ID, newPeriod(aug(1), aug(3)), NOW));
+    }
+
+    @Test
+    public void testAddingAPeriodToACarOfSomeoneElseIsNotFound() {
+        // 1. Arrange - user 6 may publish, but the car is of user 5
+        final User stranger = User.identities(6L, "s@test.com", "S", "S");
+        final Car car = Mockito.mock(Car.class);
+        Mockito.when(car.getOwnerId()).thenReturn(5L);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
+        Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(User.identities(5L, "o@test.com", "O", "O")));
+        Mockito.when(userService.getUserById(6L)).thenReturn(Optional.of(stranger));
+        Mockito.when(userReadinessService.hasValidCbu(stranger)).thenReturn(true);
+        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carAvailabilityService.createListing(6L, CAR_ID, newPeriod(aug(1), aug(3)), NOW));
+    }
+
+    @Test
+    public void testEditingAPeriodOfAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carAvailabilityService.editAvailability(5L, CAR_ID, 1L, editTo(aug(1), aug(31)), NOW));
+    }
+
+    @Test
+    public void testWithdrawingAPeriodOfAMissingCarIsNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+    }
+
+    @Test
+    public void testWithdrawingARangeOfAMissingCarIsNotFoundBeforeLookingAtItsDates() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert - dates out of order, which a car that exists rejects
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawRangeByCar(CAR_ID, aug(10), aug(1)));
     }
 
     // ---- Reading one row ----
