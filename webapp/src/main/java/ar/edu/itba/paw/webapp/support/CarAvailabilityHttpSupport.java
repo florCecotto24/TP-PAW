@@ -181,7 +181,7 @@ public final class CarAvailabilityHttpSupport {
                 .dayPrice(form.getDayPrice())
                 .startPointStreet(form.getStartPointStreet())
                 .startPointNumber(form.getStartPointNumber())
-                .neighborhoodId(RestUriUtils.parseNeighborhoodId(form.getNeighborhoodUri()).orElse(null))
+                .neighborhoodId(RestUriPaths.optionalId(form.getNeighborhoodUri(), "neighborhoods"))
                 .checkInTime(form.getCheckInTime())
                 .checkOutTime(form.getCheckOutTime())
                 .build();
@@ -192,7 +192,7 @@ public final class CarAvailabilityHttpSupport {
                 form.getDayPrice(),
                 form.getStartPointStreet(),
                 form.getStartPointNumber(),
-                RestUriUtils.parseNeighborhoodId(form.getNeighborhoodUri()).orElse(null),
+                RestUriPaths.optionalId(form.getNeighborhoodUri(), "neighborhoods"),
                 form.getCheckInTime(),
                 form.getCheckOutTime(),
                 List.of(AvailabilityPeriod.of(form.getStartDate(), form.getEndDate())),

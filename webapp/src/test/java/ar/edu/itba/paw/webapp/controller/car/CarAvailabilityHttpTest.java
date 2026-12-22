@@ -321,6 +321,35 @@ class CarAvailabilityHttpTest {
         assertEquals(termsBefore, termsOf(periodId));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/cars/", "/users/", "/", ""})
+    void testAnEditWithAUrnThatIsNotANeighborhoodIsRejected(final String collection) throws Exception {
+        // 1.Arrange — the id is the one of a neighborhood that exists
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(
+                availabilityPath(periodId), "{\"neighborhoodUri\": \"" + collection + neighborhoodId() + "\"}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("neighborhoodUri", invalidField(response));
+    }
+
+    @Test
+    void testAddingAPeriodWithAUrnThatIsNotANeighborhoodIsRejected() throws Exception {
+        // 1.Arrange
+        givenOwnerCanPublish(1);
+
+        // 2.Act
+        final MockHttpServletResponse response = postPeriod(1, 3, "/cars/" + neighborhoodId());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("neighborhoodUri", invalidField(response));
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
     @Test
     void testWithdrawingAPeriodLeavesTheDaysOfANewerOne() throws Exception {
         // 1.Arrange - the month, and a newer period on days 10-15
@@ -765,9 +794,18 @@ class CarAvailabilityHttpTest {
     }
 
     private MockHttpServletResponse postPeriod(final int fromDay, final int toDay) throws Exception {
+        return postPeriod(fromDay, toDay, "/neighborhoods/" + neighborhoodId());
+    }
+
+    private MockHttpServletResponse postPeriod(final int fromDay, final int toDay, final String neighborhoodUri)
+            throws Exception {
         return postAvailability("{\"startDate\": \"" + month.atDay(fromDay) + "\", \"endDate\": \"" + month.atDay(toDay)
-                + "\", \"dayPrice\": 100, \"startPointStreet\": \"Av. Corrientes\", \"neighborhoodUri\": \"/neighborhoods/"
-                + neighborhoodId() + "\", \"checkInTime\": \"10:00\", \"checkOutTime\": \"20:00\"}");
+                + "\", \"dayPrice\": 100, \"startPointStreet\": \"Av. Corrientes\", \"neighborhoodUri\": \""
+                + neighborhoodUri + "\", \"checkInTime\": \"10:00\", \"checkOutTime\": \"20:00\"}");
+    }
+
+    private static String invalidField(final MockHttpServletResponse response) throws Exception {
+        return JSON.readTree(response.getContentAsString()).path("errors").path(0).path("field").asText();
     }
 
     /** The path the test client takes, out of an absolute URN. */

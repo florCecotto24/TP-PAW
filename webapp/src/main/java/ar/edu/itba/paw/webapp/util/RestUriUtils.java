@@ -159,27 +159,6 @@ public final class RestUriUtils {
                 .build();
     }
 
-    /**
-     * Extracts the neighborhood primary key from a canonical {@code /neighborhoods/{id}} link
-     * (absolute or relative). Returns empty for null/blank input or when the path suffix is not
-     * a numeric id.
-     */
-    public static Optional<Long> parseNeighborhoodId(final String neighborhoodUri) {
-        if (neighborhoodUri == null || neighborhoodUri.isBlank()) {
-            return Optional.empty();
-        }
-        final String path = neighborhoodUri.split("\\?")[0].replaceAll("/+$", "");
-        final int lastSlash = path.lastIndexOf('/');
-        if (lastSlash < 0 || lastSlash == path.length() - 1) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Long.parseLong(path.substring(lastSlash + 1)));
-        } catch (final NumberFormatException e) {
-            return Optional.empty();
-        }
-    }
-
     public static URI carPicturesUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
