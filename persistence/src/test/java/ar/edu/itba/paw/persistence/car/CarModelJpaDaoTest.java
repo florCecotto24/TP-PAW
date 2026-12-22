@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.car;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -131,6 +132,37 @@ class CarModelJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertNotNull(first.getContent().get(0).getBrand());
         Assertions.assertEquals(1, second.getContent().size());
         Assertions.assertEquals("Yaris", second.getContent().get(0).getName());
+    }
+
+    @Test
+    void testDeleteByIdRemovesAModelWhoseCarsWereCleared() {
+        // 1. Arrange
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
+                brandId, "Civic", false, Car.Type.SEDAN.name());
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = ?", Long.class, "Civic");
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "model-owner@test.com", "Owner", "Test");
+        final long ownerId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "model-owner@test.com");
+        final OffsetDateTime now = OffsetDateTime.now();
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, model_id, transmission, powertrain, status, created_at, updated_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ownerId, "DDD444", modelId, "MANUAL", "GASOLINE", "active", now, now);
+        final long carId = jdbcTemplate.queryForObject(
+                "SELECT id FROM cars WHERE plate = ?", Long.class, "DDD444");
+        em.find(Car.class, carId).setCarModel(null);
+
+        // 2. Act
+        dao.deleteById(modelId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM car_models WHERE id = ?", Integer.class, modelId));
     }
 
 }

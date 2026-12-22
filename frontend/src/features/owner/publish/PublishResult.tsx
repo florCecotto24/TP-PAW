@@ -25,14 +25,14 @@ export default function PublishResult({
   // Pending: la marca/modelo quedó pendiente de aprobación admin.
   if (!car.modelValidated) {
     return (
-      <main className="container py-5">
+      <div className="container py-5">
         <BreadcrumbTrail currentLabel={t('owner.pending.title')} />
         <div className="row justify-content-center">
           <div className="col-md-9 col-lg-7">
-            <div className="card border-0 shadow-sm rounded-4 bg-white">
+            <div className="card ry-glass-flat rounded-4">
               <div className="card-body p-4 p-md-5 text-center">
                 <div className="mb-3">
-                  <i className="bi bi-hourglass-split text-warning" style={{ fontSize: '2.5rem' }} aria-hidden="true" />
+                  <i className="bi bi-hourglass-split ry-text-warning" style={{ fontSize: '2.5rem' }} aria-hidden="true" />
                 </div>
                 <h1 className="h3 fw-bold mb-2">{t('owner.pending.title')}</h1>
                 <p className="text-secondary mb-4">{t('owner.pending.subtitle')}</p>
@@ -41,11 +41,11 @@ export default function PublishResult({
                   <div className="card-body">
                     <p className="mb-2">
                       <strong>{t('owner.pending.brandLabel')}:</strong> {car.brandName}
-                      <span className="badge bg-warning text-dark ms-2">{t('owner.pending.pendingNote')}</span>
+                      <span className="badge bg-warning ms-2">{t('owner.pending.pendingNote')}</span>
                     </p>
                     <p className="mb-0">
                       <strong>{t('owner.pending.modelLabel')}:</strong> {car.modelName}
-                      <span className="badge bg-warning text-dark ms-2">{t('owner.pending.pendingNote')}</span>
+                      <span className="badge bg-warning ms-2">{t('owner.pending.pendingNote')}</span>
                     </p>
                   </div>
                 </div>
@@ -63,7 +63,7 @@ export default function PublishResult({
             </div>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -72,11 +72,11 @@ export default function PublishResult({
   // (CarServiceImpl.publish): el status explícito es la única señal necesaria.
   const lackDoc = car.status === 'lack_doc';
   return (
-    <main className="container py-5">
+    <div className="container py-5">
       <BreadcrumbTrail currentLabel={t('owner.confirmation.title')} />
       <div className="row justify-content-center">
         <div className="col-md-9 col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 bg-white">
+          <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5 text-center">
               <div className="mb-3">
                 <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '2.5rem' }} aria-hidden="true" />
@@ -149,6 +149,6 @@ export default function PublishResult({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

@@ -22,12 +22,12 @@ export interface CarReservationCardProps {
   showRefundBadge?: boolean;
 }
 
-function statusBadgeClass(statusKey: string): string {
+export function statusBadgeClass(statusKey: string): string {
   if (statusKey === 'accepted') return 'bg-success';
   if (statusKey.startsWith('cancelled')) return 'bg-danger';
   if (statusKey === 'started') return 'bg-info';
-  if (statusKey === 'pending') return 'bg-warning text-dark';
-  return 'bg-secondary';
+  if (statusKey === 'pending') return 'text-bg-warning';
+  return 'bg-secondary-subtle text-secondary-emphasis';
 }
 
 /** Espejo del tag ryden:carReservationCard. */
@@ -61,7 +61,7 @@ export default function CarReservationCard({
   );
 
   const content: ReactNode = (
-    <article className="card border-0 shadow-sm rounded-4 overflow-hidden reservation-card__surface position-relative">
+    <article className="card ry-glass-flat rounded-4 overflow-hidden position-relative">
       <div
         className="position-absolute top-0 end-0 m-2 z-1 d-flex flex-column align-items-end gap-2"
         style={{ maxWidth: '55%' }}
@@ -73,8 +73,8 @@ export default function CarReservationCard({
           <span
             className="d-inline-flex align-items-center gap-2 text-end small fw-semibold"
             style={{
-              backgroundColor: '#b91c1c',
-              color: '#ffffff',
+              backgroundColor: 'var(--color-danger)',
+              color: 'var(--color-on-primary)',
               padding: '.4rem .75rem',
               borderRadius: '.5rem',
               maxWidth: '100%',

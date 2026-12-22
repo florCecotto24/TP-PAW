@@ -41,7 +41,10 @@ function buildPageHref(
   return `${baseUrl}${sep}${pageParam}=${page}${sortSuffix}`;
 }
 
-/** Espejo de {@code ryden:pagination}: ventana de 7 páginas con elipsis. */
+/**
+ * Mirror of {@code ryden:pagination}: first, previous, a page window with ellipses, next, last and
+ * "Page X of Y".
+ */
 export default function Pagination({
   currentPage,
   totalPages,
@@ -61,13 +64,24 @@ export default function Pagination({
   const pages: number[] = [];
   for (let p = windowStart; p <= windowEnd; p++) pages.push(p);
 
-  const PageLink = ({ page, children }: { page: number; children: ReactNode }) => {
+  const PageLink = ({
+    page,
+    label,
+    className,
+    children,
+  }: {
+    page: number;
+    label: string;
+    className: string;
+    children: ReactNode;
+  }) => {
     const internal = baseUrl.startsWith('/') && !baseUrl.includes('://');
     if (internal) {
       return (
         <Link
           to={buildInternalPageTo(baseUrl, page, pageParam, sortParam, sortParamName)}
-          className="page-link"
+          className={className}
+          aria-label={label}
         >
           {children}
         </Link>
@@ -75,67 +89,69 @@ export default function Pagination({
     }
     const href = buildPageHref(baseUrl, page, pageParam, sortSuffix);
     return (
-      <a href={href} className="page-link">
+      <a href={href} className={className} aria-label={label}>
         {children}
       </a>
     );
   };
 
+  const arrowItem = (key: string, page: number, enabled: boolean, label: string, icon: string) => (
+    <li key={key}>
+      {enabled ? (
+        <PageLink page={page} label={label} className="ry-page-btn">
+          <i className={`bi ${icon}`} aria-hidden="true"></i>
+        </PageLink>
+      ) : (
+        <button type="button" className="ry-page-btn" aria-label={label} disabled>
+          <i className={`bi ${icon}`} aria-hidden="true"></i>
+        </button>
+      )}
+    </li>
+  );
+
+  const numberItem = (page: number) => (
+    <li key={`p${page}`}>
+      {page === currentPage ? (
+        <span className="ry-page-btn ry-page-btn--number ry-page-btn--current" aria-current="page">
+          {page + 1}
+        </span>
+      ) : (
+        <PageLink
+          page={page}
+          label={t('pagination.pageAria', { page: page + 1 })}
+          className="ry-page-btn ry-page-btn--number"
+        >
+          {page + 1}
+        </PageLink>
+      )}
+    </li>
+  );
+
+  const ellipsis = (key: string) => (
+    <li key={key} className="ry-pagination__gap" aria-hidden="true">
+      &hellip;
+    </li>
+  );
+
+  const hasPrev = currentPage > 0;
+  const hasNext = currentPage < totalPages - 1;
+
   return (
-    <nav aria-label={t('pagination.navAria')} className="mt-4">
-      <ul className="pagination justify-content-center flex-wrap gap-1">
-        <li className={`page-item${currentPage === 0 ? ' disabled' : ''}`}>
-          {currentPage > 0 ? (
-            <PageLink page={currentPage - 1}>{t('pagination.prev')}</PageLink>
-          ) : (
-            <span className="page-link">{t('pagination.prev')}</span>
-          )}
-        </li>
-
-        {windowStart > 0 ? (
-          <>
-            <li className="page-item">
-              <PageLink page={0}>1</PageLink>
-            </li>
-            {windowStart > 1 ? (
-              <li className="page-item disabled">
-                <span className="page-link">&hellip;</span>
-              </li>
-            ) : null}
-          </>
-        ) : null}
-
-        {pages.map((p) => (
-          <li key={p} className={`page-item${p === currentPage ? ' active' : ''}`}>
-            {p === currentPage ? (
-              <span className="page-link">{p + 1}</span>
-            ) : (
-              <PageLink page={p}>{p + 1}</PageLink>
-            )}
-          </li>
-        ))}
-
-        {windowEnd < totalPages - 1 ? (
-          <>
-            {windowEnd < totalPages - 2 ? (
-              <li className="page-item disabled">
-                <span className="page-link">&hellip;</span>
-              </li>
-            ) : null}
-            <li className="page-item">
-              <PageLink page={totalPages - 1}>{totalPages}</PageLink>
-            </li>
-          </>
-        ) : null}
-
-        <li className={`page-item${currentPage >= totalPages - 1 ? ' disabled' : ''}`}>
-          {currentPage < totalPages - 1 ? (
-            <PageLink page={currentPage + 1}>{t('pagination.next')}</PageLink>
-          ) : (
-            <span className="page-link">{t('pagination.next')}</span>
-          )}
-        </li>
+    <nav aria-label={t('pagination.navAria')} className="ry-pagination mt-4">
+      <ul className="ry-pagination__list">
+        {arrowItem('chevron-double-left', 0, hasPrev, t('pagination.first'), 'bi-chevron-double-left')}
+        {arrowItem('chevron-left', currentPage - 1, hasPrev, t('pagination.prev'), 'bi-chevron-left')}
+        {windowStart > 0 ? numberItem(0) : null}
+        {windowStart > 1 ? ellipsis('gap-start') : null}
+        {pages.map((p) => numberItem(p))}
+        {windowEnd < totalPages - 2 ? ellipsis('gap-end') : null}
+        {windowEnd < totalPages - 1 ? numberItem(totalPages - 1) : null}
+        {arrowItem('chevron-right', currentPage + 1, hasNext, t('pagination.next'), 'bi-chevron-right')}
+        {arrowItem('chevron-double-right', totalPages - 1, hasNext, t('pagination.last'), 'bi-chevron-double-right')}
       </ul>
+      <p className="ry-pagination__status">
+        {t('pagination.status', { page: currentPage + 1, total: totalPages })}
+      </p>
     </nav>
   );
 }

@@ -32,13 +32,13 @@ export default function BreadcrumbTrail({
     const internal = pathname.startsWith('/') && !pathname.startsWith('//');
     if (internal) {
       return (
-        <Link to={pathname} state={state} className="text-decoration-none">
+        <Link to={pathname} state={state}>
           {label}
         </Link>
       );
     }
     return (
-      <a href={pathname} className="text-decoration-none">
+      <a href={pathname}>
         {label}
       </a>
     );
@@ -53,20 +53,20 @@ export default function BreadcrumbTrail({
           </li>
         ) : null}
         {midLabel ? (
-          <li className="breadcrumb-item flex-shrink-0">
+          <li className="breadcrumb-item ryden-text-fade-end" title={midLabel}>
             {midHref ? <CrumbLink href={midHref} label={midLabel} /> : midLabel}
           </li>
         ) : null}
         {mid2Label ? (
-          <li className="breadcrumb-item flex-shrink-0">
+          <li className="breadcrumb-item ryden-text-fade-end" title={mid2Label}>
             {mid2Href ? <CrumbLink href={mid2Href} label={mid2Label} /> : mid2Label}
           </li>
         ) : null}
         <li
-          className="breadcrumb-item active text-muted ryden-text-fade-end"
+          className="breadcrumb-item active fw-semibold text-body-emphasis ryden-text-fade-end"
           aria-current="page"
           title={currentLabel}
-          style={{ flex: '1 1 0', minWidth: 0 }}
+          style={{ flex: '1 1 auto', minWidth: 0 }}
         >
           {currentLabel}
         </li>

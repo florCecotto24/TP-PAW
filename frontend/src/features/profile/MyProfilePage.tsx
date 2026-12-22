@@ -18,7 +18,7 @@ import {
   uploadProfilePicture,
 } from './api';
 import type { DocumentType, ProfileFormValues, UserDto, UserPatchDto } from './types';
-import { apiErrorMessage } from '../auth/errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 import { ApiError } from '../../api/client';
 import {
   validatePassword,
@@ -106,6 +106,15 @@ export default function MyProfilePage() {
 
   const user = userQuery.data;
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['profile', 'me', myUri] });
+  const refreshUser = async () => {
+    try {
+      const fresh = await fetchUser(myUri, { private: true });
+      useSessionStore.setState({ currentUser: fresh as unknown as SessionUserDto });
+      queryClient.setQueryData(['profile', 'me', myUri], fresh);
+    } catch {
+      await invalidate();
+    }
+  };
 
   return (
     <div className="container profile-container">
@@ -114,7 +123,7 @@ export default function MyProfilePage() {
         <h1 className="profile-header__title">{t('profile.me.title')}</h1>
       </div>
 
-      <ProfilePictureCard user={user} onChanged={invalidate} />
+      <ProfilePictureCard user={user} onChanged={refreshUser} />
       <ProfileDataCard user={user} userUri={myUri} onSaved={invalidate} />
       <DocumentsCard user={user} onChanged={invalidate} />
       <PasswordCard userUri={myUri} />
@@ -123,7 +132,7 @@ export default function MyProfilePage() {
 }
 
 // --- Card de avatar + nombre + email ----------------------------------------
-function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () => void }) {
+function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () => Promise<void> }) {
   const { t, i18n } = useTranslation();
   // links.profilePicture se anuncia siempre; hasProfilePicture indica si hay bytes.
   const hasPicture = user.hasProfilePicture === true;
@@ -131,6 +140,13 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
   const fileRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
+
+  function pictureErrorMessage(err: unknown, picked?: File): string {
+    if (err instanceof ApiError && err.status === 400 && picked && !picked.type.startsWith('image/')) {
+      return t('error.byCode.image.contentType.notImage');
+    }
+    return apiErrorMessage(t, err);
+  }
 
   // Cierra el menú al clickear fuera.
   useEffect(() => {
@@ -142,16 +158,16 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
 
   const upload = useMutation({
     mutationFn: (file: File) => uploadProfilePicture(user, file),
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner('saved');
-      onChanged();
+      await onChanged();
     },
   });
   const remove = useMutation({
     mutationFn: () => deleteProfilePicture(user),
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner('removed');
-      onChanged();
+      await onChanged();
     },
   });
 
@@ -233,7 +249,7 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
           {user.memberSince && (
             <p className="profile-card__member-since">
               <span className="profile-card__member-since-label">{t('profile.me.memberSince')}</span>{' '}
-              <span className="profile-card__member-since-value">
+              <span>
                 {formatMonthYear(user.memberSince, i18n.language)}
               </span>
             </p>
@@ -249,7 +265,7 @@ function ProfilePictureCard({ user, onChanged }: { user: UserDto; onChanged: () 
       )}
       {(upload.isError || remove.isError) && (
         <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {t('profile.common.error')}
+          {pictureErrorMessage(upload.error ?? remove.error, upload.error ? upload.variables : undefined)}
         </div>
       )}
     </div>
@@ -606,7 +622,7 @@ function DocumentRow({
         {validated ? (
           <i className="bi bi-check-circle-fill text-success" aria-hidden="true"></i>
         ) : uploaded ? (
-          <i className="bi bi-clock-fill text-warning" aria-hidden="true"></i>
+          <i className="bi bi-clock-fill profile-doc-pending" aria-hidden="true"></i>
         ) : (
           <i className="bi bi-x-circle-fill text-secondary" aria-hidden="true"></i>
         )}

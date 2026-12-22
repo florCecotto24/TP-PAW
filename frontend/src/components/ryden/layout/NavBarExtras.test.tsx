@@ -63,7 +63,7 @@ describe('BlockedUserBanner', () => {
     // 3.Assert
     expect(screen.getByRole('link', { name: email })).toHaveAttribute('href', `mailto:${email}`);
     expect(screen.queryByText('Subir comprobante de reembolso')).not.toBeInTheDocument();
-    expect(getReservation).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Toyota Yaris/)).not.toBeInTheDocument();
   });
 
   it('testSingleOverdueRefundNamesTheReservationAndLinksTheUpload', async () => {

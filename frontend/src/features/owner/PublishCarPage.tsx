@@ -43,17 +43,17 @@ export default function PublishCarPage() {
 
   if (!userUri) {
     return (
-      <main className="container py-5">
+      <div className="container py-5">
         <div className="alert alert-warning" role="alert">{t('owner.errors.notAuthenticated')}</div>
-      </main>
+      </div>
     );
   }
 
   if (loading) {
     return (
-      <main className="container py-5">
+      <div className="container py-5">
         <LoadingBlock variant="page" className="py-4" />
-      </main>
+      </div>
     );
   }
 

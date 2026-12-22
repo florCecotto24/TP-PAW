@@ -42,6 +42,30 @@ public class CarPictureServiceImplTest {
     private CarPictureServiceImpl carPictureService;
 
     @Test
+    public void testDeleteCarPictureForCarMovesTheCarUpdatedAtForward() {
+        // 1.Arrange
+        final OffsetDateTime lastChange = OffsetDateTime.parse("2020-01-01T10:00:00Z");
+        final Car car = Car.builder()
+                .id(1L)
+                .owner(User.identities(2L, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.ACTIVE)
+                .updatedAt(lastChange)
+                .build();
+        final Image image = Image.identified(2L, "photo.jpg", "image/jpeg", new byte[] {1});
+        final CarPicture picture = CarPicture.identifiedForImage(10L, car, image, 1, lastChange, lastChange);
+        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(picture));
+
+        // 2.Execute
+        carPictureService.deleteCarPictureForCar(1L, 10L);
+
+        // 3.Assert
+        Assertions.assertTrue(car.getUpdatedAt().isAfter(lastChange));
+    }
+
+    @Test
     public void testCreateCarPictureWhenImageExists() {
         // 1. Arrange
         final long carId = 1L;

@@ -1,19 +1,22 @@
 import type { TFunction } from 'i18next';
 import { ApiError } from '../../api/client';
-import { apiErrorMessage } from '../auth/errorMessage';
+import { apiErrorMessage } from '../../api/apiErrorMessage';
 
-/** Mapea errores de acciones de reserva a copy i18n del área. */
+const ACTION_ERROR_BY_STATUS: Record<number, string> = {
+  409: 'conflict',
+  403: 'forbidden',
+  400: 'validation',
+};
+
 export function reservationActionError(
   t: TFunction,
   err: unknown,
   section: 'new' | 'detail',
 ): string {
-  if (err instanceof ApiError) {
-    const fromBody = apiErrorMessage(t, err);
-    if (fromBody !== t('error.generic')) return fromBody;
-    if (err.status === 409) return t(`res.${section}.actionError.conflict`);
-    if (err.status === 403) return t(`res.${section}.actionError.forbidden`);
-    if (err.status === 400) return t(`res.${section}.actionError.validation`);
-  }
-  return t(`res.${section}.actionError.generic`);
+  const byStatus = err instanceof ApiError ? ACTION_ERROR_BY_STATUS[err.status] : undefined;
+  return apiErrorMessage(t, err, `res.${section}.actionError.${byStatus ?? 'generic'}`);
+}
+
+export function receiptUploadError(t: TFunction, err: unknown): string {
+  return apiErrorMessage(t, err, 'res.confirmation.uploadError');
 }

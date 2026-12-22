@@ -170,6 +170,16 @@ public final class ApiHttpClient {
         return sendBody("PUT", path, contentType, body, accept, authorization, request -> { });
     }
 
+    public MockHttpServletResponse put(
+            final String path,
+            final String contentType,
+            final byte[] body,
+            final String accept,
+            final String authorization,
+            final Consumer<MockHttpServletRequest> customize) throws Exception {
+        return sendBody("PUT", path, contentType, body, accept, authorization, customize);
+    }
+
     public MockHttpServletResponse delete(final String path, final String accept, final String authorization)
             throws Exception {
         return send(request("DELETE", path, accept, authorization));

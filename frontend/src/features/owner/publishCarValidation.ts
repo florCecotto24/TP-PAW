@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { getClientConfig, megabytesToBytes, type ClientConfigDto } from '../../api/clientConfig';
 
 export function currentCarYearMax(): number {
@@ -21,9 +22,8 @@ export function normalizeYearDigits(raw: string): string {
 }
 
 /**
- * Validación del año de fabricación (opcional), alineada con
- * {@code CarCreateFormValidator} / mensajes {@code validation.year.min|max}.
- * Vacío = OK. Devuelve clave i18n o null.
+ * Optional model year, with the bounds of the server's {@code ValidCarYear}.
+ * Empty is valid. Returns an i18n key or null.
  */
 export function validatePublishCarYear(year: string): string | null {
   const limits = carLimits();
@@ -119,48 +119,47 @@ export type PublishCarValidationInput = {
   insurance: File | null;
 };
 
-/** Devuelve la clave i18n (`owner.publish.errors.*`) del primer error encontrado, o null si OK. */
-export function firstPublishCarValidationError(input: PublishCarValidationInput): string | null {
+export const PUBLISH_GALLERY_ERROR_KEYS: ReadonlySet<string> = new Set([
+  'owner.publish.errors.picturesRequired',
+  'owner.publish.errors.picturesMax',
+  'owner.publish.errors.notGalleryMedia',
+  'owner.publish.errors.imageTooLarge',
+  'owner.publish.errors.videoTooLarge',
+  'owner.publish.errors.photoRequired',
+]);
+
+/** Every i18n key (`owner.publish.errors.*`) that fails, in form order; empty when OK. */
+export function publishCarValidationErrors(input: PublishCarValidationInput): string[] {
   const upload = uploadLimits();
   const maxImageBytes = megabytesToBytes(upload.maxImageMegabytes);
   const maxVideoBytes = megabytesToBytes(upload.maxCarGalleryVideoMegabytes);
   const maxInsuranceBytes = megabytesToBytes(upload.maxProfileDocumentMegabytes);
   const OTHER = '__other__';
+  const errors: string[] = [];
+  const add = (key: string | null) => {
+    if (key) errors.push(key);
+  };
 
-  if (!input.brandSel) return 'owner.publish.errors.brandRequired';
+  if (!input.brandSel) {
+    errors.push('owner.publish.errors.brandRequired');
+  } else if (input.brandSel === OTHER) {
+    add(validatePublishNewBrandName(input.newBrandName));
+  }
 
   if (input.brandSel === OTHER) {
-    const brandError = validatePublishNewBrandName(input.newBrandName);
-    if (brandError) return brandError;
-    if (input.modelSel !== OTHER) {
-      return 'owner.publish.errors.modelRequired';
-    }
+    if (input.modelSel !== OTHER) errors.push('owner.publish.errors.modelRequired');
   } else if (!input.modelSel) {
-    return 'owner.publish.errors.modelSelectRequired';
+    errors.push('owner.publish.errors.modelSelectRequired');
   }
 
-  if (input.modelSel === OTHER) {
-    const modelError = validatePublishNewModelName(input.newModelName);
-    if (modelError) return modelError;
-  }
+  if (input.modelSel === OTHER) add(validatePublishNewModelName(input.newModelName));
 
-  const plateError = validatePublishPlate(input.plate);
-  if (plateError) return plateError;
-
-  const yearError = validatePublishCarYear(input.year);
-  if (yearError) return yearError;
-
-  const descriptionError = validatePublishDescription(input.description);
-  if (descriptionError) return descriptionError;
-
-
-  const galleryError = validateGalleryFiles(input.pictures, maxImageBytes, maxVideoBytes);
-  if (galleryError) return galleryError;
-
-  const insuranceError = validateInsuranceFile(input.insurance, maxInsuranceBytes);
-  if (insuranceError) return insuranceError;
-
-  return null;
+  add(validatePublishPlate(input.plate));
+  add(validatePublishCarYear(input.year));
+  add(validatePublishDescription(input.description));
+  add(validateGalleryFiles(input.pictures, maxImageBytes, maxVideoBytes));
+  add(validateInsuranceFile(input.insurance, maxInsuranceBytes));
+  return errors;
 }
 
 export type ValidateGalleryOptions = {
@@ -230,6 +229,26 @@ export function publishValidationI18nParams() {
     videoMaxMb: upload.maxCarGalleryVideoMegabytes,
     insuranceMaxMb: upload.maxProfileDocumentMegabytes,
   };
+}
+
+const VALIDATION_KEY_TO_I18N: Record<string, string> = {
+  'validation.year.min': 'owner.publish.errors.yearMin',
+  'validation.year.max': 'owner.publish.errors.yearMax',
+  'validation.plate.notBlank': 'owner.publish.errors.plateRequired',
+  'validation.plate.size': 'owner.publish.errors.plateSize',
+  'validation.brand.notBlank': 'owner.publish.errors.brandRequired',
+  'validation.brand.size': 'owner.publish.errors.brandSize',
+  'validation.model.notBlank': 'owner.publish.errors.modelRequired',
+  'validation.model.size': 'owner.publish.errors.modelSize',
+  'validation.description.size': 'owner.publish.errors.descriptionSize',
+  'validation.noPunctuation': 'owner.publish.errors.noPunctuation',
+  'validation.type.notNull': 'owner.publish.errors.typeRequired',
+};
+
+/** The worded message of a server validation template key (`{validation.plate.size}`), or null when it is not one of ours. */
+export function publishValidationMessage(t: TFunction, raw: string | undefined): string | null {
+  const key = VALIDATION_KEY_TO_I18N[(raw ?? '').replace(/^\{|\}$/g, '')];
+  return key ? t(key, publishValidationI18nParams()) : null;
 }
 
 /** UI maxlength / size hints for the publish form (from client config). */

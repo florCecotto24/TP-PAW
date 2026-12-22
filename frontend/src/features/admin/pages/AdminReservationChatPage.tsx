@@ -100,11 +100,11 @@ export default function AdminReservationChatPage() {
       {resolvingMessages || list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!resolvingMessages && !list.loading && list.items.length === 0 ? (
-        <EmptyState icon="chat-dots" title={t('admin.reservationChat.noMessages')} inCard />
+        <EmptyState icon="bi-chat-dots" title={t('admin.reservationChat.noMessages')} inCard />
       ) : null}
 
       {!resolvingMessages && !list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white">
+        <div className="card ry-glass-flat">
           <ul className="list-group list-group-flush">
             {list.items.map((message) => {
               const bodyText = messageBody(message);
@@ -125,7 +125,7 @@ export default function AdminReservationChatPage() {
                       colored
                       barePhoto
                     />
-                    <div className="flex-grow-1 min-w-0">
+                    <div className="flex-grow-1 reservation-chat-admin__body">
                       <div className="d-flex flex-wrap justify-content-between gap-2 mb-1">
                         <span className="fw-semibold">{sender.name}</span>
                         <time className="text-secondary small" dateTime={message.createdAt}>
@@ -140,7 +140,7 @@ export default function AdminReservationChatPage() {
                           />
                         </div>
                       ) : null}
-                      {bodyText ? <p className="mb-0">{bodyText}</p> : null}
+                      {bodyText ? <p className="mb-0 text-break">{bodyText}</p> : null}
                     </div>
                   </div>
                 </li>

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SearchWithFilters } from '../../../components/ryden';
-import { idFromUri } from '../../../api/uri';
 import { paths } from '../../../routes/paths';
 import {
   categoryFilterOptions,
+  neighborhoodOptions,
   powertrainFilterOptions,
   priceMarketFilterOptions,
   ratingFilterOptions,
@@ -13,6 +13,7 @@ import {
 } from '../exploreSearch';
 import { useNeighborhoods } from '../hooks';
 import { useSearchDatePickers } from '../hooks/useSearchDatePickers';
+import { buildFlexMonthOptions } from '../flexibleSearch';
 import FlexibleDateControls from './FlexibleDateControls';
 import { filtersToSearchParams, isEmptyFilters, type SearchFilters } from '../searchFilters';
 import type { CarType, Powertrain, Transmission } from '../types';
@@ -25,8 +26,13 @@ export interface ExploreSearchFormProps {
   clearFiltersHref?: string;
   /** Initial values (e.g. from URL on /search). */
   initial?: SearchFilters;
-  /** Si se define, no navega: actualiza filtros en el caller (página de búsqueda). */
+  /** If set, it does not navigate: it hands the filters to the caller (the search page). */
   onApply?: (filters: SearchFilters) => void;
+  /**
+   * With the filter row (the home). Without it the form is only the search bar: query, dates and
+   * flexible month, and "Buscar" keeps the other filters of {@code initial} (the search page's panel).
+   */
+  showFilters?: boolean;
 }
 
 type MultiFilters = Record<string, string[]>;
@@ -68,18 +74,19 @@ function fromMulti(
 }
 
 /**
- * Formulario de exploración con filtros.
+ * Exploration form with filters.
  */
 export default function ExploreSearchForm({
   formId,
-  formClass = 'search-menu sticky-top w-100',
+  formClass = 'search-menu w-100',
   actionPath = paths.search,
   allowFlexibleSearch = true,
   clearFiltersHref = paths.search,
   initial = EMPTY_INITIAL,
   onApply,
+  showFilters = true,
 }: ExploreSearchFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const neighborhoods = useNeighborhoods();
 
@@ -98,19 +105,25 @@ export default function ExploreSearchForm({
     initial.flexDays != null ? String(initial.flexDays) : '',
   );
 
-  // Keep draft fields aligned with URL/applied filters (back/forward, parent updates).
-  const initialKey = JSON.stringify(initial);
+  // Keep draft fields aligned with URL/applied filters (back/forward, parent updates). The bar's
+  // fields only follow their own values, so a filter applied elsewhere keeps what is being typed.
+  const barKey = JSON.stringify([initial.q, initial.from, initial.until, initial.flexible, initial.flexMonth, initial.flexDays]);
   useEffect(() => {
     setQuery(initial.q ?? '');
     setFrom(initial.from ?? '');
     setUntil(initial.until ?? '');
+    setFlexible(Boolean(initial.flexible));
+    setFlexMonth(initial.flexMonth ?? '');
+    setFlexDays(initial.flexDays != null ? String(initial.flexDays) : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when URL/applied filters change
+  }, [barKey]);
+
+  const initialKey = JSON.stringify(initial);
+  useEffect(() => {
     setPriceMin(initial.priceMin != null ? String(initial.priceMin) : '');
     setPriceMax(initial.priceMax != null ? String(initial.priceMax) : '');
     setSelectedFilters(toMulti(initial));
     setNeighborhoodIds(initial.neighborhoodIds ?? []);
-    setFlexible(Boolean(initial.flexible));
-    setFlexMonth(initial.flexMonth ?? '');
-    setFlexDays(initial.flexDays != null ? String(initial.flexDays) : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when URL/applied filters change
   }, [initialKey]);
 
@@ -124,14 +137,7 @@ export default function ExploreSearchForm({
     onUntilChange,
   );
 
-  const neighborhoodList = useMemo(
-    () =>
-      (neighborhoods.data ?? []).map((n) => ({
-        id: idFromUri(n.links.self) ?? n.links.self,
-        name: n.name,
-      })),
-    [neighborhoods.data],
-  );
+  const neighborhoodList = useMemo(() => neighborhoodOptions(neighborhoods.data), [neighborhoods.data]);
 
   const datePickerSlot = (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '.5rem' }}>
@@ -164,22 +170,29 @@ export default function ExploreSearchForm({
     </div>
   );
 
-  const buildFilters = (): SearchFilters =>
-    fromMulti(
+  const buildFilters = (): SearchFilters => {
+    // The URL sync on mount can wipe the month FlexibleDateControls preselected: fall back to the one it shows.
+    const month = flexMonth || buildFlexMonthOptions(i18n.language)[0]?.value;
+    const bar: SearchFilters = {
+      q: query.trim() || undefined,
+      from: flexible ? undefined : from || undefined,
+      until: flexible ? undefined : until || undefined,
+      flexible: flexible || undefined,
+      flexMonth: flexible && month ? month : undefined,
+      flexDays: flexible && flexDays ? Number(flexDays) : undefined,
+      sort: initial.sort,
+    };
+    if (!showFilters) return { ...initial, ...bar };
+    return fromMulti(
       {
-        q: query.trim() || undefined,
-        from: flexible ? undefined : from || undefined,
-        until: flexible ? undefined : until || undefined,
-        flexible: flexible || undefined,
-        flexMonth: flexible && flexMonth ? flexMonth : undefined,
-        flexDays: flexible && flexDays ? Number(flexDays) : undefined,
+        ...bar,
         priceMin: priceMin ? Number(priceMin) : undefined,
         priceMax: priceMax ? Number(priceMax) : undefined,
-        sort: initial.sort,
       },
       selectedFilters,
       neighborhoodIds,
     );
+  };
 
   const onFlexibleChange = (enabled: boolean) => {
     setFlexible(enabled);
@@ -218,9 +231,7 @@ export default function ExploreSearchForm({
     navigate(clearFiltersHref);
   };
 
-  // Solo filtros con valor real. buildFilters() ya descarta flexMonth/
-  // flexDays cuando flexible=false (FlexibleDateControls pre-selecciona un mes en state local
-  // aunque el toggle esté apagado — no debe contar como filtro activo).
+  // Only real filters: buildFilters() drops flexMonth/flexDays when flexible is off (a month stays preselected).
   const showClear = !isEmptyFilters(buildFilters());
 
   return (
@@ -228,6 +239,7 @@ export default function ExploreSearchForm({
       formId={formId}
       formClass={formClass}
       actionPath={actionPath}
+      showFilters={showFilters}
       allowFlexibleSearch={allowFlexibleSearch}
       showClearFilters={showClear}
       clearFiltersHref={clearFiltersHref}

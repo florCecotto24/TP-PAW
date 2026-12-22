@@ -7,9 +7,7 @@ export const adminI18n = {
     admin: {
       panel: {
         title: 'Administración',
-        subtitle: 'Gestioná usuarios, catálogo, autos y reservas.',
         forbidden: 'No tenés permisos para acceder a esta sección.',
-        quickActions: 'Acciones rápidas',
         createAdmin: 'Crear admin',
       },
       common: {
@@ -41,8 +39,7 @@ export const adminI18n = {
           clear: 'Limpiar',
         },
         col: {
-          name: 'Nombre',
-          email: 'Email',
+          user: 'Usuario',
           role: 'Rol',
           status: 'Estado',
           docs: 'Documentos',
@@ -77,6 +74,22 @@ export const adminI18n = {
           title: 'Quitar admin',
           message: '¿Quitarle el rol de administrador a {{name}} ({{email}})?',
           confirm: 'Quitar admin',
+        },
+        confirmUnblock: {
+          title: 'Desbloquear usuario',
+          message: '¿Desbloquear a {{name}} ({{email}})?',
+          confirm: 'Desbloquear',
+        },
+        confirmPromote: {
+          title: 'Promover a admin',
+          message: '¿Darle el rol de administrador a {{name}} ({{email}})?',
+          confirm: 'Promover',
+        },
+        success: {
+          block: 'Se bloqueó a {{name}}.',
+          unblock: 'Se desbloqueó a {{name}}.',
+          promote: 'Se promovió a {{name}} a administrador.',
+          demote: 'Se quitó el rol de administrador a {{name}}.',
         },
         confirmBack: 'Volver',
       },
@@ -153,7 +166,7 @@ export const adminI18n = {
         subtitle: 'Ver todas las reservas de la plataforma.',
         empty: 'No hay reservas para mostrar.',
         col: {
-          dates: 'Fechas',
+          car: 'Auto',
           start: 'Inicio',
           end: 'Fin',
           status: 'Estado',
@@ -190,6 +203,12 @@ export const adminI18n = {
         submitting: 'Creando…',
         cancel: 'Cancelar',
         emailTaken: 'Ese correo electrónico ya está registrado.',
+        errors: {
+          forenameRequired: 'Ingresá el nombre.',
+          surnameRequired: 'Ingresá el apellido.',
+          emailRequired: 'Ingresá el correo electrónico.',
+          emailInvalid: 'Ingresá un correo electrónico válido.',
+        },
         success:
           'Se creó el usuario admin {{email}}. Se le envió un código por email para definir su contraseña.',
       },
@@ -199,9 +218,7 @@ export const adminI18n = {
     admin: {
       panel: {
         title: 'Administration',
-        subtitle: 'Manage users, catalog, cars and reservations.',
         forbidden: 'You do not have permission to access this section.',
-        quickActions: 'Quick actions',
         createAdmin: 'Create admin',
       },
       common: {
@@ -233,8 +250,7 @@ export const adminI18n = {
           clear: 'Clear',
         },
         col: {
-          name: 'Name',
-          email: 'Email',
+          user: 'User',
           role: 'Role',
           status: 'Status',
           docs: 'Documents',
@@ -269,6 +285,22 @@ export const adminI18n = {
           title: 'Remove admin',
           message: 'Remove the administrator role from {{name}} ({{email}})?',
           confirm: 'Remove admin',
+        },
+        confirmUnblock: {
+          title: 'Unblock user',
+          message: 'Unblock {{name}} ({{email}})?',
+          confirm: 'Unblock',
+        },
+        confirmPromote: {
+          title: 'Promote to admin',
+          message: 'Give {{name}} ({{email}}) the administrator role?',
+          confirm: 'Promote',
+        },
+        success: {
+          block: '{{name}} was blocked.',
+          unblock: '{{name}} was unblocked.',
+          promote: '{{name}} was promoted to administrator.',
+          demote: '{{name}} is no longer an administrator.',
         },
         confirmBack: 'Back',
       },
@@ -345,7 +377,7 @@ export const adminI18n = {
         subtitle: 'View all reservations on the platform.',
         empty: 'No reservations to show.',
         col: {
-          dates: 'Dates',
+          car: 'Car',
           start: 'Start',
           end: 'End',
           status: 'Status',
@@ -382,6 +414,12 @@ export const adminI18n = {
         submitting: 'Creating…',
         cancel: 'Cancel',
         emailTaken: 'That email is already registered.',
+        errors: {
+          forenameRequired: 'Enter the first name.',
+          surnameRequired: 'Enter the last name.',
+          emailRequired: 'Enter the email.',
+          emailInvalid: 'Enter a valid email.',
+        },
         success:
           'Admin user {{email}} was created. A one-time code was emailed so they can set their password.',
       },

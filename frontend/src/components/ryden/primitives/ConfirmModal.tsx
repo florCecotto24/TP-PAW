@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import { useRef, type FormEvent, type ReactNode } from 'react';
 import Modal, { type ModalSize, type ModalVariant } from './Modal';
 
 export interface ConfirmModalProps {
@@ -17,6 +17,8 @@ export interface ConfirmModalProps {
   method?: 'get' | 'post';
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Opens with the focus on the cancel button instead of the dialog. */
+  focusCancel?: boolean;
   /** Campos ocultos u otros inputs dentro del formulario POST. */
   children?: ReactNode;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
@@ -42,9 +44,11 @@ export default function ConfirmModal({
   method = 'post',
   open,
   onOpenChange,
+  focusCancel = false,
   children,
   onSubmit,
 }: ConfirmModalProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
   return (
     <Modal
       id={id}
@@ -57,11 +61,17 @@ export default function ConfirmModal({
       triggerClass={triggerClass}
       open={open}
       onOpenChange={onOpenChange}
+      initialFocusRef={focusCancel ? cancelRef : undefined}
     >
       <form method={method} action={action} onSubmit={onSubmit}>
         {children}
         <div className="d-flex justify-content-end gap-2 mt-3">
-          <button type="button" className={cancelButtonClass} onClick={() => onOpenChange?.(false)}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className={cancelButtonClass}
+            onClick={() => onOpenChange?.(false)}
+          >
             {cancelLabel}
           </button>
           <button type="submit" className={confirmButtonClass}>

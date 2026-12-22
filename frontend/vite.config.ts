@@ -1,7 +1,9 @@
 /// <reference types="vitest" />
 import type { IncomingMessage } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { bootstrapIconsSubset } from './build/bootstrapIconsSubset';
 
 /**
  * Context path del WAR (Pampero + Jetty/Tomcat local). Igual que MenuMate:
@@ -61,7 +63,7 @@ function bypassLocalDevProxy(req: IncomingMessage): string | undefined {
 
 // Build estático (Pampero = Tomcat sin Node). outDir dist + war-plugin → raíz del WAR.
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), bootstrapIconsSubset(fileURLToPath(new URL('./src', import.meta.url)))],
   base: resolveBase(mode),
   build: {
     outDir: 'dist',

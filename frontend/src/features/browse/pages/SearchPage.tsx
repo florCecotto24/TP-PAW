@@ -1,30 +1,53 @@
-import { useEffect, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Pagination, SortBar, LoadingBlock } from '../../../components/ryden';
+import { Offcanvas } from 'react-bootstrap';
+import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination } from '../../../components/ryden';
 import BrowseCarCard from '../components/BrowseCarCard';
 import ExploreSearchForm from '../components/ExploreSearchForm';
+import ActiveFilters from '../components/search/ActiveFilters';
+import SearchFilterPanel from '../components/search/SearchFilterPanel';
+import SortSelect from '../components/search/SortSelect';
 import {
   SEARCH_PAGE_SIZE,
   apiSortToUrlSort,
+  categoryFilterOptions,
   hasActiveSearchFilters,
-  urlSortToApiSort,
+  neighborhoodOptions,
+  powertrainFilterOptions,
+  priceMarketFilterOptions,
+  ratingChipOptions,
   searchBasePath,
+  transmissionFilterOptions,
+  urlSortToApiSort,
 } from '../exploreSearch';
-import { pageCount, useSearchCarsPage } from '../hooks';
-import { filtersToSearchParams, parseFilters } from '../searchFilters';
+import {
+  activeFilterChips,
+  type ActiveFilterCatalogs,
+  type ActiveFilterChipModel,
+} from '../activeFilterChips';
+import { pageCount, useNeighborhoods, useSearchCarsPage } from '../hooks';
+import { filtersToSearchParams, parseFilters, type SearchFilters } from '../searchFilters';
 import { paths } from '../../../routes/paths';
 import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { formatCurrency } from '../../../api/format';
+
+const RESULTS_TITLE_ID = 'search-results-title';
+const BAR_CHIP_KEYS = ['dates', 'flexible'];
 
 export default function SearchPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const pageIndex = pageIndexFromParams(searchParams);
   const search = useSearchCarsPage(filters, pageIndex + 1, SEARCH_PAGE_SIZE);
+  const neighborhoods = useNeighborhoods();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const cars = search.data?.items ?? [];
   const total = search.data?.page.total;
   const totalPages = pageCount(total, SEARCH_PAGE_SIZE);
+  const loaded = !search.isLoading && !search.isError;
 
   useEffect(() => {
     if (search.isLoading || total == null) return;
@@ -34,16 +57,41 @@ export default function SearchPage() {
     }
   }, [search.isLoading, total, totalPages, pageIndex, searchParams, setSearchParams]);
 
-  const applyFilters = (next: typeof filters) => {
-    const params = filtersToSearchParams(next);
+  const catalogs = useMemo<ActiveFilterCatalogs>(
+    () => ({
+      neighborhoods: neighborhoodOptions(neighborhoods.data),
+      category: categoryFilterOptions(t),
+      transmission: transmissionFilterOptions(t),
+      powertrain: powertrainFilterOptions(t),
+      rating: ratingChipOptions(t),
+      priceMarket: priceMarketFilterOptions(t),
+    }),
+    [neighborhoods.data, t],
+  );
+
+  const chips = useMemo(
+    () =>
+      activeFilterChips(filters, catalogs, {
+        t,
+        language: i18n.language,
+        formatPrice: formatCurrency,
+      }),
+    [filters, catalogs, t, i18n.language],
+  );
+  const panelCount = chips.filter((chip) => !BAR_CHIP_KEYS.includes(chip.key)).length;
+
+  const pushParams = (params: URLSearchParams) => {
     params.set('page', '0');
     setSearchParams(params);
   };
-
-  const onSortChange = (urlSort: string) => {
-    const params = filtersToSearchParams({ ...filters, sort: urlSortToApiSort(urlSort) });
-    params.set('page', '0');
-    setSearchParams(params);
+  const applyFilters = (next: SearchFilters) => pushParams(filtersToSearchParams(next));
+  const removeChip = (chip: ActiveFilterChipModel) => pushParams(new URLSearchParams(chip.search));
+  const clearFilters = () => pushParams(new URLSearchParams());
+  const onSortChange = (urlSort: string) => applyFilters({ ...filters, sort: urlSortToApiSort(urlSort) });
+  const closeDrawer = () => setDrawerOpen(false);
+  // Escape closes the drawer with the focus still inside: the blur applies a typed price first.
+  const leaveDrawerField = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
 
   const baseUrl = searchBasePath(searchParams);
@@ -51,87 +99,130 @@ export default function SearchPage() {
   const firstItem = total != null && total > 0 ? pageIndex * SEARCH_PAGE_SIZE + 1 : 0;
   const lastItem = total != null ? Math.min((pageIndex + 1) * SEARCH_PAGE_SIZE, total) : 0;
 
+  const panelProps = { filters, catalogs, onChange: applyFilters };
+
   return (
     <>
       <ExploreSearchForm
         formId="exploreSearchForm"
-        formClass="search-menu sticky-top w-100"
+        formClass="search-menu ry-search-bar w-100"
         actionPath={paths.search}
         allowFlexibleSearch
         clearFiltersHref={paths.search}
         initial={filters}
         onApply={applyFilters}
+        showFilters={false}
       />
 
-      <div className="container">
-        <div className="mb-3 pt-5 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div className="container pt-3 pb-5">
+        <div className="ry-search-head d-flex flex-column gap-3">
+          <BreadcrumbTrail currentLabel={t('nav.search')} />
           {/* No count until the results are in: never "0 cars" while loading or after an error. */}
+          {loaded ? (
+            <h1 className="ry-search-head__title">{t('search.title', { count: total ?? 0 })}</h1>
+          ) : (
+            <h1 className="ry-visually-hidden">{t('nav.search')}</h1>
+          )}
           {search.isLoading ? (
-            <p className="placeholder-glow flex-grow-1 mb-0" aria-hidden="true">
-              <span className="placeholder col-6 col-md-3 rounded-2" />
+            <p className="placeholder-glow mb-0" aria-hidden="true">
+              <span className="placeholder col-6 col-md-4 rounded-pill ry-search-head__placeholder" />
             </p>
           ) : null}
-          {!search.isLoading && !search.isError ? (
-            <h4 className="fw-semibold mb-0">
-              {total != null && total > 0
-                ? t('search.resultsRange', { from: firstItem, to: lastItem, total })
-                : t('search.resultsCount', { count: 0 })}
-            </h4>
-          ) : null}
-          {cars.length > 0 ? (
-            <SortBar
-              baseUrl={baseUrl}
-              currentSort={apiSortToUrlSort(filters.sort)}
-              onSortChange={onSortChange}
-            />
-          ) : null}
+          <ActiveFilters
+            chips={chips}
+            canClear={activeFilters}
+            onRemove={removeChip}
+            onClear={clearFilters}
+            fallbackFocusId={RESULTS_TITLE_ID}
+          />
         </div>
 
-        {search.isError ? (
-          <div className="alert alert-danger" role="alert">
-            {t('browse.search.loadError')}
-          </div>
-        ) : null}
-        {search.isLoading ? <LoadingBlock variant="grid" /> : null}
+        <div className="ry-search-layout d-flex flex-wrap align-items-start">
+          <aside
+            className="ry-search-layout__panel ry-filter-panel ry-glass"
+            aria-labelledby="search-panel-title"
+          >
+            <SearchFilterPanel idPrefix="search-panel" {...panelProps} />
+          </aside>
 
-        {!search.isLoading && !search.isError && cars.length === 0 ? (
-          <div className="search-empty-state text-center">
-            <div className="search-empty-state__icon" aria-hidden="true">
-              <i className="bi bi-search"></i>
+          <section className="ry-search-results d-flex flex-column" aria-labelledby={RESULTS_TITLE_ID}>
+            <h2 className="ry-visually-hidden" id={RESULTS_TITLE_ID} tabIndex={-1}>
+              {t('search.resultsHeading')}
+            </h2>
+            <div className="ry-search-toolbar d-flex flex-wrap align-items-center justify-content-between">
+              <button
+                type="button"
+                className="btn btn-light ry-filters-toggle"
+                aria-haspopup="dialog"
+                aria-expanded={drawerOpen}
+                aria-label={panelCount > 0 ? t('search.panel.openAria', { count: panelCount }) : undefined}
+                onClick={() => setDrawerOpen(true)}
+              >
+                <i className="bi bi-sliders" aria-hidden="true"></i>
+                {t('search.panel.title')}
+                {panelCount > 0 ? (
+                  <span className="badge rounded-pill text-bg-primary" aria-hidden="true">
+                    {panelCount}
+                  </span>
+                ) : null}
+              </button>
+              <p className="ry-search-muted" role="status">
+                {loaded && total != null && total > 0
+                  ? t('search.resultsRange', {
+                      from: firstItem,
+                      to: lastItem,
+                      count: total,
+                    })
+                  : null}
+                {loaded && !total ? (
+                  <span className="ry-visually-hidden">{t('search.title', { count: 0 })}</span>
+                ) : null}
+              </p>
+              {cars.length > 0 ? (
+                <SortSelect value={apiSortToUrlSort(filters.sort)} onChange={onSortChange} />
+              ) : null}
             </div>
-            {activeFilters ? (
-              <>
-                <h2 className="h4 fw-semibold mb-2">{t('search.empty.title')}</h2>
-                <p className="text-secondary mb-2 search-empty-state__text">{t('search.empty.description')}</p>
-                <div className="search-empty-state__actions">
-                  <Link to={paths.search} className="btn btn-primary btn-action btn-action-md">
-                    {t('search.empty.reset')}
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 className="h4 fw-semibold mb-2">{t('search.empty.noCars.title')}</h2>
-                <p className="text-secondary mb-0 search-empty-state__text">
-                  {t('search.empty.noCars.description')}
-                </p>
-                <div className="search-empty-state__actions mt-4">
-                  <Link to={paths.search} className="btn btn-primary btn-action btn-action-md">
-                    {t('search.empty.noCars.cta')}
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
-        ) : null}
 
-        {cars.length > 0 ? (
-          <div className="text-center">
-            <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 pt-4 g-3">
-              {cars.map((car) => (
-                <div key={car.links.self} className="col d-flex justify-content-center">
+            {search.isError ? (
+              <div className="alert alert-danger" role="alert">
+                {t('browse.search.loadError')}
+              </div>
+            ) : null}
+            {search.isLoading ? <LoadingBlock variant="grid" /> : null}
+
+            {loaded && cars.length === 0 ? (
+              activeFilters ? (
+                <EmptyState
+                  icon="bi-search"
+                  title={t('search.empty.title')}
+                  description={t('search.empty.description')}
+                  actions={
+                    <Link to={paths.search} className="btn btn-primary btn-action btn-action-md">
+                      {t('search.empty.reset')}
+                    </Link>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon="bi-search"
+                  title={t('search.empty.noCars.title')}
+                  description={t('search.empty.noCars.description')}
+                  actions={
+                    <Link to={paths.publishCar} className="btn btn-primary btn-action btn-action-md">
+                      {t('search.empty.noCars.cta')}
+                    </Link>
+                  }
+                />
+              )
+            ) : null}
+
+            {cars.length > 0 ? (
+              <div className="ry-search-grid">
+                {cars.map((car) => (
                   <BrowseCarCard
+                    key={car.links.self}
                     car={car}
+                    fromSearch={location.search}
                     searchQuery={
                       filters.flexible && filters.flexMonth
                         ? { flexMonth: filters.flexMonth }
@@ -141,23 +232,60 @@ export default function SearchPage() {
                           }
                     }
                   />
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
+                ))}
+              </div>
+            ) : null}
 
-        {totalPages > 1 ? (
-          <Pagination
-            currentPage={pageIndex}
-            totalPages={totalPages}
-            baseUrl={baseUrl}
-            sortParam={apiSortToUrlSort(filters.sort)}
-            pageParam="page"
-            sortParamName="sort"
-          />
-        ) : null}
+            {totalPages > 1 ? (
+              <Pagination
+                currentPage={pageIndex}
+                totalPages={totalPages}
+                baseUrl={baseUrl}
+                sortParam={apiSortToUrlSort(filters.sort)}
+                pageParam="page"
+                sortParamName="sort"
+              />
+            ) : null}
+          </section>
+        </div>
       </div>
+
+      <Offcanvas
+        show={drawerOpen}
+        onHide={closeDrawer}
+        onEscapeKeyDown={leaveDrawerField}
+        placement="start"
+        className="ry-filter-drawer"
+        aria-labelledby="search-drawer-title"
+      >
+        <Offcanvas.Body className="ry-filter-panel">
+          <SearchFilterPanel
+            idPrefix="search-drawer"
+            {...panelProps}
+            headerAction={
+              <button
+                type="button"
+                className="btn btn-light ry-filter-panel__close"
+                aria-label={t('search.panel.close')}
+                onClick={closeDrawer}
+              >
+                <i className="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            }
+            footer={
+              <button
+                type="button"
+                className="btn btn-primary btn-lg w-100 ry-filter-panel__apply"
+                onClick={closeDrawer}
+              >
+                {loaded
+                  ? t('search.panel.showResults', { count: total ?? 0 })
+                  : t('search.panel.showResultsPending')}
+              </button>
+            }
+          />
+        </Offcanvas.Body>
+      </Offcanvas>
     </>
   );
 }

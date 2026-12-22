@@ -212,7 +212,7 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public void lockForGalleryWrite(final long ownerId, final long carId) {
         userService.getUserByIdForUpdate(ownerId);
-        carDao.getCarByIdForUpdate(carId);
+        carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.setUpdatedAt(OffsetDateTime.now()));
     }
 
     @Override
@@ -705,6 +705,7 @@ public class CarServiceImpl implements CarService {
         } else {
             car.setDescription(null);
         }
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override
@@ -721,12 +722,6 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public List<Car> findCarsByModelId(final long modelId) {
-        return carDao.findCarsByModelId(modelId);
-    }
-
-    @Override
     @Transactional
     public void markCarAsAdminPaused(final long carId) {
         // Serialize this status flip against concurrent status transitions and reservation writes on
@@ -739,6 +734,7 @@ public class CarServiceImpl implements CarService {
             throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
         }
         car.setStatus(Car.Status.ADMIN_PAUSED);
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override
@@ -767,12 +763,28 @@ public class CarServiceImpl implements CarService {
         } else {
             car.setStatus(Car.Status.LACK_DOC);
         }
+        car.setUpdatedAt(OffsetDateTime.now());
     }
 
     @Override
     @Transactional
-    public void clearCarModel(final long carId) {
-        carDao.getCarById(carId).ifPresent(car -> car.setCarModel(null));
+    public List<Car> clearCarModels(final Collection<Long> modelIds) {
+        final List<Car> cars = carDao.findCarsByModelIds(modelIds);
+        final OffsetDateTime now = OffsetDateTime.now();
+        cars.forEach(car -> {
+            car.setCarModel(null);
+            car.setUpdatedAt(now);
+        });
+        return cars;
+    }
+
+    @Override
+    @Transactional
+    public List<Car> markModelValidated(final long modelId) {
+        final List<Car> cars = carDao.findCarsByModelIds(List.of(modelId));
+        final OffsetDateTime now = OffsetDateTime.now();
+        cars.forEach(car -> car.setUpdatedAt(now));
+        return cars;
     }
 
     private static String carLabel(final Car car) {

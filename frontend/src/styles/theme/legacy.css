@@ -1,0 +1,476 @@
+/* ------------------------------------------------------------------
+   11. RESERVATION CARDS & BADGES
+   ------------------------------------------------------------------ */
+.reservation-card__media--placeholder {
+    background: var(--color-surface-elevated) !important;
+}
+
+.reservation-card__meta-label {
+    color: var(--color-text-muted) !important;
+}
+
+.badge.bg-warning,
+.text-bg-warning {
+    background-color: var(--bs-warning-bg-subtle) !important;
+    color: var(--bs-warning-text-emphasis) !important;
+    box-shadow: inset 0 0 0 1px var(--bs-warning);
+}
+
+.text-bg-info {
+    color: var(--color-on-primary) !important;
+}
+
+/* ------------------------------------------------------------------
+   15b. EMPTY STATES, BUTTONS, LOADING
+   ------------------------------------------------------------------ */
+.search-empty-state {
+    padding: 3rem 1.5rem;
+    max-width: 32rem;
+    margin: 0 auto;
+}
+
+.search-empty-state h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+}
+
+.search-empty-state__icon {
+    width: 4rem;
+    height: 4rem;
+    margin: 0 auto 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-pill);
+    background: var(--glass-bg-strong);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-soft);
+    color: var(--color-primary);
+    font-size: 1.75rem;
+}
+
+.search-empty-state__text {
+    max-width: 24rem;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.search-empty-state__actions {
+    margin-top: 1.5rem;
+}
+
+.ry-empty-panel {
+    border-radius: var(--radius-panel);
+}
+
+.btn-action {
+    padding: 0.5rem 1.25rem;
+    border-radius: var(--radius-btn);
+    font-weight: 600;
+}
+
+.btn-action-md {
+    padding: 0.55rem 1.35rem;
+    font-size: 0.95rem;
+}
+
+.ryden-loading-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1rem;
+    text-align: center;
+}
+
+.ryden-loading-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
+    padding: 1rem 0;
+}
+
+.ryden-loading-grid__card {
+    aspect-ratio: 4 / 5;
+    border-radius: var(--radius-panel);
+    border: var(--glass-border);
+    box-shadow: var(--shadow-card);
+    background: linear-gradient(
+        90deg,
+        var(--glass-bg) 0%,
+        var(--glass-raised-bg) 50%,
+        var(--glass-bg) 100%
+    );
+    background-size: 200% 100%;
+    animation: ryden-shimmer 1.4s ease-in-out infinite;
+}
+
+.ryden-loading-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+@keyframes ryden-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ryden-loading-grid__card {
+        animation: none;
+    }
+}
+
+.ryden-not-found {
+    max-width: 28rem;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.ryden-not-found__icon {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0 auto 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 2rem;
+}
+
+/* The admin section bar: the look of the search bar (.ry-search-bar), with a section in each tile.
+   The bar itself scrolls sideways when the tiles do not fit; its padding leaves room for the focus ring. */
+.admin-layout-band {
+    --bs-nav-pills-border-radius: var(--radius-tile);
+    --bs-nav-pills-link-active-bg: var(--color-primary);
+    --bs-nav-pills-link-active-color: var(--color-on-primary);
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 1.5rem 0 1.75rem;
+    padding: 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    border: var(--glass-border);
+    border-radius: var(--radius-panel);
+    background: var(--glass-bar-bg);
+    box-shadow: var(--shadow-glass);
+}
+
+.admin-layout-band .nav-item {
+    flex: 1 0 0;
+    min-width: max-content;
+}
+
+.admin-layout-band .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 10px 20px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.admin-layout-band .nav-link:not(.active) {
+    background: var(--glass-control-bg);
+    color: var(--color-text);
+}
+
+.admin-layout-band .nav-link:not(.active):hover {
+    background: var(--glass-control-bg-hover);
+    color: var(--color-heading);
+}
+
+.admin-layout-band .bi {
+    font-size: 1.125rem;
+}
+
+/* When the tiles do not fit, a brand line marks each edge that still hides some: the light strips
+   scroll with the tiles and cover it once that end is reached. */
+@media (max-width: 767.98px) {
+    .admin-layout-band {
+        background:
+            linear-gradient(var(--color-surface-elevated), var(--color-surface-elevated)) left center / 3px 45% no-repeat local,
+            linear-gradient(var(--color-surface-elevated), var(--color-surface-elevated)) right center / 3px 45% no-repeat local,
+            linear-gradient(var(--color-brand), var(--color-brand)) left center / 3px 45% no-repeat scroll,
+            linear-gradient(var(--color-brand), var(--color-brand)) right center / 3px 45% no-repeat scroll,
+            var(--glass-bar-bg);
+    }
+}
+
+/* Admin data tables: fixed column widths from 768px so paging does not reflow the layout. */
+.admin-table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--color-text);
+    --bs-table-border-color: var(--color-border);
+    --bs-table-hover-bg: var(--color-primary-soft);
+    --bs-table-hover-color: var(--color-heading);
+    width: 100%;
+}
+
+.admin-table > thead {
+    --bs-table-bg: var(--glass-tile-bg);
+    --bs-table-color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.admin-table > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+.admin-table th,
+.admin-table td {
+    vertical-align: middle;
+    padding: 0.75rem;
+}
+
+.admin-table td.text-end {
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-table .badge {
+    vertical-align: middle;
+}
+
+.admin-table :is(th, td):first-child {
+    padding-left: 1.5rem;
+}
+
+.admin-table :is(th, td):last-child {
+    padding-right: 1.5rem;
+}
+
+/* What the row is about: the user, the car, the model. */
+.admin-table__main {
+    font-weight: 600;
+    --bs-table-color-state: var(--color-heading);
+    color: var(--color-heading);
+}
+
+/* Document name, state and actions line up from one row to the next. */
+.admin-doc-row {
+    display: grid;
+    grid-template-columns: 3.75rem 4.25rem auto;
+    align-items: center;
+    justify-content: start;
+    column-gap: 0.5rem;
+    min-height: 1.625rem;
+    white-space: nowrap;
+}
+
+.admin-doc-row .badge {
+    justify-self: start;
+}
+
+/* As tall as the small fields it sits next to. */
+.admin-filter-btn {
+    min-height: 36px;
+    padding-inline: 1.25rem;
+}
+
+@media (min-width: 768px) {
+    /* Below this width a table scrolls inside its card instead of cutting dates and buttons. */
+    .admin-table {
+        table-layout: fixed;
+        min-width: 58rem;
+    }
+
+    .admin-table--users {
+        min-width: 69rem;
+    }
+
+    .admin-table th,
+    .admin-table td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .admin-table td.admin-table__cell--wrap,
+    .admin-table th.admin-table__cell--wrap {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+    }
+
+    .admin-table--users :is(th, td):nth-child(1) { width: 23%; }
+    .admin-table--users :is(th, td):nth-child(2) { width: 11.5%; }
+    .admin-table--users :is(th, td):nth-child(3) { width: 9.5%; }
+    .admin-table--users :is(th, td):nth-child(4) { width: 30.5%; }
+    .admin-table--users :is(th, td):nth-child(5) { width: 25.5%; }
+
+    .admin-table--cars :is(th, td):nth-child(1) { width: 40%; }
+    .admin-table--cars :is(th, td):nth-child(2) { width: 15%; }
+    .admin-table--cars :is(th, td):nth-child(3) { width: 18%; }
+    .admin-table--cars :is(th, td):nth-child(4) { width: 27%; }
+
+    .admin-table--reservations :is(th, td):nth-child(1) { width: 17%; }
+    .admin-table--reservations :is(th, td):nth-child(2) { width: 18%; }
+    .admin-table--reservations :is(th, td):nth-child(3) { width: 18%; }
+    .admin-table--reservations :is(th, td):nth-child(4) { width: 22%; }
+    .admin-table--reservations :is(th, td):nth-child(5) { width: 11%; }
+    .admin-table--reservations :is(th, td):nth-child(6) { width: 14%; }
+
+    .admin-table--catalog :is(th, td):nth-child(1) { width: 30%; }
+    .admin-table--catalog :is(th, td):nth-child(2) { width: 26%; }
+    .admin-table--catalog :is(th, td):nth-child(3) { width: 18%; }
+    .admin-table--catalog :is(th, td):nth-child(4) { width: 26%; }
+}
+
+@media (max-width: 767.98px) {
+    .admin-table {
+        min-width: 40rem;
+    }
+
+    .admin-table :is(th, td):last-child .d-flex {
+        flex-wrap: nowrap !important;
+    }
+
+    /* A very long name wraps or is cut instead of pushing every other column off the screen. */
+    .admin-table td:first-child {
+        min-width: 9rem;
+        max-width: 14rem;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-table .btn {
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    /* The white strips scroll with the content and hide the brand edge line once that end is reached. */
+    .table-responsive:has(> .admin-table) {
+        background:
+            linear-gradient(var(--color-surface), var(--color-surface)) left center / 2px 100% no-repeat local,
+            linear-gradient(var(--color-surface), var(--color-surface)) right center / 2px 100% no-repeat local,
+            linear-gradient(var(--color-brand), var(--color-brand)) left center / 2px 100% no-repeat scroll,
+            linear-gradient(var(--color-brand), var(--color-brand)) right center / 2px 100% no-repeat scroll;
+    }
+}
+
+/* ------------------------------------------------------------------
+   28. REVIEWER AVATAR — colored initials circle
+   ------------------------------------------------------------------ */
+.reviewer-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-on-primary);
+    flex-shrink: 0;
+    background-color: var(--color-primary);
+    letter-spacing: 0.02em;
+    user-select: none;
+    object-fit: cover;
+}
+
+/* ------------------------------------------------------------------
+   31. SKELETON SHIMMER — image loading state
+   ------------------------------------------------------------------ */
+@keyframes shimmer {
+    0%   { background-position: -200% center; }
+    100% { background-position:  200% center; }
+}
+
+.carcard-image.img-loading,
+.carcard-thumb.img-loading {
+    background: linear-gradient(
+        90deg,
+        var(--color-surface-elevated) 25%,
+        rgba(255, 255, 255, 0.65)     50%,
+        var(--color-surface-elevated) 75%
+    ) !important;
+    background-size: 200% 100% !important;
+    animation: shimmer 1.4s ease-in-out infinite !important;
+}
+
+.carcard-thumb {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.carcard-image img.img-loading-state,
+.carcard-thumb img.img-loading-state {
+    opacity: 0;
+    transition: opacity 0.4s ease !important;
+}
+
+.carcard-image img.img-loaded,
+.carcard-thumb img.img-loaded {
+    opacity: 1;
+}
+
+/* ------------------------------------------------------------------
+   33. CUSTOM SELECT DROPDOWNS — themed alternatives to native <select>
+   ------------------------------------------------------------------ */
+.ryden-select-btn.dropdown-toggle::after {
+    display: none; /* form-select background-image provides the caret */
+}
+
+.ryden-select-menu {
+    border-radius: 12px !important;
+    border-color: var(--color-border) !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12) !important;
+    overflow: hidden;
+}
+
+/* Flexible search toggle switch */
+.js-flexible-toggle.form-check-input {
+    width: 2.5rem;
+    height: 1.25rem;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.js-flexible-toggle.form-check-input:checked {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+.js-flexible-toggle.form-check-input:focus {
+    box-shadow: 0 0 0 0.2rem var(--color-primary-glow);
+    border-color: var(--color-primary);
+}
+
+.ryden-select-item {
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 8px !important;
+    font-size: 0.875rem;
+    padding: 0.5rem 0.625rem !important;
+    cursor: pointer;
+    color: var(--color-text) !important;
+    transition: background var(--transition-base);
+    background: none;
+    border: none;
+    text-align: left;
+    width: 100%;
+}
+
+.ryden-select-item:hover,
+.ryden-select-item:focus {
+    background-color: var(--color-primary-soft) !important;
+    color: var(--color-text) !important;
+}
+
+.ryden-select-item--active {
+    color: var(--color-primary) !important;
+    font-weight: 600;
+}
+
+.ryden-select-item--active:hover,
+.ryden-select-item--active:focus {
+    background-color: var(--color-primary-soft) !important;
+    color: var(--color-primary) !important;
+}

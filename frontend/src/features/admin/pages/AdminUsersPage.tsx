@@ -26,7 +26,22 @@ import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
 const EMPTY_FILTERS: AdminUserListFilters = { q: '', role: '', blocked: '' };
 
 /** A destructive action waiting for the admin's confirmation. */
-type PendingUserAction = { user: UserDto; kind: 'block' | 'demote' };
+type UserActionKind = 'block' | 'unblock' | 'promote' | 'demote';
+type PendingUserAction = { user: UserDto; kind: UserActionKind };
+
+const ACTION_PATCH: Record<UserActionKind, Record<string, unknown>> = {
+  block: { blocked: true },
+  unblock: { blocked: false },
+  promote: { role: 'admin' },
+  demote: { role: 'user' },
+};
+
+const CONFIRM_KEY: Record<UserActionKind, string> = {
+  block: 'confirmBlock',
+  unblock: 'confirmUnblock',
+  promote: 'confirmPromote',
+  demote: 'confirmDemote',
+};
 
 function UserDocRow({
   type,
@@ -46,7 +61,7 @@ function UserDocRow({
   const { t } = useTranslation();
   const label = t(`admin.users.docs.${type}`);
   let statusLabel = t('admin.users.docs.missing');
-  let badgeClass = 'text-bg-secondary';
+  let badgeClass = 'bg-secondary-subtle text-secondary-emphasis';
   if (uploaded && validated) {
     statusLabel = t('admin.users.docs.validated');
     badgeClass = 'text-bg-success';
@@ -56,11 +71,11 @@ function UserDocRow({
   }
 
   return (
-    <div className="d-flex flex-wrap align-items-center gap-1 mb-1">
-      <span className="small text-secondary">{label}:</span>
+    <div className="admin-doc-row">
+      <span className="text-secondary">{label}</span>
       <span className={`badge ${badgeClass}`}>{statusLabel}</span>
       {uploaded ? (
-        <>
+        <div className="d-flex gap-2">
           <button
             type="button"
             className="btn btn-link btn-sm p-0"
@@ -77,7 +92,7 @@ function UserDocRow({
           >
             {validated ? t('admin.users.docs.invalidate') : t('admin.users.docs.validate')}
           </button>
-        </>
+        </div>
       ) : null}
     </div>
   );
@@ -101,6 +116,7 @@ export default function AdminUsersPage() {
   }, [appliedKey]);
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busySelf, setBusySelf] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingUserAction | null>(null);
 
@@ -124,11 +140,13 @@ export default function AdminUsersPage() {
   const hasActiveFilters = Boolean(applied.q || applied.role || applied.blocked);
 
   const runAction = useCallback(
-    async (user: UserDto, action: () => Promise<unknown>) => {
+    async (user: UserDto, action: () => Promise<unknown>, successMessage?: string) => {
       setActionError(null);
+      setNotice(null);
       setBusySelf(user.links.self);
       try {
         await action();
+        if (successMessage) setNotice(successMessage);
         list.reload();
       } catch (err) {
         setActionError(errorMessage(err));
@@ -143,8 +161,10 @@ export default function AdminUsersPage() {
     if (!pending) return;
     const { user, kind } = pending;
     setPending(null);
-    void runAction(user, () =>
-      patchUser(user.links.self, kind === 'block' ? { blocked: true } : { role: 'user' }),
+    void runAction(
+      user,
+      () => patchUser(user.links.self, ACTION_PATCH[kind]),
+      t(`admin.users.success.${kind}`, { name: `${user.forename} ${user.surname}` }),
     );
   };
 
@@ -171,7 +191,7 @@ export default function AdminUsersPage() {
   };
 
   const displayError = actionError ?? (list.error ? errorMessage(list.error) : null);
-  const confirmKey = `admin.users.${pending?.kind === 'block' ? 'confirmBlock' : 'confirmDemote'}`;
+  const confirmKey = `admin.users.${CONFIRM_KEY[pending?.kind ?? 'demote']}`;
 
   return (
     <>
@@ -179,15 +199,15 @@ export default function AdminUsersPage() {
         title={t('admin.users.title')}
         subtitle={t('admin.users.subtitle')}
         actions={(
-          <Link to={paths.admin.createAdmin} className="btn btn-primary btn-sm rounded-3">
+          <Link to={paths.admin.createAdmin} className="btn btn-primary btn-sm">
             <i className="bi bi-person-plus-fill me-1" aria-hidden="true" />
             {t('admin.users.createAdmin')}
           </Link>
         )}
       />
 
-      <form className="row g-2 align-items-end mb-3" onSubmit={onSubmitFilters}>
-        <div className="col-md-4">
+      <form className="row g-2 align-items-end mb-4" onSubmit={onSubmitFilters}>
+        <div className="col-md">
           <label className="form-label small mb-1" htmlFor="adminUserSearch">
             {t('admin.users.filter.search')}
           </label>
@@ -201,7 +221,7 @@ export default function AdminUsersPage() {
             autoComplete="off"
           />
         </div>
-        <div className="col-md-3">
+        <div className="col-md-3 col-lg-2">
           <label className="form-label small mb-1" htmlFor="adminUserRole">
             {t('admin.users.filter.role')}
           </label>
@@ -216,7 +236,7 @@ export default function AdminUsersPage() {
             <option value="admin">{t('admin.users.roles.admin')}</option>
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-md-3 col-lg-2">
           <label className="form-label small mb-1" htmlFor="adminUserBlocked">
             {t('admin.users.filter.status')}
           </label>
@@ -233,14 +253,14 @@ export default function AdminUsersPage() {
             <option value="true">{t('admin.users.filter.statusBlocked')}</option>
           </select>
         </div>
-        <div className="col-md-3 d-flex gap-2">
-          <button type="submit" className="btn btn-primary btn-sm flex-grow-1">
-            {t('admin.users.filter.search')}
+        <div className="col-md-auto d-flex gap-2">
+          <button type="submit" className="btn btn-primary btn-sm admin-filter-btn">
+            {t('admin.users.filter.apply')}
           </button>
           {hasActiveFilters ? (
             <button
               type="button"
-              className="btn btn-outline-secondary btn-sm flex-grow-1"
+              className="btn btn-outline-secondary btn-sm admin-filter-btn"
               onClick={onClearFilters}
             >
               {t('admin.users.filter.clear')}
@@ -249,25 +269,25 @@ export default function AdminUsersPage() {
         </div>
       </form>
 
+      {notice ? <div className="alert alert-success" role="status">{notice}</div> : null}
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
       {list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.loading && list.items.length === 0 ? (
         <EmptyState
-          icon="people"
+          icon="bi-people"
           title={hasActiveFilters ? t('admin.users.emptyFiltered') : t('admin.users.empty')}
           inCard
         />
       ) : null}
 
       {!list.loading && list.items.length > 0 ? (
-        <div className="card border-0 shadow-sm bg-white overflow-hidden">
+        <div className="card ry-glass-flat rounded-4 overflow-hidden">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0 admin-table admin-table--users">
-              <thead className="table-light">
+              <thead>
                 <tr>
-                  <th scope="col">{t('admin.users.col.name')}</th>
-                  <th scope="col">{t('admin.users.col.email')}</th>
+                  <th scope="col">{t('admin.users.col.user')}</th>
                   <th scope="col">{t('admin.users.col.role')}</th>
                   <th scope="col">{t('admin.users.col.status')}</th>
                   <th scope="col" className="admin-table__cell--wrap">{t('admin.users.col.docs')}</th>
@@ -283,14 +303,24 @@ export default function AdminUsersPage() {
                   return (
                     <tr key={user.links.self}>
                       <td>
-                        {user.forename} {user.surname}
-                        {isMe ? (
-                          <span className="badge text-bg-secondary ms-2">{t('admin.users.me')}</span>
-                        ) : null}
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="admin-table__main text-truncate" title={`${user.forename} ${user.surname}`}>
+                            {user.forename} {user.surname}
+                          </span>
+                          {isMe ? (
+                            <span className="badge bg-secondary-subtle text-secondary-emphasis">{t('admin.users.me')}</span>
+                          ) : null}
+                        </div>
+                        <div className="small text-secondary text-truncate" title={user.email ?? undefined}>
+                          {user.email ?? '—'}
+                        </div>
                       </td>
-                      <td>{user.email ?? '—'}</td>
                       <td>{t(`admin.users.roles.${roleKey}`)}</td>
-                      <td>{t(`admin.users.statuses.${statusKey}`)}</td>
+                      <td>
+                        <span className={`badge ${user.blocked ? 'text-bg-danger' : 'text-bg-success'}`}>
+                          {t(`admin.users.statuses.${statusKey}`)}
+                        </span>
+                      </td>
                       <td className="small admin-table__cell--wrap">
                         <UserDocRow
                           type="license"
@@ -318,17 +348,13 @@ export default function AdminUsersPage() {
                         />
                       </td>
                       <td className="text-end admin-table__cell--wrap">
-                        <div className="d-flex flex-wrap gap-1 justify-content-end">
+                        <div className="d-flex flex-wrap gap-2 justify-content-end">
                           {user.role !== 'admin' && !isMe ? (
                             <button
                               type="button"
                               className="btn btn-outline-primary btn-sm"
                               disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { role: 'admin' }),
-                                )
-                              }
+                              onClick={() => setPending({ user, kind: 'promote' })}
                             >
                               {t('admin.users.actions.promote')}
                             </button>
@@ -358,11 +384,7 @@ export default function AdminUsersPage() {
                               type="button"
                               className="btn btn-outline-success btn-sm"
                               disabled={busy}
-                              onClick={() =>
-                                void runAction(user, () =>
-                                  patchUser(user.links.self, { blocked: false }),
-                                )
-                              }
+                              onClick={() => setPending({ user, kind: 'unblock' })}
                             >
                               {t('admin.users.actions.unblock')}
                             </button>
@@ -394,8 +416,14 @@ export default function AdminUsersPage() {
         action="#"
         cancelLabel={t('admin.users.confirmBack')}
         confirmLabel={t(`${confirmKey}.confirm`)}
-        variant={pending?.kind === 'block' ? 'danger' : 'warning'}
-        confirmButtonClass={pending?.kind === 'block' ? 'btn btn-danger' : 'btn btn-warning'}
+        variant={pending?.kind === 'block' ? 'danger' : pending?.kind === 'demote' ? 'warning' : 'default'}
+        confirmButtonClass={
+          pending?.kind === 'block'
+            ? 'btn btn-danger'
+            : pending?.kind === 'demote'
+              ? 'btn btn-warning'
+              : 'btn btn-primary'
+        }
         open={pending != null}
         onOpenChange={(open) => {
           if (!open) setPending(null);

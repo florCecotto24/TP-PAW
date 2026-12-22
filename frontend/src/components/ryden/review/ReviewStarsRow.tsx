@@ -18,12 +18,12 @@ export default function ReviewStarsRow({ fullStars, halfStar = false }: ReviewSt
       aria-label={t('reviewStarsRow.ratingAriaLabel', { rating: fullStars })}
     >
       {Array.from({ length: fullStars }, (_, i) => (
-        <i key={`f-${i}`} className="bi bi-star-fill text-primary" aria-hidden="true"></i>
+        <i key={`f-${i}`} className="bi bi-star-fill ry-star" aria-hidden="true"></i>
       ))}
-      {halfStar ? <i className="bi bi-star-half text-primary" aria-hidden="true"></i> : null}
+      {halfStar ? <i className="bi bi-star-half ry-star" aria-hidden="true"></i> : null}
       {emptyCount > 0
         ? Array.from({ length: emptyCount }, (_, i) => (
-            <i key={`e-${i}`} className="bi bi-star text-primary" aria-hidden="true"></i>
+            <i key={`e-${i}`} className="bi bi-star-fill ry-star--empty" aria-hidden="true"></i>
           ))
         : null}
     </div>

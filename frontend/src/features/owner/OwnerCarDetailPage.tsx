@@ -293,23 +293,23 @@ export default function OwnerCarDetailPage() {
 
   if (error && !car) {
     return (
-      <main className="container pt-5 pb-4">
+      <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
           <h1 className="h3 fw-bold mb-2">{t('owner.detail.title')}</h1>
         </section>
         <div className="alert alert-danger" role="alert">{error}</div>
-      </main>
+      </div>
     );
   }
 
   if (!car) {
     return (
-      <main className="container pt-5 pb-4">
+      <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
           <h1 className="h3 fw-bold mb-2">{t('owner.detail.title')}</h1>
         </section>
         <LoadingBlock variant="page" className="py-4" />
-      </main>
+      </div>
     );
   }
 
@@ -329,7 +329,7 @@ export default function OwnerCarDetailPage() {
   const publicCarLink = id ? carDetailTo(id, car.links.self) : null;
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       <nav aria-label="breadcrumb" className="mb-3">
         <ol className="breadcrumb mb-0">
           <li className="breadcrumb-item">
@@ -347,7 +347,7 @@ export default function OwnerCarDetailPage() {
         {/* Columna principal */}
         <div className="col-lg-8">
           {/* Cabecera del auto */}
-          <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+          <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
               <div className="d-flex flex-column flex-md-row gap-3 align-items-start">
                 <div className="reservation-detail-car-media rounded-3 overflow-hidden border flex-shrink-0">
@@ -357,8 +357,8 @@ export default function OwnerCarDetailPage() {
                       size="thumb"
                       preferVideo={coverMedia.kind === 'video'}
                       alt={`${car.brandName} ${car.modelName}`}
-                      className="w-100 h-100"
-                      style={{ objectFit: 'cover', backgroundColor: '#212529' }}
+                      className="w-100 h-100 bg-dark"
+                      style={{ objectFit: 'cover' }}
                       fallback={
                         <div className="w-100 h-100 d-flex align-items-center justify-content-center text-secondary bg-body-tertiary">
                           <i className="bi bi-car-front fs-1" aria-hidden="true" />
@@ -372,7 +372,7 @@ export default function OwnerCarDetailPage() {
                   )}
                 </div>
                 <div className="flex-grow-1 min-w-0">
-                  <h2 className="h5 fw-semibold mb-2">
+                  <h2 className="h5 fw-semibold mb-2 ryden-text-break">
                     {car.brandName} {car.modelName}
                     {car.year ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
                   </h2>
@@ -399,7 +399,7 @@ export default function OwnerCarDetailPage() {
           {/* Mientras la marca/modelo está pendiente de aprobación, el viejo
               ocultaba edición / galería / disponibilidad y mostraba solo un aviso. */}
           {!car.modelValidated ? (
-            <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <article className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4 d-flex flex-column align-items-center text-center gap-3">
                 <i className="bi bi-clock-history fs-2 text-info-emphasis" aria-hidden="true" />
                 <div>
@@ -411,7 +411,7 @@ export default function OwnerCarDetailPage() {
           ) : (
           <>
           {/* Datos del auto: vista → Editar → Cancelar/Guardar (como perfil). */}
-          <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+          <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
               <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
                 <h2 className="h5 fw-semibold mb-0">{t('owner.detail.dataSection')}</h2>
@@ -512,42 +512,13 @@ export default function OwnerCarDetailPage() {
           </article>
 
           <GalleryManager car={car} />
-          <AvailabilityManager car={car} />
           </>
           )}
-
-          <article className="card border-0 shadow-sm rounded-4 bg-white">
-            <div className="card-body p-4">
-              <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                <h2 className="h5 fw-semibold mb-0">{t('owner.detail.upcomingReservations.title')}</h2>
-                {(reservationsPreview.data?.total ?? 0) > 0 && id ? (
-                  <Link to={ownerReservationsCar(id)} className="btn btn-outline-primary btn-sm">
-                    {t('owner.detail.upcomingReservations.seeAll')}
-                  </Link>
-                ) : null}
-              </div>
-              {reservationsPreview.isLoading ? (
-                <LoadingBlock variant="inline" />
-              ) : reservationsPreview.data?.preview.length ? (
-                <div className="d-flex flex-column gap-3">
-                  {reservationsPreview.data.preview.map((reservation) => (
-                    <ReservationListCard
-                      key={reservation.links.self}
-                      reservation={reservation}
-                      role="owner"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-secondary small mb-0">{t('owner.detail.upcomingReservations.empty')}</p>
-              )}
-            </div>
-          </article>
         </div>
 
         {/* Barra lateral: estado, acciones, seguro */}
         <div className="col-lg-4">
-          <article className="card border-0 shadow-sm rounded-4 bg-white">
+          <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 d-flex flex-column gap-3">
               <div>
                 <span className="text-secondary small text-uppercase fw-semibold d-block mb-2" style={{ letterSpacing: '.04em' }}>
@@ -650,7 +621,7 @@ export default function OwnerCarDetailPage() {
                     </>
                   ) : (
                     <>
-                      <i className="bi bi-shield-exclamation text-warning fs-5" aria-hidden="true" />
+                      <i className="bi bi-shield-exclamation ry-text-warning fs-5" aria-hidden="true" />
                       <span className="fw-semibold">{t('owner.detail.insurance.missing')}</span>
                     </>
                   )}
@@ -748,6 +719,38 @@ export default function OwnerCarDetailPage() {
             </div>
           </article>
         </div>
+
+        <div className="col-lg-8">
+          {car.modelValidated && <AvailabilityManager car={car} />}
+
+          <article className="card ry-glass-flat rounded-4">
+            <div className="card-body p-4">
+              <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                <h2 className="h5 fw-semibold mb-0">{t('owner.detail.upcomingReservations.title')}</h2>
+                {(reservationsPreview.data?.total ?? 0) > 0 && id ? (
+                  <Link to={ownerReservationsCar(id)} className="btn btn-outline-primary btn-sm">
+                    {t('owner.detail.upcomingReservations.seeAll')}
+                  </Link>
+                ) : null}
+              </div>
+              {reservationsPreview.isLoading ? (
+                <LoadingBlock variant="inline" />
+              ) : reservationsPreview.data?.preview.length ? (
+                <div className="d-flex flex-column gap-3">
+                  {reservationsPreview.data.preview.map((reservation) => (
+                    <ReservationListCard
+                      key={reservation.links.self}
+                      reservation={reservation}
+                      role="owner"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-secondary small mb-0">{t('owner.detail.upcomingReservations.empty')}</p>
+              )}
+            </div>
+          </article>
+        </div>
       </div>
 
       <Modal show={showDeactivate} onHide={() => setShowDeactivate(false)} centered>
@@ -806,6 +809,6 @@ export default function OwnerCarDetailPage() {
           </Button>
         </Modal.Footer>
       </Modal>
-    </main>
+    </div>
   );
 }

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'react-bootstrap';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import flatpickr from 'flatpickr';
 import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Options } from 'flatpickr/dist/types/options';
 import FlatpickrCalendar, { compactPrice, dayStartFromYmd, dayEndFromYmd, ymd } from '../../components/FlatpickrCalendar';
 import { ConfirmModal, NeighborhoodPicker } from '../../components/ryden';
 import PriceMarketInsightCard from '../../components/ryden/car/PriceMarketInsightCard';
+import { formatCurrency } from '../../api/format';
 import { formatDateRange, flatpickrLocale, formatMonthYear, shiftMonth, wallTodayYmd } from '../../i18n/dateFormat';
 import { useClientConfig } from '../../api/clientConfig';
 import { minAvailabilityStartDateYmd, availabilityDatesError, availabilityPriceError, availabilityStreetError, availabilityNumberError, availabilityNeighborhoodError, availabilityCheckTimesError, type AvailabilityValidationError } from './availabilityValidation';
@@ -17,10 +19,10 @@ import {
   fetchAvailability,
   fetchNeighborhoods,
   fetchOfferedStretchesInRange,
-  fetchPriceMarketInsight,
   updateAvailability,
   withdrawStretch,
 } from './api';
+import { fetchPriceMarketInsight } from '../browse/api';
 import { useApiErrorMessage } from './hooks';
 import type {
   AvailabilityCreateDto,
@@ -41,6 +43,8 @@ function currentMonth(): string {
   return ymd.slice(0, 7);
 }
 
+const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 const EMPTY_FORM: AvailabilityCreateDto = {
   startDate: '',
   endDate: '',
@@ -52,12 +56,33 @@ const EMPTY_FORM: AvailabilityCreateDto = {
   checkOutTime: '20:00',
 };
 
+const ARROW_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
 export default function AvailabilityManager({ car }: { car: CarDto }) {
   const { t, i18n } = useTranslation();
   const errorMessage = useApiErrorMessage();
   const { listing: listingLimits, pickupLeadHours } = useClientConfig();
 
-  const [month, setMonth] = useState(currentMonth());
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const monthParam = searchParams.get('month');
+  const month = monthParam && MONTH_PARAM.test(monthParam) ? monthParam : currentMonth();
+  const monthRef = useRef(month);
+  monthRef.current = month;
+  const goToMonth = useCallback(
+    (next: string) => {
+      if (next === monthRef.current) return;
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.set('month', next);
+          return params;
+        },
+        { state: location.state },
+      );
+    },
+    [setSearchParams, location.state],
+  );
   const [periods, setPeriods] = useState<AvailabilityDto[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
   const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);
@@ -295,6 +320,10 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
         return from && to ? { from, to } : null;
       })
       .filter((r): r is { from: Date; to: Date } => r != null);
+    const monthStart = `${month}-01`;
+    const firstDay = periods
+      .map((p) => (p.startDate < monthStart ? monthStart : p.startDate))
+      .sort()[0];
     // OJO: flatpickr rompe si enable/disable llegan === undefined (parseDateRules
     // hace .slice sobre undefined). Sólo seteamos la clave que corresponde.
     const opts: Options = {
@@ -302,8 +331,15 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       mode: 'single',
       clickOpens: false,
       showMonths: 1,
-      defaultDate: `${month}-01`,
-      onDayCreate: (_d, _s, _fp, dayElem) => {
+      defaultDate: monthStart,
+      // defaultDate also selects the 1st when it is enabled, and is dropped when no day is: clear it and jump explicitly.
+      onReady: (_dates, _str, fp) => {
+        fp.clear(false);
+        fp.jumpToDate(monthStart, false);
+      },
+      onMonthChange: (_dates, _str, fp) =>
+        goToMonth(`${fp.currentYear}-${String(fp.currentMonth + 1).padStart(2, '0')}`),
+      onDayCreate: (selected, _s, _fp, dayElem) => {
         const date = (dayElem as HTMLElement & { dateObj?: Date }).dateObj;
         if (!date) return;
         const d = ymd(date);
@@ -313,18 +349,36 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
           priceEl.className = 'fp-day-price';
           priceEl.textContent = compactPrice(seg.dayPrice);
           dayElem.appendChild(priceEl);
+          dayElem.setAttribute('role', 'button');
+          // One Tab stop for the whole grid; the arrows move between days.
+          if (d === (selected.length > 0 ? ymd(selected[0]) : firstDay)) dayElem.tabIndex = 0;
+          dayElem.addEventListener('keydown', (e: KeyboardEvent) => {
+            if (e.key === ' ') {
+              e.preventDefault();
+              dayElem.click();
+            } else if (e.key === 'Tab') {
+              // Flatpickr cancels Shift+Tab to focus its input, which here is a div: focus would be trapped.
+              e.stopPropagation();
+            } else if (e.key in ARROW_STEPS && !e.ctrlKey) {
+              // Flatpickr's own arrows change the month when they find no enabled day, and the focus is lost.
+              e.preventDefault();
+              e.stopPropagation();
+              const days = Array.from<Element>(dayElem.parentElement?.children ?? []);
+              const step = ARROW_STEPS[e.key];
+              let to = days.indexOf(dayElem) + step;
+              while (days[to]?.matches('.flatpickr-disabled, .prevMonthDay, .nextMonthDay')) to += step;
+              const target = days[to];
+              if (target instanceof HTMLElement) target.focus();
+            }
+          });
         }
-      },
-      onMonthChange: (_dates, _str, fp) => {
-        const ym = `${fp.currentYear}-${String(fp.currentMonth + 1).padStart(2, '0')}`;
-        setMonth(ym);
       },
     };
     if (enable.length > 0) opts.enable = enable;
     else opts.disable = [() => true];
     return opts;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periods, month]);
+  }, [periods, month, goToMonth]);
 
   const onCalendarDayClick = useCallback((dates: Date[]) => {
     if (dates.length === 0) return;
@@ -452,7 +506,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   }
 
   return (
-    <article className="card border-0 shadow-sm rounded-4 mb-4 bg-white" id="availabilityDisplaySection">
+    <article className="card ry-glass-flat rounded-4 mb-4" id="availabilityDisplaySection">
       <div className="card-body p-4">
         <div className="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
           <h2 className="h5 fw-semibold mb-0">{t('owner.availability.title')}</h2>
@@ -465,7 +519,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                 type="button"
                 className="btn btn-sm btn-outline-secondary"
                 aria-label={t('owner.availability.prevMonth')}
-                onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                onClick={() => goToMonth(shiftMonth(month, -1))}
               >
                 <i className="bi bi-chevron-left" aria-hidden="true" />
               </button>
@@ -476,7 +530,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                 type="button"
                 className="btn btn-sm btn-outline-secondary"
                 aria-label={t('owner.availability.nextMonth')}
-                onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                onClick={() => goToMonth(shiftMonth(month, 1))}
               >
                 <i className="bi bi-chevron-right" aria-hidden="true" />
               </button>
@@ -502,6 +556,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
               return (
               <div
                 key={key}
+                aria-current={highlightedKey === key ? 'true' : undefined}
                 className={`manage-period-card p-3 border rounded-3 bg-white d-flex align-items-center justify-content-between gap-2 flex-wrap${highlightedKey === key ? ' period-highlighted' : ''}`}
               >
                 <div className="d-flex align-items-center gap-2 min-w-0">
@@ -509,7 +564,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
                   <div className="min-w-0">
                     <span className="fw-medium d-block">{formatDateRange(p.startDate, p.endDate, i18n.language)}</span>
                     <span className="small text-secondary">
-                      ${p.dayPrice}/{t('owner.availability.perDay')} · {p.startPointStreet} {p.startPointNumber ?? ''} · {p.checkInTime}&ndash;{p.checkOutTime}
+                      {formatCurrency(p.dayPrice)}/{t('owner.availability.perDay')} · {p.startPointStreet} {p.startPointNumber ?? ''} · {p.checkInTime}&ndash;{p.checkOutTime}
                     </span>
                   </div>
                 </div>

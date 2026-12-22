@@ -139,7 +139,7 @@ export default function FlexibleDateControls({
             min={1}
             max={maxDays}
             step={1}
-            className={`form-control form-control-sm border-0 shadow-none js-flexdays-input ryden-no-spinner${hasDaysValue ? ' text-center' : ''}`}
+            className={`form-control form-control-sm border-0 shadow-none js-flexdays-input ry-flexdays-input ryden-no-spinner${hasDaysValue ? ' text-center' : ''}`}
             style={hasDaysValue ? { width: '3.5rem' } : undefined}
             placeholder={t('search.flexible.anyDays')}
             value={daysValue}

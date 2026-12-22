@@ -8,6 +8,8 @@ import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
 import { myCarsPageCount, useApiErrorMessage, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
+  MY_CARS_SORT_OPTIONS,
+  filtersToMyCarsSearchParams,
   hasActiveMyCarsFilters,
   myCarsBasePath,
   myCarsPageIndex,
@@ -29,8 +31,8 @@ function OwnerCarCardMedia({ coverUri, alt }: { coverUri?: string; alt: string }
       src={coverUri}
       size="thumb"
       alt={alt}
-      className="reservation-card__media"
-      style={{ objectFit: 'cover', backgroundColor: '#212529' }}
+      className="reservation-card__media bg-dark"
+      style={{ objectFit: 'cover' }}
       fallback={placeholder}
     />
   );
@@ -62,23 +64,14 @@ export default function MyCarsPage() {
   }, [list.isLoading, total, totalPages, pageIndex, searchParams, setSearchParams]);
 
   const activeFilters = hasActiveMyCarsFilters(searchParams);
-  const showFilters = items.length > 0 || activeFilters;
+  const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = myCarsBasePath(searchParams);
   const currentSort = filters.sort ?? 'date,desc';
   const firstItem = total != null && total > 0 ? pageIndex * 8 + 1 : 0;
   const lastItem = total != null ? Math.min((pageIndex + 1) * 8, total) : 0;
 
   const applyFilters = (next: MyCarsFilters) => {
-    const params = new URLSearchParams();
-    if (next.q) params.set('q', next.q);
-    next.status?.forEach((s) => params.append('listingStatus', s));
-    next.category?.forEach((c) => params.append('category', c));
-    next.transmission?.forEach((tr) => params.append('transmission', tr));
-    next.powertrain?.forEach((p) => params.append('powertrain', p));
-    if (next.priceMin !== undefined) params.set('priceMin', String(next.priceMin));
-    if (next.priceMax !== undefined) params.set('priceMax', String(next.priceMax));
-    next.rating?.forEach((r) => params.append('rating', r));
-    if (next.sort) params.set('sort', next.sort);
+    const params = filtersToMyCarsSearchParams(next);
     params.set('page', '0');
     setSearchParams(params);
   };
@@ -89,17 +82,17 @@ export default function MyCarsPage() {
 
   if (!ownerId) {
     return (
-      <main className="container pt-5 pb-4">
+      <div className="container pt-5 pb-4">
         <section className="reservation-management-header mb-4">
           <h1 className="h3 fw-bold mb-2">{t('owner.myCars.title')}</h1>
         </section>
         <div className="alert alert-warning" role="alert">{t('owner.errors.notAuthenticated')}</div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="container pt-5 pb-4">
+    <div className="container pt-5 pb-4">
       <section className="reservation-management-header mb-4 d-flex flex-wrap align-items-end justify-content-between gap-3">
         <div>
           <h1 className="h3 fw-bold mb-2">{t('owner.myCars.title')}</h1>
@@ -112,24 +105,25 @@ export default function MyCarsPage() {
       </section>
 
       {list.isError ? <div className="alert alert-danger" role="alert">{errorMessage(list.error)}</div> : null}
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
-
       {showFilters ? (
         <>
           <MyCarsFilterForm
-            initial={filters}
+            filters={filters}
             showClear={showMyCarsFilterClear(searchParams)}
-            onSubmit={applyFilters}
+            onChange={applyFilters}
           />
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h3 className="h6 mb-0">
-              {total != null && total > 0
-                ? t('myCars.resultsRange', { from: firstItem, to: lastItem, total })
-                : t('myCars.resultsCount', { count: 0 })}
-            </h3>
+            {total != null ? (
+              <h3 className="h6 mb-0">
+                {total > 0
+                  ? t('myCars.resultsRange', { from: firstItem, to: lastItem, count: total })
+                  : t('myCars.resultsCount', { count: 0 })}
+              </h3>
+            ) : null}
             {items.length > 0 ? (
               <SortBar
                 baseUrl={baseUrl}
+                options={MY_CARS_SORT_OPTIONS}
                 currentSort={currentSort}
                 wrapperClass="d-flex align-items-center gap-2 flex-wrap"
                 onSortChange={onSortChange}
@@ -138,6 +132,8 @@ export default function MyCarsPage() {
           </div>
         </>
       ) : null}
+
+      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
       {!list.isLoading && items.length === 0 && (
         <div className="search-empty-state text-center py-5">
@@ -177,7 +173,7 @@ export default function MyCarsPage() {
                   state={detailLink.state}
                   className="reservation-card text-decoration-none text-reset"
                 >
-                  <article className="card border-0 shadow-sm rounded-4 overflow-hidden reservation-card__surface position-relative">
+                  <article className="card ry-glass-flat rounded-4 overflow-hidden position-relative">
                     <span className={`position-absolute top-0 end-0 m-3 badge ${STATUS_BADGE[car.status]}`}>
                       {t(`owner.enums.status.${car.status}`)}
                     </span>
@@ -216,6 +212,6 @@ export default function MyCarsPage() {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }
