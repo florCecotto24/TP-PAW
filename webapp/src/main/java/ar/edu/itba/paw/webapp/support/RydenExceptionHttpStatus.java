@@ -7,6 +7,7 @@ import javax.ws.rs.core.Response;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
+import ar.edu.itba.paw.exception.admin.AdminCannotUnblockRefundDebtorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
@@ -108,6 +109,7 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof UserAlreadyAdminException
                 || exception instanceof AdminCannotBlockSelfException
                 || exception instanceof AdminCannotBlockGrantorException
+                || exception instanceof AdminCannotUnblockRefundDebtorException
                 || exception instanceof AdminCannotDemoteSelfException
                 || exception instanceof AdminCannotDemoteGrantorException
                 || exception instanceof LastAdminDeletionException

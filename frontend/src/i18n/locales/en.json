@@ -182,6 +182,7 @@
       "review.notAllowed": "This reservation can't be reviewed.",
       "admin.block.cannotBlockSelf": "You can't block yourself.",
       "admin.block.cannotBlockGrantor": "You can't block the user who granted you permissions.",
+      "admin.unblock.refundsOverdue": "This owner still owes overdue refund receipts. The block is lifted once they upload them.",
       "admin.promote.alreadyAdmin": "The user is already an admin.",
       "admin.pause.cannotPauseAdminCar": "You can't admin-pause a car owned by another administrator.",
       "admin.resume.cannotResumeOwnCar": "You can't release the pause of your own car: another administrator has to do it.",
