@@ -172,10 +172,6 @@ public class Review {
         return Optional.ofNullable(image);
     }
 
-    public void setImage(final Image image) {
-        this.image = image;
-    }
-
     @Override
     public boolean equals(final Object o) {
         if (this == o) {

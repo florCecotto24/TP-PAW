@@ -123,7 +123,7 @@ public class CarPictureServiceImpl implements CarPictureService {
         carService.lockForGalleryWrite(car.getOwnerId(), carId);
         final CarPicture picture = carPictureDao.getCarPictureById(pictureId)
                 .filter(found -> found.getCarId() == carId)
-                .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
+                .orElseThrow(CarPictureNotFoundException::new);
         final Long imageId = picture.getImageId();
         if (imageId != null && car.getStatus() == Car.Status.ACTIVE
                 && carPictureDao.countPhotosByCarId(carId) <= 1) {

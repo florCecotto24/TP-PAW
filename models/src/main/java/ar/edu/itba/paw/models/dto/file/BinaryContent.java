@@ -26,10 +26,6 @@ public final class BinaryContent {
         this.fileName = fileName;
     }
 
-    public static BinaryContent withoutFileName(final byte[] bytes, final String contentType) {
-        return new BinaryContent(bytes, contentType, null);
-    }
-
     /**
      * Returns the backing buffer directly (not a defensive copy): download payloads are large and
      * this value flows straight into the HTTP response. Callers must treat the array as read-only.

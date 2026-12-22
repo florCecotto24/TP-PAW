@@ -58,10 +58,6 @@ public final class VerificationCodePolicy {
         return codeTtl;
     }
 
-    public String getCodePatternString() {
-        return codePattern.pattern();
-    }
-
     /** A new random code of {@link #getCodeLength()} digits, leading zeros included. */
     public String newCode() {
         return String.format("%0" + codeLength + "d", RANDOM.nextInt((int) Math.pow(10, codeLength)));

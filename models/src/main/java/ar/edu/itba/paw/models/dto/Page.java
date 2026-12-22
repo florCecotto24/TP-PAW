@@ -52,12 +52,4 @@ public final class Page<T> {
     public boolean isHasNext() {
         return currentPage < getTotalPages() - 1;
     }
-
-    public int getFirstItemNumber() {
-        return currentPage * pageSize + 1;
-    }
-
-    public long getLastItemNumber() {
-        return Math.min((long) (currentPage + 1) * pageSize, totalItems);
-    }
 }

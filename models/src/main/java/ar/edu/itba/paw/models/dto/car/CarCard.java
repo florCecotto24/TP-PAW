@@ -169,15 +169,6 @@ public final class CarCard {
         return ratingAvg;
     }
 
-    /** True when the car has a current day price (i.e. at least one offered availability row). */
-    public boolean isHasListing() {
-        return dayPrice != null;
-    }
-
-    public String getStatusKey() {
-        return status != null ? status.name() : null;
-    }
-
     public int getMinimumRentalDays() {
         return minimumRentalDays;
     }

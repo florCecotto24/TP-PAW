@@ -84,10 +84,6 @@ public class CarBrand {
         return validated;
     }
 
-    public void setName(final String name) {
-        this.name = name;
-    }
-
     public void setValidated(final boolean validated) {
         this.validated = validated;
     }

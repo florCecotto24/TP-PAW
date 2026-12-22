@@ -82,13 +82,6 @@ public final class RestUriUtils {
                 .build();
     }
 
-    public static URI userDocumentsUri(final UriInfo uriInfo, final long userId) {
-        return uriInfo.getBaseUriBuilder()
-                .path("users").path(String.valueOf(userId))
-                .path("documents")
-                .build();
-    }
-
     public static URI userReviewsUri(final UriInfo uriInfo, final long userId) {
         return uriInfo.getBaseUriBuilder()
                 .path("reviews")
@@ -104,13 +97,6 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder()
                 .path("users").path(String.valueOf(userId))
                 .path("documents").path(documentType)
-                .build();
-    }
-
-    public static URI userFavoriteCarUri(final UriInfo uriInfo, final long userId, final long carId) {
-        return uriInfo.getBaseUriBuilder()
-                .path("users").path(String.valueOf(userId))
-                .path("favorites").path(String.valueOf(carId))
                 .build();
     }
 

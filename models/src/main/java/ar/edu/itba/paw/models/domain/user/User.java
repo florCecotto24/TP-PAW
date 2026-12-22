@@ -521,10 +521,6 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
-    public void setPasswordVersion(final int passwordVersion) {
-        this.passwordVersion = passwordVersion;
-    }
-
     public void bumpPasswordVersion() {
         this.passwordVersion++;
     }

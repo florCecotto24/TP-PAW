@@ -26,9 +26,6 @@ public final class WallDateTimeParsing {
     /** Human-readable range labels in the car detail UI. */
     public static final DateTimeFormatter WALL_DISPLAY_DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    /** Day-only labels (listing availability windows). */
-    public static final DateTimeFormatter WALL_DISPLAY_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-
     /**
      * Parses a wall-local date-time from forms (ISO-8601 local, typically {@code yyyy-MM-ddTHH:mm}) to UTC.
      *

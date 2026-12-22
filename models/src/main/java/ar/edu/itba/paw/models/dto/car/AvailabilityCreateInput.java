@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.models.dto.car;
 
-
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -46,7 +45,7 @@ public final class AvailabilityCreateInput {
         this.checkOutTime = Objects.requireNonNull(checkOutTime, "checkOutTime");
         this.periods = List.copyOf(Objects.requireNonNull(periods, "periods"));
         // periodPrices is positional vs periods and MAY contain nulls (callers fall back to
-        // pricePerDay via effectivePriceAt). List.copyOf rejects nulls, so use a null-tolerant
+        // pricePerDay). List.copyOf rejects nulls, so use a null-tolerant
         // unmodifiable copy.
         this.periodPrices = periodPrices == null
                 ? List.of()
@@ -72,19 +71,4 @@ public final class AvailabilityCreateInput {
     public List<AvailabilityPeriod> periods() { return periods; }
 
     public List<BigDecimal> periodPrices() { return periodPrices; }
-
-    /**
-     * Per-period price with fallback to {@link #pricePerDay()} when the slot at {@code index}
-     * is missing or {@code null}. Centralises the formula previously inlined in the controller
-     * loop (and re-inlined inside {@code createCarAvailabilityPeriods}).
-     */
-    public BigDecimal effectivePriceAt(final int index) {
-        if (index >= 0 && index < periodPrices.size()) {
-            final BigDecimal slot = periodPrices.get(index);
-            if (slot != null) {
-                return slot;
-            }
-        }
-        return pricePerDay;
-    }
 }
