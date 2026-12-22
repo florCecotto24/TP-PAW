@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
-import { Avatar } from '../../../components/ryden';
+import { Avatar, ConfirmModal } from '../../../components/ryden';
 import { apiErrorMessage } from '../../../api/apiErrorMessage';
 import { ApiError } from '../../../api/client';
 import { profilePictureAssetUrl } from '../../../api/uri';
@@ -21,6 +21,7 @@ export default function ProfilePictureCard({
   const pictureLink = hasPicture ? (profilePictureAssetUrl(user.links) ?? undefined) : undefined;
   const fileRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
 
   function pictureErrorMessage(err: unknown, picked?: File): string {
@@ -101,7 +102,7 @@ export default function ProfilePictureCard({
                 className="profile-avatar-menu__item profile-avatar-menu__item--danger"
                 onClick={() => {
                   setMenuOpen(false);
-                  remove.mutate();
+                  setShowRemoveConfirm(true);
                 }}
                 disabled={remove.isPending}
               >
@@ -147,6 +148,28 @@ export default function ProfilePictureCard({
           {pictureErrorMessage(upload.error ?? remove.error, upload.error ? upload.variables : undefined)}
         </div>
       )}
+
+      <ConfirmModal
+        id="profileRemovePictureModal"
+        title={t('profile.photo.remove')}
+        message={t('profile.photo.removeConfirm')}
+        action="#"
+        cancelLabel={t('profile.common.cancel')}
+        confirmLabel={t('profile.photo.remove')}
+        variant="danger"
+        confirmButtonClass="btn btn-danger"
+        focusCancel
+        busy={remove.isPending}
+        open={showRemoveConfirm}
+        onOpenChange={(open) => {
+          if (!open) setShowRemoveConfirm(false);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setShowRemoveConfirm(false);
+          remove.mutate();
+        }}
+      />
     </div>
   );
 }

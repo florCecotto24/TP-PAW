@@ -1,16 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import MyProfilePage from './MyProfilePage';
-import { fetchUser, uploadProfilePicture } from './api';
+import { deleteProfilePicture, fetchUser, uploadProfilePicture } from './api';
 import type { UserDto } from './types';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
+  deleteProfilePicture: vi.fn(),
   fetchUser: vi.fn(),
   uploadProfilePicture: vi.fn(),
 }));
@@ -178,5 +179,42 @@ describe('MyProfilePage', () => {
 
     // 3.Assert
     expect(screen.getByLabelText('search')).toHaveTextContent('');
+  });
+
+  it('testClickingRemoveProfilePictureOpensConfirmationBeforeDeleting', () => {
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    vi.mocked(deleteProfilePicture).mockRejectedValue(new Error('should not delete before confirmation'));
+    renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar foto' }));
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar foto' }));
+
+    // 3.Assert
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('¿Querés quitar tu foto de perfil?')).toBeInTheDocument();
+    expect(screen.queryByText('Foto de perfil eliminada.')).toBeNull();
+  });
+
+  it('testConfirmingProfilePictureRemovalDeletesPictureAndUpdatesSession', async () => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockResolvedValue({ ...userDto(`${USER_URI}/profile-picture?v=1`), hasProfilePicture: false });
+    vi.mocked(deleteProfilePicture).mockImplementation(async (user) => {
+      if (user.links.self !== USER_URI) throw new Error('unexpected delete');
+    });
+    renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar foto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar foto' }));
+    const dialog = screen.getByRole('dialog');
+
+    // 2.Act
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Quitar foto' }));
+
+    // 3.Assert
+    expect(await screen.findByText('Foto de perfil eliminada.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(useSessionStore.getState().currentUser?.hasProfilePicture).toBe(false),
+    );
   });
 });
