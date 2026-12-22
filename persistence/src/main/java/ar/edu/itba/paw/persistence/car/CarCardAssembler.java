@@ -20,8 +20,8 @@ import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
 /**
  * Turns a page of car ids (already filtered, ordered and paginated in SQL) into {@link CarCard}s: one
  * {@code JOIN FETCH} for the catalog labels and one batch lookup of the cover pictures, so a page costs at most
- * three queries whatever its size. Shared by the owner's cards ({@link CarJpaDao}) and the public search
- * ({@link CarSearchJpaDao}).
+ * three queries whatever its size. Shared by the owner's cards ({@link CarJpaDao}), the public search
+ * ({@link CarSearchJpaDao}) and the favorites ({@link FavCarJpaDao}).
  */
 @Component
 class CarCardAssembler {

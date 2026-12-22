@@ -13,11 +13,8 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -53,23 +50,11 @@ public class CarSearchJpaDao implements CarSearchDao {
     @PersistenceContext
     private EntityManager em;
 
-    /**
-     * Cross-aggregate DAOs, on purpose: similar cars read cover pictures and prices in batch
-     * ({@code findXxxByCarIds}), so a page stays at three queries instead of one per car.
-     */
-    private final CarPictureDao carPictureDao;
-    private final CarAvailabilityDao carAvailabilityDao;
     private final CarCardAssembler cardAssembler;
     private final Clock clock;
 
     @Autowired
-    public CarSearchJpaDao(
-            final CarPictureDao carPictureDao,
-            final CarAvailabilityDao carAvailabilityDao,
-            final CarCardAssembler cardAssembler,
-            final Clock clock) {
-        this.carPictureDao = carPictureDao;
-        this.carAvailabilityDao = carAvailabilityDao;
+    public CarSearchJpaDao(final CarCardAssembler cardAssembler, final Clock clock) {
         this.cardAssembler = cardAssembler;
         this.clock = clock;
     }
@@ -89,74 +74,19 @@ public class CarSearchJpaDao implements CarSearchDao {
         if (anchorOpt.isEmpty()) {
             return List.of();
         }
-        final Car ref = anchorOpt.get();
-
-        final Car.Type refType = ref.getType();
+        final Car.Type refType = anchorOpt.get().getType();
         final Map<String, Object> params = new HashMap<>();
+        final StringBuilder sql = new StringBuilder("SELECT c.id, from_price.min_price ")
+                .append(browseFromWhere(params, browseWallDate, excludeOwnerUserId, null))
+                .append("AND c.id <> :carId ");
         params.put("carId", carId);
-
-        final StringBuilder idSql = new StringBuilder(
-                "SELECT c.id FROM cars c "
-                + CarQueries.OWNER_NOT_BLOCKED_JOIN
-                + "JOIN car_models cm ON cm.id = c.model_id AND cm.validated = TRUE "
-                + "JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
-                + "WHERE c.status = '" + CarQueries.STATUS_ACTIVE + "' "
-                + "AND c.id <> :carId "
-                + "AND EXISTS (SELECT 1 FROM car_availability la WHERE la.car_id = c.id "
-                + "AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
-                + "AND " + CarQueries.decidesSomeDay("la", "firstBookableDay") + ") ");
-        params.put("firstBookableDay", firstBookableDay(browseWallDate));
         if (refType != null) {
-            idSql.append("AND UPPER(cm.type) = :refType ");
+            sql.append("AND UPPER(cm.type) = :refType ");
             params.put("refType", refType.name());
         }
-        if (excludeOwnerUserId != null) {
-            idSql.append("AND c.owner_id <> :excludeOwnerUserId ");
-            params.put("excludeOwnerUserId", excludeOwnerUserId);
-        }
-        idSql.append("ORDER BY c.rating_avg DESC NULLS LAST, c.id ASC LIMIT :limit");
+        sql.append("ORDER BY c.rating_avg DESC NULLS LAST, c.id ASC LIMIT :limit");
         params.put("limit", Math.max(1, limit));
-
-        // The id-only query already encodes browse eligibility (active, some day still offered,
-        // validated brand/model, owner not blocked, same type, optional exclude-owner).
-        // Cap at the exact limit — no overfetch for a filter that only drops hard-deleted races.
-        @SuppressWarnings("unchecked")
-        final List<Number> ids = bindParams(em.createNativeQuery(idSql.toString()), params)
-                .getResultList();
-
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-
-        final List<Long> idLongs = ids.stream().map(Number::longValue).collect(Collectors.toList());
-        @SuppressWarnings("unchecked")
-        final List<Car> cars = em.createQuery(
-                        "FROM Car c LEFT JOIN FETCH c.carModel cm LEFT JOIN FETCH cm.brand "
-                        + "WHERE c.id IN :ids", Car.class)
-                .setParameter("ids", idLongs)
-                .getResultList();
-
-        final Map<Long, Car> carById = cars.stream().collect(Collectors.toMap(Car::getId, Function.identity()));
-
-        // Cover image and "from" price are owned by other DAOs; delegate to them.
-        final Map<Long, Long> imageMap = carPictureDao.findCoverPictureIdsByCarIds(idLongs);
-        final Map<Long, BigDecimal> priceMap = carAvailabilityDao.findMinOfferedDayPriceByCarIds(idLongs);
-
-        return idLongs.stream()
-                .limit(limit)
-                .map(carById::get)
-                .filter(Objects::nonNull)
-                .map(c -> CarCard.builder()
-                        .carId(c.getId())
-                        .brand(c.getBrand())
-                        .model(c.getModel())
-                        .coverPictureId(imageMap.getOrDefault(c.getId(), 0L))
-                        .dayPrice(priceMap.get(c.getId()))
-                        .status(c.getStatus())
-                        .ratingAvg(c.getRatingAvg().orElse(null))
-                        .year(c.getYear().orElse(null))
-                        .build())
-                .collect(Collectors.toList());
+        return loadCarCards(sql.toString(), params);
     }
 
     @Override

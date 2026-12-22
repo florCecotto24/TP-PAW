@@ -18,8 +18,8 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 public interface CarSearchDao {
 
     /**
-     * Returns at most {@code limit} active cars with the same type/powertrain/transmission as the reference car,
-     * excluding the reference car and optionally the owner.
+     * Returns at most {@code limit} bookable cars of the same type as the reference car, best rated first,
+     * excluding the reference car and optionally the cars of one owner.
      */
     List<CarCard> findSimilarCarCards(long carId, int limit, LocalDate browseWallDate, Long excludeOwnerUserId);
 

@@ -1,13 +1,11 @@
 package ar.edu.itba.paw.persistence.car;
 
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +21,6 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.car.FavCar;
 import ar.edu.itba.paw.models.domain.car.FavCarId;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -39,14 +36,16 @@ public class FavCarJpaDao implements FavCarDao {
     private EntityManager em;
 
     /**
-     * Gives the minimum day price of the favourites page in one batch lookup, so the {@code CarCard} page
-     * costs a fixed number of queries; the covers come from {@link CarCoverPictures}.
+     * Gives the "from" price of the favourites page in one batch lookup, so the {@code CarCard} page
+     * costs a fixed number of queries.
      */
     private final CarAvailabilityDao carAvailabilityDao;
+    private final CarCardAssembler cardAssembler;
 
     @Autowired
-    public FavCarJpaDao(final CarAvailabilityDao carAvailabilityDao) {
+    public FavCarJpaDao(final CarAvailabilityDao carAvailabilityDao, final CarCardAssembler cardAssembler) {
         this.carAvailabilityDao = carAvailabilityDao;
+        this.cardAssembler = cardAssembler;
     }
 
     @Override
@@ -196,12 +195,8 @@ public class FavCarJpaDao implements FavCarDao {
     }
 
     /**
-     * Real "1+1" pattern:
-     *   1. NATIVE query to fetch only the favourited car IDs ordered by favorited_at (the only
-     *      reason native SQL is needed here is the dialect-specific LIMIT/OFFSET pagination).
-     *   2. JPQL with JOIN FETCH hydrates the Car entities (and their CarModel + CarBrand).
-     *   3. Cover image and "from" day price are asked to the DAOs that own those entities,
-     *      so this DAO never touches car_pictures or car_availability directly.
+     * The favourited car ids come ordered and paginated from {@link #findFavoriteCarIdsWindow}; the "from" price is
+     * asked to the DAO that owns it and {@link CarCardAssembler} builds the same cards the search returns.
      */
     private List<CarCard> loadFavoriteCarCardsWindow(
             final long userId,
@@ -213,48 +208,8 @@ public class FavCarJpaDao implements FavCarDao {
             return List.of();
         }
 
-        final List<Car> cars = em.createQuery(
-                        "FROM Car c "
-                                + "JOIN FETCH c.owner "
-                                + "LEFT JOIN FETCH c.carModel cm "
-                                + "LEFT JOIN FETCH cm.brand "
-                                + "WHERE c.id IN :ids",
-                        Car.class)
-                .setParameter("ids", orderedIds)
-                .getResultList();
-        final Map<Long, Car> byId = new HashMap<>(cars.size());
-        for (final Car c : cars) {
-            byId.put(c.getId(), c);
-        }
-        final Set<Long> carIdSet = new LinkedHashSet<>(orderedIds);
-        final Map<Long, Long> coverByCar = CarCoverPictures.byCarIds(em, carIdSet);
-        final Map<Long, BigDecimal> priceByCar = carAvailabilityDao.findMinOfferedDayPriceByCarIds(carIdSet);
-
-        final List<CarCard> result = new ArrayList<>(orderedIds.size());
-        for (final Long id : orderedIds) {
-            final Car c = byId.get(id);
-            if (c == null) {
-                continue;
-            }
-            final CarModel model = c.getCarModel().orElse(null);
-            final boolean modelValidated = model != null && model.isValidated();
-            final String brand = model == null || model.getBrand() == null ? null : model.getBrand().getName();
-            final String modelName = model == null ? null : model.getName();
-            result.add(CarCard.builder()
-                    .carId(c.getId())
-                    .brand(brand)
-                    .model(modelName)
-                    .coverPictureId(coverByCar.getOrDefault(c.getId(), 0L))
-                    .dayPrice(priceByCar.get(c.getId()))
-                    .status(c.getStatus())
-                    .ratingAvg(c.getRatingAvg().orElse(null))
-                    .modelPendingValidation(!modelValidated)
-                    .minimumRentalDays(c.getMinimumRentalDays())
-                    .year(c.getYear().orElse(null))
-                    .ownerId(c.getOwnerId())
-                    .build());
-        }
-        return result;
+        return cardAssembler.assemble(
+                orderedIds, carAvailabilityDao.findMinOfferedDayPriceByCarIds(orderedIds));
     }
 
     @Override

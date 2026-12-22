@@ -367,6 +367,30 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindSimilarCarCardsBringTheOwnerAndMinimumRentalDays() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long referenceId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long similarId = insertCar(
+                ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = 4 WHERE id = ?", similarId);
+        insertAvailability(similarId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered",
+                OffsetDateTime.parse("2026-04-01T10:00:00Z"));
+
+        // 2. Act
+        final List<CarCard> similar =
+                searchDao.findSimilarCarCards(referenceId, 10, LocalDate.of(2026, 6, 2), null);
+
+        // 3. Assert
+        Assertions.assertEquals(1, similar.size());
+        Assertions.assertEquals(Long.valueOf(ownerId), similar.get(0).getOwnerId());
+        Assertions.assertEquals(4, similar.get(0).getMinimumRentalDays());
+        Assertions.assertFalse(similar.get(0).isModelPendingValidation());
+        Assertions.assertEquals(new BigDecimal("100.00"), similar.get(0).getDayPrice());
+    }
+
+    @Test
     void testGetCheapestCarCardsOrdersAndPricesWithoutExpiredPeriods() {
         // 1. Arrange
         final long modelId = insertModel("Toyota", "Corolla");

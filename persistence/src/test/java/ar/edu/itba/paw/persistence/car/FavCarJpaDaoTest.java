@@ -220,6 +220,24 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindFavoriteCarCardsBringTheOwnerAndMinimumRentalDays() {
+        // 1. Arrange
+        final long carId = insertCar("FAV006", "active");
+        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = 4 WHERE id = ?", carId);
+        jdbcTemplate.update("UPDATE car_models SET validated = FALSE WHERE id = ?", modelId);
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act
+        final Page<CarCard> page = dao.findFavoriteCarCards(viewerId, Set.of(Car.Status.ACTIVE), 0, 10);
+
+        // 3. Assert
+        final CarCard card = page.getContent().get(0);
+        Assertions.assertEquals(Long.valueOf(ownerId), card.getOwnerId());
+        Assertions.assertEquals(4, card.getMinimumRentalDays());
+        Assertions.assertTrue(card.isModelPendingValidation());
+    }
+
+    @Test
     void testFindFavoriteCarCardsTotalCountIgnoresFavoritesPointingToFilteredStatuses() {
         // 1. Arrange
         final long activeCarId = insertCar("FAVC01", "active");
