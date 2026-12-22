@@ -1,7 +1,9 @@
 package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,7 @@ class FavCarServiceImplTest {
     private static final long CAR_ID = 7L;
     private static final long OWNER_ID = 11L;
     private static final long OTHER_USER_ID = 22L;
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-05-01T12:00:00Z");
 
     @Mock
     private FavCarDao favCarDao;
@@ -50,7 +53,8 @@ class FavCarServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new FavCarServiceImpl(favCarDao, carService, carMarketInsightService);
+        service = new FavCarServiceImpl(
+                favCarDao, carService, carMarketInsightService, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
     }
 
     private Car carOwnedBy(final long ownerUserId) {
@@ -150,7 +154,7 @@ class FavCarServiceImplTest {
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(carOwnedBy(OWNER_ID)));
         Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
         Mockito.doThrow(new DataIntegrityViolationException("fav_cars primary key"))
-                .when(favCarDao).addFavorite(Mockito.eq(CAR_ID), Mockito.eq(OTHER_USER_ID), Mockito.notNull());
+                .when(favCarDao).addFavorite(CAR_ID, OTHER_USER_ID, NOW);
 
         // 2. Act
         final FavoriteValidationException ex = Assertions.assertThrows(FavoriteValidationException.class,

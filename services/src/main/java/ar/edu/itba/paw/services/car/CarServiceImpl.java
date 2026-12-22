@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -103,6 +104,7 @@ public class CarServiceImpl implements CarService {
     private final ReservationService reservationService;
     private final CarModelService carModelService;
     private final CarPictureService carPictureService;
+    private final Clock clock;
 
     @Autowired
     public CarServiceImpl(
@@ -121,7 +123,8 @@ public class CarServiceImpl implements CarService {
             final CarExhaustionRowProcessor carExhaustionRowProcessor,
             @Lazy final ReservationService reservationService,
             final CarModelService carModelService,
-            final CarPictureService carPictureService) {
+            final CarPictureService carPictureService,
+            final Clock clock) {
         this.carDao = carDao;
         this.carSearchDao = carSearchDao;
         this.userService = userService;
@@ -138,6 +141,7 @@ public class CarServiceImpl implements CarService {
         this.reservationService = reservationService;
         this.carModelService = carModelService;
         this.carPictureService = carPictureService;
+        this.clock = clock;
     }
 
     @Override
@@ -227,7 +231,7 @@ public class CarServiceImpl implements CarService {
             car.setInsuranceFile(stored);
         }
         car.setStatus(statusByRequirements(car, owner));
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
         return car;
     }
 
@@ -275,7 +279,7 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public void lockForGalleryWrite(final long ownerId, final long carId) {
         userService.getUserByIdForUpdate(ownerId);
-        carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.setUpdatedAt(OffsetDateTime.now()));
+        carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.setUpdatedAt(OffsetDateTime.now(clock)));
     }
 
     @Override
@@ -875,7 +879,7 @@ public class CarServiceImpl implements CarService {
         } else {
             car.setDescription(null);
         }
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
     }
 
     @Override
@@ -923,7 +927,7 @@ public class CarServiceImpl implements CarService {
             return false;
         }
         car.pauseByAdmin();
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
         return true;
     }
 
@@ -937,9 +941,9 @@ public class CarServiceImpl implements CarService {
             throw new CarNotAdminPausedException(carId);
         }
         car.releaseAdminPause(statusAfterAdminPause(car));
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
         if (car.getStatus() == Car.Status.UNAVAILABLE) {
-            republishIfBookable(carId, Instant.now());
+            republishIfBookable(carId, Instant.now(clock));
         }
     }
 
@@ -961,12 +965,12 @@ public class CarServiceImpl implements CarService {
         return clearedByModel;
     }
 
-    private static void removeModel(final Car car) {
+    private void removeModel(final Car car) {
         car.setCarModel(null);
         if (car.getStatus() == Car.Status.ACTIVE || car.getStatus() == Car.Status.UNAVAILABLE) {
             car.setStatus(Car.Status.LACK_DOC);
         }
-        car.setUpdatedAt(OffsetDateTime.now());
+        car.setUpdatedAt(OffsetDateTime.now(clock));
     }
 
     @Override
@@ -977,7 +981,7 @@ public class CarServiceImpl implements CarService {
                 .map(Car::getId)
                 .sorted()
                 .forEach(carId -> carDao.getCarByIdForUpdate(carId).ifPresent(cars::add));
-        final OffsetDateTime now = OffsetDateTime.now();
+        final OffsetDateTime now = OffsetDateTime.now(clock);
         cars.forEach(car -> car.setUpdatedAt(now));
         final List<Long> unavailable = cars.stream()
                 .filter(car -> car.getStatus() == Car.Status.UNAVAILABLE)
@@ -999,7 +1003,7 @@ public class CarServiceImpl implements CarService {
             public void afterCommit() {
                 for (final long carId : carIds) {
                     try {
-                        carExhaustionRowProcessor.republishInNewTransaction(carId, Instant.now());
+                        carExhaustionRowProcessor.republishInNewTransaction(carId, Instant.now(clock));
                     } catch (final RuntimeException e) {
                         LOGGER.atError().setCause(e).addArgument(carId)
                                 .log("Failed to republish the car id={} after its model was approved");

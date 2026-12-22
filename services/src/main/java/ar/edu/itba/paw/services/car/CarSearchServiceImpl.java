@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.car;
 
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -43,13 +44,16 @@ public class CarSearchServiceImpl implements CarSearchService {
 
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final LocationService locationService;
+    private final Clock clock;
 
     @Autowired
     public CarSearchServiceImpl(
             final ReservationTimingPolicy reservationTimingPolicy,
-            final LocationService locationService) {
+            final LocationService locationService,
+            final Clock clock) {
         this.reservationTimingPolicy = reservationTimingPolicy;
         this.locationService = locationService;
+        this.clock = clock;
     }
 
     @Override
@@ -146,7 +150,7 @@ public class CarSearchServiceImpl implements CarSearchService {
     @Override
     public LocalDate publicBrowseMinBookableWallDate() {
         return LocalDate.ofInstant(
-                Instant.now().plus(reservationTimingPolicy.getPickupLeadHours(), ChronoUnit.HOURS),
+                Instant.now(clock).plus(reservationTimingPolicy.getPickupLeadHours(), ChronoUnit.HOURS),
                 AppTimezone.WALL_ZONE);
     }
 

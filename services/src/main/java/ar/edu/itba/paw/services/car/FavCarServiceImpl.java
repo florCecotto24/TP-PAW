@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -35,15 +36,18 @@ public class FavCarServiceImpl implements FavCarService {
     private final FavCarDao favCarDao;
     private final CarService carService;
     private final CarMarketInsightService carMarketInsightService;
+    private final Clock clock;
 
     @Autowired
     public FavCarServiceImpl(
             final FavCarDao favCarDao,
             final CarService carService,
-            final CarMarketInsightService carMarketInsightService) {
+            final CarMarketInsightService carMarketInsightService,
+            final Clock clock) {
         this.favCarDao = favCarDao;
         this.carService = carService;
         this.carMarketInsightService = carMarketInsightService;
+        this.clock = clock;
     }
 
     @Override
@@ -60,7 +64,7 @@ public class FavCarServiceImpl implements FavCarService {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED);
         }
         try {
-            favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
+            favCarDao.addFavorite(carId, userId, OffsetDateTime.now(clock));
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent request inserted the same (car, user) pair first: same 409 as above.
             throw FavoriteValidationException.wrapping(ex, MessageKeys.FAV_CAR_ALREADY_FAVORITED);
