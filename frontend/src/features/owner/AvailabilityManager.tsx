@@ -557,7 +557,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
               <div
                 key={key}
                 aria-current={highlightedKey === key ? 'true' : undefined}
-                className={`manage-period-card p-3 border rounded-3 bg-white d-flex align-items-center justify-content-between gap-2 flex-wrap${highlightedKey === key ? ' period-highlighted' : ''}`}
+                className={`manage-period-card p-3 border rounded-3 bg-light d-flex align-items-center justify-content-between gap-2 flex-wrap${highlightedKey === key ? ' period-highlighted' : ''}`}
               >
                 <div className="d-flex align-items-center gap-2 min-w-0">
                   <i className="bi bi-calendar-range text-primary flex-shrink-0" aria-hidden="true" />
