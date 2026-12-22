@@ -25,6 +25,7 @@ import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -266,10 +267,28 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange — the range starts on days no period offers; a row priced 0 would break the price check
         givenCarRows(row(1L, aug(5), aug(10), OLDER));
         givenOwnerNotBlocked();
-        givenInsert(aug(1), aug(10), PRICE, CarAvailability.Kind.WITHDRAWN);
+        final CarAvailability inserted = givenInsert(aug(1), aug(10), PRICE, CarAvailability.Kind.WITHDRAWN);
+
+        // 2. Act
+        final CarAvailability result = carAvailabilityService.applyOwnerWithdrawRangeByCar(CAR_ID, aug(1), aug(10));
+
+        // 3. Assert
+        Assertions.assertSame(inserted, result);
+    }
+
+    @Test
+    public void testWithdrawingARangeWithNoOfferedDayIsRejected() {
+        // 1. Arrange — a newer withdrawal already masks the only period of the range
+        final CarAvailability withdrawn = CarAvailability.builder()
+                .id(2L).car(Mockito.mock(Car.class)).startInclusive(aug(1)).endInclusive(aug(20))
+                .kind(CarAvailability.Kind.WITHDRAWN).createdAt(NEWER)
+                .build();
+        givenCarRows(row(1L, aug(5), aug(10), OLDER), withdrawn);
+        givenOwnerNotBlocked();
 
         // 2. Act / 3. Assert
-        Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawRangeByCar(CAR_ID, aug(1), aug(10)));
+        Assertions.assertThrows(CarAvailabilityNothingToWithdrawException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawRangeByCar(CAR_ID, aug(5), aug(10)));
     }
 
     @Test

@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.car;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -233,7 +234,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     @Override
     @Transactional
-    public void applyOwnerWithdrawRangeByCar(
+    public CarAvailability applyOwnerWithdrawRangeByCar(
             final long carId,
             final LocalDate startInclusive,
             final LocalDate endInclusive) {
@@ -250,11 +251,11 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         rejectIfReservationsOverlapAnyChunkByCar(carId, withdrawnChunks,
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
 
-        // The WITHDRAWN row copies the terms of the first offered day in the range (they are never shown).
-        // A range with no offered day has nothing to withdraw.
-        final Optional<CarAvailability> template = firstOfferedRowInRange(
-                carAvailabilityDao.findByCarId(carId), startInclusive, endInclusive);
-        template.ifPresent(row -> insertRow(carId, withdrawnChunks.get(0), row, CarAvailability.Kind.WITHDRAWN));
+        // The WITHDRAWN row copies the terms of the first offered day in the range: its columns are not nullable.
+        final CarAvailability template = firstOfferedRowInRange(
+                carAvailabilityDao.findByCarId(carId), startInclusive, endInclusive)
+                .orElseThrow(CarAvailabilityNothingToWithdrawException::new);
+        return insertRow(carId, withdrawnChunks.get(0), template, CarAvailability.Kind.WITHDRAWN);
     }
 
     @Override

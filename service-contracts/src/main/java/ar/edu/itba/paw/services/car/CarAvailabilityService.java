@@ -73,11 +73,17 @@ public interface CarAvailabilityService {
     void applyOwnerWithdrawByCar(long carId, long availabilityId);
 
     /**
-     * Soft-deletes a contiguous wall-day range by inserting a {@link CarAvailability.Kind#WITHDRAWN}
-     * row for {@code [startInclusive, endInclusive]}. Used when the owner calendar shows merged
-     * effective segments that may be narrower than a stored availability row.
+     * Withdraws a contiguous wall-day range, whatever periods its days come from, by creating a
+     * {@link CarAvailability.Kind#WITHDRAWN} row for {@code [startInclusive, endInclusive]}.
+     *
+     * @return the created row
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when the dates are out of order
+     * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
+     *         overlaps the range
+     * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException when the car offers none
+     *         of those days
      */
-    void applyOwnerWithdrawRangeByCar(long carId, LocalDate startInclusive, LocalDate endInclusive);
+    CarAvailability applyOwnerWithdrawRangeByCar(long carId, LocalDate startInclusive, LocalDate endInclusive);
 
     /**
      * Parses ISO wall dates and withdraws the inclusive range for the car owner calendar.

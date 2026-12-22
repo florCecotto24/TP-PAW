@@ -6,11 +6,13 @@ import java.time.LocalTime;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Null;
 import javax.validation.constraints.Pattern;
 
 import org.springframework.format.annotation.DateTimeFormat;
 
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 import ar.edu.itba.paw.webapp.validation.constraint.car.AvailabilityPatchHasField;
 import ar.edu.itba.paw.webapp.validation.constraint.car.EndDateOnOrAfterStartDate;
@@ -21,14 +23,19 @@ import ar.edu.itba.paw.webapp.validation.constraint.reservation.CheckOutAfterChe
 /** REST body for availability create/edit ({@code AvailabilityCreateDto}). */
 @AvailabilityPatchHasField(groups = ValidationGroups.OnPatchAvailability.class)
 @CheckOutAfterCheckIn(groups = ValidationGroups.OnCreateListing.class)
-@EndDateOnOrAfterStartDate(groups = ValidationGroups.OnCreateListing.class)
+@EndDateOnOrAfterStartDate(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
 public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
 
-    @NotNull(groups = ValidationGroups.OnCreateListing.class)
+    /** What a {@code POST} creates: {@code offered} (also when absent) or {@code withdrawn}. */
+    @Pattern(regexp = "offered|withdrawn", message = "{validation.availability.kind.unknown}")
+    @Null(message = "{validation.availability.kind.fixed}", groups = ValidationGroups.OnPatchAvailability.class)
+    private String kind;
+
+    @NotNull(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate startDate;
 
-    @NotNull(groups = ValidationGroups.OnCreateListing.class)
+    @NotNull(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate endDate;
 
@@ -100,6 +107,19 @@ public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
         if (checkOutTime == null) {
             checkOutTime = current.getCheckOutTime();
         }
+    }
+
+    /** Whether the body withdraws days instead of offering them. */
+    public boolean withdraws() {
+        return CarRestEnums.toRestName(CarAvailability.Kind.WITHDRAWN).equals(kind);
+    }
+
+    public String getKind() {
+        return kind;
+    }
+
+    public void setKind(final String kind) {
+        this.kind = kind;
     }
 
     public LocalDate getStartDate() {

@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.net.URI;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
@@ -104,16 +103,21 @@ public final class CarAvailabilityHttpSupport {
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         requireCarExists(carId);
+        if (form.withdraws()) {
+            formValidationSupport.validate(form, ValidationGroups.OnWithdrawAvailability.class);
+            return created(carAvailabilityService.applyOwnerWithdrawRangeByCar(
+                    carId, form.getStartDate(), form.getEndDate()), uriInfo);
+        }
         form.applyCreateDefaults();
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final List<CarAvailability> created = carAvailabilityService.createListing(
                 viewer.getUserId(), carId, toInput(form), Instant.now());
-        final CarAvailability availability = created.get(created.size() - 1);
-        final URI location = uriInfo.getBaseUriBuilder()
-                .path("cars").path(String.valueOf(carId))
-                .path("availabilities").path(String.valueOf(availability.getId()))
-                .build();
-        return Response.created(location)
+        return created(created.get(created.size() - 1), uriInfo);
+    }
+
+    private static Response created(final CarAvailability availability, final UriInfo uriInfo) {
+        return Response.created(RestUriUtils.carAvailabilityUri(
+                        uriInfo, availability.getCarId(), availability.getId()))
                 .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                 .entity(AvailabilityPrivateDto.from(availability, uriInfo))
                 .build();

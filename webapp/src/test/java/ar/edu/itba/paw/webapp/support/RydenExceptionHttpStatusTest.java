@@ -12,6 +12,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
@@ -166,6 +167,15 @@ class RydenExceptionHttpStatusTest {
 
         // 2.Act / 3.Assert
         assertEquals(Response.Status.BAD_REQUEST, RydenExceptionHttpStatus.statusFor(empty));
+    }
+
+    @Test
+    void testWithdrawingDaysThatAreNotOfferedIsAConflict() {
+        // 1.Arrange
+        final CarAvailabilityNothingToWithdrawException nothing = new CarAvailabilityNothingToWithdrawException();
+
+        // 2.Act / 3.Assert
+        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(nothing));
     }
 
     @Test

@@ -157,6 +157,7 @@
       "carAvailability.editHidden": "A newer period already covers those dates. Edit that period or pick other dates.",
       "carAvailability.notOffered": "Only offered periods can be edited or withdrawn.",
       "carAvailability.withdrawConflict": "Can't withdraw: there are active reservations.",
+      "carAvailability.nothingToWithdraw": "There is nothing to withdraw: the car offers none of those days.",
       "carAvailability.notFound": "Availability period not found.",
       "carAvailability.includesPastDates": "Each availability period must end today or later.",
       "reservation.conflict.overlap": "The selected dates are not available.",

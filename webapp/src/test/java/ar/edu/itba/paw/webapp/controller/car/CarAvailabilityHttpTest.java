@@ -312,6 +312,112 @@ class CarAvailabilityHttpTest {
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
+    @Test
+    void testWithdrawingDaysCreatesARowTheOwnerCanRead() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = postWithdrawal(month.atDay(5).toString(), month.atDay(8).toString());
+
+        // 3.Assert — 201, and its Location is the new row
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        final MockHttpServletResponse row = getPrivate(pathOf(response.getHeader("Location")));
+        assertEquals(HttpServletResponse.SC_OK, row.getStatus());
+        assertEquals("withdrawn", JSON.readTree(row.getContentAsString()).get("kind").asText());
+        assertEquals(month.atDay(5).toString(), JSON.readTree(row.getContentAsString()).get("startDate").asText());
+    }
+
+    @Test
+    void testWithdrawingAnInvalidDateIsRejected() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = postWithdrawal("2030-13-45", month.atDay(8).toString());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    @Test
+    void testWithdrawingARangeThatEndsBeforeItStartsIsRejected() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = postWithdrawal(month.atDay(8).toString(), month.atDay(5).toString());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"kind\": \"deleted\", \"startDate\": \"2030-02-01\", \"endDate\": \"2030-02-02\"}",
+            "{\"kind\": \"withdrawn\"}"
+    })
+    void testAWithdrawalWithoutDatesOrWithAnUnknownKindIsRejected(final String body) throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = postAvailability(body);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    @Test
+    void testWithdrawingDaysNoPeriodOffersIsAConflict() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 10, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                postWithdrawal(month.atDay(15).toString(), month.atDay(20).toString());
+
+        // 3.Assert — no row is made up for it
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("carAvailability.nothingToWithdraw",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
+    @Test
+    void testWithdrawingReservedDaysIsAConflict() throws Exception {
+        // 1.Arrange
+        reserve(insertPeriod(1, 20, 0), 10, 12, "accepted");
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                postWithdrawal(month.atDay(12).toString(), month.atDay(15).toString());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("carAvailability.withdrawConflict",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+    }
+
+    private MockHttpServletResponse postWithdrawal(final String startDate, final String endDate) throws Exception {
+        return postAvailability("{\"kind\": \"withdrawn\", \"startDate\": \"" + startDate
+                + "\", \"endDate\": \"" + endDate + "\"}");
+    }
+
+    private MockHttpServletResponse postAvailability(final String body) throws Exception {
+        return api.post("/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_V1_JSON, body,
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private MockHttpServletResponse getPrivate(final String path) throws Exception {
+        return api.get(path, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    /** The path the test client takes, out of an absolute URN. */
+    private static String pathOf(final String uri) {
+        return uri.substring(uri.indexOf("/cars/"));
+    }
+
     private MockHttpServletResponse segments(final String query, final String authorization) throws Exception {
         return api.get("/cars/" + carId() + "/bookable-segments", VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
                 authorization, request -> request.setQueryString(query));

@@ -13,6 +13,7 @@ import ar.edu.itba.paw.exception.admin.AdminCannotDemoteSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
 import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.admin.UserAlreadyAdminException;
+import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarBrandConflictException;
 import ar.edu.itba.paw.exception.car.CarNotAdminPausedException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
@@ -86,6 +87,7 @@ public final class RydenExceptionHttpStatus {
         }
         if (exception instanceof EmailAlreadyExistsException
                 || exception instanceof DuplicatePlateException
+                || exception instanceof CarAvailabilityNothingToWithdrawException
                 || exception instanceof CarBrandConflictException
                 || exception instanceof CarModelConflictException
                 || exception instanceof CarStatusTransitionConflictException

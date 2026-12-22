@@ -1147,16 +1147,23 @@ paths:
         "204": { description: Colección vacía. }
     post:
       tags: [cars]
-      summary: Crear un período de disponibilidad (owner)
-      description: Inserta una fila OFFERED. Valida lead time, overlaps, horizonte.
+      summary: Ofrecer un período o retirar días (owner)
+      description: >
+        Crea una fila, que decide sus días por encima de las anteriores. Sin `kind`, o con
+        `kind: offered`, un período ofrecido: valida lead time, overlaps y horizonte. Con
+        `kind: withdrawn`, un retiro: solo lleva las fechas y deja sin ofrecer esos días, sin
+        importar de qué período sea cada uno.
       requestBody:
         required: true
         content:
           application/vnd.paw.availability.v1+json:
-            schema: { $ref: "#/components/schemas/AvailabilityCreateDto" }
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/AvailabilityCreateDto"
+                - $ref: "#/components/schemas/AvailabilityWithdrawDto"
       responses:
         "201":
-          description: Período creado, con el número de calle (lo creó el dueño).
+          description: Fila creada, con el número de calle (la creó el dueño).
           headers:
             Location: { $ref: "#/components/headers/Location" }
           content:
@@ -1167,7 +1174,12 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            El modelo del auto todavía está pendiente de validación; los períodos se agregan cuando el modelo se valida.
+            El modelo del auto todavía está pendiente de validación (los períodos se agregan cuando el modelo se
+            valida), hay reservas activas en esos días, o el retiro no tiene ningún día ofrecido
+            (`carAvailability.nothingToWithdraw`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
     delete:
       tags: [cars]
       summary: Retirar disponibilidad por rango de fechas (owner)
@@ -1175,8 +1187,8 @@ paths:
         DELETE sobre la colección `/cars/{id}/availabilities` con query params
         `from` y `until` (wall-local `YYYY-MM-DD`). Inserta una fila WITHDRAWN
         que cubre el rango, sin importar de qué período sea cada día (retira un
-        tramo de la vista mensual). Si ningún día del rango está ofrecido, no
-        hace nada. Falla con 409 si hay reservas activas solapadas.
+        tramo de la vista mensual). Falla con 409 si ningún día del rango está
+        ofrecido o si hay reservas activas solapadas.
       parameters:
         - name: from
           in: query
@@ -1192,7 +1204,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: Hay reservas activas que se solapan.
+          description: Hay reservas activas que se solapan, o ningún día ofrecido.
 
   /cars/{id}/availabilities/{availabilityId}:
     parameters:
@@ -3104,6 +3116,7 @@ components:
       type: object
       required: [startDate, endDate, dayPrice, startPointStreet, neighborhoodUri, checkInTime, checkOutTime]
       properties:
+        kind: { type: string, enum: [offered], default: offered, description: Solo en el POST. }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }
@@ -3112,6 +3125,14 @@ components:
         neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
+
+    AvailabilityWithdrawDto:
+      type: object
+      required: [kind, startDate, endDate]
+      properties:
+        kind: { type: string, enum: [withdrawn] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
 
     PictureDto:
       type: object
