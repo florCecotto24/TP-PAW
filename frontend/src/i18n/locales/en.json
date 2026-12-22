@@ -226,7 +226,7 @@
       "user.profile.document.alreadyUploaded": "This document type already has a file. Remove it before uploading another.",
       "carAvailability.required": "At least one availability period is required.",
       "carAvailability.invalidOrder": "Final date must be after or equal to the start date.",
-      "carAvailability.beyondPublishHorizon": "Published availability cannot include dates that far ahead.",
+      "carAvailability.beyondPublishHorizon": "Availability dates cannot be that far ahead.",
       "carAvailability.publishConflict": "Cannot publish for these dates: some of the days already have active reservations.",
       "carAvailability.times.checkOutNotAfterCheckIn": "Check-out time must be after check-in time for the same calendar day.",
       "carAvailability.times.minGapHours": "There must be more time between check-in and check-out.",

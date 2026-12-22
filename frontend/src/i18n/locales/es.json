@@ -226,7 +226,7 @@
       "user.profile.document.alreadyUploaded": "Este tipo de documento ya tiene un archivo. Eliminá el actual antes de subir otro.",
       "carAvailability.required": "Se requiere al menos un período de disponibilidad.",
       "carAvailability.invalidOrder": "La fecha final debe ser posterior o igual a la de inicio.",
-      "carAvailability.beyondPublishHorizon": "La disponibilidad publicada no puede incluir fechas tan lejanas.",
+      "carAvailability.beyondPublishHorizon": "Las fechas de disponibilidad no pueden ser tan lejanas.",
       "carAvailability.publishConflict": "No se puede publicar para esas fechas: algunos de esos días ya tienen reservas activas.",
       "carAvailability.times.checkOutNotAfterCheckIn": "La hora de salida debe ser posterior a la de ingreso para el mismo día calendario.",
       "carAvailability.times.minGapHours": "Debe haber más tiempo entre el horario de ingreso y el de salida.",

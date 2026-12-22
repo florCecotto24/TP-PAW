@@ -88,10 +88,12 @@ public interface CarAvailabilityService {
 
     /**
      * Withdraws a contiguous wall-day range, whatever periods its days come from, by creating a
-     * {@link CarAvailability.Kind#WITHDRAWN} row for {@code [startInclusive, endInclusive]}.
+     * {@link CarAvailability.Kind#WITHDRAWN} row for {@code [startInclusive, endInclusive]}, which may start in the
+     * past.
      *
      * @return the created row
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the dates are out of order
+     *         or the range ends after the last day an owner may publish
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
      *         overlaps the range
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException when the car offers none

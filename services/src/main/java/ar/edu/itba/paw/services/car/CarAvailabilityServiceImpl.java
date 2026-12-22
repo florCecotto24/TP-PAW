@@ -35,6 +35,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -197,7 +198,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         final List<CarAvailability> rows = new ArrayList<>(carAvailabilityDao.findByCarId(carId));
         final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(
                 target.getStartInclusive(), target.getEndInclusive());
-        days.removeAll(daysDecidedByNewerRows(target, rows));
+        removeDaysDecidedByNewerRows(days, target, rows);
         rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(days),
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
         if (!reservationAvailabilityService.isReferencedByReservation(availabilityId)) {
@@ -218,6 +219,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         if (endInclusive.isBefore(startInclusive)) {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER);
         }
+        carAvailabilityPolicy.validateEndWithinHorizon(LocalDate.now(AppTimezone.WALL_ZONE), endInclusive);
         requireOwnerOfCarNotBlocked(carId);
 
         // Serialize against concurrent booking before the overlap check + WITHDRAWN write.
@@ -427,14 +429,13 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                 input.periods(), input.checkInTime(), now, old.getStartInclusive());
 
         final List<CarAvailability> rows = new ArrayList<>(carAvailabilityDao.findByCarId(carId));
-        final SortedSet<LocalDate> decidedByNewer = daysDecidedByNewerRows(old, rows);
         final SortedSet<LocalDate> newDays = CarAvailabilityCalendarMath.daysBetween(
                 newPeriod.getStartInclusive(), newPeriod.getEndInclusive());
         final SortedSet<LocalDate> droppedDays = CarAvailabilityCalendarMath.daysBetween(
                 old.getStartInclusive(), old.getEndInclusive());
         droppedDays.removeAll(newDays);
-        droppedDays.removeAll(decidedByNewer);
-        newDays.removeAll(decidedByNewer);
+        removeDaysDecidedByNewerRows(droppedDays, old, rows);
+        removeDaysDecidedByNewerRows(newDays, old, rows);
         if (newDays.isEmpty()) {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_EDIT_HIDDEN);
         }
@@ -487,27 +488,33 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     /** The newest of {@code rows} that covers {@code day}. */
     private static Optional<CarAvailability> decidingRow(final List<CarAvailability> rows, final LocalDate day) {
         return rows.stream()
-                .filter(row -> !day.isBefore(row.getStartInclusive()) && !day.isAfter(row.getEndInclusive()))
+                .filter(row -> covers(row, day))
                 .min(CarAvailability.NEWEST_FIRST);
     }
 
-    /** Days that a row created after {@code row} (offered or withdrawn) already decides. */
-    private static SortedSet<LocalDate> daysDecidedByNewerRows(
-            final CarAvailability row, final List<CarAvailability> carRows) {
-        final SortedSet<LocalDate> days = new TreeSet<>();
+    /** Takes out of {@code days} those that a row created after {@code row} (offered or withdrawn) already decides. */
+    private static void removeDaysDecidedByNewerRows(
+            final SortedSet<LocalDate> days, final CarAvailability row, final List<CarAvailability> carRows) {
         for (final CarAvailability other : carRows) {
             if (other.getId() != row.getId() && CarAvailability.NEWEST_FIRST.compare(other, row) < 0) {
-                days.addAll(CarAvailabilityCalendarMath.daysBetween(
-                        other.getStartInclusive(), other.getEndInclusive()));
+                days.removeIf(day -> covers(other, day));
             }
         }
-        return days;
+    }
+
+    private static boolean covers(final CarAvailability row, final LocalDate day) {
+        return !day.isBefore(row.getStartInclusive()) && !day.isAfter(row.getEndInclusive());
     }
 
     /** The row that offers the first offered day of the range, if any day of it is offered. */
     private static Optional<CarAvailability> firstOfferedRowInRange(
             final List<CarAvailability> carRows, final LocalDate startInclusive, final LocalDate endInclusive) {
-        for (LocalDate day = startInclusive; !day.isAfter(endInclusive); day = day.plusDays(1)) {
+        final LocalDate firstCoveredDay = carRows.stream()
+                .map(CarAvailability::getStartInclusive)
+                .min(Comparator.naturalOrder())
+                .filter(startInclusive::isBefore)
+                .orElse(startInclusive);
+        for (LocalDate day = firstCoveredDay; !day.isAfter(endInclusive); day = day.plusDays(1)) {
             final Optional<CarAvailability> deciding = decidingRow(carRows, day);
             if (deciding.isPresent() && deciding.get().getKind() == CarAvailability.Kind.OFFERED) {
                 return deciding;

@@ -1172,7 +1172,8 @@ paths:
         Crea una fila, que decide sus días por encima de las anteriores. Sin `kind`, o con
         `kind: offered`, un período ofrecido: valida lead time, overlaps y horizonte. Con
         `kind: withdrawn`, un retiro: solo lleva las fechas y deja sin ofrecer esos días, sin
-        importar de qué período sea cada uno.
+        importar de qué período sea cada uno. Puede empezar en el pasado, pero no terminar
+        después del horizonte de publicación (`carAvailability.beyondPublishHorizon`).
       requestBody:
         required: true
         content:

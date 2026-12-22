@@ -548,6 +548,35 @@ class CarAvailabilityHttpTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"9999-12-31", "+999999999-12-31"})
+    void testWithdrawingPastTheHorizonIsRejected(final String endDate) throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = postWithdrawal(month.atDay(5).toString(), endDate);
+
+        // 3.Assert - and no row is left behind
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("carAvailability.beyondPublishHorizon",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
+    @Test
+    void testAWithdrawalMayStartInThePast() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = postWithdrawal("2020-01-01", month.atDay(5).toString());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertEquals(List.of("6-20"), days(segments("", null)));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {
             "{\"kind\": \"deleted\", \"startDate\": \"2030-02-01\", \"endDate\": \"2030-02-02\"}",
             "{\"kind\": \"withdrawn\"}"

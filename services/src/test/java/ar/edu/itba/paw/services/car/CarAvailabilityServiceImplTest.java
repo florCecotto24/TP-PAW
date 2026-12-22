@@ -22,6 +22,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
+import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.policy.CarAvailabilityPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -386,6 +387,21 @@ public class CarAvailabilityServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(inserted, result);
+    }
+
+    @Test
+    public void testWithdrawingARangeThatEndsAfterTheHorizonIsRejected() {
+        // 1. Arrange
+        Mockito.doThrow(new CarValidationException(MessageKeys.CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON, 365))
+                .when(carAvailabilityPolicy)
+                .validateEndWithinHorizon(LocalDate.now(AppTimezone.WALL_ZONE), aug(10));
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.applyOwnerWithdrawRangeByCar(CAR_ID, aug(1), aug(10)));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_BEYOND_PUBLISH_HORIZON, ex.getMessageCode());
     }
 
     @Test
