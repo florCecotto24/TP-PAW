@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
@@ -34,10 +34,10 @@ import ar.edu.itba.paw.policy.ReservationTimingPolicy;
  * Every public method is an {@code @Async} mail sender (Thymeleaf render + dispatch through
  * {@link MailDispatchSupport}), no JPA touch. {@code @Transactional} is intentionally omitted
  */
-@Service
-public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
+@Component
+class OwnerListingEmailSender {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(OwnerListingEmailServiceImpl.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(OwnerListingEmailSender.class);
 
     private static final String OWNER_PAYMENT_PROOF_RECEIVED_TEMPLATE = "html/owner-payment-proof-received";
     private static final String OWNER_REFUND_PROOF_OBLIGATION_TEMPLATE = "html/owner-refund-proof-obligation";
@@ -55,7 +55,7 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
     private final ReservationTimingPolicy reservationTimingPolicy;
 
     @Autowired
-    public OwnerListingEmailServiceImpl(
+    OwnerListingEmailSender(
             final MailDispatchSupport mailDispatch,
             final MailPublicUrls mailPublicUrls,
             @Qualifier("emailMessageSource") final MessageSource emailMessageSource,
@@ -68,7 +68,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         this.reservationTimingPolicy = reservationTimingPolicy;
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendOwnerPaymentProofReceivedEmail(final OwnerPaymentProofReceivedEmailPayload payload) {
         if (payload == null) {
@@ -107,7 +106,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendOwnerRefundProofObligationEmail(final OwnerRefundProofObligationEmailPayload payload) {
         if (payload == null) {
@@ -150,7 +148,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendOwnerBlockedEmail(final OwnerBlockedEmailPayload payload) {
         if (payload == null) {
@@ -210,7 +207,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         public String getReservationTotal() { return reservationTotal; }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendListingPausedDueToMissingCbu(final CarPausedMissingCbuOwnerEmailPayload payload) {
         final String ownerEmail = payload.getOwnerEmail();
@@ -244,7 +240,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendListingPausedDueToMissingIdentity(final CarPausedMissingIdentityOwnerEmailPayload payload) {
         final String ownerEmail = payload.getOwnerEmail();
@@ -277,7 +272,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendCarPausedByAdmin(final CarPausedByAdminOwnerEmailPayload payload) {
         final String ownerEmail = payload.getOwnerEmail();
@@ -309,7 +303,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendCarRejectedByAdmin(final CarRejectedByAdminOwnerEmailPayload payload) {
         if (payload == null) {
@@ -349,7 +342,6 @@ public class OwnerListingEmailServiceImpl implements OwnerListingEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendCarValidatedByAdmin(final CarValidatedByAdminOwnerEmailPayload payload) {
         if (payload == null) {

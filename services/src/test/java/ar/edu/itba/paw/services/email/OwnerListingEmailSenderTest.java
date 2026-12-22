@@ -28,7 +28,7 @@ import ar.edu.itba.paw.services.support.RecordingJavaMailSender;
 import ar.edu.itba.paw.services.support.RecordingLogProvider;
 import ar.edu.itba.paw.services.support.RejectingJavaMailSender;
 
-class OwnerListingEmailServiceImplTest {
+class OwnerListingEmailSenderTest {
 
     // The SPA highlights the owner's menu for a reservation detail opened with role=owner.
     private static final String OWNER_RESERVATION_41_URL =
@@ -42,7 +42,7 @@ class OwnerListingEmailServiceImplTest {
     @Test
     void testSendOwnerBlockedEmailLogsTheReservationsAndNotTheAddress() {
         // 1.Arrange
-        final OwnerListingEmailServiceImpl service = serviceSendingWith(new RecordingJavaMailSender());
+        final OwnerListingEmailSender service = serviceSendingWith(new RecordingJavaMailSender());
 
         // 2.Act
         service.sendOwnerBlockedEmail(blockedPayload());
@@ -56,7 +56,7 @@ class OwnerListingEmailServiceImplTest {
     @Test
     void testSendOwnerBlockedEmailRejectedBySmtpLogsTheReservationsAndNotTheAddress() {
         // 1.Arrange
-        final OwnerListingEmailServiceImpl service = serviceSendingWith(new RejectingJavaMailSender());
+        final OwnerListingEmailSender service = serviceSendingWith(new RejectingJavaMailSender());
 
         // 2.Act
         service.sendOwnerBlockedEmail(blockedPayload());
@@ -72,7 +72,7 @@ class OwnerListingEmailServiceImplTest {
     void testPaymentProofReceivedEmailLinksTheReservationAsItsOwner() {
         // 1.Arrange
         final RecordingJavaMailSender sender = new RecordingJavaMailSender();
-        final OwnerListingEmailServiceImpl service = serviceRenderingTheLinkWith(sender);
+        final OwnerListingEmailSender service = serviceRenderingTheLinkWith(sender);
 
         // 2.Act
         service.sendOwnerPaymentProofReceivedEmail(OwnerPaymentProofReceivedEmailPayload.builder()
@@ -95,7 +95,7 @@ class OwnerListingEmailServiceImplTest {
     void testRefundProofObligationEmailLinksTheReservationAsItsOwner() {
         // 1.Arrange
         final RecordingJavaMailSender sender = new RecordingJavaMailSender();
-        final OwnerListingEmailServiceImpl service = serviceRenderingTheLinkWith(sender);
+        final OwnerListingEmailSender service = serviceRenderingTheLinkWith(sender);
 
         // 2.Act
         service.sendOwnerRefundProofObligationEmail(OwnerRefundProofObligationEmailPayload.builder()
@@ -115,7 +115,7 @@ class OwnerListingEmailServiceImplTest {
     }
 
     /** Renders every template as the bare {@code ctaUrl}, so a test reads the link the mail carries. */
-    private static OwnerListingEmailServiceImpl serviceRenderingTheLinkWith(final JavaMailSender sender) {
+    private static OwnerListingEmailSender serviceRenderingTheLinkWith(final JavaMailSender sender) {
         final StaticMessageSource messages = new StaticMessageSource();
         messages.setUseCodeAsDefaultMessage(true);
         final MailPublicUrls urls = new MailPublicUrls(new StandardEnvironment());
@@ -123,7 +123,7 @@ class OwnerListingEmailServiceImplTest {
         linkOnly.setTemplate("[(${ctaUrl})]");
         final TemplateEngine engine = new TemplateEngine();
         engine.setTemplateResolver(linkOnly);
-        return new OwnerListingEmailServiceImpl(
+        return new OwnerListingEmailSender(
                 new MailDispatchSupport(new StandardEnvironment(), sender, messages, urls),
                 urls, messages, engine, Mockito.mock(ReservationTimingPolicy.class));
     }
@@ -137,11 +137,11 @@ class OwnerListingEmailServiceImplTest {
         }
     }
 
-    private static OwnerListingEmailServiceImpl serviceSendingWith(final JavaMailSender sender) {
+    private static OwnerListingEmailSender serviceSendingWith(final JavaMailSender sender) {
         final StaticMessageSource messages = new StaticMessageSource();
         messages.setUseCodeAsDefaultMessage(true);
         final MailPublicUrls urls = new MailPublicUrls(new StandardEnvironment());
-        return new OwnerListingEmailServiceImpl(
+        return new OwnerListingEmailSender(
                 new MailDispatchSupport(new StandardEnvironment(), sender, messages, urls),
                 urls, messages, new TemplateEngine(), null);
     }
