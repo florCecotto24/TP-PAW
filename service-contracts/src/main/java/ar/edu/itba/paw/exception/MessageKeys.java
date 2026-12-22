@@ -142,7 +142,6 @@ public final class MessageKeys {
 
     // publish form
     public static final String PUBLISH_IMAGES_READ = "publish.images.read";
-    public static final String PUBLISH_FAILED = "publish.failed";
     public static final String PUBLISH_PREREQUISITES_MISSING = "publish.prerequisites.missing";
 
     // admin

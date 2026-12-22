@@ -43,6 +43,7 @@ import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.persistence.car.CarDao;
@@ -733,6 +734,63 @@ public class CarServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(Set.of(80L), storedFiles);
+    }
+
+    @Test
+    public void testUploadInsuranceOfACarOfSomeoneElseIsNotFound() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.ACTIVE);
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.uploadValidatedCarInsuranceDocument(
+                9L, 1L, "policy.pdf", "application/pdf", PDF));
+    }
+
+    @Test
+    public void testClearInsuranceOfAMissingCarIsNotFound() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.clearCarInsuranceDocument(2L, 1L));
+    }
+
+    @Test
+    public void testFindInsuranceReturnsTheStoredFile() {
+        // 1.Arrange
+        final Car car = carWithInsurance(70L, Car.Status.ACTIVE);
+        final BinaryContent policy = new BinaryContent(PDF, "application/pdf", "policy.pdf");
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.when(storedFileService.findContentById(70L)).thenReturn(Optional.of(policy));
+
+        // 2.Act
+        final Optional<BinaryContent> found = carService.findCarInsuranceDocument(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(policy), found);
+    }
+
+    @Test
+    public void testFindInsuranceIsEmptyWhenTheCarHasNone() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+
+        // 2.Act
+        final Optional<BinaryContent> found = carService.findCarInsuranceDocument(1L);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.empty(), found);
+    }
+
+    @Test
+    public void testFindInsuranceOfAMissingCarIsNotFound() {
+        // 1.Arrange
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(CarNotFoundException.class, () -> carService.findCarInsuranceDocument(1L));
     }
 
     @Test

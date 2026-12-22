@@ -42,6 +42,7 @@ import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPayload;
@@ -640,6 +641,15 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<BinaryContent> findCarInsuranceDocument(final long carId) {
+        return carDao.getCarById(carId)
+                .orElseThrow(() -> new CarNotFoundException(carId))
+                .getInsuranceFileId()
+                .flatMap(storedFileService::findContentById);
+    }
+
+    @Override
     @Transactional
     public void uploadValidatedCarInsuranceDocument(
             final long ownerId,
@@ -655,7 +665,7 @@ public class CarServiceImpl implements CarService {
         // Lock before reading the previous insurance id: a concurrent replacement waits and sees ours.
         final Optional<Car> carOpt = carDao.getCarByIdForUpdate(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
-            throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
+            throw new CarNotFoundException(carId);
         }
         carListingPolicyService.assertInsurancePayloadValid(contentType, data);
         final Car car = carOpt.get();
@@ -683,7 +693,7 @@ public class CarServiceImpl implements CarService {
         // Lock before reading the previous insurance id (same as the upload).
         final Optional<Car> carOpt = carDao.getCarByIdForUpdate(carId);
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
-            throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
+            throw new CarNotFoundException(carId);
         }
         final Car car = carOpt.get();
         final Long previousInsuranceId = car.getInsuranceFileId().orElse(null);

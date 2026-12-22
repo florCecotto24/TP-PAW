@@ -242,7 +242,6 @@
       "car.insurance.invalid": "Upload a PDF or image with your car's insurance document.",
       "favCar.alreadyFavorited": "This car is already in your favorites.",
       "publish.images.read": "Could not read uploaded images.",
-      "publish.failed": "Could not publish the car. Please try again, and contact support if the issue persists.",
       "car.minRentalDays.exceedsPeriod": "The minimum number of days exceeds the duration of one or more availability periods.",
       "car.minRentalDays.invalid": "Minimum rental days must be at least 1.",
       "reservation.rider.belowMinimumDays": "This reservation is too short for this car. Choose more days.",

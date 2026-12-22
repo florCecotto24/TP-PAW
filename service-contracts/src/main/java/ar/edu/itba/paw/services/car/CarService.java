@@ -15,6 +15,7 @@ import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
+import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
@@ -279,9 +280,18 @@ public interface CarService {
     void resumeCarsForRestoredIdentity(long ownerId);
 
     /**
+     * The insurance document of the car, or empty when it has none.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     */
+    Optional<BinaryContent> findCarInsuranceDocument(long carId);
+
+    /**
      * Stores an insurance document for the car (one slot per car). Re-uploading replaces any previous file.
      * When the car is in {@link Car.Status#LACK_DOC} solely because of the missing insurance, it transitions
      * back to {@link Car.Status#ACTIVE}.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
     void uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
 
@@ -289,6 +299,8 @@ public interface CarService {
      * Clears the insurance file reference for the car. When the car is {@link Car.Status#ACTIVE},
      * demotes it to {@link Car.Status#LACK_DOC}; {@link Car.Status#PAUSED} and other non-market
      * statuses are left as-is.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
     void clearCarInsuranceDocument(long ownerId, long carId);
 

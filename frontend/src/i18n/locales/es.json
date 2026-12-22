@@ -242,7 +242,6 @@
       "car.insurance.invalid": "Subí un PDF o una imagen con el seguro del auto.",
       "favCar.alreadyFavorited": "Este auto ya está en tus favoritos.",
       "publish.images.read": "No se pudieron leer las imágenes subidas.",
-      "publish.failed": "No pudimos publicar el auto. Volvé a intentarlo y, si el problema persiste, contactá a soporte.",
       "admin.role.cannotDemoteSelf": "No podés quitarte el rol de administrador.",
       "admin.role.cannotDemoteGrantor": "No podés quitarle el rol al administrador que te otorgó el tuyo.",
       "admin.promote.notAdmin": "Solo un administrador puede promover usuarios a administrador.",
