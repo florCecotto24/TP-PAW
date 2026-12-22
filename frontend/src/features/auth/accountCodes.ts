@@ -32,7 +32,7 @@ export async function requestVerificationCode(email: string): Promise<void> {
  *
  * `Basic email:code` on the API root answers the account's URN in `Link rel="authenticated-user"` and no
  * tokens; the same Basic on `PATCH` of that URN consumes the code. The session comes from a normal login
- * afterwards (errores-entregas.md:189: after a reset the user stays signed in).
+ * afterwards so the user stays signed in after resetting.
  */
 export async function resetPasswordAndSignIn(
   email: string,
