@@ -170,6 +170,22 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.queryAllByText(i18n.t('owner.detail.missingPhotoHint'))).toHaveLength(shown ? 1 : 0);
   });
 
+  it.each([
+    ['unavailable', true],
+    ['active', false],
+    ['paused', false],
+  ])('testOnlyAnUnavailableCarExplainsHowItComesBack_%s', async (status, shown) => {
+    // 1.Arrange
+    stubCarWithStatus(status);
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    await screen.findByText(i18n.t(`owner.enums.status.${status}`));
+    expect(screen.queryAllByText(i18n.t('owner.detail.unavailableHint'))).toHaveLength(shown ? 1 : 0);
+  });
+
   it('testAPhotoThatCompletesTheCarShowsItsNewStatus', async () => {
     // 1.Arrange
     stubCarWithStatus('lack_doc');

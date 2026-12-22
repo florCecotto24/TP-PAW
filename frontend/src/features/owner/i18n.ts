@@ -203,6 +203,7 @@ export const ownerI18n = {
         missingIdentityHint: 'Pausamos este auto porque no hay un documento de identidad en tu perfil. Subilo en el perfil para reactivarlo.',
         missingIdentityCta: 'Ir al perfil para cargar identidad',
         missingPhotoHint: 'A este auto le falta una foto. Subí al menos una en la galería: un video solo no alcanza.',
+        unavailableHint: 'A este auto no le quedan días reservables. Vuelve al catálogo cuando ofrezcas un período con días disponibles.',
         adminPausedHint: 'Este auto fue suspendido por un administrador. Contactá a soporte.',
         finishedHint: 'Este auto ha sido desactivado permanentemente.',
         noModel: {
@@ -509,6 +510,7 @@ export const ownerI18n = {
         missingIdentityHint: 'We paused this car because your profile has no identity document. Upload it in your profile to reactivate it.',
         missingIdentityCta: 'Go to profile to upload identity',
         missingPhotoHint: 'This car has no photo. Upload at least one to its gallery: a video alone is not enough.',
+        unavailableHint: 'This car has no bookable days left. It goes back to the catalog when you offer a period with available days.',
         adminPausedHint: 'This car was suspended by an administrator. Contact support.',
         finishedHint: 'This car has been permanently deactivated.',
         noModel: {

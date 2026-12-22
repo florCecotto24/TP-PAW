@@ -622,6 +622,10 @@ export default function OwnerCarDetailPage() {
                 <p className="text-secondary small mb-0">{t('owner.detail.missingPhotoHint')}</p>
               )}
 
+              {car.status === 'unavailable' && !ownerBlocked && (
+                <p className="text-secondary small mb-0">{t('owner.detail.unavailableHint')}</p>
+              )}
+
               {car.status === 'admin_paused' && (
                 <p className="text-secondary small mb-0">{t('owner.detail.adminPausedHint')}</p>
               )}
