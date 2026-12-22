@@ -22,10 +22,10 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.env.MockEnvironment;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -40,6 +40,7 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.properties.AppPaginationProperties;
+import ar.edu.itba.paw.webapp.form.car.CarListQueryForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 @ExtendWith(MockitoExtension.class)
@@ -100,7 +101,7 @@ class CarListSupportTest {
                 .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
 
         // 2.Act
-        final Response response = listCars(null, List.of("all"));
+        final Response response = listCars("status", List.of("all"), null);
 
         // 3.Assert
         Assertions.assertEquals(CAR_PRIVATE, response.getMediaType());
@@ -116,7 +117,7 @@ class CarListSupportTest {
                 .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
 
         // 2.Act
-        final Response response = listCars(null, List.of("all"));
+        final Response response = listCars("status", List.of("all"), null);
 
         // 3.Assert
         Assertions.assertEquals(CAR_SUMMARY, response.getMediaType());
@@ -130,7 +131,7 @@ class CarListSupportTest {
                 .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
 
         // 2.Act
-        final Response response = listCars(null, List.of("paused"));
+        final Response response = listCars("status", List.of("paused"), null);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
@@ -144,7 +145,7 @@ class CarListSupportTest {
         Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(NotAcceptableException.class, () -> listCars(null, null));
+        Assertions.assertThrows(NotAcceptableException.class, () -> listCars("q", null, null));
     }
 
     @Test
@@ -153,7 +154,7 @@ class CarListSupportTest {
         Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(NotAcceptableException.class, () -> listCars(7L, null));
+        Assertions.assertThrows(NotAcceptableException.class, () -> listCars("owner", "/users/7", null));
     }
 
     @Test
@@ -224,15 +225,7 @@ class CarListSupportTest {
         // 1.Arrange: no stubs, validation runs before any query
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> listBrowse("cheapest", null));
-    }
-
-    @Test
-    void testRejectsAFromDateThatIsNotIso() {
-        // 1.Arrange: no stubs, validation runs before any query
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> listBrowse(null, "17/12/2026"));
+        Assertions.assertThrows(BadRequestException.class, () -> listCars("sort", "cheapest", null));
     }
 
     @Test
@@ -246,20 +239,14 @@ class CarListSupportTest {
                 .thenReturn(new Page<>(List.of(), 0, pageSize, 3L));
 
         // 2.Act
-        final Response response = listCars(null, List.of("all"));
+        final Response response = listCars("status", List.of("all"), null);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
     }
 
-    private Response listBrowse(final String sort, final String from) {
-        return support.listCars(PAGE, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, from, null, false, null, null, null, sort, null, request, uriInfo);
-    }
-
     private Response listFavoriteOf(final String userUrn, final RydenUserDetails viewer) {
-        return support.listCars(PAGE, null, null, null, null, userUrn, null, null, null, null, null, null, null,
-                null, null, null, false, null, null, null, null, viewer, request, uriInfo);
+        return listCars("favoriteOf", userUrn, viewer);
     }
 
     private static RydenUserDetails viewer(final long userId) {
@@ -267,8 +254,7 @@ class CarListSupportTest {
     }
 
     private Response listSimilarTo(final String carUrn) {
-        return support.listCars(PAGE, null, null, null, carUrn, null, null, null, null, null, null, null, null,
-                null, null, null, false, null, null, null, null, null, request, uriInfo);
+        return listCars("similarTo", carUrn, null);
     }
 
     private void stubAdminCatalogWithOneCar(final List<Car.Status> statuses) {
@@ -290,31 +276,10 @@ class CarListSupportTest {
                 .thenReturn(URI.create("http://localhost/paw-2026a-08/api/cars?status=all"));
     }
 
-    private Response listCars(final Long ownerId, final List<String> status) {
-        return support.listCars(
-                PAGE,
-                null,
-                null,
-                ownerId,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                false,
-                null,
-                null,
-                status,
-                null,
-                null,
-                request,
-                uriInfo);
+    private Response listCars(final String param, final Object value, final RydenUserDetails viewer) {
+        final CarListQueryForm query = new CarListQueryForm();
+        ReflectionTestUtils.setField(query, "page", PAGE);
+        ReflectionTestUtils.setField(query, param, value);
+        return support.listCars(query, viewer, request, uriInfo);
     }
 }

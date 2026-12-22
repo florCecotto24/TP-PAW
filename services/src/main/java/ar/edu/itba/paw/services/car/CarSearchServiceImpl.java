@@ -4,16 +4,12 @@ package ar.edu.itba.paw.services.car;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.time.format.DateTimeParseException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -21,13 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
-import ar.edu.itba.paw.models.util.time.WallDateTimeParsing;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.util.NeighborhoodNameMatcher;
 
@@ -44,6 +38,9 @@ import ar.edu.itba.paw.services.location.LocationService;
 @Service
 public class CarSearchServiceImpl implements CarSearchService {
 
+    private static final int NEIGHBORHOOD_MAX_TYPOS = 2;
+    private static final int NEIGHBORHOOD_MIN_TOKEN_LENGTH = 3;
+
     private final ReservationTimingPolicy reservationTimingPolicy;
     private final LocationService locationService;
 
@@ -59,17 +56,8 @@ public class CarSearchServiceImpl implements CarSearchService {
     @Transactional(readOnly = true)
     public CarSearchCriteria buildSearchCriteria(final CarSearchRequest request) {
         final String query = request.getQuery();
-        final String from = request.getFrom();
-        final String until = request.getUntil();
-        final boolean flexible = request.isFlexible();
-        final String flexMonth = request.getFlexMonth();
-        final Integer flexDays = request.getFlexDays();
-        final BigDecimal priceMin = request.getPriceMin();
-        final BigDecimal priceMax = request.getPriceMax();
         final String sort = request.getSort();
 
-        final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
-        final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
         final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
         final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
         final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
@@ -80,8 +68,8 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .transmissions(request.getTransmissions())
                 .powertrains(request.getPowertrains())
                 .carTypes(request.getCategories())
-                .minPrice(minPrice)
-                .maxPrice(maxPrice)
+                .minPrice(request.getPriceMin())
+                .maxPrice(request.getPriceMax())
                 .minimumRatings(request.getMinimumRatings())
                 .page(request.getPage())
                 .uiPageSize(request.getUiPageSize())
@@ -91,32 +79,10 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .excludeOwnerUserId(null)
                 .neighborhoodIds(mergedNeighborhoodIds)
                 .priceMarketPositions(PriceMarketPosition.asFilter(request.getPriceMarketPositions()));
-        if (flexible && flexMonth != null && !flexMonth.isBlank()) {
-            java.time.YearMonth parsedMonth = null;
-            try {
-                parsedMonth = YearMonth.parse(flexMonth);
-            } catch (final DateTimeParseException ignored) {
-                // invalid month string — fall back to no filter
-            }
-            if (parsedMonth != null) {
-                final Integer clampedDays = flexDays != null && flexDays >= 1
-                        && flexDays <= parsedMonth.lengthOfMonth() ? flexDays : null;
-                builder.flexibleMonth(parsedMonth).flexibleDays(clampedDays);
-            }
+        if (request.getFlexMonth() != null) {
+            builder.flexibleMonth(request.getFlexMonth()).flexibleDays(request.getFlexDays());
         } else {
-            Instant rangeStart = WallDateTimeParsing.parseSearchFilterRangeStartInstant(from);
-            Instant rangeEndExclusive = WallDateTimeParsing.parseSearchFilterRangeEndExclusiveInstant(until);
-            if (rangeStart != null && rangeEndExclusive != null && !rangeEndExclusive.isAfter(rangeStart)) {
-                final Instant rs = WallDateTimeParsing.parseSearchFilterRangeStartInstant(until);
-                final Instant re = WallDateTimeParsing.parseSearchFilterRangeEndExclusiveInstant(from);
-                rangeStart = rs;
-                rangeEndExclusive = re;
-            }
-            if (rangeStart == null || rangeEndExclusive == null || !rangeEndExclusive.isAfter(rangeStart)) {
-                rangeStart = null;
-                rangeEndExclusive = null;
-            }
-            builder.availabilityRange(rangeStart, rangeEndExclusive);
+            builder.availabilityRange(startOfDay(request.getFrom()), endOfDay(request.getUntil()));
         }
         return builder.build();
     }
@@ -196,8 +162,6 @@ public class CarSearchServiceImpl implements CarSearchService {
             final String sort,
             final Long excludeCarId,
             final boolean prioritizeRefundPending) {
-        final BigDecimal minPrice = priceMin != null && priceMin.compareTo(BigDecimal.ZERO) >= 0 ? priceMin : null;
-        final BigDecimal maxPrice = priceMax != null && priceMax.compareTo(BigDecimal.ZERO) >= 0 ? priceMax : null;
         // OwnerCarSearchCriteria persists statuses as the lowercase DB token (matches Car.Status
         // converter); the previous LISTING_STATUSES whitelist hard-coded {active,paused,finished}
         // which mismatched the dropdown options the SPA exposes. Trusting the typed enum
@@ -214,8 +178,8 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .carTypes(category)
                 .transmissions(transmission)
                 .powertrains(powertrain)
-                .minPrice(minPrice)
-                .maxPrice(maxPrice)
+                .minPrice(priceMin)
+                .maxPrice(priceMax)
                 .minimumRatings(rating)
                 .sortBy(sortBy)
                 .sortDirection(sortDir)
@@ -224,36 +188,28 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .build();
     }
 
+    private static Instant startOfDay(final LocalDate day) {
+        return day == null ? null : day.atStartOfDay(AppTimezone.WALL_ZONE).toInstant();
+    }
+
+    /** Exclusive: the start of the next day. */
+    private static Instant endOfDay(final LocalDate day) {
+        return day == null ? null : startOfDay(day.plusDays(1));
+    }
+
+    /** An asked neighborhood that does not exist stays in the filter: no car is there. */
     private List<Long> mergeNeighborhoodIdsForSearch(
             final String query, final List<Long> explicitNeighborhoodIds) {
-        final String q = query != null ? query.trim() : "";
-        final boolean hasExplicit = explicitNeighborhoodIds != null && !explicitNeighborhoodIds.isEmpty();
-        if (!hasExplicit && q.isEmpty()) {
-            return List.of();
-        }
-        // Single fetch for both branches: validating each explicit id used to issue one
-        // findNeighborhoodById(...) per id (N+1) even though the fuzzy-match branch already
-        // pulls the full neighborhood catalog. Loading once and filtering in memory keeps the
-        // call count at 1 regardless of how many ids the request carries.
-        final List<Neighborhood> allNeighborhoods = locationService.findAllNeighborhoods();
-        final Set<Long> validIds = new HashSet<>(allNeighborhoods.size());
-        for (final Neighborhood n : allNeighborhoods) {
-            validIds.add(n.getId());
-        }
         final LinkedHashSet<Long> merged = new LinkedHashSet<>();
-        if (hasExplicit) {
-            for (final Long id : explicitNeighborhoodIds) {
-                if (id != null && id > 0L && validIds.contains(id)) {
-                    merged.add(id);
-                }
-            }
+        if (explicitNeighborhoodIds != null) {
+            merged.addAll(explicitNeighborhoodIds);
         }
-        if (!q.isEmpty()) {
+        if (query != null && !query.isBlank()) {
             merged.addAll(NeighborhoodNameMatcher.idsMatchingFuzzyTokens(
-                    q,
-                    allNeighborhoods,
-                    2,
-                    3));
+                    query.trim(),
+                    locationService.findAllNeighborhoods(),
+                    NEIGHBORHOOD_MAX_TYPOS,
+                    NEIGHBORHOOD_MIN_TOKEN_LENGTH));
         }
         return List.copyOf(merged);
     }

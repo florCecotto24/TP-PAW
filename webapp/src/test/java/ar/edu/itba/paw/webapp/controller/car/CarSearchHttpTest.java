@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -96,6 +97,48 @@ class CarSearchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertEquals(param, rejectedField(response));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "from=17/12/2026, from",
+            "until=2026-02-31, until",
+            "from=%2B999999999-01-01, from",
+            "from=2030-06-05&until=2030-06-01, until",
+            "priceMin=-1, priceMin",
+            "priceMax=-0.01, priceMax",
+            "priceMin=1e999999, priceMin",
+            "priceMin=cheap, priceMin",
+            "priceMin=20&priceMax=10, priceMax",
+            "flexible=true, flexMonth",
+            "flexible=true&flexMonth=2030-13, flexMonth",
+            "flexible=true&flexMonth=%2B999999999-01, flexMonth",
+            "flexible=true&flexMonth=2030-06&flexDays=0, flexDays",
+            "flexible=true&flexMonth=2030-06&flexDays=31, flexDays",
+            "page=first, page"
+    })
+    void testAValueTheSearchCannotUseIsRejected(final String queryString, final String field) throws Exception {
+        // 1.Arrange — a query with one value out of place
+
+        // 2.Act
+        final MockHttpServletResponse response = search(queryString, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(field, rejectedField(response));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"from=2030-06-05&until=2030-06-05", "from=2020-01-01&until=2020-01-03",
+            "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort="})
+    void testTheEdgesOfARangeAndBlankParamsAreAccepted(final String queryString) throws Exception {
+        // 1.Arrange — an active car without any availability
+
+        // 2.Act
+        final MockHttpServletResponse response = search(queryString, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
     }
 
     @Test

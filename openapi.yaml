@@ -858,11 +858,11 @@ paths:
           description: Repetible, igual que `category`.
         - name: priceMin
           in: query
-          schema: { type: number }
-          description: Mínimo del `dayPrice` que muestra el resumen del auto.
+          schema: { type: number, minimum: 0 }
+          description: Mínimo del `dayPrice` que muestra el resumen del auto. Mayor que `priceMax` → `400`.
         - name: priceMax
           in: query
-          schema: { type: number }
+          schema: { type: number, minimum: 0 }
           description: Máximo del `dayPrice` que muestra el resumen del auto.
         - name: priceMarket
           in: query
@@ -904,6 +904,7 @@ paths:
         - name: until
           in: query
           schema: { type: string, format: date }
+          description: Fin de la ventana, inclusive. Anterior a `from` → `400`.
         - name: flexible
           in: query
           schema: { type: boolean, default: false }
@@ -911,11 +912,13 @@ paths:
         - name: flexMonth
           in: query
           schema: { type: string, pattern: '^\d{4}-\d{2}$' }
-          description: Mes de búsqueda flexible. Requerido cuando `flexible=true`.
+          description: Mes de búsqueda flexible. Requerido cuando `flexible=true` (si falta → `400`).
         - name: flexDays
           in: query
           schema: { type: integer, minimum: 1, nullable: true }
-          description: Duración deseada dentro de `flexMonth`; omitido significa cualquier duración válida.
+          description: >
+            Duración deseada dentro de `flexMonth`; omitido significa cualquier duración válida. Más días
+            que los del mes → `400`.
         - name: status
           in: query
           style: form

@@ -2,22 +2,19 @@ package ar.edu.itba.paw.webapp.controller.car;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigDecimal;
 import java.util.List;
-import java.util.Objects;
 
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
+import javax.ws.rs.BeanParam;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
-import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
 import javax.ws.rs.PATCH;
 import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
-import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
@@ -34,21 +31,14 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
+import ar.edu.itba.paw.webapp.form.car.CarListQueryForm;
 import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
-import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CarItemSupport;
 import ar.edu.itba.paw.webapp.support.CarListSupport;
 import ar.edu.itba.paw.webapp.support.CarPatchSupport;
 import ar.edu.itba.paw.webapp.support.CarPublishSupport;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.MultipartUpload;
-import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
-import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatusList;
-import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
-import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTypeList;
-import ar.edu.itba.paw.webapp.validation.constraint.car.ValidMinimumRatingList;
-import ar.edu.itba.paw.webapp.validation.constraint.car.ValidPriceMarketList;
-import ar.edu.itba.paw.webapp.validation.constraint.common.ValidYearMonth;
 
 /**
  * Cars resource ({@code /cars}, {@code /cars/{id}}).
@@ -95,56 +85,11 @@ public class CarController {
     // checked on the query params by @PreAuthorize (CarResourceAccess#canListCars).
     @GET
     @Produces({VndMediaType.CAR_SUMMARY_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON})
-    @PreAuthorize("@carResourceAccess.canListCars("
-            + "#owner, #similarTo, #favoriteOf, #status, @currentUserResolver.currentPrincipalOrNull())")
+    @PreAuthorize("@carResourceAccess.canListCars(#query.owner, #query.similarTo, #query.favoriteOf, "
+            + "#query.status, @currentUserResolver.currentPrincipalOrNull())")
     public Response listCars(
-            @Context final Request request,
-            @QueryParam("page") @DefaultValue("1") final int page,
-            @QueryParam("pageSize") final Integer pageSizeParam,
-            @QueryParam("q") final String query,
-            @P("owner") @QueryParam("owner") final String owner,
-            @P("similarTo") @QueryParam("similarTo") final String similarTo,
-            @P("favoriteOf") @QueryParam("favoriteOf") final String favoriteOf,
-            @QueryParam("category") @ValidCarTypeList final List<String> category,
-            @QueryParam("transmission") @ValidCarTransmissionList final List<String> transmission,
-            @QueryParam("powertrain") @ValidCarPowertrainList final List<String> powertrain,
-            @QueryParam("priceMin") final BigDecimal priceMin,
-            @QueryParam("priceMax") final BigDecimal priceMax,
-            @QueryParam("priceMarket") @ValidPriceMarketList final List<String> priceMarket,
-            @QueryParam("rating") @ValidMinimumRatingList final List<String> rating,
-            @QueryParam("neighborhood") final List<String> neighborhood,
-            @QueryParam("from") final String from,
-            @QueryParam("until") final String until,
-            @QueryParam("flexible") @DefaultValue("false") final boolean flexible,
-            @QueryParam("flexMonth") @ValidYearMonth final String flexMonth,
-            @QueryParam("flexDays") final Integer flexDays,
-            @P("status") @QueryParam("status") @ValidCarStatusList final List<String> status,
-            @QueryParam("sort") final String sort) {
-        return carListSupport.listCars(
-                page,
-                pageSizeParam,
-                query,
-                RestUriPaths.optionalId(owner, "users"),
-                similarTo,
-                favoriteOf,
-                category,
-                transmission,
-                powertrain,
-                priceMin,
-                priceMax,
-                priceMarket,
-                rating,
-                neighborhood.stream().map(uri -> RestUriPaths.optionalId(uri, "neighborhoods")).filter(Objects::nonNull).toList(),
-                from,
-                until,
-                flexible,
-                flexMonth,
-                flexDays,
-                status,
-                sort,
-                currentUserResolver.currentPrincipalOrNull(),
-                request,
-                uriInfo);
+            @Context final Request request, @P("query") @Valid @BeanParam final CarListQueryForm query) {
+        return carListSupport.listCars(query, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
     }
 
     @POST

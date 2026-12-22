@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.models.util.search;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -25,14 +27,13 @@ public final class CarSearchRequest {
     private final BigDecimal priceMin;
     private final BigDecimal priceMax;
     private final List<MinimumRating> minimumRatings;
-    private final String from;
-    private final String until;
+    private final LocalDate from;
+    private final LocalDate until;
     private final int page;
     private final int uiPageSize;
     private final String sort;
     private final List<Long> neighborhoodIds;
-    private final boolean flexible;
-    private final String flexMonth;
+    private final YearMonth flexMonth;
     private final Integer flexDays;
     /** REST {@code priceMarket}: keep listings in any of these market bands (OR). */
     private final List<PriceMarketPosition> priceMarketPositions;
@@ -51,7 +52,6 @@ public final class CarSearchRequest {
         this.uiPageSize = b.uiPageSize;
         this.sort = b.sort;
         this.neighborhoodIds = b.neighborhoodIds;
-        this.flexible = b.flexible;
         this.flexMonth = b.flexMonth;
         this.flexDays = b.flexDays;
         this.priceMarketPositions = b.priceMarketPositions == null
@@ -72,9 +72,9 @@ public final class CarSearchRequest {
                 && priceMax == null
                 && (minimumRatings == null || minimumRatings.isEmpty())
                 && (neighborhoodIds == null || neighborhoodIds.isEmpty())
-                && (from == null || from.isBlank())
-                && (until == null || until.isBlank())
-                && !flexible
+                && from == null
+                && until == null
+                && flexMonth == null
                 && PriceMarketPosition.asFilter(priceMarketPositions).isEmpty();
     }
 
@@ -85,14 +85,13 @@ public final class CarSearchRequest {
     public BigDecimal getPriceMin() { return priceMin; }
     public BigDecimal getPriceMax() { return priceMax; }
     public List<MinimumRating> getMinimumRatings() { return minimumRatings; }
-    public String getFrom() { return from; }
-    public String getUntil() { return until; }
+    public LocalDate getFrom() { return from; }
+    public LocalDate getUntil() { return until; }
     public int getPage() { return page; }
     public int getUiPageSize() { return uiPageSize; }
     public String getSort() { return sort; }
     public List<Long> getNeighborhoodIds() { return neighborhoodIds; }
-    public boolean isFlexible() { return flexible; }
-    public String getFlexMonth() { return flexMonth; }
+    public YearMonth getFlexMonth() { return flexMonth; }
     public Integer getFlexDays() { return flexDays; }
     public List<PriceMarketPosition> getPriceMarketPositions() { return priceMarketPositions; }
 
@@ -104,14 +103,13 @@ public final class CarSearchRequest {
         private BigDecimal priceMin;
         private BigDecimal priceMax;
         private List<MinimumRating> minimumRatings;
-        private String from;
-        private String until;
+        private LocalDate from;
+        private LocalDate until;
         private int page;
         private int uiPageSize;
         private String sort;
         private List<Long> neighborhoodIds;
-        private boolean flexible;
-        private String flexMonth;
+        private YearMonth flexMonth;
         private Integer flexDays;
         private List<PriceMarketPosition> priceMarketPositions;
 
@@ -122,14 +120,13 @@ public final class CarSearchRequest {
         public Builder priceMin(final BigDecimal v) { this.priceMin = v; return this; }
         public Builder priceMax(final BigDecimal v) { this.priceMax = v; return this; }
         public Builder minimumRatings(final List<MinimumRating> v) { this.minimumRatings = v; return this; }
-        public Builder from(final String v) { this.from = v; return this; }
-        public Builder until(final String v) { this.until = v; return this; }
+        public Builder from(final LocalDate v) { this.from = v; return this; }
+        public Builder until(final LocalDate v) { this.until = v; return this; }
         public Builder page(final int v) { this.page = v; return this; }
         public Builder uiPageSize(final int v) { this.uiPageSize = v; return this; }
         public Builder sort(final String v) { this.sort = v; return this; }
         public Builder neighborhoodIds(final List<Long> v) { this.neighborhoodIds = v; return this; }
-        public Builder flexible(final boolean v) { this.flexible = v; return this; }
-        public Builder flexMonth(final String v) { this.flexMonth = v; return this; }
+        public Builder flexMonth(final YearMonth v) { this.flexMonth = v; return this; }
         public Builder flexDays(final Integer v) { this.flexDays = v; return this; }
         public Builder priceMarketPositions(final List<PriceMarketPosition> v) { this.priceMarketPositions = v; return this; }
 

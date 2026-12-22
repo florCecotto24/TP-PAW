@@ -1,13 +1,8 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.BadRequestException;
@@ -26,7 +21,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.services.car.CarPictureService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
@@ -36,6 +31,7 @@ import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarSummaryDto;
+import ar.edu.itba.paw.webapp.form.car.CarListQueryForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
@@ -82,86 +78,35 @@ public final class CarListSupport {
      * everywhere, {@code car.private} only in the admin catalog), otherwise {@code 406}.
      */
     public Response listCars(
-            final int page,
-            final Integer pageSizeParam,
-            final String query,
-            final Long ownerId,
-            final String similarTo,
-            final String favoriteOf,
-            final List<String> category,
-            final List<String> transmission,
-            final List<String> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<String> priceMarket,
-            final List<String> rating,
-            final List<Long> neighborhoodId,
-            final String from,
-            final String until,
-            final boolean flexible,
-            final String flexMonth,
-            final Integer flexDays,
-            final List<String> status,
-            final String sort,
+            final CarListQueryForm query,
             final RydenUserDetails viewer,
             final Request request,
             final UriInfo uriInfo) {
-        final PaginationParams paging = paginationSupport.forBrowseCars(page, pageSizeParam);
-        if (!RestCarSortMapper.isKnown(sort)) {
-            throw new BadRequestException("Unknown sort: " + sort);
+        final PaginationParams paging = paginationSupport.forBrowseCars(query.getPage(), query.getPageSize());
+        if (!RestCarSortMapper.isKnown(query.getSort())) {
+            throw new BadRequestException("Unknown sort: " + query.getSort());
         }
-        requireIsoDate(from, "from");
-        requireIsoDate(until, "until");
+        final Long ownerId = query.getOwnerId();
 
-        if (ownerId == null && status != null && !status.isEmpty()) {
-            return listAdminCatalog(paging, toCarStatuses(status), request, uriInfo);
+        if (ownerId == null && !query.getStatus().isEmpty()) {
+            return listAdminCatalog(paging, toCarStatuses(query.getStatus()), request, uriInfo);
         }
 
         selectRepresentation(request, CAR_SUMMARY);
 
-        if (ownerId == null && similarTo != null) {
-            return listSimilarCars(RestUriPaths.parseCarId(similarTo), paging, viewer, uriInfo);
+        if (ownerId == null && query.getSimilarTo() != null) {
+            return listSimilarCars(RestUriPaths.parseCarId(query.getSimilarTo()), paging, viewer, uriInfo);
         }
 
-        if (ownerId == null && favoriteOf != null) {
-            return listFavoriteCars(RestUriPaths.parseUserId(favoriteOf), paging, uriInfo);
+        if (ownerId == null && query.getFavoriteOf() != null) {
+            return listFavoriteCars(RestUriPaths.parseUserId(query.getFavoriteOf()), paging, uriInfo);
         }
 
         if (ownerId != null) {
-            return listOwnerCars(
-                    paging,
-                    ownerId,
-                    query,
-                    category,
-                    transmission,
-                    powertrain,
-                    priceMin,
-                    priceMax,
-                    rating,
-                    status,
-                    sort,
-                    uriInfo);
+            return listOwnerCars(query, ownerId, paging, uriInfo);
         }
 
-        return listPublicBrowse(
-                paging,
-                query,
-                category,
-                transmission,
-                powertrain,
-                priceMin,
-                priceMax,
-                priceMarket,
-                rating,
-                neighborhoodId,
-                from,
-                until,
-                flexible,
-                flexMonth,
-                flexDays,
-                status,
-                sort,
-                uriInfo);
+        return listPublicBrowse(query, paging, uriInfo);
     }
 
     boolean isStatusAll(final List<String> status) {
@@ -184,17 +129,6 @@ public final class CarListSupport {
         return pagedCarSummariesFromEntities(adminPage, paging, uriInfo);
     }
 
-    private static void requireIsoDate(final String value, final String param) {
-        if (value == null || value.isBlank()) {
-            return;
-        }
-        try {
-            LocalDate.parse(value.trim());
-        } catch (final DateTimeParseException ex) {
-            throw new BadRequestException(param + " must be an ISO date (yyyy-MM-dd).");
-        }
-    }
-
     /**
      * Standard JAX-RS negotiation among the representations a branch offers; the first one is the
      * default for wildcard {@code Accept}. No acceptable representation means {@code 406}.
@@ -209,89 +143,50 @@ public final class CarListSupport {
     }
 
     private Response listOwnerCars(
-            final PaginationParams paging,
-            final long ownerId,
-            final String query,
-            final List<String> category,
-            final List<String> transmission,
-            final List<String> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<String> rating,
-            final List<String> status,
-            final String sort,
-            final UriInfo uriInfo) {
-        final List<Car.Type> categories = toCarTypes(category);
-        final List<Car.Transmission> transmissions = toTransmissions(transmission);
-        final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
-        final List<MinimumRating> minimumRatings = toDistinctCarEnums(rating, CarRestEnums::parseMinimumRating);
+            final CarListQueryForm query, final long ownerId, final PaginationParams paging, final UriInfo uriInfo) {
         // Any status but active is for the owner or an admin only (@PreAuthorize).
-        final List<Car.Status> statuses = status == null || status.isEmpty()
+        final List<Car.Status> statuses = query.getStatus().isEmpty()
                 ? List.of(Car.Status.ACTIVE)
-                : toCarStatuses(status);
-        final String internalSort = RestCarSortMapper.toInternalSort(sort);
-        final var criteria = carService.buildOwnerCarSearchCriteria(
+                : toCarStatuses(query.getStatus());
+        final OwnerCarSearchCriteria criteria = carService.buildOwnerCarSearchCriteria(
                 ownerId,
-                categories.isEmpty() ? null : categories,
-                transmissions.isEmpty() ? null : transmissions,
-                powertrains.isEmpty() ? null : powertrains,
-                priceMin,
-                priceMax,
+                query.getCategories(),
+                query.getTransmissions(),
+                query.getPowertrains(),
+                query.getPriceMin(),
+                query.getPriceMax(),
                 statuses,
-                minimumRatings,
-                query,
+                query.getMinimumRatings(),
+                query.getQ(),
                 paging.getZeroBasedPage(),
                 paging.getPageSize(),
-                internalSort);
-        final Page<CarCard> ownerPage = carService.getOwnerCarCards(criteria);
-        return pagedCarSummariesFromCards(ownerPage, paging, uriInfo);
+                RestCarSortMapper.toInternalSort(query.getSort()));
+        return pagedCarSummariesFromCards(carService.getOwnerCarCards(criteria), paging, uriInfo);
     }
 
     private Response listPublicBrowse(
-            final PaginationParams paging,
-            final String query,
-            final List<String> category,
-            final List<String> transmission,
-            final List<String> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<String> priceMarket,
-            final List<String> rating,
-            final List<Long> neighborhoodId,
-            final String from,
-            final String until,
-            final boolean flexible,
-            final String flexMonth,
-            final Integer flexDays,
-            final List<String> status,
-            final String sort,
-            final UriInfo uriInfo) {
-        final List<Car.Type> categories = toCarTypes(category);
-        final List<Car.Transmission> transmissions = toTransmissions(transmission);
-        final List<Car.Powertrain> powertrains = toPowertrains(powertrain);
-        final List<MinimumRating> minimumRatings = toDistinctCarEnums(rating, CarRestEnums::parseMinimumRating);
+            final CarListQueryForm query, final PaginationParams paging, final UriInfo uriInfo) {
+        final String sort = query.getSort();
         final CarSearchRequest searchRequest = CarSearchRequest.builder()
-                .query(query)
-                .categories(categories.isEmpty() ? null : categories)
-                .transmissions(transmissions.isEmpty() ? null : transmissions)
-                .powertrains(powertrains.isEmpty() ? null : powertrains)
-                .priceMin(priceMin)
-                .priceMax(priceMax)
-                .minimumRatings(minimumRatings)
-                .from(from)
-                .until(until)
+                .query(query.getQ())
+                .categories(query.getCategories())
+                .transmissions(query.getTransmissions())
+                .powertrains(query.getPowertrains())
+                .priceMin(query.getPriceMin())
+                .priceMax(query.getPriceMax())
+                .minimumRatings(query.getMinimumRatings())
+                .from(query.getFrom())
+                .until(query.getUntil())
                 .page(paging.getZeroBasedPage())
                 .uiPageSize(paging.getPageSize())
                 // Only an explicit sort: the service picks its browse shortcuts from it.
                 .sort(sort == null || sort.isBlank() ? null : RestCarSortMapper.toInternalSort(sort))
-                .neighborhoodIds(filterNonNullIds(neighborhoodId))
-                .flexible(flexible)
-                .flexMonth(flexMonth)
-                .flexDays(flexDays)
-                .priceMarketPositions(toDistinctCarEnums(priceMarket, CarRestEnums::parsePriceMarketPosition))
+                .neighborhoodIds(query.getNeighborhoodIds())
+                .flexMonth(query.isFlexible() ? query.getFlexMonth() : null)
+                .flexDays(query.getFlexDays())
+                .priceMarketPositions(query.getPriceMarketPositions())
                 .build();
-        final Page<CarCard> searchPage = carService.browseCarCards(searchRequest);
-        return pagedCarSummariesFromCards(searchPage, paging, uriInfo);
+        return pagedCarSummariesFromCards(carService.browseCarCards(searchRequest), paging, uriInfo);
     }
 
     private Response pagedCarSummariesFromCards(
@@ -389,49 +284,10 @@ public final class CarListSupport {
         return pagedSummariesOk(toConsumerBrowseCarSummaries(cards, uriInfo), paging, cards.size(), uriInfo);
     }
 
-    private static List<Long> filterNonNullIds(final List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final LinkedHashSet<Long> out = new LinkedHashSet<>();
-        for (final Long id : ids) {
-            if (id != null) {
-                out.add(id);
-            }
-        }
-        return List.copyOf(out);
-    }
-
-    static List<Car.Type> toCarTypes(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parseType);
-    }
-
-    static List<Car.Transmission> toTransmissions(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parseTransmission);
-    }
-
-    static List<Car.Powertrain> toPowertrains(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parsePowertrain);
-    }
-
     private List<Car.Status> toCarStatuses(final List<String> raw) {
-        if (raw == null || raw.isEmpty() || isStatusAll(raw)) {
+        if (isStatusAll(raw)) {
             return List.of();
         }
-        return toDistinctCarEnums(raw, CarRestEnums::parseStatus);
-    }
-
-    private static <E> List<E> toDistinctCarEnums(final List<String> raw, final Function<String, E> parser) {
-        if (raw == null || raw.isEmpty()) {
-            return List.of();
-        }
-        final LinkedHashSet<E> out = new LinkedHashSet<>();
-        for (final String token : raw) {
-            final E parsed = parser.apply(token);
-            if (parsed != null) {
-                out.add(parsed);
-            }
-        }
-        return List.copyOf(out);
+        return raw.stream().map(CarRestEnums::parseStatus).filter(Objects::nonNull).distinct().toList();
     }
 }
