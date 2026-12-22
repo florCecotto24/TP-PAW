@@ -86,23 +86,27 @@ class CarModelJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindByBrandIdAndNameIgnoreCaseMatchesScopedToBrand() {
+    void testFindByBrandIdAndNameIgnoreCaseMatchesRegardlessOfCasing() {
         // 1. Arrange
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                brandId, "Civic", true, Car.Type.SEDAN.name());
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                otherBrandId, "Corolla", true, Car.Type.SEDAN.name());
+        insertModel(brandId, "Civic", true);
 
         // 2. Act
         final Optional<CarModel> match = dao.findByBrandIdAndNameIgnoreCase(brandId, "CIVIC");
-        final Optional<CarModel> wrongBrand = dao.findByBrandIdAndNameIgnoreCase(brandId, "Corolla");
 
         // 3. Assert
-        Assertions.assertTrue(match.isPresent());
-        Assertions.assertEquals("Civic", match.get().getName());
-        Assertions.assertTrue(wrongBrand.isEmpty());
+        Assertions.assertEquals("Civic", match.orElseThrow().getName());
+    }
+
+    @Test
+    void testFindByBrandIdAndNameIgnoreCaseIsEmptyForAModelOfAnotherBrand() {
+        // 1. Arrange
+        insertModel(otherBrandId, "Corolla", true);
+
+        // 2. Act
+        final Optional<CarModel> match = dao.findByBrandIdAndNameIgnoreCase(brandId, "Corolla");
+
+        // 3. Assert
+        Assertions.assertTrue(match.isEmpty());
     }
 
     @Test
@@ -203,6 +207,23 @@ class CarModelJpaDaoTest extends DaoIntegrationTestSupport {
         // 3. Assert
         Assertions.assertTrue(page.getContent().isEmpty());
         Assertions.assertEquals(0L, page.getTotalItems());
+    }
+
+    @Test
+    void testDeleteByIdRemovesOnlyThatModel() {
+        // 1. Arrange
+        insertModel(brandId, "Civic", true);
+        insertModel(brandId, "Accord", false);
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = ?", Long.class, "Accord");
+
+        // 2. Act
+        dao.deleteById(modelId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of("Civic"), jdbcTemplate.queryForList("SELECT name FROM car_models", String.class));
     }
 
     @Test
