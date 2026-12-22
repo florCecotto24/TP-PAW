@@ -168,6 +168,43 @@ class CarResourceAccessTest {
     }
 
     @Test
+    void testTheOwnerGateDeniesAnotherUserWhoSeesTheCar() {
+        // 1.Arrange
+        when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
+        when(car.getOwner()).thenReturn(User.identities(10L, "owner@example.com", "Owner", "User"));
+        when(car.getOwnerId()).thenReturn(10L);
+        when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+
+        // 2.Act / 3.Assert
+        assertTrue(access.isOwnerById(5L, ownerViewer));
+        assertFalse(access.isOwnerById(5L, otherViewer));
+        assertFalse(access.isOwnerOrAdminById(5L, otherViewer));
+    }
+
+    @Test
+    void testTheOwnerGateHidesACarTheUserCannotSee() {
+        // 1.Arrange
+        when(car.getStatus()).thenReturn(Car.Status.PAUSED);
+        when(car.getOwnerId()).thenReturn(10L);
+        when(car.getId()).thenReturn(5L);
+        when(carService.getCarById(5L)).thenReturn(Optional.of(car));
+        when(reservationService.existsRiderReservationForCar(20L, 5L)).thenReturn(false);
+
+        // 2.Act / 3.Assert
+        assertThrows(CarNotFoundException.class, () -> access.isOwnerById(5L, otherViewer));
+        assertThrows(CarNotFoundException.class, () -> access.isOwnerOrAdminById(5L, otherViewer));
+    }
+
+    @Test
+    void testTheOwnerGateOfAMissingCarIsNotFound() {
+        // 1.Arrange
+        when(carService.getCarById(5L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        assertThrows(CarNotFoundException.class, () -> access.isOwnerById(5L, ownerViewer));
+    }
+
+    @Test
     void testAStatusFilterWithoutOwnerIsTheAdminCatalog() {
         // 1.Arrange / 2.Act / 3.Assert
         assertFalse(access.canListCars(null, null, null, List.of("paused"), viewer(20L)));

@@ -14,6 +14,7 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -673,6 +675,34 @@ class CarAvailabilityHttpTest {
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
         assertEquals("carAvailability.withdrawConflict",
                 JSON.readTree(response.getContentAsString()).get("code").asText());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "POST   | false | {\"kind\": \"withdrawn\", \"startDate\": \"DAY\", \"endDate\": \"DAY\"}",
+        "PATCH  | true  | {\"dayPrice\": 1}",
+        "DELETE | true  |"
+    })
+    void testAnotherUserCannotChangeTheAvailabilityOfTheCar(
+            final String verb, final boolean ofThePeriod, final String body) throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+        final List<Map<String, Object>> before = availabilityRows();
+        final String path = ofThePeriod ? availabilityPath(periodId) : "/cars/" + carId() + "/availabilities";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.send(
+                verb, path, body == null ? null : VndMediaType.AVAILABILITY_V1_JSON,
+                body == null ? null : body.replace("DAY", month.atDay(5).toString()),
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(before, availabilityRows());
+    }
+
+    private List<Map<String, Object>> availabilityRows() {
+        return jdbcTemplate.queryForList("SELECT * FROM car_availability ORDER BY id");
     }
 
     /** The price and last day the database has for the period. */

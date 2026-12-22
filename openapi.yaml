@@ -20,6 +20,10 @@ openapi: 3.0.3
 #     securitySchemes.
 #   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
 #     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
+#   - Lo que sólo el dueño de un auto (o un admin) puede hacer con él o con sus
+#     sub-recursos da 403 a quien ve el auto y no puede hacerlo, y 404 a quien no
+#     lo ve: un auto que no está activo, o de un dueño bloqueado, sólo lo ven su
+#     dueño, los admins y quien tiene o tuvo una reserva de ese auto.
 #   - Tras autenticar con Basic o renovar con un Refresh token, el server
 #     agrega a CUALQUIER respuesta los headers `X-Access-Token`,
 #     `X-Refresh-Token` y un Link rel="authenticated-user" con la URN del
@@ -1074,7 +1078,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
     patch:
       tags: [cars]
       summary: Transiciones de estado y campos editables del auto
@@ -1101,8 +1105,9 @@ paths:
             application/vnd.paw.car.private.v1+json:
               schema: { $ref: "#/components/schemas/CarPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >
             Transición no permitida desde el estado actual, o intento de
@@ -1112,8 +1117,9 @@ paths:
       summary: Desactivar (soft-delete) el auto (owner)
       responses:
         "204": { description: Desactivado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
             El auto tiene reservas pendientes, aceptadas o en curso; hay que
@@ -1164,7 +1170,7 @@ paths:
                 items: { $ref: "#/components/schemas/AvailabilityDto" }
         "204": { description: Colección vacía. }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars]
       summary: Ofrecer un período o retirar días (owner)
@@ -1192,8 +1198,9 @@ paths:
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
             El modelo del auto todavía está pendiente de validación (los períodos se agregan cuando el modelo se
@@ -1236,7 +1243,7 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
     patch:
       tags: [cars]
       summary: Editar un período (owner)
@@ -1274,8 +1281,9 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: Hay reservas activas en los días que se quitan.
     delete:
@@ -1289,8 +1297,9 @@ paths:
         los días que decide.
       responses:
         "204": { description: Retirado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`).
 
@@ -1342,8 +1351,8 @@ paths:
         "204": { description: Sin segmentos. }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
 
   /cars/{id}/pictures:
     parameters:
@@ -1374,6 +1383,7 @@ paths:
                 items: { $ref: "#/components/schemas/PictureDto" }
         "204":
           description: Galería vacía.
+        "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars, files]
       summary: Agregar una imagen/video a la galería (owner)
@@ -1395,8 +1405,9 @@ paths:
             application/vnd.paw.picture.v1+json:
               schema: { $ref: "#/components/schemas/PictureDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}/pictures/{pictureId}:
@@ -1436,15 +1447,16 @@ paths:
             video/*:
               schema: { type: string, format: binary }
         "304": { $ref: "#/components/responses/NotModified" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
     delete:
       tags: [cars, files]
       summary: Quitar item de la galería (owner)
       responses:
         "204": { description: Quitado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
 
   # --- Seguro del auto (sub-recurso binario débil) ---
   /cars/{id}/insurance:
@@ -1457,8 +1469,9 @@ paths:
         - bearerAuth: []
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
     put:
       tags: [cars, files]
       summary: Subir/reemplazar el seguro (owner)
@@ -1472,8 +1485,9 @@ paths:
       responses:
         "204": { description: Subido. }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
     delete:
       tags: [cars, files]
@@ -1482,8 +1496,9 @@ paths:
         - bearerAuth: []
       responses:
         "204": { description: Quitado. }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CarForbidden" }
+        "404": { $ref: "#/components/responses/CarNotFound" }
 
   #############################################################################
   # RESERVATIONS
@@ -2408,6 +2423,18 @@ components:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     NotFound:
       description: 404 — El recurso no existe.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    CarForbidden:
+      description: 403 — Quien llama ve el auto, pero no puede hacer esto con él.
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
+    CarNotFound:
+      description: >-
+        404 — El auto no existe o quien llama no lo puede ver, o el auto no tiene
+        el sub-recurso pedido.
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }

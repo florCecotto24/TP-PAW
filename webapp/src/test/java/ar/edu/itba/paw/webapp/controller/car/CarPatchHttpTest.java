@@ -45,7 +45,6 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 class CarPatchHttpTest {
 
     private static final String OWNER = "owner@example.com";
-    private static final String STRANGER = "stranger@example.com";
     private static final String ADMIN = "admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String PLATE = "PAT001";
@@ -74,7 +73,6 @@ class CarPatchHttpTest {
     void setUp() throws Exception {
         jdbcTemplate = new JdbcTemplate(dataSource);
         insertAccount(OWNER, "USER");
-        insertAccount(STRANGER, "USER");
         insertAccount(ADMIN, "ADMIN");
         jdbcTemplate.update(
                 "INSERT INTO cars (owner_id, plate, transmission, powertrain, description)"
@@ -182,18 +180,6 @@ class CarPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals(description, carColumn("description"));
-    }
-
-    @Test
-    void testAStrangerGetsNotFoundAndChangesNothing() throws Exception {
-        // 1.Arrange — the owner's active car
-
-        // 2.Act
-        final MockHttpServletResponse response = patch("{\"description\": \"Mine now\"}", STRANGER);
-
-        // 3.Assert
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
-        assertEquals("Original", carColumn("description"));
     }
 
     private MockHttpServletResponse patch(final String body, final String signedInAs) throws Exception {

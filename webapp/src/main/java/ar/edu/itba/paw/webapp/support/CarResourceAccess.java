@@ -19,10 +19,9 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  * See {@link UserResourceAccess} for the {@code is*} vs. {@code require*} split rationale. The
  * {@code *ById}
  * variants exist for {@code @PreAuthorize}, which runs before the resource method body loads the
- * {@link Car} entity: they resolve the car themselves and, if it does not exist, allow the request
- * through so the resource's own lookup raises the 404. When the car exists but the viewer is not
- * authorized, they raise {@link CarNotFoundException} so "not found" masks "forbidden" (same policy
- * as {@link #requireViewableCar}).
+ * {@link Car} entity: they resolve the car themselves with {@link #requireViewableCar}, so a car that
+ * does not exist or that the viewer cannot read is a 404, and answer {@code false} (403) when the viewer
+ * can read the car but not do that to it.
  *
  * Public browse stays limited to {@link Car.Status#ACTIVE} cars of owners who are not blocked. Reservation riders may also read a car
  * so hypermedia {@code links.car} on reservation DTOs remains followable after the listing is paused
@@ -160,35 +159,14 @@ public final class CarResourceAccess {
         return viewer != null && car.getOwnerId() == viewer.getUserId();
     }
 
-    /**
-     * Owner gate for mutations. Missing cars return {@code true} so the resource body can 404.
-     * Existing cars the viewer does not own raise {@link CarNotFoundException} (same 404 mask as
-     * {@link #requireViewableCar}) instead of a 403 existence oracle.
-     */
+    /** Owner gate for mutations: 404 for a car the viewer cannot read, {@code false} (403) for one they can. */
     public boolean isOwnerById(final long carId, final RydenUserDetails viewer) {
-        final Car car = carService.getCarById(carId).orElse(null);
-        if (car == null) {
-            return true;
-        }
-        if (!isOwner(car, viewer)) {
-            throw new CarNotFoundException(carId);
-        }
-        return true;
+        return isOwner(requireViewableCar(carId, viewer), viewer);
     }
 
-    /**
-     * Owner-or-admin gate. Same 404-masking policy as {@link #isOwnerById} when the car exists
-     * but the viewer is neither owner nor admin.
-     */
+    /** Owner-or-admin gate, with the same 404 and 403 as {@link #isOwnerById}. */
     public boolean isOwnerOrAdminById(final long carId, final RydenUserDetails viewer) {
-        final Car car = carService.getCarById(carId).orElse(null);
-        if (car == null) {
-            return true;
-        }
-        if (!isOwnerOrAdmin(car, viewer)) {
-            throw new CarNotFoundException(carId);
-        }
-        return true;
+        return isOwnerOrAdmin(requireViewableCar(carId, viewer), viewer);
     }
 
     public void requireOwner(final Car car, final RydenUserDetails viewer) {
