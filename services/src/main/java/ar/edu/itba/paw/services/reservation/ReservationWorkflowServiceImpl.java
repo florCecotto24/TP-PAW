@@ -11,6 +11,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -127,7 +128,9 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         if (rider.isBlocked()) {
             throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_BLOCKED);
         }
-        final OffsetDateTime[] interval = parseAndOrderInterval(fromDateTime, untilDateTime);
+        final OffsetDateTime[] interval = parseAndOrderInterval(
+                fromDateTime, untilDateTime,
+                AvailabilityPeriod::parseWallLocalDateTimeToUtc, AvailabilityPeriod::parseWallLocalDateTimeToUtc);
         final OffsetDateTime startDate = interval[0];
         final OffsetDateTime endDate = interval[1];
         pricingService.validateRiderReservationPricingInterval(
@@ -178,10 +181,13 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
                 .orElse(false)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
-        final OffsetDateTime[] interval = parseAndOrderInterval(fromDateTime, untilDateTime);
+        final long carId = reservation.getCarId();
+        final OffsetDateTime[] interval = parseAndOrderInterval(
+                fromDateTime, untilDateTime,
+                value -> parseDayOrDateTime(value, day -> pricingService.pickupAt(carId, day)),
+                value -> parseDayOrDateTime(value, day -> pricingService.returnAt(carId, day)));
         final OffsetDateTime startDate = interval[0];
         final OffsetDateTime endDate = interval[1];
-        final long carId = reservation.getCarId();
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Moving or extending the reservation window re-introduces bookability, so a car that
@@ -228,15 +234,19 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
      * Shared input pre-check for submit and edit: rejects blank inputs, unparseable wall-time
      * strings, and end-before-start ordering. Returns the parsed UTC instants.
      */
-    private static OffsetDateTime[] parseAndOrderInterval(final String fromDateTime, final String untilDateTime) {
+    private static OffsetDateTime[] parseAndOrderInterval(
+            final String fromDateTime,
+            final String untilDateTime,
+            final Function<String, OffsetDateTime> parseFrom,
+            final Function<String, OffsetDateTime> parseUntil) {
         if (isBlank(fromDateTime) || isBlank(untilDateTime)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_DATES_REQUIRED);
         }
         final OffsetDateTime startDate;
         final OffsetDateTime endDate;
         try {
-            startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(fromDateTime);
-            endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(untilDateTime);
+            startDate = parseFrom.apply(fromDateTime);
+            endDate = parseUntil.apply(untilDateTime);
         } catch (final DateTimeParseException e) {
             throw RiderReservationException.wrapping(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
         }
@@ -244,6 +254,14 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_END_NOT_AFTER_START);
         }
         return new OffsetDateTime[] {startDate, endDate};
+    }
+
+    /** A wall date-time as it is, or a day ({@code yyyy-MM-dd}) at the time {@code atHandover} gives it. */
+    private static OffsetDateTime parseDayOrDateTime(
+            final String value, final Function<LocalDate, OffsetDateTime> atHandover) {
+        return value.indexOf('T') < 0
+                ? atHandover.apply(LocalDate.parse(value.trim()))
+                : AvailabilityPeriod.parseWallLocalDateTimeToUtc(value);
     }
 
     private Reservation createReservationForCar(

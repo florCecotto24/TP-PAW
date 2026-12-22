@@ -106,6 +106,20 @@ public interface ReservationPricingService {
     void validatePickupAtLeastConfiguredLeadAhead(OffsetDateTime startDate);
 
     /**
+     * When the car is handed over on {@code day}: at the check-in time of the availability in force that day.
+     *
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the day is not offered
+     */
+    OffsetDateTime pickupAt(long carId, LocalDate day);
+
+    /**
+     * When the car is given back on {@code day}: at the check-out time of the availability in force that day.
+     *
+     * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the day is not offered
+     */
+    OffsetDateTime returnAt(long carId, LocalDate day);
+
+    /**
      * Defensive check against tampered submissions: the wall-time component of
      * {@code startDate} must equal the {@code checkInTime} of the effective availability for
      * the pickup day, and the wall-time component of {@code endDate} must equal the

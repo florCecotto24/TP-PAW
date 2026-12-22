@@ -303,8 +303,8 @@ describe('ReservationDetailPage actions', () => {
     vi.mocked(patchReservation).mockImplementation(async (uri, body) => {
       if (
         uri !== RESERVATION_URI
-        || body.startDate !== '2099-04-01T10:00:00'
-        || body.endDate !== '2099-04-05T10:00:00'
+        || body.startDate !== '2099-04-01'
+        || body.endDate !== '2099-04-05'
       ) {
         unexpected(`${uri} ${JSON.stringify(body)}`);
       }

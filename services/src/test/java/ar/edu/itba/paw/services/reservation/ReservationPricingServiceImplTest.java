@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -221,6 +222,70 @@ class ReservationPricingServiceImplTest {
 
         // 3. Assert
         Assertions.assertFalse(fits);
+    }
+
+    @Test
+    void testADayIsPickedUpAtTheCheckInTimeInForce() {
+        // 1. Arrange
+        final LocalDate day = LocalDate.of(2026, 6, 10);
+        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(1L, day))
+                .thenReturn(Optional.of(availabilityOf(day, CarAvailability.Kind.OFFERED)));
+
+        // 2. Act
+        final OffsetDateTime pickup = pricingService.pickupAt(1L, day);
+
+        // 3. Assert
+        Assertions.assertEquals(AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-06-10T11:00"), pickup);
+    }
+
+    @Test
+    void testADayIsReturnedAtTheCheckOutTimeInForce() {
+        // 1. Arrange
+        final LocalDate day = LocalDate.of(2026, 6, 10);
+        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(1L, day))
+                .thenReturn(Optional.of(availabilityOf(day, CarAvailability.Kind.OFFERED)));
+
+        // 2. Act
+        final OffsetDateTime dropOff = pricingService.returnAt(1L, day);
+
+        // 3. Assert
+        Assertions.assertEquals(AvailabilityPeriod.parseWallLocalDateTimeToUtc("2026-06-10T17:00"), dropOff);
+    }
+
+    @Test
+    void testAWithdrawnDayHasNoPickupTime() {
+        // 1. Arrange
+        final LocalDate day = LocalDate.of(2026, 6, 10);
+        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(1L, day))
+                .thenReturn(Optional.of(availabilityOf(day, CarAvailability.Kind.WITHDRAWN)));
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class, () -> pricingService.pickupAt(1L, day));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_OUTSIDE_AVAILABILITY, thrown.getMessageCode());
+    }
+
+    private static CarAvailability availabilityOf(final LocalDate day, final CarAvailability.Kind kind) {
+        final Car car = Car.builder()
+                .id(1L)
+                .owner(User.identities(1L, "owner@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(1)
+                .build();
+        return CarAvailability.builder()
+                .id(10L)
+                .car(car)
+                .startInclusive(day)
+                .endInclusive(day)
+                .dayPrice(new BigDecimal("100.00"))
+                .kind(kind)
+                .checkInTime(LocalTime.of(11, 0))
+                .checkOutTime(LocalTime.of(17, 0))
+                .build();
     }
 
     @Test

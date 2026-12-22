@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashSet;
@@ -263,6 +264,31 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
 
     @Override
     @Transactional(readOnly = true)
+    public OffsetDateTime pickupAt(final long carId, final LocalDate day) {
+        return atWallTime(day, requireOffered(carId, day).getCheckInTime());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OffsetDateTime returnAt(final long carId, final LocalDate day) {
+        return atWallTime(day, requireOffered(carId, day).getCheckOutTime());
+    }
+
+    private static OffsetDateTime atWallTime(final LocalDate day, final LocalTime time) {
+        return day.atTime(time).atZone(AppTimezone.WALL_ZONE).toInstant().atOffset(ZoneOffset.UTC);
+    }
+
+    /** The availability in force on {@code day}, which has to offer it. */
+    private CarAvailability requireOffered(final long carId, final LocalDate day) {
+        return carAvailabilityService
+                .findEffectiveForDayByCar(carId, day)
+                .filter(a -> a.getKind() == CarAvailability.Kind.OFFERED)
+                .orElseThrow(() -> new RiderReservationException(
+                        MessageKeys.RESERVATION_RIDER_OUTSIDE_AVAILABILITY));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void validateHandoverTimesMatchEffectiveAvailability(
             final long carId, final OffsetDateTime startDate, final OffsetDateTime endDate) {
         final LocalDate pickupDay = startDate.atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalDate();
@@ -270,22 +296,12 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         final LocalTime submittedCheckIn = startDate.atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalTime();
         final LocalTime submittedCheckOut = endDate.atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalTime();
 
-        final CarAvailability pickupAv = carAvailabilityService
-                .findEffectiveForDayByCar(carId, pickupDay)
-                .filter(a -> a.getKind() == CarAvailability.Kind.OFFERED)
-                .orElseThrow(() -> new RiderReservationException(
-                        MessageKeys.RESERVATION_RIDER_OUTSIDE_AVAILABILITY));
+        final CarAvailability pickupAv = requireOffered(carId, pickupDay);
         if (!submittedCheckIn.equals(pickupAv.getCheckInTime())) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_HANDOVER_TIME_MISMATCH);
         }
 
-        final CarAvailability returnAv = pickupDay.equals(returnDay)
-                ? pickupAv
-                : carAvailabilityService
-                        .findEffectiveForDayByCar(carId, returnDay)
-                        .filter(a -> a.getKind() == CarAvailability.Kind.OFFERED)
-                        .orElseThrow(() -> new RiderReservationException(
-                                MessageKeys.RESERVATION_RIDER_OUTSIDE_AVAILABILITY));
+        final CarAvailability returnAv = pickupDay.equals(returnDay) ? pickupAv : requireOffered(carId, returnDay);
         if (!submittedCheckOut.equals(returnAv.getCheckOutTime())) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_HANDOVER_TIME_MISMATCH);
         }
