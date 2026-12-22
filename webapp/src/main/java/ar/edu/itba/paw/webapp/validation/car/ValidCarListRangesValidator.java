@@ -28,8 +28,6 @@ public final class ValidCarListRangesValidator implements ConstraintValidator<Va
         valid &= check(form.getPriceMin() == null || form.getPriceMax() == null
                         || form.getPriceMin().compareTo(form.getPriceMax()) <= 0,
                 context, "priceMax", "{validation.carSearch.prices.order}");
-        valid &= check(!form.isFlexible() || month != null,
-                context, "flexMonth", "{validation.carSearch.flexMonth.required}");
         valid &= check(month == null || form.getFlexDays() == null || form.getFlexDays() <= month.lengthOfMonth(),
                 context, "flexDays", "{validation.carSearch.flexDays.range}");
         return valid;

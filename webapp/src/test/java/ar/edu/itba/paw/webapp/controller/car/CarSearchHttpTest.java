@@ -109,7 +109,6 @@ class CarSearchHttpTest {
             "priceMin=1e999999, priceMin",
             "priceMin=cheap, priceMin",
             "priceMin=20&priceMax=10, priceMax",
-            "flexible=true, flexMonth",
             "flexible=true&flexMonth=2030-13, flexMonth",
             "flexible=true&flexMonth=%2B999999999-01, flexMonth",
             "flexible=true&flexMonth=2030-06&flexDays=0, flexDays",
@@ -129,7 +128,7 @@ class CarSearchHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"from=2030-06-05&until=2030-06-05", "from=2030-06-05&until=2030-06-01",
-            "from=2020-01-01&until=2020-01-03",
+            "from=2020-01-01&until=2020-01-03", "flexible=true",
             "priceMin=0&priceMax=0", "priceMax=1e%2B21", "sort=recent", "category=&rating=&from=&sort="})
     void testTheEdgesOfARangeAndBlankParamsAreAccepted(final String queryString) throws Exception {
         // 1.Arrange — an active car without any availability
