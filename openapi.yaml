@@ -1123,7 +1123,16 @@ paths:
               schema: { $ref: "#/components/schemas/CarPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/CarForbidden" }
+        "403":
+          description: >-
+            Quien llama ve el auto, pero no puede hacer esto con él: no es el owner ni un admin, un admin pide
+            un cambio de estado del dueño (`car.statusTransition.forbidden`), el dueño pide uno de admin, o un admin
+            levanta la pausa de su propio auto. También si el dueño despausa sin CBU (`car.activate.cbuRequired`),
+            sin documento de identidad (`car.activate.identityRequired`) o bloqueado
+            (`car.activate.ownerBlocked`), y con `modelUri` si el dueño está bloqueado (`car.mutation.ownerBlocked`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >
@@ -1223,7 +1232,14 @@ paths:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/CarForbidden" }
+        "403":
+          description: >-
+            Quien llama ve el auto, pero no es el owner. También si el owner está bloqueado
+            (`car.mutation.ownerBlocked`) o, al ofrecer un período, no tiene un CBU válido
+            (`car.publish.cbuRequired`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
