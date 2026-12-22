@@ -83,30 +83,6 @@ class FavCarServiceImplTest {
     }
 
     @Test
-    void testIsFavoritedReturnsTrueWhenDaoReportsFavorited() {
-        // 1. Arrange
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);
-
-        // 2. Act
-        final boolean result = service.isFavorited(CAR_ID, OTHER_USER_ID);
-
-        // 3. Assert
-        Assertions.assertTrue(result);
-    }
-
-    @Test
-    void testIsFavoritedReturnsFalseWhenDaoReportsNotFavorited() {
-        // 1. Arrange
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
-
-        // 2. Act
-        final boolean result = service.isFavorited(CAR_ID, OTHER_USER_ID);
-
-        // 3. Assert
-        Assertions.assertFalse(result);
-    }
-
-    @Test
     void testAddFavoriteThrowsNotFoundWhenCarDoesNotExist() {
         // 1. Arrange
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());

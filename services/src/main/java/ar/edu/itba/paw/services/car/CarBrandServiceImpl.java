@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,18 +22,6 @@ public class CarBrandServiceImpl implements CarBrandService {
     @Autowired
     public CarBrandServiceImpl(final CarBrandDao carBrandDao) {
         this.carBrandDao = carBrandDao;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CarBrand> findAllOrdered() {
-        return carBrandDao.findAllOrdered();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CarBrand> findValidatedOrdered() {
-        return carBrandDao.findValidatedOrdered();
     }
 
     @Override

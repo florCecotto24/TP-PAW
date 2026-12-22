@@ -70,47 +70,6 @@ export function useRecentCars(pageIndex = 0) {
   return useCarCarousel('recent', pageIndex);
 }
 
-// --- Búsqueda paginada (navega res.page.next/prev) ---------------------------
-// pageParam = URL absoluta de la página (null = primera, usa CARS_PATH+filtros).
-export function useSearchCars(filters: SearchFilters, pageSize = 12) {
-  const hasNeighborhoodFilter = Boolean(filters.neighborhoodIds?.length);
-  const neighborhoodsQuery = useNeighborhoods();
-  const apiParams = filtersToApiParams(filters, neighborhoodsQuery.data ?? []);
-  return useInfiniteQuery({
-    queryKey: ['browse', 'cars', 'search', apiParams, pageSize],
-    initialPageParam: null as string | null,
-    enabled: !hasNeighborhoodFilter || !neighborhoodsQuery.isLoading,
-    queryFn: async ({ pageParam }) => {
-      if (pageParam) {
-        // Página subsiguiente: navego el link tal cual lo dio la API.
-        const res = await sessionClient.follow<CarSummaryDto[]>(pageParam, { accept: MediaTypes.carSummary });
-        return { items: res.data ?? [], page: res.page };
-      }
-      const res = await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-        accept: MediaTypes.carSummary,
-        query: { ...apiParams, pageSize },
-      });
-      return { items: res.data ?? [], page: res.page };
-    },
-    getNextPageParam: (last) => last.page.next ?? undefined,
-    getPreviousPageParam: (first) => first.page.prev ?? undefined,
-  });
-}
-
-/** Aplana las páginas de useSearchCars en una sola lista de autos. */
-export function flattenCars(
-  data: InfiniteData<{ items: CarSummaryDto[] }> | undefined,
-): CarSummaryDto[] {
-  return data?.pages.flatMap((p) => p.items) ?? [];
-}
-
-/** Total de resultados (X-Total-Count de la primera página). */
-export function searchTotal(
-  data: InfiniteData<{ page: { total?: number } }> | undefined,
-): number | undefined {
-  return data?.pages[0]?.page.total;
-}
-
 /** Paginated search (one page, relying on server default page size unless explicitly provided). */
 export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize?: number) {
   const hasNeighborhoodFilter = Boolean(filters.neighborhoodIds?.length);

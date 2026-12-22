@@ -54,12 +54,6 @@ public class FavCarServiceImpl implements FavCarService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public boolean isFavorited(final long carId, final long userId) {
-        return favCarDao.isFavorited(carId, userId);
-    }
-
-    @Override
     @Transactional
     public FavCar addFavorite(final long carId, final long userId) {
         requireFavoriteTarget(carId, userId);

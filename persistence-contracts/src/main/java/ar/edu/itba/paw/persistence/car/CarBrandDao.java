@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.persistence.car;
 
-import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.car.CarBrand;
@@ -12,19 +11,13 @@ import ar.edu.itba.paw.models.dto.Page;
  */
 public interface CarBrandDao {
 
-    /** All brands ordered with validated first, then alphabetical name. */
-    List<CarBrand> findAllOrdered();
-
     /**
-     * SQL-paginated brand listing for {@code GET /brands}: {@code validated=null} keeps the
-     * validated-first/alphabetical ordering of {@link #findAllOrdered()}, {@code true}/{@code false}
-     * filter the same way as {@link #findValidatedOrdered()}. Counts
+     * SQL-paginated brand listing for {@code GET /brands}: {@code validated=null} brings the
+     * validated ones first and then the pending ones, each group alphabetical; {@code true}/{@code false}
+     * keep only those, alphabetical. Counts
      * via {@code SELECT COUNT} rather than sizing an already-loaded list.
      */
     Page<CarBrand> findPage(Boolean validated, int page, int pageSize);
-
-    /** Only validated brands, alphabetical. */
-    List<CarBrand> findValidatedOrdered();
 
     /** Single brand by id when present. */
     Optional<CarBrand> findById(long brandId);

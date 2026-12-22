@@ -64,9 +64,6 @@ public interface CarService {
             String insuranceContentType,
             byte[] insuranceData);
 
-    /** Returns true if the owner already has a car registered with the given plate. */
-    boolean existsByOwnerAndPlate(long ownerId, String plate);
-
     /** Whether the user owns a car, in any status, of that catalog model. */
     boolean ownsCarOfModel(long ownerId, long modelId);
 
@@ -287,10 +284,10 @@ public interface CarService {
 
     /**
      * Stores an insurance document for the car (one slot per car). Re-uploading replaces any previous file.
-     * @return {@code true} when the car had no document, {@code false} when this one replaced it
      * When the car is in {@link Car.Status#LACK_DOC} solely because of the missing insurance, it transitions
      * back to {@link Car.Status#ACTIVE}.
      *
+     * @return {@code true} when the car had no document, {@code false} when this one replaced it
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
      */
     boolean uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);

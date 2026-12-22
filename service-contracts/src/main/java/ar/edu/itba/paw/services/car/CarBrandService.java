@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.car;
 
-import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.car.CarBrand;
@@ -12,14 +11,8 @@ import ar.edu.itba.paw.models.dto.Page;
  */
 public interface CarBrandService {
 
-    /** All brands ordered validated-first, then alphabetical. Used by publish-car pickers. */
-    List<CarBrand> findAllOrdered();
-
     /** SQL-paginated brand listing for {@code GET /brands} (see {@code CarBrandDao#findPage}). */
     Page<CarBrand> findPage(Boolean validated, int page, int pageSize);
-
-    /** Only validated brands, alphabetical. */
-    List<CarBrand> findValidatedOrdered();
 
     /** Catalog row by id when present. */
     Optional<CarBrand> findById(long brandId);

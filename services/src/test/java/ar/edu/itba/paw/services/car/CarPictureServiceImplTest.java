@@ -297,37 +297,6 @@ public class CarPictureServiceImplTest {
     }
 
     @Test
-    public void testFindPrimaryPictureByCarIdReturnsFirstInDisplayOrder() {
-        // 1.Arrange
-        final long carId = 9L;
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-03-01T12:00:00Z");
-        final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-03-02T12:00:00Z");
-        final CarPicture first = CarPicture.identifiedForImage(
-                1L, Mockito.mock(Car.class), Image.identified(11L, "a.jpg", "image/jpeg", new byte[0]), 1, createdAt, updatedAt);
-        Mockito.when(carPictureDao.findFirstByCarIdOrderByDisplayOrderAsc(carId)).thenReturn(Optional.of(first));
-
-        // 2. Execute
-        final Optional<CarPicture> primary = carPictureService.findPrimaryPictureByCarId(carId);
-
-        // 3. Assert
-        Assertions.assertTrue(primary.isPresent());
-        Assertions.assertEquals(1L, primary.get().getId());
-    }
-
-    @Test
-    public void testFindPrimaryPictureByCarIdWhenGalleryEmpty() {
-        // 1.Arrange
-        final long carId = 10L;
-        Mockito.when(carPictureDao.findFirstByCarIdOrderByDisplayOrderAsc(carId)).thenReturn(Optional.empty());
-
-        // 2. Execute
-        final Optional<CarPicture> primary = carPictureService.findPrimaryPictureByCarId(carId);
-
-        // 3. Assert
-        Assertions.assertTrue(primary.isEmpty());
-    }
-
-    @Test
     public void testFindSummaryByCarAndIdReturnsThePictureOfTheCar() {
         // 1.Arrange
         final CarPictureSummary summary = new CarPictureSummary(10L, 1L, 2, "image/png", null);

@@ -58,9 +58,6 @@ public interface CarDao {
     /** All cars for the owner whose status is one of {@code statuses}. */
     List<Car> findCarsByOwnerAndStatuses(long ownerId, Collection<Car.Status> statuses);
 
-    /** All cars whose status equals {@code status}. */
-    List<Car> findCarsByStatus(Car.Status status);
-
     /**
      * Up to {@code limit} car ids with the given status and {@code id > afterId} (use {@code null}
      * or {@code 0} to start), ordered by id ascending — keyset paging for scheduled sweeps.

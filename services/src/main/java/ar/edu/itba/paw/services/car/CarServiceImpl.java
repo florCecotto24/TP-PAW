@@ -238,12 +238,6 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean existsByOwnerAndPlate(final long ownerId, final String plate) {
-        return carDao.existsByOwnerAndPlate(ownerId, plate);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public boolean ownsCarOfModel(final long ownerId, final long modelId) {
         return carDao.existsByOwnerAndModel(ownerId, modelId);
     }
@@ -801,9 +795,9 @@ public class CarServiceImpl implements CarService {
         if (locked.getStatus() == Car.Status.LACK_DOC
                 && owner.isPresent()
                 && carListingPolicyService.findMissingActivationRequirement(locked, owner.get()).isEmpty()) {
-        return previousInsuranceId == null;
             carDao.updateCarStatusIfCurrent(carId, Car.Status.ACTIVE, Car.Status.LACK_DOC);
         }
+        return previousInsuranceId == null;
     }
 
     @Override

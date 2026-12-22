@@ -27,20 +27,6 @@ public class CarBrandJpaDao implements CarBrandDao {
     private EntityManager em;
 
     @Override
-    public List<CarBrand> findAllOrdered() {
-        return em.createQuery(
-                "FROM CarBrand b ORDER BY b.validated DESC, LOWER(b.name) ASC", CarBrand.class)
-                .getResultList();
-    }
-
-    @Override
-    public List<CarBrand> findValidatedOrdered() {
-        return em.createQuery(
-                "FROM CarBrand b WHERE b.validated = TRUE ORDER BY LOWER(b.name) ASC", CarBrand.class)
-                .getResultList();
-    }
-
-    @Override
     @SuppressWarnings("unchecked")
     public Page<CarBrand> findPage(final Boolean validated, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);

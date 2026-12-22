@@ -136,31 +136,6 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public Optional<CarPicture> findFirstByCarIdOrderByDisplayOrderAsc(final long carId) {
-        final List<Number> idRows = em.createNativeQuery(
-                        "SELECT cp.id FROM car_pictures cp "
-                                + "WHERE cp.car_id = :carId "
-                                + "ORDER BY cp.display_order ASC, cp.id ASC "
-                                + "LIMIT 1")
-                .setParameter("carId", carId)
-                .getResultList();
-        if (idRows.isEmpty()) {
-            return Optional.empty();
-        }
-        final long pictureId = idRows.get(0).longValue();
-        final List<CarPicture> rows = em.createQuery(
-                        "FROM CarPicture cp "
-                                + "LEFT JOIN FETCH cp.image "
-                                + "LEFT JOIN FETCH cp.storedFile "
-                                + "WHERE cp.id = :pictureId",
-                        CarPicture.class)
-                .setParameter("pictureId", pictureId)
-                .getResultList();
-        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
-    }
-
-    @Override
     public Optional<Integer> findMaxDisplayOrderByCarId(final long carId) {
         final Integer max = em.createQuery(
                         "SELECT MAX(cp.displayOrder) FROM CarPicture cp WHERE cp.car.id = :carId",
@@ -168,26 +143,6 @@ public class CarPictureJpaDao implements CarPictureDao {
                 .setParameter("carId", carId)
                 .getSingleResult();
         return Optional.ofNullable(max);
-    }
-
-    @Override
-    public boolean isStoredFileInCarGallery(final long storedFileId) {
-        final Long count = em.createQuery(
-                        "SELECT COUNT(cp) FROM CarPicture cp WHERE cp.storedFile.id = :storedFileId",
-                        Long.class)
-                .setParameter("storedFileId", storedFileId)
-                .getSingleResult();
-        return count != null && count > 0;
-    }
-
-    @Override
-    public List<Long> findCarIdsByImageId(final long imageId) {
-        // Scalar car.id only: ACL callers need membership, not gallery entities or image blobs.
-        return em.createQuery(
-                        "SELECT DISTINCT cp.car.id FROM CarPicture cp WHERE cp.image.id = :imageId",
-                        Long.class)
-                .setParameter("imageId", imageId)
-                .getResultList();
     }
 
     @Override
