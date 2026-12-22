@@ -39,7 +39,7 @@ const CARS_PATH = () => getCollectionPath('cars');
 
 export const HOME_CAROUSEL_PAGE_SIZE = 4;
 
-// --- Home: two sections of cars (server default page size, 0-based page index in URL) ---
+// --- Home: two sections of cars (HOME_CAROUSEL_PAGE_SIZE per page, 0-based page index in URL) ---
 function useCarCarousel(sort: string, pageIndex: number) {
   const apiPage = pageIndex + 1;
   const scopeKey = `browse:carousel:${sort}`;
@@ -51,7 +51,7 @@ function useCarCarousel(sort: string, pageIndex: number) {
         ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
         : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
             accept: MediaTypes.carSummary,
-            query: { sort, page: apiPage },
+            query: { sort, page: apiPage, pageSize: HOME_CAROUSEL_PAGE_SIZE },
           });
       rememberPageLinks(scopeKey, apiPage, res.page);
       return {
