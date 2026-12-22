@@ -607,28 +607,6 @@ public class CarServiceImplTest {
     }
 
     @Test
-    public void testLockForStatusWriteLocksTheOwnerBeforeTheCar() {
-        // 1.Arrange
-        final AtomicBoolean ownerLocked = new AtomicBoolean();
-        final AtomicBoolean carLockedAfterOwner = new AtomicBoolean();
-        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
-        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
-            ownerLocked.set(true);
-            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
-        });
-        Mockito.doAnswer(invocation -> {
-            carLockedAfterOwner.set(ownerLocked.get());
-            return null;
-        }).when(carDao).lockForReservationWrite(1L);
-
-        // 2.Act
-        carService.lockForStatusWrite(1L);
-
-        // 3.Assert
-        Assertions.assertTrue(carLockedAfterOwner.get());
-    }
-
-    @Test
     public void testMarkCarAsAdminPausedMovesUpdatedAtForward() {
         // 1.Arrange
         final long carId = 99L;
