@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -181,8 +182,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(), idsOf(result));
     }
 
     @Test
@@ -202,8 +202,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(carId),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(carId), idsOf(result));
     }
 
     @Test
@@ -223,8 +222,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(carId),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(carId), idsOf(result));
     }
 
     @Test
@@ -242,8 +240,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20)));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(), idsOf(result));
     }
 
     @Test
@@ -259,8 +256,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(rangeCriteria(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 5)));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(), idsOf(result));
     }
 
     @ParameterizedTest
@@ -293,8 +289,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(criteria);
 
         // 3. Assert
-        Assertions.assertEquals(found ? List.of(carId) : List.of(),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(found ? List.of(carId) : List.of(), idsOf(result));
     }
 
     @Test
@@ -312,8 +307,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(browseCriteria().flexibleMonth(YearMonth.of(2026, 6)).build());
 
         // 3. Assert
-        Assertions.assertEquals(List.of(),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(), idsOf(result));
     }
 
     @Test
@@ -333,8 +327,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(browseCriteria().flexibleMonth(YearMonth.of(2026, 6)).build());
 
         // 3. Assert
-        Assertions.assertEquals(List.of(carId),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(carId), idsOf(result));
     }
 
     @Test
@@ -352,8 +345,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(browseCriteria().flexibleMonth(YearMonth.of(2026, 6)).build());
 
         // 3. Assert
-        Assertions.assertEquals(List.of(),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(), idsOf(result));
     }
 
     @Test
@@ -402,11 +394,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.searchCarCards(criteria);
 
         // 3. Assert
-        final List<Long> ids = result.getContent().stream()
-                .map(CarCard::getCarId)
-                .collect(Collectors.toList());
-        Assertions.assertTrue(ids.contains(fitsMinId), "Car with minDays=1 should be included");
-        Assertions.assertFalse(ids.contains(exceedsMinId), "Car with minDays=5 should be excluded for 1-day range");
+        Assertions.assertEquals(List.of(fitsMinId), idsOf(result));
     }
 
     @Test
@@ -481,55 +469,278 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
                 browseCriteria().minimumRatings(List.of(MinimumRating.FIVE, MinimumRating.FOUR)).build());
 
         // 3. Assert
-        Assertions.assertEquals(List.of(ratedFourId),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(ratedFourId), idsOf(result));
     }
 
     @Test
-    void testSearchCarCardsKeepsTheCarsWithTheAskedTypeTransmissionAndPowertrain() {
+    void testSearchCarCardsKeepsTheCarsOfTheAskedTypes() {
         // 1. Arrange
-        final long modelId = insertModel("Toyota", "Corolla");
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-04-01T10:00:00Z");
-        final long matchId = insertCar(
-                ownerId, "COR001", modelId, 2020, Car.Powertrain.HYBRID, Car.Transmission.AUTOMATIC);
-        final long manualId = insertCar(
-                ownerId, "COR002", modelId, 2020, Car.Powertrain.HYBRID, Car.Transmission.MANUAL);
-        final long gasolineId = insertCar(
-                ownerId, "COR003", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
-        for (final long carId : new long[] {matchId, manualId, gasolineId}) {
-            insertOfferedAvailability(carId, new BigDecimal("100.00"), createdAt);
-        }
+        final long sedanId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");
+        final long pickupModelId = insertModel("Ford", "Ranger");
+        jdbcTemplate.update("UPDATE car_models SET type = 'PICKUP' WHERE id = ?", pickupModelId);
+        insertOfferedCar("RAN001", pickupModelId, "100.00");
 
         // 2. Act
-        final Page<CarCard> result = dao.searchCarCards(browseCriteria()
-                .carTypes(List.of(Car.Type.SEDAN, Car.Type.SUV))
-                .transmissions(List.of(Car.Transmission.AUTOMATIC))
-                .powertrains(List.of(Car.Powertrain.HYBRID, Car.Powertrain.ELECTRIC))
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().carTypes(List.of(Car.Type.SEDAN, Car.Type.SUV)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(sedanId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsWithTheAskedTransmission() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long automaticId = insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update("UPDATE cars SET transmission = 'AUTOMATIC' WHERE id = ?", automaticId);
+        insertOfferedCar("COR002", modelId, "100.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().transmissions(List.of(Car.Transmission.AUTOMATIC)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(automaticId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsWithTheAskedPowertrains() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long hybridId = insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update("UPDATE cars SET powertrain = 'HYBRID' WHERE id = ?", hybridId);
+        insertOfferedCar("COR002", modelId, "100.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().powertrains(List.of(Car.Powertrain.HYBRID, Car.Powertrain.ELECTRIC)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(hybridId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsFromTheMinimumPriceUp() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        insertOfferedCar("COR001", modelId, "79.99");
+        final long atTheMinimumId = insertOfferedCar("COR002", modelId, "80.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().minPrice(new BigDecimal("80.00")).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(atTheMinimumId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsUpToTheMaximumPrice() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long atTheMaximumId = insertOfferedCar("COR001", modelId, "80.00");
+        insertOfferedCar("COR002", modelId, "80.01");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().maxPrice(new BigDecimal("80.00")).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(atTheMaximumId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheCarsThatMeetInTheAskedNeighborhood() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long belgranoId = insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 5 WHERE car_id = ?", belgranoId);
+        final long palermoId = insertOfferedCar("COR002", modelId, "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 22 WHERE car_id = ?", palermoId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().neighborhoodIds(List.of(5L)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(belgranoId), idsOf(result));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"toyota", "COROL", "roof rack", "belgrano 742"})
+    void testSearchCarCardsFindsTheTextInTheBrandModelDescriptionAndStreet(final String query) {
+        // 1. Arrange
+        final long corollaId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");
+        jdbcTemplate.update("UPDATE cars SET description = 'With a Roof Rack' WHERE id = ?", corollaId);
+        jdbcTemplate.update("UPDATE car_availability SET start_point_number = '742' WHERE car_id = ?", corollaId);
+        insertOfferedCar("KA0001", insertModel("Ford", "Ka"), "100.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().query(query).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(corollaId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsReadsAPercentSignInTheTextLiterally() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long percentId = insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update("UPDATE cars SET description = '100% electric' WHERE id = ?", percentId);
+        insertOfferedCar("COR002", modelId, "100.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().query("%").build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(percentId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsLeavesOutTheCarsOfTheExcludedOwner() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "other-owner@test.com", "Other", "Owner");
+        final long otherOwnerId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE email = ?", Long.class, "other-owner@test.com");
+        final long otherCarId = insertOfferedCar("COR002", modelId, "100.00");
+        jdbcTemplate.update("UPDATE cars SET owner_id = ? WHERE id = ?", otherOwnerId, otherCarId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().excludeOwnerUserId(ownerId).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(otherCarId), idsOf(result));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"BELOW_MARKET, 50.00", "AT_MARKET, 100.00", "ABOVE_MARKET, 150.00"})
+    void testSearchCarCardsKeepsTheCarsOfTheAskedMarketBand(
+            final PriceMarketPosition position, final BigDecimal expectedPrice) {
+        // 1. Arrange — the average of the other two is 125.00, 100.00 and 75.00.
+        final long modelId = insertModel("Toyota", "Corolla");
+        insertOfferedCar("COR001", modelId, "50.00");
+        insertOfferedCar("COR002", modelId, "100.00");
+        insertOfferedCar("COR003", modelId, "150.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().priceMarketPositions(List.of(position)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(expectedPrice),
+                result.getContent().stream().map(CarCard::getDayPrice).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testSearchCarCardsByMarketBandLeavesOutACarWithOneComparableCar() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        insertOfferedCar("COR001", modelId, "50.00");
+        insertOfferedCar("COR002", modelId, "100.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(), idsOf(result));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "pending, false",
+            "accepted, false",
+            "started, false",
+            "cancelled_by_rider, true",
+            "finished, true"
+    })
+    void testSearchCarCardsByDatesHidesACarWithAnActiveReservationInTheRange(
+            final String reservationStatus, final boolean found) {
+        // 1. Arrange
+        final long carId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-05-01T10:00:00Z");
+        jdbcTemplate.update(
+                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ownerId, carId, OffsetDateTime.parse("2026-08-12T13:00:00Z"),
+                OffsetDateTime.parse("2026-08-14T21:00:00Z"), reservationStatus, createdAt, createdAt);
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                rangeCriteria(LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 20)));
+
+        // 3. Assert
+        Assertions.assertEquals(found ? List.of(carId) : List.of(), idsOf(result));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "name, asc, A3 Cronos Ka",
+            "name, desc, Ka Cronos A3",
+            "price, asc, Cronos Ka A3",
+            "price, desc, A3 Ka Cronos",
+            "rating, asc, Ka Cronos A3",
+            "rating, desc, Cronos Ka A3",
+            "date, asc, Ka A3 Cronos",
+            "date, desc, Cronos A3 Ka"
+    })
+    void testSearchCarCardsOrdersByTheAskedColumn(
+            final String sortBy, final String sortDirection, final String expectedModels) {
+        // 1. Arrange — the A3 has no rating, so it goes last in both directions.
+        final long audiId = insertOfferedCar("AUD001", insertModel("Audi", "A3"), "300.00");
+        final long cronosId = insertOfferedCar("FIA001", insertModel("Fiat", "Cronos"), "100.00");
+        final long kaId = insertOfferedCar("FOR001", insertModel("Ford", "Ka"), "200.00");
+        jdbcTemplate.update("UPDATE cars SET rating_avg = 4.50 WHERE id = ?", cronosId);
+        jdbcTemplate.update("UPDATE cars SET rating_avg = 3.50 WHERE id = ?", kaId);
+        publishedAt(kaId, "2026-01-01T10:00:00Z");
+        publishedAt(audiId, "2026-02-01T10:00:00Z");
+        publishedAt(cronosId, "2026-03-01T10:00:00Z");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().sortBy(sortBy).sortDirection(sortDirection).build());
+
+        // 3. Assert
+        Assertions.assertEquals(expectedModels,
+                result.getContent().stream().map(CarCard::getModel).collect(Collectors.joining(" ")));
+    }
+
+    @Test
+    void testSearchCarCardsBringsTheSecondPageInOrderAndTheTotalOfTheFilter() {
+        // 1. Arrange — published in another order than their price, and the last one is over the maximum.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long fourthId = insertOfferedCar("COR004", modelId, "40.00");
+        insertOfferedCar("COR001", modelId, "10.00");
+        final long thirdId = insertOfferedCar("COR003", modelId, "30.00");
+        insertOfferedCar("COR005", modelId, "50.00");
+        insertOfferedCar("COR002", modelId, "20.00");
+        insertOfferedCar("COR006", modelId, "60.00");
+
+        // 2. Act
+        final Page<CarCard> secondPage = dao.searchCarCards(browseCriteria()
+                .maxPrice(new BigDecimal("50.00")).sortBy("price").sortDirection("asc")
+                .page(1).uiPageSize(2)
                 .build());
 
         // 3. Assert
-        Assertions.assertEquals(List.of(matchId),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(thirdId, fourthId), idsOf(secondPage));
+        Assertions.assertEquals(5L, secondPage.getTotalItems());
     }
 
     @Test
     void testSearchCarCardsExcludesCarsOfBlockedOwners() {
         // 1. Arrange
-        final long[] ids = seedBlockedOwnerCatalogFixture();
-        final long visibleCarId = ids[0];
-        final long hiddenCarId = ids[1];
-        final CarSearchCriteria criteria = CarSearchCriteria.builder()
-                .browseWallDate(LocalDate.of(2030, 6, 1))
-                .sortBy("date").sortDirection("desc")
-                .build();
+        final long visibleCarId = seedBlockedOwnerCatalogFixture();
+        final CarSearchCriteria criteria = browseCriteria().browseWallDate(LocalDate.of(2030, 6, 1)).build();
 
-        // 2. Act — Act the public browse pagination API.
-        final Page<CarCard> page = dao.searchCarCards(criteria);
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(criteria);
 
-        // 3. Assert — only the car owned by the non-blocked owner is visible to consumers.
-        final List<Long> visibleIds = page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList());
-        Assertions.assertTrue(visibleIds.contains(visibleCarId), "Car of non-blocked owner must be browse-visible");
-        Assertions.assertFalse(visibleIds.contains(hiddenCarId), "Car of blocked owner must be hidden from the catalog");
+        // 3. Assert
+        Assertions.assertEquals(List.of(visibleCarId), idsOf(result));
     }
 
     @Test
@@ -553,13 +764,30 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
     @Test
     void testGetMostRecentCarCardsExcludesCarsOfBlockedOwners() {
         // 1. Arrange
-        seedBlockedOwnerCatalogFixture();
+        final long visibleCarId = seedBlockedOwnerCatalogFixture();
 
-        // 2. Act — the recent-cars endpoint owns its own COUNT and must apply the same blocked-owner filter.
-        final long browseCount = dao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1), null).getTotalItems();
+        // 2. Act
+        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2030, 6, 1), null);
 
-        // 3. Assert — only the car owned by the non-blocked owner is counted.
-        Assertions.assertEquals(1L, browseCount, "Recent-cars total must exclude blocked-owner listings");
+        // 3. Assert
+        Assertions.assertEquals(List.of(visibleCarId), idsOf(result));
+        Assertions.assertEquals(1L, result.getTotalItems());
+    }
+
+    @Test
+    void testGetMostRecentCarCardsBringsTheLastPublishedFirst() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long olderId = insertOfferedCar("COR001", modelId, "100.00");
+        final long newerId = insertOfferedCar("COR002", modelId, "100.00");
+        publishedAt(olderId, "2026-01-01T10:00:00Z");
+        publishedAt(newerId, "2026-02-01T10:00:00Z");
+
+        // 2. Act
+        final Page<CarCard> result = dao.getMostRecentCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(newerId, olderId), idsOf(result));
     }
 
     @Test
@@ -579,8 +807,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         final Page<CarCard> result = dao.getCheapestCarCards(0, 10, LocalDate.of(2026, 6, 2), null);
 
         // 3. Assert
-        Assertions.assertEquals(List.of(cheapestId, expiredCheapId),
-                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(cheapestId, expiredCheapId), idsOf(result));
         Assertions.assertEquals(List.of(new BigDecimal("50.00"), new BigDecimal("80.00")),
                 result.getContent().stream().map(CarCard::getDayPrice).collect(Collectors.toList()));
     }
@@ -606,8 +833,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
                 dao.findSimilarCarCards(referenceId, 0, 10, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(offeredId),
-                similar.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(offeredId), idsOf(similar));
         Assertions.assertEquals(1L, similar.getTotalItems());
     }
 
@@ -637,8 +863,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
                 dao.findSimilarCarCards(referenceId, 1, 2, LocalDate.of(2026, 6, 2));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(similarIds.get(0)),
-                secondPage.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(List.of(similarIds.get(0)), idsOf(secondPage));
         Assertions.assertEquals(3L, secondPage.getTotalItems());
     }
 
@@ -730,6 +955,19 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testFindActiveDayPriceMarketInsightByBrandAndModelIsEmptyWithoutOtherCars() {
+        // 1. Arrange
+        final long onlyCarId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");
+
+        // 2. Act
+        final Optional<CarPriceMarketInsight> market =
+                dao.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", onlyCarId);
+
+        // 3. Assert
+        Assertions.assertTrue(market.isEmpty());
+    }
+
+    @Test
     void testFindActiveDayPricesForBrandModelPairsLeavesOutACarWithEveryDayWithdrawn() {
         // 1. Arrange
         final long modelId = insertModel("Toyota", "Corolla");
@@ -790,7 +1028,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         insertOfferedAvailability(corollaBId, new BigDecimal("120.00"), t);
         insertOfferedAvailability(kaId, new BigDecimal("200.00"), t);
 
-        // 2. Act — one call for both pairs at once (this is what replaced the former per-card N+1 loop).
+        // 2. Act — one call for both pairs at once.
         final List<CarModelPriceSample> samples =
                 dao.findActiveDayPricesForBrandModelPairs(List.of("Toyota", "Ford"), List.of("Corolla", "Ka"));
 
@@ -859,12 +1097,8 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         return corollaAId;
     }
 
-    /**
-     * Seeds two cars (one of a regular owner, one of a blocked owner) sharing brand/model and
-     * availability period so the catalog visibility contract can be exercised in isolation by
-     * each consumer of the blocked-owner filter.
-     */
-    private long[] seedBlockedOwnerCatalogFixture() {
+    /** Two cars that differ only in their owner, one of them blocked; returns the id of the other one. */
+    private long seedBlockedOwnerCatalogFixture() {
         jdbcTemplate.update(
                 "INSERT INTO users (email, forename, surname, member_since, blocked, block_reason)"
                         + " VALUES (?, ?, ?, CURRENT_DATE, ?, ?)",
@@ -894,7 +1128,7 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
         insertOfferedAvailability(hiddenCarId, LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 30),
                 new BigDecimal("40.00"), createdAt);
 
-        return new long[] {visibleCarId, hiddenCarId};
+        return visibleCarId;
     }
 
     private long insertModel(final String brandName, final String modelName) {
@@ -930,6 +1164,22 @@ class CarSearchJpaDaoTest extends DaoIntegrationTestSupport {
                 now);
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM cars WHERE plate = ?", Long.class, plate);
+    }
+
+    private long insertOfferedCar(final String plate, final long carModelId, final String dayPrice) {
+        final long carId = insertCar(
+                ownerId, plate, carModelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertOfferedAvailability(carId, new BigDecimal(dayPrice), OffsetDateTime.parse("2026-04-01T10:00:00Z"));
+        return carId;
+    }
+
+    private void publishedAt(final long carId, final String createdAt) {
+        jdbcTemplate.update(
+                "UPDATE cars SET created_at = ? WHERE id = ?", OffsetDateTime.parse(createdAt), carId);
+    }
+
+    private static List<Long> idsOf(final Page<CarCard> page) {
+        return page.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList());
     }
 
     private long insertRatedCar(final String plate, final long carModelId, final String ratingAvg) {
