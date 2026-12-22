@@ -12,7 +12,11 @@ public final class CarBrandConflictException extends RydenException {
         super(MessageKeys.CATALOG_BRAND_ALREADY_EXISTS);
     }
 
-    public CarBrandConflictException(final Throwable cause) {
+    private CarBrandConflictException(final Throwable cause) {
         super(cause, MessageKeys.CATALOG_BRAND_ALREADY_EXISTS);
+    }
+
+    public static CarBrandConflictException wrapping(final Throwable cause) {
+        return new CarBrandConflictException(cause);
     }
 }

@@ -134,7 +134,7 @@ public class UserServiceImpl implements UserService {
                     surname.trim(),
                     passwordEncoder.encode(password));
         } catch (final DataIntegrityViolationException ex) {
-            throw new EmailAlreadyExistsException(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
+            throw EmailAlreadyExistsException.wrapping(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
         }
         LOGGER.atInfo().addArgument(created.getId()).log("Registered new user id={}");
         return created;
@@ -661,7 +661,7 @@ public class UserServiceImpl implements UserService {
             return userDao.createUser(normalizedEmail, forename, surname, bcryptEncodedHash,
                     UserRole.ADMIN, true, assignedByUserId);
         } catch (final DataIntegrityViolationException ex) {
-            throw new EmailAlreadyExistsException(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
+            throw EmailAlreadyExistsException.wrapping(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);
         }
     }
 

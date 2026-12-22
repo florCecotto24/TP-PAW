@@ -182,7 +182,7 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
             startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(fromDateTime);
             endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(untilDateTime);
         } catch (final DateTimeParseException e) {
-            throw new RiderReservationException(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
+            throw RiderReservationException.wrapping(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
         }
         if (!endDate.isAfter(startDate)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_END_NOT_AFTER_START);

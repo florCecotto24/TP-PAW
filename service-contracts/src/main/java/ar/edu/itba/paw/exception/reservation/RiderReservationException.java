@@ -10,7 +10,12 @@ public final class RiderReservationException extends ReservationException {
         super(messageCode, args);
     }
 
-    public RiderReservationException(final Throwable cause, final String messageCode, final Object... args) {
+    private RiderReservationException(final Throwable cause, final String messageCode, final Object... args) {
         super(cause, messageCode, args);
+    }
+
+    public static RiderReservationException wrapping(
+            final Throwable cause, final String messageCode, final Object... args) {
+        return new RiderReservationException(cause, messageCode, args);
     }
 }

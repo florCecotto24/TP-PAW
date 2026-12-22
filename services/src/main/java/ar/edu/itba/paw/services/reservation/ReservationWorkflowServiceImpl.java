@@ -146,7 +146,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         } catch (final UserNotFoundException | CBUNotFoundException e) {
             LOGGER.atWarn().setCause(e).addArgument(car.getOwner().getId())
                     .log("Owner payment details unavailable for ownerId={}");
-            throw new RiderReservationException(e, MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE);
+            throw RiderReservationException.wrapping(e, MessageKeys.RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE);
         }
         final OffsetDateTime proofDeadline = OffsetDateTime.ofInstant(
                 Instant.now().plus(pricingService.getConfiguredPaymentProofDeadlineHours(), ChronoUnit.HOURS),
@@ -243,7 +243,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             startDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(fromDateTime);
             endDate = AvailabilityPeriod.parseWallLocalDateTimeToUtc(untilDateTime);
         } catch (final DateTimeParseException e) {
-            throw new RiderReservationException(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
+            throw RiderReservationException.wrapping(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
         }
         if (!endDate.isAfter(startDate)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_END_NOT_AFTER_START);

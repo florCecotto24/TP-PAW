@@ -8,7 +8,11 @@ public class DuplicatePlateException extends CarValidationException {
         super(MessageKeys.CAR_PLATE_ALREADY_EXISTS, plate);
     }
 
-    public DuplicatePlateException(final String plate, final Throwable cause) {
+    private DuplicatePlateException(final String plate, final Throwable cause) {
         super(cause, MessageKeys.CAR_PLATE_ALREADY_EXISTS, plate);
+    }
+
+    public static DuplicatePlateException wrapping(final String plate, final Throwable cause) {
+        return new DuplicatePlateException(plate, cause);
     }
 }

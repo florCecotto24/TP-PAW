@@ -42,8 +42,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * owners. Read queries come from {@link ReservationQueryService}; emails from
  * {@link ReservationMailComposer}.
  *
- * <p>Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).</p>
+ * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
+ * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
  */
 @Service
 public class ReservationPaymentServiceImpl implements ReservationPaymentService {

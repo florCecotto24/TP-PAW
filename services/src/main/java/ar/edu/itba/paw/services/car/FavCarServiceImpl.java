@@ -57,7 +57,7 @@ public class FavCarServiceImpl implements FavCarService {
             favCarDao.addFavorite(carId, userId, OffsetDateTime.now());
         } catch (final DataIntegrityViolationException ex) {
             // Concurrent request inserted the same (car, user) pair first: same 409 as above.
-            throw new FavoriteValidationException(ex, MessageKeys.FAV_CAR_ALREADY_FAVORITED);
+            throw FavoriteValidationException.wrapping(ex, MessageKeys.FAV_CAR_ALREADY_FAVORITED);
         }
         return favCarDao.findFavorite(carId, userId, FAVORITES_VISIBLE_STATUSES)
                 .orElseThrow(() -> new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND));

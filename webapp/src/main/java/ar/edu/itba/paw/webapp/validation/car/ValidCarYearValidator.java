@@ -5,6 +5,7 @@ import java.time.Year;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ public final class ValidCarYearValidator implements ConstraintValidator<ValidCar
     private final CarValidationPolicy policy;
     private final MessageSource messageSource;
 
+    @Autowired
     public ValidCarYearValidator(final CarValidationPolicy policy, final MessageSource messageSource) {
         this.policy = policy;
         this.messageSource = messageSource;
