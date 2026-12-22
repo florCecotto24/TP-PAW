@@ -4,6 +4,7 @@ import {
   carDetailTo,
   isAppLinkTarget,
   myCarDetailTo,
+  ownerReservationsCarTo,
   publicProfileTo,
   selfQueryValue,
 } from './navigationState';
@@ -40,6 +41,13 @@ describe('navigationState', () => {
     expect(target.pathname).toContain('/my-cars/car/3?');
     expect(target.pathname).toContain('self=%2Fcars%2F3');
     expect(target.state).toEqual({ carSelf: '/cars/3' });
+  });
+
+  it('testOwnerReservationsCarToCarriesTheCarSelf', () => {
+    // 1.Arrange / 2.Act
+    const target = ownerReservationsCarTo(3, '/cars/3');
+    // 3.Assert
+    expect(target).toEqual({ pathname: '/my-cars/reservations/3', state: { carSelf: '/cars/3' } });
   });
 
   it('testPublicProfileToMergesCarIdQueryAndUserSelf', () => {

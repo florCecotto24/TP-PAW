@@ -3,6 +3,7 @@ import {
   carDetail,
   myCarDetail,
   myReservationDetail,
+  ownerReservationsCar,
   publicProfile,
   reservationConfirmation,
 } from './paths';
@@ -20,6 +21,10 @@ export interface OwnerCarDetailLocationState {
   carSelf?: string;
   /** The owner has just published the car: its page says how it was left. */
   published?: boolean;
+}
+
+export interface OwnerCarReservationsLocationState {
+  carSelf?: string;
 }
 
 export interface NewReservationLocationState {
@@ -80,6 +85,15 @@ export function myCarDetailTo(
   const pathname = myCarDetail(carId, mergeSelfQuery(undefined, carSelf));
   if (!carSelf) return { pathname };
   return { pathname, state: { carSelf } satisfies OwnerCarDetailLocationState };
+}
+
+export function ownerReservationsCarTo(
+  carId: string | number,
+  carSelf?: string | null,
+): AppLinkTarget {
+  const pathname = ownerReservationsCar(carId);
+  if (!carSelf) return { pathname };
+  return { pathname, state: { carSelf } satisfies OwnerCarReservationsLocationState };
 }
 
 export function myReservationDetailTo(

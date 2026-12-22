@@ -31,9 +31,9 @@ import ChooseModelCard from './components/ChooseModelCard';
 import GalleryManager from './GalleryManager';
 import PublishedNotice from './publish/PublishedNotice';
 import { STATUS_BADGE, TOGGLEABLE_STATUSES, type CarDto, type PictureDto } from './types';
-import { paths, ownerReservationsCar } from '../../routes/paths';
+import { paths } from '../../routes/paths';
 import { resolveResourceUri } from '../../api/resourceUri';
-import { carDetailTo, type OwnerCarDetailLocationState } from '../../routes/navigationState';
+import { carDetailTo, ownerReservationsCarTo, type OwnerCarDetailLocationState } from '../../routes/navigationState';
 
 export default function OwnerCarDetailPage() {
   const { t } = useTranslation();
@@ -349,6 +349,7 @@ export default function OwnerCarDetailPage() {
   const missingIdentity = car.status === 'lack_doc' && !currentUser?.identityUploaded;
   const missingPhoto = car.status === 'lack_doc' && !modelPending && !car.links.cover;
   const publicCarLink = id ? carDetailTo(id, car.links.self) : null;
+  const reservationsLink = id ? ownerReservationsCarTo(id, car.links.self) : null;
 
   return (
     <div className="container pt-5 pb-4">
@@ -591,8 +592,12 @@ export default function OwnerCarDetailPage() {
                 </Button>
               )}
 
-              {id ? (
-                <Link to={ownerReservationsCar(id)} className="btn btn-outline-primary w-100">
+              {reservationsLink ? (
+                <Link
+                  to={reservationsLink.pathname}
+                  state={reservationsLink.state}
+                  className="btn btn-outline-primary w-100"
+                >
                   <i className="bi bi-calendar-check me-2" aria-hidden="true" />
                   {t('owner.detail.viewReservations')}
                 </Link>
@@ -768,8 +773,12 @@ export default function OwnerCarDetailPage() {
             <div className="card-body p-4">
               <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
                 <h2 className="h5 fw-semibold mb-0">{t('owner.detail.upcomingReservations.title')}</h2>
-                {(reservationsPreview.data?.total ?? 0) > 0 && id ? (
-                  <Link to={ownerReservationsCar(id)} className="btn btn-outline-primary btn-sm">
+                {(reservationsPreview.data?.total ?? 0) > 0 && reservationsLink ? (
+                  <Link
+                    to={reservationsLink.pathname}
+                    state={reservationsLink.state}
+                    className="btn btn-outline-primary btn-sm"
+                  >
                     {t('owner.detail.upcomingReservations.seeAll')}
                   </Link>
                 ) : null}

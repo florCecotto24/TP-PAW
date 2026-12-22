@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserDto } from '../../api/types';
@@ -44,16 +44,23 @@ const CAR_WITHOUT_MODEL = {
   links: { ...CAR.links, model: undefined },
 };
 
-function renderDetail() {
+function renderDetail(query = '', state?: unknown) {
+  const router = createMemoryRouter(
+    [
+      { path: '/my-cars', element: null },
+      { path: '/my-cars/:id', element: <OwnerCarDetailPage /> },
+      { path: '/my-cars/reservations/:carId', element: null },
+    ],
+    {
+      initialEntries: ['/my-cars', { pathname: '/my-cars/33', search: `?self=/cars/33${query}`, state }],
+    },
+  );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/my-cars/33?self=/cars/33']}>
-        <Routes>
-          <Route path="/my-cars/:id" element={<OwnerCarDetailPage />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 /** The request of the car's model gets this answer. */
@@ -268,5 +275,18 @@ describe('OwnerCarDetailPage', () => {
     // 3.Assert
     expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument();
     expect(screen.queryByText(i18n.t('owner.detail.modelPendingHint'))).not.toBeInTheDocument();
+  });
+
+  it('testGoingToTheReservationsOfTheCarCarriesItsLink', async () => {
+    // 1.Arrange
+    stubCarWithStatus('active');
+    const router = renderDetail();
+
+    // 2.Act
+    fireEvent.click(await screen.findByRole('link', { name: 'Ver reservas' }));
+
+    // 3.Assert
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-cars/reservations/33'));
+    expect(router.state.location.state).toEqual({ carSelf: '/cars/33' });
   });
 });
