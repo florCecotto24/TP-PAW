@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -1092,7 +1093,7 @@ public class CarServiceImplTest {
 
     @Test
     public void testRefreshExhaustedCarsReachesTheNextCarWhenOneFails() {
-        // 1.Arrange: strict stubs fail the test if the second car is never reached
+        // 1.Arrange
         final Instant now = Instant.parse("2026-05-01T12:00:00Z");
         Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(List.of(1L, 2L));
         Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of());
@@ -1102,8 +1103,35 @@ public class CarServiceImplTest {
                 .thenThrow(new IllegalStateException("lock timeout"));
         Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(2L, now)).thenReturn(true);
 
-        // 2.Act and 3.Assert
-        Assertions.assertDoesNotThrow(() -> carService.refreshExhaustedCars(now));
+        // 2.Act
+        final int changed = carService.refreshExhaustedCars(now);
+
+        // 3.Assert
+        Assertions.assertEquals(1, changed);
+    }
+
+    @Test
+    public void testRefreshExhaustedCarsReachesTheNextBatchAndTheUnavailableCarsWhenABatchCannotBeRead() {
+        // 1.Arrange
+        final Instant now = Instant.parse("2026-05-01T12:00:00Z");
+        final List<Long> unreadable = LongStream.rangeClosed(1, 200).boxed().toList();
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, null, 200)).thenReturn(unreadable);
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.ACTIVE, 200L, 200)).thenReturn(List.of(201L));
+        Mockito.when(carDao.findCarIdsByStatusAfter(Car.Status.UNAVAILABLE, null, 200)).thenReturn(List.of(300L));
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(unreadable, now))
+                .thenThrow(new IllegalStateException("query timeout"));
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(201L), now))
+                .thenReturn(Map.of(201L, false));
+        Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(300L), now))
+                .thenReturn(Map.of(300L, true));
+        Mockito.when(carExhaustionRowProcessor.markUnavailableIfExhausted(201L, now)).thenReturn(true);
+        Mockito.when(carExhaustionRowProcessor.republishIfBookable(300L, now)).thenReturn(true);
+
+        // 2.Act
+        final int changed = carService.refreshExhaustedCars(now);
+
+        // 3.Assert
+        Assertions.assertEquals(2, changed);
     }
 
     private static Car carWithInsurance(final long storedFileId, final Car.Status status) {

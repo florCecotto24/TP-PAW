@@ -193,8 +193,11 @@ public interface CarService {
      * Moves every {@link Car.Status#ACTIVE} car without a bookable day from {@code now} on to
      * {@link Car.Status#UNAVAILABLE}, unless a reservation of it waits for its payment, and applies
      * {@link #republishIfBookable} to every unavailable one. The owner's {@link Car.Status#PAUSED} cars are left alone.
+     * A car or a batch that fails is logged and skipped.
+     *
+     * @return how many cars changed status
      */
-    void refreshExhaustedCars(Instant now);
+    int refreshExhaustedCars(Instant now);
 
     /**
      * Builds {@link OwnerCarSearchCriteria} from raw owner-hub form parameters

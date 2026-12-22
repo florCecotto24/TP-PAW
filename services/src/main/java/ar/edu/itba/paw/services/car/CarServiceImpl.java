@@ -605,7 +605,7 @@ public class CarServiceImpl implements CarService {
      * failure.
      */
     @Override
-    public void refreshExhaustedCars(final Instant now) {
+    public int refreshExhaustedCars(final Instant now) {
         final int exhausted = sweepCars(Car.Status.ACTIVE, now, (carId, bookable) ->
                 !bookable && carExhaustionRowProcessor.markUnavailableIfExhausted(carId, now));
         final int republished = sweepCars(Car.Status.UNAVAILABLE, now, (carId, bookable) ->
@@ -614,6 +614,7 @@ public class CarServiceImpl implements CarService {
                 .addArgument(exhausted)
                 .addArgument(republished)
                 .log("Car exhaustion sweep: {} active cars ran out of bookable days, {} unavailable cars got some back");
+        return exhausted + republished;
     }
 
     @FunctionalInterface
@@ -630,23 +631,36 @@ public class CarServiceImpl implements CarService {
                 return changed;
             }
             afterId = carIds.get(carIds.size() - 1);
-            // One batch per page: two queries in all, not two per car.
-            final Map<Long, Boolean> bookableByCarId =
-                    carAvailabilityService.hasRiderBookableSegmentsByCarIds(carIds, now);
-            for (final Long carId : carIds) {
-                try {
-                    if (step.apply(carId, bookableByCarId.getOrDefault(carId, false))) {
-                        changed++;
-                    }
-                } catch (final RuntimeException e) {
-                    LOGGER.atError().setCause(e).addArgument(carId).addArgument(status)
-                            .log("Failed to sweep the car id={} in status {}");
-                }
-            }
+            changed += sweepBatch(carIds, status, now, step);
             if (carIds.size() < EXHAUSTION_SWEEP_BATCH_SIZE) {
                 return changed;
             }
         }
+    }
+
+    private int sweepBatch(
+            final List<Long> carIds, final Car.Status status, final Instant now, final CarSweepStep step) {
+        final Map<Long, Boolean> bookableByCarId;
+        try {
+            // One batch per page: two queries in all, not two per car.
+            bookableByCarId = carAvailabilityService.hasRiderBookableSegmentsByCarIds(carIds, now);
+        } catch (final RuntimeException e) {
+            LOGGER.atError().setCause(e).addArgument(carIds.size()).addArgument(status).addArgument(carIds.get(0))
+                    .log("Failed to read the bookable days of a batch of {} cars in status {} from id={} on");
+            return 0;
+        }
+        int changed = 0;
+        for (final Long carId : carIds) {
+            try {
+                if (step.apply(carId, bookableByCarId.getOrDefault(carId, false))) {
+                    changed++;
+                }
+            } catch (final RuntimeException e) {
+                LOGGER.atError().setCause(e).addArgument(carId).addArgument(status)
+                        .log("Failed to sweep the car id={} in status {}");
+            }
+        }
+        return changed;
     }
 
     @Override
