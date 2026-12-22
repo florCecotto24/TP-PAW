@@ -7,13 +7,13 @@ import i18n from '../../i18n';
 import * as api from './api';
 import * as browseApi from '../browse/api';
 import AvailabilityManager from './AvailabilityManager';
-import type { AvailabilityDto, CarDto } from './types';
+import type { AvailabilityDto, CarDto, OfferedStretchDto } from './types';
 
 vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api')>();
   return {
     ...actual,
-    fetchAvailabilities: vi.fn(),
+    fetchOfferedStretchesInRange: vi.fn(),
     fetchAvailability: vi.fn(),
     fetchNeighborhoods: vi.fn(),
     withdrawStretch: vi.fn(),
@@ -27,24 +27,26 @@ const CAR = {
 } as unknown as CarDto;
 
 // A stretch of the month view: its own dates and the public location, without the street number.
-const STRETCH: AvailabilityDto = {
-  startDate: '2030-08-16',
-  endDate: '2030-08-31',
+const STRETCH: OfferedStretchDto = {
+  from: '2030-08-16',
+  to: '2030-08-31',
   dayPrice: 100,
-  startPointStreet: 'Av. Corrientes, Palermo',
-  startPointNumber: null,
+  location: 'Av. Corrientes, Palermo',
   checkInTime: '10:00',
   checkOutTime: '20:00',
-  kind: 'offered',
   links: { availability: '/cars/7/availabilities/3', car: '/cars/7', neighborhood: '/neighborhoods/1' },
 };
 
 // The stored period the stretch comes from: longer, with the full pickup address.
 const PERIOD: AvailabilityDto = {
-  ...STRETCH,
   startDate: '2030-08-01',
+  endDate: '2030-08-31',
+  dayPrice: 100,
   startPointStreet: 'Av. Corrientes',
   startPointNumber: '1234',
+  checkInTime: '10:00',
+  checkOutTime: '20:00',
+  kind: 'offered',
   links: { self: '/cars/7/availabilities/3', car: '/cars/7', neighborhood: '/neighborhoods/1' },
 };
 
@@ -61,10 +63,10 @@ function renderManager(initialEntry = '/my-cars/7?self=/cars/7') {
 }
 
 // A second stretch of the same month, earlier and at another price.
-const EARLY_STRETCH: AvailabilityDto = {
+const EARLY_STRETCH: OfferedStretchDto = {
   ...STRETCH,
-  startDate: '2030-08-05',
-  endDate: '2030-08-09',
+  from: '2030-08-05',
+  to: '2030-08-09',
   dayPrice: 250,
   links: { ...STRETCH.links, availability: '/cars/7/availabilities/4' },
 };
@@ -94,14 +96,14 @@ describe('AvailabilityManager', () => {
   });
 
   beforeEach(() => {
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([STRETCH]);
     vi.mocked(api.fetchAvailability).mockResolvedValue(ok(PERIOD));
     vi.mocked(api.fetchNeighborhoods).mockResolvedValue(ok([]));
     vi.mocked(browseApi.fetchPriceMarketInsight).mockResolvedValue(ok(undefined));
     // The fake server only accepts withdrawing the stretch's own days.
     vi.mocked(api.withdrawStretch).mockImplementation(async (_car, stretch) => {
       if (stretch !== STRETCH) throw new Error('unexpected withdrawal');
-      return ok(undefined);
+      return ok({ ...PERIOD, kind: 'withdrawn' });
     });
   });
 
@@ -177,7 +179,7 @@ describe('AvailabilityManager', () => {
 
   it('testClickingADayHighlightsTheCardOfItsPeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH, STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH, STRETCH]);
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = readFileSync('src/styles/components/calendars-and-panels.css', 'utf8');
     const { container } = renderManager('/my-cars/7?month=2030-08');
@@ -193,7 +195,7 @@ describe('AvailabilityManager', () => {
 
   it('testNoDayLooksChosenBeforeTheFirstClick', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([{ ...STRETCH, startDate: '2030-08-01' }]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([{ ...STRETCH, from: '2030-08-01' }]);
 
     // 2.Act
     const { container } = renderManager('/my-cars/7?month=2030-08');
@@ -204,7 +206,7 @@ describe('AvailabilityManager', () => {
 
   it('testTabReachesOnlyTheFirstDayWithAPeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([STRETCH, EARLY_STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([STRETCH, EARLY_STRETCH]);
 
     // 2.Act
     const { container } = renderManager('/my-cars/7?month=2030-08');
@@ -219,7 +221,7 @@ describe('AvailabilityManager', () => {
     ['Space', 32],
   ])('test%sOnADayHighlightsTheCardOfItsPeriod', async (name, keyCode) => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH, STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH, STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 20);
     day.focus();
@@ -246,7 +248,7 @@ describe('AvailabilityManager', () => {
 
   it('testAnArrowWithNoDayToGoToLeavesTheFocusWhereItIs', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 5);
     day.focus();
@@ -260,7 +262,7 @@ describe('AvailabilityManager', () => {
 
   it('testAnArrowMovesTheFocusToTheNextDayOfThePeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 5);
     day.focus();
@@ -274,7 +276,7 @@ describe('AvailabilityManager', () => {
 
   it('testAnArrowJumpsTheGapToTheNextPeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchAvailabilities).mockResolvedValue(ok([EARLY_STRETCH, STRETCH]));
+    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH, STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 9);
     day.focus();

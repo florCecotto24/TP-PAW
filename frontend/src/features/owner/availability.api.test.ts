@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
-import type { AvailabilityDto, CarDto } from './types';
+import type { AvailabilityDto, CarDto, OfferedStretchDto } from './types';
 import {
-  availabilityIdentity,
   fetchAvailability,
   fetchOfferedStretchesInRange,
+  stretchIdentity,
   updateAvailability,
   withdrawStretch,
 } from './api';
@@ -33,31 +33,30 @@ const car = {
   links: {
     self: '/cars/7',
     availabilities: '/cars/7/availabilities',
+    'bookable-segments': '/cars/7/bookable-segments',
   },
 } as unknown as CarDto;
 
-const projection: AvailabilityDto = {
-  startDate: '2026-08-01',
-  endDate: '2026-08-10',
+const stretch: OfferedStretchDto = {
+  from: '2026-08-01',
+  to: '2026-08-10',
   dayPrice: 100,
-  startPointStreet: 'Calle, Palermo',
+  location: 'Calle, Palermo',
   checkInTime: '10:00',
   checkOutTime: '20:00',
-  kind: 'offered',
   links: { availability: '/cars/7/availabilities/3', car: '/cars/7', neighborhood: '/neighborhoods/1' },
 };
 
 const persisted: AvailabilityDto = {
-  ...projection,
   startDate: '2026-07-20',
   endDate: '2026-08-31',
+  dayPrice: 100,
   startPointStreet: 'Calle',
   startPointNumber: '1234',
-  links: {
-    self: '/cars/7/availabilities/3',
-    car: '/cars/7',
-    neighborhood: '/neighborhoods/1',
-  },
+  checkInTime: '10:00',
+  checkOutTime: '20:00',
+  kind: 'offered',
+  links: { self: '/cars/7/availabilities/3', car: '/cars/7', neighborhood: '/neighborhoods/1' },
 };
 
 describe('owner availability hypermedia', () => {
@@ -85,23 +84,24 @@ describe('owner availability hypermedia', () => {
     });
   });
 
-  it('testAvailabilityIdentityUsesRangeWhenSelfMissing', () => {
+  it('testAStretchIsIdentifiedByItsDays', () => {
     // 1.Arrange / 2.Act / 3.Assert
-    expect(availabilityIdentity(projection)).toBe('offered:2026-08-01:2026-08-10');
-    expect(availabilityIdentity(persisted)).toBe('/cars/7/availabilities/3');
+    expect(stretchIdentity(stretch)).toBe('2026-08-01:2026-08-10');
   });
 
-  it('testWithdrawStretchDeletesOnlyItsDaysThroughTheCollection', async () => {
+  it('testWithdrawStretchCreatesAWithdrawalOfOnlyItsDays', async () => {
     // 1.Arrange / 2.Act
-    await withdrawStretch(car, projection);
+    await withdrawStretch(car, stretch);
     // 3.Assert — the stretch's own range, never the whole period it comes from
     expect(httpOps).toEqual([
       {
-        op: 'del',
+        op: 'request',
         path: '/cars/7/availabilities',
         opts: {
-          accept: MediaTypes.availability,
-          query: { from: '2026-08-01', until: '2026-08-10' },
+          method: 'POST',
+          accept: MediaTypes.availabilityPrivate,
+          contentType: MediaTypes.availability,
+          body: { kind: 'withdrawn', startDate: '2026-08-01', endDate: '2026-08-10' },
         },
       },
     ]);
@@ -109,7 +109,7 @@ describe('owner availability hypermedia', () => {
 
   it('testFetchAvailabilityFollowsTheStretchLinkToTheStoredPeriod', async () => {
     // 1.Arrange / 2.Act
-    const result = await fetchAvailability(projection.links.availability as string);
+    const result = await fetchAvailability(stretch.links.availability as string);
     // 3.Assert — the owner's copy of the stored period, with its street number and full dates
     expect(result.data).toEqual(persisted);
     expect(httpOps).toEqual([
@@ -146,38 +146,36 @@ describe('owner availability hypermedia', () => {
     ]);
   });
 
-  it('testUpdateOfAStretchWithoutSelfIsRefused', () => {
+  it('testOfferedStretchesInRangeAreOneRequestWithTheRange', async () => {
     // 1.Arrange
-    const body = {
-      startDate: '2026-08-01',
-      endDate: '2026-08-10',
-      dayPrice: 100,
-      startPointStreet: 'Calle, Palermo',
-      neighborhoodUri: '/neighborhoods/1',
-      checkInTime: '10:00',
-      checkOutTime: '20:00',
-    };
-    // 2.Act / 3.Assert — a month stretch is not a resource: patching it would overwrite the period
-    expect(() => updateAvailability(projection, body)).toThrow('owner.availability.missingSelfLink');
-    expect(httpOps).toEqual([]);
-  });
-
-  it('testOfferedStretchesInRangeAsksEveryMonthTheRangeTouches', async () => {
-    // 1.Arrange
-    const august = { ...projection, startDate: '2026-08-25', endDate: '2026-08-31' };
-    const september = { ...projection, startDate: '2026-09-10', endDate: '2026-09-20' };
     vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
       httpOps.push({ op: 'follow', path: String(path), opts });
-      const month = (opts as { query: { month: string } }).query.month;
-      return {
-        data: month === '2026-08' ? [projection, august] : [september],
-        status: 200, page: {}, location: null, headers: new Headers(),
-      };
+      return { data: [stretch], status: 200, page: {}, location: null, headers: new Headers() };
     });
     // 2.Act
-    const covered = await fetchOfferedStretchesInRange(car, '2026-08-20', '2026-09-05');
-    // 3.Assert — one request per month; only the stretches that share days with the range
-    expect(httpOps.map((o) => (o.opts as { query: { month: string } }).query.month)).toEqual(['2026-08', '2026-09']);
-    expect(covered).toEqual([august]);
+    const covered = await fetchOfferedStretchesInRange(car, '2026-08-05', '2026-09-05');
+    // 3.Assert
+    expect(covered).toEqual([stretch]);
+    expect(httpOps).toEqual([
+      {
+        op: 'follow',
+        path: '/cars/7/bookable-segments',
+        opts: {
+          accept: MediaTypes.bookableSegment,
+          query: { offered: true, from: '2026-08-05', until: '2026-09-05' },
+        },
+      },
+    ]);
+  });
+
+  it('testNoStretchInTheRangeIsAnEmptyList', async () => {
+    // 1.Arrange — a 204 has no body
+    vi.mocked(sessionClient.follow).mockResolvedValue(
+      { data: undefined, status: 204, page: {}, location: null, headers: new Headers() },
+    );
+    // 2.Act
+    const covered = await fetchOfferedStretchesInRange(car, '2026-08-05', '2026-08-06');
+    // 3.Assert
+    expect(covered).toEqual([]);
   });
 });

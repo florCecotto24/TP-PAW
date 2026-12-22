@@ -11,10 +11,10 @@ import { followAllPages } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
 import type { UserDto } from '../../api/types';
 import { idFromUri, withoutQueryParam } from '../../api/uri';
-import { shiftMonth } from '../../i18n/dateFormat';
 import type {
   AvailabilityCreateDto,
   AvailabilityDto,
+  AvailabilityWithdrawDto,
   BrandDto,
   CarCreateDto,
   CarDto,
@@ -23,6 +23,7 @@ import type {
   CarStatus,
   ModelDto,
   NeighborhoodDto,
+  OfferedStretchDto,
   PictureDto,
 } from './types';
 
@@ -212,14 +213,22 @@ export function deactivateCar(carSelf: string): Promise<ApiResponse<unknown>> {
 }
 
 // ---- Availabilities (sub-recurso) ----
-export function fetchAvailabilities(
+/**
+ * The stretches offered in a range, reserved days and a paused car included (`offered=true`, for the owner):
+ * one GET, each stretch whole even when it goes past the range.
+ */
+export async function fetchOfferedStretchesInRange(
   car: CarDto,
-  month?: string,
-): Promise<ApiResponse<AvailabilityDto[]>> {
-  return sessionClient.follow<AvailabilityDto[]>(car.links.availabilities, {
-    accept: MediaTypes.availability,
-    query: { month: month || undefined, pageSize: 100 },
+  from: string,
+  until: string,
+): Promise<OfferedStretchDto[]> {
+  const segments = car.links['bookable-segments'];
+  if (!segments) throw new Error('owner.availability.missingSegmentsLink');
+  const res = await sessionClient.follow<OfferedStretchDto[]>(segments, {
+    accept: MediaTypes.bookableSegment,
+    query: { offered: true, from, until },
   });
+  return res.data ?? [];
 }
 
 export function createAvailability(
@@ -234,18 +243,15 @@ export function createAvailability(
   });
 }
 
-/** Stable UI key: a stored period by its `self`; a month stretch (no `self`) by its kind and dates. */
-export function availabilityIdentity(
-  a: Pick<AvailabilityDto, 'startDate' | 'endDate' | 'kind' | 'links'>,
-): string {
-  if (a.links.self) return a.links.self;
-  return `${a.kind}:${a.startDate}:${a.endDate}`;
+/** Stable UI key of a stretch: a computed value with no URN of its own, but its days belong to no other. */
+export function stretchIdentity(stretch: Pick<OfferedStretchDto, 'from' | 'to'>): string {
+  return `${stretch.from}:${stretch.to}`;
 }
 
 /**
- * The stored period a month stretch comes from (`links.availability`): the resource that is edited. The
- * stretch only has the stretch's dates and the public location; the owner's copy of the period
- * (`availability.private`) adds the street number.
+ * The stored period a stretch comes from (`links.availability`): the resource that is edited. The stretch only
+ * has its own dates and the public location; the owner's copy of the period (`availability.private`) adds the
+ * street number.
  */
 export function fetchAvailability(link: string): Promise<ApiResponse<AvailabilityDto>> {
   return sessionClient.follow<AvailabilityDto>(link, { accept: MediaTypes.availabilityPrivate });
@@ -256,46 +262,24 @@ export function updateAvailability(
   period: AvailabilityDto,
   body: AvailabilityCreateDto,
 ): Promise<ApiResponse<AvailabilityDto>> {
-  const self = period.links.self;
-  if (!self) {
-    throw new Error('owner.availability.missingSelfLink');
-  }
-  return sessionClient.patch<AvailabilityDto>(self, body, {
+  return sessionClient.patch<AvailabilityDto>(period.links.self, body, {
     accept: MediaTypes.availabilityPrivate,
     contentType: MediaTypes.availability,
   });
 }
 
-/** Withdraws exactly the days of a month stretch: DELETE on the car's collection with its range. */
+/** Withdraws exactly the days of a stretch: a POST that creates a withdrawn row over them. */
 export function withdrawStretch(
   car: CarDto,
-  stretch: AvailabilityDto,
-): Promise<ApiResponse<unknown>> {
-  const collection = car.links.availabilities;
-  if (!collection) {
-    throw new Error('owner.availability.missingCollectionLink');
-  }
-  return sessionClient.del(collection, {
-    accept: MediaTypes.availability,
-    query: { from: stretch.startDate, until: stretch.endDate },
+  stretch: OfferedStretchDto,
+): Promise<ApiResponse<AvailabilityDto>> {
+  const body: AvailabilityWithdrawDto = { kind: 'withdrawn', startDate: stretch.from, endDate: stretch.to };
+  return sessionClient.request<AvailabilityDto>(car.links.availabilities, {
+    method: 'POST',
+    accept: MediaTypes.availabilityPrivate,
+    contentType: MediaTypes.availability,
+    body,
   });
-}
-
-/** Offered stretches of every month the range touches, to warn before a new period covers them. */
-export async function fetchOfferedStretchesInRange(
-  car: CarDto,
-  startYmd: string,
-  endYmd: string,
-): Promise<AvailabilityDto[]> {
-  const months: string[] = [];
-  const lastMonth = endYmd.slice(0, 7);
-  for (let m = startYmd.slice(0, 7); m <= lastMonth && months.length < 24; m = shiftMonth(m, 1)) {
-    months.push(m);
-  }
-  const pages = await Promise.all(months.map((m) => fetchAvailabilities(car, m)));
-  return pages
-    .flatMap((res) => res.data ?? [])
-    .filter((s) => s.kind === 'offered' && s.startDate <= endYmd && startYmd <= s.endDate);
 }
 
 // ---- Gallery (sub-recurso débil) ----
