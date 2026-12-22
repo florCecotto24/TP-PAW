@@ -1127,7 +1127,8 @@ paths:
           description: >
             Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
             DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
-            modelo (`car.activate.modelRequired`), o darle modelo a un auto que ya tiene (`car.model.alreadySet`).
+            modelo (`car.activate.modelRequired`), o darle modelo a un auto que ya tiene (`car.model.alreadySet`)
+            o que está `deactivated` (`car.invalidStatusTransition`).
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)

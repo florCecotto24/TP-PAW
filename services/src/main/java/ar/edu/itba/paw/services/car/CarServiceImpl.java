@@ -411,6 +411,9 @@ public class CarServiceImpl implements CarService {
     private void chooseModel(final long carId, final long modelId, final long actingUserId) {
         final Car car = carDao.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
         carListingPolicyService.requireOwnerNotBlocked(car.getOwnerId());
+        if (car.getStatus() == Car.Status.DEACTIVATED) {
+            throw new CarStatusTransitionConflictException(carId);
+        }
         if (car.getCarModel().isPresent()) {
             throw new CarValidationException(MessageKeys.CAR_MODEL_ALREADY_SET);
         }

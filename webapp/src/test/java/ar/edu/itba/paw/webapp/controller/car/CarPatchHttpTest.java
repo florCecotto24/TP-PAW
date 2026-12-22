@@ -257,6 +257,20 @@ class CarPatchHttpTest {
     }
 
     @Test
+    void testADeactivatedCarDoesNotGetAModel() throws Exception {
+        // 1.Arrange
+        insertModel(true);
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated'");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(CHOOSE_MODEL, OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertNull(carColumn("model_id"));
+    }
+
+    @Test
     void testAModelThatIsNotInTheCatalogIsNotFound() throws Exception {
         // 1.Arrange — an empty catalog
 
