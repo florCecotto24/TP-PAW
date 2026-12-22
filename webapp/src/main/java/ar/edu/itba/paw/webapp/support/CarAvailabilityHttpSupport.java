@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -84,7 +83,7 @@ public final class CarAvailabilityHttpSupport {
         form.applyCreateDefaults();
         formValidationSupport.validate(form, ValidationGroups.OnCreateListing.class);
         final List<CarAvailability> created = carAvailabilityService.createListing(
-                viewer.getUserId(), carId, toInput(form), Instant.now());
+                viewer.getUserId(), carId, toInput(form));
         return created(created.get(created.size() - 1), uriInfo);
     }
 
@@ -131,7 +130,7 @@ public final class CarAvailabilityHttpSupport {
             final UriInfo uriInfo) {
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
-                viewer.getUserId(), carId, availabilityId, toPatch(form), Instant.now());
+                viewer.getUserId(), carId, availabilityId, toPatch(form));
         // A period a reservation uses is edited in a new row, so the result may have another URN.
         return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
                 .contentLocation(RestUriUtils.carAvailabilityUri(uriInfo, carId, updated.getId()))

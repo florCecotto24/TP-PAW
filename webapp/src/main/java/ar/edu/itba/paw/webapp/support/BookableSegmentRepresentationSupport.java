@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -48,8 +47,7 @@ public final class BookableSegmentRepresentationSupport {
         }
         final List<BookableSegmentProjection> segments = offered
                 ? carAvailabilityService.getOfferedSegmentsByCar(carId, fromDay, untilDay)
-                : carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(
-                        carId, fromDay, untilDay, Instant.now());
+                : carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(carId, fromDay, untilDay);
         final List<BookableSegmentDto> dtos = segments.stream()
                 .map(segment -> BookableSegmentDto.from(segment, uriInfo))
                 .collect(Collectors.toList());

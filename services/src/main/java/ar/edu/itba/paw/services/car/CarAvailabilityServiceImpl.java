@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -77,6 +78,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     private final CarAvailabilityCalendarService carAvailabilityCalendarService;
     private final ReservationAvailabilityService reservationAvailabilityService;
     private final CarAvailabilityCheckInOutPolicy carAvailabilityCheckInOutPolicy;
+    private final Clock clock;
 
     @Autowired
     public CarAvailabilityServiceImpl(
@@ -89,7 +91,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final CarAvailabilityPolicy carAvailabilityPolicy,
             @Lazy final CarAvailabilityCalendarService carAvailabilityCalendarService,
             final ReservationAvailabilityService reservationAvailabilityService,
-            final CarAvailabilityCheckInOutPolicy carAvailabilityCheckInOutPolicy) {
+            final CarAvailabilityCheckInOutPolicy carAvailabilityCheckInOutPolicy,
+            final Clock clock) {
         this.carAvailabilityDao = carAvailabilityDao;
         this.reservationService = reservationService;
         this.carService = carService;
@@ -100,6 +103,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         this.carAvailabilityCalendarService = carAvailabilityCalendarService;
         this.reservationAvailabilityService = reservationAvailabilityService;
         this.carAvailabilityCheckInOutPolicy = carAvailabilityCheckInOutPolicy;
+        this.clock = clock;
     }
 
     @Override
@@ -232,7 +236,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         if (endInclusive.isBefore(startInclusive)) {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER);
         }
-        carAvailabilityPolicy.validateEndWithinHorizon(LocalDate.now(AppTimezone.WALL_ZONE), endInclusive);
+        carAvailabilityPolicy.validateEndWithinHorizon(
+                LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)), endInclusive);
         requireOwnerOfCarNotBlocked(carId);
 
         // Serialize against concurrent booking before the overlap check + WITHDRAWN write.
@@ -258,8 +263,9 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional(readOnly = true)
     public List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
-            final long carId, final LocalDate from, final LocalDate until, final Instant now) {
-        return carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(carId, from, until, now);
+            final long carId, final LocalDate from, final LocalDate until) {
+        return carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(
+                carId, from, until, Instant.now(clock));
     }
 
     @Override
@@ -351,15 +357,15 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     private void validatePublicationAvailabilityAgainstWallCalendar(final List<AvailabilityPeriod> periods) {
         carAvailabilityPolicy.validateAvailabilityWithinPublishHorizon(
-                LocalDate.now(AppTimezone.WALL_ZONE), periods);
+                LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)), periods);
     }
 
     @Override
     @Transactional
     public List<CarAvailability> createListing(
-            final long ownerUserId, final long carId, final AvailabilityCreateInput input, final Instant now) {
+            final long ownerUserId, final long carId, final AvailabilityCreateInput input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(now, "now");
+        final Instant now = Instant.now(clock);
         requireOwnerOfCarNotBlocked(carId);
         if (carService.isModelPendingValidation(carId)) {
             throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);
@@ -412,10 +418,9 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final long ownerUserId,
             final long carId,
             final long availabilityId,
-            final AvailabilityPatchCommand patch,
-            final Instant now) {
+            final AvailabilityPatchCommand patch) {
         Objects.requireNonNull(patch, "patch");
-        Objects.requireNonNull(now, "now");
+        final Instant now = Instant.now(clock);
         // Defense-in-depth: an edit can extend a window or move it forward, which both re-introduce
         // bookable days. Withdrawing is left unguarded: it only reduces bookability.
         requireOwnerOfCarNotBlocked(carId);

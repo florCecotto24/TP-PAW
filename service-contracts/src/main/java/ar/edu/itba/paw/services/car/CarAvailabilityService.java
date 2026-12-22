@@ -115,13 +115,13 @@ public interface CarAvailabilityService {
      * pickup location string. Each day's effective values come from the most recently created OFFERED
      * availability that covers that day. Contiguous days are merged into the same segment iff their full
      * projection is identical. The first day of each segment is clipped using its own {@code checkInTime}
-     * and the rider pickup-lead policy relative to {@code now}. With {@code from} or {@code until} (both may be
+     * and the rider pickup-lead policy relative to the current time. With {@code from} or {@code until} (both may be
      * null), only the segments that share a day with that range, each one whole.
      *
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code until} is before {@code from}
      */
     List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
-            long carId, LocalDate from, LocalDate until, Instant now);
+            long carId, LocalDate from, LocalDate until);
 
     /**
      * Every offered wall-day segment for the car, for the owner's calendar: reserved days and days inside the
@@ -155,14 +155,13 @@ public interface CarAvailabilityService {
      *                    {@code /my-cars/car/{carId}/**}; this method only checks owner-blocked
      *                    + CBU + model state)
      * @param input       form-derived availability payload
-     * @param now         clock used by the rider-lead validation
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerUserId} has no such car
      * @throws ar.edu.itba.paw.exception.car.CarValidationException                   on any of the
      *         publish-gate failures listed above
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when a
      *         period start violates the rider pickup lead time
      */
-    List<CarAvailability> createListing(long ownerUserId, long carId, AvailabilityCreateInput input, Instant now);
+    List<CarAvailability> createListing(long ownerUserId, long carId, AvailabilityCreateInput input);
 
     /**
      * Atomic owner-side edit of one current period ({@code PATCH} on it). What {@code patch} leaves out keeps the
@@ -183,5 +182,5 @@ public interface CarAvailabilityService {
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when the
      *         new start violates the rider pickup lead (and changed vs. the original start)
      */
-    CarAvailability editAvailability(long ownerUserId, long carId, long availabilityId, AvailabilityPatchCommand patch, Instant now);
+    CarAvailability editAvailability(long ownerUserId, long carId, long availabilityId, AvailabilityPatchCommand patch);
 }
