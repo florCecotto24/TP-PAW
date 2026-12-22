@@ -423,7 +423,6 @@ public class Car {
         return "Car{" +
                 "id=" + id +
                 ", ownerId=" + (owner != null ? owner.getId() : "null") +
-                ", plate='" + plate + '\'' +
                 ", status=" + status +
                 ", createdAt=" + createdAt +
                 ", updatedAt=" + updatedAt +
