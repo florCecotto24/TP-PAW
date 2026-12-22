@@ -13,7 +13,7 @@ vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api')>();
   return {
     ...actual,
-    fetchOfferedStretchesInRange: vi.fn(),
+    fetchOfferedStretches: vi.fn(),
     fetchAvailability: vi.fn(),
     fetchNeighborhoods: vi.fn(),
     withdrawStretch: vi.fn(),
@@ -54,7 +54,7 @@ function ok<T>(data: T) {
   return { data, status: 200, page: {}, location: null, headers: new Headers() };
 }
 
-function renderManager(initialEntry = '/my-cars/7?self=/cars/7') {
+function renderManager(initialEntry: string) {
   const router = createMemoryRouter([{ path: '/my-cars/:id', element: <AvailabilityManager car={CAR} /> }], {
     initialEntries: [initialEntry],
   });
@@ -96,7 +96,7 @@ describe('AvailabilityManager', () => {
   });
 
   beforeEach(() => {
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([STRETCH]);
     vi.mocked(api.fetchAvailability).mockResolvedValue(ok(PERIOD));
     vi.mocked(api.fetchNeighborhoods).mockResolvedValue(ok([]));
     vi.mocked(browseApi.fetchPriceMarketInsight).mockResolvedValue(ok(undefined));
@@ -177,9 +177,27 @@ describe('AvailabilityManager', () => {
     await waitFor(() => expect(monthHeader()).toBe('Agosto 2030'));
   });
 
+  it('testEachMonthShowsItsOwnStretches', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValueOnce([
+      STRETCH,
+      { ...EARLY_STRETCH, from: '2030-09-03', to: '2030-09-04' },
+    ]).mockRejectedValue(new Error('asked again'));
+    renderManager('/my-cars/7?month=2030-08');
+    await screen.findByText(/100/, { selector: '.manage-period-card span' });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('owner.availability.nextMonth') }));
+
+    // 3.Assert — September comes from the first answer: asking again would show an error
+    expect(await screen.findByText(/250/, { selector: '.manage-period-card span' })).toBeInTheDocument();
+    expect(screen.queryByText(/100/, { selector: '.manage-period-card span' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('testClickingADayHighlightsTheCardOfItsPeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH, STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([EARLY_STRETCH, STRETCH]);
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = readFileSync('src/styles/components/calendars-and-panels.css', 'utf8');
     const { container } = renderManager('/my-cars/7?month=2030-08');
@@ -195,7 +213,7 @@ describe('AvailabilityManager', () => {
 
   it('testNoDayLooksChosenBeforeTheFirstClick', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([{ ...STRETCH, from: '2030-08-01' }]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([{ ...STRETCH, from: '2030-08-01' }]);
 
     // 2.Act
     const { container } = renderManager('/my-cars/7?month=2030-08');
@@ -206,7 +224,7 @@ describe('AvailabilityManager', () => {
 
   it('testTabReachesOnlyTheFirstDayWithAPeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([STRETCH, EARLY_STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([STRETCH, EARLY_STRETCH]);
 
     // 2.Act
     const { container } = renderManager('/my-cars/7?month=2030-08');
@@ -221,7 +239,7 @@ describe('AvailabilityManager', () => {
     ['Space', 32],
   ])('test%sOnADayHighlightsTheCardOfItsPeriod', async (name, keyCode) => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH, STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([EARLY_STRETCH, STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 20);
     day.focus();
@@ -248,7 +266,7 @@ describe('AvailabilityManager', () => {
 
   it('testAnArrowWithNoDayToGoToLeavesTheFocusWhereItIs', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([EARLY_STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 5);
     day.focus();
@@ -262,7 +280,7 @@ describe('AvailabilityManager', () => {
 
   it('testAnArrowMovesTheFocusToTheNextDayOfThePeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([EARLY_STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 5);
     day.focus();
@@ -276,7 +294,7 @@ describe('AvailabilityManager', () => {
 
   it('testAnArrowJumpsTheGapToTheNextPeriod', async () => {
     // 1.Arrange
-    vi.mocked(api.fetchOfferedStretchesInRange).mockResolvedValue([EARLY_STRETCH, STRETCH]);
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([EARLY_STRETCH, STRETCH]);
     const { container } = renderManager('/my-cars/7?month=2030-08');
     const day = await findDay(container, 9);
     day.focus();
@@ -303,7 +321,7 @@ describe('AvailabilityManager', () => {
 
   it('testEditFillsTheFormWithTheStoredPeriodNotTheStretch', async () => {
     // 1.Arrange
-    renderManager();
+    renderManager('/my-cars/7?month=2030-08');
 
     // 2.Act
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
@@ -316,7 +334,7 @@ describe('AvailabilityManager', () => {
 
   it('testWithdrawAsksForConfirmationBeforeRemovingTheStretchDays', async () => {
     // 1.Arrange
-    renderManager();
+    renderManager('/my-cars/7?month=2030-08');
     fireEvent.click(await screen.findByRole('button', { name: 'Retirar' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -329,7 +347,7 @@ describe('AvailabilityManager', () => {
 
   it('testClosingTheConfirmationWithdrawsNothing', async () => {
     // 1.Arrange
-    renderManager();
+    renderManager('/my-cars/7?month=2030-08');
     fireEvent.click(await screen.findByRole('button', { name: 'Retirar' }));
     const dialog = await screen.findByRole('dialog');
 

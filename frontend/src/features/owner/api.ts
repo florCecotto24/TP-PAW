@@ -199,21 +199,22 @@ export function fetchCarEarnings(earningsLink: string): Promise<ApiResponse<CarE
 
 // ---- Availabilities (sub-recurso) ----
 /**
- * The stretches offered in a range, reserved days and a paused car included (`offered=true`, for the owner):
- * one GET, each stretch whole even when it goes past the range.
+ * Every stretch the car offers, reserved days and a paused car included (`offered=true`, for the owner): one GET for
+ * all the months of the calendar.
  */
-export async function fetchOfferedStretchesInRange(
-  car: CarDto,
-  from: string,
-  until: string,
-): Promise<OfferedStretchDto[]> {
+export async function fetchOfferedStretches(car: CarDto): Promise<OfferedStretchDto[]> {
   const segments = car.links['bookable-segments'];
   if (!segments) throw new Error('owner.availability.missingSegmentsLink');
   const res = await sessionClient.follow<OfferedStretchDto[]>(segments, {
     accept: MediaTypes.bookableSegment,
-    query: { offered: true, from, until },
+    query: { offered: true },
   });
   return res.data ?? [];
+}
+
+/** The stretches with some day between `from` and `until`, both included; each one whole. */
+export function stretchesInRange(stretches: OfferedStretchDto[], from: string, until: string): OfferedStretchDto[] {
+  return stretches.filter((stretch) => stretch.from <= until && from <= stretch.to);
 }
 
 export function createAvailability(

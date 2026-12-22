@@ -16,7 +16,8 @@ import {
   createAvailability,
   fetchAvailability,
   fetchNeighborhoods,
-  fetchOfferedStretchesInRange,
+  fetchOfferedStretches,
+  stretchesInRange,
   stretchIdentity,
   updateAvailability,
   withdrawStretch,
@@ -83,7 +84,12 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   const changeMonthRef = useRef(changeMonth);
   changeMonthRef.current = changeMonth;
   const goToMonth = useCallback((next: string) => changeMonthRef.current(next), []);
-  const [periods, setPeriods] = useState<OfferedStretchDto[]>([]);
+  // null until they are read: no stretch is different from not knowing them.
+  const [stretches, setStretches] = useState<OfferedStretchDto[] | null>(null);
+  const periods = useMemo(
+    () => stretchesInRange(stretches ?? [], `${month}-01`, lastDayOfMonth(month)),
+    [stretches, month],
+  );
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodDto[]>([]);
   const [form, setForm] = useState<AvailabilityCreateDto>(EMPTY_FORM);
   // Período guardado que se edita, y el tramo desde el que se abrió la edición.
@@ -131,9 +137,9 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   );
   const pickerMinStartDate = editing && editing.startDate < minStartDate ? editing.startDate : minStartDate;
 
+  const priceInsightLink = car.links['price-insight'];
   useEffect(() => {
     let active = true;
-    const priceInsightLink = car.links['price-insight'];
     if (!priceInsightLink) {
       setPriceInsight(null);
       return undefined;
@@ -156,7 +162,7 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       })
       .catch(() => { if (active) setPriceInsight(null); });
     return () => { active = false; };
-  }, [car]);
+  }, [priceInsightLink]);
 
   useEffect(() => {
     const node = rangePickerRef.current;
@@ -218,12 +224,12 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
   useEffect(() => {
     let active = true;
     setError(null);
-    fetchOfferedStretchesInRange(car, `${month}-01`, lastDayOfMonth(month))
-      .then((stretches) => { if (active) setPeriods(stretches); })
+    fetchOfferedStretches(car)
+      .then((offered) => { if (active) setStretches(offered); })
       .catch((err) => { if (active) setError(errorMessage(err)); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [car, month, reloadTick]);
+  }, [car.links['bookable-segments'], reloadTick]);
 
   // El aviso de guardado o el error quedan arriba del calendario: se traen a la vista.
   useEffect(() => {
@@ -457,7 +463,8 @@ export default function AvailabilityManager({ car }: { car: CarDto }) {
       // Un período nuevo decide sus días por encima de los que ya están: se avisa antes.
       setBusy(true);
       try {
-        const covered = await fetchOfferedStretchesInRange(car, form.startDate, form.endDate);
+        const covered = stretchesInRange(
+          stretches ?? await fetchOfferedStretches(car), form.startDate, form.endDate);
         if (covered.length > 0) {
           setOverlapping(covered);
           return;

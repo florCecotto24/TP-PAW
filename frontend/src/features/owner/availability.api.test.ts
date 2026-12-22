@@ -4,7 +4,8 @@ import { sessionClient } from '../../session/sessionStore';
 import type { AvailabilityDto, CarDto, OfferedStretchDto } from './types';
 import {
   fetchAvailability,
-  fetchOfferedStretchesInRange,
+  fetchOfferedStretches,
+  stretchesInRange,
   stretchIdentity,
   updateAvailability,
   withdrawStretch,
@@ -146,36 +147,47 @@ describe('owner availability hypermedia', () => {
     ]);
   });
 
-  it('testOfferedStretchesInRangeAreOneRequestWithTheRange', async () => {
+  it('testTheOfferedStretchesOfEveryMonthAreOneGet', async () => {
     // 1.Arrange
+    const stretch = { from: '2026-08-01', to: '2026-08-20' } as OfferedStretchDto;
     vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
-      httpOps.push({ op: 'follow', path: String(path), opts });
+      httpOps.push({ op: 'follow', path, opts });
       return { data: [stretch], status: 200, page: {}, location: null, headers: new Headers() };
     });
     // 2.Act
-    const covered = await fetchOfferedStretchesInRange(car, '2026-08-05', '2026-09-05');
+    const offered = await fetchOfferedStretches(car);
     // 3.Assert
-    expect(covered).toEqual([stretch]);
+    expect(offered).toEqual([stretch]);
     expect(httpOps).toEqual([
       {
         op: 'follow',
         path: '/cars/7/bookable-segments',
-        opts: {
-          accept: MediaTypes.bookableSegment,
-          query: { offered: true, from: '2026-08-05', until: '2026-09-05' },
-        },
+        opts: { accept: MediaTypes.bookableSegment, query: { offered: true } },
       },
     ]);
   });
 
-  it('testNoStretchInTheRangeIsAnEmptyList', async () => {
+  it('testACarThatOffersNoDayGivesAnEmptyList', async () => {
     // 1.Arrange — a 204 has no body
     vi.mocked(sessionClient.follow).mockResolvedValue(
       { data: undefined, status: 204, page: {}, location: null, headers: new Headers() },
     );
     // 2.Act
-    const covered = await fetchOfferedStretchesInRange(car, '2026-08-05', '2026-08-06');
+    const offered = await fetchOfferedStretches(car);
     // 3.Assert
-    expect(covered).toEqual([]);
+    expect(offered).toEqual([]);
+  });
+
+  it.each([
+    ['ends on the first day', '2026-07-20', '2026-08-01', true],
+    ['starts on the last day', '2026-08-31', '2026-09-10', true],
+    ['goes past both ends', '2026-07-01', '2026-09-30', true],
+    ['ends the day before', '2026-07-01', '2026-07-31', false],
+    ['starts the day after', '2026-09-01', '2026-09-30', false],
+  ])('testAStretchIsInTheRangeWhenItSharesADay_%s', (_case, from, to, inside) => {
+    // 1.Arrange
+    const stretch = { from, to } as OfferedStretchDto;
+    // 2.Act / 3.Assert
+    expect(stretchesInRange([stretch], '2026-08-01', '2026-08-31')).toEqual(inside ? [stretch] : []);
   });
 });
