@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
@@ -339,6 +340,41 @@ class CarAvailabilityHttpTest {
                 VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
         assertEquals("Av. Corrientes", JSON.readTree(asRider.getContentAsString()).get("startPointStreet").asText());
         assertEquals(reservationBefore, getReservation(reservation));
+    }
+
+    @Test
+    void testMovingAReservationTakesTheHandoverTimesTheOwnerOffersNow() throws Exception {
+        // 1.Arrange - reserved from 10:00 to 18:00, and then the owner changed the hours of those days
+        final String reservation = reserve(insertPeriod(1, 20, 0), 10, 12, "pending");
+        final long newPeriodId = insertPeriod(1, 20, 1);
+        jdbcTemplate.update("UPDATE car_availability SET check_in_time = TIME '11:00:00',"
+                + " check_out_time = TIME '17:00:00' WHERE id = ?", newPeriodId);
+
+        // 2.Act
+        final MockHttpServletResponse response = moveReservation(
+                reservation, month.atDay(11).toString(), month.atDay(13).toString());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        final JsonNode moved = JSON.readTree(response.getContentAsString());
+        assertEquals(atWallTime(11, 11), OffsetDateTime.parse(moved.get("startDate").asText()).toInstant());
+        assertEquals(atWallTime(13, 17), OffsetDateTime.parse(moved.get("endDate").asText()).toInstant());
+        assertEquals(availabilityPath(newPeriodId), pathOf(moved.get("links").get("availability").asText()));
+    }
+
+    @Test
+    void testMovingAReservationToAnotherHourIsRejected() throws Exception {
+        // 1.Arrange - the car is handed over at 10:00
+        final String reservation = reserve(insertPeriod(1, 20, 0), 10, 12, "pending");
+
+        // 2.Act
+        final MockHttpServletResponse response = moveReservation(
+                reservation, month.atDay(11) + "T09:00:00", month.atDay(13) + "T20:00:00");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("reservation.rider.handoverTimeMismatch",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
     }
 
     @Test
@@ -1036,6 +1072,17 @@ class CarAvailabilityHttpTest {
                 "INSERT INTO reservations_availabilities (reservation_id, availability_id)"
                         + " SELECT MAX(id), ? FROM reservations", periodId);
         return "/reservations/" + jdbcTemplate.queryForObject("SELECT MAX(id) FROM reservations", Long.class);
+    }
+
+    private MockHttpServletResponse moveReservation(final String path, final String startDate, final String endDate)
+            throws Exception {
+        return api.patch(path, VndMediaType.RESERVATION_V1_JSON,
+                "{\"startDate\": \"" + startDate + "\", \"endDate\": \"" + endDate + "\"}",
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+    }
+
+    private Instant atWallTime(final int day, final int hour) {
+        return month.atDay(day).atTime(hour, 0).atZone(AppTimezone.WALL_ZONE).toInstant();
     }
 
     /** Gives the only reservation its payment receipt. */

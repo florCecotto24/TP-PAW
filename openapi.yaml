@@ -3328,8 +3328,9 @@ components:
     AvailabilityPrivateDto:
       description: >
         Representación privada (`Accept: application/vnd.paw.availability.private.v1+json`), para el
-        dueño del auto y admins: la pública más la altura del punto de retiro, que suele ser la casa
-        del dueño (quien reserva la recibe en la reserva), y si la fila ofrece sus días o los retira.
+        dueño del auto, los admins y el rider que ya subió el comprobante de una reserva cotizada con
+        ese período: la pública más la altura del punto de retiro, que suele ser la casa del dueño, y
+        si la fila ofrece sus días o los retira.
       allOf:
         - $ref: "#/components/schemas/AvailabilityDto"
         - type: object
@@ -3471,8 +3472,14 @@ components:
           type: boolean
           enum: [true]
           description: Solo marca el auto como devuelto (owner).
-        startDate: { type: string, format: date-time, description: Solo PENDING impaga (rider). }
-        endDate: { type: string, format: date-time }
+        startDate:
+          type: string
+          example: "2026-06-01"
+          description: >
+            Solo PENDING impaga (rider), junto con `endDate`. Cada una es un día, que toma el horario de
+            retiro o devolución que el dueño ofrece hoy para ese día, o una fecha y hora que tiene que coincidir
+            con ese horario.
+        endDate: { type: string, example: "2026-06-05" }
 
     MessageAttachmentDto:
       type: object

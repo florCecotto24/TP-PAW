@@ -38,8 +38,9 @@ public interface ReservationWorkflowService {
 
     /**
      * Rider-driven edit of the rental period of an unpaid pending reservation. Re-validates
-     * the new window like a fresh submission and resets the payment-proof deadline relative
-     * to the moment of the edit.
+     * the new window like a fresh submission and keeps the payment-proof deadline. Each end is a
+     * wall date-time or only its day ({@code yyyy-MM-dd}), which takes the handover time the owner
+     * offers for it now: the one the reservation was made with may have changed since.
      */
     Reservation editPendingReservationByRider(
             long riderId,
