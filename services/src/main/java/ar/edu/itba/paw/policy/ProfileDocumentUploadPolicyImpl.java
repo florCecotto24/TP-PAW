@@ -6,35 +6,14 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.util.UploadBinaryMegabyte;
 
-/**
- * Reads {@code app.upload.max-profile-document-megabytes} and {@code app.upload.bytes-per-binary-megabyte}
- * to back the {@link ProfileDocumentUploadPolicy} contract.
- */
+/** Reads {@code app.upload.max-profile-document-megabytes}. */
 @Component
-public final class ProfileDocumentUploadPolicyImpl implements ProfileDocumentUploadPolicy {
+public final class ProfileDocumentUploadPolicyImpl extends AbstractFileSizePolicy implements ProfileDocumentUploadPolicy {
 
-    private final int maxBytes;
-    private final long bytesPerBinaryMegabyte;
+    private static final long DEFAULT_MEGABYTES = 5L;
 
     @Autowired
     public ProfileDocumentUploadPolicyImpl(final Environment environment) {
-        this.bytesPerBinaryMegabyte = UploadBinaryMegabyte.bytesPerBinaryMegabyte(environment);
-        final long raw = UploadBinaryMegabyte.maxBytesFromConfiguredMegabytes(
-                environment, UploadBinaryMegabyte.PROPERTY_MAX_PROFILE_DOCUMENT_MB, 5L);
-        if (raw <= 0 || raw > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException(
-                    UploadBinaryMegabyte.PROPERTY_MAX_PROFILE_DOCUMENT_MB + " resolved to invalid byte count: " + raw);
-        }
-        this.maxBytes = (int) raw;
-    }
-
-    @Override
-    public int getMaxBytes() {
-        return maxBytes;
-    }
-
-    @Override
-    public int getMaxMegabytesRoundedUp() {
-        return (int) ((maxBytes + bytesPerBinaryMegabyte - 1) / bytesPerBinaryMegabyte);
+        super(environment, UploadBinaryMegabyte.PROPERTY_MAX_PROFILE_DOCUMENT_MB, DEFAULT_MEGABYTES);
     }
 }
