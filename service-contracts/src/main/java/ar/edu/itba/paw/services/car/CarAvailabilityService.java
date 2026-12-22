@@ -104,13 +104,14 @@ public interface CarAvailabilityService {
     CarAvailability applyOwnerWithdrawRangeByCar(long carId, LocalDate startInclusive, LocalDate endInclusive);
 
     /**
-     * Batch variant of the rider date-picker check: {@code true} when
-     * {@link #getBookableSegmentsForRiderDatePickerByCar} would return a non-empty list.
+     * Whether each car has a day a rider could book, whatever the status of the car: {@code true} when
+     * {@link #getBookableSegmentsForRiderDatePickerByCar} would return a non-empty list if it were active.
      */
     Map<Long, Boolean> hasRiderBookableSegmentsByCarIds(Collection<Long> carIds, Instant now);
 
     /**
-     * Returns the rider-facing bookable wall-day segments for the car, each carrying the effective per-day
+     * The wall-day segments of the car a rider can book, none unless it is
+     * {@link ar.edu.itba.paw.models.domain.car.Car.Status#ACTIVE} (a booking asks for the same), each carrying the effective per-day
      * attributes: {@code dayPrice}, {@code checkInTime}, {@code checkOutTime}, and a pre-formatted public
      * pickup location string. Each day's effective values come from the most recently created OFFERED
      * availability that covers that day. Contiguous days are merged into the same segment iff their full
@@ -118,6 +119,7 @@ public interface CarAvailabilityService {
      * and the rider pickup-lead policy relative to the current time. With {@code from} or {@code until} (both may be
      * null), only the segments that share a day with that range, each one whole.
      *
+     * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when {@code until} is before {@code from}
      */
     List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(

@@ -264,6 +264,10 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Transactional(readOnly = true)
     public List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(
             final long carId, final LocalDate from, final LocalDate until) {
+        CarAvailabilityCalendarMath.requireOrderedRange(from, until);
+        if (requireCar(carId).getStatus() != Car.Status.ACTIVE) {
+            return List.of();
+        }
         return carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(
                 carId, from, until, Instant.now(clock));
     }

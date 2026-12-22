@@ -10,7 +10,6 @@ import javax.ws.rs.core.UriInfo;
 
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
 import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
@@ -37,14 +36,9 @@ public final class BookableSegmentRepresentationSupport {
             final boolean offered,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        carResourceAccess.requireViewableCar(carId, viewer);
         final LocalDate fromDay = WallDateParams.parse(from);
         final LocalDate untilDay = WallDateParams.parse(until);
-        // Bookable calendar must match POST /reservations: only ACTIVE listings are bookable. The owner's
-        // calendar (offered) shows what is published whatever the status of the car.
-        if (!offered && car.getStatus() != Car.Status.ACTIVE) {
-            return Response.noContent().build();
-        }
         final List<BookableSegmentProjection> segments = offered
                 ? carAvailabilityService.getOfferedSegmentsByCar(carId, fromDay, untilDay)
                 : carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(carId, fromDay, untilDay);

@@ -23,7 +23,8 @@ public interface CarAvailabilityCalendarService {
     Map<Long, Boolean> hasRiderBookableSegmentsByCarIds(Collection<Long> carIds, Instant now);
 
     /**
-     * Rider-facing bookable wall-day segments for the car (pickup lead + blocking applied). {@code from} and
+     * Rider-facing bookable wall-day segments for the car, whatever its status (pickup lead + blocking applied).
+     * {@code from} and
      * {@code until} may be null; with them, only the segments that share a day with that range, each one whole.
      */
     List<BookableSegmentProjection> getBookableSegmentsForRiderDatePickerByCar(

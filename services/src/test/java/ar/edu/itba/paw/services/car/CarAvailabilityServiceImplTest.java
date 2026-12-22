@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -222,6 +224,12 @@ public class CarAvailabilityServiceImplTest {
 
     private void givenTheCarExists() {
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(Mockito.mock(Car.class)));
+    }
+
+    private void givenTheCarIs(final Car.Status status) {
+        final Car car = Mockito.mock(Car.class);
+        Mockito.when(car.getStatus()).thenReturn(status);
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
     }
 
     private void givenOwnerNotBlocked() {
@@ -636,6 +644,7 @@ public class CarAvailabilityServiceImplTest {
     @Test
     public void testTheBookableSegmentsAreTheOnesOfTheCurrentTime() {
         // 1. Arrange - strict stubs: the calendar asked for another moment would not match
+        givenTheCarIs(Car.Status.ACTIVE);
         final BookableSegmentProjection segment = Mockito.mock(BookableSegmentProjection.class);
         Mockito.when(carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(
                 CAR_ID, aug(1), aug(31), NOW)).thenReturn(List.of(segment));
@@ -648,7 +657,33 @@ public class CarAvailabilityServiceImplTest {
         Assertions.assertEquals(List.of(segment), segments);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, mode = EnumSource.Mode.EXCLUDE, names = "ACTIVE")
+    public void testACarThatIsNotActiveHasNoBookableSegments(final Car.Status status) {
+        // 1. Arrange - the calendar would find days: it does not look at the status
+        givenTheCarIs(status);
+        Mockito.lenient().when(carAvailabilityCalendarService.getBookableSegmentsForRiderDatePickerByCar(
+                CAR_ID, null, null, NOW)).thenReturn(List.of(Mockito.mock(BookableSegmentProjection.class)));
+
+        // 2. Act
+        final List<BookableSegmentProjection> segments =
+                carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(), segments);
+    }
+
     // ---- A car that does not exist ----
+
+    @Test
+    public void testTheBookableSegmentsOfAMissingCarAreNotFound() {
+        // 1. Arrange
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(CarNotFoundException.class,
+                () -> carAvailabilityService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null));
+    }
 
     @Test
     public void testAddingAPeriodToAMissingCarIsNotFound() {
