@@ -189,6 +189,16 @@ describe('ReservationDetailPage contact panel', () => {
     expect(screen.getByText(`${shown.forename} ${shown.surname}`)).toBeInTheDocument();
   });
 
+  it('testThePhotoThatLinksToAProfileIsNamedAfterItsPerson', async () => {
+    // 1.Arrange — the reservation of beforeEach
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByRole('link', { name: 'Olga Owner' })).toBeInTheDocument();
+  });
+
   it('testADeletedOtherParticipantIsShownWithoutContactDetails', async () => {
     // 1.Arrange
     serveContacts({ [OWNER_URI]: { ...CONTACTS[OWNER_URI], email: null, phoneNumber: null, deleted: true } });

@@ -680,6 +680,7 @@ export default function ReservationDetailPage() {
                           to={counterpartyProfileLink.pathname}
                           state={counterpartyProfileLink.state}
                           className="text-decoration-none"
+                          aria-label={counterpartyShown.name}
                         >
                           <Avatar
                             src={counterpartyAvatarUrl}
