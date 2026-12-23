@@ -97,13 +97,14 @@ public final class CarAvailabilityHttpSupport {
                 .build();
     }
 
+    /** The owner and admins read the same rows with both types; whoever only sees the car, the current periods. */
     public Response get(
             final long carId,
             final long availabilityId,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
-        carResourceAccess.requireViewableCar(carId, viewer);
-        final CarAvailability availability = carResourceAccess.isRiderOfAvailability(availabilityId, viewer)
+        final Car car = carResourceAccess.requireViewableCar(carId, viewer);
+        final CarAvailability availability = carResourceAccess.canReadStoredAvailability(car, availabilityId, viewer)
                 ? carAvailabilityService.getStoredForCar(carId, availabilityId)
                 : carAvailabilityService.getCurrentForCar(carId, availabilityId);
         return Response.ok(AvailabilityDto.fromPublic(availability, uriInfo)).build();
@@ -129,11 +130,10 @@ public final class CarAvailabilityHttpSupport {
             final long carId,
             final long availabilityId,
             final AvailabilityCreateForm form,
-            final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
-                viewer.getUserId(), carId, availabilityId, toPatch(form));
+                carId, availabilityId, toPatch(form));
         // A period a reservation uses is edited in a new row, so the result may have another URN.
         return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
                 .contentLocation(RestUriUtils.carAvailabilityUri(uriInfo, carId, updated.getId()))

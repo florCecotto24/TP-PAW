@@ -10,6 +10,7 @@ import {
 import { hrefToRelativeApiPath } from './uri';
 import type { PriceMarketPosition } from '../components/ryden/car/CarCard';
 import { filtersToApiParams } from '../features/browse/searchFilters';
+import { RESERVATION_SORT_OPTIONS, urlReservationSortToApi } from '../features/reservations/reservationListSort';
 import type { ReservationStatus } from '../features/reservations/types';
 
 const OPENAPI_PATH = resolve(
@@ -183,6 +184,18 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(frontendStatuses).toEqual(specStatuses);
   });
 
+  it('testReservationSortsMatchOpenApi', () => {
+    // 1.Arrange
+    const reservations = yaml.slice(yaml.search(/^ {2}\/reservations:/m));
+    const specSorts = reservations.match(/- name: sort\s+in: query\s+schema: \{ type: string, enum: \[(.+?)\]/)?.[1];
+
+    // 2.Act
+    const frontendSorts = RESERVATION_SORT_OPTIONS.map((option) => urlReservationSortToApi(option) ?? '');
+
+    // 3.Assert
+    expect(frontendSorts.sort()).toEqual(specSorts?.split(', ').sort());
+  });
+
   it('testPriceMarketPositionMatchesOpenApi', () => {
     // 1.Arrange
     const specPositions = enumValues(yaml, 'PriceMarketPosition');
@@ -271,7 +284,15 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testReservationSummaryDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'ReservationSummaryDto');
-    const frontendShape = ['startDate', 'endDate', 'status', 'totalPrice', 'links'];
+    const frontendShape = [
+      'startDate',
+      'endDate',
+      'status',
+      'totalPrice',
+      'paymentRefundRequired',
+      'hasRefundReceipt',
+      'links',
+    ];
 
     // 2.Act
     frontendShape.sort();

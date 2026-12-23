@@ -18,18 +18,21 @@ const CARS: Record<string, Partial<CarDetailView>> = {
   '/api/cars/2': {},
 };
 
-function renderCard(car: string) {
+function renderCard(car: string, changes: Partial<ReservationSummaryDto> = {}, role?: 'owner') {
   const reservation: ReservationSummaryDto = {
     startDate: '2030-08-12T10:00:00Z',
     endDate: '2030-08-14T10:00:00Z',
     status: 'accepted',
     totalPrice: 100,
+    paymentRefundRequired: false,
+    hasRefundReceipt: false,
     links: { self: '/api/reservations/7', car },
+    ...changes,
   };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <ReservationListCard reservation={reservation} />
+        <ReservationListCard reservation={reservation} role={role} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -80,5 +83,38 @@ describe('ReservationListCard', () => {
 
     // 3.Assert
     expect(screen.getByRole('link')).toHaveAttribute('href', expect.stringMatching(/^\/my-reservations\/7\b/));
+  });
+
+  it('testTheOwnerSeesThatTheRefundReceiptIsPending', () => {
+    // 1.Arrange
+    const owed = { status: 'cancelled_by_owner', paymentRefundRequired: true } as const;
+
+    // 2.Act
+    renderCard('/api/cars/1', owed, 'owner');
+
+    // 3.Assert
+    expect(screen.getByText('Comprobante de reintegro pendiente')).toBeInTheDocument();
+  });
+
+  it('testAnUploadedRefundReceiptIsNotPending', () => {
+    // 1.Arrange
+    const refunded = { status: 'cancelled_by_owner', paymentRefundRequired: true, hasRefundReceipt: true } as const;
+
+    // 2.Act
+    renderCard('/api/cars/1', refunded, 'owner');
+
+    // 3.Assert
+    expect(screen.queryByText('Comprobante de reintegro pendiente')).not.toBeInTheDocument();
+  });
+
+  it('testTheRiderIsNotAskedForTheRefundReceipt', () => {
+    // 1.Arrange
+    const owed = { status: 'cancelled_by_owner', paymentRefundRequired: true } as const;
+
+    // 2.Act
+    renderCard('/api/cars/1', owed);
+
+    // 3.Assert
+    expect(screen.queryByText('Comprobante de reintegro pendiente')).not.toBeInTheDocument();
   });
 });

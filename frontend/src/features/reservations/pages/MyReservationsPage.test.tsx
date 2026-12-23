@@ -87,7 +87,7 @@ function renderList(entry: string, scope?: 'owner') {
 }
 
 function queryField(): HTMLInputElement {
-  return screen.getByPlaceholderText(i18n.t('myCars.filter.query.placeholder')) as HTMLInputElement;
+  return screen.getByRole('searchbox', { name: i18n.t('myCars.filter.query.placeholder') }) as HTMLInputElement;
 }
 
 function currentUrl(): string {
@@ -116,6 +116,19 @@ describe('MyReservationsPage', () => {
     // 3.Assert
     expect(screen.getByRole('heading', { name: i18n.t('res.list.ownerCarEmpty.title') })).toBeInTheDocument();
     expect(screen.getByText(i18n.t('res.list.ownerCarEmpty.description'))).toBeInTheDocument();
+  });
+
+  it.each<[string, 'owner' | undefined, string]>([
+    ['rider', undefined, '/my-reservations'],
+    ['owner', 'owner', '/my-cars/reservations'],
+  ])('testNoHeadingLevelIsSkipped %s', (_case, scope, entry) => {
+    // 1.Arrange / 2.Act
+    renderList(entry, scope);
+
+    // 3.Assert
+    const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    expect(levels.every((level, i) => i === 0 || level <= levels[i - 1] + 1)).toBe(true);
   });
 
   it.each<[string, 'owner' | undefined, PageLinks, string, string]>([

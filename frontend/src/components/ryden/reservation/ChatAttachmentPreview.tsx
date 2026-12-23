@@ -83,7 +83,7 @@ export default function ChatAttachmentPreview({
           rel="noopener noreferrer"
           className="reservation-chat__attachment-media d-block"
         >
-          <img src={objectUrl} alt="" className="reservation-chat__attachment-image" />
+          <img src={objectUrl} alt={displayName} className="reservation-chat__attachment-image" />
         </a>
         {attachmentMeta ? (
           <p className="reservation-chat__attachment-caption small text-muted mb-0 mt-1">

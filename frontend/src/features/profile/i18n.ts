@@ -112,6 +112,9 @@ export const profileI18n = {
         reviews: 'Reseñas recibidas',
         noReviews: 'Este usuario todavía no recibió reseñas.',
         reviewNoComment: 'Sin comentario.',
+        reviewAsOwner: 'Como dueño',
+        reviewAsRider: 'Como inquilino',
+        reviewCarUnavailable: 'Auto no disponible',
       },
       favorites: {
         title: 'Mis favoritos',
@@ -239,6 +242,9 @@ export const profileI18n = {
         reviews: 'Reviews received',
         noReviews: "This user hasn't received any reviews yet.",
         reviewNoComment: 'No comment.',
+        reviewAsOwner: 'As owner',
+        reviewAsRider: 'As rider',
+        reviewCarUnavailable: 'Car not available',
       },
       favorites: {
         title: 'My favorites',

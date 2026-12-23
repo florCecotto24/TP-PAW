@@ -320,6 +320,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [users]
       summary: No permitido sobre la colección
@@ -425,6 +426,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
     delete:
       tags: [users]
@@ -486,6 +488,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN de la foto de perfil. }
         "204": { description: Foto reemplazada. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
@@ -494,6 +497,7 @@ paths:
       summary: Borrar foto de perfil (self)
       responses:
         "204": { description: Borrada. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # --- Documentos de perfil (licencia / identidad) ---
@@ -509,6 +513,7 @@ paths:
       summary: Descargar documento de perfil (self/admin)
       responses:
         "200": { $ref: "#/components/responses/ProfileDocumentFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -538,6 +543,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del documento. }
         "204": { description: Documento reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
@@ -546,6 +552,7 @@ paths:
       summary: Borrar un documento (self)
       responses:
         "204": { description: Borrado. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # --- Favoritos (entidad débil FavCar; colección privada del usuario) ---
@@ -585,6 +592,7 @@ paths:
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`car` no es una URN de auto válida." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [users]
@@ -617,6 +625,7 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -624,6 +633,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /users/{id}/favorites/{carId}:
     parameters:
@@ -644,6 +654,7 @@ paths:
           content:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
@@ -651,6 +662,7 @@ paths:
       summary: Quitar de favoritos (idempotente)
       responses:
         "204": { description: Quitado (o no estaba). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -752,6 +764,7 @@ paths:
         "409":
           description: Ya existe reseña de ese lado, o la reserva no se puede reseñar (todavía no, o ya venció el plazo).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reviews/{reviewId}:
     parameters:
@@ -1140,7 +1153,9 @@ paths:
           Un admin no hace en un auto ajeno los cambios del dueño (`paused`, o `active` sobre `paused`): 403.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
-        - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
+        - Descripción / minimumRentalDays cuando vienen en el body (owner o admin). El mínimo no puede
+          subir por encima de lo que dura un período vigente de hoy en adelante: 400
+          `car.minRentalDays.exceedsPeriod`.
         - `modelUri` le da modelo a un auto que no tiene (el suyo fue rechazado); con modelo, 409
           `car.model.alreadySet`. Acepta los mismos modelos que `POST /cars`: uno pendiente que elige un
           admin queda aprobado, y uno que no existe da 404. Si era lo último que le faltaba a un auto
@@ -1177,6 +1192,7 @@ paths:
             DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
             modelo (`car.activate.modelRequired`), darle modelo a un auto que ya tiene (`car.model.alreadySet`),
             o cambiar cualquier cosa de un auto que está `deactivated` (`car.invalidStatusTransition`).
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)
@@ -1204,12 +1220,13 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [cars]
-      summary: Períodos de disponibilidad vigentes del auto
+      summary: Períodos de disponibilidad del auto
       description: >
         Los períodos guardados que todavía deciden al menos un día (cada día es del
         más nuevo que lo cubre), ordenados por fecha de inicio e iguales para todos.
-        Uno retirado, o tapado entero por otros más nuevos, no está. Con `from` o
-        `until`, los que tocan ese rango. Los días que se pueden reservar, ya
+        Uno retirado, o tapado entero por otros más nuevos, no está; uno que ya terminó, sí.
+        Con `from` o `until`, los que tocan ese rango: con `from` en hoy, los que no terminaron.
+        Los días que se pueden reservar, ya
         calculados, son `GET /cars/{id}/bookable-segments`.
 
         **Representación embebida (patrón B):** sub-colección de
@@ -1291,6 +1308,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /cars/{id}/availabilities/{availabilityId}:
     parameters:
@@ -1311,11 +1329,11 @@ paths:
         403, o 401 sin sesión). Un comodín, o ningún `Accept`, resuelve a la pública. La reserva
         lo linkea en `links.availability`.
 
-        La pública da los períodos de la lista: uno inexistente, de otro auto,
-        retirado o tapado entero por otros más nuevos es 404
-        (`carAvailability.notFound`), también para el dueño. El rider lee siempre el período con el
-        que se cotizó su reserva. La privada da además las filas de un retiro y los períodos con
-        los que se cotizó una reserva.
+        Quien sólo ve el auto lee los períodos de la lista: uno inexistente, de otro auto,
+        retirado o tapado entero por otros más nuevos es 404 (`carAvailability.notFound`). El dueño y
+        los admins leen además, con cualquiera de los dos tipos, las filas de un retiro
+        (`kind: withdrawn`) y los períodos con los que se cotizó una reserva; su rider, siempre ese
+        período.
       security: []
       responses:
         "200":
@@ -1374,15 +1392,17 @@ paths:
           description: >-
             Hay reservas activas en los días que se quitan, o el auto está `deactivated`
             (`car.invalidStatusTransition`).
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
       description: >
-        El período deja de existir (un `GET` o un segundo `DELETE` dan 404) y los días
+        El período sale de la lista (un segundo `DELETE` da 404) y los días
         que decidía quedan sin ofrecer, también si los cubre un período más viejo;
-        los que decide uno más nuevo siguen con ése. Si una reserva se cotizó con él,
-        conserva su precio y su punto de encuentro. Falla si hay reservas activas en
-        los días que decide.
+        los que decide uno más nuevo siguen con ése. Si ninguna reserva se cotizó con él,
+        se borra y su `GET` da 404. Si alguna lo hizo, el período queda guardado con su precio y
+        su punto de encuentro: lo siguen leyendo el dueño, los admins y el rider de esa
+        reserva, y para los demás es 404. Falla si hay reservas activas en los días que decide.
       responses:
         "204": { description: Retirado. }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1452,7 +1472,7 @@ paths:
       summary: Galería del auto (lista de metadatos hipervinculados)
       description: >
         **Representación embebida (patrón B):** metadatos de la galería
-        (orden, `links.self`, bytes vía `links` relacionados). La colección
+        (orden, tipo y `links.self`, que también da los bytes). La colección
         bajo `/cars/{id}/pictures` es la entrada natural del sub-recurso;
         link-only obligaría N+1 solo para `displayOrder` en grids paginados.
         Cada ítem: `links.self` → `GET /cars/{id}/pictures/{pictureId}`.
@@ -1506,11 +1526,12 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          description: "El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia."
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /cars/{id}/pictures/{pictureId}:
     parameters:
@@ -1612,7 +1633,7 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          description: "El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia."
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1629,7 +1650,7 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          description: "El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia."
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1721,7 +1742,10 @@ paths:
           description: Piso de calificación, como en `GET /cars`. Otro valor es un `400`.
         - name: sort
           in: query
-          schema: { type: string, enum: [recent, start_date, price_asc, price_desc] }
+          schema: { type: string, enum: [recent, oldest, price_asc, price_desc] }
+          description: >
+            `recent` (default) y `oldest` ordenan por fecha de creación de la reserva, desc y asc.
+            Un token desconocido → `400`.
       responses:
         "200":
           description: >
@@ -1781,12 +1805,14 @@ paths:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: Rider sin documentos o bloqueado, dueño bloqueado, o reserva sobre auto propio.
         "409":
           description: >
             Conflicto de fechas, auto no activo, dueño sin CBU cargado (ReservationConflictException), o el
             rider borró su cuenta mientras el pedido estaba en curso (UserDeletedException).
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reservations/{id}:
     parameters:
@@ -1813,6 +1839,7 @@ paths:
               schema: { $ref: "#/components/schemas/ReservationDto" }
             application/vnd.paw.reservation.summary.v1+json:
               schema: { $ref: "#/components/schemas/ReservationSummaryDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -1822,7 +1849,8 @@ paths:
       description: >
         - Confirmar el pago (rider) → { "status": "accepted" }. Pasa la reserva
           PENDING a ACCEPTED; exige el comprobante ya subido con
-          `PUT .../payment-receipt` y el plazo vigente (si no, `409`).
+          `PUT .../payment-receipt`, el plazo vigente y el auto `active` o
+          `paused` (si no, `409`).
         - Editar fechas de una PENDING impaga (rider) → { "startDate", "endDate" }.
           No extiende el plazo para subir el comprobante (si ya venció → `409`),
           así una reserva no se puede retener indefinidamente sin pagar.
@@ -1845,10 +1873,12 @@ paths:
             application/vnd.paw.reservation.v1+json:
               schema: { $ref: "#/components/schemas/ReservationDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Transición no permitida desde el estado actual.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   # --- Comprobante de pago (rider) ---
   /reservations/{id}/payment-receipt:
@@ -1859,6 +1889,7 @@ paths:
       summary: Descargar comprobante de pago (participantes)
       responses:
         "200": { $ref: "#/components/responses/ReceiptFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -1893,12 +1924,14 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
         "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { description: "No es el rider de la reserva, o el rider o el dueño del auto están bloqueados." }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            La reserva no está PENDING, venció el plazo de carga, o el auto dejó de poder reservarse (no está
-            activo, o su modelo quedó pendiente de aprobación).
+            La reserva no está PENDING, venció el plazo de carga, o el auto salió del mercado (no está `active` ni
+            `paused`, o su modelo quedó pendiente de aprobación). Que el dueño lo pause no impide pagar una reserva
+            ya hecha.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
@@ -1911,6 +1944,7 @@ paths:
       summary: Descargar comprobante de reintegro (participantes)
       responses:
         "200": { $ref: "#/components/responses/ReceiptFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -1943,6 +1977,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
         "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -1975,9 +2010,8 @@ paths:
         Con `after`, la respuesta es una ventana incremental (hasta el
         tamaño de historial del chat), sin `X-Total-Count`; si la ventana
         está llena trae `Link rel="next"` con el `after` de su último mensaje.
-        Sin `after`, la colección pagina con `Link` + `X-Total-Count`; para un
-        participante el `pageSize` no pasa del tamaño de historial del chat, y
-        los links nombran el que se usó.
+        Sin `after`, la colección pagina con `Link` + `X-Total-Count`, igual
+        para un participante que para un admin.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeMessages"
@@ -2013,7 +2047,12 @@ paths:
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual (solo para sus participantes).
     post:
       tags: [reservations]
       summary: Enviar un mensaje (participantes)
@@ -2034,12 +2073,14 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
             El chat de la reserva no está disponible en su estado actual.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reservations/{id}/messages/{messageId}:
     parameters:
@@ -2057,8 +2098,12 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual (solo para sus participantes).
     patch:
       tags: [reservations]
       summary: Marcar un mensaje como leído (destinatario)
@@ -2085,11 +2130,13 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
             El chat de la reserva no está disponible en su estado actual.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reservations/{id}/messages/{messageId}/attachment:
     parameters:
@@ -2106,9 +2153,13 @@ paths:
         admite ninguno (por ejemplo, solo `application/json`) es un `406`.
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual (solo para sus participantes).
 
   #############################################################################
   # CATÁLOGO: BRANDS / MODELS
@@ -2181,6 +2232,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /brands/{id}:
     parameters:
@@ -2215,8 +2267,10 @@ paths:
             application/vnd.paw.brand.v1+json:
               schema: { $ref: "#/components/schemas/BrandDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
@@ -2225,6 +2279,7 @@ paths:
         modelo, como al rechazar un modelo.
       responses:
         "204": { description: Eliminada. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2300,6 +2355,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /brands/{id}/models/{modelId}:
     parameters:
@@ -2340,8 +2396,10 @@ paths:
             application/vnd.paw.model.v1+json:
               schema: { $ref: "#/components/schemas/ModelDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar modelo (admin)
@@ -2351,6 +2409,7 @@ paths:
         su estado, y sale un mail al dueño por cada auto que no esté `deactivated`.
       responses:
         "204": { description: Eliminado. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2545,7 +2604,7 @@ components:
       name: pageSize
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
-      description: Default 50 — chat de reserva (también límite de polling con `after`).
+      description: Default 50 — chat de reserva. Con `after` no se usa.
 
   headers:
     Location:
@@ -2563,9 +2622,9 @@ components:
       description: Cantidad total de elementos (opcional, complementa Link).
       schema: { type: integer }
     Link-AuthenticatedUser:
-      description: Tras autenticar, Link rel="authenticated-user" con la URN del usuario logueado (sustituto canónico de /me).
+      description: Tras autenticar, Link rel="authenticated-user" con la URN del usuario logueado (sustituto canónico de /me), como referencia relativa al host.
       schema: { type: string }
-      example: '</users/42>; rel="authenticated-user"'
+      example: '</paw-2026a-08/api/users/42>; rel="authenticated-user"'
     X-Access-Token:
       description: Access Token (JWT, vida corta). Devuelto tras Basic auth o refresh.
       schema: { type: string }
@@ -2682,7 +2741,7 @@ components:
         image/webp:
           schema: { type: string, format: binary }
     ProfileDocumentFile:
-      description: Bytes de un documento de perfil (imagen o PDF).
+      description: Bytes de un documento de perfil (imagen o PDF), bajado con la extensión de su tipo.
       content:
         image/jpeg:
           schema: { type: string, format: binary }
@@ -2713,7 +2772,7 @@ components:
         `application/json` sobre un binario).
     UnsupportedMediaType:
       description: >
-        415 — El `Content-Type` del body no es uno de los tipos que el recurso guarda.
+        415 — El `Content-Type` del body no es uno de los tipos que consume la operación.
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -3430,6 +3489,10 @@ components:
         startPointStreet: { type: string, description: Calle del punto de retiro, sin la altura. }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
+        kind:
+          type: string
+          enum: [offered, withdrawn]
+          description: Si la fila ofrece sus días o los retira; en la lista, siempre `offered`.
         links:
           allOf:
             - $ref: "#/components/schemas/AvailabilityLinks"
@@ -3439,14 +3502,12 @@ components:
       description: >
         Representación privada (`Accept: application/vnd.paw.availability.private.v1+json`), para el
         dueño del auto, los admins y el rider que ya subió el comprobante de una reserva cotizada con
-        ese período: la pública más la altura del punto de retiro, que suele ser la casa del dueño, y
-        si la fila ofrece sus días o los retira.
+        ese período: la pública más la altura del punto de retiro, que suele ser la casa del dueño.
       allOf:
         - $ref: "#/components/schemas/AvailabilityDto"
         - type: object
           properties:
             startPointNumber: { type: string, nullable: true, description: Null si no la cargó. }
-            kind: { type: string, enum: [offered, withdrawn] }
 
     AvailabilityCreateDto:
       type: object
@@ -3529,6 +3590,8 @@ components:
         endDate: { type: string, format: date-time, description: UTC. }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         totalPrice: { type: number }
+        paymentRefundRequired: { type: boolean }
+        hasRefundReceipt: { type: boolean }
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"

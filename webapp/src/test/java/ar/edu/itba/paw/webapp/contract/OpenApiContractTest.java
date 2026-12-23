@@ -827,6 +827,53 @@ class OpenApiContractTest {
         assertTrue(statuses.contains(expected));
     }
 
+    @Test
+    void testOneLineTextsWithAColonAreQuotedSoTheFileStaysValidYaml() {
+        // 1.Arrange — a plain YAML value cannot contain ": "
+        final Pattern plainWithColon = Pattern.compile("^\\s+(?:description|summary): (?![\"'>|{]).*: .*$");
+
+        // 2.Act
+        final List<String> broken = openapiYaml.lines()
+                .filter(line -> plainWithColon.matcher(line).matches())
+                .collect(Collectors.toList());
+
+        // 3.Assert
+        assertEquals(List.of(), broken);
+    }
+
+    @Test
+    void testEveryOperationThatNeedsASessionDocumentsUnauthorized() {
+        // 1.Arrange
+        final Map<String, String> operations = OpenApiContractSupport.operations(openapiYaml);
+
+        // 2.Act
+        final List<String> missing = operations.entrySet().stream()
+                .filter(operation -> !operation.getValue().contains("security: []")
+                        && !operation.getValue().contains("- {}"))
+                .filter(operation -> !operation.getValue().contains("\"401\":"))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+
+        // 3.Assert
+        assertEquals(List.of(), missing);
+    }
+
+    @Test
+    void testEveryOperationWithABodyDocumentsUnsupportedMediaType() {
+        // 1.Arrange
+        final Map<String, String> operations = OpenApiContractSupport.operations(openapiYaml);
+
+        // 2.Act
+        final List<String> missing = operations.entrySet().stream()
+                .filter(operation -> operation.getValue().contains("requestBody:"))
+                .filter(operation -> !operation.getValue().contains("\"415\":"))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+
+        // 3.Assert
+        assertEquals(List.of(), missing);
+    }
+
     private static ApiIndexDto sampleApiIndexDto() {
         final UriInfo uriInfo = Mockito.mock(UriInfo.class);
         Mockito.when(uriInfo.getBaseUriBuilder())
@@ -919,6 +966,8 @@ class OpenApiContractTest {
         dto.setEndDate("2026-06-05T18:00:00+00:00");
         dto.setStatus("pending");
         dto.setTotalPrice(new BigDecimal("15000.00"));
+        dto.setPaymentRefundRequired(false);
+        dto.setHasRefundReceipt(false);
         dto.setLinks(ReservationLinksDto.ofSelf("/reservations/1")
                 .withCar("/cars/10")
                 .withMessages("/reservations/1/messages")

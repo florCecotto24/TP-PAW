@@ -59,6 +59,8 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: 'dist',
     assetsDir: 'public',
+    // Images are files with a hash, cached for good, never base64 inside the bundle.
+    assetsInlineLimit: 0,
     minify: 'esbuild',
     rollupOptions: {
       output: {

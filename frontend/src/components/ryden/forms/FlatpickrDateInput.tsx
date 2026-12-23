@@ -20,6 +20,8 @@ export type FlatpickrDateInputProps = {
   maxDate?: string | 'today';
   /** When set, dates before this (YYYY-MM-DD) are disabled. */
   minDate?: string | 'today';
+  /** When set, only the days inside these ranges (YYYY-MM-DD, both ends included) are enabled. Keep it memoized. */
+  enabledRanges?: readonly { from: string; to: string }[];
   className?: string;
   isInvalid?: boolean;
   placeholder?: string;
@@ -41,6 +43,7 @@ export default function FlatpickrDateInput({
   onChange,
   maxDate,
   minDate,
+  enabledRanges,
   className,
   isInvalid,
   placeholder,
@@ -74,6 +77,7 @@ export default function FlatpickrDateInput({
       allowInput: false,
       maxDate: resolveBound(maxDate),
       minDate: resolveBound(minDate),
+      ...(enabledRanges ? { enable: [...enabledRanges] } : {}),
       onChange: (dates) => {
         onChangeRef.current(dates[0] ? formatYmd(dates[0]) : '');
       },
@@ -123,7 +127,7 @@ export default function FlatpickrDateInput({
     };
     // Re-create when locale / bounds / clear chrome change; value is synced below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i18n.language, maxDate, minDate, className, allowClear, clearLabel, id, t]);
+  }, [i18n.language, maxDate, minDate, enabledRanges, className, allowClear, clearLabel, id, t]);
 
   useEffect(() => {
     const fp = fpRef.current;

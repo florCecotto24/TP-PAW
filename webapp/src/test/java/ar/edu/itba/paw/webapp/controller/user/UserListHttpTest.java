@@ -273,6 +273,21 @@ class UserListHttpTest {
     }
 
     @Test
+    void testTheLookupByEmailCarriesItsTotalAndItsFirstAndLastPage() throws Exception {
+        // 1.Arrange — one account has that email
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "email=" + ANA);
+
+        // 3.Assert
+        final String links = String.join(",", response.getHeaders("Link"));
+        assertEquals("1", response.getHeader("X-Total-Count"));
+        assertTrue(links.contains("rel=\"first\""), links);
+        assertTrue(links.contains("rel=\"last\""), links);
+    }
+
+    @Test
     void testTheRosterRefusesAnUnknownRole() throws Exception {
         // 1.Arrange — "superuser" is not a role
 

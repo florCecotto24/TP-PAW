@@ -28,6 +28,17 @@ describe('CatalogSelect', () => {
     cleanup();
   });
 
+  it('testTheSearchFieldOfTheMenuHasAName', () => {
+    // 1.Arrange
+    const button = renderSelect();
+
+    // 2.Act
+    fireEvent.click(button);
+
+    // 3.Assert
+    expect(screen.getByRole('searchbox', { name: 'Buscar' })).toBeInTheDocument();
+  });
+
   it('testEscapeClosesMenuAndReturnsFocusToButton', () => {
     // 1.Arrange
     const button = renderSelect();

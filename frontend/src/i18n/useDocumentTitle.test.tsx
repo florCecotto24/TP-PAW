@@ -30,6 +30,31 @@ describe('useDocumentTitle', () => {
     expect(document.title).toBe('Nueva reserva · Ryden');
   });
 
+  it.each([
+    ['/admin', 'Administración'],
+    ['/admin/panel', 'Administración'],
+    ['/admin/users', 'Administrar usuarios'],
+    ['/admin/users/create', 'Crear usuario admin'],
+    ['/admin/catalog', 'Administrar catálogo'],
+    ['/admin/cars', 'Administrar autos'],
+    ['/admin/reservations', 'Administrar reservas'],
+    ['/admin/reservations/4/chat', 'Chat de la reserva'],
+    ['/my-cars', 'Mis autos'],
+    ['/my-cars/car/7', 'Detalle de mi auto'],
+    ['/my-cars/reservations/7', 'Reservas de mis autos'],
+    ['/my-reservations/4', 'Detalle de la reserva'],
+    ['/my-reservations/4/confirmation', 'Confirmación de reserva'],
+  ])('testEveryScreenHasItsOwnTitle %s', (path, title) => {
+    // 1.Arrange
+    const wrapper = at(path);
+
+    // 2.Act
+    renderHook(() => useDocumentTitle(), { wrapper });
+
+    // 3.Assert
+    expect(document.title).toBe(`${title} · Ryden`);
+  });
+
   it('testCarDetailKeepsItsTitle', () => {
     // 1.Arrange
     const wrapper = at('/cars/7');

@@ -49,4 +49,16 @@ describe('ChatAttachmentPreview', () => {
     // 3.Assert
     expect(container.querySelector('img')).toHaveAttribute('src', 'blob:preview');
   });
+
+  it('testTheLinkOfAnImageIsNamedAfterItsFile', async () => {
+    // 1.Arrange
+    vi.mocked(sessionClient.getBlob).mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
+    const meta = { fileName: 'rueda.png', contentType: 'image/png', sizeBytes: 1, kind: 'IMAGE' as const };
+
+    // 2.Act
+    render(<ChatAttachmentPreview attachmentUri={ATTACHMENT} attachmentMeta={meta} />);
+
+    // 3.Assert
+    expect(await screen.findByRole('link', { name: 'rueda.png' })).toBeInTheDocument();
+  });
 });

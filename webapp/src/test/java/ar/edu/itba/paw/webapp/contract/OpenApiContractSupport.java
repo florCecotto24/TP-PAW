@@ -3,7 +3,9 @@ package ar.edu.itba.paw.webapp.contract;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.Spliterators;
 import java.util.regex.Matcher;
@@ -172,6 +174,32 @@ final class OpenApiContractSupport {
             throw new IllegalArgumentException("No response status codes for " + httpMethod + " " + path);
         }
         return codes;
+    }
+
+    /** Every operation as {@code "get /cars/{id}"} with the text that describes it. */
+    static Map<String, String> operations(final String yaml) {
+        final Pattern pathLine = Pattern.compile("^  (/\\S*):\\s*$");
+        final Pattern methodLine = Pattern.compile("^    (get|post|put|patch|delete):\\s*$");
+        final Map<String, String> operations = new LinkedHashMap<>();
+        String path = null;
+        String operation = null;
+        for (final String line : yaml.split("\\R")) {
+            final Matcher pathMatcher = pathLine.matcher(line);
+            final Matcher methodMatcher = methodLine.matcher(line);
+            if (pathMatcher.matches()) {
+                path = pathMatcher.group(1);
+                operation = null;
+            } else if (path != null && methodMatcher.matches()) {
+                operation = methodMatcher.group(1) + " " + path;
+                operations.put(operation, "");
+            } else if (line.matches("^\\S.*")) {
+                path = null;
+                operation = null;
+            } else if (operation != null && !line.matches("^ {0,4}\\S.*")) {
+                operations.merge(operation, line + "\n", String::concat);
+            }
+        }
+        return operations;
     }
 
     static int parameterSchemaInt(final String yaml, final String parameterComponentName, final String field) {

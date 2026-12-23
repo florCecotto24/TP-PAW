@@ -113,6 +113,12 @@
     overflow: hidden;
 }
 
+.explore-filter-dropdown__panel .dropdown-header {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.2;
+}
+
 .explore-filter-dropdown .form-check-input:checked {
     background-color: var(--color-primary) !important;
     border-color: var(--color-primary) !important;

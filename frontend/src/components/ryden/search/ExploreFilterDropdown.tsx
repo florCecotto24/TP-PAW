@@ -58,7 +58,7 @@ export default function ExploreFilterDropdown({
         aria-labelledby={`explore_dd_${ariaGroup}`}
       >
         <li>
-          <h6 className="dropdown-header mb-0">{filterLabel}</h6>
+          <span className="dropdown-header mb-0">{filterLabel}</span>
         </li>
         {helperText ? (
           <li>

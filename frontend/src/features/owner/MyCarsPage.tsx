@@ -121,11 +121,11 @@ export default function MyCarsPage() {
           />
           <div className="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             {total != null ? (
-              <h3 className="h6 mb-0">
+              <h2 className="h6 mb-0">
                 {total > 0
                   ? t('myCars.resultsRange', { from: firstItem, to: lastItem, count: total })
                   : t('myCars.resultsCount', { count: 0 })}
-              </h3>
+              </h2>
             ) : null}
             {items.length > 0 ? (
               <SortBar

@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
+import { hrefToRelativeApiPath } from '../../api/uri';
 import i18n from '../../i18n';
+import { sessionClient } from '../../session/sessionStore';
 import PublicProfilePage from './PublicProfilePage';
 import { fetchUser, fetchUserCars, getUserReviews } from './api';
 import type { ReviewDto } from '../browse/types';
@@ -58,8 +60,11 @@ const DELETED_USER = userDto({
   },
 });
 
-function renderProfile() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderProfile(queryClient = newQueryClient()) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
@@ -167,6 +172,75 @@ describe('PublicProfilePage', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Reseña número 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver más' })).toBeEnabled();
+  });
+
+  it.each([
+    [true, 'Como dueño'],
+    [false, 'Como inquilino'],
+  ])('testAReviewSaysItsCarAndTheRoleOfTheUser madeByRider=%s', async (madeByRider, role) => {
+    // 1.Arrange
+    const car = '/paw-2026a-08/api/cars/7';
+    vi.mocked(fetchUser).mockResolvedValue(userDto({ ratingAsOwner: 5 }));
+    vi.mocked(getUserReviews).mockResolvedValue({
+      data: [{ ...review(1), madeByRider, links: { self: '/paw-2026a-08/api/reviews/1', car } }],
+      page: { total: 1 },
+      status: 200,
+    });
+    vi.spyOn(sessionClient, 'follow').mockResolvedValue({
+      data: { brandName: 'Fiat', modelName: 'Cronos', links: { self: car } },
+    } as never);
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    const link = await screen.findByRole('link', { name: 'Fiat Cronos' });
+    expect(link.getAttribute('href')).toMatch(/^\/cars\/7/);
+    expect(screen.getByText(role, { exact: false })).toBeInTheDocument();
+  });
+
+  it('testAReviewOfACarThatCannotBeReadHasNoLink', async () => {
+    // 1.Arrange
+    const car = '/paw-2026a-08/api/cars/7';
+    vi.mocked(fetchUser).mockResolvedValue(userDto({ ratingAsOwner: 5 }));
+    vi.mocked(getUserReviews).mockResolvedValue({
+      data: [{ ...review(1), links: { self: '/paw-2026a-08/api/reviews/1', car } }],
+      page: { total: 1 },
+      status: 200,
+    });
+    vi.spyOn(sessionClient, 'follow').mockRejectedValue(new ApiError(404));
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByText('Auto no disponible', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('testAReviewOfACarThatStopsBeingReadableLosesItsLink', async () => {
+    // 1.Arrange
+    const car = '/paw-2026a-08/api/cars/7';
+    vi.mocked(fetchUser).mockResolvedValue(userDto({ ratingAsOwner: 5 }));
+    vi.mocked(getUserReviews).mockResolvedValue({
+      data: [{ ...review(1), links: { self: '/paw-2026a-08/api/reviews/1', car } }],
+      page: { total: 1 },
+      status: 200,
+    });
+    vi.spyOn(sessionClient, 'follow').mockRejectedValue(new ApiError(404));
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(
+      ['browse', 'car-brief', hrefToRelativeApiPath(car)],
+      { brandName: 'Fiat', modelName: 'Cronos', links: { self: car } },
+      { updatedAt: 1 },
+    );
+
+    // 2.Act
+    renderProfile(queryClient);
+
+    // 3.Assert
+    expect(await screen.findByText('Auto no disponible', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('testLiveProfileShowsItsNameWithoutTheDeletedNotice', async () => {

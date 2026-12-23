@@ -8,6 +8,8 @@ import { MediaTypes } from '../../api/mediaTypes';
 import type { ApiResponse } from '../../api/client';
 import { followAllPages } from '../../api/client';
 import { encodeMultipart } from '../../api/multipart';
+import { getAllNeighborhoods } from '../../api/neighborhoods';
+import { getPrivateUser, patchPrivateUser, putUserDocument } from '../../api/users';
 import type { UserDto } from '../../api/types';
 import { idFromUri, withoutQueryParam } from '../../api/uri';
 import type {
@@ -41,15 +43,12 @@ async function refreshingPublicViews<T>(request: Promise<ApiResponse<T>>): Promi
 
 /** The private view of the own user: the public one has no CBU. */
 export function fetchUser(userUri: string): Promise<ApiResponse<UserDto>> {
-  return sessionClient.get<UserDto>(userUri, { accept: MediaTypes.userPrivate });
+  return getPrivateUser<UserDto>(userUri);
 }
 
 /** Saves the CBU. */
 export function patchCbu(userUri: string, cbu: string): Promise<ApiResponse<UserDto>> {
-  return sessionClient.patch<UserDto>(userUri, { cbu }, {
-    accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.userPrivate,
-  });
+  return patchPrivateUser<UserDto>(userUri, { cbu });
 }
 
 /** Uploads the identity document to its link. An admin validates it later, but it already lets the user publish. */
@@ -59,11 +58,7 @@ export function uploadIdentityDocument(
 ): Promise<ApiResponse<unknown>> {
   const identityDocument = user.links.identityDocument;
   if (!identityDocument) throw new Error('owner.user.missingIdentityDocumentLink');
-  return sessionClient.request(identityDocument, {
-    method: 'PUT',
-    body: file,
-    contentType: file.type || 'application/octet-stream',
-  });
+  return putUserDocument(identityDocument, file);
 }
 
 // Catalog
@@ -320,9 +315,7 @@ export function deleteInsurance(car: CarDto): Promise<ApiResponse<unknown>> {
 
 // Neighborhoods
 export function fetchNeighborhoods(): Promise<ApiResponse<NeighborhoodDto[]>> {
-  return followAllPages<NeighborhoodDto>(sessionClient, getCollectionPath('neighborhoods'), {
-    accept: MediaTypes.neighborhoodList,
-  });
+  return getAllNeighborhoods<NeighborhoodDto>();
 }
 
 /** The catalog model a car links to (`links.model`); a pending one is for admins and the owner of a car of it. */

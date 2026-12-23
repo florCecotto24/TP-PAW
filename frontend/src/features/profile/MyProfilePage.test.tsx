@@ -147,6 +147,20 @@ describe('MyProfilePage', () => {
     expect(screen.queryByText(i18n.t('error.byCode.image.contentType.notImage'))).toBeNull();
   });
 
+  it('testEveryDialogOfTheProfileHasItsOwnId', () => {
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    const ids = Array.from(document.querySelectorAll('[data-modal]'), (dialog) => dialog.id);
+    expect(ids).toContain('profileRemoveDocumentModal-license');
+    expect(ids).toContain('profileRemoveDocumentModal-identity');
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('testOpensProfileEditFormWhenUrlRequestsProfileEdit', () => {
     // 1.Arrange
     answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);

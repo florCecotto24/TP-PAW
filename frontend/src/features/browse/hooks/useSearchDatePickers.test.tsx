@@ -17,9 +17,9 @@ function Harness({ initialUntil }: { initialUntil: string }) {
   );
 }
 
-/** flatpickr hides the labelled input and shows a sibling text input. */
+/** flatpickr hides the labelled input and shows a sibling text input with the same name. */
 function visibleInput(label: string): Element {
-  return screen.getByLabelText(label).nextElementSibling as Element;
+  return screen.getByRole('textbox', { name: label });
 }
 
 function chooseFromDay() {

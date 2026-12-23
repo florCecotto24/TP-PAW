@@ -157,7 +157,10 @@ export const reservationsI18n = {
         cancelModalRefundOwner: 'El inquilino ya pagó esta reserva. Si la cancelás, tenés que reintegrarle el total y subir el comprobante del reintegro en este detalle antes del vencimiento; si vence, tu cuenta queda bloqueada hasta que lo subas.',
         cancel: 'Cancelar reserva',
         cancelledNotice: 'La reserva fue cancelada.',
-        datesSavedNotice: 'Actualizamos las fechas de tu reserva.',
+        datesSavedNotice: 'Actualizamos las fechas de tu reserva. El total ahora es {{total}}.',
+        datesNotFree: 'Elegí una fecha de fin desde la de inicio, sin días ocupados en el medio.',
+        datesRecalculated: 'Al guardar, el total se recalcula con el precio de cada día.',
+        datesNewTotal: 'Nuevo total:',
         viewReceipt: 'Ver comprobante',
         receiptOpenError: 'No se pudo abrir el comprobante. Probá de nuevo.',
         payment: {
@@ -432,7 +435,10 @@ export const reservationsI18n = {
         cancelModalRefundOwner: 'The renter already paid for this reservation. If you cancel it, you have to refund the total and upload the refund receipt here before the deadline; if it expires, your account is blocked until you upload it.',
         cancel: 'Cancel reservation',
         cancelledNotice: 'The reservation was cancelled.',
-        datesSavedNotice: 'We updated the dates of your reservation.',
+        datesSavedNotice: 'We updated the dates of your reservation. The total is now {{total}}.',
+        datesNotFree: 'Pick an end date on or after the start, with no taken days in between.',
+        datesRecalculated: 'When you save, the total is recalculated with the price of each day.',
+        datesNewTotal: 'New total:',
         viewReceipt: 'View receipt',
         receiptOpenError: 'The receipt could not be opened. Try again.',
         payment: {

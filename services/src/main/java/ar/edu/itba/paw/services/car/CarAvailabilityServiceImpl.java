@@ -153,9 +153,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final List<AvailabilityPeriod> periods,
             final List<BigDecimal> periodPrices,
             final int minimumRentalDays) {
-        // Defense-in-depth: opening a new availability window makes the car bookable again. The UI hides
-        // the entry point for blocked owners, but a direct POST must still be rejected.
-        requireOwnerOfCarNotBlocked(carId);
         CarAvailabilityCalendarMath.validateMinimumRentalDaysAgainstPeriods(minimumRentalDays, periods);
         final List<CarAvailability> result = new ArrayList<>();
         for (int i = 0; i < periods.size(); i++) {
@@ -199,6 +196,19 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final Collection<Long> carIds,
             final LocalDate minEndDate) {
         return carAvailabilityDao.findByCarIdsEndingOnOrAfter(carIds, minEndDate);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireMinimumFitsPeriods(final long carId, final int minimumRentalDays) {
+        final LocalDate today = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE));
+        final List<CarAvailability> rows = carAvailabilityDao.findByCarIdsEndingOnOrAfter(List.of(carId), today);
+        final List<AvailabilityPeriod> periods = rows.stream()
+                .filter(row -> row.getKind() == CarAvailability.Kind.OFFERED)
+                .filter(row -> decidesSomeDayFrom(today, row, rows))
+                .map(row -> AvailabilityPeriod.of(row.getStartInclusive(), row.getEndInclusive()))
+                .toList();
+        CarAvailabilityCalendarMath.validateMinimumRentalDaysAgainstPeriods(minimumRentalDays, periods);
     }
 
     @Override
@@ -368,6 +378,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final long ownerUserId, final long carId, final AvailabilityCreateInput input) {
         Objects.requireNonNull(input, "input");
         final Instant now = Instant.now(clock);
+        // Opening a new availability window makes the car bookable again. The UI hides the entry point for
+        // blocked owners, but a direct POST must still be rejected.
         requireOwnerOfCarNotBlocked(carId);
         final User owner = userService.getUserById(ownerUserId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
@@ -415,14 +427,13 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional
     public CarAvailability editAvailability(
-            final long ownerUserId,
             final long carId,
             final long availabilityId,
             final AvailabilityPatchCommand patch) {
         Objects.requireNonNull(patch, "patch");
         final Instant now = Instant.now(clock);
         // Defense-in-depth: an edit can extend a window or move it forward, which both re-introduce
-        // bookable days. Withdrawing is left unguarded: it only reduces bookability.
+        // bookable days.
         requireOwnerOfCarNotBlocked(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForStatusWrite(carId);
@@ -481,8 +492,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     }
 
     /**
-     * New dates have to leave room for the minimum of the car, as when publishing. A period the owner left shorter by
-     * raising that minimum keeps its dates, so its price can still change.
+     * New dates have to leave room for the minimum of the car, as when publishing. A period stored shorter than that
+     * minimum keeps its dates, so its price can still change.
      */
     private static void validateEditedLength(final CarAvailability current, final AvailabilityPeriod edited) {
         if (edited.getStartInclusive().equals(current.getStartInclusive())
@@ -552,6 +563,14 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         }
     }
 
+    private static boolean decidesSomeDayFrom(
+            final LocalDate firstDay, final CarAvailability row, final List<CarAvailability> carRows) {
+        final LocalDate start = row.getStartInclusive().isBefore(firstDay) ? firstDay : row.getStartInclusive();
+        final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(start, row.getEndInclusive());
+        removeDaysDecidedByNewerRows(days, row, carRows);
+        return !days.isEmpty();
+    }
+
     private static boolean covers(final CarAvailability row, final LocalDate day) {
         return !day.isBefore(row.getStartInclusive()) && !day.isAfter(row.getEndInclusive());
     }
@@ -589,8 +608,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     /**
      * Throws {@link CarValidationException} with {@link MessageKeys#CAR_MUTATION_OWNER_BLOCKED} when the
-     * owner of {@code carId} is currently blocked. Used by mutations that could re-introduce a bookable car
-     * (create / edit availability). Reads the car through {@link CarService} and the owner through
+     * owner of {@code carId} is currently blocked. Used to create or edit availability, which could re-introduce
+     * a bookable car, and to withdraw a range of dates. Reads the car through {@link CarService} and the owner through
      * {@link UserService} to respect the "service may only call its own DAO" rule.
      *
      * @throws CarNotFoundException when there is no such car

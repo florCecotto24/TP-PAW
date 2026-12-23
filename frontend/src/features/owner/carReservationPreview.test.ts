@@ -11,6 +11,8 @@ function reservation(id: string, status: ReservationStatus, startDate: string, e
     endDate,
     status,
     totalPrice: 100,
+    paymentRefundRequired: false,
+    hasRefundReceipt: false,
     links: { self: `/reservations/${id}` },
   };
 }

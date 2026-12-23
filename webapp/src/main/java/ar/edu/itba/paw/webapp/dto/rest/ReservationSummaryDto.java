@@ -20,6 +20,8 @@ public final class ReservationSummaryDto {
     private String endDate;
     private String status;
     private BigDecimal totalPrice;
+    private Boolean paymentRefundRequired;
+    private Boolean hasRefundReceipt;
     private ReservationLinksDto links;
 
     public ReservationSummaryDto() {
@@ -31,6 +33,8 @@ public final class ReservationSummaryDto {
         dto.endDate = ISO_OFFSET.format(card.getEndDate());
         dto.status = ReservationRestEnums.toRestName(card.getStatus());
         dto.totalPrice = card.getTotalPrice();
+        dto.paymentRefundRequired = card.isPaymentRefundRequired();
+        dto.hasRefundReceipt = card.hasRefundReceipt();
         dto.links = ReservationLinks.forCard(card, uriInfo);
         return dto;
     }
@@ -65,6 +69,22 @@ public final class ReservationSummaryDto {
 
     public void setTotalPrice(final BigDecimal totalPrice) {
         this.totalPrice = totalPrice;
+    }
+
+    public Boolean getPaymentRefundRequired() {
+        return paymentRefundRequired;
+    }
+
+    public void setPaymentRefundRequired(final Boolean paymentRefundRequired) {
+        this.paymentRefundRequired = paymentRefundRequired;
+    }
+
+    public Boolean getHasRefundReceipt() {
+        return hasRefundReceipt;
+    }
+
+    public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
+        this.hasRefundReceipt = hasRefundReceipt;
     }
 
     public ReservationLinksDto getLinks() {

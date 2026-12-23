@@ -101,7 +101,7 @@ public final class ReservationListSupport {
         if (sort == null || sort.isBlank() || "recent".equalsIgnoreCase(sort)) {
             return DEFAULT_HUB_SORT;
         }
-        if ("start_date".equalsIgnoreCase(sort)) {
+        if ("oldest".equalsIgnoreCase(sort)) {
             return "date,asc";
         }
         if ("price_asc".equalsIgnoreCase(sort)) {

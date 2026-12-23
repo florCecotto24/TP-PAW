@@ -105,8 +105,7 @@ public class CarAvailabilityController {
             @P("id") @PathParam("id") final long carId,
             @PathParam("availabilityId") final long availabilityId,
             @NotNull @Valid final AvailabilityCreateForm form) {
-        return carAvailabilityHttpSupport.patch(
-                carId, availabilityId, form, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+        return carAvailabilityHttpSupport.patch(carId, availabilityId, form, uriInfo);
     }
 
     @DELETE

@@ -65,7 +65,7 @@ function currentUrl(): string {
 }
 
 function queryField(): HTMLInputElement {
-  return screen.getByPlaceholderText(i18n.t('myCars.filter.query.placeholder')) as HTMLInputElement;
+  return screen.getByRole('searchbox', { name: i18n.t('myCars.filter.query.placeholder') }) as HTMLInputElement;
 }
 
 describe('MyCarsPage', () => {
@@ -83,6 +83,16 @@ describe('MyCarsPage', () => {
     vi.unstubAllGlobals();
     cars = [carOf(9, 'Cronos')];
     useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testNoHeadingLevelIsSkipped', () => {
+    // 1.Arrange / 2.Act
+    renderAt('/my-cars');
+
+    // 3.Assert
+    const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    expect(levels.every((level, i) => i === 0 || level <= levels[i - 1] + 1)).toBe(true);
   });
 
   it('testTheRangeAndThePagesUseTheSizeOfTheServer', () => {

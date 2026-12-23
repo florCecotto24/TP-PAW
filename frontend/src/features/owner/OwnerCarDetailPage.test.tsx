@@ -129,6 +129,16 @@ describe('OwnerCarDetailPage', () => {
     await waitFor(() => expect(input).toHaveFocus());
   });
 
+  it('testAMinimumLongerThanAPeriodShowsWhyItWasNotSaved', async () => {
+    // 1.Arrange / 2.Act
+    const alert = await saveAnswered(400, { status: 400, code: 'car.minRentalDays.exceedsPeriod' });
+
+    // 3.Assert
+    expect(alert).toHaveTextContent(
+      'El mínimo de días supera la duración de uno o más períodos de disponibilidad.');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+  });
+
   it.each([
     ['another field', 400, { status: 400, errors: [{ field: 'body', message: 'Inválido' }] }],
     ['a server error', 500, { status: 500 }],
@@ -191,6 +201,20 @@ describe('OwnerCarDetailPage', () => {
       expect(screen.queryAllByRole('button', { name })).toHaveLength(offered ? 1 : 0);
     }
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['es', /patente/],
+    ['en', /plate/],
+  ])('testDeactivatingWarnsThatThePlateCannotBePublishedAgain_%s', (lang, plate) => {
+    // 1.Arrange
+    const translate = i18n.getFixedT(lang);
+
+    // 2.Act
+    const warning = translate('owner.detail.confirmDeactivate');
+
+    // 3.Assert
+    expect(warning).toMatch(plate);
   });
 
   it('testADeactivatedCarWithoutInsuranceDoesNotAskForIt', async () => {
@@ -322,6 +346,17 @@ describe('OwnerCarDetailPage', () => {
     // 3.Assert
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Guardar período' })).not.toBeInTheDocument();
+  });
+
+  it('testTheNameOfTheCarIsTheMainHeading', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fiat Cronos' })).toBeInTheDocument();
   });
 
   it('testACarWithoutAModelHasATitleAndNoBadgeOfItsType', async () => {

@@ -25,7 +25,8 @@ function reservationDates(start: string, end: string, language: string): string 
 
 /**
  * Banner of a blocked account. A refund-overdue block names the most overdue reservation and how many more
- * there are; an admin block is not lifted by uploading receipts, so it has no CTA and gives the support email instead.
+ * there are; once every proof is in, it only says that the periodic sweep is about to lift the block. An admin block
+ * is not lifted by uploading receipts, so it has no CTA and gives the support email instead.
  */
 export function BlockedUserBanner({
   blockReason,
@@ -34,6 +35,7 @@ export function BlockedUserBanner({
 }: BlockedUserBannerProps) {
   const { t, i18n } = useTranslation();
   const blockedByAdmin = blockReason === 'admin';
+  const waitingForUnblock = blockReason === 'refund_overdue' && overdueRefundProofCount === 0;
   const supportEmail =
     useClientConfigStore((s) => s.config?.supportEmail) ?? CLIENT_CONFIG_FALLBACK.supportEmail;
   const overdueUri = blockedByAdmin ? null : blockedOverdueReservationUri;
@@ -43,6 +45,7 @@ export function BlockedUserBanner({
 
   let body: string;
   if (blockedByAdmin) body = t('navbar.blockedBanner.adminBody');
+  else if (waitingForUnblock) body = t('navbar.blockedBanner.bodyWaiting');
   else if (overdueRefundProofCount > 1) {
     body = t('navbar.blockedBanner.bodyMany', { count: overdueRefundProofCount });
   } else body = t('navbar.blockedBanner.body');
@@ -78,7 +81,7 @@ export function BlockedUserBanner({
           </span>
         ) : null}
       </div>
-      {blockedByAdmin ? null : overdueRefundProofCount === 1 && firstReservationId != null ? (
+      {blockedByAdmin || waitingForUnblock ? null : overdueRefundProofCount === 1 && firstReservationId != null ? (
         <Link
           to={myReservationDetail(firstReservationId, { role: 'OWNER' })}
           className="btn btn-light btn-sm fw-semibold border"

@@ -38,7 +38,6 @@ public final class ReservationMessageHttpSupport {
     private final AdminService adminService;
     private final ReservationResourceAccess reservationResourceAccess;
     private final CurrentUserResolver currentUserResolver;
-    private final PaginationSupport paginationSupport;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
@@ -49,7 +48,6 @@ public final class ReservationMessageHttpSupport {
             final AdminService adminService,
             final ReservationResourceAccess reservationResourceAccess,
             final CurrentUserResolver currentUserResolver,
-            final PaginationSupport paginationSupport,
             final FormValidationSupport formValidationSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
             final UploadLimits uploadLimits) {
@@ -57,7 +55,6 @@ public final class ReservationMessageHttpSupport {
         this.adminService = adminService;
         this.reservationResourceAccess = reservationResourceAccess;
         this.currentUserResolver = currentUserResolver;
-        this.paginationSupport = paginationSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
         this.uploadLimits = uploadLimits;
@@ -161,8 +158,7 @@ public final class ReservationMessageHttpSupport {
             final UriInfo uriInfo) {
         final Page<ReservationMessageDto> page = reservationMessageService.getMessagesForParticipant(
                 viewer.getUserId(), reservationId, paging.getZeroBasedPage(), paging.getPageSize());
-        // The links name the page and size the service used, which caps them at the chat history size.
-        return pagedMessages(page.getContent(), page.getCurrentPage() + 1, page.getPageSize(),
+        return pagedMessages(page.getContent(), paging.getPage(), paging.getPageSize(),
                 (int) page.getTotalItems(), uriInfo);
     }
 
@@ -171,11 +167,8 @@ public final class ReservationMessageHttpSupport {
             final RydenUserDetails viewer,
             final long afterId,
             final UriInfo uriInfo) {
-        final boolean admin = reservationResourceAccess.isAdmin();
-        final int limit = admin
-                ? paginationSupport.forMessages(1, null).getPageSize()
-                : reservationMessageService.getHistoryPageSize();
-        final List<ReservationMessageDto> messages = admin
+        final int limit = reservationMessageService.getHistoryPageSize();
+        final List<ReservationMessageDto> messages = reservationResourceAccess.isAdmin()
                 ? adminService.getChatMessagesAfter(reservationId, afterId, limit)
                 : reservationMessageService.pollMessagesForParticipant(viewer.getUserId(), reservationId, afterId);
         if (messages.isEmpty()) {

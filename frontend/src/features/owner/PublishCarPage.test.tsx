@@ -83,6 +83,16 @@ describe('PublishCarPage', () => {
     useSessionStore.setState({ status: 'anonymous', currentUserUri: null, currentUser: null });
   });
 
+  it('testTheFormStartsAtTheMainHeadingAndSkipsNoLevel', async () => {
+    // 1.Arrange / 2.Act
+    await renderPage();
+
+    // 3.Assert
+    const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    expect(levels.every((level, i) => i === 0 || level <= levels[i - 1] + 1)).toBe(true);
+  });
+
   it('testPublishingGoesToTheCarWithItsUrn', async () => {
     // 1.Arrange
     const router = await renderPage();

@@ -231,6 +231,23 @@ public class CarServiceImplTest extends CarServiceImplTestSupport {
     }
 
     @Test
+    public void testPatchCarRejectsAMinimumRaisedAboveAPeriodStillOffered() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
+        Mockito.doThrow(new CarValidationException(MessageKeys.CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD))
+                .when(carAvailabilityService).requireMinimumFitsPeriods(1L, 5);
+        final CarPatchCommand patch = CarPatchCommand.builder().minimumRentalDays(5).build();
+
+        // 2.Act
+        final CarValidationException thrown =
+                Assertions.assertThrows(CarValidationException.class, () -> carService.patchCar(1L, patch, 2L));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD, thrown.getMessageCode());
+    }
+
+    @Test
     public void testPatchCarLetsAnAdminEditAnotherOwnersDescription() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);

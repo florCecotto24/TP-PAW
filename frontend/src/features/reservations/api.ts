@@ -9,6 +9,7 @@ import { chatLimits } from './chatAttachment';
 import { MediaTypes } from '../../api/mediaTypes';
 import { idFromUri } from '../../api/uri';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
+import { getPrivateUser, putUserDocument } from '../../api/users';
 import type {
   MessageDto,
   PickupPeriodDto,
@@ -35,7 +36,7 @@ export interface ReservationListQuery {
   priceMin?: number;
   priceMax?: number;
   rating?: string | string[];
-  sort?: 'recent' | 'start_date' | 'price_asc' | 'price_desc';
+  sort?: 'recent' | 'oldest' | 'price_asc' | 'price_desc';
   page?: number;
   pageSize?: number;
 }
@@ -118,19 +119,20 @@ export interface CarSummaryView {
 
 /** The signed-in rider for the summary of the new reservation, in the private view (it shows their email). */
 export function getUser(userUri: string): Promise<ApiResponse<RiderUserView>> {
-  return sessionClient.follow<RiderUserView>(userUri, { accept: MediaTypes.userPrivate });
+  return getPrivateUser<RiderUserView>(userUri);
 }
 
 export function getCarSummary(carUri: string): Promise<ApiResponse<CarSummaryView>> {
   return sessionClient.follow<CarSummaryView>(carUri, { accept: MediaTypes.carSummary });
 }
 
-/** The car of the reservation: brand and model, transmission, powertrain and owner. */
+/** The car of the reservation: brand and model, transmission, powertrain, minimum days and owner. */
 export interface CarDetailView {
   brandName: string;
   modelName: string;
   transmission?: string;
   powertrain?: string;
+  minimumRentalDays?: number;
   links: Record<string, string>;
 }
 
@@ -167,11 +169,7 @@ export function uploadUserDocument(
     ? user.links.identityDocument
     : user.links.licenseDocument;
   if (!documentLink) throw new Error('reservation.user.missingDocumentLink');
-  return sessionClient.request(documentLink, {
-    method: 'PUT',
-    body: file,
-    contentType: file.type || 'application/octet-stream',
-  });
+  return putUserDocument(documentLink, file);
 }
 
 /** Opens an authenticated binary resource (a receipt, an attachment) in a new tab. */

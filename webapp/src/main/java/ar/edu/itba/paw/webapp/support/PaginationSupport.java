@@ -62,7 +62,7 @@ public final class PaginationSupport {
         return PaginationParams.resolve(
                 page,
                 pageSizeParam,
-                paginationProperties.getAdminReservationChatPageSize(),
+                paginationProperties.getReservationChatPageSize(),
                 paginationProperties.getMaxPageSize());
     }
 

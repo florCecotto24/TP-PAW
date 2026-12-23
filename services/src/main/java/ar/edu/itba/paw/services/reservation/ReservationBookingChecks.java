@@ -1,5 +1,8 @@
 package ar.edu.itba.paw.services.reservation;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
@@ -12,7 +15,7 @@ import ar.edu.itba.paw.services.user.UserService;
 
 /**
  * The checks a rider's booking step repeats under lock: creating a reservation, and storing or confirming its
- * payment, so a rider never books nor pays for a car that stopped being bookable. Runs inside the caller's
+ * payment, so a rider never books nor pays for a car that is out of the market. Runs inside the caller's
  * transaction, which keeps the locks until it commits.
  */
 final class ReservationBookingChecks {
@@ -37,6 +40,18 @@ final class ReservationBookingChecks {
      * database.
      */
     Car lockBookable(final long riderId, final long carId) {
+        return lockInStatus(riderId, carId, EnumSet.of(Car.Status.ACTIVE));
+    }
+
+    /**
+     * Same locks and checks as {@link #lockBookable}, for paying a reservation already made: the car may also be
+     * PAUSED, because its owner only took it out of the search and the reservations it has still stand.
+     */
+    void lockPayable(final long riderId, final long carId) {
+        lockInStatus(riderId, carId, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED));
+    }
+
+    private Car lockInStatus(final long riderId, final long carId, final Set<Car.Status> allowedStatuses) {
         final User rider = userService.getUserByIdForUpdate(riderId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_USER_NOT_FOUND));
         if (rider.isDeleted()) {
@@ -48,7 +63,7 @@ final class ReservationBookingChecks {
         carService.lockForReservationWrite(carId);
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-        if (car.getStatus() != Car.Status.ACTIVE || car.isModelPendingValidation()) {
+        if (!allowedStatuses.contains(car.getStatus()) || car.isModelPendingValidation()) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
         if (userService.isBlocked(car.getOwnerId())) {

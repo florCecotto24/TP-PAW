@@ -44,8 +44,9 @@ function pctOnBar(value: number, min: number, max: number): number {
   return Math.min(100, Math.max(0, ((value - min) / span) * 100));
 }
 
+/** Whole pesos: a point on the bar is too coarse to choose cents. */
 function valueFromPct(pct: number, min: number, max: number): number {
-  return clampPrice(min + (max - min) * (pct / 100));
+  return clampPrice(Math.round(min + (max - min) * (pct / 100)));
 }
 
 function zoneLayout(min: number, max: number, avg: number) {
@@ -103,7 +104,7 @@ export default function PriceMarketInsightCard({
 
   const minFmt = insight ? formatCurrency(insight.minPrice) : '';
   const maxFmt = insight ? formatCurrency(insight.maxPrice) : '';
-  const avgFmt = insight ? formatCurrency(insight.averagePrice) : '';
+  const avgFmt = insight ? formatCurrency(Math.round(insight.averagePrice)) : '';
   const userLabel =
     userPrice != null && userPrice > 0
       ? formatCurrency(userPrice)

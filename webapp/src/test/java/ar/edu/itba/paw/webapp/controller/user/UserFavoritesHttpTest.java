@@ -150,6 +150,20 @@ class UserFavoritesHttpTest {
     }
 
     @Test
+    void testAskingForACarCarriesTheFirstAndLastPageOfTheAnswer() throws Exception {
+        // 1.Arrange — the rider favorited one of the two cars
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(favorites(RIDER), VndMediaType.FAVORITE_LIST_V1_JSON,
+                basic(RIDER), request -> request.setQueryString("car=/api/cars/" + favoritedCarId));
+
+        // 3.Assert
+        final String links = String.join(",", response.getHeaders("Link"));
+        assertTrue(links.contains("rel=\"first\""), links);
+        assertTrue(links.contains("rel=\"last\""), links);
+    }
+
+    @Test
     void testAskingForACarThatIsNotAFavoriteIsNoContent() throws Exception {
         // 1.Arrange — the rider did not favorite the free car
 

@@ -66,6 +66,7 @@ public final class UserDocumentHttpSupport {
 
     private Response sensitiveBinary(final BinaryContent content) {
         // KYC documents are sensitive: never cache, never sniff, always download (see helper).
-        return CacheableBinaryResponses.sensitive(content, content.getFileName());
+        return CacheableBinaryResponses.sensitive(
+                content, BinaryContentResponses.fallbackFileName(content.getFileName(), content.getContentType()));
     }
 }

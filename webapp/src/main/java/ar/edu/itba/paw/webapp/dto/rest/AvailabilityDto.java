@@ -6,11 +6,13 @@ import java.time.format.DateTimeFormatter;
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
  * REST availability period ({@code application/vnd.paw.availability.v1+json}): the pickup point without its
- * street number, which only {@link AvailabilityPrivateDto} carries.
+ * street number, which only {@link AvailabilityPrivateDto} carries. The kind tells a withdrawal, which only the
+ * owner and admins can read, from an offered period.
  */
 public final class AvailabilityDto {
 
@@ -22,6 +24,7 @@ public final class AvailabilityDto {
     private String startPointStreet;
     private String checkInTime;
     private String checkOutTime;
+    private String kind;
     private AvailabilityLinksDto links;
 
     private AvailabilityDto() {
@@ -35,6 +38,7 @@ public final class AvailabilityDto {
         dto.startPointStreet = availability.getStartPointStreet();
         dto.checkInTime = availability.getCheckInTime().toString();
         dto.checkOutTime = availability.getCheckOutTime().toString();
+        dto.kind = CarRestEnums.toRestName(availability.getKind());
         final long carId = availability.getCarId();
         dto.links = AvailabilityLinksDto.ofSelf(
                         RestUriUtils.carAvailabilityUri(uriInfo, carId, availability.getId()).toString())
@@ -67,6 +71,10 @@ public final class AvailabilityDto {
 
     public String getCheckOutTime() {
         return checkOutTime;
+    }
+
+    public String getKind() {
+        return kind;
     }
 
     public AvailabilityLinksDto getLinks() {

@@ -15,10 +15,9 @@ import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 
 /**
- * Wall-calendar availability segments attached to a car ({@code car_availability} style persistence).
- * Dates are interpreted in the car wall zone when combined with reservation rules elsewhere; this contract only
- * moves rows in and out of storage. Callers own validation and transaction boundaries.
- * Implementations use {@code CarAvailabilityDao} only.
+ * Availability periods of a car ({@code car_availability} rows): publishing, editing, withdrawing and reading them,
+ * and the bookable days they add up to. Dates are wall days of the business zone.
+ * The methods that write check the business rules and are transactional.
  */
 public interface CarAvailabilityService {
 
@@ -66,12 +65,20 @@ public interface CarAvailabilityService {
      */
     Page<CarAvailability> findCurrentByCar(long carId, LocalDate from, LocalDate until, int page, int pageSize);
 
-    /** Batch load: rows for the given car ids whose {@code end_inclusive} is on or after {@code minEndDate}. */
     /**
      * Availability rows for the given car ids whose window reaches {@code minEndDate} or later.
      * When {@code minEndDate} is {@code null}, every row for those cars is returned.
      */
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
+
+    /**
+     * Checks a new minimum of rental days against the periods of the car that still decide some day from today on: a
+     * rider could not book one shorter than it. Periods that ended do not count.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when one of them is shorter
+     *         ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD})
+     */
+    void requireMinimumFitsPeriods(long carId, int minimumRentalDays);
 
     /**
      * Withdraws a current period: its row stops being one, and the days it decided are no longer offered. Days a
@@ -187,5 +194,5 @@ public interface CarAvailabilityService {
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when the
      *         new start violates the rider pickup lead (and changed vs. the original start)
      */
-    CarAvailability editAvailability(long ownerUserId, long carId, long availabilityId, AvailabilityPatchCommand patch);
+    CarAvailability editAvailability(long carId, long availabilityId, AvailabilityPatchCommand patch);
 }

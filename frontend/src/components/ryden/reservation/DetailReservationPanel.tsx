@@ -118,7 +118,7 @@ export default function DetailReservationPanel({
           {competitive ? <span className="ry-booking__badge">{t('detailReservationPanel.market.competitive')}</span> : null}
           <span className="ry-booking__muted">
             {t('detailReservationPanel.market.average', {
-              price: formatCurrency(marketInsight.averagePrice),
+              price: formatCurrency(Math.round(marketInsight.averagePrice)),
               count: marketInsight.sampleCount,
             })}
           </span>

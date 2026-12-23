@@ -333,10 +333,10 @@ export default function OwnerCarDetailPage() {
                   )}
                 </div>
                 <div className="flex-grow-1 min-w-0">
-                  <h2 className="h5 fw-semibold mb-2 ryden-text-break">
+                  <h1 className="h5 fw-semibold mb-2 ryden-text-break">
                     {carName(car, t)}
                     {car.year ? <span className="text-secondary fw-normal"> ({car.year})</span> : null}
-                  </h2>
+                  </h1>
                   <div className="d-flex flex-wrap gap-2 mb-3">
                     {car.type ? (
                       <span className="badge text-bg-light border">{t(`owner.enums.type.${car.type}`)}</span>

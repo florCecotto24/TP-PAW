@@ -55,10 +55,11 @@ public final class UserFavoritesHttpSupport {
             if (match.isEmpty()) {
                 return Response.noContent().build();
             }
-            return Response.ok(new GenericEntity<List<FavoriteDto>>(match) {})
+            final Response.ResponseBuilder lookup = Response.ok(new GenericEntity<List<FavoriteDto>>(match) {})
                     .type(VndMediaType.FAVORITE_LIST_V1_JSON)
-                    .header(PaginationLinks.TOTAL_COUNT_HEADER, match.size())
-                    .build();
+                    .header(PaginationLinks.TOTAL_COUNT_HEADER, match.size());
+            PaginationLinks.add(lookup, uriInfo, 1, paging.getPageSize(), match.size());
+            return lookup.build();
         }
         final Page<FavCar> favorites =
                 favCarService.findFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());

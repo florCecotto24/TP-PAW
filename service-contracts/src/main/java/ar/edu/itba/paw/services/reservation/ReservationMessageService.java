@@ -9,14 +9,20 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
 
+/**
+ * The chat of a reservation. Listing its messages, and everything a participant does in it, throws
+ * {@link ar.edu.itba.paw.exception.reservation.ReservationNotFoundException} when the reservation does not exist.
+ */
 public interface ReservationMessageService {
 
     boolean isChatAvailable(Reservation reservation);
 
+    /** How many messages the chat shows at a time, and the most a batch after a message brings. */
     int getHistoryPageSize();
 
+    /** One page (zero-based {@code page}) of the chat, oldest first; empty past the last one. */
     Page<ReservationMessageDto> getMessagesForParticipant(
-            long viewerUserId, long reservationId, Integer page, Integer size);
+            long viewerUserId, long reservationId, int page, int pageSize);
 
     List<ReservationMessageDto> pollMessagesForParticipant(
             long viewerUserId, long reservationId, long afterMessageId);

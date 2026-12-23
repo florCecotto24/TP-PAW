@@ -17,8 +17,9 @@ public interface ReservationPaymentService {
 
     /**
      * Rider stores or replaces the payment receipt of a pending reservation; validates rider, state and size
-     * policy, and the same as booking: the rider is not blocked, the car is still ACTIVE and its owner is not
-     * blocked. The reservation stays pending: {@link #acceptWithPaymentReceipt} confirms the payment.
+     * policy, and that neither the rider nor the owner is blocked and the car is ACTIVE or PAUSED: pausing a car
+     * takes it out of the search, but the reservations it has can still be paid. The reservation stays pending:
+     * {@link #acceptWithPaymentReceipt} confirms the payment.
      *
      * @return true when the reservation had no receipt before
      * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException when the file is invalid
@@ -27,7 +28,7 @@ public interface ReservationPaymentService {
      * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the
      *         owner is blocked
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation is not
-     *         pending, its payment deadline passed or the car is no longer ACTIVE
+     *         pending, its payment deadline passed, or the car is neither ACTIVE nor PAUSED
      */
     boolean attachPaymentReceipt(long riderId, long reservationId, String originalFilename, String contentType, byte[] data);
 
@@ -42,7 +43,7 @@ public interface ReservationPaymentService {
      * @throws ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException when the rider or the
      *         owner is blocked
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when the reservation is not
-     *         pending, has no receipt, its payment deadline passed or the car is no longer ACTIVE
+     *         pending, has no receipt, its payment deadline passed, or the car is neither ACTIVE nor PAUSED
      */
     Reservation acceptWithPaymentReceipt(long riderId, long reservationId);
 

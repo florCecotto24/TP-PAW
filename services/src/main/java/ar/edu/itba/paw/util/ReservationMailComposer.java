@@ -558,7 +558,7 @@ public final class ReservationMailComposer {
         final Locale locale = userLocaleService.resolveMailLocaleFor(rider);
         final String checkout = WallDateTimeDisplayFormat.formatUtcAsWallLocalNoSeconds(reservation.getEndDate(), locale);
         final String returnLine = availabilityOpt
-                .map(a -> addressFormatter.formatPickupForReservationView(a, reservation, false))
+                .map(a -> addressFormatter.formatRiderReservationHandoverSummary(a, reservation))
                 .orElse(null);
         final String path = "/my-reservations/" + reservation.getId();
         final String vehicleLabel = support.resolveVehicleLabelFromReservation(reservation);

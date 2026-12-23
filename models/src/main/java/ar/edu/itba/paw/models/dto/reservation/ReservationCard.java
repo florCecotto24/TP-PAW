@@ -5,7 +5,10 @@ import java.time.OffsetDateTime;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 
-/** Reservation with its car, its participants, frozen total and UTC dates for "my reservations" hub queries. */
+/**
+ * Reservation with its car, its participants, frozen total, UTC dates and refund state for "my reservations" hub
+ * queries.
+ */
 public final class ReservationCard {
 
     private final long reservationId;
@@ -17,6 +20,8 @@ public final class ReservationCard {
     private final OffsetDateTime startDate;
     private final OffsetDateTime endDate;
     private final Reservation.Status status;
+    private final boolean paymentRefundRequired;
+    private final boolean refundReceiptUploaded;
 
     public ReservationCard(
             final long reservationId,
@@ -27,7 +32,9 @@ public final class ReservationCard {
             final long coverPictureId,
             final OffsetDateTime startDate,
             final OffsetDateTime endDate,
-            final Reservation.Status status) {
+            final Reservation.Status status,
+            final boolean paymentRefundRequired,
+            final boolean refundReceiptUploaded) {
         this.reservationId = reservationId;
         this.carId = carId;
         this.riderId = riderId;
@@ -37,6 +44,8 @@ public final class ReservationCard {
         this.startDate = startDate;
         this.endDate = endDate;
         this.status = status;
+        this.paymentRefundRequired = paymentRefundRequired;
+        this.refundReceiptUploaded = refundReceiptUploaded;
     }
 
     public long getReservationId() {
@@ -73,5 +82,13 @@ public final class ReservationCard {
 
     public Reservation.Status getStatus() {
         return status;
+    }
+
+    public boolean isPaymentRefundRequired() {
+        return paymentRefundRequired;
+    }
+
+    public boolean hasRefundReceipt() {
+        return refundReceiptUploaded;
     }
 }
