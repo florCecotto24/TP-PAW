@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 
@@ -38,7 +39,9 @@ public final class JsonMappingExceptionMapper implements ExceptionMapper<JsonMap
 
     @Override
     public Response toResponse(final JsonMappingException exception) {
-        if (!(exception.getProcessor() instanceof JsonParser)) {
+        // A value over the read limits arrives wrapped, in an exception that does not carry the parser.
+        if (!(exception.getProcessor() instanceof JsonParser)
+                && !(exception.getCause() instanceof StreamConstraintsException)) {
             return unexpectedFailure.toResponse(exception);
         }
         if (exception instanceof UnrecognizedPropertyException unknown) {

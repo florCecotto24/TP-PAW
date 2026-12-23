@@ -7,7 +7,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
 
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -53,6 +55,22 @@ class MalformedJsonExceptionMapperTest {
     }
 
     @Test
+    void testATextOverTheReadLimitIsABadRequest() {
+        // 1.Arrange
+        final ObjectMapper limited = new ObjectMapper(JsonFactory.builder()
+                .streamReadConstraints(StreamReadConstraints.builder().maxStringLength(5).build())
+                .build());
+        final JsonMappingException exception = Assertions.assertThrows(JsonMappingException.class,
+                () -> limited.readValue("{\"name\":\"too long\"}", NameForm.class));
+
+        // 2.Act
+        final Response response = mappingMapper.toResponse(exception);
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatus());
+    }
+
+    @Test
     void testAFailureWhileWritingTheResponseIsAnInternalError() {
         // 1.Arrange
         final JsonMappingException exception = Assertions.assertThrows(JsonMappingException.class,
@@ -89,6 +107,12 @@ class MalformedJsonExceptionMapperTest {
 
         // 3.Assert
         Assertions.assertFalse(body.getMessage().contains("java.lang"));
+    }
+
+    private static final class NameForm {
+        public void setName(final String name) {
+            // Only the binding matters.
+        }
     }
 
     private static final class BrokenDto {
