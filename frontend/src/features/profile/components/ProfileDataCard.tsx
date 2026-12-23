@@ -46,7 +46,9 @@ export default function ProfileDataCard({
   const { t, i18n } = useTranslation();
   const [form, setForm] = useState<ProfileFormValues>(() => toForm(user));
   const [done, setDone] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'phoneNumber' | 'birthDate' | 'cbu', string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<'forename' | 'surname' | 'phoneNumber' | 'birthDate' | 'cbu', string>>
+  >({});
   const { user: userLimits, cbuRequiredDigits: cbuDigits } = useClientConfig();
 
   useEffect(() => setForm(toForm(user)), [user]);
@@ -63,7 +65,13 @@ export default function ProfileDataCard({
       if (err instanceof ApiError && err.body?.errors?.length) {
         const nextErrors: typeof fieldErrors = {};
         for (const fe of err.body.errors) {
-          if (fe.field === 'phoneNumber' || fe.field === 'birthDate' || fe.field === 'cbu') {
+          if (
+            fe.field === 'forename' ||
+            fe.field === 'surname' ||
+            fe.field === 'phoneNumber' ||
+            fe.field === 'birthDate' ||
+            fe.field === 'cbu'
+          ) {
             nextErrors[fe.field] = fe.message;
           }
         }
@@ -95,7 +103,13 @@ export default function ProfileDataCard({
   function update<K extends keyof ProfileFormValues>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
     setDone(false);
-    if (key === 'phoneNumber') {
+    if (key === 'forename' || key === 'surname') {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[key as 'forename' | 'surname'];
+        return next;
+      });
+    } else if (key === 'phoneNumber') {
       const msg = phoneError(value);
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -203,7 +217,11 @@ export default function ProfileDataCard({
               maxLength={userLimits.displayNamePartMaxLength}
               onChange={(e) => update('forename', e.target.value)}
               required
+              isInvalid={!!fieldErrors.forename}
             />
+            {fieldErrors.forename ? (
+              <div className="text-danger small d-block mt-1" role="alert">{fieldErrors.forename}</div>
+            ) : null}
           </Form.Group>
           <Form.Group className="mb-3" controlId="surname">
             <Form.Label>{t('profile.me.surname')}</Form.Label>
@@ -213,7 +231,11 @@ export default function ProfileDataCard({
               maxLength={userLimits.displayNamePartMaxLength}
               onChange={(e) => update('surname', e.target.value)}
               required
+              isInvalid={!!fieldErrors.surname}
             />
+            {fieldErrors.surname ? (
+              <div className="text-danger small d-block mt-1" role="alert">{fieldErrors.surname}</div>
+            ) : null}
           </Form.Group>
           <Form.Group className="mb-3" controlId="phoneNumber">
             <Form.Label>{t('profile.me.phoneNumber')}</Form.Label>

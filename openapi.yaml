@@ -3378,8 +3378,8 @@ components:
       required: [email, forename, surname]
       properties:
         email: { type: string, format: email }
-        forename: { type: string }
-        surname: { type: string }
+        forename: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios." }
+        surname: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios." }
         password: { type: string, format: password, writeOnly: true }
         passwordConfirm: { type: string, format: password, writeOnly: true }
         role:
@@ -3404,8 +3404,8 @@ components:
         email:otp. La autorización depende de cada campo (self vs admin) y de
         la credencial presentada. Los códigos se piden con POST /users.
       properties:
-        forename: { type: string, minLength: 1, maxLength: 50 }
-        surname: { type: string, minLength: 1, maxLength: 50 }
+        forename: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
+        surname: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
         phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
         birthDate: { type: string, format: date }
         about: { type: string, maxLength: 500, description: Vacío lo borra. }

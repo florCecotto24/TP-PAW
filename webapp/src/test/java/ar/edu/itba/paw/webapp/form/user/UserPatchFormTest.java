@@ -47,6 +47,36 @@ class UserPatchFormTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"<b>x</b>", "Ana: Maria", "Ana\nMaria", "Ana\r\nMaria"})
+    void testANameWithPunctuationOrALineBreakIsRejected(final String name) {
+        // 1.Arrange
+        final UserPatchForm form = new UserPatchForm();
+        form.setForename(name);
+        form.setSurname(name);
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of("forename", "surname"), rejected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Maria", "Mar\u00eda Jos\u00e9", "N\u00fa\u00f1ez 2"})
+    void testANameOfLettersDigitsAndSpacesIsAccepted(final String name) {
+        // 1.Arrange
+        final UserPatchForm form = new UserPatchForm();
+        form.setForename(name);
+        form.setSurname(name);
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of(), rejected);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"fr", "xx-YY", "not a locale"})
     void testAnUnsupportedLocaleIsRejected(final String tag) {
         // 1.Arrange
