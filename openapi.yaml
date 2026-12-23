@@ -854,8 +854,10 @@ paths:
         `Accept` solo selecciona la representación entre las que ofrece cada
         caso y nunca modifica la membresía de la colección: `car.summary` en
         todos los casos (default ante `*/*`) y `car.private` (con patente) solo
-        en el catálogo admin (1). Pedir una representación que el caso no
-        ofrece devuelve `406`.
+        en el catálogo admin (1). Como en `GET /cars/{id}`, pedir `car.private`
+        de autos que no son propios, sin ser admin, devuelve `403` (`401` sin
+        sesión). Quien sí tiene permiso sobre esos autos, o pide otro tipo que
+        el caso no ofrece, recibe `406`.
 
         **Representación embebida (patrón B):** esta URI es la colección
         *principal* de autos (browse, home, mis autos, admin): el body es la
@@ -1020,7 +1022,8 @@ paths:
         "403":
           description: >
             `status` sin `owner` sin ser admin, un `status` distinto de `active` con el `owner` de otro usuario sin ser admin,
-            o `favoriteOf` de otro usuario sin ser admin. Sin sesión, esos mismos casos responden `401`.
+            `favoriteOf` de otro usuario sin ser admin, o un `Accept` que solo admite `car.private` sin ser admin ni
+            el `owner` del filtro. Sin sesión, esos mismos casos responden `401`.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1044,8 +1047,8 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "406":
           description: >
-            El `Accept` no admite ninguna representación de este caso (por ejemplo,
-            `car.private` fuera del catálogo admin).
+            El `Accept` no admite ninguna representación de este caso (por ejemplo, `application/json`, o
+            `car.private` si lo pide un admin fuera de su catálogo o un dueño sobre sus autos).
     post:
       tags: [cars]
       summary: Publicar un auto

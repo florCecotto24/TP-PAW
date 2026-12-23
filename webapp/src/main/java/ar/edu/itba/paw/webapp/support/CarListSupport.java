@@ -11,6 +11,7 @@ import javax.ws.rs.core.UriInfo;
 import javax.ws.rs.core.Variant;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -69,7 +70,9 @@ public final class CarListSupport {
      * ({@code similarTo}), a user's favorite cars ({@code favoriteOf}), or public browse. {@code status=all}
      * means every status. Query params alone choose the branch and its members, never the viewer;
      * {@code Accept} only picks the representation among the ones the branch offers ({@code car.summary}
-     * everywhere, {@code car.private} only in the admin catalog), otherwise {@code 406}.
+     * everywhere, {@code car.private} only in the admin catalog), otherwise {@code 406}. As with a car item,
+     * asking for {@code car.private} of cars the viewer does not manage is a {@code 403} ({@code 401} without
+     * a session).
      */
     public Response listCars(
             final CarListQueryForm query,
@@ -82,7 +85,7 @@ public final class CarListSupport {
             return listAdminCatalog(paging, toCarStatuses(query.getStatus()), request, uriInfo);
         }
 
-        selectRepresentation(request, CAR_SUMMARY);
+        requireSummaryRepresentation(request, managesListedCars(query, viewer));
 
         return switch (listing) {
             case SIMILAR_CARS ->
@@ -112,12 +115,33 @@ public final class CarListSupport {
      * default for wildcard {@code Accept}. No acceptable representation means {@code 406}.
      */
     private static MediaType selectRepresentation(final Request request, final MediaType... offered) {
-        final List<Variant> variants = Variant.mediaTypes(offered).build();
-        final Variant selected = request.selectVariant(variants);
+        final Variant selected = select(request, offered);
         if (selected == null) {
             throw new NotAcceptableException();
         }
         return selected.getMediaType();
+    }
+
+    /** For the branches that only offer {@code car.summary}. */
+    private static void requireSummaryRepresentation(final Request request, final boolean managesListedCars) {
+        if (select(request, CAR_SUMMARY) != null) {
+            return;
+        }
+        if (!managesListedCars && select(request, CAR_PRIVATE) != null) {
+            throw new AccessDeniedException("You do not have permission to perform this action.");
+        }
+        throw new NotAcceptableException();
+    }
+
+    private static Variant select(final Request request, final MediaType... offered) {
+        return request.selectVariant(Variant.mediaTypes(offered).build());
+    }
+
+    /** Whether the viewer reads each listed car as {@code car.private}: an admin, or an owner their own cars. */
+    private boolean managesListedCars(final CarListQueryForm query, final RydenUserDetails viewer) {
+        return query.getListing() == CarListQueryForm.Listing.OWNER_CARS
+                ? carResourceAccess.isSelfOrAdmin(query.getOwnerId(), viewer)
+                : carResourceAccess.isAdmin();
     }
 
     private Response listOwnerCars(
