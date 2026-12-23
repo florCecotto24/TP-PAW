@@ -82,7 +82,7 @@ export interface MessageAttachmentDto {
   fileName: string;
   contentType: string;
   sizeBytes: number;
-  kind: 'IMAGE' | 'PDF' | 'DOCUMENT' | 'VIDEO' | 'GENERIC';
+  kind: 'image' | 'pdf' | 'document' | 'video' | 'generic';
 }
 
 /**

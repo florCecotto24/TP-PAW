@@ -3890,7 +3890,7 @@ components:
         sizeBytes: { type: integer, format: int64, minimum: 0 }
         kind:
           type: string
-          enum: [IMAGE, PDF, DOCUMENT, VIDEO, GENERIC]
+          enum: [image, pdf, document, video, generic]
           description: Categoría de UI para icono/etiqueta.
 
     MessageDto:

@@ -77,7 +77,7 @@ export function isAllowedChatFile(file: File): boolean {
 
 export type ChatFileValidationError = 'invalidType' | 'tooLarge';
 
-export type ChatAttachmentKind = 'IMAGE' | 'PDF' | 'DOCUMENT' | 'VIDEO' | 'GENERIC';
+export type ChatAttachmentKind = 'image' | 'pdf' | 'document' | 'video' | 'generic';
 
 export interface ChatAttachmentMeta {
   fileName: string;
@@ -92,15 +92,15 @@ export function chatAttachmentTypeLabel(
   t: (key: string) => string,
 ): string {
   switch (kind) {
-    case 'PDF':
+    case 'pdf':
       return t('res.chat.attachmentKind.pdf');
-    case 'IMAGE':
+    case 'image':
       return t('res.chat.attachmentKind.image');
-    case 'DOCUMENT':
+    case 'document':
       return t('res.chat.attachmentKind.document');
-    case 'VIDEO':
+    case 'video':
       return t('res.chat.attachmentKind.video');
-    case 'GENERIC':
+    case 'generic':
       return t('res.chat.attachmentKind.generic');
     default:
       break;

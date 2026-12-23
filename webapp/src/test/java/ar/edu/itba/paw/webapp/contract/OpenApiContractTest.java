@@ -63,7 +63,6 @@ import ar.edu.itba.paw.webapp.dto.rest.SelfLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.MessageLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserLinksDto;
-import ar.edu.itba.paw.models.util.media.ChatAttachmentKind;
 import ar.edu.itba.paw.webapp.dto.rest.MessageAttachmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.MessageDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationDto;
@@ -1057,7 +1056,7 @@ class OpenApiContractTest {
         attachment.setFileName("comprobante.pdf");
         attachment.setContentType("application/pdf");
         attachment.setSizeBytes(2048L);
-        attachment.setKind(ChatAttachmentKind.PDF);
+        attachment.setKind("pdf");
         dto.setAttachment(attachment);
         dto.setLinks(MessageLinksDto.ofSelf("/reservations/1/messages/9")
                 .withReservation("/reservations/1")
