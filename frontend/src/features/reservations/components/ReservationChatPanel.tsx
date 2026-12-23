@@ -28,6 +28,7 @@ import {
   chatLimits,
   formatFileSize,
   validateChatFile,
+  type ChatFileValidationError,
 } from '../chatAttachment';
 import {
   awaitsSeenReceipt,
@@ -385,18 +386,20 @@ export default function ReservationChatPanel({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const fileErrorText = (error: ChatFileValidationError) => {
+    if (error === 'tooLarge') return t('res.chat.tooLarge', { max: chatLimits().maxAttachmentMegabytes });
+    if (error === 'empty') return t('res.chat.emptyFile');
+    return t('res.chat.invalidType');
+  };
+
   const setPendingFile = (next: File | null) => {
     if (!next) {
       clearPendingFile();
       return;
     }
     const validation = validateChatFile(next);
-    if (validation === 'tooLarge') {
-      setSendError(t('res.chat.tooLarge', { max: chatLimits().maxAttachmentMegabytes }));
-      return;
-    }
-    if (validation === 'invalidType') {
-      setSendError(t('res.chat.invalidType'));
+    if (validation) {
+      setSendError(fileErrorText(validation));
       return;
     }
     setSendError(null);
@@ -460,12 +463,8 @@ export default function ReservationChatPanel({
 
     if (file) {
       const validation = validateChatFile(file);
-      if (validation === 'tooLarge') {
-        setSendError(t('res.chat.tooLarge', { max: chatLimits().maxAttachmentMegabytes }));
-        return;
-      }
-      if (validation === 'invalidType') {
-        setSendError(t('res.chat.invalidType'));
+      if (validation) {
+        setSendError(fileErrorText(validation));
         return;
       }
     }

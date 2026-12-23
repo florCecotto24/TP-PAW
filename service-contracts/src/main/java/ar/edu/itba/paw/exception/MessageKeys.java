@@ -42,6 +42,7 @@ public final class MessageKeys {
     public static final String RESERVATION_CHAT_ATTACHMENT_REQUIRED = "reservation.chat.attachmentRequired";
     public static final String RESERVATION_CHAT_ATTACHMENT_INVALID = "reservation.chat.attachmentInvalidType";
     public static final String RESERVATION_CHAT_ATTACHMENT_TOO_LARGE = "reservation.chat.attachmentTooLarge";
+    public static final String RESERVATION_CHAT_ATTACHMENT_EMPTY = "reservation.chat.attachmentEmpty";
 
     public static final String REVIEW_NOT_ALLOWED = "review.notAllowed";
     public static final String REVIEW_ALREADY_SUBMITTED = "review.alreadySubmitted";

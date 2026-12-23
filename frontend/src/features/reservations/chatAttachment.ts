@@ -75,7 +75,7 @@ export function isAllowedChatFile(file: File): boolean {
   return !extension || ALLOWED_EXTENSIONS[extension] === true || TYPED_EXTENSIONS.includes(extension);
 }
 
-export type ChatFileValidationError = 'invalidType' | 'tooLarge';
+export type ChatFileValidationError = 'invalidType' | 'tooLarge' | 'empty';
 
 export type ChatAttachmentKind = 'image' | 'pdf' | 'document' | 'video' | 'generic';
 
@@ -128,6 +128,7 @@ export function validateChatFile(
   if (!file) return 'invalidType';
   const mb = maxAttachmentMb ?? chatLimits().maxAttachmentMegabytes;
   const maxBytes = megabytesToBytes(mb);
+  if (file.size === 0) return 'empty';
   if (file.size > maxBytes) return 'tooLarge';
   if (!isAllowedChatFile(file)) return 'invalidType';
   return null;

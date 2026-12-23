@@ -291,6 +291,24 @@ class ReservationMessageListHttpTest {
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
+    @Test
+    void testAnEmptyAttachmentIsRejectedAndNothingIsSent() throws Exception {
+        // 1.Arrange — a text and a file of no bytes
+        final String body = "--chat\r\nContent-Disposition: form-data; name=\"body\"\r\n\r\nSee attached\r\n"
+                + "--chat\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.pdf\"\r\n"
+                + "Content-Type: application/pdf\r\n\r\n\r\n--chat--\r\n";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post("/reservations/" + reservationId + "/messages",
+                "multipart/form-data; boundary=chat", body,
+                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentAsString().contains("reservation.chat.attachmentEmpty"));
+        assertEquals(messageIds.size(), JdbcTestUtils.countRowsInTable(jdbcTemplate, "reservation_messages"));
+    }
+
     private MockHttpServletResponse list(final String query) throws Exception {
         return list(RIDER, query);
     }

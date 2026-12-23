@@ -219,6 +219,7 @@
       "reservation.chat.bodyTooLong": "El mensaje es demasiado largo.",
       "reservation.chat.notParticipant": "No podés acceder al chat de esta reserva.",
       "reservation.chat.attachmentRequired": "Agregá un mensaje o adjuntá un archivo.",
+      "reservation.chat.attachmentEmpty": "El archivo que adjuntaste está vacío.",
       "reservation.chat.attachmentInvalidType": "Este tipo de archivo no está permitido en el chat.",
       "reservation.chat.attachmentTooLarge": "El archivo es demasiado grande.",
       "review.rating.invalid": "La calificación debe ser entre 1 y 5 estrellas.",
