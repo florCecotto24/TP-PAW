@@ -841,6 +841,39 @@ class OpenApiContractTest {
         assertEquals(List.of(), broken);
     }
 
+    @Test
+    void testEveryOperationThatNeedsASessionDocumentsUnauthorized() {
+        // 1.Arrange
+        final Map<String, String> operations = OpenApiContractSupport.operations(openapiYaml);
+
+        // 2.Act
+        final List<String> missing = operations.entrySet().stream()
+                .filter(operation -> !operation.getValue().contains("security: []")
+                        && !operation.getValue().contains("- {}"))
+                .filter(operation -> !operation.getValue().contains("\"401\":"))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+
+        // 3.Assert
+        assertEquals(List.of(), missing);
+    }
+
+    @Test
+    void testEveryOperationWithABodyDocumentsUnsupportedMediaType() {
+        // 1.Arrange
+        final Map<String, String> operations = OpenApiContractSupport.operations(openapiYaml);
+
+        // 2.Act
+        final List<String> missing = operations.entrySet().stream()
+                .filter(operation -> operation.getValue().contains("requestBody:"))
+                .filter(operation -> !operation.getValue().contains("\"415\":"))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+
+        // 3.Assert
+        assertEquals(List.of(), missing);
+    }
+
     private static ApiIndexDto sampleApiIndexDto() {
         final UriInfo uriInfo = Mockito.mock(UriInfo.class);
         Mockito.when(uriInfo.getBaseUriBuilder())

@@ -320,6 +320,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [users]
       summary: No permitido sobre la colección
@@ -425,6 +426,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
     delete:
       tags: [users]
@@ -486,6 +488,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN de la foto de perfil. }
         "204": { description: Foto reemplazada. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
@@ -494,6 +497,7 @@ paths:
       summary: Borrar foto de perfil (self)
       responses:
         "204": { description: Borrada. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # --- Documentos de perfil (licencia / identidad) ---
@@ -509,6 +513,7 @@ paths:
       summary: Descargar documento de perfil (self/admin)
       responses:
         "200": { $ref: "#/components/responses/ProfileDocumentFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -538,6 +543,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del documento. }
         "204": { description: Documento reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
@@ -546,6 +552,7 @@ paths:
       summary: Borrar un documento (self)
       responses:
         "204": { description: Borrado. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # --- Favoritos (entidad débil FavCar; colección privada del usuario) ---
@@ -585,6 +592,7 @@ paths:
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { description: "`car` no es una URN de auto válida." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [users]
@@ -617,6 +625,7 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -624,6 +633,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /users/{id}/favorites/{carId}:
     parameters:
@@ -644,6 +654,7 @@ paths:
           content:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
@@ -651,6 +662,7 @@ paths:
       summary: Quitar de favoritos (idempotente)
       responses:
         "204": { description: Quitado (o no estaba). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -752,6 +764,7 @@ paths:
         "409":
           description: Ya existe reseña de ese lado, o la reserva no se puede reseñar (todavía no, o ya venció el plazo).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reviews/{reviewId}:
     parameters:
@@ -1179,6 +1192,7 @@ paths:
             DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
             modelo (`car.activate.modelRequired`), darle modelo a un auto que ya tiene (`car.model.alreadySet`),
             o cambiar cualquier cosa de un auto que está `deactivated` (`car.invalidStatusTransition`).
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)
@@ -1293,6 +1307,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /cars/{id}/availabilities/{availabilityId}:
     parameters:
@@ -1376,6 +1391,7 @@ paths:
           description: >-
             Hay reservas activas en los días que se quitan, o el auto está `deactivated`
             (`car.invalidStatusTransition`).
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
@@ -1455,7 +1471,7 @@ paths:
       summary: Galería del auto (lista de metadatos hipervinculados)
       description: >
         **Representación embebida (patrón B):** metadatos de la galería
-        (orden, `links.self`, bytes vía `links` relacionados). La colección
+        (orden, tipo y `links.self`, que también da los bytes). La colección
         bajo `/cars/{id}/pictures` es la entrada natural del sub-recurso;
         link-only obligaría N+1 solo para `displayOrder` en grids paginados.
         Cada ítem: `links.self` → `GET /cars/{id}/pictures/{pictureId}`.
@@ -1514,6 +1530,7 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /cars/{id}/pictures/{pictureId}:
     parameters:
@@ -1787,12 +1804,14 @@ paths:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: Rider sin documentos o bloqueado, dueño bloqueado, o reserva sobre auto propio.
         "409":
           description: >
             Conflicto de fechas, auto no activo, dueño sin CBU cargado (ReservationConflictException), o el
             rider borró su cuenta mientras el pedido estaba en curso (UserDeletedException).
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reservations/{id}:
     parameters:
@@ -1819,6 +1838,7 @@ paths:
               schema: { $ref: "#/components/schemas/ReservationDto" }
             application/vnd.paw.reservation.summary.v1+json:
               schema: { $ref: "#/components/schemas/ReservationSummaryDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -1852,10 +1872,12 @@ paths:
             application/vnd.paw.reservation.v1+json:
               schema: { $ref: "#/components/schemas/ReservationDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Transición no permitida desde el estado actual.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   # --- Comprobante de pago (rider) ---
   /reservations/{id}/payment-receipt:
@@ -1866,6 +1888,7 @@ paths:
       summary: Descargar comprobante de pago (participantes)
       responses:
         "200": { $ref: "#/components/responses/ReceiptFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -1900,6 +1923,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
         "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { description: "No es el rider de la reserva, o el rider o el dueño del auto están bloqueados." }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -1919,6 +1943,7 @@ paths:
       summary: Descargar comprobante de reintegro (participantes)
       responses:
         "200": { $ref: "#/components/responses/ReceiptFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -1951,6 +1976,7 @@ paths:
             Location: { schema: { type: string, format: uri }, description: URN del comprobante. }
         "204": { description: Comprobante reemplazado. }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2020,6 +2046,7 @@ paths:
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2045,12 +2072,14 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
             El chat de la reserva no está disponible en su estado actual.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reservations/{id}/messages/{messageId}:
     parameters:
@@ -2068,6 +2097,7 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2099,11 +2129,13 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
             El chat de la reserva no está disponible en su estado actual.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /reservations/{id}/messages/{messageId}/attachment:
     parameters:
@@ -2120,6 +2152,7 @@ paths:
         admite ninguno (por ejemplo, solo `application/json`) es un `406`.
       responses:
         "200": { $ref: "#/components/responses/BinaryFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
@@ -2198,6 +2231,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /brands/{id}:
     parameters:
@@ -2232,8 +2266,10 @@ paths:
             application/vnd.paw.brand.v1+json:
               schema: { $ref: "#/components/schemas/BrandDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar marca (admin)
@@ -2242,6 +2278,7 @@ paths:
         modelo, como al rechazar un modelo.
       responses:
         "204": { description: Eliminada. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2317,6 +2354,7 @@ paths:
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /brands/{id}/models/{modelId}:
     parameters:
@@ -2357,8 +2395,10 @@ paths:
             application/vnd.paw.model.v1+json:
               schema: { $ref: "#/components/schemas/ModelDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [catalog]
       summary: Rechazar/eliminar modelo (admin)
@@ -2368,6 +2408,7 @@ paths:
         su estado, y sale un mail al dueño por cada auto que no esté `deactivated`.
       responses:
         "204": { description: Eliminado. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -2730,7 +2771,7 @@ components:
         `application/json` sobre un binario).
     UnsupportedMediaType:
       description: >
-        415 — El `Content-Type` del body no es uno de los tipos que el recurso guarda.
+        415 — El `Content-Type` del body no es uno de los tipos que consume la operación.
       content:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
