@@ -661,6 +661,24 @@ class ReservationWorkflowServiceImplTest {
                         20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
     }
 
+    @Test
+    void testSubmitRiderReservationByCarRejectsDaysAlreadyReserved() {
+        // 1. Arrange
+        stubSubmissionUpToTheBookingLock(1L, 10L, 20L);
+        Mockito.when(userService.getUserByIdForUpdate(20L))
+                .thenReturn(Optional.of(User.identities(20L, "rider@test.com", "Rider", "Test")));
+        Mockito.when(reservationService.hasActiveOverlapByCar(1L, INTERVAL_START, INTERVAL_END)).thenReturn(true);
+
+        // 2. Act
+        final ReservationConflictException thrown = Assertions.assertThrows(
+                ReservationConflictException.class,
+                () -> workflowService.submitRiderReservationByCar(
+                        20L, 1L, 99L, "2030-06-01T10:00", "2030-06-02T18:00"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_CONFLICT_OVERLAP, thrown.getMessageCode());
+    }
+
     // ---------------------------------------------------------------------------------------
     // Editing a pending reservation: no reviving an expired hold, no blocked users.
     // ---------------------------------------------------------------------------------------
