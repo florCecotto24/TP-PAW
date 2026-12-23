@@ -113,16 +113,6 @@ public final class GzipFilter extends OncePerRequestFilter {
         response.setHeader(HttpHeaders.VARY, vary + ", " + HttpHeaders.ACCEPT_ENCODING);
     }
 
-    private static String gzipEtag(final String etag) {
-        if (etag == null || etag.isBlank() || etag.contains("-gzip")) {
-            return etag;
-        }
-        if (etag.endsWith("\"")) {
-            return etag.substring(0, etag.length() - 1) + "-gzip\"";
-        }
-        return etag + "-gzip";
-    }
-
     private static double qualityOf(final String[] parts) {
         for (int i = 1; i < parts.length; i++) {
             final String param = parts[i].trim();
@@ -279,10 +269,6 @@ public final class GzipFilter extends OncePerRequestFilter {
                 if (gzipped.length < raw.length) {
                     response.setHeader(HttpHeaders.CONTENT_ENCODING, GZIP);
                     addVaryAcceptEncoding(response);
-                    final String etag = response.getHeader(HttpHeaders.ETAG);
-                    if (etag != null) {
-                        response.setHeader(HttpHeaders.ETAG, gzipEtag(etag));
-                    }
                     response.setContentLength(gzipped.length);
                     response.getOutputStream().write(gzipped);
                     return;

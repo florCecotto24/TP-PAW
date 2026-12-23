@@ -132,7 +132,7 @@ class GzipFilterTest {
     }
 
     @Test
-    void testAGzippedAssetGetsADistinctEtag() throws Exception {
+    void testAGzippedAssetKeepsItsEtag() throws Exception {
         // 1.Arrange
         final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -145,7 +145,8 @@ class GzipFilterTest {
         });
 
         // 3.Assert
-        assertEquals("W/\"711418-1-gzip\"", response.getHeader(HttpHeaders.ETAG));
+        assertEquals("gzip", response.getHeader(HttpHeaders.CONTENT_ENCODING));
+        assertEquals("W/\"711418-1\"", response.getHeader(HttpHeaders.ETAG));
     }
 
     @Test
