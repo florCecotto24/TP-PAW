@@ -5,11 +5,16 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.ext.ExceptionMapper;
 import javax.ws.rs.ext.Provider;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 
+import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
@@ -19,6 +24,8 @@ import ar.edu.itba.paw.webapp.util.LocaleMessages;
 @Provider
 @Priority(1)
 public final class JsonMappingExceptionMapper implements ExceptionMapper<JsonMappingException> {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(JsonMappingExceptionMapper.class);
 
     private final LocaleMessages localeMessages;
     private final GenericExceptionMapper unexpectedFailure;
@@ -34,6 +41,21 @@ public final class JsonMappingExceptionMapper implements ExceptionMapper<JsonMap
         if (!(exception.getProcessor() instanceof JsonParser)) {
             return unexpectedFailure.toResponse(exception);
         }
+        if (exception instanceof UnrecognizedPropertyException unknown) {
+            return unknownFieldResponse(unknown);
+        }
         return MalformedJsonResponse.of(exception, localeMessages);
+    }
+
+    /** A field that the body does not take, such as a read-only one of the representation, is named. */
+    private Response unknownFieldResponse(final UnrecognizedPropertyException unknown) {
+        LOGGER.atDebug().setCause(unknown).log("Unknown field in the request body");
+        return Response.status(Response.Status.BAD_REQUEST)
+                .type(ValidationErrorDto.mediaType())
+                .entity(ValidationErrorDto.ofField(
+                        unknown.getPropertyName(),
+                        localeMessages.msg(MessageKeys.ERROR_UNKNOWN_FIELD),
+                        localeMessages.msg(MessageKeys.ERROR_VALIDATION_FAILED)))
+                .build();
     }
 }

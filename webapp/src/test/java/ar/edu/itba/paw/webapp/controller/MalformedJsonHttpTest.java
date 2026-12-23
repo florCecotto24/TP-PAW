@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,7 @@ import org.springframework.web.context.WebApplicationContext;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
+import ar.edu.itba.paw.webapp.dto.rest.ValidationErrorDto;
 
 /** A malformed JSON body answers the project's error type, through the real filters and Jersey providers. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
@@ -118,6 +120,20 @@ class MalformedJsonHttpTest {
         assertFalse(answer.contains("org.glassfish"), answer);
         assertFalse(answer.contains("line:"), answer);
         assertFalse(answer.contains("Unexpected"), answer);
+    }
+
+    @Test
+    void testAFieldTheBodyDoesNotTakeIsNamedInTheAnswer() throws Exception {
+        // 1.Arrange — what a GET of the user carries, sent back
+        final String body = "{\"links\": {}}";
+
+        // 2.Act
+        final MockHttpServletResponse response = register(body);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentType().startsWith(ValidationErrorDto.mediaType()), response.getContentType());
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("\"field\":\"links\""));
     }
 
     @ParameterizedTest

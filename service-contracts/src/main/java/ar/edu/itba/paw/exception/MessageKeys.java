@@ -217,6 +217,9 @@ public final class MessageKeys {
     /** The request body is not valid JSON or its values do not fit the expected types. */
     public static final String ERROR_MALFORMED_JSON = "error.malformedJson";
 
+    /** A field that the request body does not take. */
+    public static final String ERROR_UNKNOWN_FIELD = "error.unknownField";
+
     /** The path or the verb of the request is one the security firewall never lets through (400). */
     public static final String ERROR_REQUEST_REJECTED = "error.requestRejected";
 

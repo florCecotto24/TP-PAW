@@ -2733,7 +2733,8 @@ components:
     ValidationError:
       description: >
         400 — Request mal formado o validación fallida. Un body JSON vacío o con el literal `null`
-        es un error de validación sobre el campo `body`.
+        es un error de validación sobre el campo `body`. Un campo que el pedido no admite, como
+        `links` u otro de sólo lectura de la representación, se nombra en `errors`.
       content:
         application/vnd.paw.validation-error.v1+json:
           schema: { $ref: "#/components/schemas/ValidationErrorDto" }
