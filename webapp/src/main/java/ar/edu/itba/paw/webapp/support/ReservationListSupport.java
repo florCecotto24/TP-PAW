@@ -73,17 +73,12 @@ public final class ReservationListSupport {
 
     public Response pagedReservations(
             final Page<ReservationCard> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
-        }
         final List<ReservationSummaryDto> summaries = page.getContent().stream()
                 .map(card -> ReservationSummaryDto.fromCard(card, uriInfo))
                 .collect(Collectors.toList());
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<ReservationSummaryDto>>(summaries) {})
-                .type(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON)
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, page.getTotalItems());
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
-        return builder.build();
+        return PaginationLinks.page(
+                new GenericEntity<List<ReservationSummaryDto>>(summaries) {},
+                VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
     }
 }

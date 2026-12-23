@@ -67,15 +67,8 @@ public final class ModelCatalogSupport {
         final List<ModelDto> dtos = modelPage.getContent().stream()
                 .map(model -> ModelDto.from(model, uriInfo))
                 .collect(Collectors.toList());
-        if (dtos.isEmpty()) {
-            return PaginationLinks.emptyPage(
-                    uriInfo, paging.getPage(), paging.getPageSize(), modelPage.getTotalItems());
-        }
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, modelPage.getTotalItems());
-        PaginationLinks.add(
-                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) modelPage.getTotalItems());
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<ModelDto>>(dtos) {},
+                uriInfo, paging.getPage(), paging.getPageSize(), modelPage.getTotalItems());
     }
 
     /** {@code POST /brands/{id}/models} → {@code 201} + {@code Location}. */

@@ -77,15 +77,8 @@ public final class CarPictureHttpSupport {
         final List<PictureDto> dtos = picturePage.getContent().stream()
                 .map(summary -> PictureDto.from(summary, uriInfo))
                 .collect(Collectors.toList());
-        final int totalItems = (int) picturePage.getTotalItems();
-        if (dtos.isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        }
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<PictureDto>>(dtos) {})
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<PictureDto>>(dtos) {},
+                uriInfo, paging.getPage(), paging.getPageSize(), picturePage.getTotalItems());
     }
 
     public Response add(

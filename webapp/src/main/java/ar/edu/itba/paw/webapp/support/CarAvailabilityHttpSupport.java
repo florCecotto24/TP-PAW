@@ -151,14 +151,8 @@ public final class CarAvailabilityHttpSupport {
             final PaginationParams paging,
             final int totalItems,
             final UriInfo uriInfo) {
-        if (dtos.isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        }
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<AvailabilityDto>>(dtos) {})
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<AvailabilityDto>>(dtos) {},
+                uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
     }
 
     private static AvailabilityPatchCommand toPatch(final AvailabilityCreateForm form) {

@@ -170,51 +170,22 @@ public final class CarListSupport {
 
     private static Response pagedCarSummaries(
             final Page<CarCardWithMarket> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
-        }
         final List<CarSummaryDto> dtos =
                 page.getContent().stream().map(card -> CarSummaryDto.from(card, uriInfo)).toList();
-        return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
+        return PaginationLinks.page(new GenericEntity<List<CarSummaryDto>>(dtos) {},
+                VndMediaType.CAR_SUMMARY_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
     }
 
     private static Response pagedPrivateCars(
             final Page<CarWithCover> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
-        }
         final List<CarPrivateDto> dtos = page.getContent().stream()
                 .map(listed -> CarPrivateDto.from(listed.car(), listed.coverPictureId(), uriInfo))
                 .toList();
-        return pagedFullCarsOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
+        return PaginationLinks.page(new GenericEntity<List<CarPrivateDto>>(dtos) {},
+                VndMediaType.CAR_PRIVATE_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
     }
-
-    private static Response pagedSummariesOk(
-            final List<CarSummaryDto> dtos,
-            final PaginationParams paging,
-            final int totalItems,
-            final UriInfo uriInfo) {
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<CarSummaryDto>>(dtos) {})
-                        .type(VndMediaType.CAR_SUMMARY_LIST_V1_JSON)
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        return builder.build();
-    }
-
-    private static Response pagedFullCarsOk(
-            final List<CarPrivateDto> dtos,
-            final PaginationParams paging,
-            final int totalItems,
-            final UriInfo uriInfo) {
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<CarPrivateDto>>(dtos) {})
-                        .type(VndMediaType.CAR_PRIVATE_LIST_V1_JSON)
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        return builder.build();
-    }
-
 
     /** A user's favorite cars: private to that user and admins (@PreAuthorize). */
     private Response listFavoriteCars(
