@@ -436,6 +436,21 @@ class ReviewsHttpTest {
         assertTrue(error.path("message").asText().contains("200"), error.toString());
     }
 
+    @Test
+    void testARatingOutOfRangeIsAnErrorOnTheRating() throws Exception {
+        // 1.Arrange
+        final String body = formField("reservationUri", "/paw-2026a-08/api/reservations/" + secondReservationId)
+                + formField("rating", "9");
+
+        // 2.Act
+        final MockHttpServletResponse response = post(RIDER, body);
+
+        // 3.Assert
+        final JsonNode error = json(response).path("errors").get(0);
+        assertEquals("rating", error.path("field").asText());
+        assertTrue(error.path("message").asText().contains("5"), error.toString());
+    }
+
     private MockHttpServletResponse review(final String author, final long reservationId) throws Exception {
         return post(author, formField("reservationUri", "/paw-2026a-08/api/reservations/" + reservationId)
                 + formField("rating", "5"));
