@@ -48,7 +48,7 @@ public final class ApiIndexDto {
                         "powertrain", "priceMin", "priceMax", "priceMarket", "rating", "neighborhood", "from",
                         "until", "flexible", "flexMonth", "flexDays", "status", "sort"),
                 accepts(
-                        List.of(VndMediaType.CAR_V1_JSON, MediaType.MULTIPART_FORM_DATA),
+                        List.of(MediaType.MULTIPART_FORM_DATA),
                         List.of(VndMediaType.CAR_V1_JSON))));
         dto.resources.put("reservations", ResourceDescriptor.of(
                 href(uriInfo, "reservations"), itemTemplate(uriInfo, "reservations"),

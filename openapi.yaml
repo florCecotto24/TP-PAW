@@ -1026,15 +1026,15 @@ paths:
       requestBody:
         required: true
         content:
-          application/vnd.paw.car.v1+json:
-            schema: { $ref: "#/components/schemas/CarCreateDto" }
           multipart/form-data:
             schema:
               type: object
+              required: [car, pictures]
               properties:
                 car: { $ref: "#/components/schemas/CarCreateDto" }
                 pictures:
                   type: array
+                  description: Fotos y videos de la galería; al menos una foto.
                   items: { type: string, format: binary }
                 insurance:
                   type: string
@@ -1063,6 +1063,7 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /cars/{id}:
     parameters:

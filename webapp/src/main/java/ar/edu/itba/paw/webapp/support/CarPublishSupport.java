@@ -30,7 +30,7 @@ import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
- * HTTP binding for {@code POST /cars}: JSON or multipart publish, validation, and Location.
+ * HTTP binding for {@code POST /cars}: multipart publish, validation, and Location.
  * Keeps {@code CarController} free of stream/multipart plumbing.
  */
 @Component
@@ -62,40 +62,19 @@ public final class CarPublishSupport {
         this.carGalleryUploadPolicy = carGalleryUploadPolicy;
     }
 
-    public Response publishJson(final long ownerId, final CarCreateForm form, final UriInfo uriInfo)
-            throws IOException {
-        return publish(ownerId, form, List.of(), null, null, null, uriInfo);
-    }
-
-    public Response publishMultipart(
+    public Response publish(
             final long ownerId,
             final InputStream carPart,
             final List<FormDataBodyPart> pictureParts,
             final FormDataBodyPart insurancePart,
             final UriInfo uriInfo) throws IOException {
         final OptionalInsurance insurance = readOptionalInsurance(insurancePart);
-        return publish(
-                ownerId,
-                readCarCreateForm(carPart),
-                readGalleryUploads(pictureParts),
-                insurance.fileName,
-                insurance.contentType,
-                insurance.bytes,
-                uriInfo);
-    }
-
-    private Response publish(
-            final long ownerId,
-            final CarCreateForm form,
-            final List<GalleryMediaUpload> galleryUploads,
-            final String insuranceName,
-            final String insuranceType,
-            final byte[] insuranceBytes,
-            final UriInfo uriInfo) throws IOException {
+        final CarCreateForm form = readCarCreateForm(carPart);
+        final List<GalleryMediaUpload> galleryUploads = readGalleryUploads(pictureParts);
         formValidationSupport.validate(form, ValidationGroups.OnPublishCar.class);
 
         final PublishCarRequest fullRequest = carCreateRequestSupport.toPublishRequest(
-                form, galleryUploads, insuranceName, insuranceType, insuranceBytes);
+                form, galleryUploads, insurance.fileName, insurance.contentType, insurance.bytes);
 
         final CarWithCover published = carPublishingService.publishCar(ownerId, fullRequest);
         final URI location = uriInfo.getBaseUriBuilder()

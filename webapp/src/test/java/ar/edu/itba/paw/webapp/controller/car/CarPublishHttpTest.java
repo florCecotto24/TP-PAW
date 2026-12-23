@@ -36,7 +36,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** What {@code POST /cars} answers to a car sent as JSON or as the {@code car} part of a multipart. */
+/** What {@code POST /cars} answers to a car sent as the {@code car} part of a multipart, with its files. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -94,13 +94,13 @@ class CarPublishHttpTest {
             "es, El año debe ser 1886 o posterior., La patente es obligatoria",
             "en, Year must be 1886 or later., Plate is required"
     })
-    void testAJsonCarGetsTheYearErrorTogetherWithTheOtherFields(
+    void testACarGetsTheYearErrorTogetherWithTheOtherFields(
             final String language, final String yearMessage, final String plateMessage) throws Exception {
         // 1.Arrange
         final String body = OLD_CAR_WITHOUT_PLATE;
 
         // 2.Act
-        final MockHttpServletResponse response = publish(VndMediaType.CAR_V1_JSON, body, language);
+        final MockHttpServletResponse response = publish(body, language);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
@@ -108,23 +108,17 @@ class CarPublishHttpTest {
     }
 
     @Test
-    void testTheCarPartOfAMultipartGetsTheYearErrorTogetherWithTheOtherFields() throws Exception {
-        // 1.Arrange
-        final String body = "--" + BOUNDARY + "\r\n"
-                + "Content-Disposition: form-data; name=\"car\"; filename=\"car\"\r\n"
-                + "Content-Type: application/json\r\n\r\n"
-                + OLD_CAR_WITHOUT_PLATE + "\r\n"
-                + "--" + BOUNDARY + "--\r\n";
+    void testACarOutsideAMultipartIsUnsupported() throws Exception {
+        // 1.Arrange — without a multipart there is no photo, and a car needs one
+        completeTheOwner();
+        insertTheModel();
 
         // 2.Act
-        final MockHttpServletResponse response =
-                publish("multipart/form-data; boundary=" + BOUNDARY, body, "en");
+        final MockHttpServletResponse response = api.post("/cars", VndMediaType.CAR_V1_JSON, publishedCar(),
+                VndMediaType.CAR_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
-        assertEquals(
-                Map.of("year", "Year must be 1886 or later.", "plate", "Plate is required"),
-                errorsByField(response));
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
     }
 
     @ParameterizedTest
@@ -142,7 +136,7 @@ class CarPublishHttpTest {
         final String body = CAR_WITHOUT_PLATE_NOR_MODEL;
 
         // 2.Act
-        final MockHttpServletResponse response = publish(VndMediaType.CAR_V1_JSON, body, language);
+        final MockHttpServletResponse response = publish(body, language);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
@@ -260,12 +254,11 @@ class CarPublishHttpTest {
                 VndMediaType.CAR_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
     }
 
-    private MockHttpServletResponse publish(final String contentType, final String body, final String language)
-            throws Exception {
+    private MockHttpServletResponse publish(final String car, final String language) throws Exception {
         return api.post(
                 "/cars",
-                contentType,
-                body,
+                "multipart/form-data; boundary=" + BOUNDARY,
+                part("car", "application/json", car) + "--" + BOUNDARY + "--\r\n",
                 VndMediaType.CAR_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(OWNER, PASSWORD),
                 request -> request.addHeader("Accept-Language", language));

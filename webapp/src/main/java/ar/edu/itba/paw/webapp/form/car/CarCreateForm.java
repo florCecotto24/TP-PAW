@@ -13,7 +13,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarYear;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidModelUri;
 import ar.edu.itba.paw.webapp.validation.constraint.user.NoPunctuation;
 
-/** REST body for {@code POST /cars} ({@code CarCreateDto}). */
+/** The {@code car} part of {@code POST /cars} ({@code CarCreateDto}). */
 @CarCreateHasModel(groups = ValidationGroups.OnPublishCar.class)
 public final class CarCreateForm {
 
