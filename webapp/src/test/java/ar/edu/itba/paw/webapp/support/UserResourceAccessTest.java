@@ -440,8 +440,6 @@ class UserResourceAccessTest {
         final RydenUserDetails principal = RydenUserDetails.builder()
                 .userId(userId)
                 .email("user@example.com")
-                .forename("Ada")
-                .surname("Lovelace")
                 .encodedPassword("hash")
                 .authorities(List.of(new SimpleGrantedAuthority(authority)))
                 .build();

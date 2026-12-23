@@ -50,11 +50,8 @@ class JwtTokenServiceTest {
         return RydenUserDetails.builder()
                 .userId(42L)
                 .email("ana@example.com")
-                .forename("Ana")
-                .surname("Beltran")
                 .encodedPassword("irrelevant")
                 .authorities(authorities)
-                .roleAssignedBy(7L)
                 .passwordVersion(3)
                 .build();
     }

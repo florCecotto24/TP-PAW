@@ -152,8 +152,6 @@ class RydenLocaleResolverTest {
                 .passwordVersion(0)
                 .userId(userId)
                 .email("test@example.com")
-                .forename("Test")
-                .surname("User")
                 .encodedPassword("x")
                 .authorities(Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")))
                 .build();
