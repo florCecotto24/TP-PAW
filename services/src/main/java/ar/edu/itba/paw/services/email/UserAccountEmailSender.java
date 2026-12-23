@@ -98,6 +98,7 @@ class UserAccountEmailSender {
         ctx.setVariable("recipientFullName", payload.getRecipientFullName());
         ctx.setVariable("loginUrl", mailPublicUrls.absolutePath("/login"));
         ctx.setVariable("forgotPasswordUrl", mailPublicUrls.absolutePath("/forgot-password"));
+        ctx.setVariable("codeTtlMinutes", verificationCodePolicy.getCodeTtl().toMinutes());
         try {
             mailDispatch.runMail(() -> {
                 final String htmlContent = htmlTemplateEngine.process(ADMIN_INVITATION_TEMPLATE, ctx);

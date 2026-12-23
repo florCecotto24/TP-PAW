@@ -39,6 +39,11 @@
         Open the password-reset page, enter the code, and choose a new password. Then sign in.
     </p>
 
+    <p style="font-size:14px; color:#374151; line-height:1.6; margin-bottom:20px;"
+       th:text="#{mail.adminInvitation.codeExpiry(${codeTtlMinutes})}">
+        The code expires shortly after it is sent. If it has expired, request a new one on that same page.
+    </p>
+
     <div style="margin-bottom:20px;">
         <a th:href="${forgotPasswordUrl}"
            style="display:inline-block; padding:12px 24px; background-color:#2C4A72;
