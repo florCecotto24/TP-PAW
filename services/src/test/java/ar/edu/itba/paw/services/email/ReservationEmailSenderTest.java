@@ -347,6 +347,27 @@ public class ReservationEmailSenderTest {
     }
 
     @Test
+    public void testACancellationByAnAdminDoesNotSayThatTheOwnerCancelled() throws Exception {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+        final ReservationCancellationEmailPayload payload = ReservationCancellationEmailPayload.builder()
+                .mail(reminderPayload())
+                .cancellationStatus(Reservation.Status.CANCELLED_BY_OWNER)
+                .cancelledByAdmin(true)
+                .build();
+
+        // 2.Act
+        serviceRenderingTemplatesWith(sender).sendReservationCancellationEmail(payload);
+
+        // 3.Assert
+        final List<String> bodies = bodies(sender);
+        Assertions.assertEquals(2, bodies.size());
+        Assertions.assertTrue(
+                bodies.stream().allMatch(body -> body.contains("because a Ryden administrator paused the car")),
+                bodies.toString());
+    }
+
+    @Test
     public void testACancellationWithARefundIsNotMailedTwiceToTheOwner() {
         // 1.Arrange — the owner gets the refund obligation mail instead
         final RecordingJavaMailSender sender = new RecordingJavaMailSender();
