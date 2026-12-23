@@ -595,7 +595,7 @@ export default function OwnerCarDetailPage() {
 
         <div className="col-lg-8">
           {car.links.model ? null : <CarNoticeCard title={t('owner.availability.title')} hint={noModelHint} />}
-          {car.links.model && !modelPending && !deactivated ? <AvailabilityManager car={car} onChanged={refreshCar} /> : null}
+          {car.links.model && !modelPending && !deactivated ? <AvailabilityManager car={car} blocked={!!currentUser?.blocked} onChanged={refreshCar} /> : null}
 
           <CarEarningsDashboard earningsLink={car.links.earnings} />
 

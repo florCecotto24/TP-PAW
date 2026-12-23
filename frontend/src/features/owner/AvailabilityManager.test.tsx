@@ -24,6 +24,7 @@ vi.mock('./api', async (importOriginal) => {
 vi.mock('../browse/api', () => ({ fetchPriceMarketInsight: vi.fn() }));
 
 const CAR = {
+  status: 'active',
   links: { self: '/cars/7', availabilities: '/cars/7/availabilities' },
 } as unknown as CarDto;
 
@@ -55,10 +56,10 @@ function ok<T>(data: T) {
   return { data, status: 200, page: {}, location: null, headers: new Headers() };
 }
 
-function renderManager(initialEntry: string, onChanged?: () => void) {
+function renderManager(initialEntry: string, onChanged?: () => void, car: CarDto = CAR, blocked = false) {
   const router = createMemoryRouter([
     { path: '/my-cars', element: null },
-    { path: '/my-cars/:id', element: <AvailabilityManager car={CAR} onChanged={onChanged} /> },
+    { path: '/my-cars/:id', element: <AvailabilityManager car={car} blocked={blocked} onChanged={onChanged} /> },
   ], {
     initialEntries: ['/my-cars', initialEntry],
   });
@@ -511,5 +512,30 @@ describe('AvailabilityManager', () => {
 
     // 3.Assert
     await waitFor(() => expect(container.querySelector('.owner-cal-readonly .fp-day-price')).toHaveTextContent('150'));
+  });
+
+  it.each([
+    ['lack_doc', 'owner.availability.noNewPeriods.lack_doc'],
+    ['admin_paused', 'owner.availability.noNewPeriods.admin_paused'],
+  ] as const)('testACarThatTakesNoNewPeriodSaysWhyInsteadOfTheForm_%s', async (status, reason) => {
+    // 1.Arrange / 2.Act
+    renderManager('/my-cars/7?month=2030-08', undefined, { ...CAR, status });
+
+    // 3.Assert — the periods it has can still be changed
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(reason))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i18n.t('owner.availability.create') })).not.toBeInTheDocument();
+  });
+
+  it('testABlockedOwnerOnlyReadsThePeriods', async () => {
+    // 1.Arrange / 2.Act
+    renderManager('/my-cars/7?month=2030-08&period=3', undefined, CAR, true);
+
+    // 3.Assert
+    expect(await screen.findByText(/100/, { selector: '.manage-period-card span' })).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('owner.availability.noNewPeriods.blocked'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retirar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i18n.t('owner.availability.saveEdit') })).not.toBeInTheDocument();
   });
 });

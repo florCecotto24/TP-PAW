@@ -25,6 +25,7 @@ import type {
   AvailabilityCreateDto,
   AvailabilityDto,
   CarDto,
+  CarStatus,
   NeighborhoodDto,
   OfferedStretchDto,
 } from './types';
@@ -45,15 +46,20 @@ function lastDayOfMonth(month: string): string {
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** The statuses in which the server takes a new period; the others have to be sorted out first. */
+const STATUSES_THAT_TAKE_PERIODS: readonly CarStatus[] = ['active', 'paused', 'unavailable'];
+
 const ARROW_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 interface AvailabilityManagerProps {
   car: CarDto;
+  /** The account of the owner is blocked: the periods are only shown. */
+  blocked?: boolean;
   /** Runs after days are offered, edited or withdrawn: that can change the status of the car. */
   onChanged?: () => void;
 }
 
-export default function AvailabilityManager({ car, onChanged }: AvailabilityManagerProps) {
+export default function AvailabilityManager({ car, blocked = false, onChanged }: AvailabilityManagerProps) {
   const { t, i18n } = useTranslation();
   const errorMessage = useApiErrorMessage();
 
@@ -71,6 +77,9 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
   const changeMonthRef = useRef(changeMonth);
   changeMonthRef.current = changeMonth;
   const goToMonth = useCallback((next: string) => changeMonthRef.current(next), []);
+
+  // A car paused by an admin or missing documents still takes changes to the periods it has.
+  const takesNewPeriods = STATUSES_THAT_TAKE_PERIODS.includes(car.status);
 
   // null until they are read: no stretch is different from not knowing them.
   const [stretches, setStretches] = useState<OfferedStretchDto[] | null>(null);
@@ -400,6 +409,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
                     </span>
                   </div>
                 </div>
+                {blocked ? null : (
                 <div className="d-flex align-items-center gap-2 flex-shrink-0">
                   <button
                     type="button"
@@ -422,6 +432,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
                     </button>
                   ) : null}
                 </div>
+                )}
               </div>
               );
             })}
@@ -429,6 +440,12 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
         )}
 
         <div className="border-top pt-4" ref={formSectionRef}>
+          {blocked || (!period && !takesNewPeriods) ? (
+            <p className="text-secondary small mb-0">
+              {t(`owner.availability.noNewPeriods.${blocked ? 'blocked' : car.status}`)}
+            </p>
+          ) : (
+          <>
           <h3 className="h6 fw-semibold mb-3">
             {period ? t('owner.availability.editTitle') : t('owner.availability.createTitle')}
           </h3>
@@ -449,6 +466,8 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
             onSubmit={(form) => { void onSubmit(form); }}
             onCancel={editMode.close}
           />
+          </>
+          )}
         </div>
       </div>
 

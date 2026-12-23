@@ -241,6 +241,11 @@ export const ownerI18n = {
         nextMonth: 'Mes siguiente',
         perDay: 'día',
         empty: 'No hay períodos de disponibilidad para este mes.',
+        noNewPeriods: {
+          blocked: 'Tu cuenta está bloqueada: no podés cargar, editar ni retirar períodos.',
+          lack_doc: 'No podés cargar períodos nuevos mientras al auto le falte documentación.',
+          admin_paused: 'No podés cargar períodos nuevos mientras el auto esté pausado por un administrador.',
+        },
         edit: 'Editar',
         withdraw: 'Retirar',
         createTitle: 'Nuevo período',
@@ -559,6 +564,11 @@ export const ownerI18n = {
         nextMonth: 'Next month',
         perDay: 'day',
         empty: 'No availability periods for this month.',
+        noNewPeriods: {
+          blocked: 'Your account is blocked: you cannot add, edit or withdraw periods.',
+          lack_doc: 'You cannot add new periods while the car is missing documentation.',
+          admin_paused: 'You cannot add new periods while an administrator has the car paused.',
+        },
         edit: 'Edit',
         withdraw: 'Withdraw',
         createTitle: 'New period',
