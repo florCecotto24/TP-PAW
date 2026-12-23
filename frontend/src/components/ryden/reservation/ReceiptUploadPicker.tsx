@@ -6,6 +6,7 @@ import {
   megabytesToBytes,
   useClientConfig,
 } from '../../../api/clientConfig';
+import { IMAGE_ACCEPT, IMAGE_CONTENT_TYPES } from '../../../api/imageContentTypes';
 import { formatDecimal } from '../../../i18n/numberFormat';
 import FileInputField from '../forms/FileInputField';
 
@@ -18,11 +19,9 @@ export function validateReceiptFile(
   const limit = maxBytes ?? getMaxReceiptBytes();
   const type = (file.type || '').toLowerCase();
   const name = (file.name || '').toLowerCase();
-  const okType =
-    type.startsWith('image/')
-    || type === 'application/pdf'
-    || name.endsWith('.pdf')
-    || /\.(jpe?g|png|gif|webp)$/.test(name);
+  const okType = type.startsWith('image/')
+    ? IMAGE_CONTENT_TYPES.includes(type)
+    : type === 'application/pdf' || /\.(pdf|jpe?g|png|gif|webp)$/.test(name);
   if (!okType) return 'invalidType';
   if (file.size > limit) return 'tooLarge';
   return null;
@@ -64,7 +63,7 @@ export default function ReceiptUploadPicker({
   onConfirm,
   className,
   labels,
-  accept = 'image/*,application/pdf',
+  accept = `${IMAGE_ACCEPT},application/pdf`,
   maxBytes: maxBytesProp,
   describeUploadError,
 }: ReceiptUploadPickerProps) {

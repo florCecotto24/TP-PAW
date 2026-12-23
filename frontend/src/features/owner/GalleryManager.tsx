@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { addPicture, deletePicture, fetchPictures } from './api';
 import { AuthenticatedImg, AuthenticatedVideo, FileInputField, ConfirmModal } from '../../components/ryden';
 import { useApiErrorMessage } from './hooks';
+import { GALLERY_ACCEPT } from './publishCarValidation';
 import type { CarDto, PictureDto } from './types';
 
 /**
@@ -138,7 +139,7 @@ export default function GalleryManager({ car, onChanged }: { car: CarDto; onChan
             <FileInputField
               id="galleryAdd"
               inputRef={inputRef}
-              accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+              accept={GALLERY_ACCEPT}
               multiple
               disabled={busy}
               onFiles={(files) => void onAdd(files)}

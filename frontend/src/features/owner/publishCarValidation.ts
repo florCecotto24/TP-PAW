@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { getClientConfig, megabytesToBytes, type ClientConfigDto } from '../../api/clientConfig';
+import { IMAGE_ACCEPT, IMAGE_CONTENT_TYPES } from '../../api/imageContentTypes';
 
 export function currentCarYearMax(): number {
   return new Date().getFullYear();
@@ -81,16 +82,14 @@ export function validatePublishMinimumRentalDays(raw: string): string | null {
   return null;
 }
 
-function isAllowedGalleryMedia(file: File): boolean {
+/** What the file inputs of the gallery offer; the extensions are for the videos some browsers give no type to. */
+export const GALLERY_ACCEPT = `${IMAGE_ACCEPT},video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov`;
+
+export function isAllowedGalleryMedia(file: File): boolean {
   const type = (file.type || '').toLowerCase();
-  if (
-    type.startsWith('image/')
-    || type === 'video/mp4'
-    || type === 'video/webm'
-    || type === 'video/quicktime'
-  ) {
-    return true;
-  }
+  if (type.startsWith('image/')) return IMAGE_CONTENT_TYPES.includes(type);
+  if (type === 'video/mp4' || type === 'video/webm' || type === 'video/quicktime') return true;
+  // Some browsers leave File.type empty for .mov/.mp4 from disk.
   const name = (file.name || '').toLowerCase();
   return /\.(jpe?g|png|gif|webp|mp4|webm|mov)$/.test(name);
 }
@@ -149,9 +148,7 @@ export function galleryNeedsPhoto(files: File[]): boolean {
 }
 
 /** The content types the server takes for an insurance document. */
-export const INSURANCE_CONTENT_TYPES: readonly string[] = [
-  'application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-];
+export const INSURANCE_CONTENT_TYPES: readonly string[] = ['application/pdf', ...IMAGE_CONTENT_TYPES];
 
 /** Type and size of the insurance document, as the server checks them. Without a file there is nothing to check. */
 export function validateInsuranceFile(file: File | null): string | null {

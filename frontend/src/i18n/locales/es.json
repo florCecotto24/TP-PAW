@@ -130,7 +130,7 @@
       "user.profile.birthDateFuture": "La fecha de nacimiento no puede ser futura.",
       "user.profile.cbuInvalid": "El CBU no es válido.",
       "car.plate.alreadyExists": "Ya existe un auto con esa patente.",
-      "car.gallery.media.invalidType": "Solo se permiten imágenes o videos (mp4, webm, mov).",
+      "car.gallery.media.invalidType": "Solo se permiten imágenes JPG, PNG, GIF o WebP, o videos MP4, WebM o MOV.",
       "car.gallery.pictures.required": "Subí al menos una foto para la galería del auto (un video solo no alcanza).",
       "car.gallery.tooManyItems": "La galería del auto tiene más fotos y videos de los permitidos.",
       "error.payloadTooLarge": "Los datos enviados son demasiado grandes.",

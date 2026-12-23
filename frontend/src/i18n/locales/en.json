@@ -130,7 +130,7 @@
       "user.profile.birthDateFuture": "The birth date cannot be in the future.",
       "user.profile.cbuInvalid": "The CBU is not valid.",
       "car.plate.alreadyExists": "A car with that plate already exists.",
-      "car.gallery.media.invalidType": "Only images or videos (mp4, webm, mov) are allowed.",
+      "car.gallery.media.invalidType": "Only JPG, PNG, GIF or WebP images, or MP4, WebM or MOV videos, are allowed.",
       "car.gallery.pictures.required": "Upload at least one photo for the car gallery (videos alone are not enough).",
       "car.gallery.tooManyItems": "The car gallery has more photos and videos than allowed.",
       "error.payloadTooLarge": "The submitted data is too large.",
