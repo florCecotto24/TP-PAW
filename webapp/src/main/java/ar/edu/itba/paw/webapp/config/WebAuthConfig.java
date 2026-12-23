@@ -156,7 +156,6 @@ public class WebAuthConfig {
                         .requestMatchers(new NegatedRequestMatcher(ant("/api/**"))).permitAll()
                         // CORS preflight (harmless when same-origin).
                         .requestMatchers(ant(HttpMethod.OPTIONS, "/api/**")).permitAll()
-                        .requestMatchers(ant(HttpMethod.HEAD, "/api"), ant(HttpMethod.HEAD, "/api/")).permitAll()
                         // Pending brands and models (?validated=false, ?pendingModels=true) are the admin
                         // moderation queue.
                         .requestMatchers(new PendingCatalogRequestMatcher()).hasRole(UserRole.ADMIN.name())
