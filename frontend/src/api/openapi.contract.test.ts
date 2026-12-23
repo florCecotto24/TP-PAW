@@ -425,6 +425,7 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(bookableFields).not.toContain('neighborhoodId');
     expect(publicUserFields).toContain('about');
     expect(publicUserFields).not.toContain('licenseValidated');
+    expect(publicUserFields).not.toContain('identityValidated');
     expect(publicUserFields).not.toContain('identityUploaded');
     expect(reviewCreateUsesReservationUri).toBe(true);
     expect(yaml).toContain('El catálogo admin se solicita con `status=all`.');
@@ -569,7 +570,18 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testUserContactDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'UserContactDto');
-    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'cbu', 'deleted', 'hasProfilePicture', 'links'];
+    const frontendShape = [
+      'forename',
+      'surname',
+      'email',
+      'phoneNumber',
+      'cbu',
+      'licenseValidated',
+      'identityValidated',
+      'deleted',
+      'hasProfilePicture',
+      'links',
+    ];
 
     // 2.Act
     frontendShape.sort();

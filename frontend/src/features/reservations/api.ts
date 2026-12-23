@@ -149,6 +149,9 @@ export interface UserContactView {
   phoneNumber?: string | null;
   /** CBU for the payment or the refund; null when not set or the account was deleted. */
   cbu?: string | null;
+  /** An admin validated the document; both false when the account was deleted. */
+  licenseValidated: boolean;
+  identityValidated: boolean;
   /** The account was deleted: no contact details, placeholder names. */
   deleted: boolean;
   hasProfilePicture?: boolean;

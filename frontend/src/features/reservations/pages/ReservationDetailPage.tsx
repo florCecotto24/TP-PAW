@@ -60,6 +60,16 @@ function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
   return reviews.some((r) => r.madeByRider === expectRider);
 }
 
+function DocumentStatusLine({ document, validated }: { document: 'license' | 'identity'; validated: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <p className="mb-1">
+      <span className="text-secondary">{t(`res.detail.counterparty.${document}`)}: </span>
+      {t(`res.detail.counterparty.${document}${validated ? 'Validated' : 'NotValidated'}`)}
+    </p>
+  );
+}
+
 export default function ReservationDetailPage() {
   const { t } = useTranslation();
   const { maxBillableDays, review: reviewConfig } = useClientConfig();
@@ -726,6 +736,12 @@ export default function ReservationDetailPage() {
                         <span className="text-secondary">{t('res.detail.counterparty.phone')}: </span>
                         <a href={`tel:${counterpartyQuery.data.phoneNumber}`}>{counterpartyQuery.data.phoneNumber}</a>
                       </p>
+                    ) : null}
+                    {!counterpartyQuery.data.deleted ? (
+                      <div className="small mb-3">
+                        <DocumentStatusLine document="license" validated={counterpartyQuery.data.licenseValidated} />
+                        <DocumentStatusLine document="identity" validated={counterpartyQuery.data.identityValidated} />
+                      </div>
                     ) : null}
                     {counterpartyProfileLink ? (
                       <Link

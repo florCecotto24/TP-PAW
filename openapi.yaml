@@ -341,9 +341,10 @@ paths:
           Es también la respuesta sin `Accept` o con un comodín.
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
           autorizado).
-        - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono y CBU, para quien tiene una
-          reserva con ese usuario (uno es el rider y el otro el dueño del auto; una cancelada cuenta
-          solo si hay que devolver el pago), el propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
+        - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono, CBU y si su licencia y
+          su documento de identidad están validados, para quien tiene una reserva con ese usuario (uno es el
+          rider y el otro el dueño del auto; una cancelada cuenta solo si hay que devolver el pago), el propio
+          usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:
@@ -3250,7 +3251,7 @@ components:
     UserContactDto:
       type: object
       description: >
-        Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
+        Datos de contacto y documentos validados (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
         reserva con el usuario (una cancelada cuenta solo si hay que devolver el pago), el propio usuario o
         un admin.
       properties:
@@ -3259,6 +3260,8 @@ components:
         email: { type: string, format: email, nullable: true, description: Null si la cuenta fue borrada. }
         phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
         cbu: { type: string, nullable: true, description: "CBU para transferir el pago (rider a dueño) o el reembolso (dueño a rider). Null si no lo cargó o si la cuenta fue borrada." }
+        licenseValidated: { type: boolean, description: True si un admin validó su licencia de conducir. False si la cuenta fue borrada. }
+        identityValidated: { type: boolean, description: True si un admin validó su documento de identidad. False si la cuenta fue borrada. }
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
         hasProfilePicture: { type: boolean, readOnly: true, description: "True si tiene foto: sin ella, el link existe y su GET da 404." }
         links:
