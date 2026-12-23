@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 
 /**
@@ -22,7 +21,6 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 @Component
 public class CarExhaustionRowProcessor {
 
-    private final CarDao carDao;
     private final CarAvailabilityService carAvailabilityService;
     private final CarService carService;
     private final CarListingPolicyService carListingPolicyService;
@@ -30,12 +28,10 @@ public class CarExhaustionRowProcessor {
 
     @Autowired
     public CarExhaustionRowProcessor(
-            final CarDao carDao,
             @Lazy final CarAvailabilityService carAvailabilityService,
             @Lazy final CarService carService,
             final CarListingPolicyService carListingPolicyService,
             @Lazy final ReservationService reservationService) {
-        this.carDao = carDao;
         this.carAvailabilityService = carAvailabilityService;
         this.carService = carService;
         this.carListingPolicyService = carListingPolicyService;
@@ -51,9 +47,9 @@ public class CarExhaustionRowProcessor {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean markUnavailableIfExhausted(final long carId, final Instant now) {
-        carDao.lockForReservationWrite(carId);
+        carService.lockForReservationWrite(carId);
         return hasNothingLeftToOffer(carId, now)
-                && carDao.updateCarStatusIfCurrent(carId, Car.Status.UNAVAILABLE, Car.Status.ACTIVE);
+                && carService.updateCarStatusIfCurrent(carId, Car.Status.UNAVAILABLE, Car.Status.ACTIVE);
     }
 
     /**
@@ -74,7 +70,7 @@ public class CarExhaustionRowProcessor {
     @Transactional
     public boolean republishIfBookable(final long carId, final Instant now) {
         carService.lockForStatusWrite(carId);
-        final Optional<Car> unavailable = carDao.getCarById(carId)
+        final Optional<Car> unavailable = carService.getCarById(carId)
                 .filter(car -> car.getStatus() == Car.Status.UNAVAILABLE);
         if (unavailable.isEmpty() || !hasBookableDay(carId, now)) {
             return false;
@@ -84,7 +80,7 @@ public class CarExhaustionRowProcessor {
                 carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()).isEmpty()
                         ? Car.Status.ACTIVE
                         : Car.Status.LACK_DOC;
-        return carDao.updateCarStatusIfCurrent(carId, next, Car.Status.UNAVAILABLE);
+        return carService.updateCarStatusIfCurrent(carId, next, Car.Status.UNAVAILABLE);
     }
 
     /** {@link #republishIfBookable} in its own transaction, for a caller whose own has just committed. */

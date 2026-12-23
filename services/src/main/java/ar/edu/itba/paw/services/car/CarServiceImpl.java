@@ -230,6 +230,19 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Long> findCarIdsByStatusAfter(final Car.Status status, final Long afterId, final int limit) {
+        return carDao.findCarIdsByStatusAfter(status, afterId, limit);
+    }
+
+    @Override
+    @Transactional
+    public boolean updateCarStatusIfCurrent(
+            final long carId, final Car.Status newStatus, final Car.Status expected) {
+        return carDao.updateCarStatusIfCurrent(carId, newStatus, expected);
+    }
+
+    @Override
     @Transactional
     public void lockForStatusWrite(final long carId) {
         carDao.getCarById(carId).ifPresent(car -> {
