@@ -12,6 +12,8 @@ import javax.persistence.PersistenceException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
@@ -454,6 +456,50 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3.Assert
         Assertions.assertEquals(0L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindUsersPaginatedFiltersBlockedAccounts() {
+        // 1.Arrange
+        final long blockedId = insertUser("blocked@test.com", UserBlockReason.ADMIN);
+        insertUser("active@test.com", null);
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, Boolean.TRUE, null, null);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+        Assertions.assertEquals(List.of(blockedId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @Test
+    void testFindUsersPaginatedFiltersUnblockedAccounts() {
+        // 1.Arrange
+        insertUser("blocked@test.com", UserBlockReason.ADMIN);
+        final long activeId = insertUser("active@test.com", null);
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, Boolean.FALSE, null, null);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+        Assertions.assertEquals(List.of(activeId), page.getContent().stream().map(User::getId).toList());
+    }
+
+    @ParameterizedTest
+    @EnumSource(UserRole.class)
+    void testFindUsersPaginatedFiltersByRole(final UserRole role) {
+        // 1.Arrange
+        final long adminId = insertAccount("admin@test.com", UserRole.ADMIN);
+        final long userId = insertAccount("user@test.com", UserRole.USER);
+        final long expectedId = role == UserRole.ADMIN ? adminId : userId;
+
+        // 2.Act
+        final Page<User> page = dao.findUsersPaginated(0, 10, null, role, null);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+        Assertions.assertEquals(List.of(expectedId), page.getContent().stream().map(User::getId).toList());
     }
 
     @Test
