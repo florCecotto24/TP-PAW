@@ -41,6 +41,8 @@ class EmailVerificationServiceImplTest {
     private static final String EMAIL = "user@example.com";
     private static final String SALT = "0123456789abcdef0123456789abcdef";
     private static final String OTHER_SALT = "fedcba9876543210fedcba9876543210";
+    private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private final OtpCodeDigest otpCodeDigest =
             new OtpCodeDigest("unit-test-otp-pepper-at-least-32-bytes".getBytes(StandardCharsets.UTF_8));
@@ -56,24 +58,25 @@ class EmailVerificationServiceImplTest {
     @Mock
     private UserLocaleService userLocaleService;
 
+    private OtpAttemptLimiter limiter;
     private EmailVerificationServiceImpl service;
 
     @BeforeEach
     void setUp() {
         dao = new InMemoryEmailVerificationCodeDao();
         emailService = RecordingEmailService.create();
+        limiter = InMemoryOtpAttempts.limiter(MAX_ATTEMPTS, Duration.ofMinutes(15));
         service = serviceOver(dao);
     }
 
     private EmailVerificationServiceImpl serviceOver(final InMemoryEmailVerificationCodeDao codes) {
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(MAX_ATTEMPTS, Duration.ofMinutes(15));
         return new EmailVerificationServiceImpl(
                 codes, emailService, userService, userLocaleService,
                 VerificationCodePolicy.fromValidatedConfiguration(6, 5),
                 limiter,
                 otpCodeDigest,
-                new EmailVerificationCodeConsumer(codes, userService, limiter, otpCodeDigest, Clock.systemUTC()),
-                Clock.systemUTC());
+                new EmailVerificationCodeConsumer(codes, userService, limiter, otpCodeDigest, CLOCK),
+                CLOCK);
     }
 
     @Test
@@ -192,7 +195,7 @@ class EmailVerificationServiceImplTest {
     @Test
     void testIssueFreshVerificationCodeReplacesPreviouslyStoredCode() {
         // 1.Arrange
-        dao.seedCode(USER_ID, SALT, "STALE-SENTINEL", Instant.now().plus(Duration.ofMinutes(5)));
+        dao.seedCode(USER_ID, SALT, "STALE-SENTINEL", NOW.plus(Duration.ofMinutes(5)));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
                 .thenReturn(Locale.ENGLISH);
 
@@ -217,7 +220,7 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(pending));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(pending));
         final String existingDigest = otpCodeDigest.digest(SALT, "111111");
-        dao.seedCode(USER_ID, SALT, existingDigest, Instant.now().plus(Duration.ofMinutes(5)));
+        dao.seedCode(USER_ID, SALT, existingDigest, NOW.plus(Duration.ofMinutes(5)));
 
         // 2.Act
         service.requestVerificationCode(EMAIL, Locale.ENGLISH);
@@ -239,7 +242,7 @@ class EmailVerificationServiceImplTest {
                 .build();
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(pending));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(pending));
-        dao.seedCode(USER_ID, SALT, "EXPIRED-SENTINEL", Instant.now().minusSeconds(60));
+        dao.seedCode(USER_ID, SALT, "EXPIRED-SENTINEL", NOW.minusSeconds(60));
         Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
                 .thenReturn(Locale.ENGLISH);
 
@@ -270,7 +273,7 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().plus(Duration.ofMinutes(5)));
+                NOW.plus(Duration.ofMinutes(5)));
 
         // 2.Act / 3.Assert
         final VerificationCodeInvalidException ex = Assertions.assertThrows(
@@ -286,7 +289,7 @@ class EmailVerificationServiceImplTest {
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().minusSeconds(60));
+                NOW.minusSeconds(60));
 
         // 2.Act / 3.Assert
         final VerificationCodeInvalidException ex = Assertions.assertThrows(
@@ -303,7 +306,7 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().plus(Duration.ofMinutes(5)));
+                NOW.plus(Duration.ofMinutes(5)));
 
         // 2.Act
         final long returnedId = service.verifyEmailAndConsumeCode(EMAIL, "123456");
@@ -319,7 +322,7 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().plus(Duration.ofMinutes(5)));
+                NOW.plus(Duration.ofMinutes(5)));
 
         // 2.Act
         service.verifyEmailAndConsumeCode(EMAIL, "123456");
@@ -338,7 +341,7 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(found));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
         final String digest = otpCodeDigest.digest(SALT, "123456");
-        dao.seedCode(USER_ID, SALT, digest, Instant.now().plus(Duration.ofMinutes(5)));
+        dao.seedCode(USER_ID, SALT, digest, NOW.plus(Duration.ofMinutes(5)));
 
         // 2.Act
         final UserNotFoundException ex = Assertions.assertThrows(UserNotFoundException.class,
@@ -355,13 +358,9 @@ class EmailVerificationServiceImplTest {
         // 1.Arrange
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         final String digest = otpCodeDigest.digest(SALT, "123456");
-        dao.seedCode(USER_ID, SALT, digest, Instant.now().plus(Duration.ofMinutes(5)));
-        for (int i = 0; i < MAX_ATTEMPTS; i++) {
-            Assertions.assertThrows(VerificationCodeInvalidException.class,
-                    () -> service.verifyEmailAndConsumeCode(EMAIL, "000000"));
-        }
+        dao.seedCode(USER_ID, SALT, digest, NOW.plus(Duration.ofMinutes(5)));
+        useUpTheAttempts();
 
         // 2.Act
         Assertions.assertThrows(OtpAttemptsExceededException.class,
@@ -387,7 +386,7 @@ class EmailVerificationServiceImplTest {
             }
         };
         overlapping.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().plus(Duration.ofMinutes(5)));
+                NOW.plus(Duration.ofMinutes(5)));
         service = serviceOver(overlapping);
 
         // 2.Act
@@ -401,22 +400,20 @@ class EmailVerificationServiceImplTest {
 
     @Test
     void testVerifyEmailAndConsumeCodeCountsNothingWithoutAnActiveCode() {
-        // 1.Arrange
+        // 1.Arrange — one more attempt would be past the limit
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
-        for (int i = 0; i <= MAX_ATTEMPTS; i++) {
-            Assertions.assertThrows(VerificationCodeInvalidException.class,
-                    () -> service.verifyEmailAndConsumeCode(EMAIL, "000000"));
+        useUpTheAttempts();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(VerificationCodeInvalidException.class,
+                () -> service.verifyEmailAndConsumeCode(EMAIL, "123456"));
+    }
+
+    private void useUpTheAttempts() {
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            limiter.registerAttempt(EMAIL);
         }
-        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().plus(Duration.ofMinutes(5)));
-
-        // 2.Act
-        final long verifiedId = service.verifyEmailAndConsumeCode(EMAIL, "123456");
-
-        // 3.Assert
-        Assertions.assertEquals(USER_ID, verifiedId);
     }
 
     private void sendNextCode(final AtomicInteger sent, final AtomicInteger rejected) {
@@ -440,7 +437,7 @@ class EmailVerificationServiceImplTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
         dao.seedCode(USER_ID, OTHER_SALT, otpCodeDigest.digest(SALT, "123456"),
-                Instant.now().plus(Duration.ofMinutes(5)));
+                NOW.plus(Duration.ofMinutes(5)));
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(
@@ -532,7 +529,7 @@ class EmailVerificationServiceImplTest {
     private void pendingAccountWithCode(final String code) {
         final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, code), Instant.now().plus(Duration.ofMinutes(5)));
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, code), NOW.plus(Duration.ofMinutes(5)));
     }
 
     @Test

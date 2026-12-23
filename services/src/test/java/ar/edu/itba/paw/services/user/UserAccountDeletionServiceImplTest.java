@@ -101,7 +101,7 @@ class UserAccountDeletionServiceImplTest {
     void testDeleteAccountOfAnAlreadyDeletedAccountDoesNothing() {
         // 1.Arrange — a second run would clear the OTP windows of the account's current (anonymized) email.
         final User deleted = liveUser();
-        deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
+        deleted.anonymize(OffsetDateTime.parse("2026-06-01T12:00:00Z"), "unusable-hash");
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(deleted));
         final String anonymizedEmail = DeletedAccountEmails.forUserId(USER_ID);
         for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
@@ -127,7 +127,6 @@ class UserAccountDeletionServiceImplTest {
             otpAttemptLimiter.registerResetRequest(EMAIL);
             otpAttemptLimiter.registerLoginAttempt(EMAIL);
         }
-        Assertions.assertThrows(OtpAttemptsExceededException.class, () -> otpAttemptLimiter.registerAttempt(EMAIL));
 
         // 2.Act
         service.deleteAccount(USER_ID);

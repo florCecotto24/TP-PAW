@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -59,6 +60,8 @@ import ar.edu.itba.paw.services.user.AdminService;
 @ExtendWith(MockitoExtension.class)
 public class UserServiceImplTest {
 
+    private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
+
     @Mock
     private UserDao userDao;
 
@@ -105,7 +108,7 @@ public class UserServiceImplTest {
                 userLocaleService,
                 InMemoryOtpAttempts.limiter(8, Duration.ofMinutes(15)),
                 new OtpCodeDigest("unit-test-otp-pepper-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)),
-                Clock.systemUTC());
+                Clock.fixed(NOW, ZoneOffset.UTC));
         userService = new UserServiceImpl(
                 userDao,
                 emailService,
@@ -118,14 +121,14 @@ public class UserServiceImplTest {
                 userReadinessService,
                 userLocaleService,
                 passwordResetService,
-                Clock.systemUTC());
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
     public void testPatchUserRejectsADeletedAccount() {
         // 1. Arrange
         final User deleted = User.identities(1L, "gone@test.com", "Gone", "User");
-        deleted.anonymize(OffsetDateTime.now(), "unusable-hash");
+        deleted.anonymize(OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), "unusable-hash");
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(deleted));
         Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
         Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
@@ -148,7 +151,7 @@ public class UserServiceImplTest {
                 .build();
         Mockito.when(userDao.findByEmail("test@test.com")).thenReturn(Optional.empty());
         Mockito.when(passwordEncoder.encode("password12")).thenReturn("ENC");
-        Mockito.when(userDao.createUser(Mockito.eq("test@test.com"), Mockito.eq("TestName"), Mockito.eq("TestSurname"), Mockito.eq("ENC")))
+        Mockito.when(userDao.createUser("test@test.com", "TestName", "TestSurname", "ENC"))
                 .thenReturn(user);
 
         // 2. Execute
@@ -213,7 +216,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         final User user = User.identities(1L, "u@mail.com", "A", "B");
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
-        final LocalDate future = LocalDate.now(AppTimezone.WALL_ZONE).plusDays(1);
+        final LocalDate future = LocalDate.ofInstant(NOW, AppTimezone.WALL_ZONE).plusDays(1);
 
         // 2. Execute and 3. Assert
         final InvalidProfileBirthDateException thrown = Assertions.assertThrows(InvalidProfileBirthDateException.class,
@@ -421,13 +424,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
         Mockito.when(userDao.findByEmail("newadmin@test.com")).thenReturn(Optional.empty());
         Mockito.when(userDao.createUser(
-                        Mockito.eq("newadmin@test.com"),
-                        Mockito.eq("New"),
-                        Mockito.eq("Admin"),
-                        Mockito.eq("HASH"),
-                        Mockito.eq(UserRole.ADMIN),
-                        Mockito.eq(true),
-                        Mockito.eq(10L)))
+                        "newadmin@test.com", "New", "Admin", "HASH", UserRole.ADMIN, true, 10L))
                 .thenReturn(created);
 
         // 2. Execute
@@ -539,13 +536,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
         Mockito.when(userDao.findByEmail("newadmin@test.com")).thenReturn(Optional.empty());
         Mockito.when(userDao.createUser(
-                        Mockito.eq("newadmin@test.com"),
-                        Mockito.eq("New"),
-                        Mockito.eq("Admin"),
-                        Mockito.eq("HASH"),
-                        Mockito.eq(UserRole.ADMIN),
-                        Mockito.eq(true),
-                        Mockito.eq(10L)))
+                        "newadmin@test.com", "New", "Admin", "HASH", UserRole.ADMIN, true, 10L))
                 .thenReturn(created);
 
         // 2. Execute
@@ -659,7 +650,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(user));
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("wrong-pass", "ENC")).thenReturn(false);
-        passwordResetCodes.seedCode(1L, "0123456789abcdef0123456789abcdef", "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
+        passwordResetCodes.seedCode(1L, "0123456789abcdef0123456789abcdef", "RESET-DIGEST", NOW.plus(Duration.ofMinutes(5)));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("wrong-pass", "brand-new-pass", "brand-new-pass")
                 .build();
@@ -684,7 +675,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.findByEmailForAuthentication("a@test.com")).thenReturn(Optional.of(user));
         Mockito.when(passwordEncoder.matches("current-pass", "ENC")).thenReturn(true);
         Mockito.when(passwordEncoder.encode("brand-new-pass")).thenReturn("NEW-ENC");
-        passwordResetCodes.seedCode(1L, "0123456789abcdef0123456789abcdef", "RESET-DIGEST", Instant.now().plus(Duration.ofMinutes(5)));
+        passwordResetCodes.seedCode(1L, "0123456789abcdef0123456789abcdef", "RESET-DIGEST", NOW.plus(Duration.ofMinutes(5)));
         final UserPatchCommand patch = UserPatchCommand.builder()
                 .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
                 .build();

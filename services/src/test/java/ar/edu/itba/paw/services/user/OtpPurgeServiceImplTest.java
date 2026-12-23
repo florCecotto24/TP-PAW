@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services.user;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
 import org.junit.jupiter.api.Assertions;
@@ -14,6 +15,9 @@ import ar.edu.itba.paw.services.support.InMemoryOtpAttemptWindowDao;
 
 class OtpPurgeServiceImplTest {
 
+    private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
     private InMemoryOtpAttemptWindowDao windows;
     private OtpPurgeServiceImpl service;
 
@@ -21,19 +25,18 @@ class OtpPurgeServiceImplTest {
     void setUp() {
         windows = new InMemoryOtpAttemptWindowDao();
         final OtpAttemptLimiter limiter =
-                new OtpAttemptLimiter(new StandardEnvironment(), windows, new OtpFailureRecorder(windows), Clock.systemUTC());
+                new OtpAttemptLimiter(new StandardEnvironment(), windows, new OtpFailureRecorder(windows), CLOCK);
         service = new OtpPurgeServiceImpl(Mockito.mock(PasswordResetService.class),
-                Mockito.mock(EmailVerificationService.class), limiter, Clock.systemUTC());
+                Mockito.mock(EmailVerificationService.class), limiter, CLOCK);
     }
 
     @Test
     void testPurgeExpiredKeepsAResetWindowThatOutlivesTheLockoutWindow() {
         // 1.Arrange
-        final Instant now = Instant.now();
-        windows.seedWindow("a@example.com", now.minus(20, ChronoUnit.MINUTES));
-        windows.seedWindow("login:a@example.com", now.minus(10, ChronoUnit.MINUTES));
-        windows.seedWindow("reset:a@example.com", now.minus(30, ChronoUnit.MINUTES));
-        windows.seedWindow("reset:b@example.com", now.minus(61, ChronoUnit.MINUTES));
+        windows.seedWindow("a@example.com", NOW.minus(20, ChronoUnit.MINUTES));
+        windows.seedWindow("login:a@example.com", NOW.minus(10, ChronoUnit.MINUTES));
+        windows.seedWindow("reset:a@example.com", NOW.minus(30, ChronoUnit.MINUTES));
+        windows.seedWindow("reset:b@example.com", NOW.minus(61, ChronoUnit.MINUTES));
 
         // 2.Act
         service.purgeExpired();
