@@ -11,12 +11,13 @@ public final class ReservationMessageHasContentValidator
 
     @Override
     public boolean isValid(final ReservationMessageCreateForm form, final ConstraintValidatorContext context) {
-        if (form == null) {
-            return false;
-        }
-        if (form.isHasAttachment()) {
+        if (form != null && (form.isHasAttachment() || (form.getBody() != null && !form.getBody().isBlank()))) {
             return true;
         }
-        return form.getBody() != null && !form.getBody().isBlank();
+        context.disableDefaultConstraintViolation();
+        context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("body")
+                .addConstraintViolation();
+        return false;
     }
 }

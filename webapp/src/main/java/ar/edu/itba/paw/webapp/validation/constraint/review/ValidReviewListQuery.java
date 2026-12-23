@@ -21,7 +21,7 @@ import ar.edu.itba.paw.webapp.validation.review.ValidReviewListQueryValidator;
 @Constraint(validatedBy = ValidReviewListQueryValidator.class)
 public @interface ValidReviewListQuery {
 
-    String message() default "{validation.review.list.filter.required}";
+    String message() default "{validation.review.list.filter.exclusive}";
 
     Class<?>[] groups() default {};
 

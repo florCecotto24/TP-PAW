@@ -11,9 +11,17 @@ public final class AvailabilityPatchHasFieldValidator
 
     @Override
     public boolean isValid(final AvailabilityCreateForm form, final ConstraintValidatorContext context) {
-        if (form == null) {
-            return false;
+        if (form != null && hasField(form)) {
+            return true;
         }
+        context.disableDefaultConstraintViolation();
+        context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("body")
+                .addConstraintViolation();
+        return false;
+    }
+
+    private static boolean hasField(final AvailabilityCreateForm form) {
         return form.getStartDate() != null
                 || form.getEndDate() != null
                 || form.getDayPrice() != null

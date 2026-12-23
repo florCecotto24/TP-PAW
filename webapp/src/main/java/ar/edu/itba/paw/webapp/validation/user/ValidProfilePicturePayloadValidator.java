@@ -34,31 +34,33 @@ public final class ValidProfilePicturePayloadValidator
     @Override
     public boolean isValid(final ProfilePictureRestForm form, final ConstraintValidatorContext context) {
         if (form == null || form.getBytes() == null || form.getBytes().length == 0) {
+            emit(context, context.getDefaultConstraintMessageTemplate());
             return false;
         }
         final String contentType = form.getContentType();
         if (contentType == null || !Image.isImageContentType(contentType)) {
-            emit(context, "profile.picture.notImage");
+            emit(context, context.getDefaultConstraintMessageTemplate());
             return false;
         }
         final long max = imageService.getMaxImageBytes();
         if (form.getBytes().length > max) {
             final long maxMb = imageService.getMaxImageMegabytesRoundedUp();
-            context.disableDefaultConstraintViolation();
             final Locale locale = LocaleContextHolder.getLocale();
             final String message = messageSource.getMessage(
                     MessageKeys.IMAGE_FILE_TOO_LARGE,
                     new Object[] { maxMb },
                     MessageKeys.IMAGE_FILE_TOO_LARGE,
                     locale);
-            context.buildConstraintViolationWithTemplate(message).addConstraintViolation();
+            emit(context, message);
             return false;
         }
         return true;
     }
 
-    private static void emit(final ConstraintValidatorContext context, final String key) {
+    private static void emit(final ConstraintValidatorContext context, final String messageTemplate) {
         context.disableDefaultConstraintViolation();
-        context.buildConstraintViolationWithTemplate("{" + key + "}").addConstraintViolation();
+        context.buildConstraintViolationWithTemplate(messageTemplate)
+                .addPropertyNode("body")
+                .addConstraintViolation();
     }
 }

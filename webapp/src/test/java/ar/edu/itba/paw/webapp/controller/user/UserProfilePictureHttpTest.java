@@ -309,6 +309,7 @@ class UserProfilePictureHttpTest {
         final String answer = response.getContentAsString(StandardCharsets.UTF_8);
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertTrue(answer.contains(message), answer);
+        assertTrue(answer.contains("\"field\":\"body\""), answer);
     }
 
     @Test

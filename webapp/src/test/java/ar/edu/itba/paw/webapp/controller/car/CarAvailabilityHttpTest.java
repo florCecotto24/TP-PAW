@@ -381,6 +381,19 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
     }
 
     @Test
+    void testAnEditWithoutFieldsIsRejectedOnTheBody() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(availabilityPath(periodId), "{}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("body", JSON.readTree(response.getContentAsString()).at("/errors/0/field").asText());
+    }
+
+    @Test
     void testARejectedEditSaysWhyInTheRequestLanguage() throws Exception {
         // 1.Arrange — a neighborhood that does not exist
         final long periodId = insertPeriod(1, month.lengthOfMonth(), 0, neighborhoodId());

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Set;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -157,6 +158,20 @@ class ReviewsHttpTest {
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals("1", response.getHeader("X-Total-Count"));
         assertEquals(1, json(response).size());
+    }
+
+    @Test
+    void testTwoFiltersAreNamedInTheError() throws Exception {
+        // 1.Arrange
+        final String query = "car=/api/cars/" + carId + "&recipient=/api/users/" + ownerId;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(Set.of("car", "recipient"), Set.copyOf(json(response).path("errors").findValuesAsText("field")));
     }
 
     @ParameterizedTest

@@ -170,6 +170,21 @@ class ReservationMessageListHttpTest {
     }
 
     @Test
+    void testAMessageWithoutTextOrFileIsRejectedOnTheBody() throws Exception {
+        // 1.Arrange — a blank text and no file
+        final String body = "--chat\r\nContent-Disposition: form-data; name=\"body\"\r\n\r\n \r\n--chat--\r\n";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post("/reservations/" + reservationId + "/messages",
+                "multipart/form-data; boundary=chat", body,
+                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"field\":\"body\""));
+    }
+
+    @Test
     void testAMessageOfAnotherReservationIsABadRequest() throws Exception {
         // 1.Arrange — a URN that names another reservation's chat
 
