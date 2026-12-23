@@ -28,7 +28,7 @@ import org.testcontainers.DockerClientFactory;
 @EnabledIf("dockerAvailable")
 class CarRatingAveragePostgresIT {
 
-    private static final String MIGRATION = "db/migration/V75__cars_rating_from_riders_only.sql";
+    private static final String MIGRATION = "db/migration/V74__cars_rating_from_riders_only.sql";
     private static final OffsetDateTime START = OffsetDateTime.parse("2026-07-01T13:00:00Z");
 
     @Autowired
