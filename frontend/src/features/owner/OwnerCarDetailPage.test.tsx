@@ -129,6 +129,16 @@ describe('OwnerCarDetailPage', () => {
     await waitFor(() => expect(input).toHaveFocus());
   });
 
+  it('testAMinimumLongerThanAPeriodShowsWhyItWasNotSaved', async () => {
+    // 1.Arrange / 2.Act
+    const alert = await saveAnswered(400, { status: 400, code: 'car.minRentalDays.exceedsPeriod' });
+
+    // 3.Assert
+    expect(alert).toHaveTextContent(
+      'El mínimo de días supera la duración de uno o más períodos de disponibilidad.');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+  });
+
   it.each([
     ['another field', 400, { status: 400, errors: [{ field: 'body', message: 'Inválido' }] }],
     ['a server error', 500, { status: 500 }],

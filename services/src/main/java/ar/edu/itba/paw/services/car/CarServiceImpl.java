@@ -639,6 +639,10 @@ public class CarServiceImpl implements CarService {
         if (days < 1) {
             throw new CarValidationException(MessageKeys.CAR_MIN_RENTAL_DAYS_INVALID);
         }
+        // Only a higher minimum can leave a period too short: sending the same one again is not a change.
+        if (carDao.getCarById(carId).filter(car -> days > car.getMinimumRentalDays()).isPresent()) {
+            carAvailabilityService.requireMinimumFitsPeriods(carId, days);
+        }
         carDao.updateMinimumRentalDays(carId, days);
     }
 

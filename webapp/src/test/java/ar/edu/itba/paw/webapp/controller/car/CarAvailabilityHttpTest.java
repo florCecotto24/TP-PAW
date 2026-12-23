@@ -655,6 +655,72 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
     }
 
+    @Test
+    void testRaisingTheMinimumAboveAPeriodStillOfferedIsRejected() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 5, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchCar("{\"minimumRentalDays\": 6}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("car.minRentalDays.exceedsPeriod",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(1, minimumRentalDays());
+    }
+
+    @Test
+    void testTheMinimumMayBeAsLongAsTheShortestPeriod() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 5, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchCar("{\"minimumRentalDays\": 5}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(5, minimumRentalDays());
+    }
+
+    @Test
+    void testAPeriodThatEndedDoesNotLimitTheMinimum() throws Exception {
+        // 1.Arrange
+        month = month.minusMonths(4);
+        insertPeriod(1, 5, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchCar("{\"minimumRentalDays\": 10}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(10, minimumRentalDays());
+    }
+
+    @Test
+    void testSendingTheSameMinimumAgainWithAShorterPeriodIsAccepted() throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 2, 0);
+        jdbcTemplate.update("UPDATE cars SET minimum_rental_days = 3");
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patchCar("{\"description\": \"Updated\", \"minimumRentalDays\": 3}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("Updated", jdbcTemplate.queryForObject("SELECT description FROM cars", String.class));
+    }
+
+    private MockHttpServletResponse patchCar(final String body) throws Exception {
+        return api.patch("/cars/" + carId(), VndMediaType.CAR_V1_JSON, body,
+                VndMediaType.CAR_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private int minimumRentalDays() {
+        return jdbcTemplate.queryForObject("SELECT minimum_rental_days FROM cars", Integer.class);
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "POST   | false | {\"kind\": \"withdrawn\", \"startDate\": \"DAY\", \"endDate\": \"DAY\"}",

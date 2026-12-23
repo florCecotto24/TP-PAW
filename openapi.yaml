@@ -1140,7 +1140,9 @@ paths:
           Un admin no hace en un auto ajeno los cambios del dueño (`paused`, o `active` sobre `paused`): 403.
         - Soft-delete / desactivación → solo `DELETE /cars/{id}` (PATCH
           `status: deactivated` responde 409).
-        - Descripción / minimumRentalDays cuando vienen en el body (owner o admin).
+        - Descripción / minimumRentalDays cuando vienen en el body (owner o admin). El mínimo no puede
+          subir por encima de lo que dura un período vigente de hoy en adelante: 400
+          `car.minRentalDays.exceedsPeriod`.
         - `modelUri` le da modelo a un auto que no tiene (el suyo fue rechazado); con modelo, 409
           `car.model.alreadySet`. Acepta los mismos modelos que `POST /cars`: uno pendiente que elige un
           admin queda aprobado, y uno que no existe da 404. Si era lo último que le faltaba a un auto

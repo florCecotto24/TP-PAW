@@ -74,6 +74,15 @@ public interface CarAvailabilityService {
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
 
     /**
+     * Checks a new minimum of rental days against the periods of the car that still decide some day from today on: a
+     * rider could not book one shorter than it. Periods that ended do not count.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when one of them is shorter
+     *         ({@link ar.edu.itba.paw.exception.MessageKeys#CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD})
+     */
+    void requireMinimumFitsPeriods(long carId, int minimumRentalDays);
+
+    /**
      * Withdraws a current period: its row stops being one, and the days it decided are no longer offered. Days a
      * newer period decides keep that period. The row is deleted, unless a reservation was priced with it (its
      * pickup snapshot): then it stays, covered. Where an offered row would decide one of those days again, a

@@ -202,6 +202,19 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public void requireMinimumFitsPeriods(final long carId, final int minimumRentalDays) {
+        final LocalDate today = LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE));
+        final List<CarAvailability> rows = carAvailabilityDao.findByCarIdsEndingOnOrAfter(List.of(carId), today);
+        final List<AvailabilityPeriod> periods = rows.stream()
+                .filter(row -> row.getKind() == CarAvailability.Kind.OFFERED)
+                .filter(row -> decidesSomeDayFrom(today, row, rows))
+                .map(row -> AvailabilityPeriod.of(row.getStartInclusive(), row.getEndInclusive()))
+                .toList();
+        CarAvailabilityCalendarMath.validateMinimumRentalDaysAgainstPeriods(minimumRentalDays, periods);
+    }
+
+    @Override
     @Transactional
     public void applyOwnerWithdrawByCar(final long carId, final long availabilityId) {
         requireCar(carId);
@@ -481,8 +494,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     }
 
     /**
-     * New dates have to leave room for the minimum of the car, as when publishing. A period the owner left shorter by
-     * raising that minimum keeps its dates, so its price can still change.
+     * New dates have to leave room for the minimum of the car, as when publishing. A period stored shorter than that
+     * minimum keeps its dates, so its price can still change.
      */
     private static void validateEditedLength(final CarAvailability current, final AvailabilityPeriod edited) {
         if (edited.getStartInclusive().equals(current.getStartInclusive())
@@ -550,6 +563,14 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
                 days.removeIf(day -> covers(other, day));
             }
         }
+    }
+
+    private static boolean decidesSomeDayFrom(
+            final LocalDate firstDay, final CarAvailability row, final List<CarAvailability> carRows) {
+        final LocalDate start = row.getStartInclusive().isBefore(firstDay) ? firstDay : row.getStartInclusive();
+        final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(start, row.getEndInclusive());
+        removeDaysDecidedByNewerRows(days, row, carRows);
+        return !days.isEmpty();
     }
 
     private static boolean covers(final CarAvailability row, final LocalDate day) {

@@ -191,6 +191,7 @@ public class CarAvailabilityServiceImplTest {
     private static final OffsetDateTime NEWER = OLDER.plusDays(1);
     private static final BigDecimal NEW_PRICE = new BigDecimal("120.00");
     private static final Instant NOW = OLDER.toInstant();
+    private static final LocalDate TODAY = LocalDate.of(2030, 1, 1);
     private static final Neighborhood NEIGHBORHOOD = new Neighborhood(7L, "Palermo");
 
     private static LocalDate aug(final int day) {
@@ -429,8 +430,48 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
+    public void testAMinimumLongerThanAPeriodStillOfferedIsRejected() {
+        // 1. Arrange
+        givenRowsFromToday(row(1L, aug(1), aug(31), OLDER), row(2L, aug(10), aug(12), NEWER));
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.requireMinimumFitsPeriods(CAR_ID, 4));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD, ex.getMessageCode());
+        Assertions.assertArrayEquals(new Object[]{4}, ex.getMessageArgs());
+    }
+
+    @Test
+    public void testAMinimumIsNotComparedWithAPeriodCoveredByNewerOnes() {
+        // 1. Arrange - period 2 decides every day of period 1
+        givenRowsFromToday(row(1L, aug(10), aug(12), OLDER), row(2L, aug(1), aug(31), NEWER));
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> carAvailabilityService.requireMinimumFitsPeriods(CAR_ID, 4));
+    }
+
+    @Test
+    public void testAMinimumIsNotComparedWithAPeriodWhoseDaysLeftAreWithdrawn() {
+        // 1. Arrange - only the last day of the period is left, and it is withdrawn
+        final CarAvailability withdrawn = CarAvailability.builder()
+                .id(2L).car(car(CAR_ID)).startInclusive(TODAY).endInclusive(TODAY)
+                .kind(CarAvailability.Kind.WITHDRAWN).createdAt(NEWER)
+                .build();
+        givenRowsFromToday(row(1L, TODAY.minusDays(1), TODAY, OLDER), withdrawn);
+
+        // 2. Act / 3. Assert
+        Assertions.assertDoesNotThrow(() -> carAvailabilityService.requireMinimumFitsPeriods(CAR_ID, 4));
+    }
+
+    private void givenRowsFromToday(final CarAvailability... rows) {
+        Mockito.when(carAvailabilityDao.findByCarIdsEndingOnOrAfter(List.of(CAR_ID), TODAY)).thenReturn(List.of(rows));
+    }
+
+    @Test
     public void testThePriceOfAPeriodShorterThanTheMinimumCanStillChange() {
-        // 1. Arrange - the owner raised the minimum after publishing it, and only the dates must check it
+        // 1. Arrange - a period stored before the minimum was checked against it: only the dates must check it
         final CarAvailability period = row(1L, aug(10), aug(12), OLDER);
         period.getCar().setMinimumRentalDays(5);
         givenCarRows(period);
