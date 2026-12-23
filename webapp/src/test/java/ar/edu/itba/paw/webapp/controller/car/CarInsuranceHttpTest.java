@@ -116,6 +116,20 @@ class CarInsuranceHttpTest {
     }
 
     @Test
+    void testTheDocumentIsDownloadedWithTheNameTheServerGivesIt() throws Exception {
+        // 1.Arrange — the client sends a name of its own
+        api.put("/cars/" + carId() + "/insurance", PDF, POLICY.getBytes(StandardCharsets.UTF_8), null,
+                ApiHttpClient.basic(OWNER, PASSWORD), request -> request.addHeader("X-Ryden-Filename", "mine.pdf"));
+
+        // 2.Act
+        final MockHttpServletResponse response = send("GET", null, null);
+
+        // 3.Assert
+        assertTrue(response.getHeader("Content-Disposition").contains("insurance.pdf"),
+                response.getHeader("Content-Disposition"));
+    }
+
+    @Test
     void testReplacingTheDocumentAnswersNoContent() throws Exception {
         // 1.Arrange
         insertInsurance();
