@@ -404,6 +404,7 @@ describe('openapi.yaml contract (frontend)', () => {
     // 3.Assert
     expect(bookableFields).toContain('links');
     expect(bookableFields).not.toContain('neighborhoodId');
+    expect(publicUserFields).toContain('about');
     expect(publicUserFields).not.toContain('licenseValidated');
     expect(publicUserFields).not.toContain('identityUploaded');
     expect(reviewCreateUsesReservationUri).toBe(true);

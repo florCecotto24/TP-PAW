@@ -98,6 +98,17 @@ describe('PublicProfilePage', () => {
     expect(screen.queryByText(/Deleted user/)).not.toBeInTheDocument();
   });
 
+  it('testProfileShowsWhatTheUserWroteAboutThemselves', async () => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockResolvedValue(userDto({ about: 'Alquilo mi auto los fines de semana' }));
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByText('Alquilo mi auto los fines de semana')).toBeInTheDocument();
+  });
+
   it.each([
     [1, '1 reseña'],
     [2, '2 reseñas'],

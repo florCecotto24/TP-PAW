@@ -55,6 +55,7 @@ class UserContactHttpTest {
     private static final String ADMIN = "admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String PHONE = "1155550000";
+    private static final String ABOUT = "I rent my car on weekends";
     private static final long MISSING_USER_ID = 999_999L;
 
     @Autowired
@@ -112,6 +113,18 @@ class UserContactHttpTest {
         // 3.Assert
         assertAnswered(VndMediaType.USER_V1_JSON, response);
         assertTrue(json(response).path("email").isMissingNode());
+    }
+
+    @Test
+    void testThePublicProfileTellsWhatTheUserWroteAboutThemselves() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE users SET about = ? WHERE email = ?", ABOUT, OWNER);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(userPath(OWNER), VndMediaType.USER_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(ABOUT, json(response).path("about").asText());
     }
 
     @ParameterizedTest

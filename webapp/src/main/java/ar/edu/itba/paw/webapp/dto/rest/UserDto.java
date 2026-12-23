@@ -15,6 +15,7 @@ public final class UserDto {
 
     private String forename;
     private String surname;
+    private String about;
     private String memberSince;
     private boolean deleted;
     private BigDecimal ratingAsRider;
@@ -32,6 +33,7 @@ public final class UserDto {
         final UserDto dto = new UserDto();
         dto.forename = user.getForename();
         dto.surname = user.getSurname();
+        dto.about = user.getAbout().orElse(null);
         dto.memberSince = user.getMemberSince().map(Object::toString).orElse(null);
         dto.deleted = user.isDeleted();
         dto.ratingAsOwner = ratingAsOwner;
@@ -54,6 +56,14 @@ public final class UserDto {
 
     public void setSurname(final String surname) {
         this.surname = surname;
+    }
+
+    public String getAbout() {
+        return about;
+    }
+
+    public void setAbout(final String about) {
+        this.about = about;
     }
 
     public String getMemberSince() {
