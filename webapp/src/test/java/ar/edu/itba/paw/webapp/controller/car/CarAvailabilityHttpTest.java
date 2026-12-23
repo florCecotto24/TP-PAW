@@ -651,6 +651,18 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
     }
 
     @Test
+    void testAPeriodWithoutItsStartDateSaysSo() throws Exception {
+        // 1.Arrange — no startDate
+
+        // 2.Act
+        final MockHttpServletResponse response = postAvailability(
+                "{\"kind\": \"withdrawn\", \"endDate\": \"" + month.atDay(5) + "\"}");
+
+        // 3.Assert
+        assertTrue(response.getContentAsString().contains("la fecha de inicio."), response.getContentAsString());
+    }
+
+    @Test
     void testTheOfferedSegmentsNeedASession() throws Exception {
         // 1.Arrange
         insertPeriod(1, 20, 0);

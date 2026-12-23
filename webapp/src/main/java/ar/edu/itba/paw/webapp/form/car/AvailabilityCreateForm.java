@@ -34,11 +34,15 @@ public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
     @Null(message = "{validation.availability.kind.fixed}", groups = ValidationGroups.OnPatchAvailability.class)
     private String kind;
 
-    @NotNull(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
+    @NotNull(
+            message = "{validation.availability.startDate.notNull}",
+            groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate startDate;
 
-    @NotNull(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
+    @NotNull(
+            message = "{validation.availability.endDate.notNull}",
+            groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnWithdrawAvailability.class})
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate endDate;
 

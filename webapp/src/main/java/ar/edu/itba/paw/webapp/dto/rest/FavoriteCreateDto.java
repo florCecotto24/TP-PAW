@@ -7,7 +7,7 @@ import javax.validation.constraints.NotBlank;
  */
 public final class FavoriteCreateDto {
 
-    @NotBlank
+    @NotBlank(message = "{validation.favorite.car.notBlank}")
     private String car;
 
     public FavoriteCreateDto() {
