@@ -18,16 +18,28 @@ Node.js is **not required** on the build machine: the `frontend` module download
 
 ### Environment properties (required)
 
-Startup **requires** **`.properties`** files that are **not** in the repository (they are `.gitignore`d). **Create them from the matching `.example`** files in the same directory:
+Startup **requires** a few values that are **not** in the repository: the database, the JWT secret, the OTP pepper, the SMTP password and the public URL. The usual way is a **`.properties`** file (`.gitignore`d), **created from the matching `.example`** in the same directory:
 
 | Profile / use case | File to create | Template |
 |--------------------|-----------------|----------|
 | Local development (`-Dspring.profiles.active=local`, e.g. `mvn jetty:run` on the webapp module) | `webapp/src/main/resources/application/application-local.properties` | `application-local.properties.example` |
 | Deployment (without the `local` profile, e.g. Tomcat on Pampero) | `webapp/src/main/resources/application/application-deployed.properties` | `application-deployed.properties.example` |
 
-Those files hold JDBC settings, SMTP password, JWT secret, OTP pepper, and `mail.app.base.url`, in addition to shared settings in committed `application.properties`. Without the `.properties` file for the active profile, the Spring context will not start.
+Those files hold JDBC settings, SMTP password, JWT secret, OTP pepper, and `mail.app.base.url`, in addition to shared settings in committed `application.properties`. Without those values the Spring context will not start.
 
-The WAR packages `application-deployed.properties` (Tomcat on Pampero reads it from `WEB-INF/classes`, which is never served) and excludes `application-local.properties`. Whoever builds the delivery WAR must set a strong `app.security.jwt.secret` and a different, equally strong `app.security.otp.pepper` (at least 256 random bits each) in their `application-deployed.properties`; without either of them, or with one shorter than 32 bytes or containing `change-me`, the application does not start.
+The WAR of a clean clone (`mvn clean package`, nothing to edit) also starts without `application-deployed.properties`: give the server the same values as environment variables, or as `-D` system properties with the name of each property. Either of them wins over the file.
+
+| Environment variable | Property |
+|----------------------|----------|
+| `SPRING_DATASOURCE_URL` | `spring.datasource.url` |
+| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` |
+| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` |
+| `APP_SECURITY_JWT_SECRET` | `app.security.jwt.secret` |
+| `APP_SECURITY_OTP_PEPPER` | `app.security.otp.pepper` |
+| `MAIL_SERVER_PASSWORD` | `mail.server.password` |
+| `MAIL_APP_BASE_URL` | `mail.app.base.url` |
+
+The WAR packages `application-deployed.properties` (Tomcat on Pampero reads it from `WEB-INF/classes`, which is never served) and excludes `application-local.properties`. Whoever builds the delivery WAR must set a strong `app.security.jwt.secret` and a different, equally strong `app.security.otp.pepper` (at least 256 random bits each) in their `application-deployed.properties` (or in the variables above); without either of them, or with one shorter than 32 bytes or containing `change-me`, the application does not start.
 
 ## Build and run (from repository root)
 
