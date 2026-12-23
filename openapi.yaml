@@ -889,7 +889,8 @@ paths:
           description: >
             URN canónica de un auto (`GET /cars/{id}`): devuelve autos activos
             similares a ese (misma categoría, sin incluirlo), los mejor calificados
-            primero, como resúmenes. La URI completa se publica en
+            primero, como resúmenes. Un auto sin modelo no tiene categoría y no
+            trae ninguno (`204`). La URI completa se publica en
             `car.links.similar`. `pageSize` vale 4 por defecto y como máximo. URN
             inválida → `400`.
         - name: category

@@ -21,7 +21,7 @@ public interface CarSearchService {
 
     /**
      * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
-     * browse: active cars with some day still offered.
+     * browse: active cars with some day still offered. Empty when {@code carId} has no model, and so no type.
      */
     Page<CarCardWithMarket> findSimilarCarCards(long carId, int page, int pageSize);
 

@@ -115,6 +115,24 @@ class CarSearchJpaDaoMarketTest extends CarSearchDaoTestSupport {
     }
 
     @Test
+    void testFindSimilarCarCardsIsEmptyForACarWithoutAModel() {
+        // 1. Arrange — the reference car lost its model, so it has no type to compare with.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long referenceId = insertCar(
+                ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertOfferedCar("COR002", modelId, "100.00");
+        jdbcTemplate.update("UPDATE cars SET model_id = NULL WHERE id = ?", referenceId);
+
+        // 2. Act
+        final Page<CarCard> similar =
+                dao.findSimilarCarCards(referenceId, 0, 10, LocalDate.of(2026, 6, 2));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(), idsOf(similar));
+        Assertions.assertEquals(0L, similar.getTotalItems());
+    }
+
+    @Test
     void testFindSimilarCarCardsBringsOnePageAndTheTotalOfTheType() {
         // 1. Arrange — three similar cars, rated from the last to the first, and one of another type.
         final long modelId = insertModel("Toyota", "Corolla");

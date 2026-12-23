@@ -17,7 +17,10 @@ import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
  */
 public interface CarSearchDao {
 
-    /** Public browse: page of the cars of the same type as {@code carId}, without it, best rated first. */
+    /**
+     * Public browse: page of the cars of the same type as {@code carId}, without it, best rated first. Empty when
+     * {@code carId} has no model, and so no type.
+     */
     Page<CarCard> findSimilarCarCards(long carId, int page, int pageSize, LocalDate browseWallDate);
 
     /**

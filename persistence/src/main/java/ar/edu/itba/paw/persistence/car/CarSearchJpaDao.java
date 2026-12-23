@@ -70,18 +70,17 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .getResultList()
                 .stream()
                 .findFirst();
-        if (anchorOpt.isEmpty()) {
+        // A car without a model has no type, so no other car is similar to it.
+        final Car.Type refType = anchorOpt.map(Car::getType).orElse(null);
+        if (refType == null) {
             return new Page<>(List.of(), Math.max(0, page), Math.max(1, pageSize), 0L);
         }
-        final Car.Type refType = anchorOpt.get().getType();
         final Map<String, Object> params = new HashMap<>();
         final StringBuilder fromWhere = new StringBuilder(browseFromWhere(params, browseWallDate, null))
-                .append("AND c.id <> :carId ");
+                .append("AND c.id <> :carId ")
+                .append("AND UPPER(cm.type) = :refType ");
         params.put("carId", carId);
-        if (refType != null) {
-            fromWhere.append("AND UPPER(cm.type) = :refType ");
-            params.put("refType", refType.name());
-        }
+        params.put("refType", refType.name());
         return loadCarCardsPage(
                 fromWhere.toString(), params, "c.rating_avg DESC NULLS LAST, c.id ASC", page, pageSize);
     }
