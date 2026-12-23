@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,6 +115,15 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
                 reservationId, carId, Timestamp.from(createdAt.toInstant()), rating, comment);
     }
 
+    private void attachImage(final long reviewId) {
+        jdbcTemplate.update(
+                "INSERT INTO images (image_name, content_type, byte_array) VALUES (?, 'image/png', ?)",
+                "review-" + reviewId + ".png", new byte[] {1, 2, 3});
+        final Long imageId = jdbcTemplate.queryForObject(
+                "SELECT id FROM images WHERE image_name = ?", Long.class, "review-" + reviewId + ".png");
+        jdbcTemplate.update("UPDATE reviews SET image_id = ? WHERE id = ?", imageId, reviewId);
+    }
+
     private long reviewIdFor(final long reservationId, final boolean madeByRider) {
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM reviews WHERE reservation_id = ? AND made_by_rider = ?",
@@ -140,6 +150,23 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(
                 List.of(reviewIdFor(olderReservation, false), reviewIdFor(olderReservation, true)),
                 page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindPublicReviewsKnowsTheImageWithoutReadingItsBytes() {
+        // 1.Arrange
+        final long carId = insertCar("PUBIMG1");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(reservationId, carId, 5, "with photo", OffsetDateTime.parse("2026-07-01T10:00:00Z"));
+        attachImage(reviewIdFor(reservationId, true));
+
+        // 2.Act
+        final Review review = dao.findPublicReviews(0, 10).getContent().get(0);
+
+        // 3.Assert
+        final PersistenceUnitUtil loaded = em.getEntityManagerFactory().getPersistenceUnitUtil();
+        Assertions.assertTrue(review.getImage().isPresent());
+        Assertions.assertFalse(loaded.isLoaded(review, "image"));
     }
 
     @Test

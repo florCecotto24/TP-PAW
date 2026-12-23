@@ -62,7 +62,6 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "JOIN FETCH res.car c "
                                 + "JOIN FETCH c.owner "
                                 + "JOIN FETCH res.rider "
-                                + "LEFT JOIN FETCH r.image "
                                 + "WHERE r.id = :reviewId",
                         Review.class)
                 .setParameter("reviewId", reviewId)
@@ -78,7 +77,6 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "JOIN FETCH res.car c "
                                 + "JOIN FETCH c.owner "
                                 + "JOIN FETCH res.rider "
-                                + "LEFT JOIN FETCH r.image "
                                 + "WHERE res.id = :reservationId",
                         Review.class)
                 .setParameter("reservationId", reservationId)
@@ -115,7 +113,6 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "JOIN FETCH res.rider rider "
                                 + "JOIN FETCH res.car c "
                                 + "JOIN FETCH c.owner owner "
-                                + "LEFT JOIN FETCH r.image img "
                                 + "WHERE r.id IN :ids",
                         Review.class)
                 .setParameter("ids", ids)
@@ -178,7 +175,6 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "JOIN FETCH res.rider rider "
                                 + "JOIN FETCH res.car c "
                                 + "JOIN FETCH c.owner owner "
-                                + "LEFT JOIN FETCH r.image img "
                                 + "WHERE r.id IN :ids",
                         Review.class)
                 .setParameter("ids", ids)
@@ -219,7 +215,6 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "JOIN FETCH res.rider rider "
                                 + "JOIN FETCH res.car c "
                                 + "JOIN FETCH c.owner owner "
-                                + "LEFT JOIN FETCH r.image img "
                                 + "WHERE r.id IN :ids",
                         Review.class)
                 .setParameter("ids", ids)
@@ -347,7 +342,6 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "JOIN FETCH res.rider rider "
                                 + "JOIN FETCH res.car c "
                                 + "JOIN FETCH c.owner owner "
-                                + "LEFT JOIN FETCH r.image "
                                 + "WHERE r.id IN :ids",
                         Review.class)
                 .setParameter("ids", ids)
