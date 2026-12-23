@@ -14,7 +14,9 @@ export interface DetailReservationPanelProps {
   marketInsight?: { averagePrice: number; sampleCount: number } | null;
   maxBillableDays: number;
   minimumRentalDays?: number | null;
-  blockReason?: 'owner' | 'blocked' | 'noDates' | null;
+  blockReason?: 'owner' | 'loadError' | 'blocked' | 'noDates' | null;
+  /** Asks for the dates again when they failed to load. */
+  onRetry?: () => void;
   similarHref?: string;
   /** Slot for the inline Flatpickr calendar (rendered after the anchor input). */
   calendarSlot?: ReactNode;
@@ -80,6 +82,7 @@ export default function DetailReservationPanel({
   maxBillableDays,
   minimumRentalDays,
   blockReason = null,
+  onRetry,
   similarHref,
   calendarSlot,
   fromDateTime = '',
@@ -144,6 +147,14 @@ export default function DetailReservationPanel({
         <Button variant="primary" withArrow href={myCarDetail(carId)}>
           {t('detailReservationPanel.owner.manage')}
         </Button>
+      </Notice>
+    );
+  } else if (blockReason === 'loadError') {
+    body = (
+      <Notice icon="bi-exclamation-triangle" title={t('browse.detail.availabilityError')}>
+        <button type="button" className="btn btn-light" onClick={onRetry}>
+          {t('apiError.retry')}
+        </button>
       </Notice>
     );
   } else if (blockReason === 'noDates') {

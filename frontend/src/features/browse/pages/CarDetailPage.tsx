@@ -108,6 +108,7 @@ function CarDetail() {
   const blockReason = reservationBlockReason({
     viewerIsOwner: isOwnerRequesting,
     viewerBlocked: currentUser?.blocked === true,
+    loadFailed: segmentsQuery.isLoadingError,
     hasSegments: segmentsQuery.isLoading || (segmentsQuery.data ?? []).some((s) => s.to >= today),
   });
   const { minPrice, variable: priceFrom } = priceSummary(toBookableSegments(segmentsQuery.data), today);
@@ -208,6 +209,7 @@ function CarDetail() {
           <DetailAvailabilityList
             segments={segmentsQuery.data ?? []}
             loading={segmentsQuery.isLoading}
+            failed={segmentsQuery.isLoadingError}
           />
 
           <DetailReviews

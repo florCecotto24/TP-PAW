@@ -137,6 +137,34 @@ describe('CarDetailPage', () => {
     expect(pickupDate()).toBe('');
   });
 
+  it('testAFailedAvailabilityLoadIsNotShownAsNoPeriods', async () => {
+    // 1.Arrange
+    answerWithTwoCars();
+    vi.mocked(sessionClient.get).mockRejectedValue(new ApiError(500));
+
+    // 2.Act
+    renderPage();
+    const errors = await screen.findAllByText('No se pudo cargar la disponibilidad.');
+
+    // 3.Assert
+    expect(errors).toHaveLength(2);
+    expect(screen.queryByText('Sin períodos disponibles.')).toBeNull();
+  });
+
+  it('testRetryingAFailedAvailabilityLoadShowsTheCalendar', async () => {
+    // 1.Arrange
+    answerWithTwoCars();
+    vi.mocked(sessionClient.get).mockRejectedValueOnce(new ApiError(500));
+    renderPage();
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+
+    // 2.Act
+    fireEvent.click(retry);
+
+    // 3.Assert
+    await waitFor(() => expect(pickupDate()).toBe(''));
+  });
+
   it.each([
     ['ThePreviewAsksForTheReviewsItShows', '/cars/999999', 4],
     ['TheListAsksForAWholePage', '/cars/999999?reviewsView=list', 6],

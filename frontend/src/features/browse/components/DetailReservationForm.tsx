@@ -172,6 +172,7 @@ export default function DetailReservationForm({
         maxBillableDays={maxBillableDays}
         minimumRentalDays={minimumRentalDays}
         blockReason={blockReason}
+        onRetry={() => void segmentsQuery.refetch()}
         similarHref={similarHref}
         calendarSlot={
           segmentsQuery.isLoading ? (

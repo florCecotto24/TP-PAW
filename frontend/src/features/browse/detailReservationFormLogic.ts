@@ -294,19 +294,25 @@ export function groupTotalByPrice(dayPrices: number[]): GroupedTotal {
   return { groups, total };
 }
 
-export type ReservationBlockReason = 'owner' | 'blocked' | 'noDates';
+export type ReservationBlockReason = 'owner' | 'loadError' | 'blocked' | 'noDates';
 
-/** Why the viewer can't book this car, if they can't: the owner first, then a blocked account, then no dates. */
+/**
+ * Why the viewer can't book this car, if they can't: the owner first, then dates that failed to load,
+ * then a blocked account, then no dates.
+ */
 export function reservationBlockReason({
   viewerIsOwner,
   viewerBlocked,
+  loadFailed,
   hasSegments,
 }: {
   viewerIsOwner: boolean;
   viewerBlocked: boolean;
+  loadFailed: boolean;
   hasSegments: boolean;
 }): ReservationBlockReason | null {
   if (viewerIsOwner) return 'owner';
+  if (loadFailed) return 'loadError';
   if (viewerBlocked) return 'blocked';
   if (!hasSegments) return 'noDates';
   return null;
