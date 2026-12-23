@@ -1410,7 +1410,9 @@ paths:
           description: >-
             Hay reservas activas en los días que se quitan (`carAvailability.editConflict`) o en los que se
             agregan (`carAvailability.publishConflict`), o el auto está `deactivated`
-            (`car.invalidStatusTransition`).
+            (`car.invalidStatusTransition`). Agregar días pide además lo mismo que ofrecer un período: un auto con
+            modelo (`car.activate.modelRequired`) ya validado (`car.create.modelPending`) y en un estado que
+            admita períodos (`car.invalidStatusTransition`).
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
