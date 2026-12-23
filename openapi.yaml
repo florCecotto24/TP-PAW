@@ -25,6 +25,8 @@ openapi: 3.0.3
 #   - Una ruta mal escrita (con `//`, `;` o `%25`) y un verbo que no es de los
 #     habituales de HTTP (por ejemplo, PROPFIND) dan 400 con `code`
 #     `error.requestRejected`.
+#   - Una cabecera del pedido que no se puede leer (por ejemplo, `If-None-Match`
+#     sin comillas) da 400 con `code` `error.invalidRequestParameter`.
 #   - Lo que sólo el dueño de un auto (o un admin) puede hacer con él o con sus
 #     sub-recursos da 403 a quien ve el auto y no puede hacerlo, y 404 a quien no
 #     lo ve: un auto que no está activo, o de un dueño bloqueado, sólo lo ven su
