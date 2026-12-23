@@ -31,7 +31,7 @@ public final class CarPrivateDto {
     private String createdAt;
     private CarLinksDto links;
 
-    public CarPrivateDto() {
+    private CarPrivateDto() {
     }
 
     public static CarPrivateDto from(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
@@ -59,111 +59,55 @@ public final class CarPrivateDto {
         return plate;
     }
 
-    public void setPlate(final String plate) {
-        this.plate = plate;
-    }
-
     public Integer getYear() {
         return year;
-    }
-
-    public void setYear(final Integer year) {
-        this.year = year;
     }
 
     public String getPowertrain() {
         return powertrain;
     }
 
-    public void setPowertrain(final String powertrain) {
-        this.powertrain = powertrain;
-    }
-
     public String getTransmission() {
         return transmission;
-    }
-
-    public void setTransmission(final String transmission) {
-        this.transmission = transmission;
     }
 
     public String getType() {
         return type;
     }
 
-    public void setType(final String type) {
-        this.type = type;
-    }
-
     public String getStatus() {
         return status;
-    }
-
-    public void setStatus(final String status) {
-        this.status = status;
     }
 
     public String getDescription() {
         return description;
     }
 
-    public void setDescription(final String description) {
-        this.description = description;
-    }
-
     public int getMinimumRentalDays() {
         return minimumRentalDays;
-    }
-
-    public void setMinimumRentalDays(final int minimumRentalDays) {
-        this.minimumRentalDays = minimumRentalDays;
     }
 
     public BigDecimal getRatingAvg() {
         return ratingAvg;
     }
 
-    public void setRatingAvg(final BigDecimal ratingAvg) {
-        this.ratingAvg = ratingAvg;
-    }
-
     public String getBrandName() {
         return brandName;
-    }
-
-    public void setBrandName(final String brandName) {
-        this.brandName = brandName;
     }
 
     public String getModelName() {
         return modelName;
     }
 
-    public void setModelName(final String modelName) {
-        this.modelName = modelName;
-    }
-
     public boolean getHasInsurance() {
         return hasInsurance;
-    }
-
-    public void setHasInsurance(final boolean hasInsurance) {
-        this.hasInsurance = hasInsurance;
     }
 
     public String getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(final String createdAt) {
-        this.createdAt = createdAt;
-    }
-
     public CarLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final CarLinksDto links) {
-        this.links = links;
     }
 }

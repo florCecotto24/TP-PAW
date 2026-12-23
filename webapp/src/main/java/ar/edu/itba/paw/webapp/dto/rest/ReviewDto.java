@@ -18,7 +18,7 @@ public final class ReviewDto {
     private String createdAt;
     private ReviewLinksDto links;
 
-    public ReviewDto() {
+    private ReviewDto() {
     }
 
     public static ReviewDto from(final Review review, final UriInfo uriInfo) {
@@ -46,39 +46,19 @@ public final class ReviewDto {
         return rating;
     }
 
-    public void setRating(final Integer rating) {
-        this.rating = rating;
-    }
-
     public String getComment() {
         return comment;
-    }
-
-    public void setComment(final String comment) {
-        this.comment = comment;
     }
 
     public boolean isMadeByRider() {
         return madeByRider;
     }
 
-    public void setMadeByRider(final boolean madeByRider) {
-        this.madeByRider = madeByRider;
-    }
-
     public String getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(final String createdAt) {
-        this.createdAt = createdAt;
-    }
-
     public ReviewLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final ReviewLinksDto links) {
-        this.links = links;
     }
 }

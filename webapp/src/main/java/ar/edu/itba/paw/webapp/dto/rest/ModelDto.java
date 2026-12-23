@@ -15,7 +15,7 @@ public final class ModelDto {
     private boolean validated;
     private ModelLinksDto links;
 
-    public ModelDto() {
+    private ModelDto() {
     }
 
     public static ModelDto from(final CarModel model, final UriInfo uriInfo) {
@@ -36,39 +36,19 @@ public final class ModelDto {
         return name;
     }
 
-    public void setName(final String name) {
-        this.name = name;
-    }
-
     public String getType() {
         return type;
-    }
-
-    public void setType(final String type) {
-        this.type = type;
     }
 
     public String getBrandName() {
         return brandName;
     }
 
-    public void setBrandName(final String brandName) {
-        this.brandName = brandName;
-    }
-
     public boolean isValidated() {
         return validated;
     }
 
-    public void setValidated(final boolean validated) {
-        this.validated = validated;
-    }
-
     public ModelLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final ModelLinksDto links) {
-        this.links = links;
     }
 }

@@ -20,7 +20,7 @@ public final class AvailabilityPrivateDto {
     private String startPointNumber;
     private String kind;
 
-    public AvailabilityPrivateDto() {
+    private AvailabilityPrivateDto() {
     }
 
     public static AvailabilityPrivateDto from(final CarAvailability availability, final UriInfo uriInfo) {
@@ -35,23 +35,11 @@ public final class AvailabilityPrivateDto {
         return availability;
     }
 
-    public void setAvailability(final AvailabilityDto availability) {
-        this.availability = availability;
-    }
-
     public String getStartPointNumber() {
         return startPointNumber;
     }
 
-    public void setStartPointNumber(final String startPointNumber) {
-        this.startPointNumber = startPointNumber;
-    }
-
     public String getKind() {
         return kind;
-    }
-
-    public void setKind(final String kind) {
-        this.kind = kind;
     }
 }

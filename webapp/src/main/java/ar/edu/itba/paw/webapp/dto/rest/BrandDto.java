@@ -11,7 +11,7 @@ public final class BrandDto {
     private boolean validated;
     private BrandLinksDto links;
 
-    public BrandDto() {
+    private BrandDto() {
     }
 
     public static BrandDto from(final CarBrand brand, final UriInfo uriInfo) {
@@ -27,23 +27,11 @@ public final class BrandDto {
         return name;
     }
 
-    public void setName(final String name) {
-        this.name = name;
-    }
-
     public boolean isValidated() {
         return validated;
     }
 
-    public void setValidated(final boolean validated) {
-        this.validated = validated;
-    }
-
     public BrandLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final BrandLinksDto links) {
-        this.links = links;
     }
 }

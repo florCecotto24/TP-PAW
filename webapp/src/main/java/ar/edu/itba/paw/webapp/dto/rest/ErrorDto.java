@@ -11,7 +11,7 @@ public final class ErrorDto {
     private String code;
     private String message;
 
-    public ErrorDto() {
+    private ErrorDto() {
     }
 
     public static ErrorDto of(final int status, final String code, final String message) {
@@ -30,23 +30,11 @@ public final class ErrorDto {
         return status;
     }
 
-    public void setStatus(final int status) {
-        this.status = status;
-    }
-
     public String getCode() {
         return code;
     }
 
-    public void setCode(final String code) {
-        this.code = code;
-    }
-
     public String getMessage() {
         return message;
-    }
-
-    public void setMessage(final String message) {
-        this.message = message;
     }
 }

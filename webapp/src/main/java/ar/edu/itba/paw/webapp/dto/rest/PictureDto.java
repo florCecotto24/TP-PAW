@@ -14,7 +14,7 @@ public final class PictureDto {
     private String contentType;
     private PictureLinksDto links;
 
-    public PictureDto() {
+    private PictureDto() {
     }
 
     public static PictureDto from(final CarPicture picture, final UriInfo uriInfo) {
@@ -64,31 +64,15 @@ public final class PictureDto {
         return displayOrder;
     }
 
-    public void setDisplayOrder(final int displayOrder) {
-        this.displayOrder = displayOrder;
-    }
-
     public String getKind() {
         return kind;
-    }
-
-    public void setKind(final String kind) {
-        this.kind = kind;
     }
 
     public String getContentType() {
         return contentType;
     }
 
-    public void setContentType(final String contentType) {
-        this.contentType = contentType;
-    }
-
     public PictureLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final PictureLinksDto links) {
-        this.links = links;
     }
 }

@@ -16,7 +16,7 @@ public final class PriceMarketInsightDto {
     private long sampleCount;
     private PriceMarketInsightLinksDto links;
 
-    public PriceMarketInsightDto() {
+    private PriceMarketInsightDto() {
     }
 
     /** {@code self} is the requested URL: its query says which car the statistics leave out. */
@@ -36,39 +36,19 @@ public final class PriceMarketInsightDto {
         return minPrice;
     }
 
-    public void setMinPrice(final BigDecimal minPrice) {
-        this.minPrice = minPrice;
-    }
-
     public BigDecimal getMaxPrice() {
         return maxPrice;
-    }
-
-    public void setMaxPrice(final BigDecimal maxPrice) {
-        this.maxPrice = maxPrice;
     }
 
     public BigDecimal getAveragePrice() {
         return averagePrice;
     }
 
-    public void setAveragePrice(final BigDecimal averagePrice) {
-        this.averagePrice = averagePrice;
-    }
-
     public long getSampleCount() {
         return sampleCount;
     }
 
-    public void setSampleCount(final long sampleCount) {
-        this.sampleCount = sampleCount;
-    }
-
     public PriceMarketInsightLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final PriceMarketInsightLinksDto links) {
-        this.links = links;
     }
 }

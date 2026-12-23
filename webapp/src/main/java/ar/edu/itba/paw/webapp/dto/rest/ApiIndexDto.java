@@ -20,7 +20,7 @@ public final class ApiIndexDto {
     private ApiIndexLinksDto links;
     private Map<String, ResourceDescriptor> resources = new LinkedHashMap<>();
 
-    public ApiIndexDto() {
+    private ApiIndexDto() {
     }
 
     public static ApiIndexDto from(final UriInfo uriInfo) {
@@ -97,10 +97,6 @@ public final class ApiIndexDto {
         return resources;
     }
 
-    public void setResources(final Map<String, ResourceDescriptor> resources) {
-        this.resources = resources;
-    }
-
     /** One top-level collection: absolute {@code href}, its GET query params and the body types it takes by verb. */
     public static final class ResourceDescriptor {
 
@@ -109,8 +105,7 @@ public final class ApiIndexDto {
         private List<String> queryParams;
         private Map<String, List<String>> accepts;
 
-        /** Jackson / Bean Validation no-arg constructor. */
-        public ResourceDescriptor() {
+        private ResourceDescriptor() {
         }
 
         public static ResourceDescriptor of(
@@ -130,32 +125,16 @@ public final class ApiIndexDto {
             return href;
         }
 
-        public void setHref(final String href) {
-            this.href = href;
-        }
-
         public String getItemTemplate() {
             return itemTemplate;
-        }
-
-        public void setItemTemplate(final String itemTemplate) {
-            this.itemTemplate = itemTemplate;
         }
 
         public List<String> getQueryParams() {
             return queryParams;
         }
 
-        public void setQueryParams(final List<String> queryParams) {
-            this.queryParams = queryParams;
-        }
-
         public Map<String, List<String>> getAccepts() {
             return accepts;
-        }
-
-        public void setAccepts(final Map<String, List<String>> accepts) {
-            this.accepts = accepts;
         }
     }
 }

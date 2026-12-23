@@ -24,7 +24,7 @@ public final class AvailabilityDto {
     private String checkOutTime;
     private AvailabilityLinksDto links;
 
-    public AvailabilityDto() {
+    private AvailabilityDto() {
     }
 
     public static AvailabilityDto fromPublic(final CarAvailability availability, final UriInfo uriInfo) {
@@ -49,55 +49,27 @@ public final class AvailabilityDto {
         return startDate;
     }
 
-    public void setStartDate(final String startDate) {
-        this.startDate = startDate;
-    }
-
     public String getEndDate() {
         return endDate;
-    }
-
-    public void setEndDate(final String endDate) {
-        this.endDate = endDate;
     }
 
     public BigDecimal getDayPrice() {
         return dayPrice;
     }
 
-    public void setDayPrice(final BigDecimal dayPrice) {
-        this.dayPrice = dayPrice;
-    }
-
     public String getStartPointStreet() {
         return startPointStreet;
-    }
-
-    public void setStartPointStreet(final String startPointStreet) {
-        this.startPointStreet = startPointStreet;
     }
 
     public String getCheckInTime() {
         return checkInTime;
     }
 
-    public void setCheckInTime(final String checkInTime) {
-        this.checkInTime = checkInTime;
-    }
-
     public String getCheckOutTime() {
         return checkOutTime;
     }
 
-    public void setCheckOutTime(final String checkOutTime) {
-        this.checkOutTime = checkOutTime;
-    }
-
     public AvailabilityLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final AvailabilityLinksDto links) {
-        this.links = links;
     }
 }

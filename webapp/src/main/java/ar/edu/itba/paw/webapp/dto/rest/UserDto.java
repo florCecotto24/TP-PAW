@@ -23,7 +23,7 @@ public final class UserDto {
     private BigDecimal ratingAsOwner;
     private UserLinksDto links;
 
-    public UserDto() {
+    private UserDto() {
     }
 
     public static UserDto fromPublic(
@@ -48,71 +48,35 @@ public final class UserDto {
         return forename;
     }
 
-    public void setForename(final String forename) {
-        this.forename = forename;
-    }
-
     public String getSurname() {
         return surname;
-    }
-
-    public void setSurname(final String surname) {
-        this.surname = surname;
     }
 
     public String getAbout() {
         return about;
     }
 
-    public void setAbout(final String about) {
-        this.about = about;
-    }
-
     public String getMemberSince() {
         return memberSince;
-    }
-
-    public void setMemberSince(final String memberSince) {
-        this.memberSince = memberSince;
     }
 
     public boolean isDeleted() {
         return deleted;
     }
 
-    public void setDeleted(final boolean deleted) {
-        this.deleted = deleted;
-    }
-
     public boolean getHasProfilePicture() {
         return hasProfilePicture;
-    }
-
-    public void setHasProfilePicture(final boolean hasProfilePicture) {
-        this.hasProfilePicture = hasProfilePicture;
     }
 
     public BigDecimal getRatingAsRider() {
         return ratingAsRider;
     }
 
-    public void setRatingAsRider(final BigDecimal ratingAsRider) {
-        this.ratingAsRider = ratingAsRider;
-    }
-
     public BigDecimal getRatingAsOwner() {
         return ratingAsOwner;
     }
 
-    public void setRatingAsOwner(final BigDecimal ratingAsOwner) {
-        this.ratingAsOwner = ratingAsOwner;
-    }
-
     public UserLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final UserLinksDto links) {
-        this.links = links;
     }
 }

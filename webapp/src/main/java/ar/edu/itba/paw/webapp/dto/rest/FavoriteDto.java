@@ -18,7 +18,7 @@ public final class FavoriteDto {
     private String createdAt;
     private FavoriteLinksDto links;
 
-    public FavoriteDto() {
+    private FavoriteDto() {
     }
 
     public static FavoriteDto from(final FavCar favorite, final UriInfo uriInfo) {
@@ -37,15 +37,7 @@ public final class FavoriteDto {
         return createdAt;
     }
 
-    public void setCreatedAt(final String createdAt) {
-        this.createdAt = createdAt;
-    }
-
     public FavoriteLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final FavoriteLinksDto links) {
-        this.links = links;
     }
 }

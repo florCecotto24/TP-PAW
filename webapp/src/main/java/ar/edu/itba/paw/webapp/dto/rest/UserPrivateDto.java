@@ -40,7 +40,7 @@ public final class UserPrivateDto {
     private BigDecimal ratingAsOwner;
     private UserLinksDto links;
 
-    public UserPrivateDto() {
+    private UserPrivateDto() {
     }
 
     public static Builder builder(final User user, final UriInfo uriInfo) {
@@ -125,136 +125,68 @@ public final class UserPrivateDto {
         return forename;
     }
 
-    public void setForename(final String forename) {
-        this.forename = forename;
-    }
-
     public String getSurname() {
         return surname;
-    }
-
-    public void setSurname(final String surname) {
-        this.surname = surname;
     }
 
     public String getEmail() {
         return email;
     }
 
-    public void setEmail(final String email) {
-        this.email = email;
-    }
-
     public String getPhoneNumber() {
         return phoneNumber;
-    }
-
-    public void setPhoneNumber(final String phoneNumber) {
-        this.phoneNumber = phoneNumber;
     }
 
     public String getBirthDate() {
         return birthDate;
     }
 
-    public void setBirthDate(final String birthDate) {
-        this.birthDate = birthDate;
-    }
-
     public String getAbout() {
         return about;
-    }
-
-    public void setAbout(final String about) {
-        this.about = about;
     }
 
     public String getCbu() {
         return cbu;
     }
 
-    public void setCbu(final String cbu) {
-        this.cbu = cbu;
-    }
-
     public String getMemberSince() {
         return memberSince;
-    }
-
-    public void setMemberSince(final String memberSince) {
-        this.memberSince = memberSince;
     }
 
     public String getLatestLocale() {
         return latestLocale;
     }
 
-    public void setLatestLocale(final String latestLocale) {
-        this.latestLocale = latestLocale;
-    }
-
     public Boolean getEmailVerified() {
         return emailVerified;
-    }
-
-    public void setEmailVerified(final Boolean emailVerified) {
-        this.emailVerified = emailVerified;
     }
 
     public boolean isLicenseValidated() {
         return licenseValidated;
     }
 
-    public void setLicenseValidated(final boolean licenseValidated) {
-        this.licenseValidated = licenseValidated;
-    }
-
     public boolean isIdentityValidated() {
         return identityValidated;
-    }
-
-    public void setIdentityValidated(final boolean identityValidated) {
-        this.identityValidated = identityValidated;
     }
 
     public boolean isLicenseUploaded() {
         return licenseUploaded;
     }
 
-    public void setLicenseUploaded(final boolean licenseUploaded) {
-        this.licenseUploaded = licenseUploaded;
-    }
-
     public boolean isIdentityUploaded() {
         return identityUploaded;
-    }
-
-    public void setIdentityUploaded(final boolean identityUploaded) {
-        this.identityUploaded = identityUploaded;
     }
 
     public boolean getHasProfilePicture() {
         return hasProfilePicture;
     }
 
-    public void setHasProfilePicture(final boolean hasProfilePicture) {
-        this.hasProfilePicture = hasProfilePicture;
-    }
-
     public boolean isBlocked() {
         return blocked;
     }
 
-    public void setBlocked(final boolean blocked) {
-        this.blocked = blocked;
-    }
-
     public String getBlockReason() {
         return blockReason;
-    }
-
-    public void setBlockReason(final String blockReason) {
-        this.blockReason = blockReason;
     }
 
     /** Reservations with an overdue refund proof; 0 unless the account is blocked for that reason. */
@@ -262,47 +194,23 @@ public final class UserPrivateDto {
         return overdueRefundProofCount;
     }
 
-    public void setOverdueRefundProofCount(final int overdueRefundProofCount) {
-        this.overdueRefundProofCount = overdueRefundProofCount;
-    }
-
     public boolean isDeleted() {
         return deleted;
-    }
-
-    public void setDeleted(final boolean deleted) {
-        this.deleted = deleted;
     }
 
     public String getRole() {
         return role;
     }
 
-    public void setRole(final String role) {
-        this.role = role;
-    }
-
     public BigDecimal getRatingAsRider() {
         return ratingAsRider;
-    }
-
-    public void setRatingAsRider(final BigDecimal ratingAsRider) {
-        this.ratingAsRider = ratingAsRider;
     }
 
     public BigDecimal getRatingAsOwner() {
         return ratingAsOwner;
     }
 
-    public void setRatingAsOwner(final BigDecimal ratingAsOwner) {
-        this.ratingAsOwner = ratingAsOwner;
-    }
-
     public UserLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final UserLinksDto links) {
-        this.links = links;
     }
 }

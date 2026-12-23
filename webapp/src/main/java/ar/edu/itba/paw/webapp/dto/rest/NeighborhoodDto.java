@@ -10,7 +10,7 @@ public final class NeighborhoodDto {
     private String name;
     private NeighborhoodLinksDto links;
 
-    public NeighborhoodDto() {
+    private NeighborhoodDto() {
     }
 
     public static NeighborhoodDto from(final Neighborhood neighborhood, final UriInfo uriInfo) {
@@ -26,15 +26,7 @@ public final class NeighborhoodDto {
         return name;
     }
 
-    public void setName(final String name) {
-        this.name = name;
-    }
-
     public NeighborhoodLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final NeighborhoodLinksDto links) {
-        this.links = links;
     }
 }

@@ -19,7 +19,7 @@ public final class BookableSegmentDto {
     private String location;
     private AvailabilityLinksDto links;
 
-    public BookableSegmentDto() {
+    private BookableSegmentDto() {
     }
 
     public static BookableSegmentDto from(
@@ -57,55 +57,27 @@ public final class BookableSegmentDto {
         return from;
     }
 
-    public void setFrom(final String from) {
-        this.from = from;
-    }
-
     public String getTo() {
         return to;
-    }
-
-    public void setTo(final String to) {
-        this.to = to;
     }
 
     public BigDecimal getDayPrice() {
         return dayPrice;
     }
 
-    public void setDayPrice(final BigDecimal dayPrice) {
-        this.dayPrice = dayPrice;
-    }
-
     public String getCheckInTime() {
         return checkInTime;
-    }
-
-    public void setCheckInTime(final String checkInTime) {
-        this.checkInTime = checkInTime;
     }
 
     public String getCheckOutTime() {
         return checkOutTime;
     }
 
-    public void setCheckOutTime(final String checkOutTime) {
-        this.checkOutTime = checkOutTime;
-    }
-
     public String getLocation() {
         return location;
     }
 
-    public void setLocation(final String location) {
-        this.location = location;
-    }
-
     public AvailabilityLinksDto getLinks() {
         return links;
-    }
-
-    public void setLinks(final AvailabilityLinksDto links) {
-        this.links = links;
     }
 }
