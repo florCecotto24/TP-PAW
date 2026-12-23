@@ -10,10 +10,8 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
  * Money side of the reservation lifecycle: rider payment receipts, owner refund proofs,
  * the scheduled jobs that chase missing payment / refund evidence, and the owner blocking
  * sweep triggered by overdue refunds. The rest of the rental flow lives in
- * {@link ReservationWorkflowService}.
- *
- * The legacy {@link ReservationService} facade still exposes this surface to existing
- * callers; new consumers should depend on this interface directly.
+ * {@link ReservationWorkflowService}. {@link ReservationService} also exposes these operations; new
+ * consumers should depend on this interface directly.
  */
 public interface ReservationPaymentService {
 

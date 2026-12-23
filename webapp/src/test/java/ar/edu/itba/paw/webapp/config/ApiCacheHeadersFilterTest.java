@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -57,14 +56,21 @@ class ApiCacheHeadersFilterTest {
     @BeforeEach
     void setUp() {
         headers = new MultivaluedHashMap<>();
-        lenient().when(requestContext.getMethod()).thenReturn("GET");
-        lenient().when(responseContext.getMediaType()).thenReturn(MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON));
-        lenient().when(responseContext.getHeaders()).thenAnswer(invocation -> headers);
+        when(responseContext.getHeaders()).thenAnswer(invocation -> headers);
     }
 
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+    }
+
+    private void givenGet() {
+        when(requestContext.getMethod()).thenReturn("GET");
+    }
+
+    private void givenJsonGet() {
+        givenGet();
+        when(responseContext.getMediaType()).thenReturn(MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON));
     }
 
     private static void authenticateAnonymous() {
@@ -95,6 +101,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testAnonymousJsonGetUsesNoStoreAndVariesOnAcceptAndAuthorization() {
         // 1.Arrange
+        givenJsonGet();
         authenticateAnonymous();
 
         // 2.Act
@@ -108,6 +115,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testAuthenticatedJsonGetUsesPrivateNoCache() {
         // 1.Arrange
+        givenJsonGet();
         authenticateUser();
 
         // 2.Act
@@ -121,6 +129,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testAuthorizationHeaderAloneMakesJsonGetPrivate() {
         // 1.Arrange — a Bearer the filter chain did not accept still makes the response caller-specific
+        givenJsonGet();
         authenticateAnonymous();
         sendBearer();
 
@@ -134,6 +143,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testConditionalJsonForAuthenticatedCallerBecomesPrivate() {
         // 1.Arrange — GET /cars/{id} sets its own policy and ETag
+        givenGet();
         authenticateUser();
         sendBearer();
         final Response response = ConditionalJsonResponses.okOrNotModified(
@@ -153,6 +163,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testConditionalJsonForAnonymousCallerStaysSharedButVariesOnAuthorization() {
         // 1.Arrange
+        givenGet();
         authenticateAnonymous();
         final Response response = ConditionalJsonResponses.okOrNotModified(
                 requestWithoutMatchingEtag("car-7-detail-1"), "car-7-detail-1", VndMediaType.CAR_V1_JSON, () -> "{}");
@@ -170,6 +181,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testBinaryForAuthenticatedCallerBecomesPrivate() {
         // 1.Arrange — car pictures and profile pictures share CacheableBinaryResponses.of
+        givenGet();
         authenticateUser();
         sendBearer();
         final BinaryContent content = new BinaryContent(new byte[] {1, 2, 3}, "image/png", "car.png");
@@ -193,6 +205,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testStringPolicyForAuthenticatedCallerGetsPrivatePrepended() {
         // 1.Arrange
+        givenGet();
         authenticateUser();
         headers.putSingle(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate");
 
@@ -207,6 +220,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testStringPolicyForAnonymousCallerIsKept() {
         // 1.Arrange
+        givenGet();
         authenticateAnonymous();
         headers.putSingle(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate");
 
@@ -221,6 +235,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testIssuedTokensForceNoStoreOverTheResourcePolicy() {
         // 1.Arrange — Bearer <refresh> on GET /cars/{id}: the 200 carries a new token pair
+        givenGet();
         authenticateUser();
         markTokensIssued();
         final Response response = ConditionalJsonResponses.okOrNotModified(
@@ -238,6 +253,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testIssuedTokensForceNoStoreOnDefaultJsonGet() {
         // 1.Arrange — Basic login against GET /api/
+        givenJsonGet();
         authenticateUser();
         markTokensIssued();
 
@@ -279,6 +295,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testNonJsonGetWithoutPolicyGetsNoDefault() {
         // 1.Arrange
+        givenGet();
         when(responseContext.getMediaType()).thenReturn(MediaType.APPLICATION_OCTET_STREAM_TYPE);
         authenticateAnonymous();
 
@@ -293,6 +310,7 @@ class ApiCacheHeadersFilterTest {
     @Test
     void testAppendsToExistingVaryWithoutDuplicatesOrPrefixMatches() {
         // 1.Arrange — "Accept-Language" must not count as "Accept"
+        givenJsonGet();
         authenticateAnonymous();
         headers.putSingle(HttpHeaders.VARY, "Accept-Language, authorization");
 

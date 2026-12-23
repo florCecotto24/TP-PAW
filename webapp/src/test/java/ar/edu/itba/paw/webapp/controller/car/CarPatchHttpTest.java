@@ -179,10 +179,23 @@ class CarPatchHttpTest {
     }
 
     @Test
-    void testACarItsOwnerPausedIsStillPausedAfterAnAdminPausesAndReleasesIt() throws Exception {
+    void testAnAdminPauseKeepsTheStatusItInterrupted() throws Exception {
         // 1.Arrange
-        assertEquals(HttpServletResponse.SC_OK, patch("{\"status\": \"paused\"}", OWNER).getStatus());
-        assertEquals(HttpServletResponse.SC_OK, patch("{\"status\": \"admin_paused\"}", ADMIN).getStatus());
+        jdbcTemplate.update("UPDATE cars SET status = 'paused'");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"admin_paused\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("admin_paused", carColumn("status"));
+        assertEquals("paused", carColumn("status_before_admin_pause"));
+    }
+
+    @Test
+    void testACarItsOwnerPausedIsStillPausedAfterAnAdminReleasesIt() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'admin_paused', status_before_admin_pause = 'paused'");
 
         // 2.Act
         final MockHttpServletResponse response = patch("{\"status\": \"active\"}", ADMIN);
@@ -224,8 +237,7 @@ class CarPatchHttpTest {
         // 1.Arrange - only the CBU is missing
         final long documentId = insertDocumentOf(OWNER);
         jdbcTemplate.update("UPDATE users SET identity_file_id = ? WHERE email = ?", documentId, OWNER);
-        jdbcTemplate.update("UPDATE cars SET status = 'lack_doc', insurance_file_id = ?", documentId);
-        assertEquals(HttpServletResponse.SC_OK, patch("{\"status\": \"paused\"}", OWNER).getStatus());
+        jdbcTemplate.update("UPDATE cars SET status = 'paused', insurance_file_id = ?", documentId);
 
         // 2.Act
         userService.updateCbu(idOf(OWNER), "0".repeat(22));
@@ -240,13 +252,13 @@ class CarPatchHttpTest {
         final String description = "A".repeat(39);
         // HSQLDB identities start at 0, which no URN accepts.
         jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Limits', TRUE)", BRAND_ID);
-        assertEquals(HttpServletResponse.SC_OK, patch("{\"description\": \"Short\"}", OWNER).getStatus());
-        assertEquals(HttpServletResponse.SC_CREATED, api.post(
+        patch("{\"description\": \"Short\"}", OWNER);
+        api.post(
                 "/models",
                 VndMediaType.MODEL_V1_JSON,
                 "{\"brand\": \"/brands/" + BRAND_ID + "\", \"name\": \"Limit\", \"type\": \"sedan\"}",
                 VndMediaType.MODEL_V1_JSON,
-                ApiHttpClient.basic(OWNER, PASSWORD)).getStatus());
+                ApiHttpClient.basic(OWNER, PASSWORD));
 
         // 2.Act
         final MockHttpServletResponse response = patch("{\"description\": \"" + description + "\"}", OWNER);
@@ -260,7 +272,7 @@ class CarPatchHttpTest {
     void testTheOwnerChoosesAModelOnlyOnce() throws Exception {
         // 1.Arrange
         insertModel(true);
-        assertEquals(HttpServletResponse.SC_OK, patch(CHOOSE_MODEL, OWNER).getStatus());
+        jdbcTemplate.update("UPDATE cars SET model_id = ?", BRAND_ID);
 
         // 2.Act
         final MockHttpServletResponse again = patch(CHOOSE_MODEL, OWNER);

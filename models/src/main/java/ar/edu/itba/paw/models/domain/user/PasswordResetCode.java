@@ -25,7 +25,8 @@ public class PasswordResetCode {
     @SequenceGenerator(name = "password_reset_codes_id_seq", sequenceName = "password_reset_codes_id_seq", allocationSize = 1)
     private long id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    // Without optional = false: with it, hbm2ddl=update adds a second UNIQUE next to the one of the migration.
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 

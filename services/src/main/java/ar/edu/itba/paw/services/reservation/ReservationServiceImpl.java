@@ -40,18 +40,15 @@ import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
  *       expiration sweep, refund reminders, refund-overdue sweep + owner blocking.</li>
  * </ul>
  *
- * New consumers should depend on the focused service that matches their use case. This
- * facade exists so the legacy {@link ReservationService} surface keeps working for existing
- * controllers, schedulers, security adapters and tests without having to migrate
- * every call site in the same change.
+ * New consumers should depend on the focused service that matches their use case.
  */
 @Service
 public class ReservationServiceImpl implements ReservationService {
 
     /**
      * The architectural rule "each ServiceImpl may only call its own DAO" makes this facade the sole
-     * owner of {@link ReservationDao}. The four sub-services no longer inject the DAO; they call back
-     * through {@link ReservationService} for any row read/write. All low-level pass-throughs to the DAO
+     * owner of {@link ReservationDao}. The four sub-services call back through
+     * {@link ReservationService} for any row read/write. All low-level pass-throughs to the DAO
      * live in the "Sub-service-orchestrated operations" section below.
      *
      * {@code @Lazy} on the sub-services breaks the bidirectional cycle: this facade injects them
@@ -358,7 +355,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
+    public Map<Reservation.Status, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
         return reservationCarStatsDao.countCarReservationsByStatus(ownerId, carId);
     }
 

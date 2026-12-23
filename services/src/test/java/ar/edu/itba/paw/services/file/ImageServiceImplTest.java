@@ -38,36 +38,6 @@ public class ImageServiceImplTest {
     }
 
     @Test
-    public void testGetImageByIdWhenImageExists() {
-        // 1. Arrange
-        final byte[] imageData = {0x00, 0x01, 0x02, 0x03};
-        final Image image = Image.identified(1L, "imageName", "image/png", imageData);
-        Mockito.when(imageDao.getImageById(1L)).thenReturn(Optional.of(image));
-
-        // 2. Execute
-        final Optional<Image> result = imageService.getImageById(1L);
-
-        // 3. Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(image.getId(), result.get().getId());
-        Assertions.assertEquals(image.getName(), result.get().getName());
-        Assertions.assertEquals(image.getContentType(), result.get().getContentType());
-        Assertions.assertArrayEquals(image.getData(), result.get().getData());
-    }
-
-    @Test
-    public void testGetImageByIdWhenImageDoesNotExist() {
-        // 1. Arrange
-        Mockito.when(imageDao.getImageById(1L)).thenReturn(Optional.empty());
-
-        // 2. Execute
-        final Optional<Image> result = imageService.getImageById(1L);
-
-        // 3. Assert
-        Assertions.assertFalse(result.isPresent());
-    }
-
-    @Test
     public void testCreateImage() {
         // 1. Arrange — PNG magic bytes so BinaryMagicBytes accepts the payload
         final byte[] imageData = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00};

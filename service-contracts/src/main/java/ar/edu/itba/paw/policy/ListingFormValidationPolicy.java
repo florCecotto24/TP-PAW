@@ -4,16 +4,14 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 /**
- * Central limits for listing creation/edit forms (handover address, availability rows count,
- * minimum rental days, price-per-day numeric range and digit precision).
+ * Central limits for listing creation/edit forms (handover address, minimum rental days,
+ * price-per-day numeric range and digit precision).
  * Aligned with the {@code app.validation.listing-*} keys.
  */
 public final class ListingFormValidationPolicy {
 
     private final int addressStreetMaxLength;
     private final int addressNumberMaxLength;
-    private final int availabilityRowsMin;
-    private final int availabilityRowsMax;
     private final int minimumRentalDaysMin;
     private final int minimumRentalDaysMax;
     private final BigDecimal pricePerDayMin;
@@ -23,8 +21,6 @@ public final class ListingFormValidationPolicy {
     public static ListingFormValidationPolicy fromValidatedConfiguration(
             final int addressStreetMaxLength,
             final int addressNumberMaxLength,
-            final int availabilityRowsMin,
-            final int availabilityRowsMax,
             final int minimumRentalDaysMin,
             final int minimumRentalDaysMax,
             final BigDecimal pricePerDayMin,
@@ -32,9 +28,6 @@ public final class ListingFormValidationPolicy {
             final int pricePerDayFractionDigits) {
         requireAtLeast("app.validation.listing-address-street-max-length", addressStreetMaxLength, 1);
         requireAtLeast("app.validation.listing-address-number-max-length", addressNumberMaxLength, 1);
-        requireAtLeast("app.validation.listing-availability-rows-min", availabilityRowsMin, 0);
-        requireMaxNotBelowMin(
-                "app.validation.listing-availability-rows-max", availabilityRowsMax, Math.max(availabilityRowsMin, 1));
         requireAtLeast("app.validation.listing-minimum-rental-days-min", minimumRentalDaysMin, 1);
         requireMaxNotBelowMin(
                 "app.validation.listing-minimum-rental-days-max", minimumRentalDaysMax, minimumRentalDaysMin);
@@ -48,8 +41,6 @@ public final class ListingFormValidationPolicy {
         return new ListingFormValidationPolicy(
                 addressStreetMaxLength,
                 addressNumberMaxLength,
-                availabilityRowsMin,
-                availabilityRowsMax,
                 minimumRentalDaysMin,
                 minimumRentalDaysMax,
                 pricePerDayMin,
@@ -72,8 +63,6 @@ public final class ListingFormValidationPolicy {
     private ListingFormValidationPolicy(
             final int addressStreetMaxLength,
             final int addressNumberMaxLength,
-            final int availabilityRowsMin,
-            final int availabilityRowsMax,
             final int minimumRentalDaysMin,
             final int minimumRentalDaysMax,
             final BigDecimal pricePerDayMin,
@@ -81,8 +70,6 @@ public final class ListingFormValidationPolicy {
             final int pricePerDayFractionDigits) {
         this.addressStreetMaxLength = addressStreetMaxLength;
         this.addressNumberMaxLength = addressNumberMaxLength;
-        this.availabilityRowsMin = availabilityRowsMin;
-        this.availabilityRowsMax = availabilityRowsMax;
         this.minimumRentalDaysMin = minimumRentalDaysMin;
         this.minimumRentalDaysMax = minimumRentalDaysMax;
         this.pricePerDayMin = pricePerDayMin;
@@ -96,14 +83,6 @@ public final class ListingFormValidationPolicy {
 
     public int getAddressNumberMaxLength() {
         return addressNumberMaxLength;
-    }
-
-    public int getAvailabilityRowsMin() {
-        return availabilityRowsMin;
-    }
-
-    public int getAvailabilityRowsMax() {
-        return availabilityRowsMax;
     }
 
     public int getMinimumRentalDaysMin() {

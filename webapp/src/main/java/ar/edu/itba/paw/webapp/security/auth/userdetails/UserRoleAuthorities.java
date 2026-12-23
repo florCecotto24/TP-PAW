@@ -21,7 +21,7 @@ public final class UserRoleAuthorities {
     /**
      * Builds the authority set for a user from typed {@link UserRole} values. {@code null} entries
      * are skipped. If nothing maps, grants {@link UserRole#USER} so authenticated accounts keep a
-     * minimal role set (legacy safety).
+     * minimal role set.
      *
      * Returns a {@link Set} because Spring authorities have set semantics (no duplicates).
      * Uses {@link LinkedHashSet} to preserve insertion order, which keeps log output stable when

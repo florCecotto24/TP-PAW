@@ -122,6 +122,41 @@ describe('sessionStore', () => {
     expect(String(persisted.currentUserUri)).toContain('/users/42');
   });
 
+  it('testAFailedLoginLeavesNoSession', async () => {
+    // 1.Arrange
+    fetchMock.mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'login.badCredentials' }));
+
+    // 2.Act
+    const login = useSessionStore.getState().login('a@b.com', 'wrong');
+
+    // 3.Assert
+    await expect(login).rejects.toMatchObject({ status: 401 });
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'error', accessToken: null, refreshToken: null, currentUserUri: null, currentUser: null,
+    });
+  });
+
+  it('testALoginWhoseUserCannotBeReadLeavesNoSession', async () => {
+    // 1.Arrange — the password is right, but the account was blocked from its own profile meanwhile
+    fetchMock
+      .mockResolvedValueOnce(
+        makeResponse(200, { resources: {} }, {
+          'X-Access-Token': 'access-1',
+          'X-Refresh-Token': 'refresh-1',
+          Link: '<http://localhost:8080/webapp/api/users/42>; rel="authenticated-user"',
+        }),
+      )
+      .mockResolvedValueOnce(makeResponse(403, { status: 403, code: 'error.forbidden' }));
+
+    // 2.Act
+    const login = useSessionStore.getState().login('a@b.com', 'secret');
+
+    // 3.Assert
+    await expect(login).rejects.toMatchObject({ status: 403 });
+    expect(useSessionStore.getState().accessToken).toBeNull();
+    expect(localStorage.getItem('ryden.session')).toBeNull();
+  });
+
   function stubVerification(): void {
     const authUserUrl = 'http://localhost:8080/webapp/api/users/42';
     fetchMock
@@ -401,6 +436,49 @@ describe('sessionStore', () => {
     expect(state.refreshToken).toBe('r');
     expect(state.currentUserUri).toContain('/users/7');
     expect(state.status).toBe('authenticated');
+  });
+
+  function storeSession(): void {
+    localStorage.setItem('ryden.session', JSON.stringify({
+      schemaVersion: 1,
+      accessToken: 'stored-access',
+      refreshToken: 'stored-refresh',
+      currentUserUri: 'http://localhost:8080/webapp/api/users/42',
+    }));
+  }
+
+  /** The stored user is read once, when the module loads: a fresh copy stands for a page load. */
+  async function openThePage() {
+    vi.resetModules();
+    return (await import('./sessionStore')).useSessionStore;
+  }
+
+  it('testAStoredSessionOfAForbiddenUserIsDropped', async () => {
+    // 1.Arrange
+    storeSession();
+    fetchMock.mockResolvedValue(makeResponse(403, { status: 403, code: 'error.forbidden' }));
+
+    // 2.Act
+    const store = await openThePage();
+
+    // 3.Assert
+    await vi.waitFor(() => expect(store.getState().accessToken).toBeNull());
+    expect(localStorage.getItem('ryden.session')).toBeNull();
+  });
+
+  it('testAStoredSessionSurvivesAServerErrorAndLoadsTheUserLater', async () => {
+    // 1.Arrange
+    storeSession();
+    fetchMock
+      .mockResolvedValueOnce(makeResponse(503, { status: 503 }))
+      .mockResolvedValue(makeResponse(200, USER_DTO));
+
+    // 2.Act
+    const store = await openThePage();
+
+    // 3.Assert
+    await vi.waitFor(() => expect(store.getState().currentUser?.forename).toBe('Ana'));
+    expect(store.getState().accessToken).toBe('stored-access');
   });
 
   it('testParseLinkHeaderReadsNextAndLastRels', () => {

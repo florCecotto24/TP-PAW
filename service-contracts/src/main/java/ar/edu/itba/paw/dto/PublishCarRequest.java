@@ -10,9 +10,8 @@ import ar.edu.itba.paw.models.domain.car.Car;
  * form. Captures every field needed to: resolve brand/model in the catalog, persist the car row,
  * upload gallery pictures, and optionally attach an insurance document.
  *
- * Insurance is intentionally exposed as a {@code (filename, contentType, bytes)} triple
- * because the controller reads it from either a fresh {@code MultipartFile} or the session
- * stash before delegating; the service does not need to know about either source.
+ * Insurance is a {@code (filename, contentType, bytes)} triple, so the service does not depend on how the
+ * request carried the file.
  */
 public final class PublishCarRequest {
 

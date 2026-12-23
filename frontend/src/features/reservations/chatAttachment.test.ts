@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import i18n from '../../i18n';
 import { formatFileSize, isAllowedChatFile, validateChatFile } from './chatAttachment';
 
 const MAX_MB = 1;
@@ -73,12 +74,21 @@ describe('isAllowedChatFile', () => {
 });
 
 describe('formatFileSize', () => {
-  it.each<{ bytes: number; expected: string }>([
-    { bytes: 512, expected: '512 B' },
-    { bytes: 1536, expected: '1.5 KB' },
-    { bytes: 5 * 1024 * 1024, expected: '5.0 MB' },
-    { bytes: -1, expected: '' },
-  ])('testFormats $bytes bytes as $expected', ({ bytes, expected }) => {
+  afterEach(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  it.each<{ language: string; bytes: number; expected: string }>([
+    { language: 'es', bytes: 512, expected: '512 B' },
+    { language: 'es', bytes: 1536, expected: '1,5 KB' },
+    { language: 'es', bytes: 5 * 1024 * 1024, expected: '5,0 MB' },
+    { language: 'es', bytes: -1, expected: '' },
+    { language: 'en', bytes: 1536, expected: '1.5 KB' },
+    { language: 'en', bytes: 5 * 1024 * 1024, expected: '5.0 MB' },
+  ])('testFormats $bytes bytes in $language as $expected', async ({ language, bytes, expected }) => {
+    // 1.Arrange
+    await i18n.changeLanguage(language);
+
     // 2.Act
     const label = formatFileSize(bytes);
 

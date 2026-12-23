@@ -145,8 +145,8 @@
 
   <!--
     Catch-all so Tomcat runs the filter chain on /api/* and SPA deep-links.
-    Without this, unmatched paths 404 before SpaFallback/Jersey. Do not restore the old
-    jsp-file /* mapping — it reintroduces JSESSIONID.
+    Without this, unmatched paths 404 before SpaFallback/Jersey. Do not map /* to a JSP: it creates a
+    session (JSESSIONID) on every request.
   -->
   <servlet-mapping>
     <servlet-name>default</servlet-name>
@@ -154,14 +154,6 @@
   </servlet-mapping>
 
   <!-- 2. Static files: default servlet -->
-  <servlet-mapping>
-    <servlet-name>default</servlet-name>
-    <url-pattern>/assets/*</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>default</servlet-name>
-    <url-pattern>/static/*</url-pattern>
-  </servlet-mapping>
   <servlet-mapping>
     <servlet-name>default</servlet-name>
     <url-pattern>/public/*</url-pattern>

@@ -5,13 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -25,43 +22,36 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.UserContactDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
-import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
-/**
- * Builds user GET/PATCH responses with vendor MIME negotiation (public, private and contact).
- */
+/** Builds the public, private and contact representations of a user, each with its own media type. */
 @Component
 public final class UserRepresentationSupport {
 
     private final UserService userService;
     private final ReviewService reviewService;
     private final ReservationService reservationService;
-    private final UserResourceAccess userResourceAccess;
 
     @Autowired
     public UserRepresentationSupport(
             final UserService userService,
             final ReviewService reviewService,
-            final ReservationService reservationService,
-            final UserResourceAccess userResourceAccess) {
+            final ReservationService reservationService) {
         this.userService = userService;
         this.reviewService = reviewService;
         this.reservationService = reservationService;
-        this.userResourceAccess = userResourceAccess;
     }
 
-    /**
-     * Resolves the user by id (404 when absent) and negotiates the public/private representation,
-     * so {@code GET /users/{id}} stays a single delegation in the controller (same lookup-in-support
-     * pattern as {@code ReviewRepresentationSupport.getReview} / {@code CarItemSupport.get}).
-     */
-    public Response getUserResponse(
-            final long userId,
-            final UriInfo uriInfo,
-            final RydenUserDetails viewer,
-            final HttpHeaders headers) {
-        return buildUserResponse(requireUser(userId), uriInfo, viewer, headers);
+    public Response getPublicResponse(final long userId, final UriInfo uriInfo) {
+        return Response.ok(toPublicDto(requireUser(userId), uriInfo))
+                .type(VndMediaType.USER_V1_JSON)
+                .build();
+    }
+
+    public Response getPrivateResponse(final long userId, final UriInfo uriInfo) {
+        return Response.ok(toPrivateDto(requireUser(userId), uriInfo))
+                .type(VndMediaType.USER_PRIVATE_V1_JSON)
+                .build();
     }
 
     public Response getContactResponse(final long userId, final UriInfo uriInfo) {
@@ -95,52 +85,6 @@ public final class UserRepresentationSupport {
 
     private List<Long> loadOverdueIdsForUser(final User user) {
         return reservationService.findOverdueRefundProofReservationIdsForOwner(user.getId());
-    }
-
-    public boolean acceptsPrivateRepresentation(final HttpHeaders headers) {
-        if (headers == null) {
-            return false;
-        }
-        final List<MediaType> acceptable = headers.getAcceptableMediaTypes();
-        if (acceptable == null || acceptable.isEmpty()) {
-            return false;
-        }
-        final MediaType privateType = MediaType.valueOf(VndMediaType.USER_PRIVATE_V1_JSON);
-        for (final MediaType candidate : acceptable) {
-            // A bare wildcard (Accept: */* or absent) must resolve to the PUBLIC representation, not the
-            // private one: otherwise an anonymous GET /users/{id} with */* is compatible with the private
-            // type and gets a 403 instead of the public profile. Only an explicit private MIME opts in.
-            if (isWildcard(candidate)) {
-                continue;
-            }
-            if (candidate.isCompatible(privateType)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isWildcard(final MediaType candidate) {
-        return candidate.isWildcardType() || candidate.isWildcardSubtype();
-    }
-
-    public Response buildUserResponse(
-            final User user,
-            final UriInfo uriInfo,
-            final RydenUserDetails viewer,
-            final HttpHeaders headers) {
-        if (acceptsPrivateRepresentation(headers)) {
-            if (!userResourceAccess.isSelfOrAdmin(user.getId(), viewer)) {
-                throw new AccessDeniedException("You do not have permission to perform this action.");
-            }
-            return Response.ok(toPrivateDto(user, uriInfo))
-                    .type(VndMediaType.USER_PRIVATE_V1_JSON)
-                    .build();
-        }
-
-        return Response.ok(toPublicDto(user, uriInfo))
-                .type(VndMediaType.USER_V1_JSON)
-                .build();
     }
 
     public UserDto toPublicDto(final User user, final UriInfo uriInfo) {

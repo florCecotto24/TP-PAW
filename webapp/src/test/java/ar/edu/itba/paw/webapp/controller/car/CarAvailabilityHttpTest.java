@@ -318,7 +318,7 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
                 ApiHttpClient.basic(OWNER, PASSWORD),
                 request -> request.addHeader("Accept-Language", "es"));
 
-        // 3.Assert — the field and a text the SPA can show (it used to be null)
+        // 3.Assert — the field and a text the SPA can show
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         final JsonNode error = JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8)).get("errors").get(0);
         assertEquals("neighborhoodUri", error.get("field").asText());

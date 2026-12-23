@@ -1,10 +1,14 @@
 package ar.edu.itba.paw.policy;
 
 /**
- * Limits for listing/reservation review comments. Config: {@code app.validation.review-comment-max-length}.
- * Instances are created via {@link #fromValidatedCommentMaxLength(int)}.
+ * Limits of a review: the range of its rating, and the length of its comment, which comes from
+ * {@code app.validation.review-comment-max-length}. Instances are created via
+ * {@link #fromValidatedCommentMaxLength(int)}.
  */
 public final class ReviewValidationPolicy {
+
+    public static final int MIN_RATING = 1;
+    public static final int MAX_RATING = 5;
 
     private final int commentMaxLength;
 

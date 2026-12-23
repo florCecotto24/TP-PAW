@@ -14,7 +14,7 @@ import javax.persistence.Table;
 
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
 
-/** Stored image metadata and inline bytes (legacy path; profile and uploads may use {@link StoredFile} instead). */
+/** Stored image metadata and inline bytes. Documents, videos and chat attachments are a {@link StoredFile}. */
 @Entity
 @Table(name = "images")
 public class Image {

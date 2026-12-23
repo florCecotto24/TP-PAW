@@ -118,24 +118,6 @@ class CarResourceAccessTest {
     }
 
     @Test
-    void testCanViewCarByIdRespectsOwnerVisibility() {
-        // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.DEACTIVATED);
-        when(car.getOwnerId()).thenReturn(10L);
-        when(car.getId()).thenReturn(5L);
-        when(carService.getCarById(5L)).thenReturn(Optional.of(car));
-        when(reservationService.existsRiderReservationForCar(20L, 5L)).thenReturn(false);
-
-        // 2.Act
-        final boolean ownerCanView = access.canViewCarById(5L, ownerViewer);
-        final boolean otherCanView = access.canViewCarById(5L, otherViewer);
-
-        // 3.Assert
-        assertTrue(ownerCanView);
-        assertFalse(otherCanView);
-    }
-
-    @Test
     void testRequireViewableCarReturnsCarForOwner() {
         // 1.Arrange
         when(car.getStatus()).thenReturn(Car.Status.DEACTIVATED);

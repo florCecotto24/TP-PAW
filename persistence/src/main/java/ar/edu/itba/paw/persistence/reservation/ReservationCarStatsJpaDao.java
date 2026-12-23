@@ -4,9 +4,8 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.LinkedHashMap;
+import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -28,7 +27,7 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
     private EntityManager em;
 
     @Override
-    public Map<String, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
+    public Map<Reservation.Status, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
         final List<Object[]> rows = em.createQuery(
                         "SELECT r.status, COUNT(r) FROM Reservation r "
                                 + "WHERE r.car.id = :carId AND r.car.owner.id = :ownerId "
@@ -37,10 +36,9 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
                 .setParameter("ownerId", ownerId)
                 .setParameter("carId", carId)
                 .getResultList();
-        final Map<String, Long> result = new LinkedHashMap<>();
+        final Map<Reservation.Status, Long> result = new EnumMap<>(Reservation.Status.class);
         for (final Object[] row : rows) {
-            final Reservation.Status status = (Reservation.Status) row[0];
-            result.put(status.name().toLowerCase(Locale.ROOT), ((Number) row[1]).longValue());
+            result.put((Reservation.Status) row[0], ((Number) row[1]).longValue());
         }
         return result;
     }

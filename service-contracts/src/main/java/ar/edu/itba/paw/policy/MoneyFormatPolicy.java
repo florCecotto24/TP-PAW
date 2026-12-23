@@ -62,10 +62,6 @@ public final class MoneyFormatPolicy {
         return currency;
     }
 
-    public String getCurrencyCode() {
-        return currency.getCurrencyCode();
-    }
-
     public Locale getFormatLocale() {
         return formatLocale;
     }

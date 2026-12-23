@@ -136,7 +136,7 @@ public interface CarAvailabilityService {
     List<BookableSegmentProjection> getOfferedSegmentsByCar(long carId, LocalDate from, LocalDate until);
 
     /**
-     * Atomic owner-side "publish availability" flow used by {@code MyCarsController.createListing}.
+     * Atomic owner-side "publish availability" flow ({@code POST /cars/{id}/availabilities}).
      * Performs every server-side gate in a single transaction (fail-fast):
      * <ol>
      *   <li>Reject when the owner of the car is currently blocked
@@ -155,9 +155,7 @@ public interface CarAvailabilityService {
      * </ol>
      *
      * @param ownerUserId id of the signed-in user attempting the publication
-     * @param carId       car primary key (ownership is enforced by the web filter chain on
-     *                    {@code /my-cars/car/{carId}/**}; this method only checks owner-blocked
-     *                    + CBU + model state)
+     * @param carId       car primary key
      * @param input       form-derived availability payload
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerUserId} has no such car
      * @throws ar.edu.itba.paw.exception.car.CarValidationException                   on any of the

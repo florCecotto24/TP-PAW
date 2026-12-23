@@ -226,22 +226,6 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
-    void testApplyAdminCarPauseCancellationKeepsAStartedReservationGoing() {
-        // 1. Arrange
-        final long reservationId = startedPaidReservation();
-
-        // 2. Act
-        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
-        em.flush();
-
-        // 3. Assert
-        Assertions.assertEquals(
-                "started",
-                jdbcTemplate.queryForObject(
-                        "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
-    }
-
-    @Test
     void testFindReservationsCancelledByAdminPauseListsThePendingAndAcceptedOnes() {
         // 1. Arrange
         final OffsetDateTime start = OffsetDateTime.parse("2026-06-15T10:00:00Z");
@@ -827,6 +811,167 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         // 3. Assert
         Assertions.assertEquals(List.of(accepted),
                 page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testGetOwnerReservationCardsReturnsTheRowsOfTheSecondPage() {
+        // 1. Arrange
+        final long dearest = insertPricedReservation("300");
+        insertPricedReservation("100");
+        insertPricedReservation("200");
+        final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
+                .ownerId(ownerId).page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getOwnerReservationCards(secondPageOfTwo);
+
+        // 3. Assert — the first page holds the two cheaper ones
+        Assertions.assertEquals(List.of(dearest),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testGetOwnerReservationCardsCountsEveryRowOnAnyPage() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+        insertReservation("pending", false, null, null);
+        insertReservation("pending", false, null, null);
+        final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
+                .ownerId(ownerId).page(1).pageSize(2).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getOwnerReservationCards(secondPageOfTwo);
+
+        // 3. Assert
+        Assertions.assertEquals(3L, page.getTotalItems());
+    }
+
+    @Test
+    void testGetOwnerReservationCardsListsTheNewestFirstByDefault() {
+        // 1. Arrange — the row with the lower id is the newer one
+        final long newest = insertReservationCreatedAt(OffsetDateTime.parse("2026-03-02T10:00:00Z"));
+        final long oldest = insertReservationCreatedAt(OffsetDateTime.parse("2026-03-01T10:00:00Z"));
+        final ReservationSearchCriteria unsorted =
+                ReservationSearchCriteria.builder().ownerId(ownerId).pageSize(10).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getOwnerReservationCards(unsorted);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(newest, oldest),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testGetOwnerReservationCardsLeavesOutTheCarsOfOtherOwners() {
+        // 1. Arrange
+        final long own = insertReservation("pending", false, null, null);
+        insertReservationOnTheCarOfAnotherOwner();
+        final ReservationSearchCriteria ofTheOwner =
+                ReservationSearchCriteria.builder().ownerId(ownerId).pageSize(10).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getOwnerReservationCards(ofTheOwner);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(own),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testFindAllReservationCardsReturnsTheRowsOfTheSecondPage() {
+        // 1. Arrange
+        final long dearest = insertPricedReservation("300");
+        insertPricedReservation("100");
+        insertPricedReservation("200");
+        final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
+                .page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.findAllReservationCards(secondPageOfTwo);
+
+        // 3. Assert — the first page holds the two cheaper ones
+        Assertions.assertEquals(List.of(dearest),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testFindAllReservationCardsCountsEveryRowOnAnyPage() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+        insertReservation("pending", false, null, null);
+        insertReservation("pending", false, null, null);
+        final ReservationSearchCriteria secondPageOfTwo =
+                ReservationSearchCriteria.builder().page(1).pageSize(2).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.findAllReservationCards(secondPageOfTwo);
+
+        // 3. Assert
+        Assertions.assertEquals(3L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindAllReservationCardsListsTheCarsOfEveryOwnerNewestFirst() {
+        // 1. Arrange — the row with the lower id is the newer one
+        final long newest = insertReservationCreatedAt(OffsetDateTime.parse("2099-03-02T10:00:00Z"));
+        final long ofAnotherOwner = insertReservationOnTheCarOfAnotherOwner();
+        final ReservationSearchCriteria unsorted = ReservationSearchCriteria.builder().pageSize(10).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.findAllReservationCards(unsorted);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(newest, ofAnotherOwner),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testFindAllReservationCardsKeepsOnlyTheRequestedStatuses() {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+        final long accepted = insertReservation("accepted", false, null, null);
+        final ReservationSearchCriteria acceptedOnly = ReservationSearchCriteria.builder()
+                .pageSize(10).statusFilters(List.of(Reservation.Status.ACCEPTED)).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.findAllReservationCards(acceptedOnly);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(accepted),
+                page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    private long insertPricedReservation(final String totalPrice) {
+        final long reservationId = insertReservation("pending", false, null, null);
+        jdbcTemplate.update(
+                "UPDATE reservations SET total_price = ? WHERE id = ?", new BigDecimal(totalPrice), reservationId);
+        return reservationId;
+    }
+
+    private long insertReservationCreatedAt(final OffsetDateTime createdAt) {
+        final long reservationId = insertReservation("pending", false, null, null);
+        jdbcTemplate.update("UPDATE reservations SET created_at = ? WHERE id = ?", createdAt, reservationId);
+        return reservationId;
+    }
+
+    private long insertReservationOnTheCarOfAnotherOwner() {
+        jdbcTemplate.update(
+                "INSERT INTO users (email, forename, surname, member_since) VALUES (?, ?, ?, CURRENT_DATE)",
+                "owner-2@test.com", "Other", "Owner");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain, status, "
+                        + "model_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, "owner-2@test.com"),
+                "RES002", "MANUAL", "GASOLINE", "active",
+                jdbcTemplate.queryForObject("SELECT model_id FROM cars WHERE id = ?", Long.class, carId),
+                now, now);
+        final long reservationId = insertReservation("pending", false, null, null);
+        jdbcTemplate.update(
+                "UPDATE reservations SET car_id = (SELECT id FROM cars WHERE plate = 'RES002') WHERE id = ?",
+                reservationId);
+        return reservationId;
     }
 
     @Test

@@ -1,28 +1,31 @@
 package ar.edu.itba.paw.webapp.support;
 
+import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.review.Review;
+import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
-
-import javax.ws.rs.ForbiddenException;
 
 /**
  * Visibility rules for canonical review resources ({@code GET /reviews}, {@code GET /reviews/{id}}).
  *
- * Collection access for {@code ?reservation=} is enforced via {@code @PreAuthorize}
- * ({@link #canListReservationReviews}); public collection branches query only rated reviews so every
- * caller receives the same representation and total count. A single-resource GET that the caller
- * may not see yields {@code 403}.
+ * Each predicate backs a {@code @PreAuthorize}: a caller who may not see the reviews gets {@code 401} without a
+ * session and {@code 403} with one. The public branches of the collection query only rated reviews, so every
+ * caller receives the same representation and total count.
  */
 @Component
 public final class ReviewResourceAccess {
 
+    private final ReviewService reviewService;
     private final ReservationResourceAccess reservationResourceAccess;
 
     @Autowired
-    public ReviewResourceAccess(final ReservationResourceAccess reservationResourceAccess) {
+    public ReviewResourceAccess(
+            final ReviewService reviewService, final ReservationResourceAccess reservationResourceAccess) {
+        this.reviewService = reviewService;
         this.reservationResourceAccess = reservationResourceAccess;
     }
 
@@ -46,19 +49,13 @@ public final class ReviewResourceAccess {
 
     /**
      * Rated reviews are public (car page, user profile). Omitted reviews (no rating) are visible
-     * only to reservation participants and admins.
+     * only to reservation participants and admins. A review that does not exist passes, so the resource's own
+     * lookup answers the {@code 404}.
      */
-    public boolean canViewReview(final Review review, final RydenUserDetails viewer) {
-        if (review.getRating().isPresent()) {
-            return true;
-        }
-        return reservationResourceAccess.canViewReservation(review.getReservationId(), viewer);
-    }
-
-    /** Single-resource gate: deny with {@code 403} when the caller cannot see the review. */
-    public void requireCanViewReview(final Review review, final RydenUserDetails viewer) {
-        if (!canViewReview(review, viewer)) {
-            throw new ForbiddenException();
-        }
+    public boolean canViewReview(final long reviewId, final RydenUserDetails viewer) {
+        final Optional<Review> review = reviewService.getReviewById(reviewId);
+        return review.isEmpty()
+                || review.get().getRating().isPresent()
+                || reservationResourceAccess.canViewReservation(review.get().getReservationId(), viewer);
     }
 }

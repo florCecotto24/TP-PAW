@@ -257,12 +257,11 @@ class CarExhaustionHttpTest {
     void testReleasingAnAdminPausePublishesOnlyAnUnavailableCarWithBookableDays(
             final String interrupted, final int firstDay, final String expected) throws Exception {
         // 1.Arrange
-        givenStatus(interrupted);
+        jdbcTemplate.update("UPDATE cars SET status = 'admin_paused', status_before_admin_pause = ?", interrupted);
         insertPeriod(TODAY.plusDays(firstDay), TODAY.plusDays(firstDay + 10));
-        assertEquals(HttpServletResponse.SC_OK, patchStatusAsAdmin("admin_paused").getStatus());
 
         // 2.Act
-        final MockHttpServletResponse response = patchStatusAsAdmin("active");
+        final MockHttpServletResponse response = releaseAdminPause();
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -270,11 +269,11 @@ class CarExhaustionHttpTest {
         assertEquals(expected, status());
     }
 
-    private MockHttpServletResponse patchStatusAsAdmin(final String status) throws Exception {
+    private MockHttpServletResponse releaseAdminPause() throws Exception {
         return api.patch(
                 "/cars/" + carId(),
                 VndMediaType.CAR_V1_JSON,
-                "{\"status\": \"" + status + "\"}",
+                "{\"status\": \"active\"}",
                 VndMediaType.CAR_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(ADMIN, PASSWORD));
     }

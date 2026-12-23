@@ -22,7 +22,7 @@ export async function fetchUser(userUri: string, opts?: { private?: boolean }): 
 export async function patchUser(userUri: string, patch: UserPatchDto): Promise<UserDto> {
   const res = await sessionClient.patch<UserDto>(userUri, patch, {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
   });
   return res.data;
 }
@@ -92,15 +92,6 @@ export function favoriteCarsPath(user: UserDto): string {
   const path = user.links?.['favorite-cars'];
   if (!path) throw new Error('profile.favorites.missingLink');
   return path;
-}
-
-/**
- * GET favorite cars (paginated). `pathOrLink` is the `favorite-cars` link or a pagination
- * link (next/prev) that already carries the query params.
- */
-export async function fetchFavorites(pathOrLink: string) {
-  const res = await sessionClient.follow<CarSummaryDto[]>(pathOrLink, { accept: MediaTypes.carSummaryList });
-  return { data: res.data ?? [], page: res.page, status: res.status };
 }
 
 /** GET favorite cars by page index (0-based URL, 1-based API), following `Link` headers when cached. */

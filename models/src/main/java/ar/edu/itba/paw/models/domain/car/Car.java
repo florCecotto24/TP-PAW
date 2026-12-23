@@ -287,7 +287,7 @@ public class Car {
 
     /**
      * Returns the body type from the linked {@link CarModel}, or {@code null} when no catalog
-     * model has been assigned yet. The body type lives exclusively in the catalog model now.
+     * model has been assigned yet. The body type lives only in the catalog model.
      */
     public Type getType() {
         return carModel != null ? carModel.getType() : null;

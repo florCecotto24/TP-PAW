@@ -22,11 +22,10 @@ import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
 
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.file.StoredFileService;
+
 /**
- * Profile-picture + KYC document writes/reads. Split out of {@link UserServiceImpl}.
- *
- * All mutations run in their own transaction so that they can be invoked either through the
- * back-compat {@link UserService} façade or directly via this contract.
+ * Writes and reads of the profile picture and the KYC documents. {@link UserServiceImpl} delegates here, so the
+ * user row itself changes only through the setters of {@link UserService}, never through {@code UserDao}.
  */
 @Service
 public class UserProfileMediaServiceImpl implements UserProfileMediaService {
@@ -38,9 +37,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
 
     /**
      * {@code @Lazy} on {@link UserService} breaks the bidirectional cycle with {@link UserServiceImpl}
-     * (which already injects this media façade for {@code updateProfilePicture} / {@code uploadProfileDocument}).
-     * Architectural rule: this service no longer touches {@code UserDao}; user-row FK mutations are funneled
-     * through {@code UserService}'s profile-media setters.
+     * (which injects this one for {@code updateProfilePicture} and {@code uploadProfileDocument}).
      */
     @Autowired
     public UserProfileMediaServiceImpl(
@@ -156,9 +153,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<StoredFile> findProfileDocument(final long userId, final UserDocumentType documentType) {
+    private Optional<StoredFile> findProfileDocument(final long userId, final UserDocumentType documentType) {
         if (documentType == null) {
             return Optional.empty();
         }

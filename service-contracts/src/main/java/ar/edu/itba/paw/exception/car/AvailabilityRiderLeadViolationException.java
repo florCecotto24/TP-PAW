@@ -5,17 +5,9 @@ package ar.edu.itba.paw.exception.car;
  */
 public final class AvailabilityRiderLeadViolationException extends CarValidationException {
 
-    private final int availabilityRowIndex;
-
     public AvailabilityRiderLeadViolationException(
-            final int availabilityRowIndex,
             final String messageCode,
             final Object... messageArgs) {
         super(messageCode, messageArgs);
-        this.availabilityRowIndex = availabilityRowIndex;
-    }
-
-    public int getAvailabilityRowIndex() {
-        return availabilityRowIndex;
     }
 }

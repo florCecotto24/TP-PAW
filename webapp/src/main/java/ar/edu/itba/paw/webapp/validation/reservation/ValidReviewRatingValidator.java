@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.validation.reservation;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import ar.edu.itba.paw.policy.ReviewValidationPolicy;
 import ar.edu.itba.paw.webapp.form.reservation.ReservationReviewSubmitForm;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReviewRating;
 
@@ -15,6 +16,7 @@ public final class ValidReviewRatingValidator
             return false;
         }
         final Integer rating = form.getRating();
-        return rating != null && rating >= 1 && rating <= 5;
+        return rating != null
+                && rating >= ReviewValidationPolicy.MIN_RATING && rating <= ReviewValidationPolicy.MAX_RATING;
     }
 }

@@ -14,7 +14,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
 import ar.edu.itba.paw.services.user.UserLocaleService;
-import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**

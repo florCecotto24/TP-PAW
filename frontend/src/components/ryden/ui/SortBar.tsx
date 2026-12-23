@@ -30,7 +30,6 @@ function sortLabelKey(sort: SortValue): string {
   return map[sort];
 }
 
-/** Espejo de {@code ryden:sortBar}. */
 export default function SortBar({
   baseUrl,
   options,

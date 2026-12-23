@@ -12,14 +12,9 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 
-import ar.edu.itba.paw.services.reservation.ReservationPaymentServiceImpl;
-import ar.edu.itba.paw.services.reservation.ReservationServiceImpl;
-import ar.edu.itba.paw.services.reservation.ReservationWorkflowServiceImpl;
 /**
  * Reservation-related helpers shared by {@code ReservationWorkflowServiceImpl} and
- * {@code ReservationPaymentServiceImpl}. Kept here so the two services that resulted from
- * splitting the legacy {@code ReservationServiceImpl} do not need to duplicate small
- * formatting / resolution methods or the same {@code ReservationAvailabilityService} round-trip.
+ * {@code ReservationPaymentServiceImpl}, so neither duplicates them.
  */
 @Component
 public final class ReservationServiceSupport {

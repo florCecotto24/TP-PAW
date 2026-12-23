@@ -42,8 +42,6 @@ class ReservationLifecycleSchedulerServiceImplTest {
     private static final long RESERVATION_ID = 300L;
 
     @Mock
-    // Architectural rule: this service no longer touches ReservationDao; tests mock
-    // ReservationService (the sole DAO owner) instead.
     private ReservationService reservationService;
 
     @Mock
@@ -257,12 +255,12 @@ class ReservationLifecycleSchedulerServiceImplTest {
         final OffsetDateTime nextStart = NOW.plusDays(3);
         Mockito.when(reservationService.countCarReservationsByStatus(OWNER_ID, carId))
                 .thenReturn(Map.of(
-                        Reservation.Status.PENDING.dbValue(), 1L,
-                        Reservation.Status.ACCEPTED.dbValue(), 2L,
-                        Reservation.Status.STARTED.dbValue(), 1L,
-                        Reservation.Status.FINISHED.dbValue(), 3L,
-                        Reservation.Status.CANCELLED_BY_RIDER.dbValue(), 2L,
-                        Reservation.Status.CANCELLED_BY_OWNER.dbValue(), 1L));
+                        Reservation.Status.PENDING, 1L,
+                        Reservation.Status.ACCEPTED, 2L,
+                        Reservation.Status.STARTED, 1L,
+                        Reservation.Status.FINISHED, 3L,
+                        Reservation.Status.CANCELLED_BY_RIDER, 2L,
+                        Reservation.Status.CANCELLED_BY_OWNER, 1L));
         Mockito.when(reservationService.sumCarRevenueByStatuses(
                 OWNER_ID, carId, List.of(
                         Reservation.Status.ACCEPTED, Reservation.Status.STARTED, Reservation.Status.FINISHED)))

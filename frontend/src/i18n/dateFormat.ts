@@ -61,7 +61,7 @@ function parseDateValue(value: string | null | undefined): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/** Fecha corta: ES dd/mm/yyyy; EN MMM d, yyyy. */
+/** Short date: dd/mm/yyyy (es), MMM d, yyyy (en). */
 export function formatDate(
   value: string | Date | null | undefined,
   language?: string,
@@ -167,7 +167,7 @@ export function formatDateRange(
   return `${left} – ${right}`;
 }
 
-/** Mes calendario (`YYYY-MM` o `YYYY-MM-DD`) legible: "Julio 2026" / "July 2026". */
+/** Name of a calendar month (`YYYY-MM` or `YYYY-MM-DD`): "Julio 2026" / "July 2026". */
 export function formatMonthYear(yyyyMm: string, language?: string): string {
   const match = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(yyyyMm);
   if (!match) return yyyyMm;
@@ -205,7 +205,7 @@ export function formatWallDay(ymd: string, style: 'long' | 'short' | 'weekday', 
   }).format(d);
 }
 
-/** Suma o resta meses a un valor `YYYY-MM`. */
+/** Moves a `YYYY-MM` value by `delta` months. */
 export function shiftMonth(yyyyMm: string, delta: number): string {
   const match = /^(\d{4})-(\d{2})$/.exec(yyyyMm);
   if (!match) return yyyyMm;

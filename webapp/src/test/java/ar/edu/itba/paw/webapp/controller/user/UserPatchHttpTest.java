@@ -183,7 +183,7 @@ class UserPatchHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = api.patch(
-                "/users/" + userColumn(USER, "id"), VndMediaType.USER_V1_JSON, body,
+                "/users/" + userColumn(USER, "id"), VndMediaType.USER_PRIVATE_V1_JSON, body,
                 VndMediaType.USER_PRIVATE_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
                 request -> request.addHeader("Accept-Language", language));
 
@@ -255,7 +255,7 @@ class UserPatchHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = api.patch(
-                "/users/" + userColumn(USER, "id"), VndMediaType.USER_V1_JSON, "{\"about\": \"Stolen\"}",
+                "/users/" + userColumn(USER, "id"), VndMediaType.USER_PRIVATE_V1_JSON, "{\"about\": \"Stolen\"}",
                 VndMediaType.USER_PRIVATE_V1_JSON, "Bearer " + accessToken);
 
         // 3.Assert
@@ -277,9 +277,9 @@ class UserPatchHttpTest {
             throws Exception {
         return api.patch(
                 "/users/" + userColumn(target, "id"),
-                VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_PRIVATE_V1_JSON,
                 body,
-                VndMediaType.USER_PRIVATE_V1_JSON + ", " + VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(signedInAs, PASSWORD));
     }
 

@@ -127,7 +127,7 @@ void i18n.use(initReactI18next).init({
   },
   lng: initialLocale,
   fallbackLng: 'en',
-  interpolation: { escapeValue: false }, // React ya escapa
+  interpolation: { escapeValue: false }, // React already escapes
   returnNull: false,
 });
 

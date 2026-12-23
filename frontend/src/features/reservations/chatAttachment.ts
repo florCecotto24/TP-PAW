@@ -1,6 +1,7 @@
 /** Validates the files of the chat against the limits of GET /config. */
 
 import { getClientConfig, megabytesToBytes } from '../../api/clientConfig';
+import { formatDecimal } from '../../i18n/numberFormat';
 
 const MIN_UPLOAD_TIMEOUT_MS = 120_000;
 const MS_PER_MEGABYTE = 5000;
@@ -123,8 +124,8 @@ export function validateChatFile(
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${formatDecimal(bytes / 1024)} KB`;
+  return `${formatDecimal(bytes / (1024 * 1024))} MB`;
 }
 
 export const CHAT_FILE_ACCEPT =

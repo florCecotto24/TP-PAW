@@ -81,7 +81,7 @@ class FormValidationSupportTest {
             LocaleContextHolder.resetLocaleContext();
         }
 
-        // 3.Assert — before, the message was null
+        // 3.Assert
         assertEquals("Elegí un modelo de la lista", violation.getMessage());
     }
 

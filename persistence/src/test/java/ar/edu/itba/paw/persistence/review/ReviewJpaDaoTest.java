@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,6 +115,15 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
                 reservationId, carId, Timestamp.from(createdAt.toInstant()), rating, comment);
     }
 
+    private void attachImage(final long reviewId) {
+        jdbcTemplate.update(
+                "INSERT INTO images (image_name, content_type, byte_array) VALUES (?, 'image/png', ?)",
+                "review-" + reviewId + ".png", new byte[] {1, 2, 3});
+        final Long imageId = jdbcTemplate.queryForObject(
+                "SELECT id FROM images WHERE image_name = ?", Long.class, "review-" + reviewId + ".png");
+        jdbcTemplate.update("UPDATE reviews SET image_id = ? WHERE id = ?", imageId, reviewId);
+    }
+
     private long reviewIdFor(final long reservationId, final boolean madeByRider) {
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM reviews WHERE reservation_id = ? AND made_by_rider = ?",
@@ -140,6 +150,23 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(
                 List.of(reviewIdFor(olderReservation, false), reviewIdFor(olderReservation, true)),
                 page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindPublicReviewsKnowsTheImageWithoutReadingItsBytes() {
+        // 1.Arrange
+        final long carId = insertCar("PUBIMG1");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(reservationId, carId, 5, "with photo", OffsetDateTime.parse("2026-07-01T10:00:00Z"));
+        attachImage(reviewIdFor(reservationId, true));
+
+        // 2.Act
+        final Review review = dao.findPublicReviews(0, 10).getContent().get(0);
+
+        // 3.Assert
+        final PersistenceUnitUtil loaded = em.getEntityManagerFactory().getPersistenceUnitUtil();
+        Assertions.assertTrue(review.getImage().isPresent());
+        Assertions.assertFalse(loaded.isLoaded(review, "image"));
     }
 
     @Test
@@ -233,9 +260,25 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         final long reservationId = insertFinishedReservation(carId, riderId);
         insertRiderReview(reservationId, carId, 5, "Seeded", OffsetDateTime.now(ZoneOffset.UTC));
 
-        // 2.Act / 3.Assert
-        Assertions.assertTrue(dao.existsReview(reservationId, true));
-        Assertions.assertFalse(dao.existsReview(reservationId, false));
+        // 2.Act
+        final boolean exists = dao.existsReview(reservationId, true);
+
+        // 3.Assert
+        Assertions.assertTrue(exists);
+    }
+
+    @Test
+    void testExistsReviewReturnsFalseForTheSideThatDidNotReview() {
+        // 1.Arrange
+        final long carId = insertCar("REV122");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(reservationId, carId, 5, "Seeded", OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2.Act
+        final boolean exists = dao.existsReview(reservationId, false);
+
+        // 3.Assert
+        Assertions.assertFalse(exists);
     }
 
     @Test
@@ -315,5 +358,146 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         // 3.Assert
         Assertions.assertTrue(page.getContent().isEmpty());
         Assertions.assertEquals(0L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindPublicReviewsForCarListsTheRatedRiderReviewsOfThatCarNewestFirst() {
+        // 1.Arrange
+        final long carId = insertCar("CAR001");
+        final long otherCarId = insertCar("CAR002");
+        final long newer = insertFinishedReservation(carId, riderId);
+        final long older = insertFinishedReservation(carId, otherRiderId);
+        final long unrated = insertFinishedReservation(carId, riderId);
+        final long ofAnotherCar = insertFinishedReservation(otherCarId, riderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-03T10:00:00Z");
+        insertRiderReview(newer, carId, 5, "newer", t.plusHours(1));
+        insertRiderReview(older, carId, 4, "older", t);
+        insertOwnerReview(older, carId, 3, "of the rider", t.plusHours(2));
+        insertRiderReview(unrated, carId, null, null, t.plusHours(3));
+        insertRiderReview(ofAnotherCar, otherCarId, 2, "of another car", t.plusHours(4));
+
+        // 2.Act
+        final Page<Review> page = dao.findPublicReviewsForCar(carId, 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(newer, true), reviewIdFor(older, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindPublicReviewsForCarReturnsTheRowsOfTheSecondPage() {
+        // 1.Arrange
+        final long carId = insertCar("CAR003");
+        final long newer = insertFinishedReservation(carId, riderId);
+        final long older = insertFinishedReservation(carId, otherRiderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-03T10:00:00Z");
+        insertRiderReview(newer, carId, 5, "newer", t.plusHours(1));
+        insertRiderReview(older, carId, 4, "older", t);
+
+        // 2.Act
+        final Page<Review> page = dao.findPublicReviewsForCar(carId, 1, 1);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(older, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindPublicReviewsForCarCountsOnlyTheRatedRiderReviewsOfThatCar() {
+        // 1.Arrange
+        final long carId = insertCar("CAR004");
+        final long otherCarId = insertCar("CAR005");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        final long unrated = insertFinishedReservation(carId, otherRiderId);
+        final long ofAnotherCar = insertFinishedReservation(otherCarId, riderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-03T10:00:00Z");
+        insertRiderReview(reservationId, carId, 5, "rated", t);
+        insertOwnerReview(reservationId, carId, 3, "of the rider", t);
+        insertRiderReview(unrated, carId, null, null, t);
+        insertRiderReview(ofAnotherCar, otherCarId, 2, "of another car", t);
+
+        // 2.Act
+        final Page<Review> page = dao.findPublicReviewsForCar(carId, 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(1L, page.getTotalItems());
+    }
+
+    @Test
+    void testFindReviewsReceivedByUserListsTheOnesOfTheirCarsAndOfTheirTripsNewestFirst() {
+        // 1.Arrange — the owner also rents the car of another user
+        final long ownCarId = insertCar("RCV001");
+        final long rentedCarId = insertCar("RCV002", otherRiderId);
+        final long asOwner = insertFinishedReservation(ownCarId, riderId);
+        final long asRider = insertFinishedReservation(rentedCarId, ownerId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-04T10:00:00Z");
+        insertRiderReview(asOwner, ownCarId, 5, "about the owner", t.plusHours(1));
+        insertOwnerReview(asRider, rentedCarId, 4, "about the owner as a rider", t);
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(asOwner, true), reviewIdFor(asRider, false)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindReviewsReceivedByUserLeavesOutTheWrittenAndTheUnratedOnes() {
+        // 1.Arrange
+        final long carId = insertCar("RCV003");
+        final long received = insertFinishedReservation(carId, riderId);
+        final long unrated = insertFinishedReservation(carId, otherRiderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-04T10:00:00Z");
+        insertRiderReview(received, carId, 5, "received", t);
+        insertOwnerReview(received, carId, 3, "written", t.plusHours(1));
+        insertRiderReview(unrated, carId, null, null, t.plusHours(2));
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(received, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindReviewsReceivedByUserReturnsTheRowsOfTheSecondPage() {
+        // 1.Arrange
+        final long carId = insertCar("RCV004");
+        final long newer = insertFinishedReservation(carId, riderId);
+        final long older = insertFinishedReservation(carId, otherRiderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-04T10:00:00Z");
+        insertRiderReview(newer, carId, 5, "newer", t.plusHours(1));
+        insertRiderReview(older, carId, 4, "older", t);
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 1, 1);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(older, true)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void testFindReviewsReceivedByUserCountsEveryRowOnAnyPage() {
+        // 1.Arrange
+        final long carId = insertCar("RCV005");
+        final long first = insertFinishedReservation(carId, riderId);
+        final long second = insertFinishedReservation(carId, otherRiderId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-04T10:00:00Z");
+        insertRiderReview(first, carId, 5, "newer", t.plusHours(1));
+        insertRiderReview(second, carId, 4, "older", t);
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 1, 1);
+
+        // 3.Assert
+        Assertions.assertEquals(2L, page.getTotalItems());
     }
 }

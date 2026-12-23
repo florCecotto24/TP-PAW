@@ -151,7 +151,7 @@ export const useClientConfigStore = create<ClientConfigState>((set, get) => ({
   ready: false,
   config: null,
   load: async (client, configLink) => {
-    // ready means a successful config load; failures stay !ready so discovery can retry (N-57).
+    // ready means a successful config load; failures stay !ready so discovery can retry.
     if (get().ready && get().config != null) {
       return;
     }

@@ -3,7 +3,6 @@
 import { paths } from '../../routes/paths';
 import type { SortValue } from '../../components/ryden';
 import {
-  apiSortToUrlSort,
   categoryFilterOptions,
   urlSortToApiSort,
   powertrainFilterOptions,
@@ -42,7 +41,7 @@ export interface MyCarsFilters {
   priceMin?: number;
   priceMax?: number;
   rating?: string[];
-  sort?: string; // formato de la URL: "date,desc" | "price,asc" | "rating,desc" | ...
+  sort?: string; // URL format: "date,desc" | "price,asc" | "rating,desc" | ...
 }
 
 function readAll(params: URLSearchParams, key: string): string[] {
@@ -151,4 +150,4 @@ export function showMyCarsFilterClear(params: URLSearchParams): boolean {
   return hasActiveMyCarsFilters(params) || Boolean(sort && sort !== 'date,desc');
 }
 
-export { apiSortToUrlSort, urlSortToApiSort };
+export { urlSortToApiSort };

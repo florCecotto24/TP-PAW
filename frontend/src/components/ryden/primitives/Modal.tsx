@@ -29,10 +29,6 @@ export interface RydenModalProps {
   children?: ReactNode;
 }
 
-/**
- * Espejo de {@code ryden:modal}: overlay custom ({@code modal-overlay}) con backdrop,
- * header, body (mensaje + children) y footer opcional.
- */
 export default function Modal({
   id,
   title,

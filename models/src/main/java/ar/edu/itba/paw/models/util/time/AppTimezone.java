@@ -14,19 +14,17 @@ import java.time.ZoneId;
  * Argentina does not observe DST, so a fixed {@link ZoneId} is safe and unambiguous.
  *
  * <h2>Known duplications kept on purpose</h2>
- * The literal {@code "America/Argentina/Buenos_Aires"} still appears in two non-Java places that
- * are intentionally not centralised:
+ * The literal {@code "America/Argentina/Buenos_Aires"} also appears in three places outside Java:
  * <ul>
  *   <li><b>Flyway migration {@code V26__reservations_availabilities.sql}</b> — applied migrations
  *       are immutable by Flyway contract; editing them would break the checksum and lock
  *       {@code flyway:migrate} in every environment that already ran it. Any future zone change
  *       must ship as a new migration, not as an edit of V26.</li>
- *   <li><b>{@code reservation-chat.js}</b> — a client-side {@code WALL_TIMEZONE} constant.
- *       Exposing this value from the server (e.g. in {@code /config}) would
- *       add a silent failure mode (chat falls back to the browser zone) for a string that does
- *       not change in practice.</li>
+ *   <li><b>{@code app.scheduler.default-zone}</b> in {@code application.properties} — the zone of the
+ *       scheduled jobs.</li>
+ *   <li><b>{@code frontend/src/i18n/dateFormat.ts}</b> — the {@code APP_TIMEZONE} constant of the SPA.</li>
  * </ul>
- * Any future zone migration must update those two locations in coordination with this constant.
+ * A change of zone must update the last two together with this constant.
  */
 public final class AppTimezone {
 

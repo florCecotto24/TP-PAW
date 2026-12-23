@@ -76,7 +76,10 @@ class AnonymousRoutesHttpTest {
             "GET /neighborhoods/{id} " + VndMediaType.NEIGHBORHOOD_V1_JSON,
             "GET /reviews " + VndMediaType.REVIEW_LIST_V1_JSON,
             "GET /reviews/{reviewId} " + VndMediaType.REVIEW_V1_JSON,
-            "GET /reviews/{reviewId}/image",
+            "GET /reviews/{reviewId}/image image/gif",
+            "GET /reviews/{reviewId}/image image/jpeg",
+            "GET /reviews/{reviewId}/image image/png",
+            "GET /reviews/{reviewId}/image image/webp",
             "GET /users/{id} " + VndMediaType.USER_V1_JSON,
             "GET /users/{id}/profile-picture image/gif",
             "GET /users/{id}/profile-picture image/jpeg",
@@ -380,7 +383,7 @@ class AnonymousRoutesHttpTest {
     }
 
     private MockHttpServletResponse patchWithoutASession(final String body) throws Exception {
-        return api.patch("/users/" + userId(), VndMediaType.USER_V1_JSON, body, VndMediaType.USER_V1_JSON, null);
+        return api.patch("/users/" + userId(), VndMediaType.USER_PRIVATE_V1_JSON, body, VndMediaType.USER_PRIVATE_V1_JSON, null);
     }
 
     private Map<String, Object> accountRow() {

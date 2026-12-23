@@ -19,50 +19,24 @@ import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 @ExtendWith(MockitoExtension.class)
 class CarAvailabilityPolicyTest {
 
-    private static final String NEW_KEY = "app.listing.max-availability-forward-wall-days";
-    private static final String LEGACY_KEY = "app.listing.max-availability-total-days";
+    private static final String HORIZON_KEY = "app.listing.max-availability-forward-wall-days";
 
     @Mock
     private Environment environment;
 
     @Test
-    void testConstructorPrefersNewKeyOverLegacy() {
-        // 1.Arrange: only NEW_KEY is consulted in this branch — the SUT short-circuits before
-        // looking at LEGACY_KEY when NEW_KEY resolves to a positive value.
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(120);
-
-        // 2.Act
-        final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
-
-        // 3.Assert
-        Assertions.assertEquals(120, policy.getMaxAvailabilityForwardWallDays());
-    }
-
-    @Test
-    void testConstructorFallsBackToLegacyKeyWhenNewKeyMissing() {
-        // 1.Arrange: leave NEW_KEY unstubbed (resolves to null) so the SUT falls back to LEGACY_KEY.
-        // lenient() avoids strict-stubs flagging the LEGACY_KEY stub as a potential problem on the
-        // NEW_KEY call that returns null.
-        Mockito.lenient().when(environment.getProperty(LEGACY_KEY, Integer.class)).thenReturn(60);
-
-        // 2.Act
-        final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
-
-        // 3.Assert
-        Assertions.assertEquals(60, policy.getMaxAvailabilityForwardWallDays());
-    }
-
-    @Test
-    void testConstructorUsesDefaultWhenBothKeysMissingOrInvalid() {
+    void testAnInvalidHorizonFallsBackToAYear() {
         // 1.Arrange
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(0);
-        Mockito.when(environment.getProperty(LEGACY_KEY, Integer.class)).thenReturn(-1);
+        Mockito.when(environment.getProperty(HORIZON_KEY, Integer.class)).thenReturn(0);
+        final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
+        final LocalDate today = LocalDate.of(2026, 5, 3);
 
         // 2.Act
-        final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> policy.validateEndWithinHorizon(today, today.plusDays(366)));
 
         // 3.Assert
-        Assertions.assertEquals(365, policy.getMaxAvailabilityForwardWallDays());
+        Assertions.assertArrayEquals(new Object[]{365}, ex.getMessageArgs());
     }
 
     @Test
@@ -111,7 +85,7 @@ class CarAvailabilityPolicyTest {
     @Test
     void testValidateAvailabilityWithinPublishHorizonThrowsWhenStartIsBeyondHorizon() {
         // 1.Arrange
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(30);
+        Mockito.when(environment.getProperty(HORIZON_KEY, Integer.class)).thenReturn(30);
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
         final LocalDate today = LocalDate.of(2026, 5, 3);
         final List<AvailabilityPeriod> periods = List.of(
@@ -129,7 +103,7 @@ class CarAvailabilityPolicyTest {
     @Test
     void testValidateEndWithinHorizonAcceptsFromTodayToTheLastDay() {
         // 1.Arrange
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(30);
+        Mockito.when(environment.getProperty(HORIZON_KEY, Integer.class)).thenReturn(30);
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
         final LocalDate today = LocalDate.of(2026, 5, 3);
 
@@ -156,7 +130,7 @@ class CarAvailabilityPolicyTest {
     @Test
     void testValidateEndWithinHorizonRejectsTheDayAfterTheLastOne() {
         // 1.Arrange
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(30);
+        Mockito.when(environment.getProperty(HORIZON_KEY, Integer.class)).thenReturn(30);
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
         final LocalDate today = LocalDate.of(2026, 5, 3);
 
@@ -172,7 +146,7 @@ class CarAvailabilityPolicyTest {
     @Test
     void testValidateAvailabilityWithinPublishHorizonThrowsWhenEndIsBeyondHorizon() {
         // 1.Arrange
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(30);
+        Mockito.when(environment.getProperty(HORIZON_KEY, Integer.class)).thenReturn(30);
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
         final LocalDate today = LocalDate.of(2026, 5, 3);
         final List<AvailabilityPeriod> periods = List.of(
@@ -214,7 +188,7 @@ class CarAvailabilityPolicyTest {
     @Test
     void testValidateAvailabilityWithinPublishHorizonSkipsInvalidOrderedPeriods() {
         // 1.Arrange: end-before-start period would normally be beyond horizon, but the policy must skip it.
-        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(10);
+        Mockito.when(environment.getProperty(HORIZON_KEY, Integer.class)).thenReturn(10);
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
         final LocalDate today = LocalDate.of(2026, 5, 3);
         final List<AvailabilityPeriod> periods = new ArrayList<>();

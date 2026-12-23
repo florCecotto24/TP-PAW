@@ -142,7 +142,7 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
     let active = true;
     fetchNeighborhoods()
       .then((res) => { if (active) setNeighborhoods(res.data ?? []); })
-      .catch(() => { /* opcional */ });
+      .catch(() => { /* the list stays empty */ });
     return () => { active = false; };
   }, []);
 

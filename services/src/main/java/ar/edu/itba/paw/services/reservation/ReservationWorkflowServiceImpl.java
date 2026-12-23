@@ -47,10 +47,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * and the owner "car returned" toggle. All validation and pricing math is delegated to
  * {@link ReservationPricingService}; emails to
  * {@link ReservationMailComposer}; the refund-obligation email that follows a confirmed
- * cancellation to {@link ReservationPaymentService}.
- *
- * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
+ * cancellation to {@link ReservationPaymentService}. Rows are read and written through
+ * {@link ReservationService}, the only owner of {@code ReservationDao}.
  */
 @Service
 public class ReservationWorkflowServiceImpl implements ReservationWorkflowService {
@@ -332,7 +330,11 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             return;
         }
         // The locked write refreshed this same managed row, so it carries the state it stored.
-        sendCancellationEmails(reservation, pickup);
+        final boolean refundRequired = reservation.isPaymentRefundRequired();
+        mailComposer.sendAdminPauseCancellationEmail(reservation, pickup, !refundRequired);
+        if (refundRequired) {
+            reservationPaymentService.sendOwnerRefundProofObligationEmail(reservation, false);
+        }
         LOGGER.atInfo().addArgument(reservationId).log("Admin car pause cancelled reservation id={}");
     }
 
@@ -346,11 +348,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
      * a payment accepted in between must still trigger the owner's refund obligation.
      */
     private void sendCancellationEmails(final Reservation cancelled) {
-        sendCancellationEmails(cancelled, reservationAvailabilityService
-                .findEffectivePickupAvailabilityForReservation(cancelled.getId()).orElse(null));
-    }
-
-    private void sendCancellationEmails(final Reservation cancelled, final CarAvailability pickup) {
+        final CarAvailability pickup = reservationAvailabilityService
+                .findEffectivePickupAvailabilityForReservation(cancelled.getId()).orElse(null);
         final boolean refundRequired = cancelled.isPaymentRefundRequired();
         mailComposer.sendCancellationEmail(cancelled, pickup, !refundRequired);
         if (refundRequired) {

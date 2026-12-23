@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.support;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -22,7 +23,8 @@ public class InMemoryPasswordResetCodeDao implements PasswordResetCodeDao {
 
     /** Seeds a persisted row, as if a previous issuance had stored it. */
     public void seedCode(final long userId, final String salt, final String code, final Instant expiresAt) {
-        rowsByUserId.put(userId, new PasswordResetCode(userOf(userId), salt, code, expiresAt, Instant.now()));
+        rowsByUserId.put(userId, new PasswordResetCode(
+                userOf(userId), salt, code, expiresAt, expiresAt.minus(Duration.ofMinutes(5))));
     }
 
     public Optional<PasswordResetCode> storedRowFor(final long userId) {

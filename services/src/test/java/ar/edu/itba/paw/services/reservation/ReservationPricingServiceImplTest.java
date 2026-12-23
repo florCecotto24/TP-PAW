@@ -20,17 +20,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.policy.MoneyFormatPolicy;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 
 import ar.edu.itba.paw.services.car.CarAvailabilityService;
-import ar.edu.itba.paw.services.car.CarService;
-import ar.edu.itba.paw.util.format.MoneyFormat;
 /**
  * Pure date-math coverage for {@link ReservationPricingServiceImpl}; the per-day pricing
  * plan and validation paths are exercised end-to-end via the workflow controller and
@@ -47,12 +43,6 @@ class ReservationPricingServiceImplTest {
     @Mock
     private ReservationTimingPolicy reservationTimingPolicy;
 
-    @Mock
-    private CarService carService;
-
-    @Mock
-    private ReservationService reservationService;
-
     private ReservationPricingServiceImpl pricingService;
 
     @BeforeEach
@@ -62,9 +52,7 @@ class ReservationPricingServiceImplTest {
 
     private ReservationPricingServiceImpl pricingAt(final Instant now) {
         return new ReservationPricingServiceImpl(
-                carAvailabilityService, reservationTimingPolicy,
-                new MoneyFormat(MoneyFormatPolicy.fromValidatedConfiguration("ARS", "es-AR", 2, 2)),
-                carService, reservationService, Clock.fixed(now, ZoneOffset.UTC));
+                carAvailabilityService, reservationTimingPolicy, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     @Test
@@ -260,48 +248,5 @@ class ReservationPricingServiceImplTest {
                 .checkInTime(LocalTime.of(11, 0))
                 .checkOutTime(LocalTime.of(17, 0))
                 .build();
-    }
-
-    @Test
-    void testReservationTotalDisplayByCarThrowsWhenIntervalOverlapsBlockingReservation() {
-        // 1. Arrange
-        final long carId = 1L;
-        final User owner = User.identities(1L, "owner@test.com", "O", "O");
-        final Car car = Car.builder()
-                .id(carId)
-                .owner(owner)
-                .plate("ABC123")
-                .powertrain(Car.Powertrain.GASOLINE)
-                .transmission(Car.Transmission.MANUAL)
-                .minimumRentalDays(1)
-                .build();
-        final CarAvailability offered = CarAvailability.builder()
-                .id(10L)
-                .car(car)
-                .startInclusive(LocalDate.of(2099, 6, 1))
-                .endInclusive(LocalDate.of(2099, 6, 30))
-                .dayPrice(new BigDecimal("100.00"))
-                .kind(CarAvailability.Kind.OFFERED)
-                .checkInTime(LocalTime.of(10, 0))
-                .checkOutTime(LocalTime.of(18, 0))
-                .build();
-        final OffsetDateTime start = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2099-06-08T10:00");
-        final OffsetDateTime end = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2099-06-12T18:00");
-        Mockito.when(carService.getCarById(carId)).thenReturn(Optional.of(car));
-        Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(1);
-        Mockito.when(reservationTimingPolicy.getMaxBillableDaysPerReservation()).thenReturn(30);
-        Mockito.when(carAvailabilityService.findOverlappingRangeByCar(
-                        carId, LocalDate.of(2099, 6, 8), LocalDate.of(2099, 6, 12)))
-                .thenReturn(List.of(offered));
-        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(carId, LocalDate.of(2099, 6, 8)))
-                .thenReturn(Optional.of(offered));
-        Mockito.when(carAvailabilityService.findEffectiveForDayByCar(carId, LocalDate.of(2099, 6, 12)))
-                .thenReturn(Optional.of(offered));
-        Mockito.when(reservationService.hasActiveOverlapByCar(carId, start, end)).thenReturn(true);
-
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(
-                ReservationConflictException.class,
-                () -> pricingService.reservationTotalDisplayByCar(carId, "2099-06-08T10:00", "2099-06-12T18:00"));
     }
 }

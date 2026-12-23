@@ -101,17 +101,25 @@ public class CarAvailabilityServiceImplTest {
     private static final LocalTime CHECK_IN = LocalTime.of(10, 0);
     private static final LocalTime CHECK_OUT = LocalTime.of(18, 0);
 
+    private static Car car(final long id) {
+        return Car.builder()
+                .id(id)
+                .owner(User.identities(5L, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+    }
+
     private static CarAvailability buildAvailability(
             final long id,
             final long carId,
             final LocalDate start,
             final LocalDate end,
             final CarAvailability.Kind kind) {
-        final Car carRef = Mockito.mock(Car.class);
-        Mockito.lenient().when(carRef.getId()).thenReturn(carId);
         return CarAvailability.builder()
                 .id(id)
-                .car(carRef)
+                .car(car(carId))
                 .startInclusive(start)
                 .endInclusive(end)
                 .dayPrice(PRICE)
@@ -191,10 +199,8 @@ public class CarAvailabilityServiceImplTest {
 
     private static CarAvailability row(
             final long id, final LocalDate start, final LocalDate end, final OffsetDateTime createdAt) {
-        final Car carRef = Mockito.mock(Car.class);
-        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
         return CarAvailability.builder()
-                .id(id).car(carRef).startInclusive(start).endInclusive(end)
+                .id(id).car(car(CAR_ID)).startInclusive(start).endInclusive(end)
                 .dayPrice(PRICE).startPointStreet("Street").neighborhood(NEIGHBORHOOD).checkInTime(CHECK_IN).checkOutTime(CHECK_OUT)
                 .kind(CarAvailability.Kind.OFFERED).createdAt(createdAt)
                 .build();
@@ -209,12 +215,8 @@ public class CarAvailabilityServiceImplTest {
                 List.of(AvailabilityPeriod.of(start, end)), List.of(NEW_PRICE));
     }
 
-    /** Stubs the reads every owner edit makes: the car's rows, an owner that is not blocked, no reservations. */
     private void givenCarRows(final CarAvailability... rows) {
         Mockito.when(carAvailabilityDao.findByCarId(CAR_ID)).thenReturn(List.of(rows));
-        Mockito.lenient().when(reservationService.findBlockingReservationsByCarIdInRange(
-                        Mockito.eq(CAR_ID), Mockito.any(), Mockito.any()))
-                .thenReturn(List.of());
     }
 
     private void givenLockedPeriod(final CarAvailability period, final boolean usedByAReservation) {
@@ -413,8 +415,7 @@ public class CarAvailabilityServiceImplTest {
     public void testShorteningAPeriodBelowTheMinimumOfTheCarIsRejected() {
         // 1. Arrange
         final CarAvailability period = row(1L, aug(10), aug(20), OLDER);
-        final Car car = period.getCar();
-        Mockito.when(car.getMinimumRentalDays()).thenReturn(5);
+        period.getCar().setMinimumRentalDays(5);
         givenOwnerNotBlocked();
         Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
 
@@ -429,10 +430,9 @@ public class CarAvailabilityServiceImplTest {
 
     @Test
     public void testThePriceOfAPeriodShorterThanTheMinimumCanStillChange() {
-        // 1. Arrange - lenient: the owner raised the minimum after publishing it, and only the dates must check it
+        // 1. Arrange - the owner raised the minimum after publishing it, and only the dates must check it
         final CarAvailability period = row(1L, aug(10), aug(12), OLDER);
-        final Car car = period.getCar();
-        Mockito.lenient().when(car.getMinimumRentalDays()).thenReturn(5);
+        period.getCar().setMinimumRentalDays(5);
         givenCarRows(period);
         givenLockedPeriod(period, false);
         givenOwnerNotBlocked();

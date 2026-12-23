@@ -259,7 +259,7 @@ paths:
       description: >
         Según el `Content-Type`:
 
-        - `application/vnd.paw.user.v1+json`: crea el recurso usuario; NO existe /register. El `role`
+        - `application/vnd.paw.user.create.v1+json`: crea el recurso usuario; NO existe /register. El `role`
           del body, opcional, dice qué cuenta es (ver abajo). Responde 201.
         - `application/vnd.paw.user.password-reset.v1+json` con `{"email": …}`: pide el código para
           resetear la contraseña olvidada. La contraseña NO se borra: la actual sigue andando hasta que
@@ -290,7 +290,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/vnd.paw.user.v1+json:
+          application/vnd.paw.user.create.v1+json:
             schema: { $ref: "#/components/schemas/UserCreateDto" }
           application/vnd.paw.user.password-reset.v1+json:
             schema: { $ref: "#/components/schemas/AccountCodeRequestDto" }
@@ -395,14 +395,12 @@ paths:
       requestBody:
         required: true
         content:
-          application/vnd.paw.user.v1+json:
+          application/vnd.paw.user.private.v1+json:
             schema: { $ref: "#/components/schemas/UserPatchDto" }
       responses:
         "200":
-          description: Usuario actualizado.
+          description: Usuario actualizado, en su vista privada (solo lo cambian él mismo o un admin).
           content:
-            application/vnd.paw.user.v1+json:
-              schema: { $ref: "#/components/schemas/UserDto" }
             application/vnd.paw.user.private.v1+json:
               schema: { $ref: "#/components/schemas/UserPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
@@ -754,6 +752,9 @@ paths:
     get:
       tags: [reviews]
       summary: Reseña individual por id (URN canónica)
+      description: >
+        Una reseña con puntaje es pública. Una omitida (sin puntaje) la ven solo los participantes de la reserva y
+        los admins: sin sesión es un `401`, con otra cuenta un `403`.
       security: []
       responses:
         "200":
@@ -761,6 +762,7 @@ paths:
           content:
             application/vnd.paw.review.v1+json:
               schema: { $ref: "#/components/schemas/ReviewDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -782,8 +784,10 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/BinaryImage"
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
 
   #############################################################################
   # CARS
@@ -3434,7 +3438,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"
-          description: self, car, messages, reviews, cover (cuando hay imagen).
+          description: self, car, rider, owner, messages, reviews, cover (cuando hay imagen).
 
     ReservationDto:
       type: object
@@ -3545,8 +3549,8 @@ components:
       type: object
       description: >
         Review es una entidad fuerte (id propio); (reservation_id, made_by_rider)
-        queda como UNIQUE para la regla de "una reseña por lado", ya no como PK.
-        Esto le da a cada reseña una URN única (`links.self` → `/reviews/{id}`).
+        es UNIQUE por la regla de "una reseña por lado".
+        El id propio le da a cada reseña una URN única (`links.self` → `/reviews/{id}`).
         El nombre visible del autor no se embebe aquí: follow intencional de
         `links.author` tras cargar el `ReviewDto`.
       properties:

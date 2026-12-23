@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { useApiDiscoveryStore } from './apiDiscovery';
 import {
@@ -8,15 +8,21 @@ import {
 } from './resourceUri';
 
 describe('resourceUri', () => {
-  useApiDiscoveryStore.setState({
-    index: {
-      links: { self: '/' },
-      resources: {
-        cars: { href: '/cars', itemTemplate: '/cars/{id}' },
-        reservations: { href: '/reservations', itemTemplate: '/reservations/{id}' },
+  beforeEach(() => {
+    useApiDiscoveryStore.setState({
+      index: {
+        links: { self: '/' },
+        resources: {
+          cars: { href: '/cars', itemTemplate: '/cars/{id}' },
+          reservations: { href: '/reservations', itemTemplate: '/reservations/{id}' },
+        },
       },
-    },
-    ready: true,
+      ready: true,
+    });
+  });
+
+  afterEach(() => {
+    useApiDiscoveryStore.setState({ index: null, ready: false });
   });
 
   it('testResolveResourceUriPrefersStateOverRouteId', () => {
@@ -53,15 +59,16 @@ describe('resourceUri', () => {
       collection: 'reservations',
     });
     // 3.Assert
-    expect(resolved).toBe(canonicalItemUri('reservations', id));
     expect(resolved).toBe('/reservations/42');
   });
 
-  it('testSanitizeResourceSelfParamRejectsWrongCollectionOrId', () => {
+  it.each(['/users/1', '/cars/99', 'javascript:alert(1)'])('testSanitizeResourceSelfParamRejects_%s', (self) => {
     // 2.Act / 3.Assert
-    expect(sanitizeResourceSelfParam('/users/1', 'cars', '1')).toBeNull();
-    expect(sanitizeResourceSelfParam('/cars/99', 'cars', '1')).toBeNull();
-    expect(sanitizeResourceSelfParam('javascript:alert(1)', 'cars', '1')).toBeNull();
+    expect(sanitizeResourceSelfParam(self, 'cars', '1')).toBeNull();
+  });
+
+  it('testSanitizeResourceSelfParamKeepsTheUrnOfTheRouteItem', () => {
+    // 2.Act / 3.Assert
     expect(sanitizeResourceSelfParam('/cars/7', 'cars', '7')).toBe('/cars/7');
   });
 

@@ -3,11 +3,7 @@ package ar.edu.itba.paw.exception.car;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 
-/**
- * Raised when an operation references a car id that doesn't exist. Replaces the previous practice
- * of throwing {@link IllegalArgumentException} from the service tier for missing-row lookups, so
- * callers can map "not found" to a 404-style response without {@code instanceof} checks.
- */
+/** Raised when an operation names a car id that does not exist, or that is not one of the caller's cars. */
 public final class CarNotFoundException extends RydenException {
 
     private final long carId;

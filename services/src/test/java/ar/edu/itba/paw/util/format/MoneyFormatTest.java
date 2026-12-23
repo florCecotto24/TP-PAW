@@ -36,19 +36,6 @@ class MoneyFormatTest {
     }
 
     @Test
-    void testGetCurrencyCodeReturnsConfiguredCode() {
-        // 1.Arrange
-        final MoneyFormat formatter = new MoneyFormat(
-                MoneyFormatPolicy.fromValidatedConfiguration("USD", "en-US", 2, 2));
-
-        // 2.Act
-        final String code = formatter.getCurrencyCode();
-
-        // 3.Assert
-        Assertions.assertEquals("USD", code);
-    }
-
-    @Test
     void testFormatWithDifferentCurrencyAndLocaleHonoursPolicy() {
         // 1.Arrange
         final MoneyFormat formatter = new MoneyFormat(

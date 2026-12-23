@@ -34,8 +34,6 @@ public record AppValidationProperties(
         int carYearMin,
         int listingAddressStreetMaxLength,
         int listingAddressNumberMaxLength,
-        int listingAvailabilityRowsMin,
-        int listingAvailabilityRowsMax,
         int listingMinimumRentalDaysMin,
         int listingMinimumRentalDaysMax,
         BigDecimal listingPricePerDayMin,
@@ -64,8 +62,6 @@ public record AppValidationProperties(
 
     private static final String LISTING_ADDRESS_STREET_MAX_LENGTH = "app.validation.listing-address-street-max-length";
     private static final String LISTING_ADDRESS_NUMBER_MAX_LENGTH = "app.validation.listing-address-number-max-length";
-    private static final String LISTING_AVAILABILITY_ROWS_MIN = "app.validation.listing-availability-rows-min";
-    private static final String LISTING_AVAILABILITY_ROWS_MAX = "app.validation.listing-availability-rows-max";
     private static final String LISTING_MINIMUM_RENTAL_DAYS_MIN = "app.validation.listing-minimum-rental-days-min";
     private static final String LISTING_MINIMUM_RENTAL_DAYS_MAX = "app.validation.listing-minimum-rental-days-max";
     private static final String LISTING_PRICE_PER_DAY_MIN = "app.validation.listing-price-per-day-min";
@@ -95,8 +91,6 @@ public record AppValidationProperties(
                 environment.getProperty(CAR_YEAR_MIN, Integer.class, 1886),
                 environment.getProperty(LISTING_ADDRESS_STREET_MAX_LENGTH, Integer.class, 250),
                 environment.getProperty(LISTING_ADDRESS_NUMBER_MAX_LENGTH, Integer.class, 10),
-                environment.getProperty(LISTING_AVAILABILITY_ROWS_MIN, Integer.class, 1),
-                environment.getProperty(LISTING_AVAILABILITY_ROWS_MAX, Integer.class, 10),
                 environment.getProperty(LISTING_MINIMUM_RENTAL_DAYS_MIN, Integer.class, 1),
                 environment.getProperty(LISTING_MINIMUM_RENTAL_DAYS_MAX, Integer.class, 365),
                 environment.getProperty(LISTING_PRICE_PER_DAY_MIN, BigDecimal.class, new BigDecimal("0.01")),
@@ -140,8 +134,6 @@ public record AppValidationProperties(
         return ListingFormValidationPolicy.fromValidatedConfiguration(
                 listingAddressStreetMaxLength,
                 listingAddressNumberMaxLength,
-                listingAvailabilityRowsMin,
-                listingAvailabilityRowsMax,
                 listingMinimumRentalDaysMin,
                 listingMinimumRentalDaysMax,
                 listingPricePerDayMin,

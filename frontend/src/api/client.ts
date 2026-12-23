@@ -500,7 +500,7 @@ export class HypermediaClient {
         this.conditionalGetCache.set(cacheKey, { etag, data: apiRes.data });
       }
     }
-    // Mutations invalidate the whole conditional-GET cache (N-20): otherwise a later
+    // Mutations invalidate the whole conditional-GET cache: otherwise a later
     // GET with a stale ETag can 304 and return pre-mutation bodies until logout.
     if (method !== 'GET' && res.status >= 200 && res.status < 300) {
       this.conditionalGetCache.clear();

@@ -20,6 +20,8 @@ import ar.edu.itba.paw.models.domain.car.CarModel;
 
 class ConditionalJsonResponsesTest {
 
+    private static final OffsetDateTime UPDATED_AT = OffsetDateTime.parse("2026-07-12T12:34:56-03:00");
+
     @Test
     void testOkOrNotModifiedReturns200WithEtagWhenPreconditionsFail() {
         // 1.Arrange
@@ -65,20 +67,34 @@ class ConditionalJsonResponsesTest {
     @Test
     void testCarRepresentationVersionsUsesUpdatedAtMillisTheCoverAndTheModel() {
         // 1.Arrange
-        final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-07-12T12:34:56-03:00");
+        final Car car = carUpdatedAt(UPDATED_AT);
+
+        // 2.Act
+        final String tag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY, 7L);
+
+        // 3.Assert
+        assertEquals("car-12-summary-" + UPDATED_AT.toInstant().toEpochMilli() + "-7-4", tag);
+    }
+
+    @Test
+    void testCarRepresentationVersionsSaysWhenTheCarHasNoCover() {
+        // 1.Arrange
+        final Car car = carUpdatedAt(UPDATED_AT);
+
+        // 2.Act
+        final String tag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, null);
+
+        // 3.Assert
+        assertEquals("car-12-detail-" + UPDATED_AT.toInstant().toEpochMilli() + "-none-4", tag);
+    }
+
+    private static Car carUpdatedAt(final OffsetDateTime updatedAt) {
         final Car car = mock(Car.class);
         when(car.getId()).thenReturn(12L);
         when(car.getUpdatedAt()).thenReturn(updatedAt);
         final CarModel model = mock(CarModel.class);
         when(model.getId()).thenReturn(4L);
         when(car.getCarModel()).thenReturn(Optional.of(model));
-
-        // 2.Act
-        final String summaryTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.SUMMARY, 7L);
-        final String detailTag = CarRepresentationVersions.etagValue(car, CarRepresentationVersions.DETAIL, null);
-
-        // 3.Assert
-        assertEquals("car-12-summary-" + updatedAt.toInstant().toEpochMilli() + "-7-4", summaryTag);
-        assertEquals("car-12-detail-" + updatedAt.toInstant().toEpochMilli() + "-none-4", detailTag);
+        return car;
     }
 }

@@ -59,8 +59,7 @@ import ar.edu.itba.paw.services.user.UserService;
  * publish-flow validations (rider lead, wall calendar, minimum rental days).
  *
  * The bookable-day calendar derivations + per-car pricing aggregates live in
- * {@link CarAvailabilityCalendarServiceImpl}; the corresponding methods are kept on this
- * service's interface (back-compat) and delegated through.
+ * {@link CarAvailabilityCalendarServiceImpl}; this service's interface also exposes them and delegates there.
  */
 @Service
 public class CarAvailabilityServiceImpl implements CarAvailabilityService {
@@ -329,11 +328,10 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         final LocalTime pickup = checkInTime != null ? checkInTime : CarAvailability.DEFAULT_CHECK_IN_TIME;
         final LocalDate minStart = RiderPickupLeadTime.minCarAvailabilityFirstDayInclusive(
                 pickup, AppTimezone.WALL_ZONE, now, pickupLeadHours);
-        for (int i = 0; i < periods.size(); i++) {
-            final LocalDate from = periods.get(i).getStartInclusive();
-            if (from.isBefore(minStart)) {
+        for (final AvailabilityPeriod period : periods) {
+            if (period.getStartInclusive().isBefore(minStart)) {
                 throw new AvailabilityRiderLeadViolationException(
-                        i, MessageKeys.CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME, minStart, pickupLeadHours);
+                        MessageKeys.CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME, minStart, pickupLeadHours);
             }
         }
     }

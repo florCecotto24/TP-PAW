@@ -20,6 +20,7 @@ import org.springframework.security.access.method.P;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.webapp.api.common.BinaryMediaTypes;
 import ar.edu.itba.paw.webapp.support.UserDocumentHttpSupport;
 
@@ -53,7 +54,7 @@ public class UserDocumentController {
     @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response downloadDocument(
             @P("id") @PathParam("id") final long id,
-            @PathParam("documentType") final String documentType) {
+            @PathParam("documentType") final UserDocumentType documentType) {
         return userDocumentHttpSupport.download(id, documentType);
     }
 
@@ -63,7 +64,7 @@ public class UserDocumentController {
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response uploadDocument(
             @P("id") @PathParam("id") final long id,
-            @PathParam("documentType") final String documentType,
+            @PathParam("documentType") final UserDocumentType documentType,
             final InputStream body) throws IOException {
         return userDocumentHttpSupport.upload(id, documentType, body, httpHeaders, uriInfo);
     }
@@ -72,7 +73,7 @@ public class UserDocumentController {
     @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response deleteDocument(
             @P("id") @PathParam("id") final long id,
-            @PathParam("documentType") final String documentType) {
+            @PathParam("documentType") final UserDocumentType documentType) {
         return userDocumentHttpSupport.delete(id, documentType);
     }
 }

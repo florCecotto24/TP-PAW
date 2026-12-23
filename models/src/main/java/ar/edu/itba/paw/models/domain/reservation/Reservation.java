@@ -69,7 +69,7 @@ public class Reservation {
     }
 
     /**
-     * Any terminal cancellation status, including legacy {@link Status#CANCELLED}.
+     * Any terminal cancellation status, the plain {@link Status#CANCELLED} included.
      */
     public static boolean isCancelledStatus(final Status status) {
         if (status == null) {

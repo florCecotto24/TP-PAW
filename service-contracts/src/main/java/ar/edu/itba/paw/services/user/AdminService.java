@@ -16,6 +16,7 @@ import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
 /**
@@ -108,7 +109,7 @@ public interface AdminService {
      */
     void rejectCatalogEntry(long modelId, long actingAdminId);
 
-    Page<User> listUsers(int page, int pageSize, Boolean blocked, String role, String query);
+    Page<User> listUsers(int page, int pageSize, Boolean blocked, UserRole role, String query);
 
     /** Admin catalog filtered by {@code statuses} (empty means every status). */
     Page<CarWithCover> listCars(Collection<Car.Status> statuses, int page, int pageSize);

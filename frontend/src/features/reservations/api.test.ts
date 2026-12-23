@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCollectionPath } from '../../api/apiDiscovery';
 import { MediaTypes } from '../../api/mediaTypes';
 import { sessionClient } from '../../session/sessionStore';
-import { getUserContact, lastUnseenReceived, listReservations, pollMessagesAfter, postReview } from './api';
+import {
+  getUserContact,
+  lastUnseenReceived,
+  listMessagesLatestPage,
+  listReservations,
+  pollMessagesAfter,
+  postReview,
+} from './api';
 import type { MessageDto, ReservationSummaryDto } from './types';
 
 const SUMMARY = { links: { self: '/reservations/9' } } as unknown as ReservationSummaryDto;
@@ -156,6 +163,63 @@ describe('reservations api hypermedia', () => {
     const target = lastUnseenReceived([msg('/m/1', '/users/7', true), msg('/m/2', '/users/5', false)], '/users/5');
     // 3.Assert
     expect(target).toBeNull();
+  });
+
+  it('testLatestPageOfAShortChatIsTheFirstAnswer', async () => {
+    // 1.Arrange — one page: its last link is the page just read, and following it is a loud failure
+    const messages = [{ links: { self: '/m/1' } }] as unknown as MessageDto[];
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: messages,
+      status: 200,
+      page: { last: '/messages?page=1', total: 1 },
+      location: null,
+      headers: new Headers(),
+    });
+    vi.mocked(sessionClient.follow).mockRejectedValue(new Error('unexpected second request'));
+
+    // 2.Act
+    const res = await listMessagesLatestPage('/messages');
+
+    // 3.Assert
+    expect(res.data).toEqual(messages);
+  });
+
+  it('testLatestPageOfALongChatFollowsTheLastLink', async () => {
+    // 1.Arrange
+    const newest = [{ links: { self: '/m/13' } }] as unknown as MessageDto[];
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: [{ links: { self: '/m/1' } }],
+      status: 200,
+      page: { next: '/messages?page=2', last: '/messages?page=2', total: 13 },
+      location: null,
+      headers: new Headers(),
+    });
+    vi.mocked(sessionClient.follow).mockImplementation(
+      answersOnlyTo('/messages?page=2', MediaTypes.messageList, undefined, newest) as never,
+    );
+
+    // 2.Act
+    const res = await listMessagesLatestPage('/messages');
+
+    // 3.Assert
+    expect(res.data).toEqual(newest);
+  });
+
+  it('testLatestPageOfAnEmptyChatIsAnEmptyList', async () => {
+    // 1.Arrange
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: undefined,
+      status: 204,
+      page: {},
+      location: null,
+      headers: new Headers(),
+    });
+
+    // 2.Act
+    const res = await listMessagesLatestPage('/messages');
+
+    // 3.Assert
+    expect(res.data).toEqual([]);
   });
 
   it('testPollMessagesAfterFollowsTheNextLinkOfAFullBatch', async () => {

@@ -13,8 +13,7 @@ final class UserLinks {
     }
 
     /**
-     * Full affordances for {@code user.private} (self/admin). Includes private
-     * collections and the favorites membership URI template.
+     * Full affordances for {@code user.private} (self/admin), the private collections and the favorites included.
      */
     static UserLinksDto build(final User user, final UriInfo uriInfo) {
         if (user.isDeleted()) {

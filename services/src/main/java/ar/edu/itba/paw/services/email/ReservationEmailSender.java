@@ -39,6 +39,7 @@ class ReservationEmailSender {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationEmailSender.class);
 
+    private static final String CANCELLED_BY_ADMIN_INTRO = "mail.reservationCancelled.intro.byAdmin";
     private static final String RESERVATION_CONFIRMATION_USER_TEMPLATE = "html/reservation-confirmation-rider";
     private static final String RESERVATION_CONFIRMATION_OWNER_TEMPLATE = "html/reservation-confirmation-owner";
     private static final String RIDER_RESERVATION_CONFIRMED_AFTER_PROOF_TEMPLATE = "html/rider-reservation-confirmed-after-proof";
@@ -124,43 +125,47 @@ class ReservationEmailSender {
     private Context buildReservationCancellationRiderMailContext(
             final ReservationMailPayload payload,
             final Locale mailLocale,
-            final Reservation.Status cancellationStatus) {
+            final String introKey) {
         final Context ctx = buildRiderReservationDetailMailContext(payload, mailLocale);
-        ctx.setVariable("cancellationIntroRider", riderCancellationIntro(cancellationStatus, mailLocale));
+        ctx.setVariable("cancellationIntroRider", emailMessageSource.getMessage(introKey, null, mailLocale));
         return ctx;
     }
 
     private Context buildReservationCancellationOwnerMailContext(
             final ReservationMailPayload payload,
             final Locale mailLocale,
-            final Reservation.Status cancellationStatus) {
+            final String introKey) {
         final Context ctx = buildReservationNotificationContext(payload, mailLocale);
         ctx.setVariable("ctaUrl", mailPublicUrls.absolutePathWithSelf(
                 "/my-reservations/" + payload.getReservationId() + "?role=owner",
                 "reservations",
                 payload.getReservationId()));
-        ctx.setVariable("cancellationIntroOwner", ownerCancellationIntro(cancellationStatus, mailLocale));
+        ctx.setVariable("cancellationIntroOwner", emailMessageSource.getMessage(introKey, null, mailLocale));
         return ctx;
     }
 
-    private String riderCancellationIntro(final Reservation.Status cancellationStatus, final Locale mailLocale) {
-        final String key = switch (cancellationStatus) {
+    private static String riderCancellationIntroKey(final ReservationCancellationEmailPayload payload) {
+        if (payload.isCancelledByAdmin()) {
+            return CANCELLED_BY_ADMIN_INTRO;
+        }
+        return switch (payload.getCancellationStatus()) {
             case CANCELLED_BY_RIDER -> "mail.reservationCancelled.introRider.byRider";
             case CANCELLED_BY_OWNER -> "mail.reservationCancelled.introRider.byOwner";
             case CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF -> "mail.reservationCancelled.introRider.missingProof";
             default -> "mail.reservationCancelled.intro.generic";
         };
-        return emailMessageSource.getMessage(key, null, mailLocale);
     }
 
-    private String ownerCancellationIntro(final Reservation.Status cancellationStatus, final Locale mailLocale) {
-        final String key = switch (cancellationStatus) {
+    private static String ownerCancellationIntroKey(final ReservationCancellationEmailPayload payload) {
+        if (payload.isCancelledByAdmin()) {
+            return CANCELLED_BY_ADMIN_INTRO;
+        }
+        return switch (payload.getCancellationStatus()) {
             case CANCELLED_BY_RIDER -> "mail.reservationCancelled.introOwner.byRider";
             case CANCELLED_BY_OWNER -> "mail.reservationCancelled.introOwner.byOwner";
             case CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF -> "mail.reservationCancelled.introOwner.missingProof";
             default -> "mail.reservationCancelled.intro.generic";
         };
-        return emailMessageSource.getMessage(key, null, mailLocale);
     }
 
     private Context buildRiderCarReturnContext(final RiderCarReturnEmailPayload payload, final Locale mailLocale) {
@@ -307,10 +312,8 @@ class ReservationEmailSender {
         if (skipBecauseNullPayload(mail, "sendReservationCancellationEmail")) {
             return;
         }
-        final Reservation.Status cancellationStatus = payload.getCancellationStatus();
-
         final Context riderCtx = buildReservationCancellationRiderMailContext(
-                mail, mail.getMessageLocale(), cancellationStatus);
+                mail, mail.getMessageLocale(), riderCancellationIntroKey(payload));
 
         try {
             sendReservationCancellationToClient(mail, riderCtx, mail.getRecipientEmail());
@@ -321,7 +324,7 @@ class ReservationEmailSender {
                 return;
             }
             sendReservationCancellationToOwner(mail, buildReservationCancellationOwnerMailContext(
-                    mail, mail.getOwnerMailLocale(), cancellationStatus));
+                    mail, mail.getOwnerMailLocale(), ownerCancellationIntroKey(payload)));
             LOGGER.atInfo().addArgument(mail.getReservationId())
                     .log("Reservation cancellation emails sent to the rider and the owner (reservation id={})");
         } catch (final EmailMessagingException | RuntimeException e) {

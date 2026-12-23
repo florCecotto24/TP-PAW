@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,11 +35,8 @@ import ar.edu.itba.paw.util.ReservationMailComposer;
 /**
  * Scheduled lifecycle jobs (return reminders, return checkout notifications, rider review
  * invitations, automatic review-skipping) plus per-car analytics consumed by the owner car
- * detail dashboard. Kept apart from the rider-facing workflow so each file stays focused and
- * within the project's size budget.
- *
- * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
+ * detail dashboard. Rows are read and written through {@link ReservationService}, the only owner of
+ * {@code ReservationDao}.
  */
 @Service
 public class ReservationLifecycleSchedulerServiceImpl implements ReservationLifecycleSchedulerService {
@@ -336,24 +332,12 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
     // Per-car analytics
     // ---------------------------------------------------------------------------------------
 
-    private Map<String, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
-        return mergeCancelledBuckets(reservationService.countCarReservationsByStatus(ownerId, carId));
-    }
-
-    /** Keeps a single {@code cancelled} counter for owner dashboards while persisting granular statuses. */
-    private static Map<String, Long> mergeCancelledBuckets(final Map<String, Long> raw) {
-        final Map<String, Long> out = new LinkedHashMap<>(raw);
-        final String cancelled = Reservation.Status.CANCELLED.dbValue();
-        long merged = out.getOrDefault(cancelled, 0L);
-        for (final Reservation.Status granular : List.of(
-                Reservation.Status.CANCELLED_BY_RIDER,
-                Reservation.Status.CANCELLED_BY_OWNER,
-                Reservation.Status.CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF)) {
-            merged += out.getOrDefault(granular.dbValue(), 0L);
-            out.remove(granular.dbValue());
-        }
-        out.put(cancelled, merged);
-        return out;
+    /** The owner sees one figure for every cancelled status. */
+    private static long countCancelled(final Map<Reservation.Status, Long> byStatus) {
+        return byStatus.entrySet().stream()
+                .filter(entry -> Reservation.isCancelledStatus(entry.getKey()))
+                .mapToLong(Map.Entry::getValue)
+                .sum();
     }
 
     private BigDecimal getCarTotalEarnings(final long ownerId, final long carId) {
@@ -391,18 +375,19 @@ public class ReservationLifecycleSchedulerServiceImpl implements ReservationLife
         final long ownerId = carService.getCarById(carId)
                 .map(Car::getOwnerId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        final Map<String, Long> byStatus = countCarReservationsByStatus(ownerId, carId);
+        final Map<Reservation.Status, Long> byStatus =
+                reservationService.countCarReservationsByStatus(ownerId, carId);
         return CarEarningsSummary.builder()
                 .totalEarnings(getCarTotalEarnings(ownerId, carId))
                 .pendingEarnings(getCarPendingEarnings(ownerId, carId))
                 .totalDaysRented(getCarTotalDaysRented(ownerId, carId))
                 .reservationsThisMonth(getCarReservationsThisMonth(ownerId, carId))
                 .nextReservationDate(getCarNextReservationDate(ownerId, carId).orElse(null))
-                .pendingReservations(byStatus.getOrDefault(Reservation.Status.PENDING.dbValue(), 0L))
-                .acceptedReservations(byStatus.getOrDefault(Reservation.Status.ACCEPTED.dbValue(), 0L))
-                .startedReservations(byStatus.getOrDefault(Reservation.Status.STARTED.dbValue(), 0L))
-                .finishedReservations(byStatus.getOrDefault(Reservation.Status.FINISHED.dbValue(), 0L))
-                .cancelledReservations(byStatus.getOrDefault(Reservation.Status.CANCELLED.dbValue(), 0L))
+                .pendingReservations(byStatus.getOrDefault(Reservation.Status.PENDING, 0L))
+                .acceptedReservations(byStatus.getOrDefault(Reservation.Status.ACCEPTED, 0L))
+                .startedReservations(byStatus.getOrDefault(Reservation.Status.STARTED, 0L))
+                .finishedReservations(byStatus.getOrDefault(Reservation.Status.FINISHED, 0L))
+                .cancelledReservations(countCancelled(byStatus))
                 .build();
     }
 }

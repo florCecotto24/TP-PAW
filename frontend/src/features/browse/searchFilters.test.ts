@@ -57,6 +57,10 @@ describe('searchFilters multi-select', () => {
   it('testIsEmptyFiltersTreatsEmptyArraysAsEmpty', () => {
     // 2.Act / 3.Assert
     expect(isEmptyFilters({ powertrain: [] })).toBe(true);
+  });
+
+  it('testIsEmptyFiltersIsFalseWithAChosenValue', () => {
+    // 2.Act / 3.Assert
     expect(isEmptyFilters({ powertrain: ['gasoline'] })).toBe(false);
   });
 });

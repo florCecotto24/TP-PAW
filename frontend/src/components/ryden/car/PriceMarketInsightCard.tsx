@@ -24,8 +24,6 @@ export interface PriceMarketInsightCardProps {
   value?: number | null;
   /** Called with the new price when the user drags or clicks a bound. */
   onPriceChange?: (price: number) => void;
-  /** @deprecated Use {@link value}; read only when value is missing. */
-  initialUserPrice?: number | null;
   showDefaultPriceHint?: boolean;
   children?: ReactNode;
 }
@@ -79,7 +77,6 @@ export default function PriceMarketInsightCard({
   priceInputId = 'pricePerDay',
   value,
   onPriceChange,
-  initialUserPrice,
   children,
 }: PriceMarketInsightCardProps) {
   const { t } = useTranslation();
@@ -87,7 +84,7 @@ export default function PriceMarketInsightCard({
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
 
-  const userPrice = value ?? initialUserPrice ?? null;
+  const userPrice = value ?? null;
   const showPicker =
     insight != null && hasMarketSpread(insight.minPrice, insight.maxPrice);
 

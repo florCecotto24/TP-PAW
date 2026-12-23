@@ -9,9 +9,9 @@ import { formatCompactPrice } from '../i18n/numberFormat';
 // Thin React wrapper over vanilla Flatpickr: the calendar styles target its DOM, so a native input is not used.
 
 export interface FlatpickrCalendarProps {
-  /** Opciones de Flatpickr (mode, inline, enable, onDayCreate, minDate, …). */
+  /** Flatpickr options (mode, inline, enable, onDayCreate, minDate, …). */
   options: Options;
-  /** onChange unificado: recibe las fechas seleccionadas. */
+  /** Called with the selected dates. */
   onChange?: (dates: Date[]) => void;
   /** Class of the container (owner-cal-container, detail-reservation-panel). */
   className?: string;
@@ -58,8 +58,6 @@ function serializableOptions(options: Options): Record<string, unknown> {
   return rest;
 }
 
-// Helpers compartidos (portados de components.js RydenFlatpickrRange / ownerCalendar.js).
-
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
@@ -84,7 +82,7 @@ export function dayEndFromYmd(s: string): Date | null {
   return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 23, 59, 59, 999);
 }
 
-/** Compact price for the day label (e.g. 12000 → "$12k"), in the active language. */
+/** Compact price for the day label (12000 → "$12k"), in the money locale. */
 export function compactPrice(price: number | null | undefined): string {
   return formatCompactPrice(price);
 }

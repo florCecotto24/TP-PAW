@@ -36,7 +36,7 @@ export type ReservationStatus =
   | 'cancelled_due_to_missing_payment_proof'
   | 'finished';
 
-// --- DTOs (lectura) ---------------------------------------------------------
+// --- DTOs ---------------------------------------------------------
 
 export interface CarDto {
   plate: string;
@@ -61,16 +61,6 @@ export interface ReservationSummaryDto {
   totalPrice: number;
   brandName: string;
   modelName: string;
-  links: Links;
-}
-
-export interface ReservationDto {
-  startDate: string;
-  endDate: string;
-  status: ReservationStatus;
-  totalPrice: number;
-  carReturned?: boolean;
-  createdAt?: string;
   links: Links;
 }
 
@@ -100,12 +90,6 @@ export interface ModelDto {
   brandName?: string;
   validated: boolean;
   links: Links; // self, brand, price-insight
-}
-
-/** A pending brand with its pending models. */
-export interface PendingBrandGroup {
-  brand: BrandDto;
-  models: ModelDto[];
 }
 
 // --- Helpers ----------------------------------------------------------------

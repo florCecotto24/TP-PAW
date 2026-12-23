@@ -54,7 +54,7 @@ class PasswordLoginServiceImplTest {
     void testMatchesPasswordAcceptsTheRightPasswordBeforeTheLimit() {
         // 1.Arrange
         for (int i = 1; i < MAX_ATTEMPTS; i++) {
-            Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
+            limiter.registerLoginAttempt(EMAIL);
         }
 
         // 2.Act
@@ -111,7 +111,7 @@ class PasswordLoginServiceImplTest {
 
     private void useUpTheAttempts() {
         for (int i = 0; i < MAX_ATTEMPTS; i++) {
-            Assertions.assertFalse(service.matchesPassword(user, WRONG_PASSWORD));
+            limiter.registerLoginAttempt(EMAIL);
         }
     }
 

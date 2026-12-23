@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -140,12 +139,6 @@ public interface UserService {
     /** Persists the user's preferred UI/mail locale tag (BCP 47, truncated to 32 chars). */
     void updateLatestLocale(long userId, String localeTag);
 
-    /** Persists the user's average rating as rider; {@code null} clears the value. The caller locked the user. */
-    void updateRatingAsRider(long userId, BigDecimal average);
-
-    /** Persists the user's average rating as owner; {@code null} clears the value. The caller locked the user. */
-    void updateRatingAsOwner(long userId, BigDecimal average);
-
     /**
      * Persists a valid CBU or clears it when the trimmed input is empty.
      * @throws ar.edu.itba.paw.exception.user.InvalidCbuFormatException when input is non-blank but not a valid CBU
@@ -153,8 +146,8 @@ public interface UserService {
     void updateCbu(long userId, String cbu);
 
     /**
-     * Same scoping as {@link #findProfileDocument} but returns a detached
-     * {@link BinaryContent} value object so download endpoints don't leak the JPA entity.
+     * The user's document of that type, detached from the JPA entity for the download endpoints; empty when the
+     * user does not exist or the slot has no file.
      */
     Optional<BinaryContent> findProfileDocumentContent(long userId, UserDocumentType documentType);
 

@@ -27,8 +27,7 @@ export interface RydenButtonProps {
 }
 
 /**
- * Mirror of {@code ryden:button}: a link when there is an {@code href} and it is enabled, a button
- * otherwise. Classes: {@code btn btn-{size}}, the variant and {@code cssClass}.
+ * A link when there is an {@code href} and it is enabled, a button otherwise. Classes: {@code btn btn-{size}}, the variant and {@code cssClass}.
  */
 export default function Button({
   children,

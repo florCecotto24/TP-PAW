@@ -10,9 +10,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
  * sort, refund-priority).
  *
  * Built through {@link Builder} (Effective Java 3rd ed., Item 2: <i>"Consider a builder when faced with
- * many constructor parameters"</i>): the criteria carries 15 properties — most of them optional — and the
- * telescoping-constructor and JavaBeans alternatives were both fragile (positional confusion at call sites
- * and forced mutability respectively).
+ * many constructor parameters"</i>): the criteria carries 15 properties, most of them optional.
  *
  * {@code
  * OwnerCarSearchCriteria.builderFor(ownerId)

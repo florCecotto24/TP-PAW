@@ -1,6 +1,4 @@
-/**
- * Port of {@code detailReservationForm.js} — bookable-segment range projection for car detail.
- */
+/** Dates, times and price of the car detail's booking panel, from the bookable segments. */
 
 import { hrefToRelativeApiPath } from '../../api/uri';
 import type { BookableSegmentDto } from './hooks';

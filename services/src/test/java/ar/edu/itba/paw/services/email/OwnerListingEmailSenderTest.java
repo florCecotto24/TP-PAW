@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 import javax.mail.MessagingException;
+import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMultipart;
 
 import org.junit.jupiter.api.Assertions;
@@ -34,6 +35,9 @@ class OwnerListingEmailSenderTest {
     private static final String OWNER_RESERVATION_41_URL =
             "http://localhost:8080/paw-2026a-08/my-reservations/41?role=owner&self=%2Freservations%2F41";
 
+    private static final String OWNER_RESERVATIONS_URL =
+            "http://localhost:8080/paw-2026a-08/my-cars/reservations";
+
     @BeforeEach
     void setUp() {
         RecordingLogProvider.clear();
@@ -51,6 +55,34 @@ class OwnerListingEmailSenderTest {
         Assertions.assertEquals(
                 List.of("INFO Owner-blocked email queued (overdue refund proof reservation ids=[41, 42])"),
                 RecordingLogProvider.entries());
+    }
+
+    @Test
+    void testSendOwnerBlockedEmailLinksTheOwnerToTheirReservations() {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+        final OwnerListingEmailSender service = serviceRenderingTheLinkWith(sender);
+
+        // 2.Act
+        service.sendOwnerBlockedEmail(blockedPayload());
+
+        // 3.Assert
+        Assertions.assertEquals(OWNER_RESERVATIONS_URL, onlyHtmlSent(sender));
+    }
+
+    @Test
+    void testSendOwnerBlockedEmailGoesToTheOwner() throws MessagingException {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+        final OwnerListingEmailSender service = serviceSendingWith(sender);
+
+        // 2.Act
+        service.sendOwnerBlockedEmail(blockedPayload());
+
+        // 3.Assert
+        Assertions.assertEquals(1, sender.sent().size());
+        Assertions.assertArrayEquals(
+                InternetAddress.parse("owner@test.com"), sender.sent().get(0).getAllRecipients());
     }
 
     @Test

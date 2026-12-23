@@ -29,7 +29,6 @@ public final class MessageKeys {
     public static final String RESERVATION_PAYMENT_RECEIPT_CONFLICT = "reservation.paymentReceipt.conflict";
     public static final String RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED = "reservation.paymentProof.deadlinePassed";
     public static final String RESERVATION_PAYMENT_RECEIPT_TOO_LARGE = "reservation.paymentReceipt.tooLarge";
-    public static final String RESERVATION_PAYMENT_RECEIPT_NOT_FOUND = "reservation.paymentReceipt.notFound";
     public static final String RESERVATION_PAYMENT_RECEIPT_REQUIRED = "reservation.paymentReceipt.required";
     public static final String RESERVATION_ACCEPT_NOT_PENDING = "reservation.accept.notPending";
     public static final String RESERVATION_CANCEL_NOT_ALLOWED = "reservation.cancel.notAllowed";
@@ -45,7 +44,6 @@ public final class MessageKeys {
     public static final String RESERVATION_CHAT_ATTACHMENT_REQUIRED = "reservation.chat.attachmentRequired";
     public static final String RESERVATION_CHAT_ATTACHMENT_INVALID = "reservation.chat.attachmentInvalidType";
     public static final String RESERVATION_CHAT_ATTACHMENT_TOO_LARGE = "reservation.chat.attachmentTooLarge";
-    public static final String RESERVATION_CHAT_ATTACHMENT_NOT_FOUND = "reservation.chat.attachmentNotFound";
 
     public static final String REVIEW_NOT_ALLOWED = "review.notAllowed";
     public static final String REVIEW_ALREADY_SUBMITTED = "review.alreadySubmitted";
@@ -59,9 +57,6 @@ public final class MessageKeys {
     public static final String RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING =
             "reservation.rider.cannotReserveOwnListing";
     public static final String RESERVATION_TOTAL_PRICE_INVALID = "reservation.totalPrice.invalid";
-    public static final String RESERVATION_RIDER_AVAILABILITY_PERIOD_REQUIRED =
-            "reservation.rider.availabilityPeriodRequired";
-    public static final String RESERVATION_FORM_CAR_NAME_REQUIRED = "reservation.form.carNameRequired";
     public static final String RESERVATION_RIDER_USER_NOT_FOUND = "reservation.rider.userNotFound";
     public static final String RESERVATION_OWNER_PAYMENT_DETAILS_UNAVAILABLE = "reservation.rider.ownerPaymentDetailsUnavailable";
     public static final String RESERVATION_RIDER_DOCUMENTATION_REQUIRED = "reservation.rider.documentationRequired";
@@ -92,9 +87,7 @@ public final class MessageKeys {
     public static final String USER_PROFILE_ABOUT_TOO_LONG = "user.profile.aboutTooLong";
     public static final String USER_PROFILE_DOCUMENT_INVALID = "user.profile.document.invalid";
     public static final String USER_PROFILE_DOCUMENT_TOO_LARGE = "user.profile.document.tooLarge";
-    public static final String USER_PROFILE_DOCUMENT_ALREADY_UPLOADED = "user.profile.document.alreadyUploaded";
     public static final String USER_PROFILE_CBU_INVALID = "user.profile.cbuInvalid";
-    public static final String USER_CBU_NOT_FOUND = "user.cbu.notFound";
 
     // car
     public static final String CAR_PLATE_ALREADY_EXISTS = "car.plate.alreadyExists";
@@ -124,11 +117,8 @@ public final class MessageKeys {
     public static final String CAR_AVAILABILITY_NOT_FOUND = "carAvailability.notFound";
     public static final String CAR_AVAILABILITY_CHECKOUT_NOT_AFTER_CHECKIN = "carAvailability.times.checkOutNotAfterCheckIn";
     public static final String CAR_AVAILABILITY_CHECKINOUT_MIN_GAP = "carAvailability.times.minGapHours";
-    public static final String PAGINATION_LIMIT_POSITIVE = "pagination.limit.positive";
     public static final String CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME = "validation.availabilityRow.from.riderLeadTime";
     public static final String CAR_AVAILABILITY_PICKUP_LOCATION_REQUIRED = "carAvailability.pickupLocation.required";
-    public static final String CAR_AVAILABILITY_PICKUP_STREET_NUMBER_DIGITS_ONLY = "carAvailability.pickupStreetNumber.digitsOnly";
-    public static final String CAR_AVAILABILITY_PICKUP_STREET_NUMBER_MAX_DIGITS = "carAvailability.pickupStreetNumber.maxDigits";
     public static final String CAR_PUBLISH_CBU_REQUIRED = "car.publish.cbuRequired";
     public static final String CAR_ACTIVATE_CBU_REQUIRED = "car.activate.cbuRequired";
     public static final String CAR_ACTIVATE_IDENTITY_REQUIRED = "car.activate.identityRequired";
@@ -150,7 +140,6 @@ public final class MessageKeys {
     public static final String IMAGE_CONTENT_TYPE_NOT_IMAGE = "image.contentType.notImage";
 
     // publish form
-    public static final String PUBLISH_IMAGES_READ = "publish.images.read";
     public static final String PUBLISH_PREREQUISITES_MISSING = "publish.prerequisites.missing";
 
     // admin
@@ -179,7 +168,6 @@ public final class MessageKeys {
     public static final String CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD = "car.minRentalDays.exceedsPeriod";
     public static final String CAR_MIN_RENTAL_DAYS_INVALID = "car.minRentalDays.invalid";
     public static final String RESERVATION_RIDER_BELOW_MINIMUM_DAYS = "reservation.rider.belowMinimumDays";
-    public static final String SEARCH_FLEXIBLE_MONTH_REQUIRED = "search.flexible.monthRequired";
 
     /** Catch-all for unmapped server failures (never expose raw {@code Throwable#getMessage()}). */
     public static final String ERROR_UNEXPECTED = "error.unexpected";

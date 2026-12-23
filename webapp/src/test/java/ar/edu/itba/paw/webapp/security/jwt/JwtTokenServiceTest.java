@@ -209,7 +209,7 @@ class JwtTokenServiceTest {
         final MockHttpServletResponse response = issue(service(SECRET, 15, 30), principal());
         final String link = response.getHeader("Link");
 
-        // 3.Assert — relative to context; no scheme/host baked in (S-05)
+        // 3.Assert — relative to context; no scheme/host baked in
         assertNotNull(link);
         assertTrue(link.contains("</webapp/api/users/42>"));
         assertTrue(link.contains("rel=\"authenticated-user\""));

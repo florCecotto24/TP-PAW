@@ -10,9 +10,7 @@ import ar.edu.itba.paw.policy.MoneyFormatPolicy;
 
 /**
  * Formats monetary amounts with a single currency, fraction precision and grouping locale resolved
- * at boot from {@link MoneyFormatPolicy} (driven by {@code app.money.*} properties). Replaces the
- * legacy {@code ArsMoneyFormat} static utility so the currency code and grouping locale are no
- * longer hardcoded inside model / service code.
+ * at boot from {@link MoneyFormatPolicy} (driven by {@code app.money.*} properties).
  */
 @Component
 public final class MoneyFormat {
@@ -38,13 +36,5 @@ public final class MoneyFormat {
         nf.setMinimumFractionDigits(policy.getMinFractionDigits());
         nf.setMaximumFractionDigits(policy.getMaxFractionDigits());
         return nf.format(amount);
-    }
-
-    /**
-     * Exposes the configured currency code so views/JS can read the same value the formatter uses
-     * (e.g. {@code price-market-insight.js}'s {@code Intl.NumberFormat}).
-     */
-    public String getCurrencyCode() {
-        return policy.getCurrencyCode();
     }
 }

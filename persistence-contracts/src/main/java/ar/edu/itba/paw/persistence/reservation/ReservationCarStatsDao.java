@@ -12,8 +12,8 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 /** Per-car reservation statistics for the owner's car detail: counts by status, revenue, next active date, billable days. */
 public interface ReservationCarStatsDao {
 
-    /** Counts reservations per status bucket for the owner's car dashboard. */
-    Map<String, Long> countCarReservationsByStatus(long ownerId, long carId);
+    /** Reservations of the car per status; a status without any is absent. */
+    Map<Reservation.Status, Long> countCarReservationsByStatus(long ownerId, long carId);
 
     /** Sum of {@code total_price} for reservations in the given statuses, scoped to a car. */
     BigDecimal sumCarRevenueByStatuses(long ownerId, long carId, Collection<Reservation.Status> statuses);

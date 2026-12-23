@@ -51,7 +51,7 @@ import ar.edu.itba.paw.webapp.security.jwt.TokenService;
  * Fine-grained owner/admin/participant scoping is delegated to Spring Security's method-security AOP
  * interceptor via {@code @PreAuthorize} on the JAX-RS resource methods (backed by the predicate beans in
  * {@code webapp.support}, e.g. {@code UserResourceAccess}/{@code ReservationResourceAccess}/
- * {@code CarResourceAccess}), instead of the resources throwing {@code ForbiddenException} by hand.
+ * {@code CarResourceAccess}).
  * {@code proxyTargetClass = true} is required because JAX-RS resources are concrete classes with no
  * interface (Jersey's {@code SpringComponentProvider} only recognizes {@code @Component} beans and resolves
  * them through the Spring proxy, so the advised bean must be CGLIB-proxyable — the resource classes touched
@@ -83,7 +83,7 @@ public class WebAuthConfig {
         return new RequestAttributeSecurityContextRepository();
     }
 
-    /** Stateless: no SavedRequest / post-login redirects (legacy {@code RegistrationController}). */
+    /** Stateless: no SavedRequest / post-login redirects. */
     @Bean
     public RequestCache requestCache() {
         return new NullRequestCache();
@@ -91,11 +91,11 @@ public class WebAuthConfig {
 
     /**
      * Static SPA assets bypass the security filter chain entirely (no SecurityContext work, no headers
-     * processing). Revved {@code /public} and non-revved {@code /assets}.
+     * processing).
      */
     @Bean
     public WebSecurityCustomizer staticResourcesSecurityCustomizer() {
-        return web -> web.ignoring().requestMatchers("/public/**", "/assets/**");
+        return web -> web.ignoring().requestMatchers("/public/**");
     }
 
     @Bean

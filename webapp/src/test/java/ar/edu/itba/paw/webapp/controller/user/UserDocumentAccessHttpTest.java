@@ -182,7 +182,7 @@ class UserDocumentAccessHttpTest {
     }
 
     @Test
-    void testTheOwnerReplacesTheDocumentAndTheNewBytesAreRead() throws Exception {
+    void testTheOwnerReplacesTheDocumentAndTheNewBytesAreStored() throws Exception {
         // 1.Arrange — a new license
         final byte[] replacement = "%PDF-1.7\n%%EOF".getBytes(StandardCharsets.UTF_8);
 
@@ -192,7 +192,7 @@ class UserDocumentAccessHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
-        assertArrayEquals(replacement, api.get(license(OWNER), null, basic(OWNER)).getContentAsByteArray());
+        assertArrayEquals(replacement, storedLicense());
     }
 
     @Test
@@ -231,7 +231,7 @@ class UserDocumentAccessHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
         assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "stored_files"));
-        assertArrayEquals(PDF, api.get(license(OWNER), null, basic(OWNER)).getContentAsByteArray());
+        assertArrayEquals(PDF, storedLicense());
     }
 
     @Test
@@ -274,6 +274,12 @@ class UserDocumentAccessHttpTest {
 
     private String license(final String email) {
         return "/users/" + idOf(email) + "/documents/license";
+    }
+
+    private byte[] storedLicense() {
+        return jdbcTemplate.queryForObject(
+                "SELECT f.byte_array FROM stored_files f JOIN users u ON u.license_file_id = f.id WHERE u.email = ?",
+                byte[].class, OWNER);
     }
 
     private long idOf(final String email) {

@@ -32,6 +32,7 @@ public final class RecordingEmailService implements EmailService {
     private final List<String> mailedVerificationCodes = new ArrayList<>();
     private final List<String> mailedResetCodes = new ArrayList<>();
     private final List<ReservationMailPayload> mailedReservationRequests = new ArrayList<>();
+    private final List<ReservationCancellationEmailPayload> mailedCancellations = new ArrayList<>();
     private final List<CarRejectedByAdminOwnerEmailPayload> mailedCarRejections = new ArrayList<>();
 
     private final List<CarValidatedByAdminOwnerEmailPayload> mailedCarApprovals = new ArrayList<>();
@@ -56,6 +57,10 @@ public final class RecordingEmailService implements EmailService {
     /** The payloads of the new and changed reservation request mails, in order. */
     public List<ReservationMailPayload> mailedReservationRequests() {
         return mailedReservationRequests;
+    }
+
+    public List<ReservationCancellationEmailPayload> mailedCancellations() {
+        return mailedCancellations;
     }
 
     public List<CarRejectedByAdminOwnerEmailPayload> mailedCarRejections() {
@@ -86,6 +91,7 @@ public final class RecordingEmailService implements EmailService {
 
     @Override
     public void sendReservationCancellationEmail(final ReservationCancellationEmailPayload payload) {
+        mailedCancellations.add(payload);
     }
 
     @Override

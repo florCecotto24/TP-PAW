@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.persistence.user;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -270,26 +269,6 @@ public class UserJpaDao implements UserDao {
             return;
         }
         user.setLatestLocale(incoming);
-    }
-
-    @Override
-    @Transactional
-    public void updateRatingAsRider(final long userId, final BigDecimal average) {
-        final User user = em.find(User.class, userId);
-        if (user == null) {
-            return;
-        }
-        user.setRatingAsRider(average);
-    }
-
-    @Override
-    @Transactional
-    public void updateRatingAsOwner(final long userId, final BigDecimal average) {
-        final User user = em.find(User.class, userId);
-        if (user == null) {
-            return;
-        }
-        user.setRatingAsOwner(average);
     }
 
     @Override

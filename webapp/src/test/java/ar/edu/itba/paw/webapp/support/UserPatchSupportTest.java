@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -16,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AccountCodeAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
@@ -45,7 +47,7 @@ class UserPatchSupportTest {
         final UserPatchForm form = new UserPatchForm();
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = newPasswordCommand().build();
 
         // 2.Act / 3.Assert
         assertDoesNotThrow(() -> support.assertPasswordResetOtpPatchAllowed(form, command));
@@ -59,7 +61,7 @@ class UserPatchSupportTest {
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
         form.setForename("Ada");
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = newPasswordCommand().forename("Ada").build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
@@ -73,7 +75,7 @@ class UserPatchSupportTest {
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
         form.setBlocked(Boolean.TRUE);
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = newPasswordCommand().blocked(Boolean.TRUE).build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
@@ -87,7 +89,8 @@ class UserPatchSupportTest {
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
         form.setCurrentPassword("oldPass12");
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = UserPatchCommand.builder()
+                .passwordChange("oldPass12", "newPass12", "newPass12").build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
@@ -98,7 +101,7 @@ class UserPatchSupportTest {
         // 1.Arrange
         final UserPatchForm form = new UserPatchForm();
         form.setForename("Ada");
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = UserPatchCommand.builder().forename("Ada").build();
 
         // 2.Act / 3.Assert
         assertDoesNotThrow(() -> support.assertPasswordResetOtpPatchAllowed(form, command));
@@ -112,7 +115,7 @@ class UserPatchSupportTest {
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
         form.setEmailVerified(Boolean.TRUE);
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = newPasswordCommand().build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
@@ -123,7 +126,7 @@ class UserPatchSupportTest {
         // 1.Arrange
         setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
         final UserPatchForm form = verifiedForm(Boolean.TRUE);
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = UserPatchCommand.builder().build();
 
         // 2.Act / 3.Assert
         assertDoesNotThrow(() -> support.assertEmailVerificationOtpPatchAllowed(form, command));
@@ -134,7 +137,7 @@ class UserPatchSupportTest {
         // 1.Arrange
         setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
         final UserPatchForm form = verifiedForm(Boolean.FALSE);
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = UserPatchCommand.builder().build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
@@ -147,7 +150,7 @@ class UserPatchSupportTest {
         final UserPatchForm form = verifiedForm(Boolean.TRUE);
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = newPasswordCommand().build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
@@ -159,10 +162,27 @@ class UserPatchSupportTest {
         setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
         final UserPatchForm form = verifiedForm(Boolean.TRUE);
         form.setForename("Ada");
-        final UserPatchCommand command = support.toPatchCommand(form);
+        final UserPatchCommand command = UserPatchCommand.builder().forename("Ada").build();
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+    }
+
+    @Test
+    void testToPatchCommandReadsTheRoleWhateverItsCase() {
+        // 1.Arrange
+        final UserPatchForm form = new UserPatchForm();
+        form.setRole(" Admin ");
+
+        // 2.Act
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 3.Assert
+        assertEquals(UserRole.ADMIN, command.getRole());
+    }
+
+    private static UserPatchCommand.Builder newPasswordCommand() {
+        return UserPatchCommand.builder().passwordChange(null, "newPass12", "newPass12");
     }
 
     private static UserPatchForm verifiedForm(final Boolean emailVerified) {

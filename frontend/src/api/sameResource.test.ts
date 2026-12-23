@@ -23,9 +23,11 @@ describe('sameResource', () => {
     expect(sameResource('/users/5', '/cars/5')).toBe(false);
   });
 
-  it('testAMissingUriNeverMatches', () => {
+  it.each([
+    [null, null],
+    ['/users/5', undefined],
+  ])('testAMissingUriNeverMatches_%s_%s', (a, b) => {
     // 1.Arrange / 2.Act / 3.Assert
-    expect(sameResource(null, null)).toBe(false);
-    expect(sameResource('/users/5', undefined)).toBe(false);
+    expect(sameResource(a, b)).toBe(false);
   });
 });

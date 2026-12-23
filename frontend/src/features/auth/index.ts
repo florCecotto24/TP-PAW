@@ -3,7 +3,6 @@
 export { authRoutes } from './routes';
 export { authI18n } from './i18n';
 export type {
-  LoginForm,
   RegisterForm,
   AccountCodeRequest,
   PasswordResetPatch,

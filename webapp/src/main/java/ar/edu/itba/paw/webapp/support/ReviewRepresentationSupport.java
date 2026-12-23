@@ -21,14 +21,12 @@ import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.ReviewDto;
 import ar.edu.itba.paw.webapp.form.review.ReviewListQueryForm;
-import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /** REST representations for canonical review collections and items. */
 @Component
 public final class ReviewRepresentationSupport {
 
     private final ReviewService reviewService;
-    private final ReviewResourceAccess reviewResourceAccess;
     private final PaginationSupport paginationSupport;
     private final FormValidationSupport formValidationSupport;
     private final ImageService imageService;
@@ -36,12 +34,10 @@ public final class ReviewRepresentationSupport {
     @Autowired
     public ReviewRepresentationSupport(
             final ReviewService reviewService,
-            final ReviewResourceAccess reviewResourceAccess,
             final PaginationSupport paginationSupport,
             final FormValidationSupport formValidationSupport,
             final ImageService imageService) {
         this.reviewService = reviewService;
-        this.reviewResourceAccess = reviewResourceAccess;
         this.paginationSupport = paginationSupport;
         this.formValidationSupport = formValidationSupport;
         this.imageService = imageService;
@@ -66,22 +62,19 @@ public final class ReviewRepresentationSupport {
         };
     }
 
-    public Response getReview(final long reviewId, final RydenUserDetails viewer, final UriInfo uriInfo) {
+    public Response getReview(final long reviewId, final UriInfo uriInfo) {
         final Review review = reviewService.getReviewById(reviewId)
                 .orElseThrow(NotFoundException::new);
-        reviewResourceAccess.requireCanViewReview(review, viewer);
         return Response.ok(ReviewDto.from(review, uriInfo)).build();
     }
 
     /**
-     * {@code GET /reviews/{id}/image}: the review's image bytes, with the review's visibility rules.
+     * {@code GET /reviews/{id}/image}: the review's image bytes.
      * {@code size} picks a reduced copy ({@code null}: the original).
      */
-    public Response getReviewImage(
-            final long reviewId, final ImageSize size, final RydenUserDetails viewer, final Request request) {
+    public Response getReviewImage(final long reviewId, final ImageSize size, final Request request) {
         final Review review = reviewService.getReviewById(reviewId)
                 .orElseThrow(NotFoundException::new);
-        reviewResourceAccess.requireCanViewReview(review, viewer);
         final long imageId = review.getImage().orElseThrow(NotFoundException::new).getId();
         return imageService.getImageContent(imageId, size)
                 .map(content -> CacheableBinaryResponses.of(request, content))

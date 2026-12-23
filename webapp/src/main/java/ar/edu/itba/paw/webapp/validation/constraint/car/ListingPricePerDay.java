@@ -14,13 +14,9 @@ import ar.edu.itba.paw.webapp.validation.car.ListingPricePerDayValidator;
 /**
  * Numeric range and digit-precision bound resolved at runtime against
  * {@link ar.edu.itba.paw.policy.ListingFormValidationPolicy} (price-per-day for listing
- * creation and edit forms). Replaces the hardcoded
- * {@code @DecimalMin("0.01") @Digits(integer = 8, fraction = 2)} pair so all listing-price
- * limits live in {@code app.validation.listing-price-per-day-*}.
+ * creation and edit forms). The limits come from {@code app.validation.listing-price-per-day-*}.
  *
- * {@code null} is considered valid so callers can still opt in to a separate
- * {@code @NotNull} when the price is required (matching the previous behaviour of
- * {@code @DecimalMin}/{@code @Digits}).
+ * {@code null} is valid: a required price also takes {@code @NotNull}.
  */
 @Documented
 @Constraint(validatedBy = ListingPricePerDayValidator.class)

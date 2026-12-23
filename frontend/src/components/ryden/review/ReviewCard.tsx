@@ -18,7 +18,6 @@ export interface ReviewCardProps {
   avatarUrl?: string | null;
 }
 
-/** Espejo de {@code ryden-review:reviewCard}. */
 export default function ReviewCard({
   forename,
   surname,

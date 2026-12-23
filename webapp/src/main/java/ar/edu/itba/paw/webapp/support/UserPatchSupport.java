@@ -4,7 +4,6 @@ import java.time.LocalDate;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -18,6 +17,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
@@ -67,7 +67,6 @@ public final class UserPatchSupport {
             final UserPatchForm patch,
             final RydenUserDetails viewer,
             final UriInfo uriInfo,
-            final HttpHeaders httpHeaders,
             final HttpServletRequest servletRequest,
             final HttpServletResponse servletResponse) {
         final UserPatchCommand command = toPatchCommand(patch);
@@ -94,9 +93,7 @@ public final class UserPatchSupport {
             userService.patchUser(userId, command, viewer.getUserId(), viewer.getPasswordVersion());
         }
 
-        final User updated = userService.getUserById(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        return userRepresentationSupport.buildUserResponse(updated, uriInfo, viewer, httpHeaders);
+        return userRepresentationSupport.getPrivateResponse(userId, uriInfo);
     }
 
     public UserPatchCommand toPatchCommand(final UserPatchForm patch) {
@@ -122,9 +119,7 @@ public final class UserPatchSupport {
         if (patch.getLatestLocale() != null) {
             builder.latestLocale(patch.getLatestLocale());
         }
-        if (patch.getRole() != null) {
-            builder.role(patch.getRole());
-        }
+        UserRole.fromPersistenceName(patch.getRole()).ifPresent(builder::role);
         if (patch.getBlocked() != null) {
             builder.blocked(patch.getBlocked());
         }

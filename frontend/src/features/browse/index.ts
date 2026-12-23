@@ -19,7 +19,6 @@ export { browseI18n } from './i18n';
 
 export type {
   CarDto,
-  AvailabilityDto,
   PictureDto,
   ReviewDto,
   NeighborhoodDto,

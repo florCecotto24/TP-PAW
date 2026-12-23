@@ -138,5 +138,3 @@ export function showOwnerFilterClear(params: URLSearchParams, scopedToCar: boole
     Boolean(sort && sort !== 'date,desc')
   );
 }
-
-export { reservationStatusFilterOptions };

@@ -25,7 +25,6 @@ import org.springframework.mock.env.MockEnvironment;
 
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -36,8 +35,6 @@ class ReviewRepresentationSupportTest {
 
     @Mock
     private ReviewService reviewService;
-    @Mock
-    private ReservationService reservationService;
     @Mock
     private ImageService imageService;
     @Mock
@@ -52,7 +49,6 @@ class ReviewRepresentationSupportTest {
         pageSize = paginationProperties.getCarPublicReviewsPageSize();
         support = new ReviewRepresentationSupport(
                 reviewService,
-                new ReviewResourceAccess(new ReservationResourceAccess(reservationService)),
                 new PaginationSupport(paginationProperties),
                 new FormValidationSupport(
                         Validation.buildDefaultValidatorFactory().getValidator(), List.of(), new StaticMessageSource()),
@@ -128,11 +124,10 @@ class ReviewRepresentationSupportTest {
     void testReviewImageIsNotFoundWhenTheReviewHasNoImage() {
         // 1.Arrange
         final Review review = Mockito.mock(Review.class);
-        Mockito.when(review.getRating()).thenReturn(Optional.of(4));
         Mockito.when(review.getImage()).thenReturn(Optional.empty());
         Mockito.when(reviewService.getReviewById(3L)).thenReturn(Optional.of(review));
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(NotFoundException.class, () -> support.getReviewImage(3L, null, null, null));
+        Assertions.assertThrows(NotFoundException.class, () -> support.getReviewImage(3L, null, null));
     }
 }

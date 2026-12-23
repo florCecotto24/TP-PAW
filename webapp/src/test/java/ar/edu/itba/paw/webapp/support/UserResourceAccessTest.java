@@ -56,28 +56,65 @@ class UserResourceAccessTest {
     }
 
     @Test
+    void testIsSelfForTheOwnProfile() {
+        // 1.Arrange — viewer {@code self} (id 10) from {@link #setUp}
+
+        // 2.Act
+        final boolean isSelf = access.isSelf(10L, self);
+
+        // 3.Assert
+        assertTrue(isSelf);
+    }
+
+    @Test
+    void testIsNotSelfForTheProfileOfAnother() {
+        // 1.Arrange — viewer {@code stranger} (id 99) from {@link #setUp}
+
+        // 2.Act
+        final boolean isSelf = access.isSelf(10L, stranger);
+
+        // 3.Assert
+        assertFalse(isSelf);
+    }
+
+    @Test
+    void testIsNotSelfWithoutASession() {
+        // 1.Arrange / 2.Act
+        final boolean isSelf = access.isSelf(10L, null);
+
+        // 3.Assert
+        assertFalse(isSelf);
+    }
+
+    @Test
     void testSelfCanAccessOwnProfile() {
         // 1.Arrange — viewer {@code self} (id 10) from {@link #setUp}
 
-        // 2.Act / 3.Assert
-        assertTrue(access.isSelf(10L, self));
-        assertTrue(access.isSelfOrAdmin(10L, self));
+        // 2.Act
+        final boolean allowed = access.isSelfOrAdmin(10L, self);
+
+        // 3.Assert
+        assertTrue(allowed);
     }
 
     @Test
     void testStrangerCannotAccessOtherProfile() {
         // 1.Arrange — viewer {@code stranger} (id 99) from {@link #setUp}; no admin in SecurityContext
 
-        // 2.Act / 3.Assert
-        assertFalse(access.isSelf(10L, stranger));
-        assertFalse(access.isSelfOrAdmin(10L, stranger));
+        // 2.Act
+        final boolean allowed = access.isSelfOrAdmin(10L, stranger);
+
+        // 3.Assert
+        assertFalse(allowed);
     }
 
     @Test
     void testAnonymousViewerIsDenied() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertFalse(access.isSelf(10L, null));
-        assertFalse(access.isSelfOrAdmin(10L, null));
+        // 1.Arrange / 2.Act
+        final boolean allowed = access.isSelfOrAdmin(10L, null);
+
+        // 3.Assert
+        assertFalse(allowed);
     }
 
     @Test
@@ -107,17 +144,35 @@ class UserResourceAccessTest {
     }
 
     @Test
+    void testAdminIsRecognizedByTheirAuthority() {
+        // 1.Arrange
+        signInAsAdmin();
+
+        // 2.Act
+        final boolean admin = access.isAdmin();
+
+        // 3.Assert
+        assertTrue(admin);
+    }
+
+    @Test
     void testAdminCanAccessOtherProfile() {
         // 1.Arrange
+        signInAsAdmin();
+
+        // 2.Act
+        final boolean allowed = access.isSelfOrAdmin(10L, stranger);
+
+        // 3.Assert
+        assertTrue(allowed);
+    }
+
+    private static void signInAsAdmin() {
         SecurityContextHolder.getContext().setAuthentication(
                 new TestingAuthenticationToken(
                         "admin@example.com",
                         "x",
                         List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
-
-        // 2.Act / 3.Assert
-        assertTrue(access.isAdmin());
-        assertTrue(access.isSelfOrAdmin(10L, stranger));
     }
 
     private static RydenUserDetails viewer(final long userId) {

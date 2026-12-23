@@ -35,10 +35,6 @@ export function buildFlexMonthOptions(language: string, selected?: string): Flex
   return options;
 }
 
-export function parseFlexMonth(value: string | null | undefined): string | undefined {
-  return value != null && FLEX_MONTH.test(value) ? value : undefined;
-}
-
 export function parseFlexDays(value: string | null | undefined, maxDays = 31): number | undefined {
   if (value == null || value.trim() === '') return undefined;
   const n = Number(value);

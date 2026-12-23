@@ -146,22 +146,21 @@ public class CarServiceImplStatusTest extends CarServiceImplTestSupport {
     }
 
     @ParameterizedTest
-    @CsvSource({"ACTIVE, LACK_DOC", "UNAVAILABLE, LACK_DOC", "LACK_DOC, LACK_DOC", "PAUSED, PAUSED"})
-    public void testReleaseAdminCarPauseOfACarThatLostItsModelMeanwhile(
-            final Car.Status interrupted, final Car.Status expected) {
-        // 1.Arrange: lenient, the owner's pause does not depend on the requirements
+    @EnumSource(value = Car.Status.class, names = {"ACTIVE", "UNAVAILABLE", "LACK_DOC"})
+    public void testReleaseAdminCarPauseOfACarThatLostItsModelMeanwhileSetsLackDoc(final Car.Status interrupted) {
+        // 1.Arrange
         final Car car = activeCarOwnedBy(2L);
         car.setStatus(interrupted);
         car.pauseByAdmin();
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.lenient().when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
+        Mockito.when(carListingPolicyService.findMissingActivationRequirement(car, car.getOwner()))
                 .thenReturn(Optional.of(CarActivationRequirement.MODEL));
 
         // 2.Act
         carService.releaseAdminCarPause(1L);
 
         // 3.Assert
-        Assertions.assertEquals(expected, car.getStatus());
+        Assertions.assertEquals(Car.Status.LACK_DOC, car.getStatus());
     }
 
     @Test

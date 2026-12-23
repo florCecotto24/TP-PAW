@@ -5,7 +5,6 @@ import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
-import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 

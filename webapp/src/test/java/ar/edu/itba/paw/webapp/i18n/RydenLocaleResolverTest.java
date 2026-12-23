@@ -12,6 +12,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -102,22 +104,19 @@ class RydenLocaleResolverTest {
         assertEquals(SupportedLocales.ENGLISH, resolved);
     }
 
-    @Test
-    void testResolveLocaleIgnoresUnsupportedAndMalformedAcceptLanguage() {
+    @ParameterizedTest
+    @ValueSource(strings = {"fr-FR,fr;q=0.9", "en;q=abc"})
+    void testResolveLocaleIgnoresUnsupportedAndMalformedAcceptLanguage(final String acceptLanguage) {
         // 1.Arrange
         SecurityContextHolder.clearContext();
-        final MockHttpServletRequest unsupported = new MockHttpServletRequest();
-        unsupported.addHeader("Accept-Language", "fr-FR,fr;q=0.9");
-        final MockHttpServletRequest malformed = new MockHttpServletRequest();
-        malformed.addHeader("Accept-Language", "en;q=abc");
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Accept-Language", acceptLanguage);
 
         // 2.Act
-        final Locale fromUnsupported = resolver.resolveLocale(unsupported);
-        final Locale fromMalformed = resolver.resolveLocale(malformed);
+        final Locale resolved = resolver.resolveLocale(request);
 
         // 3.Assert
-        assertEquals(SupportedLocales.SPANISH, fromUnsupported);
-        assertEquals(SupportedLocales.SPANISH, fromMalformed);
+        assertEquals(SupportedLocales.SPANISH, resolved);
     }
 
     @Test

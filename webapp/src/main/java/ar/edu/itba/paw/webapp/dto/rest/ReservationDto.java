@@ -6,7 +6,6 @@ import java.time.format.DateTimeFormatter;
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
@@ -39,16 +38,6 @@ public final class ReservationDto {
             final long ownerId,
             final UriInfo uriInfo) {
         return new Builder(reservation, ownerId, uriInfo);
-    }
-
-    public static ReservationDto fromCard(final ReservationCard card, final UriInfo uriInfo) {
-        final ReservationDto dto = new ReservationDto();
-        dto.startDate = ISO_OFFSET.format(card.getStartDate());
-        dto.endDate = ISO_OFFSET.format(card.getEndDate());
-        dto.status = ReservationRestEnums.toRestName(card.getStatus());
-        dto.totalPrice = card.getTotalPrice();
-        dto.links = ReservationLinks.forCard(card, uriInfo);
-        return dto;
     }
 
     public static final class Builder {

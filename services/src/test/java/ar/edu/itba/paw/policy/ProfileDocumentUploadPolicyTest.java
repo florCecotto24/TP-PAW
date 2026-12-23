@@ -61,7 +61,9 @@ class ProfileDocumentUploadPolicyTest {
     @Test
     void testConstructorThrowsWhenResolvedSizeOverflowsInteger() {
         // 1.Arrange
-        Mockito.lenient().when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_PROFILE_DOCUMENT_MB, Long.class))
+        Mockito.when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_BYTES_PER_BINARY_MB, Integer.class))
+                .thenReturn(null);
+        Mockito.when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_PROFILE_DOCUMENT_MB, Long.class))
                 .thenReturn(5_000L);
 
         // 2.Act / 3.Assert

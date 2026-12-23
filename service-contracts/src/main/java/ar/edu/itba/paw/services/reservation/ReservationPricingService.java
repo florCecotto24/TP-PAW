@@ -16,8 +16,7 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
  *
  * Validation methods throw {@link ar.edu.itba.paw.exception.reservation.RiderReservationException}
  * with the appropriate {@link ar.edu.itba.paw.exception.MessageKeys} when the rider input
- * violates the rule, and {@link ar.edu.itba.paw.exception.reservation.ReservationNotFoundException} when
- * the car does not exist.
+ * violates the rule.
  */
 public interface ReservationPricingService {
 
@@ -51,21 +50,7 @@ public interface ReservationPricingService {
     // ---------------------------------------------------------------------------------------
 
     /**
-     * Formatted total for UI when {@code carId} and wall-local range parse; uses car
-     * availability day price. Applies the same calendar, availability, billable-day, and overlap
-     * guards as {@link ReservationWorkflowService#submitRiderReservationByCar} before pricing.
-     */
-    Optional<String> reservationTotalDisplayByCar(Long carId, String fromDateTime, String untilDateTime);
-
-    /**
-     * Same as {@link #reservationTotalDisplayByCar(Long, String, String)}; when {@code availabilityId}
-     * is non-null the interval must fit inside that availability row.
-     */
-    Optional<String> reservationTotalDisplayByCar(
-            Long carId, Long availabilityId, String fromDateTime, String untilDateTime);
-
-    /**
-     * Shared calendar / availability / billable-day guards for rider quote and submit flows.
+     * Shared calendar / availability / billable-day guards of a rider submission.
      * Does not check rider identity, documentation, payment details, or overlap.
      */
     void validateRiderReservationPricingInterval(

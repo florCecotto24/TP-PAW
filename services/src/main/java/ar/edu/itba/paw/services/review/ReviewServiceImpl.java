@@ -31,16 +31,14 @@ import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.UserService;
+
 /**
- * Uses only {@link ReviewDao} for review rows; mutations on {@code users.rating_as_*} and
- * {@code cars.rating_avg} are delegated to {@link UserService} and {@link CarService} so each
- * entity stays owned by its respective DAO.
+ * Uses only {@link ReviewDao} for review rows; {@code cars.rating_avg} is written through {@link CarService}, so each
+ * entity stays owned by its respective DAO. The averages of a user are computed when they are read.
  */
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
-    private static final int MIN_RATING = 1;
-    private static final int MAX_RATING = 5;
 
     private final ReviewDao reviewDao;
     private final ReservationService reservationService;
@@ -206,13 +204,14 @@ public class ReviewServiceImpl implements ReviewService {
             return;
         }
         final Long imageId = persistOptionalReviewImage(photo);
-        // Before the insert, which share-locks the reservation and the car: a user goes before both.
-        userService.getUserByIdForUpdate(madeByRider ? reservation.getCar().getOwnerId() : reservation.getRiderId());
+        if (madeByRider) {
+            // The insert share-locks the car and the average then locks it: without the owner's row first, two
+            // reviews of the same car would wait for each other.
+            userService.getUserByIdForUpdate(reservation.getCar().getOwnerId());
+        }
         insertReviewCatchingDuplicate(reservationId, madeByRider, rating, storedComment, imageId);
         if (madeByRider) {
-            refreshAggregatesAfterRiderReview(reservation);
-        } else {
-            refreshAggregatesAfterOwnerReview(reservation);
+            refreshCarAverage(reservation.getCarId());
         }
     }
 
@@ -229,7 +228,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (trimmed.length() > maxCommentLength) {
             throw new RiderReservationException(MessageKeys.REVIEW_COMMENT_TOO_LONG, maxCommentLength);
         }
-        if (rating < MIN_RATING || rating > MAX_RATING) {
+        if (rating < ReviewValidationPolicy.MIN_RATING || rating > ReviewValidationPolicy.MAX_RATING) {
             throw new RiderReservationException(MessageKeys.REVIEW_RATING_INVALID);
         }
         return trimmed.isEmpty() ? null : trimmed;
@@ -262,7 +261,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     /**
      * Rejects a rated review {@code review-auto-skip-days} after the rental ended: from {@code endDate} for the rider,
-     * and from {@code carReturnedAt} for the owner ({@code endDate} on legacy rows without it).
+     * and from {@code carReturnedAt} for the owner ({@code endDate} on rows without it).
      */
     private void requireReviewWindowOpen(final Reservation r, final boolean madeByRider) {
         final int days = reservationTimingPolicy.getReviewAutoSkipDays();
@@ -277,27 +276,11 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     /**
-     * After an owner-side review (owner reviews rider): recompute only the rider's
-     * {@code rating_as_rider}. Owner→rider scores must not touch {@code cars.rating_avg}. An omitted
-     * review (no rating) does not change any average, so it neither calls this nor locks the user.
+     * {@code cars.rating_avg} comes only from what riders say. An omitted review (no rating) does not change it, so it
+     * neither calls this nor locks the car.
      */
-    private void refreshAggregatesAfterOwnerReview(final Reservation r) {
-        final BigDecimal riderAvg = reviewDao.findAverageRatingForCounterparty(r.getRiderId(), false)
-                .orElse(null);
-        userService.updateRatingAsRider(r.getRiderId(), riderAvg);
-    }
-
-    /**
-     * After a rider-side review (rider reviews owner/car): recompute owner's average and the car
-     * listing average ({@code cars.rating_avg} from rider→car reviews only).
-     */
-    private void refreshAggregatesAfterRiderReview(final Reservation r) {
-        final long carId = r.getCarId();
-        final long ownerId = r.getCar().getOwnerId();
-        final BigDecimal ownerAvg = reviewDao.findAverageRatingForCounterparty(ownerId, true).orElse(null);
-        userService.updateRatingAsOwner(ownerId, ownerAvg);
-        final BigDecimal carAvg = reviewDao.findAverageRatingForCar(carId).orElse(null);
-        carService.updateRatingAvg(carId, carAvg);
+    private void refreshCarAverage(final long carId) {
+        carService.updateRatingAvg(carId, reviewDao.findAverageRatingForCar(carId).orElse(null));
     }
 
     /**

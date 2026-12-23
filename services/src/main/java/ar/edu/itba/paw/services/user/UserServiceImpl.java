@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -284,7 +283,10 @@ public class UserServiceImpl implements UserService {
         }
         if (patch.hasAdminFields()) {
             if (patch.getRole() != null) {
-                applyRolePatch(userId, patch.getRole(), actingUserId);
+                switch (patch.getRole()) {
+                    case ADMIN -> adminService.promoteUserToAdmin(userId, actingUserId);
+                    case USER -> adminService.demoteUserFromAdmin(userId, actingUserId);
+                }
             }
             if (patch.getBlocked() != null) {
                 if (patch.getBlocked()) {
@@ -331,18 +333,6 @@ public class UserServiceImpl implements UserService {
         if (patch.hasPasswordChange() && !isSelf) {
             throw new UserForbiddenException();
         }
-    }
-
-    private void applyRolePatch(final long userId, final String role, final long actingUserId) {
-        if ("admin".equalsIgnoreCase(role.trim())) {
-            adminService.promoteUserToAdmin(userId, actingUserId);
-            return;
-        }
-        if ("user".equalsIgnoreCase(role.trim())) {
-            adminService.demoteUserFromAdmin(userId, actingUserId);
-            return;
-        }
-        throw new IllegalArgumentException("Invalid role patch value: " + role);
     }
 
     @Override
@@ -470,18 +460,6 @@ public class UserServiceImpl implements UserService {
             t = t.substring(0, TextTruncationLimits.PROFILE_LOCALE_TAG);
         }
         userDao.updateLatestLocale(userId, t);
-    }
-
-    @Override
-    @Transactional
-    public void updateRatingAsRider(final long userId, final BigDecimal average) {
-        userDao.updateRatingAsRider(userId, average);
-    }
-
-    @Override
-    @Transactional
-    public void updateRatingAsOwner(final long userId, final BigDecimal average) {
-        userDao.updateRatingAsOwner(userId, average);
     }
 
     @Override

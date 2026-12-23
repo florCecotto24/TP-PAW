@@ -158,6 +158,68 @@ class ReviewsHttpTest {
         assertEquals(1, json(response).size());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/image"})
+    void testAnOmittedReviewNeedsASession(final String subresource) throws Exception {
+        // 1.Arrange
+        final String path = "/reviews/" + reviewId(firstReservationId, false) + subresource;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, "*/*", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/image"})
+    void testAnOmittedReviewIsForbiddenToAStranger(final String subresource) throws Exception {
+        // 1.Arrange
+        final String path = "/reviews/" + reviewId(firstReservationId, false) + subresource;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, "*/*", basic(STRANGER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RIDER, OWNER, ADMIN})
+    void testAnOmittedReviewIsAnsweredToTheParticipantsAndAnAdmin(final String viewer) throws Exception {
+        // 1.Arrange
+        final String path = "/reviews/" + reviewId(firstReservationId, false);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, VndMediaType.REVIEW_V1_JSON, basic(viewer));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @Test
+    void testAReviewThatDoesNotExistIsNotFound() throws Exception {
+        // 1.Arrange — no review has this id
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews/999999", VndMediaType.REVIEW_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testTheImageOfAReviewIsNotAnsweredAsJson() throws Exception {
+        // 1.Arrange — a rated review, visible to anyone
+        final String path = "/reviews/" + reviewId(firstReservationId, true) + "/image";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, VndMediaType.REVIEW_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
+    }
+
     @Test
     void testReservationReviewsAreUnauthorizedWithoutSession() throws Exception {
         // 1.Arrange
@@ -348,6 +410,12 @@ class ReviewsHttpTest {
                 Timestamp.from(endDate.minusDays(3).toInstant()),
                 Timestamp.from(endDate.toInstant()));
         return jdbcTemplate.queryForObject("SELECT MAX(id) FROM reservations", Long.class);
+    }
+
+    private long reviewId(final long reservationId, final boolean madeByRider) {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM reviews WHERE reservation_id = ? AND made_by_rider = ?",
+                Long.class, reservationId, madeByRider);
     }
 
     private void insertReview(

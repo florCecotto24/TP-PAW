@@ -363,8 +363,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
             if (recipient == null) {
                 return false;
             }
-            // resolveMailLocaleFor reuses the already-loaded user instead of re-querying users
-            // by id, which previously cost one extra SELECT per recipient in the digest loop.
+            // The recipient is already loaded: resolving by id would cost one more SELECT per recipient.
             final Locale mailLocale = userLocaleService.resolveMailLocaleFor(recipient);
             final Optional<ReservationChatDigestEmailPayload> payloadOpt =
                     buildDigestPayload(recipient, mailLocale, unseenMessages);
@@ -528,35 +527,25 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
         if (attachment == null) {
             return null;
         }
-        final long reservationId = message.getReservationId();
-        final long messageId = message.getId();
-        final String url =
-                "/my-reservations/" + reservationId + "/messages/" + messageId + "/attachment/download";
         return new ReservationMessageAttachmentDto(
                 attachment.getId(),
                 attachment.getFileName(),
                 attachment.getContentType(),
                 attachment.getSizeBytes(),
-                ChatAttachmentKindResolver.resolve(attachment.getContentType(), attachment.getFileName()),
-                url);
+                ChatAttachmentKindResolver.resolve(attachment.getContentType(), attachment.getFileName()));
     }
 
     private ReservationMessageAttachmentDto toAttachmentDto(final ReservationMessageProjection message) {
         if (message.getAttachmentFileId() == null) {
             return null;
         }
-        final long reservationId = message.getReservationId();
-        final long messageId = message.getId();
-        final String url =
-                "/my-reservations/" + reservationId + "/messages/" + messageId + "/attachment/download";
         return new ReservationMessageAttachmentDto(
                 message.getAttachmentFileId(),
                 message.getAttachmentFileName(),
                 message.getAttachmentContentType(),
                 message.getAttachmentSizeBytes(),
                 ChatAttachmentKindResolver.resolve(
-                        message.getAttachmentContentType(), message.getAttachmentFileName()),
-                url);
+                        message.getAttachmentContentType(), message.getAttachmentFileName()));
     }
 
     private static String formatDisplayName(final User user) {

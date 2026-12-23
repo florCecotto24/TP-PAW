@@ -19,7 +19,7 @@ public final class SupportedLocales {
     private SupportedLocales() {}
 
     /**
-     * Resolves a BCP 47 (or legacy underscored) tag into a supported {@link Locale}. Only the language
+     * Resolves a BCP 47 (or underscored, {@code es_AR}) tag into a supported {@link Locale}. Only the language
      * subtag is inspected; region/variant subtags are intentionally collapsed (e.g. {@code es-AR} → {@code es}).
      */
     public static Optional<Locale> parse(final String tag) {

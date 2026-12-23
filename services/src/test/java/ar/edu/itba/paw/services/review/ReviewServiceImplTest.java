@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +16,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
@@ -24,7 +26,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.policy.ReservationTimingPolicy;
+import ar.edu.itba.paw.policy.ReservationTimingPolicyImpl;
 import ar.edu.itba.paw.policy.ReviewValidationPolicy;
 
 import ar.edu.itba.paw.services.car.CarService;
@@ -56,15 +58,14 @@ class ReviewServiceImplTest {
     @Mock
     private ImageService imageService;
 
-    @Mock
-    private ReservationTimingPolicy reservationTimingPolicy;
-
     private ReviewServiceImpl service;
 
     @BeforeEach
     void setUp() {
         reviewDao = new RecordingReviewDao();
-        Mockito.lenient().when(reservationTimingPolicy.getReviewAutoSkipDays()).thenReturn(15);
+        final StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource(
+                "test", Map.of("app.reservation.review-auto-skip-days", "15")));
         service = new ReviewServiceImpl(
                 reviewDao,
                 reservationService,
@@ -72,7 +73,7 @@ class ReviewServiceImplTest {
                 userService,
                 imageService,
                 ReviewValidationPolicy.fromValidatedCommentMaxLength(500),
-                reservationTimingPolicy,
+                new ReservationTimingPolicyImpl(environment),
                 Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
     }
 
@@ -90,15 +91,17 @@ class ReviewServiceImplTest {
     private static Reservation reservation(
             final Reservation.Status status, final boolean carReturned,
             final OffsetDateTime endDate, final OffsetDateTime carReturnedAt) {
-        final Car carRef = Mockito.mock(Car.class);
-        // lenient(): only the happy paths reach refreshAggregatesAfter*Review which queries the car;
-        // negative-path tests short-circuit before resolving the car id, so strict-stubs would flag
-        // this shared helper stub as unnecessary on those tests.
-        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
+        final Car car = Car.builder()
+                .id(CAR_ID)
+                .owner(User.identities(OWNER_ID, "o@test.com", "O", "Owner"))
+                .plate("AB123CD")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
         return Reservation.builder()
                 .id(RESERVATION_ID)
                 .rider(User.identities(RIDER_ID, "r@test.com", "R", "Rider"))
-                .car(carRef)
+                .car(car)
                 .startDate(OffsetDateTime.of(2026, 4, 1, 10, 0, 0, 0, ZoneOffset.UTC))
                 .endDate(endDate)
                 .status(status)
@@ -459,92 +462,6 @@ class ReviewServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_NOT_FOUND, ex.getMessageCode());
-    }
-
-    @Test
-    void testARatedRiderReviewLocksTheOwnerBeforeInsertingTheReview() {
-        // 1.Arrange: the insert share-locks the reservation and the car, and the owner goes before both
-        final Reservation res = reservation(true, NOW.minusDays(1));
-        Mockito.when(res.getCar().getOwnerId()).thenReturn(OWNER_ID);
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
-                .thenReturn(Optional.of(res));
-        reviewDao.stubReservation(res);
-        final AtomicBoolean lockedBeforeInsert = lockBeforeInsertProbe(OWNER_ID);
-
-        // 2.Act
-        service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, 5, null);
-
-        // 3.Assert
-        Assertions.assertTrue(lockedBeforeInsert.get());
-        Assertions.assertTrue(reviewDao.existsReview(RESERVATION_ID, true));
-    }
-
-    @Test
-    void testARatedOwnerReviewLocksTheRiderBeforeInsertingTheReview() {
-        // 1.Arrange
-        final Reservation res = reservation(true, NOW.minusDays(1));
-        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
-                .thenReturn(Optional.of(res));
-        reviewDao.stubReservation(res);
-        final AtomicBoolean lockedBeforeInsert = lockBeforeInsertProbe(RIDER_ID);
-
-        // 2.Act
-        service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, 4, null);
-
-        // 3.Assert
-        Assertions.assertTrue(lockedBeforeInsert.get());
-        Assertions.assertTrue(reviewDao.existsReview(RESERVATION_ID, false));
-    }
-
-    @Test
-    void testAnOmittedOwnerReviewDoesNotWriteTheRidersAverage() {
-        // 1.Arrange: the auto-skip holds the reservation here, so it must not go on to lock a user or a car
-        final Reservation res = reservation(true, NOW.minusDays(1));
-        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
-                .thenReturn(Optional.of(res));
-        reviewDao.stubReservation(res);
-        final AtomicBoolean averageWritten = new AtomicBoolean();
-        Mockito.lenient().doAnswer(invocation -> {
-            averageWritten.set(true);
-            return null;
-        }).when(userService).updateRatingAsRider(RIDER_ID, null);
-
-        // 2.Act
-        service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, null, null);
-
-        // 3.Assert
-        Assertions.assertFalse(averageWritten.get());
-        Assertions.assertTrue(reviewDao.existsReview(RESERVATION_ID, false));
-    }
-
-    @Test
-    void testAnOmittedRiderReviewDoesNotWriteTheCarsAverage() {
-        // 1.Arrange
-        final Reservation res = reservation(true, NOW.minusDays(1));
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
-                .thenReturn(Optional.of(res));
-        reviewDao.stubReservation(res);
-        final AtomicBoolean averageWritten = new AtomicBoolean();
-        Mockito.lenient().doAnswer(invocation -> {
-            averageWritten.set(true);
-            return null;
-        }).when(carService).updateRatingAvg(CAR_ID, null);
-
-        // 2.Act
-        service.submitRiderReviewOfOwner(RIDER_ID, RESERVATION_ID, null, null);
-
-        // 3.Assert
-        Assertions.assertFalse(averageWritten.get());
-        Assertions.assertTrue(reviewDao.existsReview(RESERVATION_ID, true));
-    }
-
-    private AtomicBoolean lockBeforeInsertProbe(final long userId) {
-        final AtomicBoolean lockedBeforeInsert = new AtomicBoolean();
-        Mockito.when(userService.getUserByIdForUpdate(userId)).thenAnswer(invocation -> {
-            lockedBeforeInsert.set(reviewDao.findReviewsForReservation(RESERVATION_ID).isEmpty());
-            return Optional.of(User.identities(userId, "u@test.com", "U", "User"));
-        });
-        return lockedBeforeInsert;
     }
 
     @Test

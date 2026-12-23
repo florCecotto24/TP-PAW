@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.user;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -24,9 +25,10 @@ import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
 class OtpAttemptLimiterTest {
 
     private static final String EMAIL = "user@example.com";
+    private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
 
     @Test
-    void testRegisterAttemptRejectsTheOnePastTheMaximum() {
+    void testRegisterAttemptAcceptsTheMaximum() {
         // 1.Arrange
         final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15));
         limiter.registerAttempt(EMAIL);
@@ -34,6 +36,17 @@ class OtpAttemptLimiterTest {
 
         // 2.Act / 3.Assert
         Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
+    }
+
+    @Test
+    void testRegisterAttemptRejectsTheOnePastTheMaximum() {
+        // 1.Arrange
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15));
+        limiter.registerAttempt(EMAIL);
+        limiter.registerAttempt(EMAIL);
+        limiter.registerAttempt(EMAIL);
+
+        // 2.Act / 3.Assert
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
     }
 
@@ -108,7 +121,7 @@ class OtpAttemptLimiterTest {
         // 1.Arrange — the window opened 10 of its 15 minutes ago
         final StoredWindowDao dao = new StoredWindowDao(List.of());
         final OtpAttemptLimiter limiter = persistentLimiter(dao);
-        dao.window = OtpAttemptWindow.openedAt(EMAIL, Instant.now().minus(Duration.ofMinutes(10)));
+        dao.window = OtpAttemptWindow.openedAt(EMAIL, NOW.minus(Duration.ofMinutes(10)));
         for (int i = 1; i < 8; i++) {
             limiter.registerAttempt(EMAIL);
         }
@@ -118,8 +131,7 @@ class OtpAttemptLimiterTest {
                 OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
 
         // 3.Assert
-        Assertions.assertTrue(ex.getRetryAfterSeconds() > 240 && ex.getRetryAfterSeconds() <= 300,
-                () -> "retry after " + ex.getRetryAfterSeconds());
+        Assertions.assertEquals(300, ex.getRetryAfterSeconds());
     }
 
     @ParameterizedTest
@@ -137,7 +149,7 @@ class OtpAttemptLimiterTest {
         // 1.Arrange
         final StoredWindowDao dao = new StoredWindowDao(List.of());
         final OtpAttemptLimiter limiter = persistentLimiter(dao);
-        dao.window = OtpAttemptWindow.openedAt("reset:" + EMAIL, Instant.now().minus(Duration.ofMinutes(50)));
+        dao.window = OtpAttemptWindow.openedAt("reset:" + EMAIL, NOW.minus(Duration.ofMinutes(50)));
         for (int i = 1; i < 5; i++) {
             limiter.registerResetRequest(EMAIL);
         }
@@ -185,7 +197,8 @@ class OtpAttemptLimiterTest {
     }
 
     private static OtpAttemptLimiter persistentLimiter(final OtpAttemptWindowDao dao) {
-        return new OtpAttemptLimiter(new StandardEnvironment(), dao, new OtpFailureRecorder(dao), Clock.systemUTC());
+        return new OtpAttemptLimiter(
+                new StandardEnvironment(), dao, new OtpFailureRecorder(dao), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     /** Holds one window and throws the given conflicts, in order, before it stores anything. */

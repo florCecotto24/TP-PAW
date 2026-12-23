@@ -2,11 +2,17 @@ package ar.edu.itba.paw.webapp.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.stream.Stream;
+
 import javax.ws.rs.core.Response;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.admin.AdminCannotBlockSelfException;
 import ar.edu.itba.paw.exception.admin.AdminCannotPauseAdminCarException;
@@ -25,7 +31,6 @@ import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
 import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
@@ -38,39 +43,37 @@ import ar.edu.itba.paw.exception.user.VerificationCodeInvalidException;
 
 class RydenExceptionHttpStatusTest {
 
-    @Test
-    void testNotFoundSubtypesMapTo404() {
-        // 1.Arrange
-        final UserNotFoundException userMissing = new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND);
-        final CarNotFoundException carMissing = new CarNotFoundException(1L);
-
-        // 2.Act
-        final Response.Status userStatus = RydenExceptionHttpStatus.statusFor(userMissing);
-        final Response.Status carStatus = RydenExceptionHttpStatus.statusFor(carMissing);
-
-        // 3.Assert
-        assertEquals(Response.Status.NOT_FOUND, userStatus);
-        assertEquals(Response.Status.NOT_FOUND, carStatus);
+    private static Stream<RydenException> missingUserAndCar() {
+        return Stream.of(
+                new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND),
+                new CarNotFoundException(1L));
     }
 
-    @Test
-    void testConflictSubtypesMapTo409() {
-        // 1.Arrange
-        final EmailAlreadyExistsException emailTaken =
-                new EmailAlreadyExistsException(MessageKeys.USER_EMAIL_ALREADY_EXISTS);
-        final DuplicatePlateException duplicatePlate = new DuplicatePlateException("ABC123");
-        final ReservationConflictException overlap = new ReservationConflictException(
-                MessageKeys.RESERVATION_CONFLICT_OVERLAP);
-
-        // 2.Act
-        final Response.Status emailStatus = RydenExceptionHttpStatus.statusFor(emailTaken);
-        final Response.Status plateStatus = RydenExceptionHttpStatus.statusFor(duplicatePlate);
-        final Response.Status overlapStatus = RydenExceptionHttpStatus.statusFor(overlap);
+    @ParameterizedTest
+    @MethodSource("missingUserAndCar")
+    void testNotFoundSubtypesMapTo404(final RydenException missing) {
+        // 1.Arrange / 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(missing);
 
         // 3.Assert
-        assertEquals(Response.Status.CONFLICT, emailStatus);
-        assertEquals(Response.Status.CONFLICT, plateStatus);
-        assertEquals(Response.Status.CONFLICT, overlapStatus);
+        assertEquals(Response.Status.NOT_FOUND, status);
+    }
+
+    private static Stream<RydenException> takenEmailPlateAndDays() {
+        return Stream.of(
+                new EmailAlreadyExistsException(MessageKeys.USER_EMAIL_ALREADY_EXISTS),
+                new DuplicatePlateException("ABC123"),
+                new ReservationConflictException(MessageKeys.RESERVATION_CONFLICT_OVERLAP));
+    }
+
+    @ParameterizedTest
+    @MethodSource("takenEmailPlateAndDays")
+    void testConflictSubtypesMapTo409(final RydenException taken) {
+        // 1.Arrange / 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(taken);
+
+        // 3.Assert
+        assertEquals(Response.Status.CONFLICT, status);
     }
 
     @Test
@@ -97,21 +100,20 @@ class RydenExceptionHttpStatusTest {
         assertEquals(Response.Status.CONFLICT, status);
     }
 
-    @Test
-    void testOtpInvalidSubtypesMapTo401() {
-        // 1.Arrange
-        final VerificationCodeInvalidException verificationInvalid =
-                new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID);
-        final PasswordResetCodeInvalidException resetInvalid =
-                new PasswordResetCodeInvalidException(MessageKeys.USER_PASSWORD_RESET_CODE_INVALID);
+    private static Stream<RydenException> invalidMailedCodes() {
+        return Stream.of(
+                new VerificationCodeInvalidException(MessageKeys.USER_VERIFICATION_CODE_INVALID),
+                new PasswordResetCodeInvalidException(MessageKeys.USER_PASSWORD_RESET_CODE_INVALID));
+    }
 
-        // 2.Act
-        final Response.Status verificationStatus = RydenExceptionHttpStatus.statusFor(verificationInvalid);
-        final Response.Status resetStatus = RydenExceptionHttpStatus.statusFor(resetInvalid);
+    @ParameterizedTest
+    @MethodSource("invalidMailedCodes")
+    void testOtpInvalidSubtypesMapTo401(final RydenException invalidCode) {
+        // 1.Arrange / 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(invalidCode);
 
         // 3.Assert
-        assertEquals(Response.Status.UNAUTHORIZED, verificationStatus);
-        assertEquals(Response.Status.UNAUTHORIZED, resetStatus);
+        assertEquals(Response.Status.UNAUTHORIZED, status);
     }
 
     @Test
@@ -209,61 +211,89 @@ class RydenExceptionHttpStatusTest {
         assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(nothing));
     }
 
-    @Test
-    void testCarValidationCodesMapByMeaning() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CAR_NOT_FOUND));
-        assertEquals(Response.Status.NOT_FOUND, statusOfCar(MessageKeys.CATALOG_BRAND_NOT_FOUND));
-        assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED));
-        assertEquals(Response.Status.FORBIDDEN, statusOfCar(MessageKeys.CAR_MUTATION_OWNER_BLOCKED));
-        assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_INVALID_STATUS_TRANSITION));
-        assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_CREATE_MODEL_PENDING));
-        assertEquals(Response.Status.CONFLICT, statusOfCar(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED));
-        assertEquals(Response.Status.BAD_REQUEST, statusOfCar(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER));
+    private static Stream<Arguments> carValidationCodes() {
+        return Stream.of(
+                Arguments.of(MessageKeys.CAR_NOT_FOUND, Response.Status.NOT_FOUND),
+                Arguments.of(MessageKeys.CATALOG_BRAND_NOT_FOUND, Response.Status.NOT_FOUND),
+                Arguments.of(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED, Response.Status.FORBIDDEN),
+                Arguments.of(MessageKeys.CAR_MUTATION_OWNER_BLOCKED, Response.Status.FORBIDDEN),
+                Arguments.of(MessageKeys.CAR_INVALID_STATUS_TRANSITION, Response.Status.CONFLICT),
+                Arguments.of(MessageKeys.CAR_CREATE_MODEL_PENDING, Response.Status.CONFLICT),
+                Arguments.of(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED, Response.Status.CONFLICT),
+                Arguments.of(MessageKeys.CAR_AVAILABILITY_INVALID_ORDER, Response.Status.BAD_REQUEST));
     }
 
-    @Test
-    void testFavoriteCodesMapByMeaning() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(
-                new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND)));
-        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(
-                new FavoriteValidationException(MessageKeys.FAV_CAR_CANNOT_FAV_OWN)));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(
-                new FavoriteValidationException(MessageKeys.FAV_CAR_ALREADY_FAVORITED)));
+    @ParameterizedTest
+    @MethodSource("carValidationCodes")
+    void testCarValidationCodesMapByMeaning(final String code, final Response.Status expected) {
+        // 1.Arrange
+        final CarValidationException invalid = new CarValidationException(code);
+
+        // 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(invalid);
+
+        // 3.Assert
+        assertEquals(expected, status);
     }
 
-    @Test
-    void testReviewCodesStillMapByMeaning() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.REVIEW_NOT_ALLOWED));
-        assertEquals(Response.Status.CONFLICT, statusOfRider(MessageKeys.REVIEW_ALREADY_SUBMITTED));
-        assertEquals(Response.Status.BAD_REQUEST, statusOfRider(MessageKeys.REVIEW_RATING_INVALID));
+    private static Stream<Arguments> favoriteCodes() {
+        return Stream.of(
+                Arguments.of(MessageKeys.FAV_CAR_NOT_FOUND, Response.Status.NOT_FOUND),
+                Arguments.of(MessageKeys.FAV_CAR_CANNOT_FAV_OWN, Response.Status.FORBIDDEN),
+                Arguments.of(MessageKeys.FAV_CAR_ALREADY_FAVORITED, Response.Status.CONFLICT));
     }
 
-    @Test
-    void testAdminExceptionsMapByMeaning() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(new AdminPromoterNotAdminException()));
-        assertEquals(Response.Status.FORBIDDEN, RydenExceptionHttpStatus.statusFor(new AdminCannotResumeOwnCarException(1L)));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new UserAlreadyAdminException()));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotBlockSelfException()));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotBlockGrantorException()));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new AdminCannotPauseAdminCarException(1L)));
-        assertEquals(Response.Status.CONFLICT, RydenExceptionHttpStatus.statusFor(new CarNotAdminPausedException(1L)));
+    @ParameterizedTest
+    @MethodSource("favoriteCodes")
+    void testFavoriteCodesMapByMeaning(final String code, final Response.Status expected) {
+        // 1.Arrange
+        final FavoriteValidationException invalid = new FavoriteValidationException(code);
+
+        // 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(invalid);
+
+        // 3.Assert
+        assertEquals(expected, status);
     }
 
-    @Test
-    void testCbuNotFoundMapsToNotFound() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(new CBUNotFoundException(1L)));
+    private static Stream<Arguments> reviewCodes() {
+        return Stream.of(
+                Arguments.of(MessageKeys.REVIEW_NOT_ALLOWED, Response.Status.CONFLICT),
+                Arguments.of(MessageKeys.REVIEW_ALREADY_SUBMITTED, Response.Status.CONFLICT),
+                Arguments.of(MessageKeys.REVIEW_RATING_INVALID, Response.Status.BAD_REQUEST));
     }
 
-    private static Response.Status statusOfCar(final String code) {
-        return RydenExceptionHttpStatus.statusFor(new CarValidationException(code));
+    @ParameterizedTest
+    @MethodSource("reviewCodes")
+    void testReviewCodesStillMapByMeaning(final String code, final Response.Status expected) {
+        // 1.Arrange
+        final RiderReservationException rejected = new RiderReservationException(code);
+
+        // 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(rejected);
+
+        // 3.Assert
+        assertEquals(expected, status);
     }
 
-    private static Response.Status statusOfRider(final String code) {
-        return RydenExceptionHttpStatus.statusFor(new RiderReservationException(code));
+    private static Stream<Arguments> adminExceptions() {
+        return Stream.of(
+                Arguments.of(new AdminPromoterNotAdminException(), Response.Status.FORBIDDEN),
+                Arguments.of(new AdminCannotResumeOwnCarException(1L), Response.Status.FORBIDDEN),
+                Arguments.of(new UserAlreadyAdminException(), Response.Status.CONFLICT),
+                Arguments.of(new AdminCannotBlockSelfException(), Response.Status.CONFLICT),
+                Arguments.of(new AdminCannotBlockGrantorException(), Response.Status.CONFLICT),
+                Arguments.of(new AdminCannotPauseAdminCarException(1L), Response.Status.CONFLICT),
+                Arguments.of(new CarNotAdminPausedException(1L), Response.Status.CONFLICT));
+    }
+
+    @ParameterizedTest
+    @MethodSource("adminExceptions")
+    void testAdminExceptionsMapByMeaning(final RydenException rejected, final Response.Status expected) {
+        // 1.Arrange / 2.Act
+        final Response.Status status = RydenExceptionHttpStatus.statusFor(rejected);
+
+        // 3.Assert
+        assertEquals(expected, status);
     }
 }

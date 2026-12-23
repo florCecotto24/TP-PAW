@@ -1,6 +1,3 @@
-// Helpers de URN/URI compartidos.
-// -----------------------------------------------------------------------------
-
 import { appBasePath } from '../appBasePath';
 
 /** JAX-RS servlet filter mount point ({@code web.xml} {@code /api/*}). */
@@ -54,12 +51,12 @@ export function idFromUri(uri: string | undefined | null): string | null {
   return lastPathSegment(uri) || null;
 }
 
-/** Colapsa barras duplicadas en un path (Spring StrictHttpFirewall rechaza {@code //}). */
+/** Collapses repeated slashes: the server rejects a path with {@code //} (Spring StrictHttpFirewall). */
 export function collapseDuplicateSlashes(pathname: string): string {
   return pathname.replace(/\/{2,}/g, '/');
 }
 
-/** Une context path + URN sin duplicar prefijo ni generar {@code //}. */
+/** Joins the context path and a URN; a URN that already carries the prefix keeps a single one. */
 export function joinBaseAndPath(base: string, path: string): string {
   const normalizedBase = base.replace(/\/+$/, '');
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -182,18 +179,6 @@ export function imageAssetUrl(uri: string, size: ImageSize): string {
   return absolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`;
 }
 
-/**
- * Cover thumbnail for a car. A missing {@code links.cover} means the representation
- * has no cover; callers must not fabricate a sub-resource URI.
- */
-export function carCoverAssetUrl(
-  _carSelfUri: string | null | undefined,
-  coverLink?: string | null,
-): string | null {
-  if (coverLink) return apiAssetUrl(coverLink);
-  return null;
-}
-
 /** Profile picture link from a hypermedia `links` block, or null when absent. */
 export function profilePictureAssetUrl(
   links: { profilePicture?: string; [rel: string]: string | undefined } | null | undefined,
@@ -201,14 +186,6 @@ export function profilePictureAssetUrl(
   const path = links?.profilePicture;
   // Avatars are always small: the thumb copy, never the original upload.
   return path ? imageAssetUrl(path, 'thumb') : null;
-}
-
-/**
- * Kept for source compatibility only. A user self URI is not a typed
- * profile-picture relation, so this intentionally never manufactures a URL.
- */
-export function profilePictureAssetUrlFromSelf(_selfUri: string | null | undefined): string | null {
-  return null;
 }
 
 /**

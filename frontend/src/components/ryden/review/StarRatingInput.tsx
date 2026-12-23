@@ -7,7 +7,6 @@ export interface StarRatingInputProps {
   id?: string;
 }
 
-/** Espejo del widget `.ryden-star-rating` interactivo (5 estrellas clicables). */
 export default function StarRatingInput({ value, onChange, id }: StarRatingInputProps) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState<number | null>(null);

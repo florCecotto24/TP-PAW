@@ -5,7 +5,7 @@ import { vi } from 'vitest';
  */
 export const DEV_ORIGIN = 'http://localhost:8080';
 
-/** URL absoluta same-origin para escenarios de test. */
+/** Absolute same-origin URL. */
 export function devOriginUrl(path: string): string {
   return `${DEV_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`;
 }

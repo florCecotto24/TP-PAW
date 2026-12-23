@@ -24,6 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.webapp.api.common.BinaryMediaTypes;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
@@ -101,9 +102,9 @@ public class ReviewController {
     @GET
     @Path("/{reviewId}")
     @Produces(VndMediaType.REVIEW_V1_JSON)
-    public Response getReview(@PathParam("reviewId") final long reviewId) {
-        return reviewRepresentationSupport.getReview(
-                reviewId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+    @PreAuthorize("@reviewResourceAccess.canViewReview(#reviewId, @currentUserResolver.currentPrincipalOrNull())")
+    public Response getReview(@P("reviewId") @PathParam("reviewId") final long reviewId) {
+        return reviewRepresentationSupport.getReview(reviewId, uriInfo);
     }
 
     /**
@@ -112,11 +113,13 @@ public class ReviewController {
      */
     @GET
     @Path("/{reviewId}/image")
+    @Produces({BinaryMediaTypes.IMAGE_JPEG, BinaryMediaTypes.IMAGE_PNG, BinaryMediaTypes.IMAGE_GIF,
+            BinaryMediaTypes.IMAGE_WEBP})
+    @PreAuthorize("@reviewResourceAccess.canViewReview(#reviewId, @currentUserResolver.currentPrincipalOrNull())")
     public Response getReviewImage(
-            @PathParam("reviewId") final long reviewId,
+            @P("reviewId") @PathParam("reviewId") final long reviewId,
             @QueryParam("size") final ImageSize size,
             @Context final Request request) {
-        return reviewRepresentationSupport.getReviewImage(
-                reviewId, size, currentUserResolver.currentPrincipalOrNull(), request);
+        return reviewRepresentationSupport.getReviewImage(reviewId, size, request);
     }
 }

@@ -36,9 +36,7 @@ import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.util.format.MoneyFormat;
 
 /**
- * Builds and dispatches every reservation-related email. Centralising this here keeps the
- * individual reservation services (workflow, payment, scheduler) under the project's
- * per-file size budget and makes the email side of the lifecycle easier to scan in one place.
+ * Builds and dispatches every reservation-related email, for the workflow, payment and scheduler services.
  *
  * Each public method swallows {@link RuntimeException} from the mail layer so a transient
  * mail failure never aborts the surrounding transaction. Interactive flows inject
@@ -209,6 +207,18 @@ public final class ReservationMailComposer {
     /** Same as {@link #sendCancellationEmail(Reservation, boolean)}, with the pickup place already resolved. */
     public void sendCancellationEmail(
             final Reservation reservation, final CarAvailability pickup, final boolean notifyOwnerCancellation) {
+        sendCancellationEmail(reservation, pickup, notifyOwnerCancellation, false);
+    }
+
+    /** The cancellation of an admin who paused the car: the mails do not say that the owner cancelled. */
+    public void sendAdminPauseCancellationEmail(
+            final Reservation reservation, final CarAvailability pickup, final boolean notifyOwnerCancellation) {
+        sendCancellationEmail(reservation, pickup, notifyOwnerCancellation, true);
+    }
+
+    private void sendCancellationEmail(
+            final Reservation reservation, final CarAvailability pickup,
+            final boolean notifyOwnerCancellation, final boolean cancelledByAdmin) {
         try {
             final long riderId = reservation.getRiderId();
             final Optional<User> riderOpt = resolveRider(reservation);
@@ -253,6 +263,7 @@ public final class ReservationMailComposer {
             final ReservationCancellationEmailPayload cancelPayload = ReservationCancellationEmailPayload.builder()
                     .mail(mail)
                     .cancellationStatus(reservation.getStatus())
+                    .cancelledByAdmin(cancelledByAdmin)
                     .notifyOwnerCancellation(notifyOwnerCancellation)
                     .build();
             LOGGER.atInfo().addArgument(rider.getId()).addArgument(reservation.getId())

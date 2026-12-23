@@ -48,7 +48,7 @@ export function fetchUser(userUri: string): Promise<ApiResponse<UserDto>> {
 export function patchCbu(userUri: string, cbu: string): Promise<ApiResponse<UserDto>> {
   return sessionClient.patch<UserDto>(userUri, { cbu }, {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
   });
 }
 
@@ -186,7 +186,7 @@ export function fetchCarEarnings(earningsLink: string): Promise<ApiResponse<CarE
   return sessionClient.follow<CarEarningsDto>(earningsLink, { accept: MediaTypes.carEarnings });
 }
 
-// ---- Availabilities (sub-recurso) ----
+// ---- Availabilities ----
 /**
  * Every stretch the car offers, reserved days and a paused car included (`offered=true`, for the owner): one GET for
  * all the months of the calendar.

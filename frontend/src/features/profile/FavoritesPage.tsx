@@ -80,7 +80,7 @@ function FavoritesList({ user }: { user: UserDto }) {
   const effectivePageSize = pageSizeFromLinks(favQuery.data?.page, FAVORITES_PAGE_SIZE);
   const totalPages = totalPagesFromLinks(favQuery.data?.page, effectivePageSize);
 
-  // N-41/N-44: clamp out-of-range page (incl. after removing last item on page > 0).
+  // Clamps an out-of-range page (also after removing the last item of a page > 0).
   useEffect(() => {
     if (favQuery.isLoading || favQuery.isFetching || total == null) return;
     const maxPage = Math.max(0, totalPages - 1);

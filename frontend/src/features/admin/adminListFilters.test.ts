@@ -18,10 +18,18 @@ describe('adminListFilters', () => {
       expect(status).toBe('');
     });
 
-    it('testParseAdminCarStatusAcceptsWhitelist', () => {
-      // 1.Arrange / 2.Act / 3.Assert
-      expect(parseAdminCarStatus(new URLSearchParams('status=admin_paused'))).toBe('admin_paused');
-      expect(parseAdminCarStatus(new URLSearchParams('status=all'))).toBe('');
+    it.each([
+      ['admin_paused', 'admin_paused'],
+      ['all', ''],
+    ])('testParseAdminCarStatusOf_%s', (value, expected) => {
+      // 1.Arrange
+      const params = new URLSearchParams({ status: value });
+
+      // 2.Act
+      const status = parseAdminCarStatus(params);
+
+      // 3.Assert
+      expect(status).toBe(expected);
     });
 
     it('testWithAdminCarStatusOmitsEmpty', () => {

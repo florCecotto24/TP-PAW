@@ -1,63 +1,103 @@
 package ar.edu.itba.paw.models.util.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HexFormat;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BinaryMagicBytesTest {
 
-    @Test
-    void testSniffMimeRecognizesPdfJpegPng() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Optional.of("application/pdf"), BinaryMagicBytes.sniffMime(new byte[] {0x25, 0x50, 0x44, 0x46}));
-        assertEquals(Optional.of("image/jpeg"),
-                BinaryMagicBytes.sniffMime(new byte[] {(byte) 0xff, (byte) 0xd8, 0x00}));
-        assertEquals(Optional.of("image/png"),
-                BinaryMagicBytes.sniffMime(new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}));
-    }
-
-    @Test
-    void testSniffMimeRejectsUnknownAndSvgMarkup() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertTrue(BinaryMagicBytes.sniffMime(null).isEmpty());
-        assertTrue(BinaryMagicBytes.sniffMime(new byte[] {0x3c, 0x73, 0x76, 0x67}).isEmpty()); // "<svg"
-        assertTrue(BinaryMagicBytes.sniffMime(new byte[] {0x00}).isEmpty());
-    }
-
-    @Test
-    void testSniffVideoMimeRecognizesMp4QuickTimeAndWebm() {
+    @ParameterizedTest
+    @CsvSource({
+        "25504446,         application/pdf",
+        "ffd800,           image/jpeg",
+        "89504e470d0a1a0a, image/png"
+    })
+    void testSniffMimeRecognizesPdfJpegPng(final String hex, final String expected) {
         // 1.Arrange
-        final byte[] mp4 = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'};
-        final byte[] quickTime = {0, 0, 0, 0x14, 'f', 't', 'y', 'p', 'q', 't', ' ', ' '};
-        final byte[] webm = {0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 0x01};
+        final byte[] data = HexFormat.of().parseHex(hex);
 
-        // 2.Act / 3.Assert
-        assertEquals(Optional.of("video/mp4"), BinaryMagicBytes.sniffVideoMime(mp4));
-        assertEquals(Optional.of("video/quicktime"), BinaryMagicBytes.sniffVideoMime(quickTime));
-        assertEquals(Optional.of("video/webm"), BinaryMagicBytes.sniffVideoMime(webm));
+        // 2.Act
+        final Optional<String> mime = BinaryMagicBytes.sniffMime(data);
+
+        // 3.Assert
+        assertEquals(Optional.of(expected), mime);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<svg", "\0"})
+    void testSniffMimeRejectsUnknownAndSvgMarkup(final String content) {
+        // 1.Arrange
+        final byte[] data = content.getBytes();
+
+        // 2.Act
+        final Optional<String> mime = BinaryMagicBytes.sniffMime(data);
+
+        // 3.Assert
+        assertTrue(mime.isEmpty());
+    }
+
+    @Test
+    void testSniffMimeFindsNothingWithoutContent() {
+        // 1.Arrange / 2.Act
+        final Optional<String> mime = BinaryMagicBytes.sniffMime(null);
+
+        // 3.Assert
+        assertTrue(mime.isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "00000018667479706d703432, video/mp4",
+        "000000146674797071742020, video/quicktime",
+        "1a45dfa301,               video/webm"
+    })
+    void testSniffVideoMimeRecognizesMp4QuickTimeAndWebm(final String hex, final String expected) {
+        // 1.Arrange
+        final byte[] data = HexFormat.of().parseHex(hex);
+
+        // 2.Act
+        final Optional<String> mime = BinaryMagicBytes.sniffVideoMime(data);
+
+        // 3.Assert
+        assertEquals(Optional.of(expected), mime);
     }
 
     @Test
     void testSniffVideoMimeRejectsMarkup() {
-        // 2.Act / 3.Assert
-        assertTrue(BinaryMagicBytes.sniffVideoMime("<html><body></body></html>".getBytes()).isEmpty());
+        // 1.Arrange
+        final byte[] markup = "<html><body></body></html>".getBytes();
+
+        // 2.Act
+        final Optional<String> mime = BinaryMagicBytes.sniffVideoMime(markup);
+
+        // 3.Assert
+        assertTrue(mime.isEmpty());
     }
 
-    @Test
-    void testMatchesDeclaredRequiresAllowlistAndMagicAgreement() {
+    @ParameterizedTest
+    @CsvSource({
+        "image/jpeg,                      ffd8ff00,   true",
+        "application/pdf; charset=binary, 255044462d, true",
+        "image/png,                       ffd8ff00,   false",
+        "image/svg+xml,                   ffd8ff00,   false",
+        "image/jpeg,                      255044462d, false"
+    })
+    void testMatchesDeclaredRequiresAllowlistAndMagicAgreement(
+            final String declared, final String hex, final boolean expected) {
         // 1.Arrange
-        final byte[] jpeg = new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0x00};
-        final byte[] pdf = new byte[] {0x25, 0x50, 0x44, 0x46, 0x2d};
+        final byte[] data = HexFormat.of().parseHex(hex);
 
-        // 2.Act / 3.Assert
-        assertTrue(BinaryMagicBytes.matchesDeclared("image/jpeg", jpeg));
-        assertTrue(BinaryMagicBytes.matchesDeclared("application/pdf; charset=binary", pdf));
-        assertFalse(BinaryMagicBytes.matchesDeclared("image/png", jpeg));
-        assertFalse(BinaryMagicBytes.matchesDeclared("image/svg+xml", jpeg));
-        assertFalse(BinaryMagicBytes.matchesDeclared("image/jpeg", pdf));
+        // 2.Act
+        final boolean matches = BinaryMagicBytes.matchesDeclared(declared, data);
+
+        // 3.Assert
+        assertEquals(expected, matches);
     }
 }

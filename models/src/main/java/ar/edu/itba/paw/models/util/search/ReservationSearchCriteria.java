@@ -12,7 +12,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
  *
  * Paging, vehicle facets, price range, minimum rating and sort are normalized by {@link BaseSearchCriteria}; this
  * class adds the reservation scope: participant ids, car id, statuses and free-text query. Built through
- * {@link Builder}, as its sibling criteria are: every property is optional, and fifteen positional arguments were
+ * {@link Builder}, as its sibling criteria are: every property is optional, and fifteen positional arguments are
  * easy to swap at a call site.
  */
 public final class ReservationSearchCriteria extends BaseSearchCriteria {

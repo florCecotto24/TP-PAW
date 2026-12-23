@@ -2,6 +2,8 @@ package ar.edu.itba.paw.models.dto.profile;
 
 import java.time.LocalDate;
 
+import ar.edu.itba.paw.models.security.UserRole;
+
 /**
  * Partial user update fields for {@code PATCH /users/{id}}: the user's own password change, and the profile
  * and admin facets. Only non-null properties are applied.
@@ -16,7 +18,7 @@ public final class UserPatchCommand {
     private final String about;
     private final String cbu;
     private final String latestLocale;
-    private final String role;
+    private final UserRole role;
     private final Boolean blocked;
     private final Boolean identityValidated;
     private final Boolean licenseValidated;
@@ -74,7 +76,7 @@ public final class UserPatchCommand {
         return latestLocale;
     }
 
-    public String getRole() {
+    public UserRole getRole() {
         return role;
     }
 
@@ -136,7 +138,7 @@ public final class UserPatchCommand {
         private String about;
         private String cbu;
         private String latestLocale;
-        private String role;
+        private UserRole role;
         private Boolean blocked;
         private Boolean identityValidated;
         private Boolean licenseValidated;
@@ -180,7 +182,7 @@ public final class UserPatchCommand {
             return this;
         }
 
-        public Builder role(final String value) {
+        public Builder role(final UserRole value) {
             this.role = value;
             return this;
         }

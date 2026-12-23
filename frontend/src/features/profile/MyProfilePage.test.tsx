@@ -118,7 +118,7 @@ describe('MyProfilePage', () => {
     answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
     answerOnlyTheUploadOf(
       notes,
-      new ApiError(400, { status: 400, message: 'Validation failed.', errors: [{ field: 'body', message: 'x' }] }),
+      new ApiError(415, { status: 415, message: 'Unsupported Media Type' }),
     );
     renderProfile();
 

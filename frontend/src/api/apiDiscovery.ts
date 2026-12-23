@@ -54,7 +54,7 @@ export const useApiDiscoveryStore = create<ApiDiscoveryState>((set, get) => ({
   index: null,
   load: async (client) => {
     // ready means a successful discovery load; failures stay !ready so callers can retry
-    // (N-18) and the shell can gate routes until templates exist (N-09).
+    // and the shell can gate routes until templates exist.
     if (get().ready && get().index != null) {
       return;
     }

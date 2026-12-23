@@ -53,7 +53,7 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
     return idx >= 0 ? idx : 0;
   }, []);
 
-  // Emite la lista ordenada (portada primero) ante cualquier cambio.
+  // Reports the ordered list, cover first, on every change.
   useEffect(() => {
     if (files.length === 0) {
       onChange([]);

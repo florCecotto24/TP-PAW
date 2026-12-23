@@ -19,11 +19,11 @@ export async function patchUser(
 ): Promise<ApiResponse<UserDto>> {
   return sessionClient.patch<UserDto>(userSelfLink, body, {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
   });
 }
 
-/** Abre un recurso binario autenticado (documento KYC, adjunto de chat). */
+/** Opens an authenticated binary (KYC document, chat attachment). */
 export async function openAuthenticatedBinary(link: string): Promise<boolean> {
   return openAuthenticatedBinaryCore(link);
 }
@@ -63,13 +63,6 @@ export async function rejectModel(modelSelfLink: string): Promise<ApiResponse<vo
   return sessionClient.del(modelSelfLink);
 }
 
-export async function fetchPendingModels(): Promise<ApiResponse<ModelDto[]>> {
-  return sessionClient.get<ModelDto[]>(
-    collectionQueryPath('models', { validated: 'false' }),
-    { accept: MediaTypes.modelList },
-  );
-}
-
 export async function patchCarStatus(
   carSelfLink: string,
   status: Extract<CarStatus, 'admin_paused' | 'active'>,
@@ -103,6 +96,6 @@ export async function createAdminUser(
   return sessionClient.post<UserDto>(
     getCollectionPath('users'),
     { ...payload, role: 'admin' },
-    { accept: MediaTypes.user, contentType: MediaTypes.user },
+    { accept: MediaTypes.user, contentType: MediaTypes.userCreate },
   );
 }

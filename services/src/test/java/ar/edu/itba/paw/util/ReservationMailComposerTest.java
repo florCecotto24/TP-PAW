@@ -129,6 +129,23 @@ class ReservationMailComposerTest {
     }
 
     @Test
+    void testAnAdminPauseIsMailedAsACancellationOfTheAdmin() {
+        // 1.Arrange
+        final RecordingEmailService mails = RecordingEmailService.create();
+        final Reservation reservation = pendingReservation();
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getRider())).thenReturn(Locale.ENGLISH);
+        Mockito.when(userLocaleService.resolveMailLocaleFor(reservation.getCar().getOwner()))
+                .thenReturn(Locale.ENGLISH);
+
+        // 2.Act
+        editComposerMailingTo(mails).sendAdminPauseCancellationEmail(
+                reservation, pickupAt(reservation.getCar(), "Av. Corrientes", "1234"), true);
+
+        // 3.Assert
+        Assertions.assertTrue(mails.mailedCancellations().get(0).isCancelledByAdmin());
+    }
+
+    @Test
     void testAReviewInviteLinksToTheReviewFormOfTheReservation() {
         // 1.Arrange
         final Reservation reservation = pendingReservation();

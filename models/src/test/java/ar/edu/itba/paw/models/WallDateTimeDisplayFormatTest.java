@@ -37,18 +37,4 @@ public class WallDateTimeDisplayFormatTest {
         // 3. Assert
         Assertions.assertEquals("17/04/2026 09:00", result);
     }
-
-    @Test
-    public void testFormatClientInputParsesIsoLocalWithoutSeconds() {
-        // 1. Arrange
-        final String raw = "2026-05-01T10:30";
-
-        // 2. Act
-        final String result = WallDateTimeDisplayFormat.formatClientWallDateTimeInputOrRaw(raw, Locale.forLanguageTag("es"));
-        final int seconds = result.trim().split(":").length;
-
-        // 3. Assert
-        Assertions.assertEquals("01/05/2026 10:30", result);
-        Assertions.assertEquals(2, seconds, "must not include seconds");
-    }
 }

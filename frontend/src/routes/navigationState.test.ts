@@ -10,10 +10,9 @@ import {
 } from './navigationState';
 
 describe('navigationState', () => {
-  it('testSelfQueryValueNormalizesAbsoluteApiHref', () => {
+  it.each(['/cars/7', '/api/cars/7'])('testSelfQueryValueIsTheRelativeUrnOf_%s', (self) => {
     // 1.Arrange / 2.Act / 3.Assert
-    expect(selfQueryValue('/cars/7')).toBe('/cars/7');
-    expect(selfQueryValue('/api/cars/7')).toBe('/cars/7');
+    expect(selfQueryValue(self)).toBe('/cars/7');
   });
 
   it('testCarDetailToWithoutSelfHasPathnameOnly', () => {
@@ -63,7 +62,10 @@ describe('navigationState', () => {
   it('testIsAppLinkTargetAcceptsPathnameShape', () => {
     // 2.Act / 3.Assert
     expect(isAppLinkTarget({ pathname: '/cars/1', state: { carSelf: '/cars/1' } })).toBe(true);
-    expect(isAppLinkTarget('/cars/1')).toBe(false);
-    expect(isAppLinkTarget({ path: '/cars/1' })).toBe(false);
+  });
+
+  it.each(['/cars/1', { path: '/cars/1' }])('testIsAppLinkTargetRejects_%j', (value) => {
+    // 2.Act / 3.Assert
+    expect(isAppLinkTarget(value)).toBe(false);
   });
 });

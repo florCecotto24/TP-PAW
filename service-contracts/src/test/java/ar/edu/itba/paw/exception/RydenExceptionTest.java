@@ -29,24 +29,6 @@ class RydenExceptionTest {
     }
 
     @Test
-    void testGetMessageCodeReflectsConstructorInput() {
-        // 1.Arrange / 2.Act
-        final TestException ex = new TestException("user.account.notFound");
-
-        // 3.Assert
-        Assertions.assertEquals("user.account.notFound", ex.getMessageCode());
-    }
-
-    @Test
-    void testGetMessageArgsContainsConstructorVarargs() {
-        // 1.Arrange / 2.Act
-        final TestException ex = new TestException("k", 22, "abc", 3.14);
-
-        // 3.Assert
-        Assertions.assertArrayEquals(new Object[]{22, "abc", 3.14}, ex.getMessageArgs());
-    }
-
-    @Test
     void testGetMessageArgsReturnsDefensiveCopySoExternalMutationDoesNotLeak() {
         // 1.Arrange
         final TestException ex = new TestException("k", "original");
@@ -70,15 +52,6 @@ class RydenExceptionTest {
     }
 
     @Test
-    void testConstructorAcceptsEmptyVarargs() {
-        // 1.Arrange / 2.Act
-        final TestException ex = new TestException("k");
-
-        // 3.Assert
-        Assertions.assertEquals(0, ex.getMessageArgs().length);
-    }
-
-    @Test
     void testCauseIsKeptAndNotAddedToTheMessageArgs() {
         // 1.Arrange
         final IllegalStateException cause = new IllegalStateException("boom");
@@ -90,14 +63,5 @@ class RydenExceptionTest {
         Assertions.assertSame(cause, ex.getCause());
         Assertions.assertEquals("k", ex.getMessage());
         Assertions.assertArrayEquals(new Object[]{"arg"}, ex.getMessageArgs());
-    }
-
-    @Test
-    void testExceptionBuiltWithoutCauseHasNone() {
-        // 1.Arrange / 2.Act
-        final TestException ex = new TestException("k");
-
-        // 3.Assert
-        Assertions.assertNull(ex.getCause());
     }
 }

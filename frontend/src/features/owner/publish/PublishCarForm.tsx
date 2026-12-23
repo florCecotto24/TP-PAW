@@ -245,7 +245,7 @@ export default function PublishCarForm({
               <form onSubmit={onSubmit} noValidate>
                 {error && <Alert variant="danger" role="alert">{error}</Alert>}
 
-                {/* ── Marca y modelo ──────────────────────────────── */}
+                {/* Brand and model */}
                 <h6 className="fw-semibold text-secondary text-uppercase mb-3" style={{ letterSpacing: '.04em' }}>
                   {t('owner.publish.catalogSection')}
                 </h6>
@@ -386,7 +386,7 @@ export default function PublishCarForm({
                   ) : null}
                 </div>
 
-                {/* ── Fotos y seguro ──────────────────────────────── */}
+                {/* Photos and insurance */}
                 <h6 className="fw-semibold text-secondary text-uppercase mb-3 mt-4" style={{ letterSpacing: '.04em' }}>
                   {t('owner.publish.filesSection')}
                 </h6>

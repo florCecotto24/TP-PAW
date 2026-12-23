@@ -9,10 +9,7 @@ import { paths } from '../../../routes/paths';
 import { BreadcrumbTrail, ReceiptUploadPicker } from '../../../components/ryden';
 import { fetchUser, patchCbu, uploadIdentityDocument } from '../api';
 
-// =============================================================================
-// (1) Prerequisitos: cargar CBU y subir documento de identidad.
-// Checklist + acciones inline.
-// =============================================================================
+/** What the owner needs before publishing: a CBU and the identity document, both loaded from here. */
 export default function PublishPrerequisites({
   user,
   cbuOk,

@@ -87,9 +87,9 @@ public final class JwtTokenService implements TokenService {
                     .parseSignedClaims(token);
             final Claims claims = parsed.getPayload();
             final JwtTokenType type = JwtTokenType.fromClaim(String.valueOf(claims.get(CLAIM_TOKEN_TYPE)));
-            // Missing passwordVersion (pre-migration tokens) → 0, matching the DB default.
+            // Missing passwordVersion → 0, matching the DB default.
             final Integer passwordVersion = claims.get(CLAIM_PASSWORD_VERSION, Integer.class);
-            // A subject that is not an id (a token of the old shape) is a NumberFormatException: invalid.
+            // A subject that is not an id is a NumberFormatException: invalid.
             return new ParsedJwt(type, Long.parseLong(claims.getSubject()),
                     passwordVersion != null ? passwordVersion : 0);
         } catch (ExpiredJwtException ex) {

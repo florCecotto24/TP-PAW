@@ -53,16 +53,7 @@ export interface UserDto {
   };
 }
 
-/** Body of POST /users. */
-export interface UserCreateDto {
-  email: string;
-  forename: string;
-  surname: string;
-  password: string;
-  passwordConfirm: string;
-}
-
-/** ErrorDto uniforme de los ExceptionMappers. */
+/** The body of every error the API answers. */
 export interface ErrorDto {
   status: number;
   code?: string;

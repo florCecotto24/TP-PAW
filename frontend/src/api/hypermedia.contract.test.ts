@@ -12,12 +12,10 @@ import {
   apiAssetUrl,
   apiBasePath,
   API_BASE,
-  carCoverAssetUrl,
   canonicalApiUserPath,
   collapseDuplicateSlashes,
   hrefToRelativeApiPath,
   joinBaseAndPath,
-  profilePictureAssetUrlFromSelf,
   resolveApiUrl,
   resolveProfilePictureAssetUrl,
 } from './uri';
@@ -89,10 +87,9 @@ describe('hypermedia contract (frontend)', () => {
       expect(rels['authenticated-user']).toBe('/users/42');
     });
 
-    it('testParseLinkHeaderReturnsEmptyForNullOrBlank', () => {
+    it.each([null, ''])('testParseLinkHeaderReturnsEmptyFor_%j', (header) => {
       // 2.Act / 3.Assert
-      expect(parseLinkHeader(null)).toEqual({});
-      expect(parseLinkHeader('')).toEqual({});
+      expect(parseLinkHeader(header)).toEqual({});
     });
 
     it('testExtractPageLinksCombinesLinkWithXTotalCount', () => {
@@ -130,10 +127,19 @@ describe('hypermedia contract (frontend)', () => {
 
       // 2.Act
       const apiIndex = resolveApiUrl('/api');
-      const base = apiBasePath();
 
       // 3.Assert
       expect(apiIndex).toBe('/webapp/api');
+    });
+
+    it('testApiBasePathIsTheApiMountUnderTheContextPath', () => {
+      // 1.Arrange
+      vi.stubEnv('BASE_URL', '/webapp/');
+
+      // 2.Act
+      const base = apiBasePath();
+
+      // 3.Assert
       expect(base).toBe('/webapp/api');
     });
 
@@ -261,39 +267,6 @@ describe('hypermedia contract (frontend)', () => {
 
       // 3.Assert — the link the API gave, asking for the thumb copy (avatars are always small)
       expect(url).toBe('/webapp/api/users/5/profile-picture?size=thumb');
-    });
-
-    it('testProfilePictureAssetUrlFromSelfDoesNotFabricateSubResource', () => {
-      // 1.Arrange
-      vi.stubEnv('BASE_URL', '/webapp/');
-
-      // 2.Act
-      const url = profilePictureAssetUrlFromSelf('/users/9');
-
-      // 3.Assert
-      expect(url).toBeNull();
-    });
-
-    it('testCarCoverAssetUrlPrefersLinksCover', () => {
-      // 1.Arrange
-      vi.stubEnv('BASE_URL', '/webapp/');
-
-      // 2.Act
-      const url = carCoverAssetUrl('/cars/3', '/cars/3/pictures/7');
-
-      // 3.Assert
-      expect(url).toBe('/webapp/api/cars/3/pictures/7');
-    });
-
-    it('testCarCoverAssetUrlDoesNotFabricatePrimaryPictureEndpoint', () => {
-      // 1.Arrange
-      vi.stubEnv('BASE_URL', '/webapp/');
-
-      // 2.Act
-      const url = carCoverAssetUrl('/cars/3');
-
-      // 3.Assert
-      expect(url).toBeNull();
     });
 
     it('testCanonicalApiUserPathNormalizesAuthenticatedUserLink', () => {

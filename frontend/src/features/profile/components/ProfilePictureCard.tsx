@@ -24,8 +24,9 @@ export default function ProfilePictureCard({
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [banner, setBanner] = useState<'saved' | 'removed' | null>(null);
 
-  function pictureErrorMessage(err: unknown, picked?: File): string {
-    if (err instanceof ApiError && err.status === 400 && picked && !picked.type.startsWith('image/')) {
+  function pictureErrorMessage(err: unknown): string {
+    // The API takes only image types: any other file is a 415, which carries no message of its own.
+    if (err instanceof ApiError && err.status === 415) {
       return t('error.byCode.image.contentType.notImage');
     }
     return apiErrorMessage(t, err);
@@ -145,7 +146,7 @@ export default function ProfilePictureCard({
       )}
       {(upload.isError || remove.isError) && (
         <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {pictureErrorMessage(upload.error ?? remove.error, upload.error ? upload.variables : undefined)}
+          {pictureErrorMessage(upload.error ?? remove.error)}
         </div>
       )}
 

@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
@@ -23,6 +24,11 @@ import javax.ws.rs.core.UriInfo;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mockito.Mockito;
@@ -97,15 +103,18 @@ class OpenApiContractTest {
         assertEquals(spec, domain);
     }
 
-    @Test
-    void testReservationRestEnumsRoundTripOpenApiValues() {
-        // 1.Arrange
-        final Set<String> specValues = OpenApiContractSupport.enumValues(openapiYaml, "ReservationStatus");
+    private static Set<String> documentedReservationStatuses() {
+        return OpenApiContractSupport.enumValues(openapiYaml, "ReservationStatus");
+    }
 
-        // 2.Act / 3.Assert
-        for (final String value : specValues) {
-            assertEquals(value, ReservationRestEnums.toRestName(ReservationRestEnums.parseStatus(value)));
-        }
+    @ParameterizedTest
+    @MethodSource("documentedReservationStatuses")
+    void testReservationRestEnumsRoundTripOpenApiValues(final String documented) {
+        // 1.Arrange / 2.Act
+        final String roundTrip = ReservationRestEnums.toRestName(ReservationRestEnums.parseStatus(documented));
+
+        // 3.Assert
+        assertEquals(documented, roundTrip);
     }
 
     @Test
@@ -435,9 +444,10 @@ class OpenApiContractTest {
         // 2.Act
         final Set<String> types = OpenApiContractSupport.vendorJsonMediaTypes(block);
 
-        // 3.Assert — the account body, the two code requests and the error type of the 409.
-        assertEquals(Set.of(VndMediaType.USER_V1_JSON, VndMediaType.USER_PASSWORD_RESET_V1_JSON,
-                VndMediaType.USER_VERIFICATION_CODE_V1_JSON, VndMediaType.ERROR_V1_JSON), types);
+        // 3.Assert — the new account, the user it answers, the two code requests and the error type of the 409.
+        assertEquals(Set.of(VndMediaType.USER_CREATE_V1_JSON, VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_PASSWORD_RESET_V1_JSON, VndMediaType.USER_VERIFICATION_CODE_V1_JSON,
+                VndMediaType.ERROR_V1_JSON), types);
     }
 
     @Test
@@ -475,7 +485,7 @@ class OpenApiContractTest {
         final boolean documented = credentialPath.matcher(openapiYaml).find();
 
         // 3.Assert
-        assertFalse(documented, "POST /credentials and POST /users/{id}/credentials no longer exist");
+        assertFalse(documented, "the codes are asked for with POST /users, not with a credentials resource");
     }
 
     @Test
@@ -526,6 +536,7 @@ class OpenApiContractTest {
         final Set<String> inCode = Set.of(
                 VndMediaType.API_V1_JSON,
                 VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_CREATE_V1_JSON,
                 VndMediaType.FAVORITE_V1_JSON,
                 VndMediaType.FAVORITE_LIST_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,
@@ -568,18 +579,24 @@ class OpenApiContractTest {
         assertTrue(missing.isEmpty(), () -> "openapi missing MIME types: " + missing);
     }
 
-    @Test
-    void testPageSizeParametersMatchPaginationPolicy() {
+    @ParameterizedTest
+    @CsvSource({
+        "pageSize,               maximum, 100",
+        "pageSize,               default, 8",
+        "pageSizeBrowse,         default, 8",
+        "pageSizeReviews,        default, 6",
+        "pageSizeAvailabilities, default, 4",
+        "pageSizePictures,       default, 8",
+        "pageSizeMessages,       default, 50"
+    })
+    void testPageSizeParametersMatchPaginationPolicy(final String parameter, final String field, final int expected) {
         // 1.Arrange — openapiYaml from @BeforeAll
 
-        // 2.Act / 3.Assert — contract values documented in openapi.yaml
-        assertEquals(100, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSize", "maximum"));
-        assertEquals(8, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSize", "default"));
-        assertEquals(8, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSizeBrowse", "default"));
-        assertEquals(6, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSizeReviews", "default"));
-        assertEquals(4, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSizeAvailabilities", "default"));
-        assertEquals(8, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSizePictures", "default"));
-        assertEquals(50, OpenApiContractSupport.parameterSchemaInt(openapiYaml, "pageSizeMessages", "default"));
+        // 2.Act
+        final int documented = OpenApiContractSupport.parameterSchemaInt(openapiYaml, parameter, field);
+
+        // 3.Assert
+        assertEquals(expected, documented);
     }
 
     @Test
@@ -593,7 +610,7 @@ class OpenApiContractTest {
     }
 
     @Test
-    void testAvailabilityUpdateDocumentsPatchNotPut() {
+    void testAvailabilityUpdateDocumentsPatch() {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
@@ -602,6 +619,13 @@ class OpenApiContractTest {
 
         // 3.Assert
         assertTrue(patchStatuses.contains("200"));
+    }
+
+    @Test
+    void testAvailabilityHasNoPutOperation() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act / 3.Assert
         assertThrows(
                 IllegalArgumentException.class,
                 () -> OpenApiContractSupport.operationResponseStatusCodes(
@@ -677,34 +701,39 @@ class OpenApiContractTest {
         assertTrue(props.contains("blocked-overdue-reservation"));
     }
 
-    @Test
-    void testEveryLinksClassAnnouncesTheRelationsOfItsSchema() {
-        // 1.Arrange — each typed links class and the openapi.yaml schema that documents it
-        final Map<Class<?>, String> schemaOf = Map.ofEntries(
-                Map.entry(SelfLinksDto.class, "SelfLinks"),
-                Map.entry(ApiIndexLinksDto.class, "ApiIndexLinks"),
-                Map.entry(CarLinksDto.class, "CarLinks"),
-                Map.entry(CarEarningsLinksDto.class, "CarEarningsLinks"),
-                Map.entry(ReservationLinksDto.class, "ReservationLinks"),
-                Map.entry(UserLinksDto.class, "UserLinks"),
-                Map.entry(AvailabilityLinksDto.class, "AvailabilityLinks"),
-                Map.entry(BrandLinksDto.class, "BrandLinks"),
-                Map.entry(ModelLinksDto.class, "ModelLinks"),
-                Map.entry(MessageLinksDto.class, "MessageLinks"),
-                Map.entry(FavoriteLinksDto.class, "FavoriteLinks"),
-                Map.entry(ReviewLinksDto.class, "ReviewLinks"),
-                Map.entry(PictureLinksDto.class, "PictureLinks"));
+    /** Each typed links class and the openapi.yaml schema that documents it. */
+    private static Stream<Arguments> linksClasses() {
+        return Stream.of(
+                Arguments.of(SelfLinksDto.class, "SelfLinks"),
+                Arguments.of(ApiIndexLinksDto.class, "ApiIndexLinks"),
+                Arguments.of(CarLinksDto.class, "CarLinks"),
+                Arguments.of(CarEarningsLinksDto.class, "CarEarningsLinks"),
+                Arguments.of(ReservationLinksDto.class, "ReservationLinks"),
+                Arguments.of(UserLinksDto.class, "UserLinks"),
+                Arguments.of(AvailabilityLinksDto.class, "AvailabilityLinks"),
+                Arguments.of(BrandLinksDto.class, "BrandLinks"),
+                Arguments.of(ModelLinksDto.class, "ModelLinks"),
+                Arguments.of(MessageLinksDto.class, "MessageLinks"),
+                Arguments.of(FavoriteLinksDto.class, "FavoriteLinks"),
+                Arguments.of(ReviewLinksDto.class, "ReviewLinks"),
+                Arguments.of(PictureLinksDto.class, "PictureLinks"));
+    }
 
-        // 2.Act / 3.Assert — the JSON names Jackson writes are exactly the schema's properties
-        for (final Map.Entry<Class<?>, String> entry : schemaOf.entrySet()) {
-            final Set<String> wire = objectMapper.getSerializationConfig()
-                    .introspect(objectMapper.constructType(entry.getKey()))
-                    .findProperties().stream()
-                    .map(BeanPropertyDefinition::getName)
-                    .collect(Collectors.toSet());
-            assertEquals(Set.copyOf(OpenApiContractSupport.schemaProperties(openapiYaml, entry.getValue())), wire,
-                    entry.getValue());
-        }
+    @ParameterizedTest
+    @MethodSource("linksClasses")
+    void testEveryLinksClassAnnouncesTheRelationsOfItsSchema(final Class<?> linksClass, final String schema) {
+        // 1.Arrange
+        final Set<String> documented = OpenApiContractSupport.schemaProperties(openapiYaml, schema);
+
+        // 2.Act
+        final Set<String> wire = objectMapper.getSerializationConfig()
+                .introspect(objectMapper.constructType(linksClass))
+                .findProperties().stream()
+                .map(BeanPropertyDefinition::getName)
+                .collect(Collectors.toSet());
+
+        // 3.Assert — the JSON names Jackson writes are exactly the schema's properties
+        assertEquals(documented, wire);
     }
 
     @Test
@@ -724,14 +753,20 @@ class OpenApiContractTest {
         assertTrue(json.contains("\"owner\""));
     }
 
-    @Test
-    void testOpenApiServersDocumentApiMount() {
+    @ParameterizedTest
+    @CsvSource({
+        "url: /paw-2026a-08/api, true",
+        "url: /api,              true",
+        "/webapp/api,            false"
+    })
+    void testOpenApiServersDocumentApiMount(final String mount, final boolean expected) {
         // 1.Arrange — openapiYaml from @BeforeAll
 
-        // 2.Act / 3.Assert
-        assertTrue(openapiYaml.contains("url: /paw-2026a-08/api"), "Jetty and Pampero server entry");
-        assertTrue(openapiYaml.contains("url: /api"), "Vite dev server entry");
-        assertFalse(openapiYaml.contains("/webapp/api"), "old context path");
+        // 2.Act
+        final boolean documented = openapiYaml.contains(mount);
+
+        // 3.Assert
+        assertEquals(expected, documented);
     }
 
     @Test
@@ -744,60 +779,46 @@ class OpenApiContractTest {
                 () -> OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, "/models/{id}", "get"));
     }
 
-    @Test
-    void testCanonicalModelEndpointsDocumented() {
+    @ParameterizedTest
+    @ValueSource(strings = {"get", "patch"})
+    void testCanonicalModelEndpointsDocumented(final String method) {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> getModel = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/models/{modelId}", "get");
-        final Set<String> getInsight = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/models/{modelId}/price-insight", "get");
-        final Set<String> patchModel = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/models/{modelId}", "patch");
+        final Set<String> statuses =
+                OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, "/models/{modelId}", method);
 
         // 3.Assert
-        assertTrue(getModel.contains("200"));
-        assertTrue(getInsight.contains("200"));
-        assertTrue(patchModel.contains("200"));
+        assertTrue(statuses.contains("200"));
     }
 
-    @Test
-    void testRuntimeOptionalPathsDocumented() {
-        // 1.Arrange — T-06: bookable-segments, price-insight (runtime paths)
-        // openapiYaml from @BeforeAll
-
-        // 2.Act
-        final Set<String> bookable = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/cars/{id}/bookable-segments", "get");
-        final Set<String> priceInsight = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/models/{modelId}/price-insight", "get");
-
-        // 3.Assert
-        assertTrue(bookable.contains("200"));
-        assertTrue(bookable.contains("204"));
-        assertTrue(priceInsight.contains("200"));
-        assertTrue(priceInsight.contains("204"));
-        assertTrue(openapiYaml.contains(VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON));
-        assertTrue(openapiYaml.contains(VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON));
-    }
-
-    @Test
-    void testHateoasUtilityGetEndpointsDocumented() {
+    @ParameterizedTest
+    @ValueSource(strings = {"/cars/{id}/bookable-segments", "/models/{modelId}/price-insight"})
+    void testPathsWithAnOptionalBodyDocumentBothAnswers(final String path) {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
-        final Set<String> favorite = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/users/{id}/favorites/{carId}", "get");
-        final Set<String> galleryPicture = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/cars/{id}/pictures/{pictureId}", "get");
-        final Set<String> messageById = OpenApiContractSupport.operationResponseStatusCodes(
-                openapiYaml, "/reservations/{id}/messages/{messageId}", "get");
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, path, "get");
 
         // 3.Assert
-        assertTrue(favorite.containsAll(Set.of("200", "404")));
-        assertTrue(galleryPicture.contains("200"));
-        assertTrue(messageById.contains("200"));
+        assertTrue(statuses.containsAll(Set.of("200", "204")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "/users/{id}/favorites/{carId},           200",
+        "/users/{id}/favorites/{carId},           404",
+        "/cars/{id}/pictures/{pictureId},         200",
+        "/reservations/{id}/messages/{messageId}, 200"
+    })
+    void testHateoasUtilityGetEndpointsDocumented(final String path, final String expected) {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> statuses = OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, path, "get");
+
+        // 3.Assert
+        assertTrue(statuses.contains(expected));
     }
 
     private static ApiIndexDto sampleApiIndexDto() {

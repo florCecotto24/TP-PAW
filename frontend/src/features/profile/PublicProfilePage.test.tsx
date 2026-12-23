@@ -29,8 +29,8 @@ function userDto(overrides: Partial<UserDto>): UserDto {
     links: {
       self: USER_URI,
       profilePicture: `${USER_URI}/profile-picture`,
-      cars: '/paw-2026a-08/api/cars?ownerId=13',
-      reviews: '/paw-2026a-08/api/reviews?recipientUserId=13',
+      cars: `/paw-2026a-08/api/cars?owner=${USER_URI}`,
+      reviews: `/paw-2026a-08/api/reviews?recipient=${USER_URI}`,
     },
     ...overrides,
   };
@@ -43,8 +43,8 @@ const DELETED_USER = userDto({
   deleted: true,
   links: {
     self: USER_URI,
-    cars: '/paw-2026a-08/api/cars?ownerId=13',
-    reviews: '/paw-2026a-08/api/reviews?recipientUserId=13',
+    cars: `/paw-2026a-08/api/cars?owner=${USER_URI}`,
+    reviews: `/paw-2026a-08/api/reviews?recipient=${USER_URI}`,
   },
 });
 
@@ -96,6 +96,21 @@ describe('PublicProfilePage', () => {
     // 3.Assert
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByText(/Deleted user/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, '1 reseña'],
+    [2, '2 reseñas'],
+  ])('testRatedProfileCountsItsReviews %i', async (total, label) => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockResolvedValue(userDto({ ratingAsOwner: 4 }));
+    vi.mocked(getUserReviews).mockResolvedValue({ data: [], total });
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByText(label)).toBeInTheDocument();
   });
 
   it('testLiveProfileShowsItsNameWithoutTheDeletedNotice', async () => {

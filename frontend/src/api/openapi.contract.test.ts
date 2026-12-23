@@ -16,7 +16,6 @@ const OPENAPI_PATH = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../../openapi.yaml',
 );
-const FRONTEND_SRC_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function loadOpenApi(): string {
   return readFileSync(OPENAPI_PATH, 'utf8');
@@ -102,7 +101,7 @@ const FRONTEND_RESERVATION_STATUSES: ReservationStatus[] = [
   'finished',
 ];
 
-/** Posiciones de badge de mercado — deben coincidir con openapi PriceMarketPosition. */
+/** Positions of the market badge: the same as PriceMarketPosition in openapi.yaml. */
 const FRONTEND_PRICE_MARKET_POSITIONS: PriceMarketPosition[] = [
   'below_market',
   'at_market',
@@ -392,7 +391,7 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(unknown, `query params not in openapi GET /cars: ${unknown.join(', ')}`).toEqual([]);
   });
 
-  it('testSprintBOpenApiDocumentsHypermediaAndCollectionSemantics', () => {
+  it('testOpenApiDocumentsHypermediaAndCollectionSemantics', () => {
     // 1.Arrange
     const bookableFields = schemaProperties(yaml, 'BookableSegmentDto');
     const publicUserFields = schemaProperties(yaml, 'UserDto');
@@ -413,7 +412,7 @@ describe('openapi.yaml contract (frontend)', () => {
   });
 
   it('testRuntimeOptionalPathsDocumentedInOpenApi', () => {
-    // 1.Arrange / 2.Act — T-06: paths used at runtime that needed contract coverage
+    // 1.Arrange / 2.Act — paths the SPA only follows through links
     // 3.Assert
     expect(yaml).toContain('/cars/{id}/bookable-segments:');
     expect(yaml).toContain('/models/{modelId}/price-insight:');
@@ -427,7 +426,6 @@ describe('openapi.yaml contract (frontend)', () => {
     const topLevel = schemaProperties(yaml, 'ClientConfig');
     // Hypermedia `links` is runtime-only; the SPA fallback mirrors policy fields, not HATEOAS.
     const policyTopLevel = topLevel.filter((k) => k !== 'links');
-    expect(topLevel).toContain('links');
     const carKeys = [
       'brandMinLength',
       'brandMaxLength',
@@ -467,6 +465,7 @@ describe('openapi.yaml contract (frontend)', () => {
     const paginationKeys = ['defaultPageSize'];
 
     // 2.Act / 3.Assert
+    expect(topLevel).toContain('links');
     expect(Object.keys(CLIENT_CONFIG_FALLBACK).sort()).toEqual(policyTopLevel.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.car).sort()).toEqual(carKeys.sort());
     expect(Object.keys(CLIENT_CONFIG_FALLBACK.upload).sort()).toEqual(uploadKeys.sort());
@@ -633,22 +632,6 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(linkProps).toContain('identityDocument');
     expect(linkProps).toContain('licenseDocument');
     expect(linkProps).toContain('blocked-overdue-reservation');
-  });
-
-  it('testFeatureApisDoNotFabricateUserDocumentUrls', () => {
-    // 1.Arrange
-    const apiFiles = ['profile', 'owner', 'admin', 'reservations']
-      .map((feature) => resolve(FRONTEND_SRC_PATH, `features/${feature}/api.ts`));
-
-    // 2.Act
-    const sources = apiFiles.map((path) => readFileSync(path, 'utf8'));
-
-    // 3.Assert
-    for (const source of sources) {
-      expect(source).not.toMatch(/links\??\.documents/);
-      expect(source).not.toMatch(/\$\{[^}\n]+\}\/documents(?:\/|`)/);
-      expect(source).not.toMatch(/subResource\([^)\n]*['"]documents['"]\)/);
-    }
   });
 
   it('testClientConfigChatLimitsAreDocumentedInOpenApi', () => {

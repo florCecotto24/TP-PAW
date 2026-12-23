@@ -287,11 +287,12 @@ export async function listMessagesLatestPage(
     accept: MediaTypes.messageList,
     query: { page: 1, pageSize: chatLimits().historyPageSize },
   });
-  if (probe.status === 204 || (probe.page.total ?? 0) === 0) {
-    return { ...probe, data: [] };
+  // Without a next link the first page is already the newest one (or the chat is empty).
+  if (!probe.page.next) {
+    return { ...probe, data: probe.data ?? [] };
   }
   if (probe.page.last) {
-    return sessionClient.follow<MessageDto[]>(probe.page.last, { accept: MediaTypes.messageList });
+    return followMessagesPage(probe.page.last);
   }
   const total = probe.page.total ?? 0;
   const pageSize = chatLimits().historyPageSize;

@@ -16,7 +16,6 @@ import javax.persistence.ManyToOne;
 import javax.persistence.OneToOne;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.Image;
@@ -27,10 +26,11 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
  * Review left by a rider or owner after a reservation. Strong entity keyed by its own surrogate
  * {@code id} (so it can be addressed by a unique URN regardless of whether it is reached from a
  * car page, a user page or the owning reservation); {@code (reservation_id, made_by_rider)} keeps
- * the "one review per side" invariant as a UNIQUE constraint instead of the primary key.
+ * the "one review per side" invariant as a UNIQUE constraint. The constraint
+ * comes from a migration: declared here too, {@code hbm2ddl=update} would add a second, identical one.
  */
 @Entity
-@Table(name = "reviews", uniqueConstraints = @UniqueConstraint(columnNames = {"reservation_id", "made_by_rider"}))
+@Table(name = "reviews")
 public class Review {
 
     @Id
