@@ -13,6 +13,7 @@ import org.springframework.context.annotation.PropertySource;
  * build where you do not pass {@code -Dspring.profiles.active=local}). Merged app + production
  * credentials in {@code application/application-deployed.properties} (not committed; see
  * application-deployed.properties.example).
+ * The file is optional: the server can give the same properties as environment variables or with {@code -D}.
  */
 @Configuration
 @Profile("!local")

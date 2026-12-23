@@ -26,7 +26,7 @@ describe('ChatAttachmentPreview', () => {
   it('testADocumentShowsItsCardWithoutReadingTheFile', async () => {
     // 1.Arrange
     vi.mocked(sessionClient.getBlob).mockRejectedValue(new Error('nothing should be read'));
-    const meta = { fileName: 'poliza.pdf', contentType: 'application/pdf', sizeBytes: 2048, kind: 'PDF' as const };
+    const meta = { fileName: 'poliza.pdf', contentType: 'application/pdf', sizeBytes: 2048, kind: 'pdf' as const };
 
     // 2.Act
     render(<ChatAttachmentPreview attachmentUri={ATTACHMENT} attachmentMeta={meta} />);
@@ -40,7 +40,7 @@ describe('ChatAttachmentPreview', () => {
   it('testAnImageShowsInsideTheBubble', async () => {
     // 1.Arrange
     vi.mocked(sessionClient.getBlob).mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
-    const meta = { fileName: 'rueda.png', contentType: 'image/png', sizeBytes: 1, kind: 'IMAGE' as const };
+    const meta = { fileName: 'rueda.png', contentType: 'image/png', sizeBytes: 1, kind: 'image' as const };
 
     // 2.Act
     const { container } = render(<ChatAttachmentPreview attachmentUri={ATTACHMENT} attachmentMeta={meta} />);
@@ -53,7 +53,7 @@ describe('ChatAttachmentPreview', () => {
   it('testTheLinkOfAnImageIsNamedAfterItsFile', async () => {
     // 1.Arrange
     vi.mocked(sessionClient.getBlob).mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
-    const meta = { fileName: 'rueda.png', contentType: 'image/png', sizeBytes: 1, kind: 'IMAGE' as const };
+    const meta = { fileName: 'rueda.png', contentType: 'image/png', sizeBytes: 1, kind: 'image' as const };
 
     // 2.Act
     render(<ChatAttachmentPreview attachmentUri={ATTACHMENT} attachmentMeta={meta} />);

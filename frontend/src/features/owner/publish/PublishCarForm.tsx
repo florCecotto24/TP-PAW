@@ -49,7 +49,9 @@ export default function PublishCarForm({
 }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
-  const carValidation = carValidationLimits(useClientConfig());
+  const clientConfig = useClientConfig();
+  const carValidation = carValidationLimits(clientConfig);
+  const maxRentalDays = clientConfig.maxBillableDays;
 
   const catalog = useCatalogChoice(() => setError(errorMessage(null, 'owner.errors.catalogLoad')));
 
@@ -342,6 +344,7 @@ export default function PublishCarForm({
                     id="publishMinDays"
                     type="number"
                     min={1}
+                    max={maxRentalDays}
                     className={`form-control${minDaysError ? ' is-invalid' : ''}`}
                     style={{ maxWidth: '10rem' }}
                     value={minimumRentalDays}

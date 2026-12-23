@@ -86,6 +86,8 @@
     <url-pattern>/*</url-pattern>
   </filter-mapping>
 
+  <!-- Resources read LAZY associations of an entity after its service returned; lists are pre-fetched in the DAO.
+       The connection goes back to the pool when each transaction ends, not when the request does (WebConfig). -->
   <filter>
     <filter-name>openEntityManagerInViewFilter</filter-name>
     <filter-class>org.springframework.orm.jpa.support.OpenEntityManagerInViewFilter</filter-class>

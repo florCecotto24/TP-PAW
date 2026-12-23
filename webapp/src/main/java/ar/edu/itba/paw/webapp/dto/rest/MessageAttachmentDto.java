@@ -1,7 +1,8 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
+import java.util.Locale;
+
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageAttachmentDto;
-import ar.edu.itba.paw.models.util.media.ChatAttachmentKind;
 
 /**
  * Non-binary attachment metadata on {@link MessageDto} (filename, MIME, size, display kind).
@@ -11,7 +12,7 @@ public final class MessageAttachmentDto {
     private String fileName;
     private String contentType;
     private long sizeBytes;
-    private ChatAttachmentKind kind;
+    private String kind;
 
     public MessageAttachmentDto() {
     }
@@ -24,7 +25,7 @@ public final class MessageAttachmentDto {
         dto.fileName = attachment.getFileName();
         dto.contentType = attachment.getContentType();
         dto.sizeBytes = attachment.getSizeBytes();
-        dto.kind = attachment.getKind();
+        dto.kind = attachment.getKind() == null ? null : attachment.getKind().name().toLowerCase(Locale.ROOT);
         return dto;
     }
 
@@ -52,11 +53,11 @@ public final class MessageAttachmentDto {
         this.sizeBytes = sizeBytes;
     }
 
-    public ChatAttachmentKind getKind() {
+    public String getKind() {
         return kind;
     }
 
-    public void setKind(final ChatAttachmentKind kind) {
+    public void setKind(final String kind) {
         this.kind = kind;
     }
 }

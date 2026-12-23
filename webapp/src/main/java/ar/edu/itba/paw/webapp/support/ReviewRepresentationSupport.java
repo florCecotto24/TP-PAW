@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.file.ImageService;
@@ -46,18 +47,20 @@ public final class ReviewRepresentationSupport {
     public Response listReviews(
             final Long carId,
             final Long recipientUserId,
+            final ReservationParticipantRole recipientRole,
             final Long reservationId,
             final int page,
             final Integer pageSizeParam,
             final UriInfo uriInfo) {
-        final ReviewListQueryForm query = ReviewListQueryForm.of(carId, recipientUserId, reservationId);
+        final ReviewListQueryForm query =
+                ReviewListQueryForm.of(carId, recipientUserId, recipientRole, reservationId);
         formValidationSupport.validate(query);
         return switch (query.filter()) {
             case RESERVATION -> listReservationReviews(
                     query.requireReservationId(), page, pageSizeParam, uriInfo);
             case CAR -> listCarReviews(query.requireCarId(), page, pageSizeParam, uriInfo);
             case RECIPIENT_USER -> listRecipientUserReviews(
-                    query.requireRecipientUserId(), page, pageSizeParam, uriInfo);
+                    query.requireRecipientUserId(), recipientRole, page, pageSizeParam, uriInfo);
             case NONE -> listPublicReviews(page, pageSizeParam, uriInfo);
         };
     }
@@ -115,12 +118,13 @@ public final class ReviewRepresentationSupport {
 
     private Response listRecipientUserReviews(
             final long recipientUserId,
+            final ReservationParticipantRole recipientRole,
             final int page,
             final Integer pageSizeParam,
             final UriInfo uriInfo) {
         final PaginationParams paging = paginationSupport.forCarReviews(page, pageSizeParam);
         final Page<Review> reviews = reviewService.getReviewsReceivedByUserEntities(
-                recipientUserId, paging.getZeroBasedPage(), paging.getPageSize());
+                recipientUserId, recipientRole, paging.getZeroBasedPage(), paging.getPageSize());
         return pagedReviews(reviews, paging, uriInfo);
     }
 

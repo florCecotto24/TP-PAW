@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Set;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -157,6 +158,47 @@ class ReviewsHttpTest {
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals("1", response.getHeader("X-Total-Count"));
         assertEquals(1, json(response).size());
+    }
+
+    @Test
+    void testTwoFiltersAreNamedInTheError() throws Exception {
+        // 1.Arrange
+        final String query = "car=/api/cars/" + carId + "&recipient=/api/users/" + ownerId;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(Set.of("car", "recipient"), Set.copyOf(json(response).path("errors").findValuesAsText("field")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"owner, " + HttpServletResponse.SC_OK, "rider, " + HttpServletResponse.SC_NO_CONTENT})
+    void testTheRecipientRolePicksOneSideOfTheReviews(final String role, final int status) throws Exception {
+        // 1.Arrange — the owner only has a rated review as owner
+        final String query = "recipient=/api/users/" + ownerId + "&recipientRole=" + role;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(status, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"recipientRole=owner", "recipient=/api/users/1&recipientRole=admin"})
+    void testARecipientRoleWithoutRecipientOrUnknownIsABadRequest(final String query) throws Exception {
+        // 1.Arrange — no session
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
     @ParameterizedTest
@@ -377,6 +419,49 @@ class ReviewsHttpTest {
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertTrue(response.getContentAsString().contains("\"field\":\"reservationUri\""),
                 response.getContentAsString());
+    }
+
+    @Test
+    void testATooLongCommentNamesTheLimit() throws Exception {
+        // 1.Arrange - one character more than the 200 allowed
+        final String body = formField("reservationUri", "/paw-2026a-08/api/reservations/" + secondReservationId)
+                + formField("rating", "5") + formField("comment", "a".repeat(201));
+
+        // 2.Act
+        final MockHttpServletResponse response = post(RIDER, body);
+
+        // 3.Assert
+        final JsonNode error = json(response).path("errors").get(0);
+        assertEquals("comment", error.path("field").asText());
+        assertTrue(error.path("message").asText().contains("200"), error.toString());
+    }
+
+    @Test
+    void testARatingOutOfRangeIsAnErrorOnTheRating() throws Exception {
+        // 1.Arrange
+        final String body = formField("reservationUri", "/paw-2026a-08/api/reservations/" + secondReservationId)
+                + formField("rating", "9");
+
+        // 2.Act
+        final MockHttpServletResponse response = post(RIDER, body);
+
+        // 3.Assert
+        final JsonNode error = json(response).path("errors").get(0);
+        assertEquals("rating", error.path("field").asText());
+        assertTrue(error.path("message").asText().contains("5"), error.toString());
+    }
+
+    @Test
+    void testTheReviewsOfAReservationThatDoesNotExistAreNotFound() throws Exception {
+        // 1.Arrange
+        final long missingId = secondReservationId + 1000;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews?reservation=/api/reservations/" + missingId,
+                VndMediaType.REVIEW_LIST_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus(), response.getContentAsString());
     }
 
     private MockHttpServletResponse review(final String author, final long reservationId) throws Exception {

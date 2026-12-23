@@ -417,7 +417,7 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 2.Act
     const reviewCreateUsesReservationUri =
-      yaml.includes('required: [reservationUri]') &&
+      yaml.includes('required: [reservationUri, rating]') &&
       yaml.includes('description: URN canónica de la reserva (`links.self`).');
 
     // 3.Assert
@@ -514,7 +514,10 @@ describe('openapi.yaml contract (frontend)', () => {
     const specProps = schemaProperties(yaml, 'ApiIndexResourceDescriptor').sort();
 
     // 2.Act
-    const clientShape = ['accepts', 'href', 'itemTemplate', 'queryParams'].sort();
+    const clientShape = [
+      'accepts', 'formParts', 'href', 'hrefTemplate', 'itemQueryParams', 'itemRepresentations', 'itemTemplate',
+      'queryParams', 'representations',
+    ].sort();
 
     // 3.Assert
     expect(clientShape).toEqual(specProps);

@@ -31,6 +31,7 @@ public final class RydenDataSourceFactory {
         config.setJdbcUrl(url);
         config.setUsername(username);
         config.setPassword(password);
+        // PostgreSQL quotes the values of the row in the error detail: personal data that must not reach the logs.
         config.addDataSourceProperty("logServerErrorDetail", "false");
         config.setPoolName("ryden-pool");
         config.setMaximumPoolSize(MAX_POOL_SIZE);

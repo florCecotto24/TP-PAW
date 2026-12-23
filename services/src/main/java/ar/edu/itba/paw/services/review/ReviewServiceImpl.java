@@ -22,6 +22,7 @@ import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.util.media.ContentTypes;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.policy.ReviewValidationPolicy;
@@ -92,6 +93,8 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public Page<Review> getReservationReviewEntities(
             final long reservationId, final int page, final int pageSize) {
+        reservationService.getReservationById(reservationId)
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND));
         return reviewDao.findReviewsForReservation(reservationId, page, pageSize);
     }
 
@@ -123,10 +126,10 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional(readOnly = true)
     public Page<Review> getReviewsReceivedByUserEntities(
-            final long userId, final int page, final int pageSize) {
+            final long userId, final ReservationParticipantRole recipientRole, final int page, final int pageSize) {
         userService.getUserById(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        return reviewDao.findReviewsReceivedByUser(userId, page, pageSize);
+        return reviewDao.findReviewsReceivedByUser(userId, recipientRole, page, pageSize);
     }
 
     @Override

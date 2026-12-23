@@ -153,6 +153,47 @@ class CarPatchHttpTest {
         assertEquals(3, car.get("minimumRentalDays").asInt());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"active", "paused", "lack_doc", "unavailable"})
+    void testRepeatingTheCurrentStatusAppliesTheOtherFields(final String current) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = ?", current);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch("{\"status\": \"" + current + "\", \"description\": \"Updated\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(current, carColumn("status"));
+        assertEquals("Updated", carColumn("description"));
+    }
+
+    @Test
+    void testAStatusThatOnlyTheServerSetsIsAConflict() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"unavailable\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("active", carColumn("status"));
+    }
+
+    @Test
+    void testANullFieldKeepsItsValue() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch("{\"description\": null, \"minimumRentalDays\": 3}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("Original", carColumn("description"));
+    }
+
     @Test
     void testAnAdminEditsTheDescriptionOfAnotherOwnersCar() throws Exception {
         // 1.Arrange — the owner's active car
@@ -219,6 +260,7 @@ class CarPatchHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertTrue(response.getContentAsString().contains("car.statusTransition.forbidden"));
         assertEquals(current, carColumn("status"));
     }
 
@@ -381,6 +423,34 @@ class CarPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
         assertTrue(response.getContentAsString().contains("car.activate.modelRequired"));
+        assertEquals("paused", carColumn("status"));
+    }
+
+    @Test
+    void testAMinimumWithDecimalsIsABadRequestAndIsNotTruncated() throws Exception {
+        // 1.Arrange — the owner's car, with a minimum of one day
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"minimumRentalDays\": 2.7}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("1", carColumn("minimum_rental_days"));
+    }
+
+    @Test
+    void testAPausedCarWithoutInsuranceIsNotResumed() throws Exception {
+        // 1.Arrange — everything but the insurance
+        completeAllButTheModel();
+        insertModel(true);
+        jdbcTemplate.update("UPDATE cars SET status = 'paused', model_id = ?, insurance_file_id = NULL", BRAND_ID);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"active\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertTrue(response.getContentAsString().contains("car.activate.insuranceRequired"));
         assertEquals("paused", carColumn("status"));
     }
 

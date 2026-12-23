@@ -1,5 +1,8 @@
 package ar.edu.itba.paw.webapp.validation.review;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
@@ -14,9 +17,26 @@ public final class ValidReviewListQueryValidator
         if (form == null) {
             return true;
         }
-        final int filterCount = (form.getCarId() != null ? 1 : 0)
-                + (form.getRecipientUserId() != null ? 1 : 0)
-                + (form.getReservationId() != null ? 1 : 0);
-        return filterCount <= 1;
+        final List<String> filters = new ArrayList<>();
+        if (form.getCarId() != null) {
+            filters.add("car");
+        }
+        if (form.getRecipientUserId() != null) {
+            filters.add("recipient");
+        }
+        if (form.getReservationId() != null) {
+            filters.add("reservation");
+        }
+        if (form.getRecipientRole() != null && form.getRecipientUserId() == null) {
+            filters.add("recipientRole");
+        } else if (filters.size() <= 1) {
+            return true;
+        }
+        context.disableDefaultConstraintViolation();
+        filters.forEach(filter -> context
+                .buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                .addPropertyNode(filter)
+                .addConstraintViolation());
+        return false;
     }
 }

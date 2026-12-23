@@ -15,9 +15,12 @@ import javax.persistence.PersistenceUnitUtil;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
@@ -437,12 +440,35 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         insertOwnerReview(asRider, rentedCarId, 4, "about the owner as a rider", t);
 
         // 2.Act
-        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 0, 10);
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, null, 0, 10);
 
         // 3.Assert
         Assertions.assertEquals(
                 List.of(reviewIdFor(asOwner, true), reviewIdFor(asRider, false)),
                 page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OWNER, true", "RIDER, false"})
+    void testFindReviewsReceivedByUserInOneRoleListsAndCountsOnlyThose(
+            final ReservationParticipantRole role, final boolean madeByRider) {
+        // 1.Arrange — the owner also rents the car of another user
+        final long ownCarId = insertCar("RCV006");
+        final long rentedCarId = insertCar("RCV007", otherRiderId);
+        final long asOwner = insertFinishedReservation(ownCarId, riderId);
+        final long asRider = insertFinishedReservation(rentedCarId, ownerId);
+        final OffsetDateTime t = OffsetDateTime.parse("2026-07-04T10:00:00Z");
+        insertRiderReview(asOwner, ownCarId, 5, "about the owner", t.plusHours(1));
+        insertOwnerReview(asRider, rentedCarId, 4, "about the owner as a rider", t);
+
+        // 2.Act
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, role, 0, 10);
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(reviewIdFor(madeByRider ? asOwner : asRider, madeByRider)),
+                page.getContent().stream().map(Review::getId).collect(Collectors.toList()));
+        Assertions.assertEquals(1L, page.getTotalItems());
     }
 
     @Test
@@ -457,7 +483,7 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         insertRiderReview(unrated, carId, null, null, t.plusHours(2));
 
         // 2.Act
-        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 0, 10);
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, null, 0, 10);
 
         // 3.Assert
         Assertions.assertEquals(
@@ -476,7 +502,7 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         insertRiderReview(older, carId, 4, "older", t);
 
         // 2.Act
-        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 1, 1);
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, null, 1, 1);
 
         // 3.Assert
         Assertions.assertEquals(
@@ -495,7 +521,7 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
         insertRiderReview(second, carId, 4, "older", t);
 
         // 2.Act
-        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, 1, 1);
+        final Page<Review> page = dao.findReviewsReceivedByUser(ownerId, null, 1, 1);
 
         // 3.Assert
         Assertions.assertEquals(2L, page.getTotalItems());

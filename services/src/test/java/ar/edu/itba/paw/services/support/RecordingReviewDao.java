@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
@@ -128,8 +129,11 @@ public class RecordingReviewDao implements ReviewDao {
     }
 
     @Override
-    public Page<Review> findReviewsReceivedByUser(final long userId, final int page, final int pageSize) {
+    public Page<Review> findReviewsReceivedByUser(
+            final long userId, final ReservationParticipantRole recipientRole, final int page, final int pageSize) {
         final List<Review> received = reviewsById.values().stream()
+                .filter(review -> recipientRole == null
+                        || review.isMadeByRider() == (recipientRole == ReservationParticipantRole.OWNER))
                 .filter(review -> review.getRating().isPresent())
                 .filter(review -> review.isMadeByRider()
                         ? ownerIdOf(review).map(id -> id == userId).orElse(false)

@@ -9,6 +9,7 @@ import java.lang.annotation.Target;
 import javax.validation.Constraint;
 import javax.validation.Payload;
 
+import ar.edu.itba.paw.policy.ReviewValidationPolicy;
 import ar.edu.itba.paw.webapp.validation.reservation.ValidReviewRatingValidator;
 
 /** Review rating required (1–5) when submitting a reservation review. */
@@ -23,4 +24,10 @@ public @interface ValidReviewRating {
     Class<?>[] groups() default {};
 
     Class<? extends Payload>[] payload() default {};
+
+    /** Lowest accepted rating, named by the message. */
+    int min() default ReviewValidationPolicy.MIN_RATING;
+
+    /** Highest accepted rating, named by the message. */
+    int max() default ReviewValidationPolicy.MAX_RATING;
 }

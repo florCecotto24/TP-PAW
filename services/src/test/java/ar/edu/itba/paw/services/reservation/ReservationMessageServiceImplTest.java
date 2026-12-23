@@ -249,14 +249,26 @@ class ReservationMessageServiceImplTest {
     }
 
     @Test
-    void testPostMessageWithAttachmentRejectsEmptyBodyAndFile() {
+    void testPostMessageWithAttachmentRejectsEmptyBodyAndNoFile() {
         // 1.Arrange
 
         // 2.Act & 3.Assert
         final ReservationMessageException ex = Assertions.assertThrows(
                 ReservationMessageException.class,
-                () -> service.postMessageWithAttachment(RIDER_ID, RESERVATION_ID, "  ", "a.pdf", "application/pdf", new byte[0]));
+                () -> service.postMessageWithAttachment(RIDER_ID, RESERVATION_ID, "  ", null, null, null));
         Assertions.assertEquals(MessageKeys.RESERVATION_CHAT_ATTACHMENT_REQUIRED, ex.getMessageCode());
+    }
+
+    @Test
+    void testPostMessageWithAttachmentRejectsAnEmptyFileEvenWithText() {
+        // 1.Arrange
+
+        // 2.Act & 3.Assert
+        final ReservationMessageException ex = Assertions.assertThrows(
+                ReservationMessageException.class,
+                () -> service.postMessageWithAttachment(
+                        RIDER_ID, RESERVATION_ID, "See attached", "a.pdf", "application/pdf", new byte[0]));
+        Assertions.assertEquals(MessageKeys.RESERVATION_CHAT_ATTACHMENT_EMPTY, ex.getMessageCode());
     }
 
     @Test

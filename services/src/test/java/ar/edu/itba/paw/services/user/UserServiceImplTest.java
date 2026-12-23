@@ -84,9 +84,6 @@ public class UserServiceImplTest {
     private AdminService adminService;
 
     @Mock
-    private UserReadinessService userReadinessService;
-
-    @Mock
     private UserLocaleService userLocaleService;
 
     private InMemoryPasswordResetCodeDao passwordResetCodes;
@@ -118,7 +115,6 @@ public class UserServiceImplTest {
                 carService,
                 userProfileMediaService,
                 adminService,
-                userReadinessService,
                 userLocaleService,
                 passwordResetService,
                 Clock.fixed(NOW, ZoneOffset.UTC));

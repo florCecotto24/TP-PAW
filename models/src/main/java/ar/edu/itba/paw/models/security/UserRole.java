@@ -6,9 +6,8 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 /**
- * Application roles stored in {@code user_roles.role}. Add enum constants when new roles are introduced
- * in Flyway/ops; values persisted in the DB that are not listed here are ignored when building authorities
- * until they are mapped.
+ * Application roles stored in {@code users.user_role}. Add enum constants when new roles are introduced
+ * in Flyway/ops; an account whose stored value is not listed here is read as {@link #USER} until it is mapped.
  */
 public enum UserRole {
 
@@ -21,7 +20,7 @@ public enum UserRole {
     private static final Logger LOG = LoggerFactory.getLogger(UserRole.class);
 
     /**
-     * Exact value written to / read from {@code user_roles.role} (matches {@link #name()} for current roles).
+     * Exact value written to / read from {@code users.user_role} (matches {@link #name()} for current roles).
      */
     public String persistenceName() {
         return name();
@@ -35,7 +34,7 @@ public enum UserRole {
     }
 
     /**
-     * Resolves a row from {@code user_roles.role}; trimming and ASCII-uppercase matching {@link #name()}.
+     * Resolves a value of {@code users.user_role}; trimming and ASCII-uppercase matching {@link #name()}.
      */
     public static Optional<UserRole> fromPersistenceName(final String raw) {
         if (raw == null || raw.isBlank()) {
@@ -45,7 +44,7 @@ public enum UserRole {
             return Optional.of(UserRole.valueOf(raw.trim().toUpperCase(Locale.ROOT)));
         } catch (final IllegalArgumentException ex) {
             LOG.atDebug()
-                    .setMessage("Unknown or unmapped user_roles.role value [{}]")
+                    .setMessage("Unknown or unmapped user_role value [{}]")
                     .addArgument(raw.trim())
                     .setCause(ex)
                     .log();

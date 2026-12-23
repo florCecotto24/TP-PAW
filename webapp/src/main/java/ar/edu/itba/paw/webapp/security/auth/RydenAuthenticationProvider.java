@@ -100,8 +100,8 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
         if (hasPassword) {
             try {
                 if (passwordLoginService.matchesPassword(user, rawSecret)) {
-                    return buildAuthentication(user, rawSecret, UserRoleAuthorities.fromUserRoles(
-                            userService.findRolesForUser(user.getId())));
+                    return buildAuthentication(
+                            user, rawSecret, UserRoleAuthorities.fromUserRole(user.getUserRole()));
                 }
             } catch (final OtpAttemptsExceededException ex) {
                 // Not thrown yet: the secret may be the mailed reset code, which gets in past the login limit.

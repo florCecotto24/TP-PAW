@@ -84,13 +84,7 @@ public class FavCarServiceImpl implements FavCarService {
     @Override
     @Transactional
     public void removeFavorite(final long carId, final long userId) {
-        if (favCarDao.isFavorited(carId, userId)) {
-            favCarDao.removeFavorite(carId, userId);
-            return;
-        }
-        if (carService.getCarById(carId).isEmpty()) {
-            throw new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND);
-        }
+        favCarDao.removeFavorite(carId, userId);
     }
 
     @Override

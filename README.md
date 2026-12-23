@@ -50,9 +50,11 @@ mvn clean install
 Or, for a quicker local backend + SPA on one port:
 
 ```bash
-mvn compile -pl webapp -am
+mvn install -DskipTests
 mvn jetty:run -pl webapp
 ```
+
+`jetty:run` takes the other modules from the local Maven repository, so run the first command again after changing any of them.
 
 `mvn compile` / `mvn package` build the frontend (`npm ci` + `npm run build` in the `frontend` module) and package `frontend/dist/` into the WAR. The SPA **Vite `base` is always `/paw-2026a-08/`** (same WAR for Pampero and local Tomcat/Jetty). **Jetty** serves a merged tree at `webapp/target/webapp-composite/`; run `compile -pl webapp -am` before `jetty:run` so hashed bundles match `index.html`. Hashed Vite assets are **not** stored under `webapp/src/main/webapp/public/` in git.
 
@@ -68,7 +70,7 @@ From a Unix shell at the repo root you can use:
 
 ```bash
 export MAVEN_OPTS="-Dspring.profiles.active=local -Dlogback.configurationFile=classpath:logback/logback-local.xml -Dfile.encoding=UTF-8"
-mvn compile -pl webapp -am
+mvn install -DskipTests
 mvn jetty:run -pl webapp
 ```
 

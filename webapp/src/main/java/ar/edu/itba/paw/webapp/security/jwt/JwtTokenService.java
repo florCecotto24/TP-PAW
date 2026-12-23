@@ -30,6 +30,10 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.security.Keys;
 
+/**
+ * No token is stored, so renewing a pair does not cancel the previous one, which lasts until it expires. Each token
+ * carries the {@code passwordVersion} of its account, so changing the password revokes all of them at once.
+ */
 @Service
 public final class JwtTokenService implements TokenService {
 

@@ -92,7 +92,7 @@ public record AppValidationProperties(
                 environment.getProperty(LISTING_ADDRESS_STREET_MAX_LENGTH, Integer.class, 250),
                 environment.getProperty(LISTING_ADDRESS_NUMBER_MAX_LENGTH, Integer.class, 10),
                 environment.getProperty(LISTING_MINIMUM_RENTAL_DAYS_MIN, Integer.class, 1),
-                environment.getProperty(LISTING_MINIMUM_RENTAL_DAYS_MAX, Integer.class, 365),
+                environment.getProperty(LISTING_MINIMUM_RENTAL_DAYS_MAX, Integer.class, 30),
                 environment.getProperty(LISTING_PRICE_PER_DAY_MIN, BigDecimal.class, new BigDecimal("0.01")),
                 environment.getProperty(LISTING_PRICE_PER_DAY_INTEGER_DIGITS, Integer.class, 8),
                 environment.getProperty(LISTING_PRICE_PER_DAY_FRACTION_DIGITS, Integer.class, 2),

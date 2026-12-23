@@ -1,6 +1,10 @@
 package ar.edu.itba.paw.persistence.car;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -11,6 +15,9 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,11 +31,15 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
+import ar.edu.itba.paw.persistence.config.TestClock;
 
 class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Autowired
     private FavCarDao dao;
+
+    @Autowired
+    private TestClock clock;
 
     @PersistenceContext
     private EntityManager em;
@@ -60,6 +71,11 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
                 "SELECT id FROM car_models WHERE name = ?", Long.class, "Etios");
     }
 
+    @AfterEach
+    void restoreClock() {
+        clock.useSystemTime();
+    }
+
     // ----- Fixture helpers (jdbc-only: never call into the DAO under test) -------------------
 
     private long insertCar(final String plate, final String status) {
@@ -71,6 +87,29 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
                 Timestamp.from(now.toInstant()));
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM cars WHERE plate = ?", Long.class, plate);
+    }
+
+    private void insertOfferedPeriod(
+            final long carId, final LocalDate start, final LocalDate end, final BigDecimal dayPrice) {
+        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-07-01T10:00:00Z");
+        jdbcTemplate.update(
+                "INSERT INTO car_availability (car_id, start_date, end_date, day_price, start_point_street, "
+                + "check_in_time, check_out_time, kind, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, 'Belgrano', ?, ?, 'offered', ?, ?)",
+                carId, start, end, dayPrice, LocalTime.of(10, 0), LocalTime.of(18, 0), createdAt, createdAt);
+    }
+
+    private long statementsToLoadFavorites(final int pageSize) {
+        final Statistics statistics = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        em.clear();
+        statistics.setStatisticsEnabled(true);
+        try {
+            final long before = statistics.getPrepareStatementCount();
+            dao.findFavoriteCarCards(viewerId, Set.of(Car.Status.ACTIVE), 0, pageSize);
+            return statistics.getPrepareStatementCount() - before;
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
     }
 
     private void insertFavorite(final long carId, final long userId, final OffsetDateTime favoritedAt) {
@@ -376,5 +415,37 @@ class FavCarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertTrue(favorite.isEmpty());
+    }
+
+    @Test
+    void testFavoriteCardsReadTodayInTheWallZoneForTheFromPrice() {
+        // 1. Arrange — already September in UTC, still August 31 in the wall zone.
+        clock.fixAt(Instant.parse("2026-09-01T02:00:00Z"));
+        final long carId = insertCar("FAV-WALL", "active");
+        insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC));
+        insertOfferedPeriod(carId, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31), new BigDecimal("20.00"));
+
+        // 2. Act
+        final Page<CarCard> page = dao.findFavoriteCarCards(viewerId, Set.of(Car.Status.ACTIVE), 0, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(new BigDecimal("20.00"), page.getContent().get(0).getDayPrice());
+    }
+
+    @Test
+    void testAFavoritesPageCostsTheSameQueriesWhateverItsSize() {
+        // 1. Arrange
+        for (int i = 1; i <= 4; i++) {
+            final long carId = insertCar("FAV-Q" + i, "active");
+            insertFavorite(carId, viewerId, OffsetDateTime.now(ZoneOffset.UTC).minusHours(i));
+            insertOfferedPeriod(carId, LocalDate.now(), LocalDate.now().plusDays(10), new BigDecimal("50.00"));
+        }
+        final long forOneCar = statementsToLoadFavorites(1);
+
+        // 2. Act
+        final long forFourCars = statementsToLoadFavorites(4);
+
+        // 3. Assert
+        Assertions.assertEquals(forOneCar, forFourCars);
     }
 }

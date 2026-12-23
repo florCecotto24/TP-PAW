@@ -225,7 +225,9 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public CarBrand validateCarBrand(final long brandId, final long actingAdminId) {
         lockBrand(brandId);
-        return carBrandService.markAsValidated(brandId);
+        final CarBrand brand = carBrandService.markAsValidated(brandId);
+        LOGGER.atInfo().addArgument(actingAdminId).addArgument(brandId).log("Admin {} validated brand {}");
+        return brand;
     }
 
     @Override
@@ -235,7 +237,8 @@ public class AdminServiceImpl implements AdminService {
         if (brand.isValidated()) {
             throw CatalogEntryValidatedException.brand();
         }
-        LOGGER.atWarn().addArgument(brandId).addArgument(brand.getName()).log("Admin rejecting brand id={} name='{}'");
+        LOGGER.atWarn().addArgument(actingAdminId).addArgument(brandId).addArgument(brand.getName())
+                .log("Admin {} rejecting brand id={} name='{}'");
         final List<CarModel> models = new ArrayList<>();
         carModelService.findByBrandIdOrdered(brandId).stream()
                 .map(CarModel::getId)
@@ -257,6 +260,7 @@ public class AdminServiceImpl implements AdminService {
         if (brandWillBeValidated) {
             brand.setValidated(true);
             carBrandService.markAsValidated(brand.getId());
+            LOGGER.atInfo().addArgument(actingAdminId).addArgument(brand.getId()).log("Admin {} validated brand {}");
         }
         if (model.isValidated()) {
             return model;
@@ -265,6 +269,9 @@ public class AdminServiceImpl implements AdminService {
         model.setValidated(true);
         carModelService.markAsValidated(modelId);
         for (final Car car : affectedCars) {
+            if (car.getStatus() == Car.Status.DEACTIVATED) {
+                continue;
+            }
             final User owner = car.getOwner();
             final String vehicleLabel = brandName + " " + modelName;
             emailService.sendCarValidatedByAdmin(
@@ -279,6 +286,7 @@ public class AdminServiceImpl implements AdminService {
                             .brandValidated(brandWillBeValidated)
                             .build());
         }
+        LOGGER.atInfo().addArgument(actingAdminId).addArgument(modelId).log("Admin {} validated model {}");
         return model;
     }
 
@@ -291,6 +299,7 @@ public class AdminServiceImpl implements AdminService {
         }
         final CarBrand brand = model.getBrand();
         final boolean isLastModelOfBrand = carModelService.countByBrandId(brand.getId()) == 1;
+        LOGGER.atWarn().addArgument(actingAdminId).addArgument(modelId).log("Admin {} rejecting model {}");
         rejectModels(brand, List.of(model), !brand.isValidated() && isLastModelOfBrand);
     }
 

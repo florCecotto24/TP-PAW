@@ -333,6 +333,20 @@ public class AdminServiceImplTest {
         Assertions.assertTrue(emailService.mailedCarApprovals().get(0).isBrandValidated());
     }
 
+    @Test
+    public void testValidateCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
+        // 1. Arrange
+        givenModel(pendingModel(8L, "Piruloto"));
+        Mockito.when(carService.markModelValidated(8L))
+                .thenReturn(List.of(carWithoutModel(5L, Car.Status.DEACTIVATED)));
+
+        // 2. Act
+        adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID);
+
+        // 3. Assert
+        Assertions.assertTrue(emailService.mailedCarApprovals().isEmpty());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     public void testValidateCatalogEntryOfAnApprovedModelMailsNobody(final boolean brandValidated) {

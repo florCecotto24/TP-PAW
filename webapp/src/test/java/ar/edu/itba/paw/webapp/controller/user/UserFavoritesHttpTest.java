@@ -440,7 +440,7 @@ class UserFavoritesHttpTest {
     }
 
     @Test
-    void testRemovingAFavoriteOfACarThatDoesNotExistIsNotFound() throws Exception {
+    void testRemovingAFavoriteThatIsNotThereAnswersNoContentWithoutTheCarToo() throws Exception {
         // 1.Arrange — no car has MISSING_ID
 
         // 2.Act
@@ -448,7 +448,7 @@ class UserFavoritesHttpTest {
                 api.delete(favorites(RIDER) + "/" + MISSING_ID, null, basic(RIDER));
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
     }
 
     @Test

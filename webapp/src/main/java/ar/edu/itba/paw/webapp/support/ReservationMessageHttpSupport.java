@@ -208,6 +208,10 @@ public final class ReservationMessageHttpSupport {
             return null;
         }
         final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimitResolver.chatAttachment());
-        return bytes.length == 0 ? null : bytes;
+        // A form with no file chosen still sends the part, without a name: only that one means no attachment.
+        final boolean namedFile = filePart.getContentDisposition() != null
+                && filePart.getContentDisposition().getFileName() != null
+                && !filePart.getContentDisposition().getFileName().isEmpty();
+        return bytes.length == 0 && !namedFile ? null : bytes;
     }
 }

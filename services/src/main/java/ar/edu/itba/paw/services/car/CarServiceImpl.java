@@ -31,7 +31,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
-import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
@@ -173,6 +172,7 @@ public class CarServiceImpl implements CarService {
             final byte[] insuranceData) {
         final User owner = userService.getUserByIdForUpdate(ownerId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        // A blocked owner can still sign in, so having a session is not enough to publish.
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
         if (carDao.existsByOwnerAndPlate(ownerId, plate)) {
             throw new DuplicatePlateException(plate);
@@ -425,6 +425,9 @@ public class CarServiceImpl implements CarService {
         final Car car = carDao.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         assertStatusPatchAuthorized(car, target, actingUserId);
+        if (car.getStatus() == target) {
+            return;
+        }
         switch (target) {
             case ACTIVE -> {
                 if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
@@ -457,7 +460,7 @@ public class CarServiceImpl implements CarService {
             case ACTIVE -> {
                 if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
                     if (!actingUserIsAdmin) {
-                        throw new AdminPromoterNotAdminException();
+                        throw new CarValidationException(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN);
                     }
                 } else {
                     assertOwnerChangesStatus(car, actingUserId, actingUserIsAdmin);
@@ -466,10 +469,14 @@ public class CarServiceImpl implements CarService {
             case PAUSED, DEACTIVATED -> assertOwnerChangesStatus(car, actingUserId, actingUserIsAdmin);
             case ADMIN_PAUSED -> {
                 if (!actingUserIsAdmin) {
-                    throw new AdminPromoterNotAdminException();
+                    throw new CarValidationException(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN);
                 }
             }
-            default -> throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
+            default -> {
+                if (car.getStatus() != target) {
+                    throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
+                }
+            }
         }
     }
 
@@ -680,7 +687,7 @@ public class CarServiceImpl implements CarService {
             case CBU -> new CarValidationException(
                     MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, CbuRules.REQUIRED_DIGIT_LENGTH);
             case IDENTITY -> new CarValidationException(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED);
-            case INSURANCE -> new CarValidationException(MessageKeys.CAR_INSURANCE_INVALID);
+            case INSURANCE -> new CarValidationException(MessageKeys.CAR_ACTIVATE_INSURANCE_REQUIRED);
             case MODEL -> new CarValidationException(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED);
             case PHOTO -> new CarLastPictureException(carId);
         };

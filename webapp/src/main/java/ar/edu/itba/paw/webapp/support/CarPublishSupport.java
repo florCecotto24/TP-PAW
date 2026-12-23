@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.ws.rs.BadRequestException;
+import javax.ws.rs.NotSupportedException;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -37,6 +38,8 @@ import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 @Component
 public final class CarPublishSupport {
 
+    private static final MediaType CAR_CREATE = MediaType.valueOf(VndMediaType.CAR_CREATE_V1_JSON);
+
     private final CarPublishingService carPublishingService;
     private final CarCreateRequestSupport carCreateRequestSupport;
     private final FormValidationSupport formValidationSupport;
@@ -65,10 +68,11 @@ public final class CarPublishSupport {
 
     public Response publish(
             final long ownerId,
-            final InputStream carPart,
+            final FormDataBodyPart carPart,
             final List<FormDataBodyPart> pictureParts,
             final FormDataBodyPart insurancePart,
             final UriInfo uriInfo) throws IOException {
+        requireCarCreateType(carPart);
         final OptionalInsurance insurance = readOptionalInsurance(insurancePart);
         final CarCreateForm form = readCarCreateForm(carPart);
         final List<GalleryMediaUpload> galleryUploads = readGalleryUploads(pictureParts);
@@ -85,8 +89,16 @@ public final class CarPublishSupport {
                 .build();
     }
 
-    private CarCreateForm readCarCreateForm(final InputStream carPart) throws IOException {
-        final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart, uploadLimitResolver.carForm());
+    /** {@code @Consumes} only looks at the type of the whole request; a missing part is an empty body, a 400. */
+    private static void requireCarCreateType(final FormDataBodyPart carPart) {
+        if (carPart != null && !CAR_CREATE.isCompatible(carPart.getMediaType())) {
+            throw new NotSupportedException();
+        }
+    }
+
+    private CarCreateForm readCarCreateForm(final FormDataBodyPart carPart) throws IOException {
+        final InputStream body = carPart == null ? null : carPart.getEntityAs(InputStream.class);
+        final byte[] carJson = binaryPayloadSupport.readValidatedBody(body, uploadLimitResolver.carForm());
         final CarCreateForm form = objectMapper.readValue(carJson, CarCreateForm.class);
         if (form == null) {
             throw new BadRequestException(MessageKeys.ERROR_MALFORMED_JSON);

@@ -45,7 +45,10 @@ export function lastPathSegment(uri: string): string {
   return clean.substring(clean.lastIndexOf('/') + 1);
 }
 
-/** Like {@link lastPathSegment}, but `null` when the URN is missing or has no segment. For optional links. */
+/**
+ * Like {@link lastPathSegment}, but `null` when the URN is missing or has no segment. The id is for the SPA's own
+ * routes and the filters in its URL; an API request uses the link itself.
+ */
 export function idFromUri(uri: string | undefined | null): string | null {
   if (!uri) return null;
   return lastPathSegment(uri) || null;
@@ -168,6 +171,11 @@ export function withoutQueryParam(uri: string, param: string): string {
   return rest ? `${path}?${rest}` : path;
 }
 
+/**
+ * Reduced copies the API keeps of every uploaded image (`size` query param on the image's own URN):
+ * `thumb` (longest side up to 320 px: cards, avatars, strips) and `medium` (up to 1024 px: a detail's
+ * main picture). Without `size`, or when the image has no such copy, the API serves the original.
+ */
 export type ImageSize = 'thumb' | 'medium';
 
 /**

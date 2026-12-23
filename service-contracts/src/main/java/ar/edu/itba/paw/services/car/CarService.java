@@ -200,15 +200,15 @@ public interface CarService {
     /**
      * Applies a {@code PATCH /cars/{id}} body in one transaction: the model, the status transition, the description
      * and the minimum rental days, in that order, so a failing field leaves none of the others behind. Each
-     * status target is checked here against whoever may request it.
+     * status target is checked here against whoever may request it; for them, the status the car already has
+     * changes nothing.
      *
      * @return the car as the patch left it
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
-     * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed, or the
-     *         minimum rental days are below one or longer than a period the car still offers
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when admin-only targets
-     *         are requested by a non-admin caller
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed (also when a
+     *         non-admin asks for an admin-only one), or the minimum rental days are below one or longer than a
+     *         period the car still offers
      */
     CarWithCover patchCar(long carId, CarPatchCommand patch, long actingUserId);
 

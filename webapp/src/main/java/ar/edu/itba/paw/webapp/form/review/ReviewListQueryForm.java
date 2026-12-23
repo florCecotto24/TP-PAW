@@ -1,10 +1,12 @@
 package ar.edu.itba.paw.webapp.form.review;
 
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.webapp.validation.constraint.review.ValidReviewListQuery;
 
 /**
  * Query params for {@code GET /reviews}: at most one of {@code carId}, {@code recipientUserId} or
- * {@code reservationId}. Without filters the collection lists every public (rated) review.
+ * {@code reservationId}; {@code recipientRole} narrows {@code recipientUserId}. Without filters the collection
+ * lists every public (rated) review.
  */
 @ValidReviewListQuery
 public final class ReviewListQueryForm {
@@ -18,13 +20,18 @@ public final class ReviewListQueryForm {
 
     private Long carId;
     private Long recipientUserId;
+    private ReservationParticipantRole recipientRole;
     private Long reservationId;
 
     public static ReviewListQueryForm of(
-            final Long carId, final Long recipientUserId, final Long reservationId) {
+            final Long carId,
+            final Long recipientUserId,
+            final ReservationParticipantRole recipientRole,
+            final Long reservationId) {
         final ReviewListQueryForm form = new ReviewListQueryForm();
         form.carId = carId;
         form.recipientUserId = recipientUserId;
+        form.recipientRole = recipientRole;
         form.reservationId = reservationId;
         return form;
     }
@@ -35,6 +42,10 @@ public final class ReviewListQueryForm {
 
     public Long getRecipientUserId() {
         return recipientUserId;
+    }
+
+    public ReservationParticipantRole getRecipientRole() {
+        return recipientRole;
     }
 
     public Long getReservationId() {

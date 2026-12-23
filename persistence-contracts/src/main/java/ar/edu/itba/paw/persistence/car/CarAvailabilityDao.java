@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.dto.Page;
@@ -92,11 +91,4 @@ public interface CarAvailabilityDao {
      * When {@code minEndDate} is {@code null}, every row for those cars is returned.
      */
     List<CarAvailability> findByCarIdsEndingOnOrAfter(Collection<Long> carIds, LocalDate minEndDate);
-
-    /**
-     * "From" price of each given car: the lowest day price among its {@link CarAvailability.Kind#OFFERED OFFERED}
-     * rows that still decide some day from today on (wall zone). Expired rows and rows fully covered by newer ones
-     * do not count. Cars without such a row are absent from the returned map.
-     */
-    Map<Long, BigDecimal> findMinOfferedDayPriceByCarIds(Collection<Long> carIds);
 }

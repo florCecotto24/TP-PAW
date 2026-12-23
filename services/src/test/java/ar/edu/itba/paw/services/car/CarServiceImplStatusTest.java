@@ -181,7 +181,7 @@ public class CarServiceImplStatusTest extends CarServiceImplTestSupport {
     @CsvSource({
             "CBU, " + MessageKeys.CAR_ACTIVATE_CBU_REQUIRED,
             "IDENTITY, " + MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED,
-            "INSURANCE, " + MessageKeys.CAR_INSURANCE_INVALID,
+            "INSURANCE, " + MessageKeys.CAR_ACTIVATE_INSURANCE_REQUIRED,
             "MODEL, " + MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED
     })
     public void testToggleCarStatusToActiveSaysWhichRequirementIsMissing(

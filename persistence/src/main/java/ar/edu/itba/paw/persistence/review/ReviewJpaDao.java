@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.review.ReviewDao;
@@ -244,42 +245,49 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    public Page<Review> findReviewsReceivedByUser(final long userId, final int page, final int pageSize) {
-        final long total = countReviewsReceivedByUser(userId);
+    public Page<Review> findReviewsReceivedByUser(
+            final long userId, final ReservationParticipantRole recipientRole, final int page, final int pageSize) {
+        // The rider's review is the one the owner receives, and the other way round.
+        final List<Boolean> madeByRider = recipientRole == null
+                ? List.of(true, false)
+                : List.of(recipientRole == ReservationParticipantRole.OWNER);
+        final long total = countReviewsReceivedByUser(userId, madeByRider);
         if (total == 0L) {
             return new Page<>(Collections.emptyList(), page, pageSize, 0L);
         }
 
-        return loadPage(findReviewIdRowsReceivedByUser(userId, page, pageSize), page, pageSize, total);
+        return loadPage(findReviewIdRowsReceivedByUser(userId, madeByRider, page, pageSize), page, pageSize, total);
     }
 
-    private long countReviewsReceivedByUser(final long userId) {
+    private long countReviewsReceivedByUser(final long userId, final List<Boolean> madeByRider) {
         final Long total = em.createQuery(
                         "SELECT COUNT(r) FROM Review r "
-                                + "WHERE r.rating IS NOT NULL AND ("
+                                + "WHERE r.rating IS NOT NULL AND r.madeByRider IN (:madeByRider) AND ("
                                 + "  (r.madeByRider = true AND r.reservation.car.owner.id = :userId)"
                                 + "  OR (r.madeByRider = false AND r.reservation.rider.id = :userId)"
                                 + ")",
                         Long.class)
                 .setParameter("userId", userId)
+                .setParameter("madeByRider", madeByRider)
                 .getSingleResult();
         return total != null ? total : 0L;
     }
 
     private List<Number> findReviewIdRowsReceivedByUser(
-            final long userId, final int page, final int pageSize) {
+            final long userId, final List<Boolean> madeByRider, final int page, final int pageSize) {
         return NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id "
                                 + "FROM reviews r "
                                 + "JOIN reservations res ON res.id = r.reservation_id "
                                 + "JOIN cars c ON c.id = res.car_id "
-                                + "WHERE r.rating IS NOT NULL AND ("
+                                + "WHERE r.rating IS NOT NULL AND r.made_by_rider IN (:madeByRider) AND ("
                                 + "  (r.made_by_rider = TRUE AND c.owner_id = :userId)"
                                 + "  OR (r.made_by_rider = FALSE AND res.rider_id = :userId)"
                                 + ") "
                                 + "ORDER BY r.created_at DESC, r.id DESC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("userId", userId)
+                .setParameter("madeByRider", madeByRider)
                 .setParameter("limit", pageSize)
                 .setParameter("offset", page * pageSize));
     }

@@ -22,4 +22,11 @@ public record AppSecurityJwtProperties(
                 environment.getProperty("app.security.jwt.access-token-minutes", Integer.class, DEFAULT_ACCESS_TOKEN_MINUTES),
                 environment.getProperty("app.security.jwt.refresh-token-days", Integer.class, DEFAULT_REFRESH_TOKEN_DAYS));
     }
+
+    /** The generated one would print the signing secret. */
+    @Override
+    public String toString() {
+        return "AppSecurityJwtProperties[issuer=" + issuer + ", accessTokenMinutes=" + accessTokenMinutes
+                + ", refreshTokenDays=" + refreshTokenDays + "]";
+    }
 }

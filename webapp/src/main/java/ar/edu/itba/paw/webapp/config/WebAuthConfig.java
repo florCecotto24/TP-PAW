@@ -128,6 +128,8 @@ public class WebAuthConfig {
             final SecurityErrorWriter securityErrorWriter) throws Exception {
 
         http
+                // No cookie authenticates a request: the SPA sets the Authorization header itself, so another site
+                // cannot make the browser send it.
                 .csrf(csrf -> csrf.disable())
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable())
@@ -154,7 +156,6 @@ public class WebAuthConfig {
                         .requestMatchers(new NegatedRequestMatcher(ant("/api/**"))).permitAll()
                         // CORS preflight (harmless when same-origin).
                         .requestMatchers(ant(HttpMethod.OPTIONS, "/api/**")).permitAll()
-                        .requestMatchers(ant(HttpMethod.HEAD, "/api"), ant(HttpMethod.HEAD, "/api/")).permitAll()
                         // Pending brands and models (?validated=false, ?pendingModels=true) are the admin
                         // moderation queue.
                         .requestMatchers(new PendingCatalogRequestMatcher()).hasRole(UserRole.ADMIN.name())

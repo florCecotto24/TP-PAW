@@ -20,6 +20,7 @@ import org.thymeleaf.templateresolver.DefaultTemplateResolver;
 
 import ar.edu.itba.paw.mail.MailDispatchSupport;
 import ar.edu.itba.paw.mail.MailPublicUrls;
+import ar.edu.itba.paw.models.email.admin.AdminInvitationEmailPayload;
 import ar.edu.itba.paw.models.email.admin.AdminPromotedEmailPayload;
 import ar.edu.itba.paw.models.email.user.EmailVerificationCodeEmailPayload;
 import ar.edu.itba.paw.models.email.user.PasswordResetCodeEmailPayload;
@@ -131,6 +132,24 @@ class UserAccountEmailSenderTest {
         Assertions.assertEquals(
                 List.of(new SentMail("admin@test.com", "mail.adminPromoted.subject", "Granter Name")),
                 sentBy(sender));
+    }
+
+    @Test
+    void testSendAdminInvitationSaysHowLongTheCodeLasts() {
+        // 1.Arrange
+        final RecordingJavaMailSender sender = new RecordingJavaMailSender();
+        final UserAccountEmailSender service = serviceRendering("codeTtlMinutes", sender);
+
+        // 2.Act
+        service.sendAdminInvitation(AdminInvitationEmailPayload.builder()
+                .messageLocale(Locale.ENGLISH)
+                .recipientEmail("admin@test.com")
+                .recipientFullName("Admin Name")
+                .build());
+
+        // 3.Assert
+        Assertions.assertEquals(
+                List.of(new SentMail("admin@test.com", "mail.adminInvitation.subject", "15")), sentBy(sender));
     }
 
     private static UserAccountEmailSender serviceSendingWith(final JavaMailSender sender) {

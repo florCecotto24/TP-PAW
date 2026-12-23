@@ -443,7 +443,7 @@ describe('hypermedia contract (frontend)', () => {
     it('testPostFormDataOmitsContentTypeSoBrowserCanSetBoundary', async () => {
       // 1.Arrange
       const fd = new FormData();
-      fd.append('car', new Blob(['{}'], { type: 'application/vnd.paw.car.v1+json' }));
+      fd.append('car', new Blob(['{}'], { type: 'application/vnd.paw.car.create.v1+json' }));
       fakeServer((_url, init) => (
         init.body === fd && headerOf(init, 'Content-Type') === null
           ? makeResponse(201, { plate: 'ABC123' })

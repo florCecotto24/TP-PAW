@@ -10,6 +10,13 @@ public final class NotEmptyPayloadValidator implements ConstraintValidator<NotEm
 
     @Override
     public boolean isValid(final OctetStreamBodyForm form, final ConstraintValidatorContext context) {
-        return form != null && form.getBytes() != null && form.getBytes().length > 0;
+        if (form != null && form.getBytes() != null && form.getBytes().length > 0) {
+            return true;
+        }
+        context.disableDefaultConstraintViolation();
+        context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("body")
+                .addConstraintViolation();
+        return false;
     }
 }

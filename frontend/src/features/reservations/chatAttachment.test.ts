@@ -42,6 +42,17 @@ describe('validateChatFile', () => {
     expect(error).toBeNull();
   });
 
+  it('testAFileOfNoBytesIsEmpty', () => {
+    // 1.Arrange
+    const file = fileOf('contract.pdf', 'application/pdf', 0);
+
+    // 2.Act
+    const error = validateChatFile(file, MAX_MB);
+
+    // 3.Assert
+    expect(error).toBe('empty');
+  });
+
   it('testAnExecutableIsAnInvalidType', () => {
     // 1.Arrange
     const file = fileOf('setup.exe', 'application/x-msdownload', 10);

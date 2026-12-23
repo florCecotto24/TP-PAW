@@ -136,6 +136,10 @@ export function formatWallDateTime(value: string, language?: string): string {
   return hour == null ? formatDate(date, language) : dateTimeText(date, language, 'UTC');
 }
 
+/**
+ * A time without a date ("10:30") in the format of the language. Like the days of {@link formatWallDay}, it is built
+ * and read in UTC so that no time zone shifts it.
+ */
 export function formatWallTime(hhmm: string | null | undefined, language?: string): string {
   if (!hhmm) return '';
   const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(hhmm.trim());

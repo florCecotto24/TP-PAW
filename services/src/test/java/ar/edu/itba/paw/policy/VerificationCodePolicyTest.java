@@ -15,7 +15,6 @@ class VerificationCodePolicyTest {
         // 3.Assert
         Assertions.assertEquals(9, policy.getCodeLength());
         Assertions.assertEquals(Duration.ofMinutes(5), policy.getCodeTtl());
-        Assertions.assertTrue(policy.getCodePattern().matcher("123456789").matches());
     }
 
     @Test
@@ -45,6 +44,6 @@ class VerificationCodePolicyTest {
         final String code = policy.newCode();
 
         // 3.Assert
-        Assertions.assertTrue(policy.getCodePattern().matcher(code).matches());
+        Assertions.assertTrue(code.matches("[0-9]{6}"), code);
     }
 }

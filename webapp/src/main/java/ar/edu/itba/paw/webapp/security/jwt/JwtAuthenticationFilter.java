@@ -216,7 +216,8 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     /**
      * Rebuilds the security principal from current DB state. Missing or deleted users, unverified emails,
      * and tokens whose {@code passwordVersion} claim does not match the DB epoch do not authenticate
-     * and do not rotate tokens. Blocked users remain eligible (same policy as login).
+     * and do not rotate tokens. Blocked users remain eligible, as at login: they may have a trip to finish, and an
+     * owner blocked for overdue refunds has to sign in to upload the receipts that lift the block.
      */
     private Optional<RydenUserDetails> reloadPrincipalFromDatabase(final long userId,
                                                                    final int tokenPasswordVersion) {
@@ -237,8 +238,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         return Optional.of(RydenUserDetails.builder()
                 .userId(user.getId())
                 .email(user.getEmail())
-                .authorities(new ArrayList<>(
-                        UserRoleAuthorities.fromUserRoles(userService.findRolesForUser(user.getId()))))
+                .authorities(new ArrayList<>(UserRoleAuthorities.fromUserRole(user.getUserRole())))
                 .passwordVersion(user.getPasswordVersion())
                 .build());
     }

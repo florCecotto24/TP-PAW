@@ -25,6 +25,8 @@ openapi: 3.0.3
 #   - Una ruta mal escrita (con `//`, `;` o `%25`) y un verbo que no es de los
 #     habituales de HTTP (por ejemplo, PROPFIND) dan 400 con `code`
 #     `error.requestRejected`.
+#   - Una cabecera del pedido que no se puede leer (por ejemplo, `If-None-Match`
+#     sin comillas) da 400 con `code` `error.invalidRequestParameter`.
 #   - Lo que sólo el dueño de un auto (o un admin) puede hacer con él o con sus
 #     sub-recursos da 403 a quien ve el auto y no puede hacerlo, y 404 a quien no
 #     lo ve: un auto que no está activo, o de un dueño bloqueado, sólo lo ven su
@@ -41,6 +43,8 @@ openapi: 3.0.3
 #   - Paginación SIEMPRE por header `Link` (rel first/prev/next/last),
 #     honrando los query params de filtro. El body es solo la lista de
 #     entidades, nunca {content,page,totalPages}.
+#   - Una colección sin ítems, o una página pasada del final, es un 204 sin body,
+#     nunca un 200 con `[]`. Si hay páginas anteriores, trae los links para volver.
 #   - Toda representación trae un bloque `links` con `self` + relacionados.
 #     Los links se generan on-the-fly con UriInfo; nunca se persisten.
 #   - Colecciones (ver info.description):
@@ -66,6 +70,10 @@ info:
     Un filtro o un body que nombra otro recurso recibe su URN canónica: la colección y el id al final
     (`/users/5`, `/cars/4/availabilities/12`). Una URN de otra colección o de un recurso anidado debajo
     (`/users/5/favorites/9` como `owner`) es un `400` `error.invalidUri`.
+
+    Sí viajan nombres del catálogo para mostrar, siempre junto al link de su recurso: `brandName` y `modelName`
+    en el auto, `brandName` en el modelo y el barrio en `location` de un segmento reservable. Así se muestran
+    sin un pedido más por cada uno.
 
     **Link-only (patrón A)** — una colección que solo lista `Links` y obliga al
     cliente a un GET por ítem. **No se usa**: toda colección devuelve sus ítems
@@ -108,6 +116,13 @@ info:
     - Un `Content-Type` que la operación no consume da `415 Unsupported Media
       Type` (por ejemplo, `application/json` en vez del tipo `vnd.paw` del
       recurso, o un comprobante que no es imagen ni PDF).
+
+    Una colección tiene su propio tipo (`application/vnd.paw.<entidad>.list.v1+json`), distinto del de sus ítems,
+    porque un array no tiene la estructura de un ítem.
+
+    Lo que no todos pueden ver va en otro tipo de la misma URN (`user.private`, `user.contact`, `car.private`,
+    `availability.private`), que sin permiso da 401 sin sesión o 403 con ella. Dentro de un mismo tipo, los
+    campos y los links son los mismos para cualquiera que pida.
 
     ## Fechas
 
@@ -171,8 +186,9 @@ paths:
       tags: [index]
       summary: Descriptor de la API
       description: >
-        Devuelve los recursos top-level, los query params que aceptan y los MIME
-        types de los cuerpos que reciben, para clientes genéricos / crawlers.
+        Describe cada recurso de la API, de primer nivel o anidado: dónde está, los query params que
+        acepta, los MIME types de los cuerpos que recibe y aquellos en los que se puede leer, para
+        clientes genéricos / crawlers.
         También es un buen endpoint "neutro" para autenticar con Basic (login) o
         renovar con Refresh: la respuesta traerá los tokens en headers y el Link
         rel="authenticated-user".
@@ -221,7 +237,7 @@ paths:
         común. Filtros y paginación por query params; la paginación se devuelve en el header `Link`
         (NO en el body). Con `?email=` es la colección con la única cuenta de ese email, o 204, y se
         ignoran los demás filtros. Una cuenta borrada no aparece. No hay representación pública del
-        listado: nadie sin sesión puede averiguar si un email tiene cuenta.
+        listado: sin la sesión de un admin no se puede buscar una cuenta por su email.
       security:
         - bearerAuth: []
       parameters:
@@ -244,7 +260,8 @@ paths:
           in: query
           schema: { type: string, format: email }
           description: >
-            Email exacto (sin distinguir mayúsculas).
+            Email exacto (sin distinguir mayúsculas). No se combina con `blocked`, `role` ni `q`: es
+            un `400` que nombra cada filtro que sobra.
       responses:
         "200":
           description: >
@@ -264,6 +281,7 @@ paths:
             los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -281,6 +299,10 @@ paths:
           verificación nuevo para una cuenta sin verificar.
 
         `GET /` publica estos MIME types en `resources.users.accepts`.
+
+        Los códigos se piden acá, y no en una colección propia, porque no son un recurso que el cliente pueda
+        leer, listar o borrar: el pedido lleva el email de una cuenta de esta colección en otra
+        representación, y el tipo dice qué trae el body.
 
         Los dos pedidos de código no necesitan sesión y responden siempre 204, haya o no una cuenta con
         ese email, esté o no verificada, tenga ya un código vigente o haya pasado la cuota de pedidos:
@@ -325,7 +347,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: Email ya registrado (EmailAlreadyExistsException).
+          description: >
+            Ya hay una cuenta con ese email (EmailAlreadyExistsException). A diferencia de los pedidos de código, crear
+            una cuenta sí lo dice, porque no se creó ninguna y quien la pidió tiene que enterarse.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -456,7 +480,8 @@ paths:
           description: >
             El usuario participa, como rider o como dueño, en una reserva pendiente, aceptada o en curso,
             o en una cancelada con reembolso pendiente (UserDeletionConflictException), o es el único
-            admin que queda (`user.delete.lastAdmin`).
+            admin que queda (`user.delete.lastAdmin`), o un admin quiso borrar a quien le dio el rol
+            (`admin.block.cannotBlockGrantor`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -483,6 +508,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ProfilePictureImage" }
         "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
@@ -614,6 +640,7 @@ paths:
         "400": { description: "`car` no es una URN de auto válida." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [users]
       summary: Agregar un auto a favoritos
@@ -637,17 +664,26 @@ paths:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
         "400":
-          description: >
-            Body vacío, URN de auto inválida o inexistente, auto propio, o auto que no está publicado (`ACTIVE`).
-            Un auto oculto da el mismo error que uno inexistente, para no revelar que existe.
+          description: Body vacío o URN de auto inválida.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "403":
+          description: >
+            La lista es de otro usuario, o el auto es propio.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+        "404":
+          description: >
+            El auto no existe o no está publicado (`active`). Los dos casos responden igual, para no revelar que existe
+            un auto oculto.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "409":
           description: El auto ya está en favoritos.
           content:
@@ -680,11 +716,13 @@ paths:
     delete:
       tags: [users]
       summary: Quitar de favoritos (idempotente)
+      description: >
+        `204` también si el auto no estaba en favoritos, exista o no: así la respuesta no revela
+        un auto oculto.
       responses:
         "204": { description: Quitado (o no estaba). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
 
   # --- Reviews canónicas ---
   /reviews:
@@ -693,14 +731,16 @@ paths:
       summary: Listar reseñas (colección canónica)
       description: >
         Admite a lo sumo un filtro de ámbito: `car` (URN del auto: sus reseñas públicas),
-        `recipient` (URN del usuario: las que recibió, para su perfil) o
+        `recipient` (URN del usuario: las que recibió, para su perfil, como dueño y como
+        conductor; con `recipientRole`, sólo las de un lado) o
         `reservation` (URN de la reserva: sus reseñas paginadas, incluyendo omitidas,
         solo para participantes y admins; `401` sin sesión, `403` para terceros).
         Sin filtros devuelve todas las reseñas públicas (con calificación),
         de la más nueva a la más vieja. Más de un filtro a la vez → `400`.
         Esos filtros de colección se publican ya completos en `links.reviews`
         del auto, usuario o reserva padre; el cliente sigue el link y no extrae
-        ids de una URN para reconstruir la query. Cada filtro recibe la URN del recurso (`?car=/cars/5`); una URN de otra colección → `400`.
+        ids de una URN para reconstruir la query. Cada filtro recibe la URN del recurso (`?car=/cars/5`); una URN de otra colección → `400`,
+        y un filtro que nombra un auto, usuario o reserva que no existe → `404`.
         Las ramas públicas (`car`, `recipient`, sin filtro) devuelven únicamente
         reseñas con calificación y producen el mismo resultado y `X-Total-Count`
         sin importar quién consulta.
@@ -716,6 +756,12 @@ paths:
         - name: recipient
           in: query
           schema: { type: string, format: uri }
+        - name: recipientRole
+          in: query
+          description: >-
+            En qué papel recibió las reseñas el usuario de `recipient`: `owner` (se las dejaron conductores)
+            o `rider` (se las dejaron dueños). Sin `recipient`, o con otro valor, 400.
+          schema: { type: string, enum: [owner, rider] }
         - name: reservation
           in: query
           schema: { type: string, format: uri }
@@ -757,14 +803,14 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [reservationUri]
+              required: [reservationUri, rating]
               properties:
                 reservationUri:
                   type: string
                   format: uri
                   description: URN canónica de la reserva (`links.self`).
                 rating: { type: integer, minimum: 1, maximum: 5 }
-                comment: { type: string }
+                comment: { type: string, maxLength: 200 }
                 image: { type: string, format: binary }
             encoding:
               image: { contentType: image/* }
@@ -829,6 +875,7 @@ paths:
         "200":
           $ref: "#/components/responses/BinaryImage"
         "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -854,7 +901,8 @@ paths:
         estado (o `status=all`, todos) es solo para ese usuario o un admin
         (403 al resto). La lista pública de un dueño bloqueado está vacía; (3) `similarTo` → parecidos a un auto;
         (4) `favoriteOf` → favoritos de un usuario; (5) sin ninguno de ésos, browse público → siempre
-        `active` únicamente.
+        `active` únicamente, y de ésos los que todavía ofrecen algún día y tienen la marca y el
+        modelo aprobados: con `owner` también están los demás `active` de ese dueño.
 
         Un filtro que el caso no aplica devuelve `400` con el nombre del parámetro, nunca se ignora:
         el catálogo admin (1) sólo admite `status`; `similarTo` y `favoriteOf` no se combinan con otro
@@ -1056,6 +1104,12 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "404":
+          description: >
+            `similarTo` apunta a un auto que no existe o que quien llama no puede ver.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "406":
           description: >
             El `Accept` no admite ninguna representación de este caso (por ejemplo, `application/json`, o
@@ -1088,6 +1142,10 @@ paths:
                   description: >-
                     Opcional: PDF o imagen (JPEG, PNG, GIF o WebP). Otro archivo da 400
                     (`car.insurance.invalid`) y el auto no se crea.
+            encoding:
+              car: { contentType: application/vnd.paw.car.create.v1+json }
+              pictures: { contentType: "image/jpeg, image/png, image/gif, image/webp, video/mp4, video/webm, video/quicktime" }
+              insurance: { contentType: "application/pdf, image/jpeg, image/png, image/gif, image/webp" }
       responses:
         "201":
           description: Auto publicado.
@@ -1109,7 +1167,11 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
-        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "415":
+          description: El cuerpo no es `multipart/form-data`, o la parte `car` no es `application/vnd.paw.car.create.v1+json`.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /cars/{id}:
     parameters:
@@ -1154,6 +1216,7 @@ paths:
               schema: { $ref: "#/components/schemas/CarSummaryDto" }
         "304":
           $ref: "#/components/responses/NotModified"
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: Se pidió `car.private` sin ser owner/admin.
           content:
@@ -1178,7 +1241,6 @@ paths:
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
           (cancela en cascada las reservas pendientes y las aceptadas que no llegaron al retiro, con
           reembolso si ya estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
-          Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
           Al despausarlo, un auto que estaba `paused` lo sigue estando. Los demás quedan `lack_doc`
           si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba y sigue sin
           días reservables, o `active`.
@@ -1194,7 +1256,10 @@ paths:
           admin queda aprobado, y uno que no existe da 404. Si era lo último que le faltaba a un auto
           `lack_doc`, queda `active`. Se aplica antes que `status`, y no con el dueño bloqueado (403).
         El resource valida transición permitida y permisos (owner vs admin). El body se aplica
-        entero o nada: si un campo falla, el estado tampoco cambia.
+        entero o nada: si un campo falla, el estado tampoco cambia. Repetir el estado que el auto ya
+        tiene, si quien llama puede pedirlo, no cambia nada ni notifica otra vez, y los demás campos
+        se aplican igual; si no puede, 403.
+        Un campo en `null` cuenta como ausente: conserva su valor.
       requestBody:
         required: true
         content:
@@ -1211,7 +1276,7 @@ paths:
         "403":
           description: >-
             Quien llama ve el auto, pero no puede hacer esto con él: no es el owner ni un admin, un admin pide
-            un cambio de estado del dueño (`car.statusTransition.forbidden`), el dueño pide uno de admin, o un admin
+            un cambio de estado del dueño o el dueño uno de admin (`car.statusTransition.forbidden`), o un admin
             levanta la pausa de su propio auto. También si el dueño despausa sin CBU (`car.activate.cbuRequired`),
             sin documento de identidad (`car.activate.identityRequired`) o bloqueado
             (`car.activate.ownerBlocked`), y con `modelUri` si el dueño está bloqueado (`car.mutation.ownerBlocked`).
@@ -1222,8 +1287,9 @@ paths:
         "409":
           description: >
             Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
-            DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
-            modelo (`car.activate.modelRequired`), darle modelo a un auto que ya tiene (`car.model.alreadySet`),
+            DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`), sin seguro
+            (`car.activate.insuranceRequired`) o sin modelo (`car.activate.modelRequired`), darle modelo a un auto
+            que ya tiene (`car.model.alreadySet`),
             o cambiar cualquier cosa de un auto que está `deactivated` (`car.invalidStatusTransition`).
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
@@ -1398,8 +1464,11 @@ paths:
         también si los cubre uno más viejo. Se actualiza en el lugar y conserva
         su URN, salvo que una reserva se haya cotizado con él: es la foto de su
         punto de encuentro y sus horarios, que no cambia, así que los datos
-        nuevos van en un período nuevo encima. La URN del período resultante
-        viene en `Content-Location` y en `links.self`.
+        nuevos van en períodos nuevos encima, uno por cada tramo seguido de días que
+        el editado decidía (dos si en el medio había días retirados o de otro período). La
+        respuesta es el primero, con su URN en `Content-Location` y en `links.self`; todos están
+        en la lista de períodos, que va en `Link: rel="collection"`. El editado sale de esa lista
+        y sólo lo sigue linkeando la reserva.
       requestBody:
         required: true
         content:
@@ -1410,8 +1479,11 @@ paths:
           description: Período editado, con el número de calle.
           headers:
             Content-Location:
-              description: URN del período resultante, distinta de la pedida si una reserva usa el original.
+              description: URN del período de la respuesta, distinta de la pedida si una reserva usa el original.
               schema: { type: string, format: uri }
+            Link:
+              description: La lista de períodos del auto, donde están todos los que dejó la edición.
+              schema: { type: string, example: '<https://.../cars/5/availabilities>; rel="collection"' }
           content:
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
@@ -1543,6 +1615,7 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars, files]
@@ -1619,6 +1692,7 @@ paths:
             video/*:
               schema: { type: string, format: binary }
         "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
@@ -2124,7 +2198,7 @@ paths:
             schema:
               type: object
               properties:
-                body: { type: string }
+                body: { type: string, maxLength: 1000 }
                 file:
                   type: string
                   format: binary
@@ -2139,6 +2213,7 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2277,7 +2352,9 @@ paths:
     post:
       tags: [catalog]
       summary: Crear una marca
-      description: Si la crea un no-admin queda validated=false (pendiente de aprobación).
+      description: >
+        La marca queda `validated = false` (pendiente de aprobación), la cree quien la cree: la
+        aprueba un admin con `PATCH /brands/{id}`.
       requestBody:
         required: true
         content:
@@ -2549,6 +2626,7 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /neighborhoods/{id}:
     parameters:
@@ -2618,8 +2696,8 @@ components:
         hasta 320 px, para tarjetas, avatares y tiras de miniaturas) o `medium`
         (hasta 1024 px, para la foto principal de un detalle). Sin el parámetro
         se sirve el original. Si la imagen ya entra en ese tamaño (o su formato
-        no se decodifica en el servidor: WebP y AVIF), o si se subió antes de que
-        existieran las copias, se sirve el original. Cada
+        no se decodifica en el servidor: WebP y AVIF), o si todavía no tiene la copia
+        (un barrido periódico genera las de las imágenes viejas), se sirve el original. Cada
         variante tiene su propio `ETag`. Un valor desconocido → `400`. El
         cliente lo agrega al link que recibe (`links.cover`, `links.self` de una
         foto, `links.profilePicture`, `links.image` de una reseña); no arma URIs.
@@ -2951,7 +3029,7 @@ components:
 
     CarLinks:
       type: object
-      description: Links of a car (car, car.summary, car.private). Each representation announces only the relations it has.
+      description: Links de un auto (`car`, `car.summary` y `car.private`), los mismos para cualquiera que pida el mismo tipo. `insurance`, `earnings` y `reservations` van siempre, y quién puede leerlos (el dueño o un admin) se controla al seguirlos.
       additionalProperties: false
       properties:
         self: { type: string, format: uri }
@@ -3165,19 +3243,33 @@ components:
         href:
           type: string
           format: uri
-          description: Absolute collection href.
+          description: Absolute URI of a top-level resource.
+        hrefTemplate:
+          type: string
+          format: uri-template
+          description: >-
+            Instead of `href`, where a nested resource is (for example `/cars/{id}/availabilities`). The links of
+            its parent carry it already filled in.
         itemTemplate:
           type: string
           format: uri-template
-          description: Canonical item URI template published for bookmark/deep-link recovery (for example `/cars/{id}`).
+          description: >-
+            Canonical item URI template of a collection, published for bookmark/deep-link recovery (for example
+            `/cars/{id}`).
         queryParams:
           type: array
+          description: Query params of the `GET` on `href`.
           items: { type: string }
+        itemQueryParams:
+          type: array
+          description: Query params of the `GET` on `itemTemplate`; left out when it takes none.
+          items: { type: string }
+          example: [size]
         accepts:
           type: object
           description: >-
-            Body MIME types by verb: `POST` on `href`, `PATCH` on `itemTemplate`. A verb the collection does
-            not take is left out.
+            Body MIME types by verb: `POST` and `PUT` on `href`, `PATCH` on `itemTemplate`. A verb the resource
+            does not take is left out.
           additionalProperties:
             type: array
             items: { type: string }
@@ -3188,7 +3280,28 @@ components:
               - application/vnd.paw.user.verification-code.v1+json
             PATCH:
               - application/vnd.paw.user.private.v1+json
-      required: [queryParams, accepts]
+        formParts:
+          type: object
+          description: The parts of a `POST` that takes `multipart/form-data`, each with its MIME types.
+          additionalProperties:
+            type: array
+            items: { type: string }
+          example:
+            reservationUri: [text/plain]
+            image: [image/jpeg, image/png, image/gif, image/webp]
+        representations:
+          type: array
+          description: MIME types a `GET` on `href` can answer.
+          items: { type: string }
+        itemRepresentations:
+          type: array
+          description: MIME types a `GET` on `itemTemplate` can answer; the ones not everybody may ask for are here too.
+          items: { type: string }
+          example:
+            - application/vnd.paw.car.v1+json
+            - application/vnd.paw.car.summary.v1+json
+            - application/vnd.paw.car.private.v1+json
+      required: [queryParams, accepts, representations]
 
     ClientConfig:
       type: object
@@ -3399,7 +3512,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/UserLinks"
           description: >
-            self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
+            self, profilePicture (siempre), cars, owned-cars, reservations, owned-reservations, favorites,
             favorite-cars (`GET /cars?favoriteOf=<URN>`), reviews, identityDocument,
             licenseDocument, blocked-overdue-reservation (cuando aplica). Si deleted=true, sólo self, cars y reviews.
 
@@ -3440,7 +3553,7 @@ components:
         forename: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
         surname: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
         phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
-        birthDate: { type: string, format: date }
+        birthDate: { type: string, format: date, description: Vacío la borra. }
         about: { type: string, maxLength: 500, description: Vacío lo borra. }
         cbu: { type: string, description: 22 dígitos; vacío lo borra. Solo self. }
         latestLocale: { type: string, example: es, description: Etiqueta de idioma; sólo `es` o `en` (con región o sin ella). }
@@ -3556,7 +3669,7 @@ components:
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
         description: { type: string, maxLength: 200 }
-        minimumRentalDays: { type: integer, minimum: 1, maximum: 365, default: 1 }
+        minimumRentalDays: { type: integer, minimum: 1, maximum: 30, default: 1, description: "No puede superar el máximo de una reserva (`maxBillableDays` de la configuración)." }
         # Catálogo: por URN de modelo existente o, sin `modelUri`, con los tres: marca, modelo y tipo.
         brandName: { type: string, minLength: 2, maxLength: 30 }
         modelName: { type: string, maxLength: 30 }
@@ -3566,7 +3679,7 @@ components:
           format: uri
           description: >
             URN canónica del modelo existente (`/brands/{id}/models/{modelId}`, su `links.self`).
-            Alternativa a brand/model name en el body de creación.
+            Reemplaza a `brandName`, `modelName` y `type`: con alguno de los tres además, 400.
 
     CarPatchDto:
       type: object
@@ -3577,8 +3690,8 @@ components:
           type: string
           format: uri
           description: URN de un modelo del catálogo (`/brands/{id}/models/{modelId}`), sólo para un auto sin modelo.
-        description: { type: string, maxLength: 200, description: Vacía la borra. }
-        minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
+        description: { type: string, maxLength: 200, description: "Vacía (`\"\"`) la borra; `null` la deja como está." }
+        minimumRentalDays: { type: integer, minimum: 1, maximum: 30, description: "No puede superar el máximo de una reserva (`maxBillableDays` de la configuración)." }
 
     AvailabilityDto:
       type: object
@@ -3740,7 +3853,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"
-          description: self, car, availability, rider, owner, messages, reviews, payment-receipt, refund-receipt.
+          description: self, car, availability, rider, owner, messages, reviews, payment-receipt, refund-receipt. Los dos comprobantes van siempre, también sin archivo, porque se suben con `PUT` a esa misma URN; `hasPaymentReceipt` y `hasRefundReceipt` dicen si están.
 
     ReservationCreateDto:
       type: object
@@ -3781,7 +3894,7 @@ components:
         sizeBytes: { type: integer, format: int64, minimum: 0 }
         kind:
           type: string
-          enum: [IMAGE, PDF, DOCUMENT, VIDEO, GENERIC]
+          enum: [image, pdf, document, video, generic]
           description: Categoría de UI para icono/etiqueta.
 
     MessageDto:

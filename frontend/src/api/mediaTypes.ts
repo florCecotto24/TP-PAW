@@ -18,6 +18,7 @@ export const MediaTypes = {
   favorite: 'application/vnd.paw.favorite.v1+json',
   carSummary: 'application/vnd.paw.car.summary.v1+json',
   car: 'application/vnd.paw.car.v1+json',
+  carCreate: 'application/vnd.paw.car.create.v1+json',
   // Owner/admin detail (includes plate). Same URN as `car`; 403 if Accept private without ACL.
   carPrivate: 'application/vnd.paw.car.private.v1+json',
   // Owner/admin earnings and reservation metrics for a single car.

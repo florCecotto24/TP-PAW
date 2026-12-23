@@ -25,6 +25,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
 import ar.edu.itba.paw.webapp.form.user.AccountCodeRequestForm;
 import ar.edu.itba.paw.webapp.form.user.UserCreateForm;
+import ar.edu.itba.paw.webapp.form.user.UserEmailLookupForm;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
@@ -63,7 +64,7 @@ public final class UserCollectionSupport {
 
     /**
      * {@code GET /users}, the admin roster. With {@code ?email=} the answer is the collection with that one
-     * account, a single page, or 204.
+     * account, a single page, or 204; the lookup takes no other filter.
      */
     public Response list(
             final PaginationParams paging,
@@ -72,9 +73,11 @@ public final class UserCollectionSupport {
             final String query,
             final String email,
             final UriInfo uriInfo) {
-        return email != null
-                ? privateLookup(email, paging, uriInfo)
-                : privateRoster(paging, blocked, role, query, uriInfo);
+        if (email == null) {
+            return privateRoster(paging, blocked, role, query, uriInfo);
+        }
+        formValidationSupport.validate(UserEmailLookupForm.of(blocked, role, query));
+        return privateLookup(email, paging, uriInfo);
     }
 
     /** {@code POST /users} with the password-reset type: always 204, so it never tells whether there is an account. */
@@ -93,6 +96,10 @@ public final class UserCollectionSupport {
         final Optional<User> user = findLiveByEmail(email);
         if (user.isEmpty()) {
             return Response.noContent().build();
+        }
+        if (paging.getPage() > 1) {
+            // The one account fills the first page: any other is past the end, as in the roster.
+            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), 1);
         }
         final List<UserPrivateDto> dtos = userRepresentationSupport.toPrivateDtos(List.of(user.get()), uriInfo);
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})

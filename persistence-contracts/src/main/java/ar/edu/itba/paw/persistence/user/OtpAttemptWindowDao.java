@@ -6,7 +6,10 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
 
-/** OTP attempt windows keyed by normalized email. */
+/**
+ * OTP attempt windows, one per key: a normalized email, bare or prefixed by what is counted
+ * ({@code login:}, {@code reset:}, {@code issue:}).
+ */
 public interface OtpAttemptWindowDao {
 
     /** The window of {@code emailKey}, expired or not, if it has one. */

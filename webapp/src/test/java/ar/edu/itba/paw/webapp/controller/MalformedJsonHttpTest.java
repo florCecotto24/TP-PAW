@@ -143,7 +143,7 @@ class MalformedJsonHttpTest {
         final String boundary = "ryden-boundary";
         final String body = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"car\"\r\n"
-                + "Content-Type: application/json\r\n\r\n"
+                + "Content-Type: " + VndMediaType.CAR_CREATE_V1_JSON + "\r\n\r\n"
                 + carPart + "\r\n"
                 + "--" + boundary + "--\r\n";
 

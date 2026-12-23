@@ -42,6 +42,7 @@ public final class MessageKeys {
     public static final String RESERVATION_CHAT_ATTACHMENT_REQUIRED = "reservation.chat.attachmentRequired";
     public static final String RESERVATION_CHAT_ATTACHMENT_INVALID = "reservation.chat.attachmentInvalidType";
     public static final String RESERVATION_CHAT_ATTACHMENT_TOO_LARGE = "reservation.chat.attachmentTooLarge";
+    public static final String RESERVATION_CHAT_ATTACHMENT_EMPTY = "reservation.chat.attachmentEmpty";
 
     public static final String REVIEW_NOT_ALLOWED = "review.notAllowed";
     public static final String REVIEW_ALREADY_SUBMITTED = "review.alreadySubmitted";
@@ -121,6 +122,7 @@ public final class MessageKeys {
     public static final String CAR_PUBLISH_CBU_REQUIRED = "car.publish.cbuRequired";
     public static final String CAR_ACTIVATE_CBU_REQUIRED = "car.activate.cbuRequired";
     public static final String CAR_ACTIVATE_IDENTITY_REQUIRED = "car.activate.identityRequired";
+    public static final String CAR_ACTIVATE_INSURANCE_REQUIRED = "car.activate.insuranceRequired";
     public static final String CAR_ACTIVATE_MODEL_REQUIRED = "car.activate.modelRequired";
     public static final String CAR_ACTIVATE_OWNER_BLOCKED = "car.activate.ownerBlocked";
     public static final String CAR_MODEL_ALREADY_SET = "car.model.alreadySet";
@@ -189,6 +191,9 @@ public final class MessageKeys {
 
     /** Generic forbidden (no raw Spring/Jersey message to clients). */
     public static final String ERROR_FORBIDDEN = "error.forbidden";
+    public static final String ERROR_METHOD_NOT_ALLOWED = "error.methodNotAllowed";
+    public static final String ERROR_NOT_ACCEPTABLE = "error.notAcceptable";
+    public static final String ERROR_UNSUPPORTED_MEDIA_TYPE = "error.unsupportedMediaType";
 
     /** Generic not found when the framework exception carries no i18n code. */
     public static final String ERROR_NOT_FOUND = "error.notFound";

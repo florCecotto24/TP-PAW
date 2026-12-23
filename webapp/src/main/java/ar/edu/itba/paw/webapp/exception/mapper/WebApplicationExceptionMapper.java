@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.security.jwt.BearerChallenge;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
@@ -110,6 +111,9 @@ public final class WebApplicationExceptionMapper implements ExceptionMapper<WebA
             case FORBIDDEN -> "error.forbidden";
             case NOT_FOUND -> "error.notFound";
             case BAD_REQUEST -> "error.invalidRequestParameter";
+            case METHOD_NOT_ALLOWED -> MessageKeys.ERROR_METHOD_NOT_ALLOWED;
+            case NOT_ACCEPTABLE -> MessageKeys.ERROR_NOT_ACCEPTABLE;
+            case UNSUPPORTED_MEDIA_TYPE -> MessageKeys.ERROR_UNSUPPORTED_MEDIA_TYPE;
             default -> null;
         };
         if (key == null) {

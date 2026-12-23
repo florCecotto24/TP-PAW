@@ -8,6 +8,7 @@ import javax.validation.Validator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
@@ -123,6 +124,20 @@ class CarPatchFormTest {
 
         // 3.Assert
         Assertions.assertEquals(Set.of(), rejected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"30, true", "31, false"})
+    void testTheMinimumRentalCannotBeLongerThanAReservation(final int days, final boolean accepted) {
+        // 1.Arrange - a reservation is billed 30 days at most
+        final CarPatchForm form = new CarPatchForm();
+        form.setMinimumRentalDays(days);
+
+        // 2.Act
+        final boolean valid = validator.validateProperty(form, "minimumRentalDays").isEmpty();
+
+        // 3.Assert
+        Assertions.assertEquals(accepted, valid);
     }
 
     private Set<String> rejectedFields(final CarPatchForm form) {

@@ -16,7 +16,7 @@ public final class VndMediaType {
     public static final String USER_CREATE_V1_JSON = "application/vnd.paw.user.create.v1+json";
     public static final String USER_PRIVATE_V1_JSON = "application/vnd.paw.user.private.v1+json";
     public static final String USER_PRIVATE_LIST_V1_JSON = "application/vnd.paw.user.private.list.v1+json";
-    /** Name, email and phone, for whoever shares a reservation with the user. Same URN as {@link #USER_V1_JSON}. */
+    /** Name, email, phone and CBU, for whoever shares a reservation with the user. Same URN as {@link #USER_V1_JSON}. */
     public static final String USER_CONTACT_V1_JSON = "application/vnd.paw.user.contact.v1+json";
     /** {@code POST /users} body {@code {"email": …}} that asks for a password-reset code. */
     public static final String USER_PASSWORD_RESET_V1_JSON = "application/vnd.paw.user.password-reset.v1+json";
@@ -25,6 +25,8 @@ public final class VndMediaType {
     public static final String CAR_SUMMARY_V1_JSON = "application/vnd.paw.car.summary.v1+json";
     public static final String CAR_SUMMARY_LIST_V1_JSON = "application/vnd.paw.car.summary.list.v1+json";
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
+    /** The {@code car} part of {@code POST /cars}. */
+    public static final String CAR_CREATE_V1_JSON = "application/vnd.paw.car.create.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */
     public static final String CAR_PRIVATE_V1_JSON = "application/vnd.paw.car.private.v1+json";
     public static final String CAR_PRIVATE_LIST_V1_JSON = "application/vnd.paw.car.private.list.v1+json";
@@ -32,7 +34,10 @@ public final class VndMediaType {
     public static final String CAR_EARNINGS_V1_JSON = "application/vnd.paw.car.earnings.v1+json";
     public static final String AVAILABILITY_V1_JSON = "application/vnd.paw.availability.v1+json";
     public static final String AVAILABILITY_LIST_V1_JSON = "application/vnd.paw.availability.list.v1+json";
-    /** A stored period with the street number of its pickup point: owner and admins only. */
+    /**
+     * A stored period with the street number of its pickup point, for the owner, admins and a rider who paid a
+     * reservation priced with it.
+     */
     public static final String AVAILABILITY_PRIVATE_V1_JSON = "application/vnd.paw.availability.private.v1+json";
     public static final String BRAND_V1_JSON = "application/vnd.paw.brand.v1+json";
     public static final String BRAND_LIST_V1_JSON = "application/vnd.paw.brand.list.v1+json";

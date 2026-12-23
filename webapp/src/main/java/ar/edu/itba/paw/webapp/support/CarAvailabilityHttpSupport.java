@@ -149,9 +149,11 @@ public final class CarAvailabilityHttpSupport {
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
                 carId, availabilityId, toPatch(form));
-        // A period a reservation uses is edited in a new row, so the result may have another URN.
+        // A period a reservation uses is edited in new rows, one per run of days it still decides: the body is the
+        // first one, which may have another URN, and the collection has them all.
         return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
                 .contentLocation(RestUriUtils.carAvailabilityUri(uriInfo, carId, updated.getId()))
+                .link(RestUriUtils.carAvailabilitiesUri(uriInfo, carId), "collection")
                 .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
                 .build();
     }

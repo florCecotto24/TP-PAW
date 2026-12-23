@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.persistence.car;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,6 +24,7 @@ import ar.edu.itba.paw.models.domain.car.FavCarId;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 
@@ -32,17 +35,13 @@ public class FavCarJpaDao implements FavCarDao {
     @PersistenceContext
     private EntityManager em;
 
-    /**
-     * Gives the "from" price of the favourites page in one batch lookup, so the {@code CarCard} page
-     * costs a fixed number of queries.
-     */
-    private final CarAvailabilityDao carAvailabilityDao;
     private final CarCardAssembler cardAssembler;
+    private final Clock clock;
 
     @Autowired
-    public FavCarJpaDao(final CarAvailabilityDao carAvailabilityDao, final CarCardAssembler cardAssembler) {
-        this.carAvailabilityDao = carAvailabilityDao;
+    public FavCarJpaDao(final CarCardAssembler cardAssembler, final Clock clock) {
         this.cardAssembler = cardAssembler;
+        this.clock = clock;
     }
 
     @Override
@@ -206,8 +205,9 @@ public class FavCarJpaDao implements FavCarDao {
     }
 
     /**
-     * The favourited car ids come ordered and paginated from {@link #findFavoriteCarIdsWindow}; the "from" price is
-     * asked to the DAO that owns it and {@link CarCardAssembler} builds the same cards the search returns.
+     * The favourited car ids come ordered and paginated from {@link #findFavoriteCarIdsWindow}; {@link CarFromPrices}
+     * prices the page in one query and {@link CarCardAssembler} builds the same cards the search returns, so a page
+     * costs a fixed number of queries.
      */
     private List<CarCard> loadFavoriteCarCardsWindow(
             final long userId,
@@ -220,7 +220,8 @@ public class FavCarJpaDao implements FavCarDao {
         }
 
         return cardAssembler.assemble(
-                orderedIds, carAvailabilityDao.findMinOfferedDayPriceByCarIds(orderedIds));
+                orderedIds,
+                CarFromPrices.byCarIds(em, orderedIds, LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE))));
     }
 
     private static List<String> toStatusDbValues(final Collection<Car.Status> statuses) {

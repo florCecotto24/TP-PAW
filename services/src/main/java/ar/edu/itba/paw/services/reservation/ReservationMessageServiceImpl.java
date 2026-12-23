@@ -178,11 +178,14 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
             final String contentType,
             final byte[] data) {
         final String trimmedBody = body == null ? "" : body.trim();
-        if (data == null || data.length == 0) {
+        if (data == null) {
             if (trimmedBody.isEmpty()) {
                 throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_ATTACHMENT_REQUIRED);
             }
             return postMessage(senderUserId, reservationId, trimmedBody);
+        }
+        if (data.length == 0) {
+            throw new ReservationMessageException(MessageKeys.RESERVATION_CHAT_ATTACHMENT_EMPTY);
         }
         if (!trimmedBody.isEmpty()) {
             validateBodyLength(trimmedBody);

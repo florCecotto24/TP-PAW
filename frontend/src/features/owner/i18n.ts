@@ -115,7 +115,9 @@ export const ownerI18n = {
           insuranceEmpty: 'El archivo del seguro está vacío.',
           insuranceTooLarge: 'El seguro puede pesar hasta {{insuranceMaxMb}} MB.',
           typeRequired: 'Elegí la categoría del auto.',
-          minimumRentalDaysInvalid: 'Los días mínimos de alquiler deben ser al menos 1.',
+          minimumRentalDaysInvalid: 'Los días mínimos de alquiler deben ser un número entero de al menos 1.',
+          minimumRentalDaysTooLong:
+            'Los días mínimos de alquiler no pueden superar los {{maxRentalDays}}, el máximo de una reserva.',
           notGalleryMedia: 'Solo se permiten imágenes JPG, PNG, GIF o WebP, o videos MP4, WebM o MOV.',
           failed: 'No se pudo publicar el auto.',
         },
@@ -431,7 +433,9 @@ export const ownerI18n = {
           insuranceEmpty: 'The insurance file is empty.',
           insuranceTooLarge: 'Insurance file can be up to {{insuranceMaxMb}} MB.',
           typeRequired: 'Choose the car category.',
-          minimumRentalDaysInvalid: 'Minimum rental days must be at least 1.',
+          minimumRentalDaysInvalid: 'Minimum rental days must be a whole number of at least 1.',
+          minimumRentalDaysTooLong:
+            'Minimum rental days cannot exceed {{maxRentalDays}}, the longest reservation allowed.',
           notGalleryMedia: 'Only JPG, PNG, GIF or WebP images, or MP4, WebM or MOV videos, are allowed.',
           failed: 'Could not publish the car.',
         },

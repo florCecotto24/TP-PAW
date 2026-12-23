@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 
 /** Reviews per reservation and aggregated rating maintenance. */
@@ -42,9 +43,11 @@ public interface ReviewDao {
     Page<Review> findPublicReviewsForCar(long carId, int page, int pageSize);
 
     /**
-     * SQL-paginated rated reviews received by {@code userId} (both directions), hydrated entities.
+     * SQL-paginated rated reviews received by {@code userId}, hydrated entities: the ones received in
+     * {@code recipientRole}, or in both roles when it is {@code null}.
      */
-    Page<Review> findReviewsReceivedByUser(long userId, int page, int pageSize);
+    Page<Review> findReviewsReceivedByUser(
+            long userId, ReservationParticipantRole recipientRole, int page, int pageSize);
 
     /**
      * Average rating left to {@code counterpartyUserId} as owner ({@code counterpartyIsOwner=true})

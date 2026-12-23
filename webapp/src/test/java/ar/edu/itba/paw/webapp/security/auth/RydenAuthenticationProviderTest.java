@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Duration;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -92,7 +91,6 @@ class RydenAuthenticationProviderTest {
         // 1.Arrange
         final User user = storedAccount(HASH, true);
         Mockito.when(passwordLoginService.matchesPassword(user, SECRET)).thenReturn(true);
-        Mockito.when(userService.findRolesForUser(USER_ID)).thenReturn(List.of(UserRole.USER));
 
         // 2.Act
         final Authentication authentication = signIn();
