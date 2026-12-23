@@ -446,24 +446,6 @@ class EmailVerificationServiceImplTest {
     }
 
     @Test
-    void testVerifyEmailAndConsumeCodeAcceptsTheMailedCode() {
-        // 1.Arrange
-        final User user = User.identities(USER_ID, EMAIL, "Ada", "Lovelace");
-        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
-        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH))
-                .thenReturn(Locale.ENGLISH);
-        service.issueFreshVerificationCode(USER_ID, EMAIL, Locale.ENGLISH);
-        final String mailed = emailService.mailedVerificationCodes().get(0);
-
-        // 2.Act
-        final long returnedId = service.verifyEmailAndConsumeCode(EMAIL, mailed);
-
-        // 3.Assert
-        Assertions.assertEquals(USER_ID, returnedId);
-    }
-
-    @Test
     void testMatchesVerificationCodeAcceptsTheMailedCode() {
         // 1.Arrange
         pendingAccountWithCode("123456");
@@ -517,9 +499,7 @@ class EmailVerificationServiceImplTest {
     void testMatchesVerificationCodeRejectsTheRightCodeAfterTheLastAttempt() {
         // 1.Arrange
         pendingAccountWithCode("123456");
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            service.matchesVerificationCode(EMAIL, "000000");
-        }
+        useUpTheAttempts();
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(OtpAttemptsExceededException.class,

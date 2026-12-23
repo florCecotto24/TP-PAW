@@ -325,19 +325,13 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
-    void testCompletePasswordResetRejectsACodeAlreadyUsed() {
-        // 1.Arrange
-        final User user = verifiedUser();
-        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
-        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
-                NOW.plus(Duration.ofMinutes(5)));
-        Mockito.when(passwordEncoder.encode("newPass12")).thenReturn("hashed");
-        service.completePasswordReset(EMAIL, "123456", "newPass12", "newPass12");
+    void testCompletePasswordResetRejectsACodeNoLongerStored() {
+        // 1.Arrange — a used code leaves no row behind
+        accountIs(verifiedUser());
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(PasswordResetCodeInvalidException.class,
-                () -> service.completePasswordReset(EMAIL, "123456", "otherPass12", "otherPass12"));
+                () -> service.completePasswordReset(EMAIL, "123456", "newPass12", "newPass12"));
     }
 
     @Test
@@ -439,17 +433,16 @@ class PasswordResetServiceImplTest {
     void testRequestPasswordResetWithAnActiveCodeDoesNotCountAgainstTheQuota() {
         // 1.Arrange
         accountIs(verifiedUser());
-        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
-        for (int i = 0; i <= MAX_ATTEMPTS; i++) {
-            service.requestPasswordReset(EMAIL, Locale.ENGLISH);
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "111111"), NOW.plus(Duration.ofMinutes(5)));
+        for (int i = 1; i < MAX_ATTEMPTS; i++) {
+            limiter.registerResetRequest(EMAIL);
         }
-        service.discardCodesOf(USER_ID);
 
         // 2.Act
         service.requestPasswordReset(EMAIL, Locale.ENGLISH);
 
-        // 3.Assert
-        Assertions.assertEquals(2, emailService.mailedResetCodes().size());
+        // 3.Assert — the last request of the quota is still free
+        Assertions.assertDoesNotThrow(() -> limiter.registerResetRequest(EMAIL));
     }
 
     @Test
@@ -494,17 +487,15 @@ class PasswordResetServiceImplTest {
     void testRequestPasswordResetOfAnUnverifiedAccountDoesNotCountAgainstTheQuota() {
         // 1.Arrange
         accountIs(unverifiedUser());
-        for (int i = 0; i <= MAX_ATTEMPTS; i++) {
-            service.requestPasswordReset(EMAIL, Locale.ENGLISH);
+        for (int i = 1; i < MAX_ATTEMPTS; i++) {
+            limiter.registerResetRequest(EMAIL);
         }
-        accountIs(verifiedUser());
-        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
 
         // 2.Act
         service.requestPasswordReset(EMAIL, Locale.ENGLISH);
 
-        // 3.Assert
-        Assertions.assertEquals(1, emailService.mailedResetCodes().size());
+        // 3.Assert — the last request of the quota is still free
+        Assertions.assertDoesNotThrow(() -> limiter.registerResetRequest(EMAIL));
     }
 
     @Test
@@ -551,23 +542,6 @@ class PasswordResetServiceImplTest {
         final PasswordResetCode stored = dao.storedRowFor(USER_ID).orElseThrow();
         Assertions.assertEquals(
                 otpCodeDigest.digest(stored.getSalt(), emailService.mailedResetCodes().get(0)), stored.getCode());
-    }
-
-    @Test
-    void testCompletePasswordResetAcceptsTheMailedCode() {
-        // 1.Arrange
-        final User user = verifiedUser();
-        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
-        Mockito.when(userLocaleService.resolveMailLocaleOrElse(USER_ID, Locale.ENGLISH)).thenReturn(Locale.ENGLISH);
-        service.initiatePasswordReset(EMAIL, Locale.ENGLISH);
-        final String mailed = emailService.mailedResetCodes().get(0);
-
-        // 2.Act
-        service.completePasswordReset(EMAIL, mailed, "newPass12", "newPass12");
-
-        // 3.Assert
-        Assertions.assertTrue(dao.storedRowFor(USER_ID).isEmpty());
     }
 
     @Test

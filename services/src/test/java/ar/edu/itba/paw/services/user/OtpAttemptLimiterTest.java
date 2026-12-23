@@ -21,18 +21,20 @@ import org.springframework.dao.DataIntegrityViolationException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.models.domain.user.OtpAttemptWindow;
 import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
+import ar.edu.itba.paw.services.support.InMemoryOtpAttemptWindowDao;
 
 class OtpAttemptLimiterTest {
 
     private static final String EMAIL = "user@example.com";
     private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
 
+    private final InMemoryOtpAttemptWindowDao windows = new InMemoryOtpAttemptWindowDao();
+
     @Test
     void testRegisterAttemptAcceptsTheMaximum() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15));
-        limiter.registerAttempt(EMAIL);
-        limiter.registerAttempt(EMAIL);
+        windows.seedAttempts(EMAIL, NOW, 2);
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15), windows);
 
         // 2.Act / 3.Assert
         Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
@@ -41,10 +43,8 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterAttemptRejectsTheOnePastTheMaximum() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15));
-        limiter.registerAttempt(EMAIL);
-        limiter.registerAttempt(EMAIL);
-        limiter.registerAttempt(EMAIL);
+        windows.seedAttempts(EMAIL, NOW, 3);
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(3, Duration.ofMinutes(15), windows);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
@@ -53,15 +53,14 @@ class OtpAttemptLimiterTest {
     @Test
     void testClearResetsWindow() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(2, Duration.ofMinutes(15));
-        limiter.registerAttempt(EMAIL);
-        limiter.registerAttempt(EMAIL);
+        windows.seedAttempts(EMAIL, NOW, 2);
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(2, Duration.ofMinutes(15), windows);
 
         // 2.Act
         limiter.clear(EMAIL);
 
         // 3.Assert
-        Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
+        Assertions.assertTrue(windows.storedWindowFor(EMAIL).isEmpty());
     }
 
     @Test
@@ -81,10 +80,8 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterAttemptRejectsTheNinthOnTheStoredWindow() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = persistentLimiter(new StoredWindowDao(List.of()));
-        for (int i = 0; i < 8; i++) {
-            limiter.registerAttempt(EMAIL);
-        }
+        windows.seedAttempts(EMAIL, NOW, 8);
+        final OtpAttemptLimiter limiter = persistentLimiter(windows);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerAttempt(EMAIL));
@@ -119,12 +116,8 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterAttemptSaysHowLongTheWindowStillLasts() {
         // 1.Arrange — the window opened 10 of its 15 minutes ago
-        final StoredWindowDao dao = new StoredWindowDao(List.of());
-        final OtpAttemptLimiter limiter = persistentLimiter(dao);
-        dao.window = OtpAttemptWindow.openedAt(EMAIL, NOW.minus(Duration.ofMinutes(10)));
-        for (int i = 1; i < 8; i++) {
-            limiter.registerAttempt(EMAIL);
-        }
+        windows.seedAttempts(EMAIL, NOW.minus(Duration.ofMinutes(10)), 8);
+        final OtpAttemptLimiter limiter = persistentLimiter(windows);
 
         // 2.Act
         final OtpAttemptsExceededException ex = Assertions.assertThrows(
@@ -147,12 +140,8 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterResetRequestRejectsTheSixthOfTheHour() {
         // 1.Arrange
-        final StoredWindowDao dao = new StoredWindowDao(List.of());
-        final OtpAttemptLimiter limiter = persistentLimiter(dao);
-        dao.window = OtpAttemptWindow.openedAt("reset:" + EMAIL, NOW.minus(Duration.ofMinutes(50)));
-        for (int i = 1; i < 5; i++) {
-            limiter.registerResetRequest(EMAIL);
-        }
+        windows.seedAttempts("reset:" + EMAIL, NOW.minus(Duration.ofMinutes(50)), 5);
+        final OtpAttemptLimiter limiter = persistentLimiter(windows);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerResetRequest(EMAIL));
@@ -161,9 +150,9 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterResetRequestCountsApartFromTheAttempts() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(1, Duration.ofMinutes(15));
-        limiter.registerAttempt(EMAIL);
-        limiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL));
+        windows.seedAttempts(EMAIL, NOW, 1);
+        windows.seedAttempts(OtpAttemptLimiter.issuanceKey(EMAIL), NOW, 1);
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(1, Duration.ofMinutes(15), windows);
 
         // 2.Act / 3.Assert
         Assertions.assertDoesNotThrow(() -> limiter.registerResetRequest(EMAIL));
@@ -172,9 +161,8 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterLoginAttemptRejectsTheOnePastTheMaximum() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(2, Duration.ofMinutes(15));
-        limiter.registerLoginAttempt(EMAIL);
-        limiter.registerLoginAttempt(EMAIL);
+        windows.seedAttempts(OtpAttemptLimiter.loginKey(EMAIL), NOW, 2);
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(2, Duration.ofMinutes(15), windows);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(OtpAttemptsExceededException.class, () -> limiter.registerLoginAttempt(EMAIL));
@@ -183,11 +171,11 @@ class OtpAttemptLimiterTest {
     @Test
     void testRegisterLoginAttemptCountsApartFromTheCodes() {
         // 1.Arrange
-        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(1, Duration.ofMinutes(15));
-        limiter.registerLoginAttempt(EMAIL);
+        windows.seedAttempts(EMAIL, NOW, 1);
+        final OtpAttemptLimiter limiter = InMemoryOtpAttempts.limiter(1, Duration.ofMinutes(15), windows);
 
         // 2.Act / 3.Assert
-        Assertions.assertDoesNotThrow(() -> limiter.registerAttempt(EMAIL));
+        Assertions.assertDoesNotThrow(() -> limiter.registerLoginAttempt(EMAIL));
     }
 
     private static List<List<DataAccessException>> concurrentChanges() {
