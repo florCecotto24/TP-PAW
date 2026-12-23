@@ -28,8 +28,8 @@ import ar.edu.itba.paw.util.CarAvailabilityCalendarMath;
 
 import ar.edu.itba.paw.services.reservation.ReservationService;
 /**
- * Read-side service that materialises bookable-day calendars and pricing aggregates from the
- * underlying {@code car_availability} rows.
+ * Read-side service that materialises bookable-day calendars from the underlying
+ * {@code car_availability} rows.
  *
  * It answers "given existing rows + blocking reservations, what does the rider/owner see?";
  * {@code CarAvailabilityServiceImpl} owns the persistence + mutation + publish-flow validations.
@@ -218,10 +218,9 @@ public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalend
     }
 
     /**
-     * Shared core of {@link #computeBookableWallDaysByCarInternal} and the batch path: builds the
-     * bookable wall-day set from already-fetched OFFERED availability rows and blocking
-     * reservations, none while the model of the car waits for approval. Lives here so the per-car and
-     * per-batch paths cannot drift.
+     * Builds the bookable wall-day set from already-fetched availability rows (only OFFERED ones count) and
+     * blocking reservations, none while the model of the car waits for approval. Shared by the date picker of
+     * one car and the batch check of many, so the two cannot drift.
      *
      * In-memory day expansion is intentional and bounded: each availability row is a single
      * period (bookable checks operate on the

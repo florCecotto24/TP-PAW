@@ -433,7 +433,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         Objects.requireNonNull(patch, "patch");
         final Instant now = Instant.now(clock);
         // Defense-in-depth: an edit can extend a window or move it forward, which both re-introduce
-        // bookable days. Withdrawing is left unguarded: it only reduces bookability.
+        // bookable days.
         requireOwnerOfCarNotBlocked(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForStatusWrite(carId);
@@ -608,8 +608,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
     /**
      * Throws {@link CarValidationException} with {@link MessageKeys#CAR_MUTATION_OWNER_BLOCKED} when the
-     * owner of {@code carId} is currently blocked. Used by mutations that could re-introduce a bookable car
-     * (create / edit availability). Reads the car through {@link CarService} and the owner through
+     * owner of {@code carId} is currently blocked. Used to create or edit availability, which could re-introduce
+     * a bookable car, and to withdraw a range of dates. Reads the car through {@link CarService} and the owner through
      * {@link UserService} to respect the "service may only call its own DAO" rule.
      *
      * @throws CarNotFoundException when there is no such car

@@ -15,10 +15,9 @@ import ar.edu.itba.paw.models.dto.car.AvailabilityPatchCommand;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 
 /**
- * Wall-calendar availability segments attached to a car ({@code car_availability} style persistence).
- * Dates are interpreted in the car wall zone when combined with reservation rules elsewhere; this contract only
- * moves rows in and out of storage. Callers own validation and transaction boundaries.
- * Implementations use {@code CarAvailabilityDao} only.
+ * Availability periods of a car ({@code car_availability} rows): publishing, editing, withdrawing and reading them,
+ * and the bookable days they add up to. Dates are wall days of the business zone.
+ * The methods that write check the business rules and are transactional.
  */
 public interface CarAvailabilityService {
 
@@ -66,7 +65,6 @@ public interface CarAvailabilityService {
      */
     Page<CarAvailability> findCurrentByCar(long carId, LocalDate from, LocalDate until, int page, int pageSize);
 
-    /** Batch load: rows for the given car ids whose {@code end_inclusive} is on or after {@code minEndDate}. */
     /**
      * Availability rows for the given car ids whose window reaches {@code minEndDate} or later.
      * When {@code minEndDate} is {@code null}, every row for those cars is returned.
