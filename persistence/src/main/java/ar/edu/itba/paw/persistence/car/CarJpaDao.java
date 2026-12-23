@@ -97,26 +97,6 @@ public class CarJpaDao implements CarDao {
     }
 
     @Override
-    public boolean existsByOwnerAndModel(final long ownerId, final long modelId) {
-        final Long count = (Long) em.createQuery(
-                        "SELECT COUNT(c) FROM Car c WHERE c.owner.id = :ownerId AND c.carModel.id = :modelId")
-                .setParameter("ownerId", ownerId)
-                .setParameter("modelId", modelId)
-                .getSingleResult();
-        return count > 0;
-    }
-
-    @Override
-    public boolean existsByOwnerAndBrand(final long ownerId, final long brandId) {
-        final Long count = (Long) em.createQuery(
-                        "SELECT COUNT(c) FROM Car c WHERE c.owner.id = :ownerId AND c.carModel.brand.id = :brandId")
-                .setParameter("ownerId", ownerId)
-                .setParameter("brandId", brandId)
-                .getSingleResult();
-        return count > 0;
-    }
-
-    @Override
     public Optional<Car> getCarById(final long id) {
         return em.createQuery(
                         "FROM Car c LEFT JOIN FETCH c.carModel m LEFT JOIN FETCH m.brand LEFT JOIN FETCH c.owner WHERE c.id = :id",

@@ -44,12 +44,6 @@ public interface CarService {
             String insuranceContentType,
             byte[] insuranceData);
 
-    /** Whether the user owns a car, in any status, of that catalog model. */
-    boolean ownsCarOfModel(long ownerId, long modelId);
-
-    /** Whether the user owns a car, in any status, of some model of that brand. */
-    boolean ownsCarOfBrand(long ownerId, long brandId);
-
     /** Loads a car by primary key when present. */
     Optional<Car> getCarById(final long id);
 
