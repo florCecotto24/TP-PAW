@@ -64,7 +64,7 @@ public class UserJpaDao implements UserDao {
                 .licenseValidated(false)
                 .identityValidated(false)
                 .userRole(role)
-                .roleAssignedBy(assignedByUserId)
+                .roleAssignedBy(referenceTo(assignedByUserId))
                 .build();
         em.persist(user);
         // Flush now so a unique-constraint violation surfaces here, inside the service's try/catch,
@@ -315,7 +315,7 @@ public class UserJpaDao implements UserDao {
             return;
         }
         user.setUserRole(role);
-        user.setRoleAssignedBy(assignedByUserId);
+        user.setRoleAssignedBy(referenceTo(assignedByUserId));
     }
 
     @Override
@@ -452,5 +452,9 @@ public class UserJpaDao implements UserDao {
             return;
         }
         user.anonymize(deletedAt, unusableHash);
+    }
+
+    private User referenceTo(final Long userId) {
+        return userId == null ? null : em.getReference(User.class, userId);
     }
 }

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.user.EmailVerificationCode;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.persistence.user.EmailVerificationCodeDao;
 
 /**
@@ -22,7 +23,7 @@ public class InMemoryEmailVerificationCodeDao implements EmailVerificationCodeDa
 
     /** Seeds a persisted row, as if a previous issuance had stored it. */
     public void seedCode(final long userId, final String salt, final String code, final Instant expiresAt) {
-        rowsByUserId.put(userId, new EmailVerificationCode(userId, salt, code, expiresAt, Instant.now()));
+        rowsByUserId.put(userId, new EmailVerificationCode(userOf(userId), salt, code, expiresAt, Instant.now()));
     }
 
     public Optional<EmailVerificationCode> storedRowFor(final long userId) {
@@ -46,7 +47,7 @@ public class InMemoryEmailVerificationCodeDao implements EmailVerificationCodeDa
             final String code,
             final Instant expiresAt,
             final Instant createdAt) {
-        rowsByUserId.put(userId, new EmailVerificationCode(userId, salt, code, expiresAt, createdAt));
+        rowsByUserId.put(userId, new EmailVerificationCode(userOf(userId), salt, code, expiresAt, createdAt));
     }
 
     @Override
@@ -78,5 +79,9 @@ public class InMemoryEmailVerificationCodeDao implements EmailVerificationCodeDa
         final int before = rowsByUserId.size();
         rowsByUserId.values().removeIf(row -> row.getExpiresAt().isBefore(now));
         return before - rowsByUserId.size();
+    }
+
+    private static User userOf(final long userId) {
+        return User.identities(userId, "user@test.com", "Test", "User");
     }
 }

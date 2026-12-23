@@ -241,7 +241,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                 .surname(user.getSurname())
                 .authorities(new ArrayList<>(
                         UserRoleAuthorities.fromUserRoles(userService.findRolesForUser(user.getId()))))
-                .roleAssignedBy(user.getRoleAssignedBy().orElse(null))
+                .roleAssignedBy(user.getRoleAssignedById().orElse(null))
                 .passwordVersion(user.getPasswordVersion())
                 .build());
     }

@@ -620,7 +620,7 @@ public class UserServiceImpl implements UserService {
         if (!target.isAdmin()) {
             return;
         }
-        if (granting.getRoleAssignedBy().filter(grantorId -> grantorId == targetUserId).isPresent()) {
+        if (granting.getRoleAssignedById().filter(grantorId -> grantorId == targetUserId).isPresent()) {
             throw new AdminCannotDemoteGrantorException();
         }
         userDao.updateUserRoleAndGrantor(targetUserId, UserRole.USER, null);

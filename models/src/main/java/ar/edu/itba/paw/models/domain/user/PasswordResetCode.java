@@ -4,16 +4,18 @@ import java.time.Instant;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.OneToOne;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
 
-/** Password reset token row (maps {@code password_reset_codes}).
- * Scalar {@code user_id} is intentional: ephemeral OTP rows are inserted/deleted by id only. */
+/** Password reset token row (maps {@code password_reset_codes}). */
 @Entity
 @Table(name = "password_reset_codes")
 public class PasswordResetCode {
@@ -23,8 +25,9 @@ public class PasswordResetCode {
     @SequenceGenerator(name = "password_reset_codes_id_seq", sequenceName = "password_reset_codes_id_seq", allocationSize = 1)
     private long id;
 
-    @Column(name = "user_id", nullable = false)
-    private long userId;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private User user;
 
     @Column(nullable = false, length = 32)
     private String salt;
@@ -43,12 +46,12 @@ public class PasswordResetCode {
     }
 
     public PasswordResetCode(
-            final long userId,
+            final User user,
             final String salt,
             final String code,
             final Instant expiresAt,
             final Instant createdAt) {
-        this.userId = userId;
+        this.user = user;
         this.salt = salt;
         this.code = code;
         this.expiresAt = expiresAt;
@@ -60,7 +63,7 @@ public class PasswordResetCode {
     }
 
     public long getUserId() {
-        return userId;
+        return user.getId();
     }
 
     public String getSalt() {

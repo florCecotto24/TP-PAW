@@ -4,17 +4,18 @@ import java.time.Instant;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
 
-/** One-time email verification token row (maps {@code email_verification_codes}).
- * Scalar {@code user_id} is intentional: ephemeral OTP rows are inserted/deleted by id only;
- * navigating a {@code User} association would not be used by callers. */
+/** One-time email verification token row (maps {@code email_verification_codes}). */
 @Entity
 @Table(name = "email_verification_codes")
 public class EmailVerificationCode {
@@ -24,8 +25,9 @@ public class EmailVerificationCode {
     @SequenceGenerator(name = "email_verification_codes_id_seq", sequenceName = "email_verification_codes_id_seq", allocationSize = 1)
     private long id;
 
-    @Column(name = "user_id", nullable = false)
-    private long userId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Column(nullable = false, length = 32)
     private String salt;
@@ -43,12 +45,12 @@ public class EmailVerificationCode {
     }
 
     public EmailVerificationCode(
-            final long userId,
+            final User user,
             final String salt,
             final String code,
             final Instant expiresAt,
             final Instant createdAt) {
-        this.userId = userId;
+        this.user = user;
         this.salt = salt;
         this.code = code;
         this.expiresAt = expiresAt;
@@ -60,7 +62,7 @@ public class EmailVerificationCode {
     }
 
     public long getUserId() {
-        return userId;
+        return user.getId();
     }
 
     public String getSalt() {

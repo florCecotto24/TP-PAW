@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.user.PasswordResetCode;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.persistence.user.PasswordResetCodeDao;
 
 /**
@@ -29,7 +30,7 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
 
     @Override
     public void deleteForUser(final long userId) {
-        em.createQuery("DELETE FROM PasswordResetCode p WHERE p.userId = :userId")
+        em.createQuery("DELETE FROM PasswordResetCode p WHERE p.user.id = :userId")
                 .setParameter("userId", userId)
                 .executeUpdate();
     }
@@ -41,14 +42,14 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
             final String code,
             final Instant expiresAt,
             final Instant createdAt) {
-        em.persist(new PasswordResetCode(userId, salt, code, expiresAt, createdAt));
+        em.persist(new PasswordResetCode(em.getReference(User.class, userId), salt, code, expiresAt, createdAt));
     }
 
     @Override
     public boolean deleteIfValid(final long userId, final String code, final Instant now) {
         final int n = em.createQuery(
                         "DELETE FROM PasswordResetCode p "
-                                + "WHERE p.userId = :userId AND p.code = :code AND p.expiresAt > :now")
+                                + "WHERE p.user.id = :userId AND p.code = :code AND p.expiresAt > :now")
                 .setParameter("userId", userId)
                 .setParameter("code", code)
                 .setParameter("now", now)
@@ -67,7 +68,7 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
     @Transactional(readOnly = true)
     public Optional<PasswordResetCode> findActiveCode(final long userId, final Instant now) {
         return em.createQuery(
-                        "SELECT p FROM PasswordResetCode p WHERE p.userId = :userId AND p.expiresAt > :now",
+                        "SELECT p FROM PasswordResetCode p WHERE p.user.id = :userId AND p.expiresAt > :now",
                         PasswordResetCode.class)
                 .setParameter("userId", userId)
                 .setParameter("now", now)
@@ -79,7 +80,7 @@ public class PasswordResetCodeJpaDao implements PasswordResetCodeDao {
     @Transactional(readOnly = true)
     public boolean hasActiveCode(final long userId, final Instant now) {
         final Number n = (Number) em.createQuery(
-                        "SELECT COUNT(p) FROM PasswordResetCode p WHERE p.userId = :userId AND p.expiresAt > :now")
+                        "SELECT COUNT(p) FROM PasswordResetCode p WHERE p.user.id = :userId AND p.expiresAt > :now")
                 .setParameter("userId", userId)
                 .setParameter("now", now)
                 .getSingleResult();

@@ -122,7 +122,7 @@ public class AdminServiceImplTest {
                 .forename("New")
                 .surname("Admin")
                 .userRole(UserRole.ADMIN)
-                .roleAssignedBy(10L)
+                .roleAssignedBy(User.identities(10L, "grantor@test.com", "Grant", "Or"))
                 .emailValidated(true)
                 .build();
         Mockito.when(userService.createAdminUserWithEncodedPassword(
@@ -173,7 +173,7 @@ public class AdminServiceImplTest {
                 .forename("Admin")
                 .surname(String.valueOf(id))
                 .userRole(UserRole.ADMIN)
-                .roleAssignedBy(grantorId)
+                .roleAssignedBy(grantorId == null ? null : User.identities(grantorId, "grantor@test.com", "Grant", "Or"))
                 .emailValidated(true)
                 .build();
     }

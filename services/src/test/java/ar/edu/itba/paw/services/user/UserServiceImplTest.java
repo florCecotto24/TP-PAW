@@ -370,7 +370,7 @@ public class UserServiceImplTest {
                 .forename("Ad")
                 .surname("Min")
                 .userRole(UserRole.ADMIN)
-                .roleAssignedBy(grantedBy)
+                .roleAssignedBy(grantedBy == null ? null : User.identities(grantedBy, "grantor@test.com", "Grant", "Or"))
                 .build();
     }
 
@@ -445,7 +445,7 @@ public class UserServiceImplTest {
                 .forename("New")
                 .surname("Admin")
                 .userRole(UserRole.ADMIN)
-                .roleAssignedBy(10L)
+                .roleAssignedBy(User.identities(10L, "grantor@test.com", "Grant", "Or"))
                 .emailValidated(true)
                 .build();
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
@@ -468,7 +468,7 @@ public class UserServiceImplTest {
         Assertions.assertNotNull(result);
         Assertions.assertEquals(99L, result.getId());
         Assertions.assertEquals(UserRole.ADMIN, result.getUserRole());
-        Assertions.assertEquals(10L, result.getRoleAssignedBy().orElse(null));
+        Assertions.assertEquals(10L, result.getRoleAssignedById().orElse(null));
     }
 
     @Test
@@ -563,7 +563,7 @@ public class UserServiceImplTest {
                 .forename("New")
                 .surname("Admin")
                 .userRole(UserRole.ADMIN)
-                .roleAssignedBy(10L)
+                .roleAssignedBy(User.identities(10L, "grantor@test.com", "Grant", "Or"))
                 .emailValidated(true)
                 .build();
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
@@ -585,7 +585,7 @@ public class UserServiceImplTest {
         // 3. Assert: returned user reflects DAO output (admin role, pre-verified email, grantor recorded)
         Assertions.assertEquals(99L, result.getId());
         Assertions.assertEquals(UserRole.ADMIN, result.getUserRole());
-        Assertions.assertEquals(10L, result.getRoleAssignedBy().orElse(null));
+        Assertions.assertEquals(10L, result.getRoleAssignedById().orElse(null));
         Assertions.assertTrue(result.isEmailValidated());
     }
 

@@ -441,7 +441,7 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final User actingAdmin = userService.getUserById(actingAdminId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        actingAdmin.getRoleAssignedBy().ifPresent(grantorId -> {
+        actingAdmin.getRoleAssignedById().ifPresent(grantorId -> {
             if (grantorId == targetUserId) {
                 throw new AdminCannotBlockGrantorException();
             }

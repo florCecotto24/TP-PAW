@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.user.EmailVerificationCode;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.persistence.user.EmailVerificationCodeDao;
 
 /**
@@ -29,7 +30,7 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
 
     @Override
     public void deleteForUser(final long userId) {
-        em.createQuery("DELETE FROM EmailVerificationCode e WHERE e.userId = :userId")
+        em.createQuery("DELETE FROM EmailVerificationCode e WHERE e.user.id = :userId")
                 .setParameter("userId", userId)
                 .executeUpdate();
     }
@@ -41,14 +42,14 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
             final String code,
             final Instant expiresAt,
             final Instant createdAt) {
-        em.persist(new EmailVerificationCode(userId, salt, code, expiresAt, createdAt));
+        em.persist(new EmailVerificationCode(em.getReference(User.class, userId), salt, code, expiresAt, createdAt));
     }
 
     @Override
     public boolean deleteIfValid(final long userId, final String code, final Instant now) {
         final int n = em.createQuery(
                         "DELETE FROM EmailVerificationCode e "
-                                + "WHERE e.userId = :userId AND e.code = :code AND e.expiresAt > :now")
+                                + "WHERE e.user.id = :userId AND e.code = :code AND e.expiresAt > :now")
                 .setParameter("userId", userId)
                 .setParameter("code", code)
                 .setParameter("now", now)
@@ -67,7 +68,7 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
     @Transactional(readOnly = true)
     public List<EmailVerificationCode> findActiveCodes(final long userId, final Instant now) {
         return em.createQuery(
-                        "SELECT e FROM EmailVerificationCode e WHERE e.userId = :userId AND e.expiresAt > :now",
+                        "SELECT e FROM EmailVerificationCode e WHERE e.user.id = :userId AND e.expiresAt > :now",
                         EmailVerificationCode.class)
                 .setParameter("userId", userId)
                 .setParameter("now", now)
@@ -78,7 +79,7 @@ public class EmailVerificationCodeJpaDao implements EmailVerificationCodeDao {
     @Transactional(readOnly = true)
     public boolean hasActiveCode(final long userId, final Instant now) {
         final Number n = (Number) em.createQuery(
-                        "SELECT COUNT(e) FROM EmailVerificationCode e WHERE e.userId = :userId AND e.expiresAt > :now")
+                        "SELECT COUNT(e) FROM EmailVerificationCode e WHERE e.user.id = :userId AND e.expiresAt > :now")
                 .setParameter("userId", userId)
                 .setParameter("now", now)
                 .getSingleResult();
