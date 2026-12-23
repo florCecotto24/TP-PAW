@@ -5,6 +5,7 @@ import AuthenticatedImg from '../media/AuthenticatedImg';
 import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
 import type { GalleryMediaItem } from './CarDetailGalleryGrid';
+import useSessionTokenFallback from './useSessionTokenFallback';
 
 function CarouselMedia({
   item,
@@ -16,10 +17,11 @@ function CarouselMedia({
   label: string;
 }) {
   const { t } = useTranslation();
+  const { withToken, onLinkRefused } = useSessionTokenFallback(item);
   const videoAlt = t('carDetailGalleryModal.videoAlt', { vehicle: label, index: index + 1 });
   const photoAlt = t('carDetailGalleryModal.photoAlt', { vehicle: label, index: index + 1 });
 
-  if (item.video && item.withToken) {
+  if (item.video && withToken) {
     return (
       <AuthenticatedVideo
         src={item.url}
@@ -29,7 +31,7 @@ function CarouselMedia({
       />
     );
   }
-  if (item.withToken) {
+  if (withToken) {
     return (
       <>
         <AuthenticatedImg
@@ -66,6 +68,7 @@ function CarouselMedia({
           aria-label={videoAlt}
           onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
           onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+          onError={onLinkRefused}
         >
           {item.contentType ? <source src={videoPreviewSrc(item.url)} type={item.contentType} /> : null}
         </video>
@@ -81,7 +84,13 @@ function CarouselMedia({
         alt=""
         aria-hidden="true"
       />
-      <img src={item.url} loading="lazy" className="car-detail-carousel-img" alt={photoAlt} />
+      <img
+        src={item.url}
+        loading="lazy"
+        className="car-detail-carousel-img"
+        alt={photoAlt}
+        onError={onLinkRefused}
+      />
     </>
   );
 }
@@ -151,7 +160,7 @@ export default function CarDetailGalleryModal({
             <div className="carousel-inner">
               <div className="carousel-item active">
                 <div className="car-detail-carousel-frame">
-                  <CarouselMedia item={activeItem} index={clampedIndex} label={label} />
+                  <CarouselMedia key={activeItem.url} item={activeItem} index={clampedIndex} label={label} />
                 </div>
               </div>
             </div>

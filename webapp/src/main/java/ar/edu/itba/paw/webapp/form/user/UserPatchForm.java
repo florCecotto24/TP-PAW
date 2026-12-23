@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.form.user;
 
 import ar.edu.itba.paw.webapp.validation.constraint.common.NullOrNotBlank;
+import ar.edu.itba.paw.webapp.validation.constraint.user.NoPunctuation;
 import ar.edu.itba.paw.webapp.validation.constraint.user.OptionalCbu;
 import ar.edu.itba.paw.webapp.validation.constraint.user.PhoneNumber;
 import ar.edu.itba.paw.webapp.validation.constraint.user.SupportedLocaleTag;
@@ -21,10 +22,12 @@ public final class UserPatchForm {
 
     @NullOrNotBlank(message = "{profile.forename.required}")
     @UserValidationMaxLength(kind = Kind.DISPLAY_NAME_PART, messageKey = "validation.profile.forename.maxLength")
+    @NoPunctuation
     private String forename;
 
     @NullOrNotBlank(message = "{profile.surname.required}")
     @UserValidationMaxLength(kind = Kind.DISPLAY_NAME_PART, messageKey = "validation.profile.surname.maxLength")
+    @NoPunctuation
     private String surname;
 
     @PhoneNumber

@@ -18,8 +18,6 @@ public final class MessageKeys {
     /** The reservation named by the request does not exist. */
     public static final String RESERVATION_NOT_FOUND = "reservation.notFound";
 
-    /** {@code GET /reservations} names a rider and an owner at once; it lists one user's reservations. */
-    public static final String RESERVATION_LIST_RIDER_AND_OWNER = "reservation.list.riderAndOwner";
     public static final String RESERVATION_RIDER_DATES_REQUIRED = "reservation.rider.datesRequired";
     public static final String RESERVATION_RIDER_DATES_INVALID_FORMAT = "reservation.rider.datesInvalidFormat";
     public static final String RESERVATION_RIDER_END_NOT_AFTER_START = "reservation.rider.endNotAfterStart";
@@ -213,6 +211,9 @@ public final class MessageKeys {
 
     /** The request conflicts with the current state (for example, a unique constraint hit by a race). */
     public static final String ERROR_CONFLICT = "error.conflict";
+
+    /** The {@code If-Match} of a read names another version of the resource (412). */
+    public static final String ERROR_PRECONDITION_FAILED = "error.preconditionFailed";
 
     /** The request body is not valid JSON or its values do not fit the expected types. */
     public static final String ERROR_MALFORMED_JSON = "error.malformedJson";

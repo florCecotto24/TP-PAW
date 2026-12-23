@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.persistence.car.CarDao;
 
 @Service
 public class CarExhaustionServiceImpl implements CarExhaustionService {
@@ -19,16 +18,16 @@ public class CarExhaustionServiceImpl implements CarExhaustionService {
 
     private static final int BATCH_SIZE = 200;
 
-    private final CarDao carDao;
+    private final CarService carService;
     private final CarAvailabilityService carAvailabilityService;
     private final CarExhaustionRowProcessor carExhaustionRowProcessor;
 
     @Autowired
     public CarExhaustionServiceImpl(
-            final CarDao carDao,
+            final CarService carService,
             final CarAvailabilityService carAvailabilityService,
             final CarExhaustionRowProcessor carExhaustionRowProcessor) {
-        this.carDao = carDao;
+        this.carService = carService;
         this.carAvailabilityService = carAvailabilityService;
         this.carExhaustionRowProcessor = carExhaustionRowProcessor;
     }
@@ -60,7 +59,7 @@ public class CarExhaustionServiceImpl implements CarExhaustionService {
         Long afterId = null;
         int changed = 0;
         while (true) {
-            final List<Long> carIds = carDao.findCarIdsByStatusAfter(status, afterId, BATCH_SIZE);
+            final List<Long> carIds = carService.findCarIdsByStatusAfter(status, afterId, BATCH_SIZE);
             if (carIds.isEmpty()) {
                 return changed;
             }

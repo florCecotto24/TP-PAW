@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
-import java.time.format.DateTimeFormatter;
-
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.review.Review;
@@ -9,8 +7,6 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /** Public review ({@code application/vnd.paw.review.v1+json}). */
 public final class ReviewDto {
-
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private Integer rating;
     private String comment;
@@ -26,7 +22,7 @@ public final class ReviewDto {
         dto.rating = review.getRating().orElse(null);
         dto.comment = review.getComment().orElse(null);
         dto.madeByRider = review.isMadeByRider();
-        dto.createdAt = review.getCreatedAt() == null ? null : ISO_OFFSET.format(review.getCreatedAt());
+        dto.createdAt = RestDateTimes.format(review.getCreatedAt());
         final long reservationId = review.getReservationId();
         final long carId = review.getReservation().getCarId();
         final long riderId = review.getReservation().getRiderId();

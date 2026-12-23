@@ -15,6 +15,6 @@ public final class NoPunctuationValidator implements ConstraintValidator<NoPunct
         if (value == null) {
             return true;
         }
-        return value.matches("^[\\p{L}\\p{M}\\p{N}\\s]*$");
+        return value.matches("^[\\p{L}\\p{M}\\p{N} ]*$");
     }
 }

@@ -63,19 +63,11 @@ public final class UserFavoritesHttpSupport {
         }
         final Page<FavCar> favorites =
                 favCarService.findFavorites(userId, paging.getZeroBasedPage(), paging.getPageSize());
-        if (favorites.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(
-                    uriInfo, paging.getPage(), paging.getPageSize(), favorites.getTotalItems());
-        }
         final List<FavoriteDto> dtos = favorites.getContent().stream()
                 .map(favorite -> FavoriteDto.from(favorite, uriInfo))
                 .collect(Collectors.toList());
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<FavoriteDto>>(dtos) {})
-                .type(VndMediaType.FAVORITE_LIST_V1_JSON)
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, favorites.getTotalItems());
-        PaginationLinks.add(
-                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) favorites.getTotalItems());
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<FavoriteDto>>(dtos) {}, VndMediaType.FAVORITE_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), favorites.getTotalItems());
     }
 
     /** {@code POST}: creates the favorite of the car named by URN in the body; {@code 201} + {@code Location}. */

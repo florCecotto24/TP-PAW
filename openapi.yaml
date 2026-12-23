@@ -89,11 +89,12 @@ info:
     `error.conflict`. El cliente recarga el recurso y vuelve a intentar.
 
     Alcance real: la versión no se expone ni viaja en las representaciones, y
-    los `PUT`/`PATCH` no aceptan `If-Match` (no hay `412 Precondition Failed`).
+    los `PUT`/`PATCH` no leen `If-Match`: una escritura nunca responde `412`.
     El chequeo cubre la ventana dentro de una request; no detecta que un
     cliente escriba a partir de un `GET` viejo hecho en otra request. Los
     `ETag` que devuelven algunos `GET` sirven solo para el GET condicional
-    (`If-None-Match` → `304`), nunca como precondición de una escritura.
+    (`If-None-Match` → `304`, o `If-Match` con otra versión → `412`), nunca como
+    precondición de una escritura.
 
     ## Negociación de contenido
 
@@ -102,10 +103,18 @@ info:
     - Un `Accept` que no admite ninguno de los tipos de la respuesta da
       `406 Not Acceptable` (por ejemplo, `application/json` sobre un recurso
       que solo sirve su tipo propio `vnd.paw`, o sobre un binario que solo
-      sirve imágenes o PDF).
+      sirve imágenes o PDF). En un archivo guardado cuenta el tipo de ese archivo:
+      `image/jpeg` sobre una foto PNG también es un `406`.
     - Un `Content-Type` que la operación no consume da `415 Unsupported Media
       Type` (por ejemplo, `application/json` en vez del tipo `vnd.paw` del
       recurso, o un comprobante que no es imagen ni PDF).
+
+    ## Fechas
+
+    Toda fecha con hora sale en ISO 8601, en UTC y hasta el milisegundo
+    (`2026-12-28T13:00:00Z`), igual en la respuesta de un `POST` que en el `GET`
+    de su `Location`. Las que son sólo un día (`format: date`) son días de
+    Argentina, sin zona.
 
     ## Idioma
 
@@ -476,6 +485,7 @@ paths:
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     put:
       tags: [users, files]
       summary: Subir/reemplazar foto de perfil (self)
@@ -823,6 +833,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
 
   #############################################################################
   # CARS
@@ -854,8 +865,10 @@ paths:
         `Accept` solo selecciona la representación entre las que ofrece cada
         caso y nunca modifica la membresía de la colección: `car.summary` en
         todos los casos (default ante `*/*`) y `car.private` (con patente) solo
-        en el catálogo admin (1). Pedir una representación que el caso no
-        ofrece devuelve `406`.
+        en el catálogo admin (1). Como en `GET /cars/{id}`, pedir `car.private`
+        de autos que no son propios, sin ser admin, devuelve `403` (`401` sin
+        sesión). Quien sí tiene permiso sobre esos autos, o pide otro tipo que
+        el caso no ofrece, recibe `406`.
 
         **Representación embebida (patrón B):** esta URI es la colección
         *principal* de autos (browse, home, mis autos, admin): el body es la
@@ -1020,7 +1033,8 @@ paths:
         "403":
           description: >
             `status` sin `owner` sin ser admin, un `status` distinto de `active` con el `owner` de otro usuario sin ser admin,
-            o `favoriteOf` de otro usuario sin ser admin. Sin sesión, esos mismos casos responden `401`.
+            `favoriteOf` de otro usuario sin ser admin, o un `Accept` que solo admite `car.private` sin ser admin ni
+            el `owner` del filtro. Sin sesión, esos mismos casos responden `401`.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1044,8 +1058,8 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "406":
           description: >
-            El `Accept` no admite ninguna representación de este caso (por ejemplo,
-            `car.private` fuera del catálogo admin).
+            El `Accept` no admite ninguna representación de este caso (por ejemplo, `application/json`, o
+            `car.private` si lo pide un admin fuera de su catálogo o un dueño sobre sus autos).
     post:
       tags: [cars]
       summary: Publicar un auto
@@ -1147,6 +1161,7 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     patch:
       tags: [cars]
       summary: Transiciones de estado y campos editables del auto
@@ -1356,15 +1371,21 @@ paths:
       responses:
         "200":
           description: Período.
+          headers:
+            ETag:
+              description: Versión de la representación (`availability-{id}-{public|private}-{updatedAtMillis}`).
+              schema: { type: string }
           content:
             application/vnd.paw.availability.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     patch:
       tags: [cars]
       summary: Editar un período (owner)
@@ -1383,7 +1404,7 @@ paths:
         required: true
         content:
           application/vnd.paw.availability.v1+json:
-            schema: { $ref: "#/components/schemas/AvailabilityCreateDto" }
+            schema: { $ref: "#/components/schemas/AvailabilityPatchDto" }
       responses:
         "200":
           description: Período editado, con el número de calle.
@@ -1408,8 +1429,14 @@ paths:
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
-            Hay reservas activas en los días que se quitan, o el auto está `deactivated`
-            (`car.invalidStatusTransition`).
+            Hay reservas activas en los días que se quitan (`carAvailability.editConflict`) o en los que se
+            agregan (`carAvailability.publishConflict`), o el auto está `deactivated`
+            (`car.invalidStatusTransition`). Agregar días pide además lo mismo que ofrecer un período: un auto con
+            modelo (`car.activate.modelRequired`) ya validado (`car.create.modelPending`) y en un estado que
+            admita períodos (`car.invalidStatusTransition`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
@@ -1430,6 +1457,9 @@ paths:
           description: >-
             Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`), o el auto está
             `deactivated` (`car.invalidStatusTransition`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   # --- Galería del auto (sub-recurso débil) ---
   /cars/{id}/bookable-segments:
@@ -1591,6 +1621,7 @@ paths:
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     delete:
       tags: [cars, files]
       summary: Quitar item de la galería (owner)
@@ -1786,10 +1817,10 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400":
           description: >
-            Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
-            menor que 1 (`error.invalidPage`), `rider` y `owner` a la vez
-            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde, o un
-            precio negativo, con demasiados dígitos o con `priceMin` mayor que `priceMax`.
+            Un filtro inválido. Un `sort` fuera de la lista, `rider` y `owner` a la vez, un estado
+            desconocido o un precio negativo, con demasiados dígitos o con `priceMin` mayor que
+            `priceMax` responden `ValidationErrorDto`, con el parámetro en `field`; un `page` menor
+            que 1 (`error.invalidPage`) o una URN que no corresponde, `ErrorDto`.
           content:
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
@@ -1858,15 +1889,21 @@ paths:
       responses:
         "200":
           description: Reserva.
+          headers:
+            ETag:
+              description: Versión del detalle completo (`reservation-{id}-{updatedAtMillis}`); el teaser no lo trae.
+              schema: { type: string }
           content:
             application/vnd.paw.reservation.v1+json:
               schema: { $ref: "#/components/schemas/ReservationDto" }
             application/vnd.paw.reservation.summary.v1+json:
               schema: { $ref: "#/components/schemas/ReservationSummaryDto" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     patch:
       tags: [reservations]
       summary: Confirmar el pago, cancelar, marcar el auto devuelto o editar fechas
@@ -2088,7 +2125,12 @@ paths:
               type: object
               properties:
                 body: { type: string }
-                file: { type: string, format: binary }
+                file:
+                  type: string
+                  format: binary
+                  description: >
+                    Imagen, PDF, video, documento de oficina, texto o zip. El nombre no puede tener la
+                    extensión de otra clase de archivo.
       responses:
         "201":
           description: Mensaje enviado.
@@ -2725,6 +2767,11 @@ components:
           schema: { type: string }
         Vary:
           schema: { type: string, example: "Accept, Authorization" }
+    PreconditionFailed:
+      description: 412 — El `If-Match` del pedido no trae el `ETag` actual (`error.preconditionFailed`).
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
     MethodNotAllowed:
       description: 405 — El recurso existe pero el verbo no aplica.
       content:
@@ -2794,7 +2841,7 @@ components:
     NotAcceptable:
       description: >
         406 — El `Accept` no admite ninguno de los tipos que sirve el recurso (por ejemplo,
-        `application/json` sobre un binario).
+        `application/json` sobre un binario, o `application/pdf` sobre un comprobante que es una foto).
     UnsupportedMediaType:
       description: >
         415 — El `Content-Type` del body no es uno de los tipos que consume la operación.
@@ -2802,13 +2849,33 @@ components:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryFile:
-      description: Bytes de un archivo (pdf/imagen/video; content-type detectado).
+      description: Bytes del adjunto, con el tipo con el que se subió.
       content:
-        application/octet-stream:
-          schema: { type: string, format: binary }
         image/*:
           schema: { type: string, format: binary }
         video/*:
+          schema: { type: string, format: binary }
+        application/pdf:
+          schema: { type: string, format: binary }
+        application/msword:
+          schema: { type: string, format: binary }
+        application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+          schema: { type: string, format: binary }
+        application/vnd.ms-excel:
+          schema: { type: string, format: binary }
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema: { type: string, format: binary }
+        application/vnd.ms-powerpoint:
+          schema: { type: string, format: binary }
+        application/vnd.openxmlformats-officedocument.presentationml.presentation:
+          schema: { type: string, format: binary }
+        text/plain:
+          schema: { type: string, format: binary }
+        application/zip:
+          schema: { type: string, format: binary }
+        application/x-zip-compressed:
+          schema: { type: string, format: binary }
+        application/octet-stream:
           schema: { type: string, format: binary }
 
   schemas:
@@ -2895,8 +2962,14 @@ components:
         pictures: { type: string, format: uri }
         availabilities: { type: string, format: uri }
         bookable-segments: { type: string, format: uri }
-        insurance: { type: string, format: uri }
-        earnings: { type: string, format: uri }
+        insurance:
+          type: string
+          format: uri
+          description: "El archivo del seguro. Va siempre; sólo el dueño o un admin pueden seguirlo (401/403), y es 404 si no se cargó ninguno."
+        earnings:
+          type: string
+          format: uri
+          description: "Las ganancias del auto. Va siempre; sólo el dueño o un admin pueden seguirlo (401/403)."
         reservations:
           type: string
           format: uri
@@ -3338,8 +3411,8 @@ components:
       required: [email, forename, surname]
       properties:
         email: { type: string, format: email }
-        forename: { type: string }
-        surname: { type: string }
+        forename: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios." }
+        surname: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios." }
         password: { type: string, format: password, writeOnly: true }
         passwordConfirm: { type: string, format: password, writeOnly: true }
         role:
@@ -3364,8 +3437,8 @@ components:
         email:otp. La autorización depende de cada campo (self vs admin) y de
         la credencial presentada. Los códigos se piden con POST /users.
       properties:
-        forename: { type: string, minLength: 1, maxLength: 50 }
-        surname: { type: string, minLength: 1, maxLength: 50 }
+        forename: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
+        surname: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
         phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
         birthDate: { type: string, format: date }
         about: { type: string, maxLength: 500, description: Vacío lo borra. }
@@ -3538,9 +3611,23 @@ components:
 
     AvailabilityCreateDto:
       type: object
-      required: [startDate, endDate, dayPrice, startPointStreet, neighborhoodUri, checkInTime, checkOutTime]
+      required: [startDate, endDate, dayPrice, startPointStreet, neighborhoodUri]
       properties:
-        kind: { type: string, enum: [offered], default: offered, description: Solo en el POST. }
+        kind: { type: string, enum: [offered], default: offered }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        dayPrice: { type: number }
+        startPointStreet: { type: string, maxLength: 50 }
+        startPointNumber: { type: string, maxLength: 10 }
+        neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
+        checkInTime: { type: string, default: "10:00" }
+        checkOutTime: { type: string, default: "20:00" }
+
+    AvailabilityPatchDto:
+      type: object
+      description: Edición parcial de un período. Tiene que venir al menos un campo.
+      minProperties: 1
+      properties:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }

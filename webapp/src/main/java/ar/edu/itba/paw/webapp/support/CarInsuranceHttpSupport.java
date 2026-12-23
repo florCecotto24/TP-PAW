@@ -6,6 +6,7 @@ import java.io.InputStream;
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -37,9 +38,9 @@ public final class CarInsuranceHttpSupport {
         this.uploadLimitResolver = uploadLimitResolver;
     }
 
-    public Response download(final long carId) {
+    public Response download(final long carId, final Request request) {
         return carService.findCarInsuranceDocument(carId)
-                .map(this::sensitiveBinary)
+                .map(content -> sensitiveBinary(request, content))
                 .orElseThrow(NotFoundException::new);
     }
 
@@ -65,10 +66,10 @@ public final class CarInsuranceHttpSupport {
         return Response.noContent().build();
     }
 
-    private Response sensitiveBinary(final BinaryContent content) {
+    private static Response sensitiveBinary(final Request request, final BinaryContent content) {
         final String name = content.getFileName() == null || content.getFileName().isBlank()
                 ? BinaryContentResponses.fallbackFileName("insurance", content.getContentType())
                 : content.getFileName();
-        return CacheableBinaryResponses.sensitive(content, name);
+        return CacheableBinaryResponses.sensitive(request, content, name);
     }
 }

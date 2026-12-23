@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.dto.Page;
@@ -236,30 +237,51 @@ public class CarAvailabilityServiceImplTest {
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
     }
 
-    private void givenOwnerNotBlocked() {
-        final Car car = Mockito.mock(Car.class);
-        Mockito.when(car.getOwnerId()).thenReturn(5L);
+    private Car givenOwnerNotBlocked() {
+        final Car car = car(CAR_ID);
         final User owner = Mockito.mock(User.class);
         Mockito.when(owner.isBlocked()).thenReturn(false);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(owner));
+        return car;
+    }
+
+    /** The car of an owner in good standing, with a model and that status. */
+    private Car givenTheCarOfTheOwnerIs(final Car.Status status) {
+        final Car car = givenOwnerNotBlocked();
+        car.setStatus(status);
+        car.setCarModel(model(true));
+        return car;
     }
 
     private void givenOwnerWithCbu() {
-        final Car car = Mockito.mock(Car.class);
-        Mockito.when(car.getOwnerId()).thenReturn(5L);
+        final Car car = car(CAR_ID);
         final User owner = User.identities(5L, "o@test.com", "O", "O");
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(owner));
         Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
     }
 
+    private static CarModel model(final boolean validated) {
+        return CarModel.builder()
+                .id(1L)
+                .brand(CarBrand.builder().id(1L).name("Toyota").validated(true).build())
+                .name("Corolla")
+                .type(Car.Type.SEDAN)
+                .validated(validated)
+                .build();
+    }
+
     private void givenOwnerCanPublish(final int minimumRentalDays) {
-        final Car car = Mockito.mock(Car.class);
-        Mockito.when(car.getOwnerId()).thenReturn(5L);
-        Mockito.when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
-        Mockito.when(car.getCarModel()).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
-        Mockito.when(car.getMinimumRentalDays()).thenReturn(minimumRentalDays);
+        final Car car = Car.builder()
+                .id(CAR_ID)
+                .owner(User.identities(5L, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .minimumRentalDays(minimumRentalDays)
+                .build();
+        car.setCarModel(model(true));
         final User owner = Mockito.mock(User.class);
         Mockito.when(owner.isBlocked()).thenReturn(false);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
@@ -356,6 +378,86 @@ public class CarAvailabilityServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(updated, result);
+    }
+
+    @Test
+    public void testExtendingAPeriodOverDaysWithActiveReservationsIsAConflict() {
+        // 1. Arrange - a newer period takes over the last days of an older one a reservation was priced with
+        final CarAvailability period = row(2L, aug(1), aug(9), NEWER);
+        givenCarRows(row(1L, aug(10), aug(20), OLDER), period);
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 2L)).thenReturn(Optional.of(period));
+        givenTheCarOfTheOwnerIs(Car.Status.ACTIVE);
+        givenReservationFromThe12thToThe14thWhenLookingUpThe10thToThe15th();
+
+        // 2. Act
+        final ReservationConflictException ex = Assertions.assertThrows(ReservationConflictException.class,
+                () -> carAvailabilityService.editAvailability(
+                        CAR_ID, 2L, AvailabilityPatchCommand.builder().endDate(aug(15)).build()));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_PUBLISH_CONFLICT, ex.getMessageCode());
+    }
+
+    @Test
+    public void testThePriceOfAPeriodWithActiveReservationsOnItsOwnDaysCanStillChange() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period);
+        givenLockedPeriod(period, false);
+        givenOwnerNotBlocked();
+        final CarAvailability updated = givenUpdate(period, aug(1), aug(31));
+
+        // 2. Act - no day is added or dropped, so reservations are not looked up
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                CAR_ID, 1L, editTo(aug(1), aug(31)));
+
+        // 3. Assert
+        Assertions.assertSame(updated, result);
+    }
+
+    @Test
+    public void testExtendingAPeriodOfACarAnAdminPausedIsRejected() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(9), OLDER);
+        givenCarRows(period);
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
+        givenTheCarOfTheOwnerIs(Car.Status.ADMIN_PAUSED);
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.editAvailability(
+                        CAR_ID, 1L, AvailabilityPatchCommand.builder().endDate(aug(15)).build()));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_INVALID_STATUS_TRANSITION, ex.getMessageCode());
+    }
+
+    @Test
+    public void testExtendingAPeriodOfACarWithAPendingModelIsRejected() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(9), OLDER);
+        givenCarRows(period);
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
+        final Car car = givenTheCarOfTheOwnerIs(Car.Status.ACTIVE);
+        car.setCarModel(model(false));
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.editAvailability(
+                        CAR_ID, 1L, AvailabilityPatchCommand.builder().endDate(aug(15)).build()));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_CREATE_MODEL_PENDING, ex.getMessageCode());
+    }
+
+    private void givenReservationFromThe12thToThe14thWhenLookingUpThe10thToThe15th() {
+        final BlockingReservationProjection reservation = Mockito.mock(BlockingReservationProjection.class);
+        Mockito.when(reservation.getStartDate()).thenReturn(OffsetDateTime.parse("2030-08-12T10:00:00-03:00"));
+        Mockito.when(reservation.getEndDate()).thenReturn(OffsetDateTime.parse("2030-08-14T18:00:00-03:00"));
+        Mockito.when(reservationService.findBlockingReservationsByCarIdInRange(
+                        CAR_ID, OffsetDateTime.parse("2030-08-10T00:00:00-03:00"),
+                        OffsetDateTime.parse("2030-08-16T00:00:00-03:00")))
+                .thenReturn(List.of(reservation));
     }
 
     @Test
@@ -542,9 +644,7 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange - an admin rejects the model while the publication waits for the lock
         givenOwnerWithCbu();
         Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
-        final Car withoutModel = Mockito.mock(Car.class);
-        Mockito.when(withoutModel.getOwnerId()).thenReturn(5L);
-        Mockito.when(withoutModel.getCarModel()).thenReturn(Optional.empty());
+        final Car withoutModel = car(CAR_ID);
         Mockito.doAnswer(lock -> {
             Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(withoutModel));
             return null;
@@ -564,8 +664,7 @@ public class CarAvailabilityServiceImplTest {
         givenOwnerWithCbu();
         Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
         final Car car = carService.getCarById(CAR_ID).orElseThrow();
-        Mockito.when(car.getCarModel()).thenReturn(Optional.of(Mockito.mock(CarModel.class)));
-        Mockito.when(car.isModelPendingValidation()).thenReturn(true);
+        car.setCarModel(model(false));
 
         // 2. Act
         final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
@@ -835,8 +934,7 @@ public class CarAvailabilityServiceImplTest {
     public void testAddingAPeriodToACarOfSomeoneElseIsNotFound() {
         // 1. Arrange - user 6 may publish, but the car is of user 5
         final User stranger = User.identities(6L, "s@test.com", "S", "S");
-        final Car car = Mockito.mock(Car.class);
-        Mockito.when(car.getOwnerId()).thenReturn(5L);
+        final Car car = car(CAR_ID);
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
         Mockito.when(userService.getUserById(5L)).thenReturn(Optional.of(User.identities(5L, "o@test.com", "O", "O")));
         Mockito.when(userService.getUserById(6L)).thenReturn(Optional.of(stranger));

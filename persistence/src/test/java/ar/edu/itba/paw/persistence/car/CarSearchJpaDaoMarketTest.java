@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assertions;
@@ -14,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 
 /** The home rows, the similar cars and the market prices of {@link CarSearchJpaDao}. */
@@ -262,13 +263,15 @@ class CarSearchJpaDaoMarketTest extends CarSearchDaoTestSupport {
     }
 
     @Test
-    void testFindActiveDayPricesForBrandModelPairsLeavesOutACarWithEveryDayWithdrawn() {
+    void testFindActiveDayPriceMarketInsightsByCarIdsLeavesOutACarWithEveryDayWithdrawn() {
         // 1. Arrange
         final long modelId = insertModel("Toyota", "Corolla");
-        final long offeredId = insertCar(
+        final long listedId = insertCar(
                 ownerId, "COR001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-        final long withdrawnId = insertCar(
+        final long offeredId = insertCar(
                 ownerId, "COR002", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long withdrawnId = insertCar(
+                ownerId, "COR003", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
         final OffsetDateTime t = OffsetDateTime.parse("2026-04-01T10:00:00Z");
         insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "100.00", "offered", t);
         insertAvailability(withdrawnId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "10.00", "offered", t);
@@ -276,76 +279,58 @@ class CarSearchJpaDaoMarketTest extends CarSearchDaoTestSupport {
                 t.plusDays(1));
 
         // 2. Act
-        final List<CarModelPriceSample> samples =
-                dao.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla"));
+        final Map<Long, CarPriceMarketInsight> insights =
+                dao.findActiveDayPriceMarketInsightsByCarIds(List.of(listedId));
 
         // 3. Assert
-        Assertions.assertEquals(List.of(offeredId),
-                samples.stream().map(CarModelPriceSample::getCarId).collect(Collectors.toList()));
+        Assertions.assertEquals(1L, insights.get(listedId).getSampleCount());
+        Assertions.assertEquals(0, new BigDecimal("100.00").compareTo(insights.get(listedId).getMinPrice()));
     }
 
     @Test
-    void testFindActiveDayPricesForBrandModelPairsReturnsOneRowPerEligibleCarAcrossPairs() {
-        // 1. Arrange — same fixture shape as the single-pair insight test, but requesting both
-        // brand/model pairs in one batched call.
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Toyota", true);
-        final long toyotaBrandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Toyota");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                toyotaBrandId, "Corolla", true, "SEDAN");
-        final long corollaModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Corolla");
-
-        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Ford", true);
-        final long fordBrandId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_brands WHERE name = ?", Long.class, "Ford");
-        jdbcTemplate.update(
-                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, ?, ?, ?)",
-                fordBrandId, "Ka", true, "HATCHBACK");
-        final long kaModelId = jdbcTemplate.queryForObject(
-                "SELECT id FROM car_models WHERE name = ?", Long.class, "Ka");
-
+    void testFindActiveDayPriceMarketInsightsByCarIdsAggregatesTheOtherCarsOfEachModel() {
+        // 1. Arrange
+        final long corollaModelId = insertModel("Toyota", "Corolla");
+        final long kaModelId = insertModel("Ford", "Ka");
         final long corollaAId = insertCar(
-                ownerId, "COR001", corollaModelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+                ownerId, "COR001", corollaModelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
         final long corollaBId = insertCar(
-                ownerId, "COR002", corollaModelId,
-                2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
+                ownerId, "COR002", corollaModelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.AUTOMATIC);
+        final long corollaCId = insertCar(
+                ownerId, "COR003", corollaModelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
         final long kaId = insertCar(
-                ownerId, "KA0001", kaModelId,
-                2018, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
-
+                ownerId, "KA0001", kaModelId, 2018, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
         final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
         insertOfferedAvailability(corollaAId, new BigDecimal("80.00"), t);
         insertOfferedAvailability(corollaAId, new BigDecimal("50.00"), t.plusDays(1));
         insertOfferedAvailability(corollaBId, new BigDecimal("120.00"), t);
+        insertOfferedAvailability(corollaCId, new BigDecimal("70.00"), t);
         insertOfferedAvailability(kaId, new BigDecimal("200.00"), t);
 
-        // 2. Act — one call for both pairs at once.
-        final List<CarModelPriceSample> samples =
-                dao.findActiveDayPricesForBrandModelPairs(List.of("Toyota", "Ford"), List.of("Corolla", "Ka"));
+        // 2. Act
+        final Map<Long, CarPriceMarketInsight> insights =
+                dao.findActiveDayPriceMarketInsightsByCarIds(List.of(corollaAId, corollaBId, kaId));
 
-        // 3. Assert — one row per eligible car (its per-car MIN(day_price)), across both pairs.
-        Assertions.assertEquals(3, samples.size());
-        final var byCarId = samples.stream()
-                .collect(Collectors.toMap(CarModelPriceSample::getCarId, s -> s));
-        Assertions.assertEquals(0, new BigDecimal("50.00").compareTo(byCarId.get(corollaAId).getMinPrice()));
-        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(byCarId.get(corollaBId).getMinPrice()));
-        Assertions.assertEquals(0, new BigDecimal("200.00").compareTo(byCarId.get(kaId).getMinPrice()));
-        Assertions.assertEquals("Ka", byCarId.get(kaId).getModel());
+        // 3. Assert: each car against the others of its model; the only Ka has nothing to compare with.
+        Assertions.assertEquals(Set.of(corollaAId, corollaBId), insights.keySet());
+        final CarPriceMarketInsight ofCorollaA = insights.get(corollaAId);
+        Assertions.assertEquals(2L, ofCorollaA.getSampleCount());
+        Assertions.assertEquals(0, new BigDecimal("70.00").compareTo(ofCorollaA.getMinPrice()));
+        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(ofCorollaA.getMaxPrice()));
+        Assertions.assertEquals(0, new BigDecimal("95.00").compareTo(ofCorollaA.getAveragePrice()));
+        Assertions.assertEquals(0, new BigDecimal("50.00").compareTo(insights.get(corollaBId).getMinPrice()));
+        Assertions.assertEquals(0, new BigDecimal("70.00").compareTo(insights.get(corollaBId).getMaxPrice()));
     }
 
     @Test
-    void testFindActiveDayPricesForBrandModelPairsReturnsEmptyForEmptyInput() {
-        // 1. Arrange — no fixtures needed.
+    void testFindActiveDayPriceMarketInsightsByCarIdsIsEmptyForNoCars() {
+        // 1. Arrange: no fixtures needed.
 
         // 2. Act
-        final List<CarModelPriceSample> samples =
-                dao.findActiveDayPricesForBrandModelPairs(List.of(), List.of());
+        final Map<Long, CarPriceMarketInsight> insights = dao.findActiveDayPriceMarketInsightsByCarIds(List.of());
 
         // 3. Assert
-        Assertions.assertTrue(samples.isEmpty());
+        Assertions.assertTrue(insights.isEmpty());
     }
 
     /**

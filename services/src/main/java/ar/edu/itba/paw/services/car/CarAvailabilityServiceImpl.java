@@ -395,16 +395,10 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         // Serialize against concurrent booking before the overlap check + OFFERED writes.
         carService.lockForStatusWrite(carId);
         final Car car = requireCar(carId);
-        if (car.getOwnerId() != ownerUserId) {
+        if (!car.isOwnedBy(ownerUserId)) {
             throw new CarNotFoundException(carId);
         }
-        requireApprovedModel(car);
-        // Publishing availability is only meaningful for listings that can return to the market
-        // (ACTIVE, PAUSED or UNAVAILABLE). DEACTIVATED / LACK_DOC / ADMIN_PAUSED must be restored first.
-        // Bookable-segments and POST /reservations still require ACTIVE.
-        if (!STATUSES_THAT_OFFER_DAYS.contains(car.getStatus())) {
-            throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
-        }
+        requireCarThatOffersDays(car);
         rejectIfReservationsOverlapAnyChunkByCar(
                 carId,
                 periodsToDateRanges(input.periods()),
@@ -463,8 +457,17 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         if (newDays.isEmpty()) {
             throw new CarValidationException(MessageKeys.CAR_AVAILABILITY_EDIT_HIDDEN);
         }
+        // Only the days the period gains are published now: the rest of an edit stays open on any car that is not
+        // deactivated.
+        final SortedSet<LocalDate> addedDays = new TreeSet<>(newDays);
+        addedDays.removeAll(CarAvailabilityCalendarMath.daysBetween(old.getStartInclusive(), old.getEndInclusive()));
+        if (!addedDays.isEmpty()) {
+            requireCarThatOffersDays(requireCar(carId));
+        }
         rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(droppedDays),
                 MessageKeys.CAR_AVAILABILITY_EDIT_CONFLICT);
+        rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(addedDays),
+                MessageKeys.CAR_AVAILABILITY_PUBLISH_CONFLICT);
 
         // A period a reservation was priced with is that reservation's pickup snapshot (address, times):
         // it never changes in place. New terms go in a new row on top of it.
@@ -628,12 +631,20 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         }
     }
 
-    private static void requireApprovedModel(final Car car) {
+    /**
+     * Days are only offered on a car with an approved model that can return to the market (ACTIVE, PAUSED or
+     * UNAVAILABLE); DEACTIVATED, LACK_DOC and ADMIN_PAUSED cars must be restored first. Booking them still requires
+     * ACTIVE.
+     */
+    private static void requireCarThatOffersDays(final Car car) {
         if (car.getCarModel().isEmpty()) {
             throw new CarValidationException(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED);
         }
         if (car.isModelPendingValidation()) {
             throw new CarValidationException(MessageKeys.CAR_CREATE_MODEL_PENDING);
+        }
+        if (!STATUSES_THAT_OFFER_DAYS.contains(car.getStatus())) {
+            throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
         }
     }
 

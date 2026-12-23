@@ -18,7 +18,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
  *     .pageSize(pageSize)
  *     .carStatusFilters(statuses)
  *     .textQuery(q)
- *     .sortBy("date").sortDirection("desc")
+ *     .sortOrder(SortOrder.NEWEST)
  *     .prioritizeRefundPending(true)
  *     .build();
  * }
@@ -40,7 +40,7 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
 
     private OwnerCarSearchCriteria(final Builder b) {
         super(b.page, b.pageSize, b.carTypes, b.transmissions, b.powertrains,
-                b.minPrice, b.maxPrice, b.minimumRatings, b.sortBy, b.sortDirection);
+                b.minPrice, b.maxPrice, b.minimumRatings, b.sortOrder);
         this.ownerId = b.ownerId;
         this.carStatusFilters = b.carStatusFilters == null ? List.of() : List.copyOf(b.carStatusFilters);
         this.textQuery = b.textQuery != null && !b.textQuery.isBlank() ? b.textQuery.trim() : null;
@@ -91,8 +91,7 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
         private BigDecimal minPrice;
         private BigDecimal maxPrice;
         private List<MinimumRating> minimumRatings;
-        private String sortBy = "date";
-        private String sortDirection = "desc";
+        private SortOrder sortOrder = SortOrder.NEWEST;
         private boolean prioritizeRefundPending;
 
         private Builder(final long ownerId) {
@@ -149,13 +148,8 @@ public final class OwnerCarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder sortBy(final String sortBy) {
-            this.sortBy = sortBy;
-            return this;
-        }
-
-        public Builder sortDirection(final String sortDirection) {
-            this.sortDirection = sortDirection;
+        public Builder sortOrder(final SortOrder sortOrder) {
+            this.sortOrder = sortOrder;
             return this;
         }
 

@@ -25,7 +25,7 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
 
     private ReservationSearchCriteria(final Builder b) {
         super(b.page, b.pageSize, b.carTypes, b.transmissions, b.powertrains,
-                b.minPrice, b.maxPrice, b.minimumRatings, b.sortBy, b.sortDirection);
+                b.minPrice, b.maxPrice, b.minimumRatings, b.sortOrder);
         this.ownerId = b.ownerId;
         this.riderId = b.riderId;
         this.carId = b.carId;
@@ -76,8 +76,7 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
         private BigDecimal minPrice;
         private BigDecimal maxPrice;
         private List<MinimumRating> minimumRatings;
-        private String sortBy = "date";
-        private String sortDirection = "desc";
+        private SortOrder sortOrder = SortOrder.NEWEST;
 
         private Builder() {
         }
@@ -147,13 +146,8 @@ public final class ReservationSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder sortBy(final String sortBy) {
-            this.sortBy = sortBy;
-            return this;
-        }
-
-        public Builder sortDirection(final String sortDirection) {
-            this.sortDirection = sortDirection;
+        public Builder sortOrder(final SortOrder sortOrder) {
+            this.sortOrder = sortOrder;
             return this;
         }
 

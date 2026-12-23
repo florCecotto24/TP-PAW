@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -14,14 +13,12 @@ import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
  */
 public final class ReservationSummaryDto {
 
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-
     private String startDate;
     private String endDate;
     private String status;
     private BigDecimal totalPrice;
-    private Boolean paymentRefundRequired;
-    private Boolean hasRefundReceipt;
+    private boolean paymentRefundRequired;
+    private boolean hasRefundReceipt;
     private ReservationLinksDto links;
 
     public ReservationSummaryDto() {
@@ -29,8 +26,8 @@ public final class ReservationSummaryDto {
 
     public static ReservationSummaryDto fromCard(final ReservationCard card, final UriInfo uriInfo) {
         final ReservationSummaryDto dto = new ReservationSummaryDto();
-        dto.startDate = ISO_OFFSET.format(card.getStartDate());
-        dto.endDate = ISO_OFFSET.format(card.getEndDate());
+        dto.startDate = RestDateTimes.format(card.getStartDate());
+        dto.endDate = RestDateTimes.format(card.getEndDate());
         dto.status = ReservationRestEnums.toRestName(card.getStatus());
         dto.totalPrice = card.getTotalPrice();
         dto.paymentRefundRequired = card.isPaymentRefundRequired();
@@ -71,19 +68,19 @@ public final class ReservationSummaryDto {
         this.totalPrice = totalPrice;
     }
 
-    public Boolean getPaymentRefundRequired() {
+    public boolean getPaymentRefundRequired() {
         return paymentRefundRequired;
     }
 
-    public void setPaymentRefundRequired(final Boolean paymentRefundRequired) {
+    public void setPaymentRefundRequired(final boolean paymentRefundRequired) {
         this.paymentRefundRequired = paymentRefundRequired;
     }
 
-    public Boolean getHasRefundReceipt() {
+    public boolean getHasRefundReceipt() {
         return hasRefundReceipt;
     }
 
-    public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
+    public void setHasRefundReceipt(final boolean hasRefundReceipt) {
         this.hasRefundReceipt = hasRefundReceipt;
     }
 

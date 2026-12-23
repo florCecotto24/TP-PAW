@@ -22,6 +22,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.persistence.config.TestClock;
 
 /** Reservation rows: locked writes, lists and overlaps. */
@@ -429,6 +430,25 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
+    void testApplyAdminCarPauseCancellationMovesTheUpdateTimeOfAPaidPending() {
+        // 1. Arrange
+        final OffsetDateTime before = OffsetDateTime.parse("2026-01-10T12:00:00Z");
+        final long reservationId = insertReservation("pending", false, null, null);
+        jdbcTemplate.update(
+                "UPDATE reservations SET payment_receipt_file_id = ?, updated_at = ? WHERE id = ?",
+                insertStoredFile("paid.pdf"), before, reservationId);
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertTrue(jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId)
+                .isAfter(before));
+    }
+
+    @Test
     void testUpdateParticipantCancellationWithRefundMetaNoOpWhenPendingHasReceipt() {
         // 1. Arrange
         final long receiptId = insertStoredFile("race.pdf");
@@ -820,7 +840,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         jdbcTemplate.update("UPDATE reservations SET total_price = 200 WHERE id = ?", middle);
         jdbcTemplate.update("UPDATE reservations SET total_price = 300 WHERE id = ?", dearest);
         final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
-                .riderId(riderId).page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
+                .riderId(riderId).page(1).pageSize(2).sortOrder(SortOrder.PRICE_ASC).build();
 
         // 2. Act
         final Page<ReservationCard> page = dao.getRiderReservationCards(secondPageOfTwo);
@@ -837,7 +857,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         insertReservation("pending", false, null, null);
         insertReservation("pending", false, null, null);
         final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
-                .riderId(riderId).page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
+                .riderId(riderId).page(1).pageSize(2).sortOrder(SortOrder.PRICE_ASC).build();
 
         // 2. Act
         final Page<ReservationCard> page = dao.getRiderReservationCards(secondPageOfTwo);
@@ -916,7 +936,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         insertPricedReservation("100");
         insertPricedReservation("200");
         final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
-                .ownerId(ownerId).page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
+                .ownerId(ownerId).page(1).pageSize(2).sortOrder(SortOrder.PRICE_ASC).build();
 
         // 2. Act
         final Page<ReservationCard> page = dao.getOwnerReservationCards(secondPageOfTwo);
@@ -981,7 +1001,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         insertPricedReservation("100");
         insertPricedReservation("200");
         final ReservationSearchCriteria secondPageOfTwo = ReservationSearchCriteria.builder()
-                .page(1).pageSize(2).sortBy("price").sortDirection("asc").build();
+                .page(1).pageSize(2).sortOrder(SortOrder.PRICE_ASC).build();
 
         // 2. Act
         final Page<ReservationCard> page = dao.findAllReservationCards(secondPageOfTwo);

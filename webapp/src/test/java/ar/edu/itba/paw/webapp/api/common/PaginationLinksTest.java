@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.webapp.api.common;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Set;
 
+import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -58,6 +60,37 @@ class PaginationLinksTest {
 
         // 3.Assert
         Assertions.assertTrue(builder.build().getLink("prev").getUri().getQuery().contains("page=4"));
+    }
+
+    @Test
+    void testAPageWithItemsCarriesTheTotalAndTheLinks() {
+        // 1.Arrange
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getRequestUri()).thenReturn(URI.create(REQUEST));
+
+        // 2.Act
+        final Response response =
+                PaginationLinks.page(new GenericEntity<List<String>>(List.of("car")) {}, uriInfo, 2, 10, 35);
+
+        // 3.Assert
+        Assertions.assertEquals(200, response.getStatus());
+        Assertions.assertEquals("35", response.getHeaderString(PaginationLinks.TOTAL_COUNT_HEADER));
+        Assertions.assertNotNull(response.getLink("next"));
+    }
+
+    @Test
+    void testAPageWithoutItemsIsANoContentWithoutTheTotal() {
+        // 1.Arrange
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getRequestUri()).thenReturn(URI.create(REQUEST));
+
+        // 2.Act
+        final Response response =
+                PaginationLinks.page(new GenericEntity<List<String>>(List.of()) {}, uriInfo, 9, 10, 35);
+
+        // 3.Assert
+        Assertions.assertEquals(204, response.getStatus());
+        Assertions.assertNull(response.getHeaderString(PaginationLinks.TOTAL_COUNT_HEADER));
     }
 
     @Test

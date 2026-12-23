@@ -1,11 +1,15 @@
 package ar.edu.itba.paw.webapp.api.common;
 
+import java.util.Collection;
+
+import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
 /**
- * RFC 5988 {@code Link} pagination headers ({@code rel=first|prev|next|last}).
+ * The answers of the paginated collections: the {@value #TOTAL_COUNT_HEADER} header and the RFC 5988 {@code Link}
+ * headers ({@code rel=first|prev|next|last}).
  */
 public final class PaginationLinks {
 
@@ -53,6 +57,39 @@ public final class PaginationLinks {
             final int pageSize,
             final long totalItems) {
         final Response.ResponseBuilder builder = Response.noContent();
+        add(builder, uriInfo, page, pageSize, (int) totalItems);
+        return builder.build();
+    }
+
+    /**
+     * The answer for one page of a collection: a 200 with its items, the {@value #TOTAL_COUNT_HEADER} header and the
+     * page links, or the 204 of {@link #emptyPage} when the page has no items. The {@code @Produces} of the resource
+     * method says the media type of the body.
+     */
+    public static Response page(
+            final GenericEntity<? extends Collection<?>> items,
+            final UriInfo uriInfo,
+            final int page,
+            final int pageSize,
+            final long totalItems) {
+        return page(items, null, uriInfo, page, pageSize, totalItems);
+    }
+
+    /** Like the other {@code page}, naming the media type of the body; {@code null} leaves it to the resource. */
+    public static Response page(
+            final GenericEntity<? extends Collection<?>> items,
+            final String mediaType,
+            final UriInfo uriInfo,
+            final int page,
+            final int pageSize,
+            final long totalItems) {
+        if (items.getEntity().isEmpty()) {
+            return emptyPage(uriInfo, page, pageSize, totalItems);
+        }
+        final Response.ResponseBuilder builder = Response.ok(items).header(TOTAL_COUNT_HEADER, totalItems);
+        if (mediaType != null) {
+            builder.type(mediaType);
+        }
         add(builder, uriInfo, page, pageSize, (int) totalItems);
         return builder.build();
     }

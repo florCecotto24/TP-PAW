@@ -4,9 +4,8 @@ import { createRoot } from 'react-dom/client';
 import 'bootstrap/dist/css/bootstrap.min.css';
 // The build trims this sheet to the bi-* names written whole in src (build/bootstrapIconsSubset.ts).
 import 'bootstrap-icons/font/bootstrap-icons.css';
-// Self-hosted variable fonts: Vite fingerprints the woff2 files; unicode-range loads only the subsets in use.
-import '@fontsource-variable/montserrat/wght.css';
-import '@fontsource-variable/encode-sans/wght.css';
+// Self-hosted variable fonts: Vite fingerprints the woff2 files; only the alphabets of the two languages.
+import './styles/fonts.css';
 // Before styles/components/*.css, which override it for the inline calendars.
 import 'flatpickr/dist/flatpickr.css';
 import './styles/components/forms-and-modals.css';

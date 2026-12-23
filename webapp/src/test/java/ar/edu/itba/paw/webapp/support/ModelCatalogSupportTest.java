@@ -21,6 +21,7 @@ import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
@@ -65,8 +66,14 @@ class ModelCatalogSupportTest {
         final long modelId = 7L;
         Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(modelOfBrand(3L)));
         final long excludeCarId = 55L;
-        final Car car = Mockito.mock(Car.class);
-        Mockito.when(car.getStatus()).thenReturn(Car.Status.PAUSED);
+        final Car car = Car.builder()
+                .id(excludeCarId)
+                .owner(User.identities(10L, "owner@example.com", "Owner", "User"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(Car.Status.PAUSED)
+                .build();
         Mockito.when(carService.getCarById(excludeCarId)).thenReturn(Optional.of(car));
 
         // 2.Act / 3.Assert: the same 404 as a car that does not exist

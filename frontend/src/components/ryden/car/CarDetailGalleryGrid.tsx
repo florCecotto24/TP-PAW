@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import AuthenticatedImg from '../media/AuthenticatedImg';
 import AuthenticatedVideo from '../media/AuthenticatedVideo';
 import { paintVideoPoster, videoPreviewSrc } from '../media/videoPoster';
+import useSessionTokenFallback from './useSessionTokenFallback';
 
 export interface GalleryMediaItem {
   /** Original bytes: the full-screen modal. */
@@ -10,7 +11,7 @@ export interface GalleryMediaItem {
   previewUrl?: string;
   video?: boolean;
   contentType?: string;
-  /** The bytes need the session token (a car that is not active): fetched, not linked. */
+  /** The bytes are known to need the session token (a car that is not active): fetched, not linked. */
   withToken?: boolean;
 }
 
@@ -36,6 +37,7 @@ function GalleryTile({
   onOpenAtIndex?: (index: number) => void;
 }) {
   const { t } = useTranslation();
+  const { withToken, onLinkRefused } = useSessionTokenFallback(item);
   const name = t(item.video ? 'carDetailGallery.videoTile' : 'carDetailGallery.photoTile', {
     n: index + 1,
     total,
@@ -50,7 +52,7 @@ function GalleryTile({
     >
       {item.video ? (
         <>
-          {item.withToken ? (
+          {withToken ? (
             <AuthenticatedVideo
               src={item.url}
               className="ry-gallery-tile__media"
@@ -68,6 +70,7 @@ function GalleryTile({
               aria-hidden="true"
               onLoadedMetadata={(ev) => paintVideoPoster(ev.currentTarget)}
               onLoadedData={(ev) => paintVideoPoster(ev.currentTarget)}
+              onError={onLinkRefused}
             />
           )}
           <span className="ry-gallery-tile__play" aria-hidden="true">
@@ -77,10 +80,15 @@ function GalleryTile({
             {t('carDetailGallery.videoBadge')}
           </span>
         </>
-      ) : item.withToken ? (
+      ) : withToken ? (
         <AuthenticatedImg src={item.url} size="medium" className="ry-gallery-tile__media" alt="" />
       ) : (
-        <img src={item.previewUrl ?? item.url} className="ry-gallery-tile__media" alt="" />
+        <img
+          src={item.previewUrl ?? item.url}
+          className="ry-gallery-tile__media"
+          alt=""
+          onError={onLinkRefused}
+        />
       )}
     </button>
   );
@@ -109,6 +117,7 @@ export default function CarDetailGalleryGrid({
     <div className={`ry-gallery ry-gallery--n${shown.length}`}>
       <div className="ry-gallery__main">
         <GalleryTile
+          key={shown[0].url}
           item={shown[0]}
           index={0}
           total={total}

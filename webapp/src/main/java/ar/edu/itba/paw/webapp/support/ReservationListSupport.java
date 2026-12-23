@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -11,7 +10,6 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
@@ -29,8 +27,6 @@ import ar.edu.itba.paw.webapp.form.reservation.ReservationListQueryForm;
 @Component
 public final class ReservationListSupport {
 
-    private static final String DEFAULT_HUB_SORT = "date,desc";
-
     private final ReservationService reservationService;
     private final AdminService adminService;
 
@@ -43,9 +39,6 @@ public final class ReservationListSupport {
     public Response listForViewer(
             final ReservationListQueryForm query, final PaginationParams paging, final UriInfo uriInfo) {
         final ReservationSearchCriteria criteria = criteriaOf(query, paging);
-        if (criteria.getRiderId() != null && criteria.getOwnerId() != null) {
-            throw new BadRequestException(MessageKeys.RESERVATION_LIST_RIDER_AND_OWNER);
-        }
         final Page<ReservationCard> resultPage;
         // Who may ask for each branch is checked by @PreAuthorize (ReservationResourceAccess#canListReservations).
         if (criteria.getRiderId() != null) {
@@ -60,7 +53,6 @@ public final class ReservationListSupport {
 
     private static ReservationSearchCriteria criteriaOf(
             final ReservationListQueryForm query, final PaginationParams paging) {
-        final String[] order = toHubSort(query.getSort()).split(",");
         return ReservationSearchCriteria.builder()
                 .riderId(query.getRiderId())
                 .ownerId(query.getOwnerId())
@@ -75,41 +67,18 @@ public final class ReservationListSupport {
                 .textQuery(query.getQ())
                 .page(paging.getZeroBasedPage())
                 .pageSize(paging.getPageSize())
-                .sortBy(order[0])
-                .sortDirection(order[1])
+                .sortOrder(RestReservationSortMapper.toSortOrder(query.getSort()))
                 .build();
     }
 
     public Response pagedReservations(
             final Page<ReservationCard> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
-        }
         final List<ReservationSummaryDto> summaries = page.getContent().stream()
                 .map(card -> ReservationSummaryDto.fromCard(card, uriInfo))
                 .collect(Collectors.toList());
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<ReservationSummaryDto>>(summaries) {})
-                .type(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON)
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, page.getTotalItems());
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
-        return builder.build();
-    }
-
-    /** The list order of a {@code sort} query param; one the collection does not document is a 400. */
-    static String toHubSort(final String sort) {
-        if (sort == null || sort.isBlank() || "recent".equalsIgnoreCase(sort)) {
-            return DEFAULT_HUB_SORT;
-        }
-        if ("oldest".equalsIgnoreCase(sort)) {
-            return "date,asc";
-        }
-        if ("price_asc".equalsIgnoreCase(sort)) {
-            return "price,asc";
-        }
-        if ("price_desc".equalsIgnoreCase(sort)) {
-            return "price,desc";
-        }
-        throw new BadRequestException(MessageKeys.ERROR_UNKNOWN_SORT);
+        return PaginationLinks.page(
+                new GenericEntity<List<ReservationSummaryDto>>(summaries) {},
+                VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
     }
 }

@@ -36,15 +36,8 @@ public final class NeighborhoodCatalogSupport {
         final List<NeighborhoodDto> dtos = neighborhoodPage.getContent().stream()
                 .map(neighborhood -> NeighborhoodDto.from(neighborhood, uriInfo))
                 .collect(Collectors.toList());
-        if (dtos.isEmpty()) {
-            return PaginationLinks.emptyPage(
-                    uriInfo, paging.getPage(), paging.getPageSize(), neighborhoodPage.getTotalItems());
-        }
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<NeighborhoodDto>>(dtos) {})
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, neighborhoodPage.getTotalItems());
-        PaginationLinks.add(
-                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) neighborhoodPage.getTotalItems());
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<NeighborhoodDto>>(dtos) {},
+                uriInfo, paging.getPage(), paging.getPageSize(), neighborhoodPage.getTotalItems());
     }
 
     public Response get(final long id, final UriInfo uriInfo) {

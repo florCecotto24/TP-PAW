@@ -111,19 +111,11 @@ public final class UserCollectionSupport {
         final Page<User> usersPage = adminService.listUsers(
                 paging.getZeroBasedPage(), paging.getPageSize(), blocked,
                 UserRole.fromPersistenceName(role).orElse(null), query);
-        if (usersPage.getContent().isEmpty()) {
-            // No match, or a page past the last one: a 204 whose links lead back to the pages with accounts.
-            return PaginationLinks.emptyPage(
-                    uriInfo, paging.getPage(), paging.getPageSize(), usersPage.getTotalItems());
-        }
         final List<UserPrivateDto> dtos =
                 userRepresentationSupport.toPrivateDtos(usersPage.getContent(), uriInfo);
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})
-                .type(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, usersPage.getTotalItems());
-        PaginationLinks.add(
-                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) usersPage.getTotalItems());
-        return builder.build();
+        return PaginationLinks.page(
+                new GenericEntity<List<UserPrivateDto>>(dtos) {}, VndMediaType.USER_PRIVATE_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), usersPage.getTotalItems());
     }
 
     /** A deleted account keeps a placeholder address ({@code deleted-<id>@invalid}) that is nobody's email. */

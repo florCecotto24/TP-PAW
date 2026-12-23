@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -53,6 +54,7 @@ class CarListSupportTest {
     private static final List<Variant> ADMIN_CATALOG_VARIANTS =
             Variant.mediaTypes(CAR_SUMMARY, CAR_PRIVATE).build();
     private static final List<Variant> SUMMARY_ONLY_VARIANTS = Variant.mediaTypes(CAR_SUMMARY).build();
+    private static final List<Variant> PRIVATE_ONLY_VARIANTS = Variant.mediaTypes(CAR_PRIVATE).build();
 
     @Mock
     private CarService carService;
@@ -144,21 +146,40 @@ class CarListSupportTest {
 
 
     @Test
-    void testPublicBrowseRejectsPrivateRepresentation() {
+    void testPublicBrowseRejectsAnUnknownRepresentation() {
         // 1.Arrange
         Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
+        Mockito.when(request.selectVariant(PRIVATE_ONLY_VARIANTS)).thenReturn(null);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(NotAcceptableException.class, () -> listCars("q", null, null));
     }
 
     @Test
-    void testOwnerFleetRejectsPrivateRepresentation() {
+    void testPublicBrowseForbidsThePrivateRepresentation() {
+        // 1.Arrange
+        stubPrivateAccept();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class, () -> listCars("q", null, null));
+    }
+
+    @Test
+    void testTheCarsOfAnotherOwnerForbidThePrivateRepresentation() {
+        // 1.Arrange
+        stubPrivateAccept();
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AccessDeniedException.class, () -> listCars("owner", "/users/7", viewer(5L)));
+    }
+
+    @Test
+    void testTheCarsOfTheViewerDoNotOfferThePrivateRepresentation() {
         // 1.Arrange
         Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(NotAcceptableException.class, () -> listCars("owner", "/users/7", null));
+        Assertions.assertThrows(NotAcceptableException.class, () -> listCars("owner", "/users/7", viewer(7L)));
     }
 
     @Test
@@ -268,6 +289,12 @@ class CarListSupportTest {
                 .build();
         Mockito.when(adminService.listCars(statuses, 0, pageSize))
                 .thenReturn(new Page<>(List.of(new CarWithCover(car, null)), 0, pageSize, 1L));
+    }
+
+    private void stubPrivateAccept() {
+        Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS)).thenReturn(null);
+        Mockito.when(request.selectVariant(PRIVATE_ONLY_VARIANTS))
+                .thenReturn(new Variant(CAR_PRIVATE, (String) null, null));
     }
 
     private void stubAdminRequest() {

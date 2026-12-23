@@ -141,6 +141,40 @@ class OwnerCarsHttpTest {
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testAnotherUserCannotAskForThePrivateType(final boolean ofTheOwner) throws Exception {
+        // 1.Arrange — the cars of the owner, and the public search
+
+        // 2.Act
+        final MockHttpServletResponse response = listPrivate(ofTheOwner, STRANGER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testThePrivateTypeWithoutASessionIsUnauthorized() throws Exception {
+        // 1.Arrange — the public search
+
+        // 2.Act
+        final MockHttpServletResponse response = listPrivate(false, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @Test
+    void testAnAdminOutsideTheCatalogGetsNoPrivateType() throws Exception {
+        // 1.Arrange — the public search, which only has summaries
+
+        // 2.Act
+        final MockHttpServletResponse response = listPrivate(false, ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());
+    }
+
     @Test
     void testTheActiveCarsOfABlockedOwnerAreNotListed() throws Exception {
         // 1.Arrange
@@ -174,6 +208,16 @@ class OwnerCarsHttpTest {
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
                 request -> request.setQueryString("owner=" + URLEncoder.encode(owner, StandardCharsets.UTF_8)
                         + (status.isEmpty() ? "" : "&status=" + status)));
+    }
+
+    /** The cars of the owner, or the public search, asked for with the plate. */
+    private MockHttpServletResponse listPrivate(final boolean ofTheOwner, final String signedInAs) throws Exception {
+        final String owner = URLEncoder.encode("/users/" + idOf(OWNER), StandardCharsets.UTF_8);
+        return api.get(
+                "/cars",
+                VndMediaType.CAR_PRIVATE_LIST_V1_JSON,
+                signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
+                request -> request.setQueryString(ofTheOwner ? "owner=" + owner : null));
     }
 
     private static List<String> statuses(final MockHttpServletResponse response) throws Exception {

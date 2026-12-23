@@ -76,7 +76,8 @@ public class CarController {
     // for that user or an admin) / similarTo=<car URN> (active
     // cars similar to that one) / favoriteOf=<user URN> (that user's favorites, self or admin only)
     // / neither (public browse, active-only). Accept only picks the representation among the ones each branch offers
-    // (car.summary everywhere, car.private only in the admin catalog). Who may use each filter is
+    // (car.summary everywhere, car.private only in the admin catalog; whoever does not manage the listed
+    // cars gets a 403 for it, as in the item). Who may use each filter is
     // checked on the query params by @PreAuthorize (CarResourceAccess#canListCars).
     @GET
     @Produces({VndMediaType.CAR_SUMMARY_LIST_V1_JSON, VndMediaType.CAR_PRIVATE_LIST_V1_JSON})

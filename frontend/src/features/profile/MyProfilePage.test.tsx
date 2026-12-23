@@ -7,13 +7,14 @@ import RequireAuth from '../../components/RequireAuth';
 import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import MyProfilePage from './MyProfilePage';
-import { deleteProfilePicture, fetchUser, uploadProfilePicture } from './api';
+import { deleteProfilePicture, fetchUser, patchUser, uploadProfilePicture } from './api';
 import type { UserDto } from './types';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   deleteProfilePicture: vi.fn(),
   fetchUser: vi.fn(),
+  patchUser: vi.fn(),
   uploadProfilePicture: vi.fn(),
 }));
 
@@ -174,6 +175,26 @@ describe('MyProfilePage', () => {
 
     // 3.Assert
     expect(screen.getByLabelText('Nombre')).toBeInTheDocument();
+  });
+
+  it('testARejectedNameReadsNextToItsField', async () => {
+    // 1.Arrange
+    answerOnlyTheExpectedCalls(`${USER_URI}/profile-picture?v=1`);
+    vi.mocked(patchUser).mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        message: 'Validation failed.',
+        errors: [{ field: 'forename', message: 'Sin caracteres especiales.' }],
+      }),
+    );
+    renderProfile('/my-profile?edit=profile');
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: '<b>Ada</b>' } });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('profile.common.save') }));
+
+    // 3.Assert
+    expect(await screen.findByText('Sin caracteres especiales.')).toBeTruthy();
   });
 
   it('testOpensPasswordFormWhenUrlRequestsPasswordEdit', () => {

@@ -139,10 +139,10 @@ public class CarServiceImpl implements CarService {
         try {
             return carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
         } catch (final EmptyResultDataAccessException ex) {
-            throw new CarModelNotFoundException(carModelId, ex);
+            throw CarModelNotFoundException.wrapping(carModelId, ex);
         } catch (final DataIntegrityViolationException ex) {
             if (isForeignKeyViolation(ex)) {
-                throw new CarModelNotFoundException(carModelId, ex);
+                throw CarModelNotFoundException.wrapping(carModelId, ex);
             }
             throw DuplicatePlateException.wrapping(plate, ex);
         }
@@ -230,6 +230,19 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Long> findCarIdsByStatusAfter(final Car.Status status, final Long afterId, final int limit) {
+        return carDao.findCarIdsByStatusAfter(status, afterId, limit);
+    }
+
+    @Override
+    @Transactional
+    public boolean updateCarStatusIfCurrent(
+            final long carId, final Car.Status newStatus, final Car.Status expected) {
+        return carDao.updateCarStatusIfCurrent(carId, newStatus, expected);
+    }
+
+    @Override
     @Transactional
     public void lockForStatusWrite(final long carId) {
         carDao.getCarById(carId).ifPresent(car -> {
@@ -275,7 +288,7 @@ public class CarServiceImpl implements CarService {
     public Car.Status toggleCarStatus(final long ownerId, final long carId) {
         lockForStatusWrite(carId);
         final Optional<Car> carOpt = carDao.getCarById(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
+        if (carOpt.isEmpty() || !carOpt.get().isOwnedBy(ownerId)) {
             throw new CarValidationException(MessageKeys.CAR_NOT_FOUND);
         }
         final Car car = carOpt.get();
@@ -325,7 +338,7 @@ public class CarServiceImpl implements CarService {
         // is found below, or it sees the car DEACTIVATED and is rejected.
         carDao.lockForReservationWrite(carId);
         final Optional<Car> carOpt = carDao.getCarById(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId
+        if (carOpt.isEmpty() || !carOpt.get().isOwnedBy(ownerId)
                 || carOpt.get().getStatus() == Car.Status.DEACTIVATED) {
             throw new CarNotFoundException(carId);
         }
@@ -398,7 +411,7 @@ public class CarServiceImpl implements CarService {
             carDao.updateModel(carId, modelId);
         } catch (final DataIntegrityViolationException ex) {
             if (isForeignKeyViolation(ex)) {
-                throw new CarModelNotFoundException(modelId, ex);
+                throw CarModelNotFoundException.wrapping(modelId, ex);
             }
             throw ex;
         }
@@ -463,7 +476,7 @@ public class CarServiceImpl implements CarService {
     /** An admin sees every car, so what they may not do is forbidden; for anyone else the car does not exist. */
     private static void assertOwnerChangesStatus(
             final Car car, final long actingUserId, final boolean actingUserIsAdmin) {
-        if (car.getOwnerId() != actingUserId) {
+        if (!car.isOwnedBy(actingUserId)) {
             throw new CarValidationException(
                     actingUserIsAdmin ? MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN : MessageKeys.CAR_NOT_FOUND);
         }
@@ -582,7 +595,7 @@ public class CarServiceImpl implements CarService {
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
         // Lock before reading the previous insurance id: a concurrent replacement waits and sees ours.
         final Optional<Car> carOpt = carDao.getCarByIdForUpdate(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
+        if (carOpt.isEmpty() || !carOpt.get().isOwnedBy(ownerId)) {
             throw new CarNotFoundException(carId);
         }
         final Car car = carOpt.get();
@@ -612,7 +625,7 @@ public class CarServiceImpl implements CarService {
     public void clearCarInsuranceDocument(final long ownerId, final long carId) {
         // Lock before reading the previous insurance id (same as the upload).
         final Optional<Car> carOpt = carDao.getCarByIdForUpdate(carId);
-        if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
+        if (carOpt.isEmpty() || !carOpt.get().isOwnedBy(ownerId)) {
             throw new CarNotFoundException(carId);
         }
         final Car car = carOpt.get();

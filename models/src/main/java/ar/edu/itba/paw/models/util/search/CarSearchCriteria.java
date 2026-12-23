@@ -39,7 +39,7 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
 
     private CarSearchCriteria(final Builder b) {
         super(b.page, b.uiPageSize, b.carTypes, b.transmissions, b.powertrains,
-                b.minPrice, b.maxPrice, b.minimumRatings, b.sortBy, b.sortDirection);
+                b.minPrice, b.maxPrice, b.minimumRatings, b.sortOrder);
         this.query = b.query != null && !b.query.isBlank() ? b.query.trim() : null;
         this.availabilityRangeStart = b.availabilityRangeStart;
         this.availabilityRangeEndExclusive = b.availabilityRangeEndExclusive;
@@ -72,8 +72,7 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
         private int page;
         /** Items per UI page (controller-supplied). {@code 0} falls back to {@code 1} via base normalisation. */
         private int uiPageSize;
-        private String sortBy = "date";
-        private String sortDirection = "desc";
+        private SortOrder sortOrder = SortOrder.NEWEST;
         private LocalDate browseWallDate;
         private List<Long> neighborhoodIds = List.of();
         private YearMonth flexibleMonth;
@@ -131,13 +130,8 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder sortBy(final String sortBy) {
-            this.sortBy = sortBy;
-            return this;
-        }
-
-        public Builder sortDirection(final String sortDirection) {
-            this.sortDirection = sortDirection;
+        public Builder sortOrder(final SortOrder sortOrder) {
+            this.sortOrder = sortOrder;
             return this;
         }
 

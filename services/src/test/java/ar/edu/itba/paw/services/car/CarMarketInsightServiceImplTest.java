@@ -22,7 +22,6 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
@@ -153,8 +152,9 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
-                .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00"))));
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightsByCarIds(List.of(5L)))
+                .thenReturn(Map.of(5L, new CarPriceMarketInsight(
+                        new BigDecimal("8000.00"), new BigDecimal("8000.00"), new BigDecimal("8000.00"), 1)));
 
         // 2. Act
         final Map<Long, ConsumerCarCardMarketContext> contexts =
@@ -170,8 +170,8 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
-                .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 5L, new BigDecimal("9000.00"))));
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightsByCarIds(List.of(5L)))
+                .thenReturn(Map.of());
 
         // 2. Act
         final Map<Long, ConsumerCarCardMarketContext> contexts =
@@ -187,10 +187,9 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
-                .thenReturn(List.of(
-                        new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00")),
-                        new CarModelPriceSample("Toyota", "Corolla", 7L, new BigDecimal("12000.00"))));
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightsByCarIds(List.of(5L)))
+                .thenReturn(Map.of(5L, new CarPriceMarketInsight(
+                        new BigDecimal("8000.00"), new BigDecimal("12000.00"), new BigDecimal("10000.00"), 2)));
 
         // 2. Act
         final Map<Long, ConsumerCarCardMarketContext> contexts =
@@ -202,7 +201,7 @@ class CarMarketInsightServiceImplTest {
     }
 
     @Test
-    void testResolveConsumerPriceMarketContextsIssuesOneDaoCallForMultipleCardsSharingModel() {
+    void testResolveConsumerPriceMarketContextsGivesEachCardItsOwnFigures() {
         // 1. Arrange
         final CarCard cardA = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
@@ -210,11 +209,12 @@ class CarMarketInsightServiceImplTest {
         final CarCard cardB = CarCard.builder()
                 .carId(6L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("11000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
-                .thenReturn(List.of(
-                        new CarModelPriceSample("Toyota", "Corolla", 5L, new BigDecimal("9000.00")),
-                        new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("11000.00")),
-                        new CarModelPriceSample("Toyota", "Corolla", 7L, new BigDecimal("10000.00"))));
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightsByCarIds(List.of(5L, 6L)))
+                .thenReturn(Map.of(
+                        5L, new CarPriceMarketInsight(
+                                new BigDecimal("10000.00"), new BigDecimal("11000.00"), new BigDecimal("10500.00"), 2),
+                        6L, new CarPriceMarketInsight(
+                                new BigDecimal("9000.00"), new BigDecimal("10000.00"), new BigDecimal("9500.00"), 2)));
 
         // 2. Act
         final Map<Long, ConsumerCarCardMarketContext> contexts =
@@ -230,10 +230,9 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
-                .thenReturn(List.of(
-                        new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00")),
-                        new CarModelPriceSample("Toyota", "Corolla", 7L, new BigDecimal("12000.00"))));
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightsByCarIds(List.of(5L)))
+                .thenReturn(Map.of(5L, new CarPriceMarketInsight(
+                        new BigDecimal("8000.00"), new BigDecimal("12000.00"), new BigDecimal("10000.00"), 2)));
 
         // 2. Act
         final Page<CarCardWithMarket> page =

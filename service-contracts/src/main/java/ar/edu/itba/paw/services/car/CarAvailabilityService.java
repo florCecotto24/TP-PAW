@@ -179,7 +179,8 @@ public interface CarAvailabilityService {
      * value the period has once the car is locked, so two edits of different fields at the same time both stay.
      * The resulting terms are validated: order of the dates, check-in and check-out times, a neighborhood, the
      * rider pickup lead (skipped when the start is unchanged) and the publish horizon. Days a newer row decides
-     * keep it.
+     * keep it. The days the period gains are published: they need the car {@link #createListing} needs (an approved
+     * model and a status that takes periods) and cannot hold an active reservation.
      *
      * The row changes in place, so it keeps its URN and its precedence, unless a reservation was priced with
      * it (its pickup snapshot): then OFFERED rows with the new terms go on top of it, and the first of them is

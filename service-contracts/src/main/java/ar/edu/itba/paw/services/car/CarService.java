@@ -258,4 +258,16 @@ public interface CarService {
      *  the approval commits, an {@link Car.Status#UNAVAILABLE} one with bookable days leaves that status, as
      *  {@link #republishIfBookable} does. */
     List<Car> markModelValidated(long modelId);
+
+    /**
+     * Up to {@code limit} ids of the cars in that status with an id greater than {@code afterId} ({@code null} to
+     * start), by ascending id: the pages of the daily sweep.
+     */
+    List<Long> findCarIdsByStatusAfter(Car.Status status, Long afterId, int limit);
+
+    /**
+     * Moves the car to {@code newStatus} only if it is in {@code expected}, read again under its lock; {@code true}
+     * when it did. It checks nothing else: the caller decides.
+     */
+    boolean updateCarStatusIfCurrent(long carId, Car.Status newStatus, Car.Status expected);
 }

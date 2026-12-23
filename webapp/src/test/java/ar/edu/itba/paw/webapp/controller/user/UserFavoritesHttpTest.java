@@ -476,6 +476,19 @@ class UserFavoritesHttpTest {
         assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "fav_cars"));
     }
 
+    @Test
+    void testAFavoriteReadsTheSameAsWhenItWasCreated() throws Exception {
+        // 1.Arrange
+        final MockHttpServletResponse created = add(RIDER, basic(RIDER), carUri(freeCarId));
+
+        // 2.Act
+        final MockHttpServletResponse read =
+                api.get(favorites(RIDER) + "/" + freeCarId, VndMediaType.FAVORITE_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(json(created), json(read));
+    }
+
     private MockHttpServletResponse add(final String owner, final String authorization, final String car)
             throws Exception {
         return api.post(favorites(owner), VndMediaType.FAVORITE_V1_JSON, "{\"car\":\"" + car + "\"}",

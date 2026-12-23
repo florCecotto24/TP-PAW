@@ -31,6 +31,7 @@ import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.persistence.car.CarCoverPictures;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
@@ -365,7 +366,7 @@ public class ReservationJpaDao implements ReservationDao {
                 + "JOIN cars c ON c.id = r.car_id "
                 + "WHERE r.rider_id = :riderId ");
         appendReservationFilters(idSql, listParams, criteria);
-        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortOrder()))
              .append(" LIMIT :limit OFFSET :offset");
         final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
         return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
@@ -445,7 +446,7 @@ public class ReservationJpaDao implements ReservationDao {
                 + "JOIN cars c ON c.id = r.car_id "
                 + "WHERE c.owner_id = :ownerId ");
         appendReservationFilters(idSql, listParams, criteria);
-        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortOrder()))
              .append(" LIMIT :limit OFFSET :offset");
         final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
         return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
@@ -495,7 +496,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int markCarReturned(final long reservationId, final long ownerUserId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.getCar().getOwner().getId() != ownerUserId) {
+        if (r == null || !r.getCar().isOwnedBy(ownerUserId)) {
             return 0;
         }
         if (r.isCarReturned()) {
@@ -644,34 +645,22 @@ public class ReservationJpaDao implements ReservationDao {
     public int applyAdminCarPauseCancellation(
             final long reservationId, final OffsetDateTime refundProofDeadlineIfPaid) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null) {
+        if (r == null
+                || (r.getStatus() != Reservation.Status.PENDING && r.getStatus() != Reservation.Status.ACCEPTED)) {
             return 0;
         }
-        switch (r.getStatus()) {
-            case PENDING -> {
-                if (r.getPaymentReceiptFileId().isPresent()) {
-                    return applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
-                }
-                r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
-                r.setPaymentRefundRequired(false);
-                r.setRefundProofDeadlineAt(null);
-                r.setPaymentRefundReceiptFile(null);
-                r.setPendingRefundEmailSent(false);
-            }
-            case ACCEPTED -> {
-                // Past its pickup the car is with the rider, even before the sweep marks it as started.
-                if (!OffsetDateTime.now(clock).isBefore(r.getStartDate())) {
-                    return 0;
-                }
-                final int updated = applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
-                if (updated == 0) {
-                    return 0;
-                }
-            }
-            default -> {
-                return 0;
-            }
+        // Past its pickup the car is with the rider, even before the sweep marks it as started.
+        if (r.getStatus() == Reservation.Status.ACCEPTED
+                && !OffsetDateTime.now(clock).isBefore(r.getStartDate())) {
+            return 0;
         }
+        // Decided on the locked, re-read row: the rider paid iff a receipt is attached.
+        final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
+        r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
+        r.setPaymentRefundRequired(refundRequired);
+        r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
+        r.setPaymentRefundReceiptFile(null);
+        r.setPendingRefundEmailSent(false);
         r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
@@ -689,25 +678,13 @@ public class ReservationJpaDao implements ReservationDao {
                 .getResultList();
     }
 
-    private static int applyConfirmedAdminPauseCancellation(
-            final Reservation r, final OffsetDateTime refundProofDeadlineIfPaid) {
-        // Decided on the locked, re-read row: the rider paid iff a receipt is attached.
-        final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
-        r.setPaymentRefundRequired(refundRequired);
-        r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
-        r.setPaymentRefundReceiptFile(null);
-        r.setPendingRefundEmailSent(false);
-        return 1;
-    }
-
     @Override
     @Transactional
     public ReceiptAttachment attachRefundReceipt(
             final long reservationId, final long ownerUserId, final long storedFileId, final OffsetDateTime now) {
-        // Ownership uses getOwnerId() on the car proxy, so no JOIN FETCH widens the FOR UPDATE.
+        // Ownership reads only the owner id through the car proxy, so no JOIN FETCH widens the FOR UPDATE.
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.getCar().getOwnerId() != ownerUserId || !r.isPaymentRefundRequired()) {
+        if (r == null || !r.getCar().isOwnedBy(ownerUserId) || !r.isPaymentRefundRequired()) {
             return ReceiptAttachment.rejected();
         }
         if (!r.getStatus().mayOweRefund()) {
@@ -773,7 +750,7 @@ public class ReservationJpaDao implements ReservationDao {
                         + "JOIN cars c ON c.id = r.car_id "
                         + "WHERE 1=1 ");
         appendReservationFilters(idSql, listParams, criteria);
-        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortOrder()))
                 .append(" LIMIT :limit OFFSET :offset");
         final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
         return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
@@ -830,15 +807,14 @@ public class ReservationJpaDao implements ReservationDao {
         });
     }
 
-    private static String buildReservationOrderBy(final String sortBy, final String sortDirection) {
-        final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
-        if ("price".equals(sortBy)) {
-            return "r.total_price " + dir + ", r.id DESC";
-        } else if ("rating".equals(sortBy)) {
-            return "c.rating_avg " + dir + " NULLS LAST, r.id DESC";
-        } else {
-            return "r.created_at " + dir + ", r.id DESC";
-        }
+    private static String buildReservationOrderBy(final SortOrder sortOrder) {
+        return switch (sortOrder) {
+            case OLDEST -> "r.created_at ASC, r.id DESC";
+            case PRICE_ASC -> "r.total_price ASC, r.id DESC";
+            case PRICE_DESC -> "r.total_price DESC, r.id DESC";
+            // A reservation list offers no order by rating or by name.
+            case NEWEST, RATING_DESC, NAME_ASC -> "r.created_at DESC, r.id DESC";
+        };
     }
 
     /**

@@ -6,6 +6,7 @@ import java.io.InputStream;
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -37,9 +38,9 @@ public final class UserDocumentHttpSupport {
         this.uploadLimitResolver = uploadLimitResolver;
     }
 
-    public Response download(final long userId, final UserDocumentType type) {
+    public Response download(final long userId, final UserDocumentType type, final Request request) {
         return userService.findProfileDocumentContent(userId, type)
-                .map(this::sensitiveBinary)
+                .map(content -> sensitiveBinary(request, content))
                 .orElseThrow(NotFoundException::new);
     }
 
@@ -64,9 +65,9 @@ public final class UserDocumentHttpSupport {
         return Response.noContent().build();
     }
 
-    private Response sensitiveBinary(final BinaryContent content) {
+    private static Response sensitiveBinary(final Request request, final BinaryContent content) {
         // KYC documents are sensitive: never cache, never sniff, always download (see helper).
         return CacheableBinaryResponses.sensitive(
-                content, BinaryContentResponses.fallbackFileName(content.getFileName(), content.getContentType()));
+                request, content, BinaryContentResponses.fallbackFileName(content.getFileName(), content.getContentType()));
     }
 }

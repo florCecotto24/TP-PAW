@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -112,7 +113,7 @@ public final class ReservationMessageHttpSupport {
                 .build();
     }
 
-    public Response downloadAttachment(final long reservationId, final long messageId) {
+    public Response downloadAttachment(final long reservationId, final long messageId, final Request request) {
         final Optional<BinaryContent> content;
         if (reservationResourceAccess.isAdmin()) {
             content = reservationMessageService.findMessageAttachmentContentForAdmin(
@@ -123,7 +124,7 @@ public final class ReservationMessageHttpSupport {
                     viewer.getUserId(), reservationId, messageId);
         }
         return content
-                .map(c -> CacheableBinaryResponses.sensitive(c, c.getFileName()))
+                .map(c -> CacheableBinaryResponses.sensitive(request, c, c.getFileName()))
                 .orElseThrow(NotFoundException::new);
     }
 
@@ -192,16 +193,10 @@ public final class ReservationMessageHttpSupport {
             final int pageSize,
             final int total,
             final UriInfo uriInfo) {
-        if (messages.isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, page, pageSize, total);
-        }
         final List<MessageDto> dtos = messages.stream()
                 .map(message -> MessageDto.fromDto(message, uriInfo))
                 .collect(Collectors.toList());
-        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<MessageDto>>(dtos) {})
-                .header(PaginationLinks.TOTAL_COUNT_HEADER, total);
-        PaginationLinks.add(builder, uriInfo, page, pageSize, total);
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<MessageDto>>(dtos) {}, uriInfo, page, pageSize, total);
     }
 
     private byte[] readFileBytes(final FormDataBodyPart filePart) throws IOException {

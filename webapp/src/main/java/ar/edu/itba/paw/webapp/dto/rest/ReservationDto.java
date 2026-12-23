@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -14,19 +13,17 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
  */
 public final class ReservationDto {
 
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-
     private String startDate;
     private String endDate;
     private String status;
     private BigDecimal totalPrice;
-    private Boolean carReturned;
+    private boolean carReturned;
     private String carReturnedAt;
     private String paymentProofDeadlineAt;
     private String refundProofDeadlineAt;
-    private Boolean paymentRefundRequired;
-    private Boolean hasPaymentReceipt;
-    private Boolean hasRefundReceipt;
+    private boolean paymentRefundRequired;
+    private boolean hasPaymentReceipt;
+    private boolean hasRefundReceipt;
     private String createdAt;
     private ReservationLinksDto links;
 
@@ -73,26 +70,24 @@ public final class ReservationDto {
 
         public ReservationDto build() {
             final ReservationDto dto = new ReservationDto();
-            dto.startDate = ISO_OFFSET.format(reservation.getStartDate());
-            dto.endDate = ISO_OFFSET.format(reservation.getEndDate());
+            dto.startDate = RestDateTimes.format(reservation.getStartDate());
+            dto.endDate = RestDateTimes.format(reservation.getEndDate());
             dto.status = ReservationRestEnums.toRestName(reservation.getStatus());
             dto.totalPrice = reservation.getTotalPrice();
             dto.carReturned = reservation.isCarReturned();
             dto.carReturnedAt = reservation.getCarReturnedAt()
-                    .map(ISO_OFFSET::format)
+                    .map(RestDateTimes::format)
                     .orElse(null);
             dto.paymentProofDeadlineAt = reservation.getPaymentProofDeadlineAt()
-                    .map(ISO_OFFSET::format)
+                    .map(RestDateTimes::format)
                     .orElse(null);
             dto.refundProofDeadlineAt = reservation.getRefundProofDeadlineAt()
-                    .map(ISO_OFFSET::format)
+                    .map(RestDateTimes::format)
                     .orElse(null);
             dto.paymentRefundRequired = reservation.isPaymentRefundRequired();
             dto.hasPaymentReceipt = hasPaymentReceipt;
             dto.hasRefundReceipt = hasRefundReceipt;
-            dto.createdAt = reservation.getCreatedAt() == null
-                    ? null
-                    : ISO_OFFSET.format(reservation.getCreatedAt());
+            dto.createdAt = RestDateTimes.format(reservation.getCreatedAt());
             dto.links = ReservationLinks.reservation(reservation, ownerId, uriInfo).build();
             if (pickupAvailabilityId != null) {
                 dto.links.withAvailability(RestUriUtils.carAvailabilityUri(
@@ -134,11 +129,11 @@ public final class ReservationDto {
         this.totalPrice = totalPrice;
     }
 
-    public Boolean getCarReturned() {
+    public boolean getCarReturned() {
         return carReturned;
     }
 
-    public void setCarReturned(final Boolean carReturned) {
+    public void setCarReturned(final boolean carReturned) {
         this.carReturned = carReturned;
     }
 
@@ -166,11 +161,11 @@ public final class ReservationDto {
         this.refundProofDeadlineAt = refundProofDeadlineAt;
     }
 
-    public Boolean getPaymentRefundRequired() {
+    public boolean getPaymentRefundRequired() {
         return paymentRefundRequired;
     }
 
-    public void setPaymentRefundRequired(final Boolean paymentRefundRequired) {
+    public void setPaymentRefundRequired(final boolean paymentRefundRequired) {
         this.paymentRefundRequired = paymentRefundRequired;
     }
 
@@ -190,19 +185,19 @@ public final class ReservationDto {
         this.links = links;
     }
 
-    public Boolean getHasPaymentReceipt() {
+    public boolean getHasPaymentReceipt() {
         return hasPaymentReceipt;
     }
 
-    public void setHasPaymentReceipt(final Boolean hasPaymentReceipt) {
+    public void setHasPaymentReceipt(final boolean hasPaymentReceipt) {
         this.hasPaymentReceipt = hasPaymentReceipt;
     }
 
-    public Boolean getHasRefundReceipt() {
+    public boolean getHasRefundReceipt() {
         return hasRefundReceipt;
     }
 
-    public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
+    public void setHasRefundReceipt(final boolean hasRefundReceipt) {
         this.hasRefundReceipt = hasRefundReceipt;
     }
 }

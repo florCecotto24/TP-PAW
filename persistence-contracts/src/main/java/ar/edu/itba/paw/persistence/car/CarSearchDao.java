@@ -1,12 +1,13 @@
 package ar.edu.itba.paw.persistence.car;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 
@@ -48,11 +49,9 @@ public interface CarSearchDao {
             String brand, String model, Long excludeCarId);
 
     /**
-     * Batched variant of {@link #findActiveDayPriceMarketInsightByBrandAndModel}: one row per
-     * eligible active car (same brand/model, catalog validated, owner not blocked, with a "from"
-     * price) across every {@code (brands.get(i), models.get(i))} pair, in a single round trip. Callers group by brand/model and aggregate min/max/average per card,
-     * excluding that card's own sample, instead of issuing one query per card. Parallel lists (rather
-     * than a list of pairs) so callers/tests can pass and match plain {@code List<String>} literals.
+     * Batched variant of {@link #findActiveDayPriceMarketInsightByBrandAndModel} for a whole page of cars, in one
+     * query: for each asked car, the figures of the other cars of its brand and model, aggregated by the database.
+     * A car with nothing to compare with is left out.
      */
-    List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(List<String> brands, List<String> models);
+    Map<Long, CarPriceMarketInsight> findActiveDayPriceMarketInsightsByCarIds(Collection<Long> carIds);
 }

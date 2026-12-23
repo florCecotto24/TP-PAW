@@ -28,11 +28,7 @@ public final class ImageVariantBackfillScheduler {
             cron = "${app.scheduler.image-variants.cron:0 45 * * * ?}",
             zone = "${app.scheduler.image-variants.zone:${app.scheduler.default-zone}}")
     public void backfillMissingVariants() {
-        try {
-            final int checked = imageVariantBackfillService.backfillMissingVariants();
-            LOGGER.atInfo().addArgument(checked).log("Image variant backfill: checked {} image(s)");
-        } catch (final RuntimeException e) {
-            LOGGER.atError().setCause(e).log("Image variant backfill failed");
-        }
+        final int checked = imageVariantBackfillService.backfillMissingVariants();
+        LOGGER.atInfo().addArgument(checked).log("Image variant backfill: checked {} image(s)");
     }
 }

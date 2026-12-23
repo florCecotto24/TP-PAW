@@ -1,8 +1,6 @@
 package ar.edu.itba.paw.scheduling;
 
 import ar.edu.itba.paw.services.user.OtpPurgeService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -12,8 +10,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public final class OtpPurgeScheduler {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(OtpPurgeScheduler.class);
 
     private final OtpPurgeService otpPurgeService;
 
@@ -26,10 +22,6 @@ public final class OtpPurgeScheduler {
             cron = "${app.scheduler.otp-purge.cron:0 30 3 * * ?}",
             zone = "${app.scheduler.otp-purge.zone:${app.scheduler.default-zone}}")
     public void purgeExpired() {
-        try {
-            otpPurgeService.purgeExpired();
-        } catch (final RuntimeException e) {
-            LOGGER.atError().setCause(e).log("OTP purge failed");
-        }
+        otpPurgeService.purgeExpired();
     }
 }

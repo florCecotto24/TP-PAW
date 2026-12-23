@@ -131,15 +131,7 @@ public final class ReviewRepresentationSupport {
         final List<ReviewDto> dtos = reviews.getContent().stream()
                 .map(review -> ReviewDto.from(review, uriInfo))
                 .collect(Collectors.toList());
-        if (dtos.isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), reviews.getTotalItems());
-        }
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<ReviewDto>>(dtos) {})
-                        .type(VndMediaType.REVIEW_LIST_V1_JSON)
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, reviews.getTotalItems());
-        PaginationLinks.add(
-                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) reviews.getTotalItems());
-        return builder.build();
+        return PaginationLinks.page(new GenericEntity<List<ReviewDto>>(dtos) {}, VndMediaType.REVIEW_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), reviews.getTotalItems());
     }
 }

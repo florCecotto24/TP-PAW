@@ -83,7 +83,7 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
     @Transactional
     public CarPicture appendGalleryMedia(final long ownerId, final long carId, final GalleryMediaUpload media) {
         carService.getCarById(carId)
-                .filter(car -> car.getOwnerId() == ownerId)
+                .filter(car -> car.isOwnedBy(ownerId))
                 .orElseThrow(() -> new CarNotFoundException(carId));
         // Same transaction as the insert, under the car lock: a concurrent upload waits and reads our order.
         carService.lockForGalleryWrite(ownerId, carId);

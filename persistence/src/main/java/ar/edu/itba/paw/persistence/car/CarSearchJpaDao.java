@@ -26,10 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 
@@ -42,12 +42,6 @@ import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 public class CarSearchJpaDao implements CarSearchDao {
 
     private static final ZoneId WALL_ZONE = AppTimezone.WALL_ZONE;
-
-    private static final Map<String, String> CAR_BROWSE_SORT_COLUMNS = Map.of(
-            "price",  "from_price.min_price",
-            "date",   "c.created_at",
-            "rating", "c.rating_avg"
-    );
 
     @PersistenceContext
     private EntityManager em;
@@ -102,7 +96,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     @Override
     public Page<CarCard> searchCarCards(final CarSearchCriteria criteria) {
         return loadCarCardsPage(
-                buildCarBrowseOrderBy(criteria.getSortBy(), criteria.getSortDirection()),
+                buildCarBrowseOrderBy(criteria.getSortOrder()),
                 criteria.getPage(), criteria.getUiPageSize(),
                 criteria.getBrowseWallDate(), criteria);
     }
@@ -162,52 +156,48 @@ public class CarSearchJpaDao implements CarSearchDao {
     }
 
     @Override
-    public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
-            final List<String> brands, final List<String> models) {
-        if (brands == null || brands.isEmpty()) {
-            return List.of();
+    public Map<Long, CarPriceMarketInsight> findActiveDayPriceMarketInsightsByCarIds(final Collection<Long> carIds) {
+        if (carIds == null || carIds.isEmpty()) {
+            return Map.of();
         }
         // Same eligibility rules and per-car MIN(day_price) shape as
-        // findActiveDayPriceMarketInsightByBrandAndModel, but for every requested (brand, model) pair
-        // in one round trip and without pre-aggregating: callers need the raw per-car samples so they
-        // can exclude a specific car (their own) before computing min/max/avg themselves. This is what
-        // resolveConsumerPriceMarketContexts uses to resolve a whole page of CarCards without issuing
-        // one query per card.
+        // findActiveDayPriceMarketInsightByBrandAndModel, aggregated once per asked car (leaving that car out), so a
+        // whole page costs one query and brings at most one row per asked car, however many cars share its model.
         final Map<String, Object> params = new HashMap<>();
         params.put("today", today());
-        final StringBuilder pairsClause = new StringBuilder();
-        for (int i = 0; i < brands.size(); i++) {
-            if (i > 0) {
-                pairsClause.append(" OR ");
-            }
-            pairsClause.append("(LOWER(cb.name) = LOWER(:brand").append(i)
-                    .append(") AND LOWER(cm.name) = LOWER(:model").append(i).append(")) ");
-            params.put("brand" + i, brands.get(i));
-            params.put("model" + i, models.get(i));
-        }
+        params.put("carIds", carIds);
         final String sql =
-                // Explicit aliases on cb.name/cm.name: both columns are named "name" in their tables,
-                // and Hibernate's native-query column auto-discovery rejects duplicate result aliases.
-                "SELECT cb.name AS brand_name, cm.name AS model_name, per_car.car_id, per_car.min_price "
-                        + "FROM (SELECT c.id AS car_id, c.model_id, MIN(la.day_price) AS min_price "
+                "SELECT listed.id, MIN(per_car.min_price), MAX(per_car.min_price), AVG(per_car.min_price), COUNT(*) "
+                        + "FROM cars listed "
+                        + "JOIN car_models listed_model ON listed_model.id = listed.model_id "
+                        + "JOIN car_brands listed_brand ON listed_brand.id = listed_model.brand_id "
+                        // Explicit aliases: both name columns are called "name" in their tables.
+                        + "JOIN (SELECT c.id AS car_id, cm.name AS model_name, cb.name AS brand_name, "
+                        + "             MIN(la.day_price) AS min_price "
                         + "      FROM car_availability la "
                         + "      JOIN cars c ON c.id = la.car_id "
                         + CarQueries.OWNER_NOT_BLOCKED_JOIN
+                        + "      JOIN car_models cm ON cm.id = c.model_id AND cm.validated = TRUE "
+                        + "      JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
                         + "      WHERE la.kind = '" + CarQueries.KIND_OFFERED + "' "
                         + "      AND " + CarQueries.decidesSomeDay("la", "today") + " "
                         + "      AND c.status = '" + CarQueries.STATUS_ACTIVE + "' "
-                        + "      GROUP BY c.id, c.model_id) per_car "
-                        + "JOIN car_models cm ON cm.id = per_car.model_id AND cm.validated = TRUE "
-                        + "JOIN car_brands cb ON cb.id = cm.brand_id AND cb.validated = TRUE "
-                        + "WHERE " + pairsClause;
+                        + "      GROUP BY c.id, cm.name, cb.name) per_car "
+                        + "ON LOWER(per_car.brand_name) = LOWER(listed_brand.name) "
+                        + "AND LOWER(per_car.model_name) = LOWER(listed_model.name) "
+                        + "AND per_car.car_id <> listed.id "
+                        + "WHERE listed.id IN (:carIds) "
+                        + "GROUP BY listed.id";
 
-        final List<Object[]> rows = NativeRows.of(bindParams(em.createNativeQuery(sql), params));
-        final List<CarModelPriceSample> samples = new ArrayList<>(rows.size());
-        for (final Object[] row : rows) {
-            samples.add(new CarModelPriceSample(
-                    (String) row[0], (String) row[1], ((Number) row[2]).longValue(), CarQueries.toBigDecimal(row[3])));
+        final Map<Long, CarPriceMarketInsight> insights = new HashMap<>();
+        for (final Object[] row : NativeRows.of(bindParams(em.createNativeQuery(sql), params))) {
+            insights.put(((Number) row[0]).longValue(), new CarPriceMarketInsight(
+                    CarQueries.toBigDecimal(row[1]),
+                    CarQueries.toBigDecimal(row[2]),
+                    CarQueries.toBigDecimal(row[3]).setScale(4, RoundingMode.HALF_UP),
+                    ((Number) row[4]).longValue()));
         }
-        return samples;
+        return insights;
     }
 
     /**
@@ -509,15 +499,14 @@ public class CarSearchJpaDao implements CarSearchDao {
         return LocalDate.now(clock.withZone(WALL_ZONE));
     }
 
-    private static String buildCarBrowseOrderBy(final String sortBy, final String sortDirection) {
-        final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
-        if ("name".equals(sortBy)) {
-            return "LOWER(cb.name) " + dir + ", LOWER(cm.name) " + dir + ", c.id ASC";
-        }
-        final String col = CAR_BROWSE_SORT_COLUMNS.getOrDefault(sortBy, "c.created_at");
-        if ("rating".equals(sortBy)) {
-            return col + " " + dir + " NULLS LAST, c.created_at DESC, c.id ASC";
-        }
-        return col + " " + dir + ", c.id ASC";
+    private static String buildCarBrowseOrderBy(final SortOrder sortOrder) {
+        return switch (sortOrder) {
+            case NEWEST -> "c.created_at DESC, c.id ASC";
+            case OLDEST -> "c.created_at ASC, c.id ASC";
+            case PRICE_ASC -> "from_price.min_price ASC, c.id ASC";
+            case PRICE_DESC -> "from_price.min_price DESC, c.id ASC";
+            case RATING_DESC -> "c.rating_avg DESC NULLS LAST, c.created_at DESC, c.id ASC";
+            case NAME_ASC -> "LOWER(cb.name) ASC, LOWER(cm.name) ASC, c.id ASC";
+        };
     }
 }

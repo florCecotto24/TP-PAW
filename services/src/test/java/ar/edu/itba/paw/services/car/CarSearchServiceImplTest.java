@@ -25,6 +25,7 @@ import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.persistence.car.CarSearchDao;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
 import ar.edu.itba.paw.services.location.LocationService;
@@ -70,7 +71,7 @@ public class CarSearchServiceImplTest {
 
         // 2. Act
         final Page<CarCardWithMarket> result = carSearchService.browseCarCards(
-                CarSearchRequest.builder().sort("price,asc").page(0).uiPageSize(12).build());
+                CarSearchRequest.builder().sort(SortOrder.PRICE_ASC).page(0).uiPageSize(12).build());
 
         // 3. Assert
         Assertions.assertEquals(BADGED, result.getContent());
@@ -94,7 +95,7 @@ public class CarSearchServiceImplTest {
     public void testAFilteredBrowseUsesTheFullSearch() {
         // 1. Arrange — choosing two of the three market bands is a filter
         final CarSearchRequest request = CarSearchRequest.builder()
-                .sort("price,asc").page(0).uiPageSize(12)
+                .sort(SortOrder.PRICE_ASC).page(0).uiPageSize(12)
                 .priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET, PriceMarketPosition.AT_MARKET))
                 .build();
         final Page<CarCard> searched = new Page<>(List.of(CARD), 0, 12, 0);
@@ -118,7 +119,7 @@ public class CarSearchServiceImplTest {
 
         // 2. Act
         final Page<CarCardWithMarket> result = carSearchService.browseCarCards(CarSearchRequest.builder()
-                .sort("date,desc").page(0).uiPageSize(12)
+                .sort(SortOrder.NEWEST).page(0).uiPageSize(12)
                 .priceMarketPositions(List.of(PriceMarketPosition.values()))
                 .build());
 

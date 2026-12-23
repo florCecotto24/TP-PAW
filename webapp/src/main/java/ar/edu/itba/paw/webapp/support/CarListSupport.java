@@ -11,6 +11,7 @@ import javax.ws.rs.core.UriInfo;
 import javax.ws.rs.core.Variant;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -69,7 +70,9 @@ public final class CarListSupport {
      * ({@code similarTo}), a user's favorite cars ({@code favoriteOf}), or public browse. {@code status=all}
      * means every status. Query params alone choose the branch and its members, never the viewer;
      * {@code Accept} only picks the representation among the ones the branch offers ({@code car.summary}
-     * everywhere, {@code car.private} only in the admin catalog), otherwise {@code 406}.
+     * everywhere, {@code car.private} only in the admin catalog), otherwise {@code 406}. As with a car item,
+     * asking for {@code car.private} of cars the viewer does not manage is a {@code 403} ({@code 401} without
+     * a session).
      */
     public Response listCars(
             final CarListQueryForm query,
@@ -82,7 +85,7 @@ public final class CarListSupport {
             return listAdminCatalog(paging, toCarStatuses(query.getStatus()), request, uriInfo);
         }
 
-        selectRepresentation(request, CAR_SUMMARY);
+        requireSummaryRepresentation(request, managesListedCars(query, viewer));
 
         return switch (listing) {
             case SIMILAR_CARS ->
@@ -112,12 +115,33 @@ public final class CarListSupport {
      * default for wildcard {@code Accept}. No acceptable representation means {@code 406}.
      */
     private static MediaType selectRepresentation(final Request request, final MediaType... offered) {
-        final List<Variant> variants = Variant.mediaTypes(offered).build();
-        final Variant selected = request.selectVariant(variants);
+        final Variant selected = select(request, offered);
         if (selected == null) {
             throw new NotAcceptableException();
         }
         return selected.getMediaType();
+    }
+
+    /** For the branches that only offer {@code car.summary}. */
+    private static void requireSummaryRepresentation(final Request request, final boolean managesListedCars) {
+        if (select(request, CAR_SUMMARY) != null) {
+            return;
+        }
+        if (!managesListedCars && select(request, CAR_PRIVATE) != null) {
+            throw new AccessDeniedException("You do not have permission to perform this action.");
+        }
+        throw new NotAcceptableException();
+    }
+
+    private static Variant select(final Request request, final MediaType... offered) {
+        return request.selectVariant(Variant.mediaTypes(offered).build());
+    }
+
+    /** Whether the viewer reads each listed car as {@code car.private}: an admin, or an owner their own cars. */
+    private boolean managesListedCars(final CarListQueryForm query, final RydenUserDetails viewer) {
+        return query.getListing() == CarListQueryForm.Listing.OWNER_CARS
+                ? carResourceAccess.isSelfOrAdmin(query.getOwnerId(), viewer)
+                : carResourceAccess.isAdmin();
     }
 
     private Response listOwnerCars(
@@ -126,7 +150,6 @@ public final class CarListSupport {
         final List<Car.Status> statuses = query.getStatus().isEmpty()
                 ? List.of(Car.Status.ACTIVE)
                 : toCarStatuses(query.getStatus());
-        final String[] order = RestCarSortMapper.toInternalSort(query.getSort()).split(",");
         final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
                 .carStatusFilters(statuses)
                 .textQuery(query.getQ())
@@ -138,8 +161,7 @@ public final class CarListSupport {
                 .minimumRatings(query.getMinimumRatings())
                 .page(paging.getZeroBasedPage())
                 .pageSize(paging.getPageSize())
-                .sortBy(order[0])
-                .sortDirection(order[1])
+                .sortOrder(RestCarSortMapper.toSortOrder(query.getSort()))
                 .prioritizeRefundPending(true)
                 .build();
         return pagedCarSummaries(carService.getOwnerCarCards(criteria), paging, uriInfo);
@@ -161,7 +183,7 @@ public final class CarListSupport {
                 .page(paging.getZeroBasedPage())
                 .uiPageSize(paging.getPageSize())
                 // Only an explicit sort: the service picks its browse shortcuts from it.
-                .sort(sort == null || sort.isBlank() ? null : RestCarSortMapper.toInternalSort(sort))
+                .sort(sort == null || sort.isBlank() ? null : RestCarSortMapper.toSortOrder(sort))
                 .neighborhoodIds(query.getNeighborhoodIds())
                 .flexMonth(query.isFlexible() ? query.getFlexMonth() : null)
                 .flexDays(query.getFlexDays())
@@ -172,51 +194,22 @@ public final class CarListSupport {
 
     private static Response pagedCarSummaries(
             final Page<CarCardWithMarket> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
-        }
         final List<CarSummaryDto> dtos =
                 page.getContent().stream().map(card -> CarSummaryDto.from(card, uriInfo)).toList();
-        return pagedSummariesOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
+        return PaginationLinks.page(new GenericEntity<List<CarSummaryDto>>(dtos) {},
+                VndMediaType.CAR_SUMMARY_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
     }
 
     private static Response pagedPrivateCars(
             final Page<CarWithCover> page, final PaginationParams paging, final UriInfo uriInfo) {
-        if (page.getContent().isEmpty()) {
-            return PaginationLinks.emptyPage(uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
-        }
         final List<CarPrivateDto> dtos = page.getContent().stream()
                 .map(listed -> CarPrivateDto.from(listed.car(), listed.coverPictureId(), uriInfo))
                 .toList();
-        return pagedFullCarsOk(dtos, paging, (int) page.getTotalItems(), uriInfo);
+        return PaginationLinks.page(new GenericEntity<List<CarPrivateDto>>(dtos) {},
+                VndMediaType.CAR_PRIVATE_LIST_V1_JSON,
+                uriInfo, paging.getPage(), paging.getPageSize(), page.getTotalItems());
     }
-
-    private static Response pagedSummariesOk(
-            final List<CarSummaryDto> dtos,
-            final PaginationParams paging,
-            final int totalItems,
-            final UriInfo uriInfo) {
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<CarSummaryDto>>(dtos) {})
-                        .type(VndMediaType.CAR_SUMMARY_LIST_V1_JSON)
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        return builder.build();
-    }
-
-    private static Response pagedFullCarsOk(
-            final List<CarPrivateDto> dtos,
-            final PaginationParams paging,
-            final int totalItems,
-            final UriInfo uriInfo) {
-        final Response.ResponseBuilder builder =
-                Response.ok(new GenericEntity<List<CarPrivateDto>>(dtos) {})
-                        .type(VndMediaType.CAR_PRIVATE_LIST_V1_JSON)
-                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
-        PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
-        return builder.build();
-    }
-
 
     /** A user's favorite cars: private to that user and admins (@PreAuthorize). */
     private Response listFavoriteCars(

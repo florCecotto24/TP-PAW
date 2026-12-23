@@ -4,7 +4,9 @@ import javax.ws.rs.GET;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
+import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +43,8 @@ public class ReservationMessageAttachmentController {
             "@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response download(
             @P("id") @PathParam("id") final long reservationId,
-            @PathParam("messageId") final long messageId) {
-        return reservationMessageHttpSupport.downloadAttachment(reservationId, messageId);
+            @PathParam("messageId") final long messageId,
+            @Context final Request request) {
+        return reservationMessageHttpSupport.downloadAttachment(reservationId, messageId, request);
     }
 }

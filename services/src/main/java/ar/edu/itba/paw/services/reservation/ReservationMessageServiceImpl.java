@@ -560,13 +560,20 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
         final String trimmed = raw.trim();
         final int lastSep = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
         final String base = lastSep >= 0 ? trimmed.substring(lastSep + 1) : trimmed;
-        final String cleaned = base.replaceAll("[^a-zA-Z0-9._\\- ]", "_");
+        // Windows drops the dots and spaces that end a name, so the extension is the one before them.
+        final String cleaned = base.replaceAll("[^a-zA-Z0-9._\\- ]", "_").replaceAll("[. ]+$", "");
         if (cleaned.isBlank()) {
             return "attachment";
         }
-        return cleaned.length() > TextTruncationLimits.RESERVATION_ATTACHMENT_FILENAME
-                ? cleaned.substring(0, TextTruncationLimits.RESERVATION_ATTACHMENT_FILENAME)
-                : cleaned;
+        return cleaned.length() > TextTruncationLimits.RESERVATION_ATTACHMENT_FILENAME ? shortened(cleaned) : cleaned;
+    }
+
+    /** Cuts before the extension: cutting the end would give the file another one than the checked. */
+    private static String shortened(final String name) {
+        final int max = TextTruncationLimits.RESERVATION_ATTACHMENT_FILENAME;
+        final int dot = name.lastIndexOf('.');
+        final String extension = dot < 0 || name.length() - dot >= max ? "" : name.substring(dot);
+        return name.substring(0, max - extension.length()) + extension;
     }
 
     private static String normalizeContentType(final String contentType) {

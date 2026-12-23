@@ -22,6 +22,7 @@ import javax.ws.rs.core.MultivaluedHashMap;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.Variant;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,6 +128,21 @@ class ApiCacheHeadersFilterTest {
     }
 
     @Test
+    void testAHeadGetsThePolicyOfItsGet() {
+        // 1.Arrange
+        when(requestContext.getMethod()).thenReturn("HEAD");
+        when(responseContext.getMediaType()).thenReturn(MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON));
+        authenticateUser();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-cache", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
     void testAuthorizationHeaderAloneMakesJsonGetPrivate() {
         // 1.Arrange — a Bearer the filter chain did not accept still makes the response caller-specific
         givenJsonGet();
@@ -192,7 +208,10 @@ class ApiCacheHeadersFilterTest {
         } catch (final NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-        headers = CacheableBinaryResponses.of(requestWithoutMatchingEtag(sha256), content).getMetadata();
+        final Request request = requestWithoutMatchingEtag(sha256);
+        final List<Variant> variants = Variant.mediaTypes(MediaType.valueOf("image/png")).build();
+        when(request.selectVariant(variants)).thenReturn(variants.get(0));
+        headers = CacheableBinaryResponses.of(request, content).getMetadata();
 
         // 2.Act
         filter.filter(requestContext, responseContext);

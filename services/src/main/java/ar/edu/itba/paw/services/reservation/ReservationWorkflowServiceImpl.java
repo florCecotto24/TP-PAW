@@ -132,7 +132,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final OffsetDateTime endDate = interval[1];
         pricingService.validateRiderReservationPricingInterval(
                 carId, availabilityId, startDate, endDate, car.getMinimumRentalDays());
-        if (car.getOwner().getId() == rider.getId()) {
+        if (car.isOwnedBy(rider.getId())) {
             throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_RIDER_CANNOT_RESERVE_OWN_LISTING);
         }
         if (!userReadinessService.hasUploadedLicenseAndIdentity(rider)) {
@@ -379,7 +379,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final Reservation r = opt.get();
         final boolean isRider = r.getRiderId() == userId;
         final boolean isOwner = Optional.ofNullable(r.getCar())
-                .map(c -> c.getOwner().getId() == userId)
+                .map(c -> c.isOwnedBy(userId))
                 .orElse(false);
         if (!isRider && !isOwner) {
             return Optional.empty();
@@ -520,7 +520,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
 
     /** A car takes a new booking, or new dates, only while it is ACTIVE and its catalog model is approved. */
     private static void requireBookableCar(final Car car) {
-        if (car.getStatus() != Car.Status.ACTIVE || car.isModelPendingValidation()) {
+        if (!car.isBookable()) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CAR_NOT_ACTIVE);
         }
     }

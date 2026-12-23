@@ -381,6 +381,20 @@ public class Car {
         return carModel != null && !carModel.isValidated();
     }
 
+    /** Whether a new reservation may be made for this car: it is active and its catalog model is approved. */
+    public boolean isBookable() {
+        return status == Status.ACTIVE && !isModelPendingValidation();
+    }
+
+    /** Whether anyone may see this car: it is active and its owner is not blocked. */
+    public boolean isPubliclyListed() {
+        return status == Status.ACTIVE && !owner.isBlocked();
+    }
+
+    public boolean isOwnedBy(final long userId) {
+        return getOwnerId() == userId;
+    }
+
     public void setCarModel(final CarModel carModel) {
         this.carModel = carModel;
     }

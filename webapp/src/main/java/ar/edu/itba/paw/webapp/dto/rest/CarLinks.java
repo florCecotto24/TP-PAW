@@ -13,7 +13,7 @@ public final class CarLinks {
     private CarLinks() {
     }
 
-    public static CarBuilder car(final long carId, final Long ownerId, final UriInfo uriInfo) {
+    public static CarBuilder car(final long carId, final long ownerId, final UriInfo uriInfo) {
         return new CarBuilder(carId, ownerId, uriInfo);
     }
 
@@ -34,11 +34,7 @@ public final class CarLinks {
 
     /** The same links as {@link #forCar}, from the card projection. */
     public static CarLinksDto forCarCard(final CarCard card, final UriInfo uriInfo) {
-        final Long ownerId = card.getOwnerId();
-        final CarBuilder builder = car(
-                card.getCarId(),
-                ownerId != null && ownerId > 0 ? ownerId : null,
-                uriInfo)
+        final CarBuilder builder = car(card.getCarId(), card.getOwnerId(), uriInfo)
                 .modelId(card.getModelId())
                 .brandId(card.getBrandId());
         if (card.getCoverPictureId() > 0) {
@@ -50,13 +46,13 @@ public final class CarLinks {
     public static final class CarBuilder {
 
         private final long carId;
-        private final Long ownerId;
+        private final long ownerId;
         private final UriInfo uriInfo;
         private Long modelId;
         private Long brandId;
         private Long coverPictureId;
 
-        private CarBuilder(final long carId, final Long ownerId, final UriInfo uriInfo) {
+        private CarBuilder(final long carId, final long ownerId, final UriInfo uriInfo) {
             this.carId = carId;
             this.ownerId = ownerId;
             this.uriInfo = uriInfo;
@@ -80,7 +76,7 @@ public final class CarLinks {
 
         public CarLinksDto build() {
             CarLinksDto links = CarLinksDto.ofSelf(RestUriUtils.carUri(uriInfo, carId).toString());
-            if (ownerId != null && ownerId > 0) {
+            if (ownerId > 0) {
                 links = links
                         .withOwner(RestUriUtils.userUri(uriInfo, ownerId).toString())
                         .withReservations(RestUriUtils.carReservationsUri(uriInfo, ownerId, carId).toString());

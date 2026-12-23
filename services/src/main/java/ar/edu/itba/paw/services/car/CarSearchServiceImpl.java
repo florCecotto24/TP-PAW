@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,11 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarSearchDao;
 import ar.edu.itba.paw.policy.ReservationTimingPolicy;
@@ -75,9 +77,8 @@ public class CarSearchServiceImpl implements CarSearchService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
-            final List<String> brands, final List<String> models) {
-        return carSearchDao.findActiveDayPricesForBrandModelPairs(brands, models);
+    public Map<Long, CarPriceMarketInsight> findActiveDayPriceMarketInsightsByCarIds(final Collection<Long> carIds) {
+        return carSearchDao.findActiveDayPriceMarketInsightsByCarIds(carIds);
     }
 
     private Page<CarCard> getCheapestCarCards(final int page, final int pageSize) {
@@ -94,10 +95,10 @@ public class CarSearchServiceImpl implements CarSearchService {
 
     private Page<CarCard> findBrowsedCards(final CarSearchRequest request) {
         if (request.hasNoFilters()) {
-            if ("price,asc".equals(request.getSort())) {
+            if (request.getSort() == SortOrder.PRICE_ASC) {
                 return getCheapestCarCards(request.getPage(), request.getUiPageSize());
             }
-            if ("date,desc".equals(request.getSort())) {
+            if (request.getSort() == SortOrder.NEWEST) {
                 return getMostRecentCarCards(request.getPage(), request.getUiPageSize());
             }
         }
@@ -106,11 +107,6 @@ public class CarSearchServiceImpl implements CarSearchService {
 
     CarSearchCriteria buildSearchCriteria(final CarSearchRequest request) {
         final String query = request.getQuery();
-        final String sort = request.getSort();
-
-        final String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[0];
-        final String sortBy = sortParts.length > 0 ? sortParts[0].trim() : "date";
-        final String sortDir = sortParts.length > 1 ? sortParts[1].trim() : "desc";
         final LocalDate browseWallDate = publicBrowseMinBookableWallDate();
         final List<Long> mergedNeighborhoodIds = mergeNeighborhoodIdsForSearch(query, request.getNeighborhoodIds());
         final CarSearchCriteria.Builder builder = CarSearchCriteria.builder()
@@ -123,8 +119,7 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .minimumRatings(request.getMinimumRatings())
                 .page(request.getPage())
                 .uiPageSize(request.getUiPageSize())
-                .sortBy(sortBy)
-                .sortDirection(sortDir)
+                .sortOrder(request.getSort())
                 .browseWallDate(browseWallDate)
                 .neighborhoodIds(mergedNeighborhoodIds)
                 .priceMarketPositions(PriceMarketPosition.asFilter(request.getPriceMarketPositions()));

@@ -171,13 +171,14 @@ class UserDocumentAccessHttpTest {
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
-    @Test
-    void testAnUnknownDocumentTypeIsNotFound() throws Exception {
-        // 1.Arrange — "passport" is not a document type
+    @ParameterizedTest
+    @ValueSource(strings = {"passport", "LICENSE"})
+    void testAnUnknownDocumentTypeIsNotFound(final String documentType) throws Exception {
+        // 1.Arrange — "passport" is not a document type, and the URN of the license is in lower case
 
         // 2.Act
         final MockHttpServletResponse response =
-                api.get("/users/" + idOf(OWNER) + "/documents/passport", null, basic(OWNER));
+                api.get("/users/" + idOf(OWNER) + "/documents/" + documentType, null, basic(OWNER));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());

@@ -37,12 +37,10 @@ public final class BookableSegmentDto {
         if (neighborhoodId != null) {
             dto.links.withNeighborhood(RestUriUtils.neighborhoodUri(uriInfo, neighborhoodId).toString());
         }
-        final Long carId = segment.getCarId();
-        final Long availabilityId = segment.getAvailabilityId();
-        if (carId != null && availabilityId != null) {
-            dto.links.withAvailability(RestUriUtils.carAvailabilityUri(uriInfo, carId, availabilityId).toString());
-            dto.links.withCar(RestUriUtils.carUri(uriInfo, carId).toString());
-        }
+        final long carId = segment.getCarId();
+        dto.links.withAvailability(
+                RestUriUtils.carAvailabilityUri(uriInfo, carId, segment.getAvailabilityId()).toString());
+        dto.links.withCar(RestUriUtils.carUri(uriInfo, carId).toString());
         return dto;
     }
 

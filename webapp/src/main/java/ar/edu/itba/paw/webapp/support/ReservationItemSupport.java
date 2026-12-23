@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import javax.ws.rs.NotFoundException;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -45,11 +46,22 @@ public final class ReservationItemSupport {
     }
 
     /** The full representation, for a participant or an admin. */
-    public Response getItem(final long reservationId, final RydenUserDetails viewer, final UriInfo uriInfo) {
+    public Response getItem(
+            final long reservationId, final RydenUserDetails viewer, final Request request, final UriInfo uriInfo) {
         final Reservation reservation = requireViewableReservation(reservationId, viewer);
-        return Response.ok(toDto(reservation, uriInfo))
-                .type(VndMediaType.RESERVATION_V1_JSON)
-                .build();
+        return ConditionalJsonResponses.okOrNotModified(
+                request,
+                etagValue(reservation),
+                VndMediaType.RESERVATION_V1_JSON,
+                () -> toDto(reservation, uriInfo));
+    }
+
+    /**
+     * Every write of a reservation moves its {@code updatedAt}, its receipts and the period it is priced with
+     * included, so nothing else of the representation can change without it.
+     */
+    private static String etagValue(final Reservation reservation) {
+        return "reservation-" + reservation.getId() + "-" + reservation.getUpdatedAt().toInstant().toEpochMilli();
     }
 
     /** The summary representation, the same one the reservation lists carry. */

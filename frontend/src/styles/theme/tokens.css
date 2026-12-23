@@ -93,7 +93,7 @@
     --radius-modal:   28px;
     --radius-pill:    999px;
 
-    /* Fonts: self-hosted variable faces from @fontsource-variable (imported in main.tsx). */
+    /* Fonts: self-hosted variable faces from @fontsource-variable (declared in styles/fonts.css). */
     --font-display: 'Montserrat Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-ui:      'Encode Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 

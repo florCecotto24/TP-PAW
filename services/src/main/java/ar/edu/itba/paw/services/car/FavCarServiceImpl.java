@@ -102,12 +102,12 @@ public class FavCarServiceImpl implements FavCarService {
     private void requireFavoriteTarget(final long carId, final long userId) {
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND));
-        if (car.getOwner().getId() == userId) {
+        if (car.isOwnedBy(userId)) {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_CANNOT_FAV_OWN);
         }
         // Only listed cars owned by unblocked users can become favorites. A hidden car (paused,
         // deactivated, blocked owner, ...) gets the same error as a missing one.
-        if (car.getStatus() != Car.Status.ACTIVE || car.getOwner().isBlocked()) {
+        if (!car.isPubliclyListed()) {
             throw new FavoriteValidationException(MessageKeys.FAV_CAR_NOT_FOUND);
         }
     }
