@@ -68,8 +68,10 @@ export default function ReservationConfirmationPage() {
   };
 
   const heading = t('res.confirmation.title');
-  const receiptUploaded = uploadDone || Boolean(reservation?.hasPaymentReceipt);
   const receiptUploadOpen = reservation?.status === 'pending';
+  // A pending reservation with a receipt is one whose confirmation failed: the rider uploads again.
+  const receiptUnconfirmed = !uploadDone && receiptUploadOpen && Boolean(reservation?.hasPaymentReceipt);
+  const receiptUploaded = uploadDone || (Boolean(reservation?.hasPaymentReceipt) && !receiptUploadOpen);
   const paymentStillOwed = Boolean(reservation && visibleDeadlines(reservation).payment && !uploadDone);
   const ownerCbuLabel = ownerContactQuery.data?.cbu ?? '—';
   const carDetailLink = reservation?.links?.car
@@ -155,11 +157,16 @@ export default function ReservationConfirmationPage() {
                         {t('res.confirmation.uploadSuccess')}
                       </p>
                     ) : receiptUploadOpen ? (
-                      <ReceiptUploadPicker
-                        busy={uploading}
-                        onConfirm={onConfirmUpload}
-                        describeUploadError={(err) => receiptUploadError(t, err)}
-                      />
+                      <>
+                        {receiptUnconfirmed ? (
+                          <p className="small mb-2 text-center">{t('res.confirmation.receiptUnconfirmed')}</p>
+                        ) : null}
+                        <ReceiptUploadPicker
+                          busy={uploading}
+                          onConfirm={onConfirmUpload}
+                          describeUploadError={(err) => receiptUploadError(t, err)}
+                        />
+                      </>
                     ) : (
                       <p className="text-secondary small mb-0 text-center">{t('res.confirmation.uploadClosed')}</p>
                     )}

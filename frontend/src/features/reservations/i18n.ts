@@ -70,6 +70,8 @@ export const reservationsI18n = {
         uploadReceipt: 'Subir comprobante',
         uploadAria: 'Subir comprobante de pago',
         uploadSuccess: 'Comprobante subido correctamente.',
+        receiptUnconfirmed:
+          'Tu comprobante quedó guardado, pero la reserva todavía no está confirmada. Subilo de nuevo.',
         uploadClosed: 'Esta reserva ya no recibe comprobantes de pago.',
         uploadError: 'No se pudo subir el comprobante. Probá de nuevo.',
         invalidFile: 'Solo se aceptan PDF o imágenes JPG, PNG, GIF o WebP.',
@@ -349,6 +351,7 @@ export const reservationsI18n = {
         uploadReceipt: 'Upload receipt',
         uploadAria: 'Upload payment receipt',
         uploadSuccess: 'Receipt uploaded successfully.',
+        receiptUnconfirmed: 'Your receipt was saved, but the reservation is not confirmed yet. Upload it again.',
         uploadClosed: 'This reservation no longer takes payment receipts.',
         uploadError: 'The receipt could not be uploaded. Try again.',
         invalidFile: 'Only PDF files or JPG, PNG, GIF or WebP images are accepted.',

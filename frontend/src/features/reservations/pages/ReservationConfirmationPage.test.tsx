@@ -107,6 +107,21 @@ describe('ReservationConfirmationPage payment reminder', () => {
     expect(screen.queryByText(REMINDER)).toBeNull();
   });
 
+  it('testAPendingReservationWithItsReceiptAsksToUploadItAgain', async () => {
+    // 1.Arrange — the receipt was stored but the confirmation that follows it failed
+    serveReservation({ ...PENDING, hasPaymentReceipt: true });
+
+    // 2.Act
+    renderConfirmation();
+
+    // 3.Assert
+    expect(
+      await screen.findByText('Tu comprobante quedó guardado, pero la reserva todavía no está confirmada. Subilo de nuevo.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: i18n.t('res.confirmation.uploadAria') })).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('res.confirmation.uploadSuccess'))).toBeNull();
+  });
+
   it('testACancelledReservationWithoutReceiptSaysItTakesNoReceipt', async () => {
     // 1.Arrange
     serveReservation({ ...PENDING, status: 'cancelled', hasPaymentReceipt: false });
