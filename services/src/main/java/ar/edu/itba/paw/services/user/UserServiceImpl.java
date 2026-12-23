@@ -75,7 +75,6 @@ public class UserServiceImpl implements UserService {
     private final CarService carService;
     private final UserProfileMediaService userProfileMediaService;
     private final AdminService adminService;
-    private final UserReadinessService userReadinessService;
     private final UserLocaleService userLocaleService;
     private final PasswordResetService passwordResetService;
     private final Clock clock;
@@ -90,7 +89,6 @@ public class UserServiceImpl implements UserService {
             @Lazy final CarService carService,
             @Lazy final UserProfileMediaService userProfileMediaService,
             @Lazy final AdminService adminService,
-            final UserReadinessService userReadinessService,
             @Lazy final UserLocaleService userLocaleService,
             @Lazy final PasswordResetService passwordResetService,
             final Clock clock) {
@@ -102,7 +100,6 @@ public class UserServiceImpl implements UserService {
         this.carService = carService;
         this.userProfileMediaService = userProfileMediaService;
         this.adminService = adminService;
-        this.userReadinessService = userReadinessService;
         this.userLocaleService = userLocaleService;
         this.passwordResetService = passwordResetService;
         this.clock = clock;
