@@ -10,6 +10,10 @@ function StateProbe() {
   return <p>{`state ${JSON.stringify(useLocation().state)}`}</p>;
 }
 
+function VerifyEmailProbe() {
+  return <p>{`verify ${JSON.stringify(useLocation().state)}`}</p>;
+}
+
 function ForgotPasswordProbe() {
   return <p>{`forgot ${JSON.stringify(useLocation().state)}`}</p>;
 }
@@ -38,14 +42,15 @@ describe('LoginPage', () => {
     expect(await screen.findByText('profile screen')).toBeTruthy();
   });
 
-  async function signInAnswered(status: number, code: string, headers: Record<string, string>) {
+  async function signInAnswered(status: number, code: string, headers: Record<string, string>, state?: { from: string }) {
     await i18n.changeLanguage('es');
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ status, code }), { status, headers }));
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter initialEntries={[{ pathname: '/login', state }]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordProbe />} />
+          <Route path="/verify-email" element={<VerifyEmailProbe />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -68,7 +73,20 @@ describe('LoginPage', () => {
     const message = await signInAnswered(401, 'invalid_credentials', {});
 
     // 3.Assert
-    expect(message).toBe('Email o contraseña incorrectos.');
+    expect(message).toBe(
+      'Email o contraseña incorrectos. ¿Todavía no verificaste tu email? Verificalo acá',
+    );
+  });
+
+  it('testTheVerifyLinkOfARejectedLoginCarriesTheEmailInTheRouterState', async () => {
+    // 1.Arrange
+    await signInAnswered(401, 'invalid_credentials', {}, { from: '/profile' });
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('link', { name: 'Verificalo acá' }));
+
+    // 3.Assert
+    expect(await screen.findByText('verify {"email":"ada@example.com","from":"/profile"}')).toBeTruthy();
   });
 
   it('testAnAccountWithoutAPasswordReadsWhereToResetIt', async () => {
