@@ -19,7 +19,7 @@ vi.mock('../api', async (importOriginal) => ({
 }));
 
 const FIAT = { name: 'Fiat', validated: true, links: { self: '/brands/1' } } as BrandDto;
-const CRONOS = { name: 'Cronos', validated: true, type: 'suv', links: { self: '/models/7' } } as ModelDto;
+const CRONOS = { name: 'Cronos', validated: true, type: 'suv', links: { self: '/brands/1/models/7' } } as ModelDto;
 const PICTURE = new File(['x'], 'front.png', { type: 'image/png' });
 
 function ok<T>(data: T) {
@@ -172,14 +172,14 @@ describe('PublishCarForm', () => {
     const fiat = {
       name: 'Fiat',
       validated: true,
-      links: { self: '/brands/1', models: 'http://localhost/api/models?brand=1' },
+      links: { self: '/brands/1', models: 'http://localhost/api/brands/1/models' },
     } as unknown as BrandDto;
-    const lastPage = 'http://localhost/api/models?brand=1&page=2&pageSize=8';
+    const lastPage = 'http://localhost/api/brands/1/models?page=2&pageSize=8';
     const pageOf = (from: number, to: number) =>
       Array.from({ length: to - from + 1 }, (_, i) => ({
         name: `Modelo ${from + i}`,
         validated: true,
-        links: { self: `/models/${from + i}` },
+        links: { self: `/brands/1/models/${from + i}` },
       }));
     vi.stubGlobal('fetch', async (url: string) =>
       url === lastPage
@@ -313,7 +313,7 @@ describe('PublishCarForm', () => {
       transmission: 'manual',
       powertrain: 'gasoline',
       minimumRentalDays: 1,
-      modelUri: '/models/7',
+      modelUri: '/brands/1/models/7',
     });
   });
 

@@ -26,7 +26,7 @@ class PendingCatalogRequestMatcherTest {
     @Test
     void testMatchesThePendingModelsQueue() {
         // 1. Arrange
-        final MockHttpServletRequest request = get("/api/models", "false");
+        final MockHttpServletRequest request = get("/api/brands/7/models", "false");
 
         // 2. Act
         final boolean matches = matcher.matches(request);
@@ -53,7 +53,7 @@ class PendingCatalogRequestMatcherTest {
         "/api/brands/, TRUE, true",
         "/api/brands, false, false",
         "/api/brands, maybe, false",
-        "/api/models, true, false",
+        "/api/brands/7/models, true, false",
         "/api/cars, true, false"})
     void testMatchesTheBrandsWithPendingModels(final String path, final String value, final boolean expected) {
         // 1. Arrange
@@ -70,7 +70,7 @@ class PendingCatalogRequestMatcherTest {
     @Test
     void testMatchesFalseInAnyCase() {
         // 1. Arrange — the resource reads FALSE as false
-        final MockHttpServletRequest request = get("/api/models", "FALSE");
+        final MockHttpServletRequest request = get("/api/brands/7/models", "FALSE");
 
         // 2. Act
         final boolean matches = matcher.matches(request);
@@ -82,7 +82,7 @@ class PendingCatalogRequestMatcherTest {
     @Test
     void testDoesNotMatchAValueTheResourceRejects() {
         // 1. Arrange — the resource answers 400 to a text that is neither true nor false
-        final MockHttpServletRequest request = get("/api/models", "no");
+        final MockHttpServletRequest request = get("/api/brands/7/models", "no");
 
         // 2. Act
         final boolean matches = matcher.matches(request);
@@ -106,7 +106,7 @@ class PendingCatalogRequestMatcherTest {
     @Test
     void testMatchesTheQueueOnHead() {
         // 1. Arrange — Jersey answers HEAD with the GET headers, X-Total-Count included
-        final MockHttpServletRequest request = request("HEAD", "/api/models", "false");
+        final MockHttpServletRequest request = request("HEAD", "/api/brands/7/models", "false");
 
         // 2. Act
         final boolean matches = matcher.matches(request);
@@ -118,7 +118,7 @@ class PendingCatalogRequestMatcherTest {
     @Test
     void testDoesNotMatchAPendingItemPath() {
         // 1. Arrange — single items are gated by @PreAuthorize on the resource, not by this matcher
-        final MockHttpServletRequest request = get("/api/models/7", "false");
+        final MockHttpServletRequest request = get("/api/brands/3/models/7", "false");
 
         // 2. Act
         final boolean matches = matcher.matches(request);
@@ -130,7 +130,7 @@ class PendingCatalogRequestMatcherTest {
     @Test
     void testDoesNotMatchThePublicValidatedCatalog() {
         // 1. Arrange
-        final MockHttpServletRequest request = get("/api/models", "TRUE");
+        final MockHttpServletRequest request = get("/api/brands/7/models", "TRUE");
 
         // 2. Act
         final boolean matches = matcher.matches(request);

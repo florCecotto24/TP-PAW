@@ -51,6 +51,14 @@ export async function rejectBrand(brandSelfLink: string): Promise<ApiResponse<vo
   return sessionClient.del(brandSelfLink);
 }
 
+/** Every model of a brand that waits for approval. */
+export function fetchPendingModels(brand: BrandDto): Promise<ApiResponse<ModelDto[]>> {
+  return followAllPages<ModelDto>(sessionClient, brand.links.models, {
+    accept: MediaTypes.modelList,
+    query: { validated: false },
+  });
+}
+
 export async function approveModel(modelSelfLink: string): Promise<ApiResponse<ModelDto>> {
   return sessionClient.patch<ModelDto>(
     modelSelfLink,

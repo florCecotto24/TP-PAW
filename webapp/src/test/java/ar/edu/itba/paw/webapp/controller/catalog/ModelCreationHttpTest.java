@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.controller.catalog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -10,9 +11,6 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,7 +28,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** {@code POST /models}: a user proposes a model of a brand, named by its URN. */
+/** {@code POST /brands/{id}/models}: a user proposes a model of the brand. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -41,7 +39,6 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 class ModelCreationHttpTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String API = "http://localhost/paw-2026a-08/api";
     private static final String USER = "user@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final long BRAND = 9401;
@@ -84,19 +81,32 @@ class ModelCreationHttpTest {
 
     @Test
     void testAProposedModelIsCreatedPending() throws Exception {
-        // 1.Arrange
-        final String brand = brandUri(BRAND);
+        // 1.Arrange — a brand without that model
 
         // 2.Act
-        final MockHttpServletResponse response = create(brand, "Cronos");
+        final MockHttpServletResponse response = create(BRAND, "Cronos");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
         final JsonNode body = JSON.readTree(response.getContentAsString());
         assertFalse(body.get("validated").asBoolean());
-        assertEquals(response.getHeader("Location"), body.get("links").get("self").asText());
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(
-                jdbcTemplate, "car_models", "name = 'Cronos' AND validated = FALSE"));
+                jdbcTemplate, "car_models", "name = 'Cronos' AND validated = FALSE AND brand_id = " + BRAND));
+    }
+
+    @Test
+    void testTheLocationIsTheUrnOfTheModelUnderItsBrand() throws Exception {
+        // 1.Arrange — a brand without that model
+
+        // 2.Act
+        final MockHttpServletResponse response = create(BRAND, "Cronos");
+
+        // 3.Assert
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = 'Cronos'", Long.class);
+        final String location = response.getHeader("Location");
+        assertTrue(location.endsWith("/api/brands/" + BRAND + "/models/" + modelId), location);
+        assertEquals(location, JSON.readTree(response.getContentAsString()).at("/links/self").asText());
     }
 
     @Test
@@ -104,7 +114,7 @@ class ModelCreationHttpTest {
         // 1.Arrange — no brand has that id
 
         // 2.Act
-        final MockHttpServletResponse response = create(brandUri(999999), "Cronos");
+        final MockHttpServletResponse response = create(999999, "Cronos");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
@@ -116,34 +126,27 @@ class ModelCreationHttpTest {
         // 1.Arrange — the brand has the model Argo
 
         // 2.Act
-        final MockHttpServletResponse response = create(brandUri(BRAND), "argo");
+        final MockHttpServletResponse response = create(BRAND, "argo");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
     }
 
-    @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {"", " ", "5", "not a URN", API + "/cars/5", API + "/brands", API + "/brands/fiat"})
-    void testABrandThatIsNotABrandUrnIsABadRequest(final String brand) throws Exception {
-        // 1.Arrange — the brand of setUp is not named
+    @Test
+    void testAModelWithoutANameIsABadRequest() throws Exception {
+        // 1.Arrange — the brand of setUp
 
         // 2.Act
-        final MockHttpServletResponse response = create(brand, "Cronos");
+        final MockHttpServletResponse response = create(BRAND, " ");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
-        assertEquals("brand", JSON.readTree(response.getContentAsString()).get("errors").get(0).get("field").asText());
+        assertEquals("name", JSON.readTree(response.getContentAsString()).get("errors").get(0).get("field").asText());
     }
 
-    private MockHttpServletResponse create(final String brand, final String name) throws Exception {
-        final String body = JSON.writeValueAsString(
-                JSON.createObjectNode().put("brand", brand).put("name", name).put("type", "sedan"));
-        return api.post("/models", VndMediaType.MODEL_V1_JSON, body, VndMediaType.MODEL_V1_JSON,
+    private MockHttpServletResponse create(final long brandId, final String name) throws Exception {
+        final String body = JSON.writeValueAsString(JSON.createObjectNode().put("name", name).put("type", "sedan"));
+        return api.post("/brands/" + brandId + "/models", VndMediaType.MODEL_V1_JSON, body, VndMediaType.MODEL_V1_JSON,
                 ApiHttpClient.basic(USER, PASSWORD));
-    }
-
-    private static String brandUri(final long brandId) {
-        return API + "/brands/" + brandId;
     }
 }

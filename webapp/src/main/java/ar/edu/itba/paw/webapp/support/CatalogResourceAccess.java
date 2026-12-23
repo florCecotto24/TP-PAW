@@ -52,12 +52,15 @@ public final class CatalogResourceAccess {
         return true;
     }
 
-    public boolean canViewModelById(final long modelId) {
-        carModelService.findById(modelId).ifPresent(model -> requireVisible(model));
+    /** A model of another brand passes too: under this one it is missing. */
+    public boolean canViewModelById(final long brandId, final long modelId) {
+        carModelService.findById(modelId)
+                .filter(model -> model.getBrandId() == brandId)
+                .ifPresent(model -> requireVisible(model));
         return true;
     }
 
-    /** For filters that name a brand ({@code GET /models?brand=…}): missing and hidden brands are both 404. */
+    /** For the models of a brand ({@code GET /brands/{id}/models}): missing and hidden brands are both 404. */
     public CarBrand requireViewableBrand(final long brandId) {
         final CarBrand brand = carBrandService.findById(brandId)
                 .orElseThrow(() -> new CarBrandNotFoundException(brandId));

@@ -34,7 +34,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** {@code GET /models/{id}/price-insight}: three cars of a model, the only car of another, and one of a pending one. */
+/** {@code GET /brands/{id}/models/{modelId}/price-insight}: three cars of a model, the only car of another, and one of a pending one. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -98,7 +98,7 @@ class ModelPriceInsightHttpTest {
     @Test
     void testTheLinkOfAModelLeadsToTheStatisticsOfAllItsCars() throws Exception {
         // 1.Arrange
-        final String link = priceInsightLink("/models/" + modelId(COMMON), VndMediaType.MODEL_V1_JSON);
+        final String link = priceInsightLink(modelsPath() + modelId(COMMON), VndMediaType.MODEL_V1_JSON);
 
         // 2.Act
         final MockHttpServletResponse response = follow(link);
@@ -165,6 +165,20 @@ class ModelPriceInsightHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response = priceInsight(999999, null, null);
+
+        // 3.Assert
+        assertNotFound(response, "catalog.model.notFound");
+    }
+
+    @Test
+    void testAModelOfAnotherBrandIsNotFound() throws Exception {
+        // 1.Arrange
+        final String underItsBrand = modelsPath() + modelId(COMMON) + "/price-insight";
+        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (9500, 'Other', TRUE)");
+        final String underAnother = underItsBrand.replaceFirst("^/brands/\\d+/", "/brands/9500/");
+
+        // 2.Act
+        final MockHttpServletResponse response = get(underAnother, null, null);
 
         // 3.Assert
         assertNotFound(response, "catalog.model.notFound");
@@ -241,7 +255,7 @@ class ModelPriceInsightHttpTest {
     /** {@code excludeCar} null leaves the parameter out; {@code signedInAs} null asks without a session. */
     private MockHttpServletResponse priceInsight(
             final long modelId, final String excludeCar, final String signedInAs) throws Exception {
-        return get("/models/" + modelId + "/price-insight",
+        return get(modelsPath() + modelId + "/price-insight",
                 excludeCar == null ? null : "excludeCar=" + URLEncoder.encode(excludeCar, StandardCharsets.UTF_8),
                 signedInAs);
     }
@@ -251,6 +265,10 @@ class ModelPriceInsightHttpTest {
         return api.get(path, VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
                 request -> request.setQueryString(query));
+    }
+
+    private String modelsPath() {
+        return "/brands/" + jdbcTemplate.queryForObject("SELECT id FROM car_brands", Long.class) + "/models/";
     }
 
     private long modelId(final String name) {

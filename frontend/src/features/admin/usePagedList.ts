@@ -22,6 +22,8 @@ interface PagedState<T> {
 }
 
 export interface PagedList<T> extends PagedState<T> {
+  /** When the page was last read; it changes with every reload. */
+  updatedAt: number;
   /** Reloads the current page from the server (after a mutation). */
   reload: () => void;
 }
@@ -76,7 +78,7 @@ export function usePagedList<T>(
   }, [basePath, refetch]);
 
   if (!basePath) {
-    return { path: null, items: [], page: {}, loading: false, error: null, reload };
+    return { path: null, items: [], page: {}, loading: false, error: null, updatedAt: 0, reload };
   }
 
   return {
@@ -85,6 +87,7 @@ export function usePagedList<T>(
     page: query.data?.page ?? {},
     loading: query.isLoading,
     error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
+    updatedAt: query.dataUpdatedAt,
     reload,
   };
 }

@@ -30,11 +30,11 @@ import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.RestQueryParams;
 
 /**
- * Catalog models: one collection ({@code /models}) and one canonical item ({@code /models/{modelId}}).
- * A brand's models are the {@code brand=<brand URN>} filter. HTTP routing only; binding lives in
+ * The models of a brand ({@code /brands/{id}/models}, {@code /brands/{id}/models/{modelId}}): a model does not
+ * exist without its brand, so it has no URN outside it. HTTP routing only; binding lives in
  * {@link ModelCatalogSupport}.
  */
-@Path("/models")
+@Path("/brands/{id}/models")
 @Component
 public class ModelController {
 
@@ -59,12 +59,12 @@ public class ModelController {
     @GET
     @Produces(VndMediaType.MODEL_LIST_V1_JSON)
     public Response listModels(
-            @QueryParam("brand") final String brand,
+            @PathParam("id") final long brandId,
             @QueryParam("validated") final String validated,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSize) {
         return modelCatalogSupport.listModels(
-                brand,
+                brandId,
                 RestQueryParams.optionalBoolean(validated),
                 paginationSupport.forCatalog(page, pageSize),
                 uriInfo);
@@ -74,26 +74,32 @@ public class ModelController {
     @Consumes(VndMediaType.MODEL_V1_JSON)
     @Produces(VndMediaType.MODEL_V1_JSON)
     @PreAuthorize("isAuthenticated()")
-    public Response createModel(@NotNull @Valid final ModelCreateForm form) {
-        return modelCatalogSupport.createModel(form, uriInfo);
+    public Response createModel(
+            @PathParam("id") final long brandId,
+            @NotNull @Valid final ModelCreateForm form) {
+        return modelCatalogSupport.createModel(brandId, form, uriInfo);
     }
 
     @GET
     @Path("/{modelId}")
     @Produces(VndMediaType.MODEL_V1_JSON)
-    @PreAuthorize("@catalogResourceAccess.canViewModelById(#modelId)")
-    public Response getModel(@PathParam("modelId") final long modelId) {
-        return modelCatalogSupport.getModel(modelId, uriInfo);
+    @PreAuthorize("@catalogResourceAccess.canViewModelById(#brandId, #modelId)")
+    public Response getModel(
+            @PathParam("id") final long brandId,
+            @PathParam("modelId") final long modelId) {
+        return modelCatalogSupport.getModel(brandId, modelId, uriInfo);
     }
 
     @GET
     @Path("/{modelId}/price-insight")
     @Produces(VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON)
-    @PreAuthorize("@catalogResourceAccess.canViewModelById(#modelId)")
+    @PreAuthorize("@catalogResourceAccess.canViewModelById(#brandId, #modelId)")
     public Response priceInsight(
+            @PathParam("id") final long brandId,
             @PathParam("modelId") final long modelId,
             @QueryParam("excludeCar") final String excludeCar) {
-        return modelCatalogSupport.priceInsightResponse(modelId, RestUriPaths.optionalId(excludeCar, "cars"),
+        return modelCatalogSupport.priceInsightResponse(
+                brandId, modelId, RestUriPaths.optionalId(excludeCar, "cars"),
                 currentUserResolver.currentPrincipalOrNull(), uriInfo);
     }
 
@@ -103,15 +109,18 @@ public class ModelController {
     @Consumes(VndMediaType.MODEL_V1_JSON)
     @Produces(VndMediaType.MODEL_V1_JSON)
     public Response approveModel(
+            @PathParam("id") final long brandId,
             @PathParam("modelId") final long modelId,
             @NotNull @Valid final CatalogApprovalDto patch) {
-        return modelCatalogSupport.approveModel(modelId, currentUserResolver.requireUserId(), uriInfo);
+        return modelCatalogSupport.approveModel(brandId, modelId, currentUserResolver.requireUserId(), uriInfo);
     }
 
     @DELETE
     @Path("/{modelId}")
     @PreAuthorize("@userResourceAccess.isAdmin()")
-    public Response rejectModel(@PathParam("modelId") final long modelId) {
-        return modelCatalogSupport.rejectModelById(modelId, currentUserResolver.requireUserId());
+    public Response rejectModel(
+            @PathParam("id") final long brandId,
+            @PathParam("modelId") final long modelId) {
+        return modelCatalogSupport.rejectModel(brandId, modelId, currentUserResolver.requireUserId());
     }
 }

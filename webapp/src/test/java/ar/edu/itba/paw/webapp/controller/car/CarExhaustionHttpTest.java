@@ -227,10 +227,11 @@ class CarExhaustionHttpTest {
         jdbcTemplate.update("UPDATE car_models SET validated = FALSE");
         jdbcTemplate.update("UPDATE users SET user_role = 'ADMIN'");
         final long modelId = jdbcTemplate.queryForObject("SELECT id FROM car_models", Long.class);
+        final long brandId = jdbcTemplate.queryForObject("SELECT brand_id FROM car_models", Long.class);
 
         // 2.Act
         final MockHttpServletResponse response = api.patch(
-                "/models/" + modelId, VndMediaType.MODEL_V1_JSON, "{\"validated\": true}",
+                "/brands/" + brandId + "/models/" + modelId, VndMediaType.MODEL_V1_JSON, "{\"validated\": true}",
                 VndMediaType.MODEL_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
 
         // 3.Assert

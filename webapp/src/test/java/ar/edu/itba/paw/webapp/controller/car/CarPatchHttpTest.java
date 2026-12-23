@@ -57,7 +57,8 @@ class CarPatchHttpTest {
     private static final String PLATE = "PAT001";
     private static final String DOCUMENT = "document.pdf";
     private static final long BRAND_ID = 9001;
-    private static final String CHOOSE_MODEL = "{\"modelUri\": \"/models/" + BRAND_ID + "\"}";
+    private static final String CHOOSE_MODEL =
+            "{\"modelUri\": \"/brands/" + BRAND_ID + "/models/" + BRAND_ID + "\"}";
 
     @Autowired
     private DataSource dataSource;
@@ -254,9 +255,9 @@ class CarPatchHttpTest {
         jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Limits', TRUE)", BRAND_ID);
         patch("{\"description\": \"Short\"}", OWNER);
         api.post(
-                "/models",
+                "/brands/" + BRAND_ID + "/models",
                 VndMediaType.MODEL_V1_JSON,
-                "{\"brand\": \"/brands/" + BRAND_ID + "\", \"name\": \"Limit\", \"type\": \"sedan\"}",
+                "{\"name\": \"Limit\", \"type\": \"sedan\"}",
                 VndMediaType.MODEL_V1_JSON,
                 ApiHttpClient.basic(OWNER, PASSWORD));
 
@@ -296,15 +297,18 @@ class CarPatchHttpTest {
         assertNull(carColumn("model_id"));
     }
 
-    @Test
-    void testAModelThatIsNotInTheCatalogIsNotFound() throws Exception {
-        // 1.Arrange — an empty catalog
+    @ParameterizedTest
+    @ValueSource(strings = {"/brands/" + BRAND_ID + "/models/9999", "/brands/9999/models/" + BRAND_ID})
+    void testAUrnThatNamesNoModelOfTheBrandIsNotFound(final String modelUri) throws Exception {
+        // 1.Arrange — the brand has one model, with its same id
+        insertModel(true);
 
         // 2.Act
-        final MockHttpServletResponse response = patch("{\"modelUri\": \"/models/9999\"}", OWNER);
+        final MockHttpServletResponse response = patch("{\"modelUri\": \"" + modelUri + "\"}", OWNER);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertNull(carColumn("model_id"));
     }
 
     @Test

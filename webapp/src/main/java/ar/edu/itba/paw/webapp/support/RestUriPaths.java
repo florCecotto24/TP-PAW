@@ -16,15 +16,14 @@ public final class RestUriPaths {
     public record CarAvailabilityIds(long carId, long availabilityId) {
     }
 
+    public record BrandModelIds(long brandId, long modelId) {
+    }
+
     private RestUriPaths() {
     }
 
     public static long parseCarId(final String carUri) {
         return parseIdAfterSegment(normalizePath(carUri), "cars");
-    }
-
-    public static long parseBrandId(final String brandUri) {
-        return parseIdAfterSegment(normalizePath(brandUri), "brands");
     }
 
     public static long parseReservationId(final String reservationUri) {
@@ -65,6 +64,11 @@ public final class RestUriPaths {
     public static CarAvailabilityIds parseAvailabilityUri(final String availabilityUri) {
         final long[] ids = nestedIds(segments(normalizePath(availabilityUri)), "cars", "availabilities");
         return new CarAvailabilityIds(ids[0], ids[1]);
+    }
+
+    public static BrandModelIds parseModelUri(final String modelUri) {
+        final long[] ids = nestedIds(segments(normalizePath(modelUri)), "brands", "models");
+        return new BrandModelIds(ids[0], ids[1]);
     }
 
     /** The id of a URN that ends in {@code segment/{id}}. */

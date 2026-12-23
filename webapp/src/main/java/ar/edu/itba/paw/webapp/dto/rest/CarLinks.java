@@ -83,13 +83,14 @@ public final class CarLinks {
             if (ownerId != null && ownerId > 0) {
                 links = links.withOwner(RestUriUtils.userUri(uriInfo, ownerId).toString());
             }
+            final boolean hasModel = brandId != null && modelId != null;
             links = links
-                    .withModel(modelId != null
-                                    ? RestUriUtils.modelUri(uriInfo, modelId).toString()
+                    .withModel(hasModel
+                                    ? RestUriUtils.modelUri(uriInfo, brandId, modelId).toString()
                                     : null)
                     .withBrand(brandId != null ? RestUriUtils.brandUri(uriInfo, brandId).toString() : null)
-                    .withPriceInsight(modelId != null
-                                    ? RestUriUtils.carPriceInsightUri(uriInfo, modelId, carId).toString()
+                    .withPriceInsight(hasModel
+                                    ? RestUriUtils.carPriceInsightUri(uriInfo, brandId, modelId, carId).toString()
                                     : null)
                     .withPictures(RestUriUtils.carPicturesUri(uriInfo, carId).toString())
                     .withAvailabilities(RestUriUtils.carAvailabilitiesUri(uriInfo, carId).toString())

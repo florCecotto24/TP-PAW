@@ -20,11 +20,23 @@ vi.mock('../api', async (importOriginal) => ({
   },
 }));
 
+vi.mock('../usePendingModels', () => ({
+  usePendingModels: () => ({
+    items: [
+      { name: 'Cronos', brandName: 'Fiat', type: 'sedan', validated: false, links: { self: '/brands/1/models/7' } },
+    ],
+    page: { total: 1 },
+    loading: false,
+    error: null,
+    reload: () => undefined,
+  }),
+}));
+
 vi.mock('../usePagedList', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../usePagedList')>()),
-  usePagedList: (path: string) => ({
-    items: path.startsWith('/brands') ? [{ name: 'Lada', validated: false, links: { self: '/brands/9' } }] : [],
-    page: { total: path.startsWith('/brands') ? 1 : undefined },
+  usePagedList: () => ({
+    items: [{ name: 'Lada', validated: false, links: { self: '/brands/9' } }],
+    page: { total: 1 },
     loading: false,
     error: null,
     reload: () => undefined,
@@ -62,6 +74,15 @@ describe('AdminCatalogPage', () => {
     // 3.Assert
     expect(screen.getByRole('dialog', { name: 'Rechazar marca' })).toHaveTextContent('¿Rechazar la marca Lada?');
     expect(deleted).toEqual([]);
+  });
+
+  it('testThePendingModelsShowTheirBrandAndHowManyBrandsHaveThem', () => {
+    // 1.Arrange / 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(screen.getByRole('row', { name: /Cronos/ })).toHaveTextContent('Fiat');
+    expect(screen.getByText('Marcas con modelos pendientes: 1')).toBeInTheDocument();
   });
 
   it('testRejectAnnouncesSuccess', async () => {

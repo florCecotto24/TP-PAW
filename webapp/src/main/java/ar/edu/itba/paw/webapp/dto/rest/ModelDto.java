@@ -25,9 +25,10 @@ public final class ModelDto {
         dto.brandName = model.getBrand().getName();
         dto.validated = model.isValidated();
         dto.links = ModelLinksDto.ofSelf(
-                        RestUriUtils.modelUri(uriInfo, model.getId()).toString())
+                        RestUriUtils.modelUri(uriInfo, model.getBrandId(), model.getId()).toString())
                 .withBrand(RestUriUtils.brandUri(uriInfo, model.getBrandId()).toString())
-                .withPriceInsight(RestUriUtils.modelPriceInsightUri(uriInfo, model.getId()).toString());
+                .withPriceInsight(
+                        RestUriUtils.modelPriceInsightUri(uriInfo, model.getBrandId(), model.getId()).toString());
         return dto;
     }
 

@@ -38,7 +38,7 @@ public class CarModelServiceImpl implements CarModelService {
     @Override
     @Transactional(readOnly = true)
     public Page<CarModel> findPage(
-            final Long brandId, final boolean validated, final int page, final int pageSize) {
+            final long brandId, final boolean validated, final int page, final int pageSize) {
         return carModelDao.findPage(brandId, validated, page, pageSize);
     }
 

@@ -10,10 +10,18 @@ interface AdminPaginationProps {
   /** Page in the URL, 0-based. */
   currentPage: number;
   pageParam?: string;
+  /** Text of the total, when the list does not page over the rows it shows. */
+  totalKey?: string;
 }
 
 /** Total of an admin list plus the shared pagination: each page is a link, so a history entry. */
-export default function AdminPagination({ total, pageSize, currentPage, pageParam = PAGE_PARAM }: AdminPaginationProps) {
+export default function AdminPagination({
+  total,
+  pageSize,
+  currentPage,
+  pageParam = PAGE_PARAM,
+  totalKey = 'admin.common.total',
+}: AdminPaginationProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
@@ -22,7 +30,7 @@ export default function AdminPagination({ total, pageSize, currentPage, pagePara
 
   return (
     <div className="mt-3">
-      <p className="text-secondary small mb-0">{t('admin.common.total', { count: total })}</p>
+      <p className="text-secondary small mb-0">{t(totalKey, { count: total })}</p>
       <Pagination
         currentPage={currentPage}
         totalPages={totalPagesOf(total, pageSize)}

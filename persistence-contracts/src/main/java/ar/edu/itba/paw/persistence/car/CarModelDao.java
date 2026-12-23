@@ -33,10 +33,9 @@ public interface CarModelDao {
     CarModel create(long brandId, String name, boolean validated, Car.Type type);
 
     /**
-     * SQL-paginated validated or pending models, of one brand or of every brand when {@code brandId} is null,
-     * ordered by brand id, then name, with each model's brand loaded.
+     * SQL-paginated validated or pending models of a brand, ordered by name, with each model's brand loaded.
      */
-    Page<CarModel> findPage(Long brandId, boolean validated, int page, int pageSize);
+    Page<CarModel> findPage(long brandId, boolean validated, int page, int pageSize);
 
     /** Removes a model row by id. */
     void deleteById(long modelId);

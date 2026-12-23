@@ -99,6 +99,7 @@ export const adminI18n = {
         pendingBrandsTitle: 'Marcas pendientes',
         pendingModelsTitle: 'Modelos pendientes',
         emptyModels: 'No hay modelos pendientes de aprobación.',
+        brandsWithPendingModels: 'Marcas con modelos pendientes: {{count}}',
         noPendingModels: 'Sin modelos pendientes.',
         col: { model: 'Modelo', type: 'Tipo' },
         actions: {
@@ -311,6 +312,7 @@ export const adminI18n = {
         pendingBrandsTitle: 'Pending brands',
         pendingModelsTitle: 'Pending models',
         emptyModels: 'No models pending approval.',
+        brandsWithPendingModels: 'Brands with pending models: {{count}}',
         noPendingModels: 'No pending models.',
         col: { model: 'Model', type: 'Type' },
         actions: {

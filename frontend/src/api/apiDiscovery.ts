@@ -24,7 +24,6 @@ export interface ApiIndexLinks {
   reservations?: string;
   reviews?: string;
   brands?: string;
-  models?: string;
   neighborhoods?: string;
 }
 
@@ -37,7 +36,6 @@ export interface ApiIndexDto {
 export type ApiCollectionName =
   | 'cars'
   | 'brands'
-  | 'models'
   | 'neighborhoods'
   | 'reservations'
   | 'users'

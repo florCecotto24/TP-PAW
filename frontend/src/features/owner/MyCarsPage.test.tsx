@@ -161,7 +161,7 @@ describe('MyCarsPage', () => {
 
   it('testTwoCarsOfAPendingModelSaySoWithOneRequest', async () => {
     // 1.Arrange
-    cars = [carOf(9, 'Cronos', '/models/7'), carOf(10, 'Cronos', '/models/7')];
+    cars = [carOf(9, 'Cronos', '/brands/1/models/7'), carOf(10, 'Cronos', '/brands/1/models/7')];
     const requested: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       requested.push(url);
@@ -173,14 +173,14 @@ describe('MyCarsPage', () => {
 
     // 3.Assert
     expect(await screen.findAllByText(i18n.t('owner.detail.modelPending'))).toHaveLength(2);
-    expect(requested).toEqual([expect.stringContaining('/models/7')]);
+    expect(requested).toEqual([expect.stringContaining('/brands/1/models/7')]);
   });
 
   it('testAModelThatCannotBeReadLeavesItsRowWithoutTheNote', async () => {
     // 1.Arrange — one model was just deleted, the other one is pending
-    cars = [carOf(9, 'Cronos', '/models/7'), carOf(10, 'Toro', '/models/8')];
+    cars = [carOf(9, 'Cronos', '/brands/1/models/7'), carOf(10, 'Toro', '/brands/1/models/8')];
     vi.stubGlobal('fetch', async (url: string) =>
-      url.includes('/models/7')
+      url.includes('/brands/1/models/7')
         ? new Response(JSON.stringify({ status: 404 }), { status: 404 })
         : new Response(JSON.stringify({ name: 'Toro', validated: false }), { status: 200 }));
 

@@ -102,7 +102,9 @@ class CarCreateFormTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"nope", "/brands/1", "/models/0", "/models/99999999999999999999", "/models/1 2"})
+    @ValueSource(strings = {
+        "nope", "/brands/1", "/models/1", "/brands/1/models", "/brands/1/models/0", "/brands/0/models/1",
+        "/brands/1/models/99999999999999999999", "/brands/1/models/1 2", "/cars/1/models/1"})
     void testAModelUriThatIsNotAModelIsRejected(final String modelUri) {
         // 1.Arrange
         final CarCreateForm form = validForm();
@@ -168,7 +170,7 @@ class CarCreateFormTest {
         form.setPlate("ABC123");
         form.setPowertrain("gasoline");
         form.setTransmission("manual");
-        form.setModelUri("/models/1");
+        form.setModelUri("/brands/2/models/1");
         return form;
     }
 

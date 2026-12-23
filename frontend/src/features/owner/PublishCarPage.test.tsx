@@ -71,7 +71,7 @@ describe('PublishCarPage', () => {
       ok([{ name: 'Fiat', validated: true, links: { self: '/brands/1' } } as BrandDto]),
     );
     vi.mocked(api.fetchModels).mockResolvedValue(
-      ok([{ name: 'Cronos', validated: true, type: 'sedan', links: { self: '/models/7' } } as ModelDto]),
+      ok([{ name: 'Cronos', validated: true, type: 'sedan', links: { self: '/brands/1/models/7' } } as ModelDto]),
     );
     vi.mocked(api.publishCar).mockResolvedValue(ok({ plate: 'AB123CD', links: { self: '/cars/9' } } as CarDto));
   });

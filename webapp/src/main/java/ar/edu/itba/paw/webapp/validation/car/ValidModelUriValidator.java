@@ -2,8 +2,9 @@ package ar.edu.itba.paw.webapp.validation.car;
 
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
+import javax.ws.rs.BadRequestException;
 
-import ar.edu.itba.paw.webapp.util.ModelUriSupport;
+import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidModelUri;
 
 public final class ValidModelUriValidator implements ConstraintValidator<ValidModelUri, String> {
@@ -14,9 +15,9 @@ public final class ValidModelUriValidator implements ConstraintValidator<ValidMo
             return true;
         }
         try {
-            ModelUriSupport.parseModelId(value);
+            RestUriPaths.parseModelUri(value);
             return true;
-        } catch (final IllegalArgumentException ex) {
+        } catch (final BadRequestException ex) {
             return false;
         }
     }

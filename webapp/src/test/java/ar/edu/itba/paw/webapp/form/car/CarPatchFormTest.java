@@ -99,7 +99,7 @@ class CarPatchFormTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/brands/1", "/models/0", "Cronos"})
+    @ValueSource(strings = {"", "/brands/1", "/models/7", "/brands/1/models/0", "Cronos"})
     void testAUrnThatIsNotOfAModelIsRejected(final String modelUri) {
         // 1.Arrange
         final CarPatchForm form = new CarPatchForm();
@@ -116,7 +116,7 @@ class CarPatchFormTest {
     void testAModelAloneIsAPatch() {
         // 1.Arrange
         final CarPatchForm form = new CarPatchForm();
-        form.setModelUri("/models/7");
+        form.setModelUri("/brands/2/models/7");
 
         // 2.Act
         final Set<String> rejected = rejectedFields(form);

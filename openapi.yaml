@@ -2198,28 +2198,22 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
 
-  /models:
+  /brands/{id}/models:
+    parameters:
+      - $ref: "#/components/parameters/idPath"
     get:
       tags: [catalog]
-      summary: Modelos del catálogo (colección única)
+      summary: Modelos de una marca
       description: >
-        Única colección de modelos; cada uno tiene una sola URN canónica,
-        `/models/{modelId}`. Los modelos de una marca son el filtro
-        `brand=<URN de la marca>` (URI completa en `brand.links.models`), no una
-        segunda colección bajo la marca; sin `brand`, son los de todas. Devuelve
-        los modelos validados o, con `validated=false` (solo admin), los
-        pendientes. Siempre paginada (`page` / `pageSize`, headers `Link` +
-        `X-Total-Count`) y ordenada por marca y nombre. Una `brand` pendiente da
-        404 a quien no puede leerla (mismas reglas que `GET /brands/{id}`), igual
-        que una marca inexistente.
+        Un modelo no existe sin su marca: su única URN es `/brands/{id}/models/{modelId}` y no hay una
+        colección de modelos fuera de la marca. Devuelve los modelos validados o, con `validated=false`
+        (solo admin), los pendientes. Siempre paginada (`page` / `pageSize`, headers `Link` +
+        `X-Total-Count`) y ordenada por nombre. Una marca pendiente da 404 a quien no puede leerla (mismas
+        reglas que `GET /brands/{id}`), igual que una inexistente.
 
         **Representación embebida (patrón B):** catálogo de referencia; cada
         `ModelDto` incluye `links.self`.
       parameters:
-        - name: brand
-          in: query
-          schema: { type: string, format: uri }
-          description: URN canónica de una marca (`GET /brands/{id}`).
         - name: validated
           in: query
           schema: { type: boolean }
@@ -2242,14 +2236,14 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
-        "400": { description: "`brand` no es una URN de marca válida, o `validated` no es `true` ni `false`." }
+        "400": { description: "`validated` no es `true` ni `false`." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [catalog]
       summary: Crear modelo (pendiente de aprobación)
-      description: La marca se referencia por su URN en `brand` (body), nunca por un id suelto.
+      description: La marca es la de la URL.
       requestBody:
         required: true
         content:
@@ -2272,8 +2266,9 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
 
-  /models/{modelId}:
+  /brands/{id}/models/{modelId}:
     parameters:
+      - $ref: "#/components/parameters/idPath"
       - name: modelId
         in: path
         required: true
@@ -2284,6 +2279,7 @@ paths:
       description: >
         Modelos validados son públicos. Modelos pendientes (`validated = false`) los ven un admin y el dueño
         de un auto de ese modelo; para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente).
+        Un modelo pedido bajo otra marca también es 404.
         Un auto lleva los links `model`, `brand` y `price-insight` siempre que tiene modelo, también pendiente.
       security: []
       responses:
@@ -2328,8 +2324,9 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
 
-  /models/{modelId}/price-insight:
+  /brands/{id}/models/{modelId}/price-insight:
     parameters:
+      - $ref: "#/components/parameters/idPath"
       - name: modelId
         in: path
         required: true
@@ -2342,7 +2339,7 @@ paths:
         validado, dueño no bloqueado, con disponibilidad activa). Sin `excludeCar`, de todos,
         si son al menos dos; con `excludeCar` (URN de un auto del modelo), de los demás, para
         comparar ese auto con ellos. 204 si no alcanzan.
-        Un modelo pendiente responde 404 a quien no puede leerlo, como `GET /models/{modelId}`.
+        Un modelo pendiente responde 404 a quien no puede leerlo, como `GET /brands/{id}/models/{modelId}`.
         `excludeCar` tiene que ser un auto que el caller puede leer (mismas reglas que
         `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
       parameters:
@@ -2940,9 +2937,8 @@ components:
         reservations: { type: string, format: uri }
         reviews: { type: string, format: uri }
         brands: { type: string, format: uri }
-        models: { type: string, format: uri }
         neighborhoods: { type: string, format: uri }
-      required: [self, config, users, cars, reservations, reviews, brands, models, neighborhoods]
+      required: [self, config, users, cars, reservations, reviews, brands, neighborhoods]
     ApiIndexResourceDescriptor:
       type: object
       properties:
@@ -3342,7 +3338,7 @@ components:
           type: string
           format: uri
           description: >
-            URN canónica del modelo existente (`/models/{modelId}`, su `links.self`).
+            URN canónica del modelo existente (`/brands/{id}/models/{modelId}`, su `links.self`).
             Alternativa a brand/model name en el body de creación.
 
     CarPatchDto:
@@ -3353,7 +3349,7 @@ components:
         modelUri:
           type: string
           format: uri
-          description: URN de un modelo del catálogo (`/models/{modelId}`), sólo para un auto sin modelo.
+          description: URN de un modelo del catálogo (`/brands/{id}/models/{modelId}`), sólo para un auto sin modelo.
         description: { type: string, maxLength: 200, description: Vacía la borra. }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 
@@ -3641,12 +3637,8 @@ components:
 
     ModelCreateDto:
       type: object
-      required: [brand, name, type]
+      required: [name, type]
       properties:
-        brand:
-          type: string
-          format: uri
-          description: URN canónica de la marca (`GET /brands/{id}`).
         name: { type: string }
         type: { $ref: "#/components/schemas/CarType" }
 

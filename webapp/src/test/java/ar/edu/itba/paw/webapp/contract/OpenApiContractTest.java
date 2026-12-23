@@ -769,14 +769,15 @@ class OpenApiContractTest {
         assertEquals(expected, documented);
     }
 
-    @Test
-    void testFlatModelItemPathNotInOpenApi() {
+    @ParameterizedTest
+    @ValueSource(strings = {"/models", "/models/{modelId}"})
+    void testNoModelPathOutsideItsBrandInOpenApi(final String path) {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act / 3.Assert
         assertThrows(
                 IllegalArgumentException.class,
-                () -> OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, "/models/{id}", "get"));
+                () -> OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, path, "get"));
     }
 
     @ParameterizedTest
@@ -786,14 +787,15 @@ class OpenApiContractTest {
 
         // 2.Act
         final Set<String> statuses =
-                OpenApiContractSupport.operationResponseStatusCodes(openapiYaml, "/models/{modelId}", method);
+                OpenApiContractSupport.operationResponseStatusCodes(
+                        openapiYaml, "/brands/{id}/models/{modelId}", method);
 
         // 3.Assert
         assertTrue(statuses.contains("200"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/cars/{id}/bookable-segments", "/models/{modelId}/price-insight"})
+    @ValueSource(strings = {"/cars/{id}/bookable-segments", "/brands/{id}/models/{modelId}/price-insight"})
     void testPathsWithAnOptionalBodyDocumentBothAnswers(final String path) {
         // 1.Arrange — openapiYaml from @BeforeAll
 

@@ -81,7 +81,19 @@ class CatalogResourceAccessTest {
         stubModel(5L, false);
 
         // 2. Act / 3. Assert — same 404 as a missing model
-        Assertions.assertThrows(CarModelNotFoundException.class, () -> access.canViewModelById(5L));
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> access.canViewModelById(3L, 5L));
+    }
+
+    @Test
+    void testCanViewModelByIdLetsAModelOfAnotherBrandReachTheResource() {
+        // 1. Arrange — a pending model of brand 3, which the resource does not find under brand 4
+        stubModel(5L, false);
+
+        // 2. Act
+        final boolean allowed = access.canViewModelById(4L, 5L);
+
+        // 3. Assert
+        Assertions.assertTrue(allowed);
     }
 
     @Test
@@ -91,7 +103,7 @@ class CatalogResourceAccessTest {
         signInAsAdmin();
 
         // 2. Act
-        final boolean allowed = access.canViewModelById(5L);
+        final boolean allowed = access.canViewModelById(3L, 5L);
 
         // 3. Assert
         Assertions.assertTrue(allowed);
@@ -103,7 +115,7 @@ class CatalogResourceAccessTest {
         stubModel(5L, true);
 
         // 2. Act
-        final boolean allowed = access.canViewModelById(5L);
+        final boolean allowed = access.canViewModelById(3L, 5L);
 
         // 3. Assert
         Assertions.assertTrue(allowed);
@@ -115,7 +127,7 @@ class CatalogResourceAccessTest {
         Mockito.when(carModelService.findById(5L)).thenReturn(Optional.empty());
 
         // 2. Act
-        final boolean allowed = access.canViewModelById(5L);
+        final boolean allowed = access.canViewModelById(3L, 5L);
 
         // 3. Assert
         Assertions.assertTrue(allowed);
@@ -156,7 +168,7 @@ class CatalogResourceAccessTest {
         Mockito.when(carService.ownsCarOfModel(10L, 5L)).thenReturn(true);
 
         // 2. Act
-        final boolean allowed = access.canViewModelById(5L);
+        final boolean allowed = access.canViewModelById(3L, 5L);
 
         // 3. Assert
         Assertions.assertTrue(allowed);
@@ -170,7 +182,7 @@ class CatalogResourceAccessTest {
         Mockito.when(carService.ownsCarOfModel(10L, 5L)).thenReturn(false);
 
         // 2. Act / 3. Assert
-        Assertions.assertThrows(CarModelNotFoundException.class, () -> access.canViewModelById(5L));
+        Assertions.assertThrows(CarModelNotFoundException.class, () -> access.canViewModelById(3L, 5L));
     }
 
     @Test

@@ -11,7 +11,6 @@ public final class ApiIndexLinksDto extends ResourceLinksDto {
     private String reservations;
     private String reviews;
     private String brands;
-    private String models;
     private String neighborhoods;
 
     /** Builds the links from the index URI and one href per relation. */
@@ -23,7 +22,6 @@ public final class ApiIndexLinksDto extends ResourceLinksDto {
             final String reservations,
             final String reviews,
             final String brands,
-            final String models,
             final String neighborhoods) {
         final ApiIndexLinksDto links = new ApiIndexLinksDto();
         links.setSelf(self);
@@ -33,7 +31,6 @@ public final class ApiIndexLinksDto extends ResourceLinksDto {
         links.reservations = reservations;
         links.reviews = reviews;
         links.brands = brands;
-        links.models = models;
         links.neighborhoods = neighborhoods;
         return links;
     }
@@ -66,11 +63,6 @@ public final class ApiIndexLinksDto extends ResourceLinksDto {
     @JsonProperty("brands")
     public String getBrands() {
         return brands;
-    }
-
-    @JsonProperty("models")
-    public String getModels() {
-        return models;
     }
 
     @JsonProperty("neighborhoods")

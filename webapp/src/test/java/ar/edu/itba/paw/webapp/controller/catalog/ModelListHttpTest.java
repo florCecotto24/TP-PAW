@@ -15,6 +15,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,7 +34,10 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** {@code GET /models}: paginated and filtered by brand and validation. */
+/**
+ * {@code GET /brands/{id}/models}, paginated and filtered by validation, and the brands that an admin finds with
+ * {@code GET /brands?pendingModels=true}.
+ */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -92,7 +97,7 @@ class ModelListHttpTest {
         // 1.Arrange — three validated models of the brand
 
         // 2.Act
-        final MockHttpServletResponse response = list(null, "brand", brandUri(fiatId), "page", "2", "pageSize", "2");
+        final MockHttpServletResponse response = list(null, fiatId, "page", "2", "pageSize", "2");
 
         // 3.Assert
         assertEquals(List.of("Mobi"), names(response));
@@ -100,17 +105,17 @@ class ModelListHttpTest {
     }
 
     @Test
-    void testTheNextLinkKeepsTheBrand() throws Exception {
+    void testTheNextLinkIsUnderTheBrand() throws Exception {
         // 1.Arrange — three validated models of the brand
 
         // 2.Act
-        final MockHttpServletResponse response = list(null, "brand", brandUri(fiatId), "pageSize", "2");
+        final MockHttpServletResponse response = list(null, fiatId, "pageSize", "2");
 
         // 3.Assert
         final String next = response.getHeaders("Link").stream()
                 .filter(link -> link.contains("rel=\"next\"")).findFirst().orElse("");
-        assertTrue(next.contains("&page=2&"), next);
-        assertTrue(next.contains("brand="), next);
+        assertTrue(next.contains("/brands/" + fiatId + "/models?"), next);
+        assertTrue(next.contains("page=2"), next);
     }
 
     @Test
@@ -122,21 +127,104 @@ class ModelListHttpTest {
         }
 
         // 2.Act
-        final MockHttpServletResponse response = list(null, "brand", brandUri(fordId));
+        final MockHttpServletResponse response = list(null, fordId);
 
         // 3.Assert
         assertEquals(models + 1, names(response).size());
     }
 
     @Test
-    void testWithoutABrandTheListHasTheValidatedModelsOfEveryBrand() throws Exception {
+    void testEveryModelNamesItselfUnderItsBrand() throws Exception {
+        // 1.Arrange — one validated model of the brand
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = 'Fiesta'", Long.class);
+
+        // 2.Act
+        final JsonNode links = JSON.readTree(list(null, fordId).getContentAsString()).get(0).get("links");
+
+        // 3.Assert
+        final String brand = "/api/brands/" + fordId;
+        assertTrue(links.get("brand").asText().endsWith(brand), links::toString);
+        assertTrue(links.get("self").asText().endsWith(brand + "/models/" + modelId), links::toString);
+    }
+
+    @Test
+    void testAModelIsReadUnderItsBrandOnly() throws Exception {
+        // 1.Arrange
+        final long modelId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_models WHERE name = 'Fiesta'", Long.class);
+
+        // 2.Act
+        final int underItsBrand = api.get(
+                "/brands/" + fordId + "/models/" + modelId, VndMediaType.MODEL_V1_JSON, null).getStatus();
+        final int underAnother = api.get(
+                "/brands/" + fiatId + "/models/" + modelId, VndMediaType.MODEL_V1_JSON, null).getStatus();
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, underItsBrand);
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, underAnother);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/models", "/models/1"})
+    void testThereAreNoModelsOutsideABrand(final String path) throws Exception {
+        // 1.Arrange — two brands with models
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, null, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testTheModelsOfAMissingBrandAreNotFound() throws Exception {
+        // 1.Arrange — no brand has that id
+
+        // 2.Act
+        final MockHttpServletResponse response = list(null, 999999);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testAnAdminFindsTheBrandsWithPendingModels() throws Exception {
+        // 1.Arrange — an approved brand and a pending one with pending models, and one without any
+        final long pendingId = insertBrand("Zanella");
+        jdbcTemplate.update("UPDATE car_brands SET validated = FALSE WHERE id = ?", pendingId);
+        insertModel(pendingId, "Ceccato", false);
+        insertBrand("Honda");
+        jdbcTemplate.update("DELETE FROM car_models WHERE name = 'Maverick'");
+
+        // 2.Act
+        final MockHttpServletResponse response = brandsWithPendingModels(ADMIN, "true");
+
+        // 3.Assert
+        assertEquals(List.of("Fiat", "Zanella"), names(response));
+        assertEquals("2", response.getHeader("X-Total-Count"));
+    }
+
+    @Test
+    void testAnotherUserCannotAskForTheBrandsWithPendingModels() throws Exception {
         // 1.Arrange — two brands, each with a pending model
 
         // 2.Act
-        final MockHttpServletResponse response = list(null);
+        final MockHttpServletResponse response = brandsWithPendingModels(USER, "true");
 
         // 3.Assert
-        assertEquals(List.of("Argo", "Cronos", "Mobi", "Fiesta"), names(response));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testAPendingModelsThatIsNeitherTrueNorFalseIsABadRequest() throws Exception {
+        // 1.Arrange — two brands, each with a pending model
+
+        // 2.Act
+        final MockHttpServletResponse response = brandsWithPendingModels(ADMIN, "maybe");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
     @Test
@@ -144,7 +232,7 @@ class ModelListHttpTest {
         // 1.Arrange — two brands, each with a pending model
 
         // 2.Act
-        final MockHttpServletResponse response = list(ADMIN, "brand", brandUri(fiatId), "validated", "false");
+        final MockHttpServletResponse response = list(ADMIN, fiatId, "validated", "false");
 
         // 3.Assert
         assertEquals(List.of("Pulse"), names(response));
@@ -155,7 +243,7 @@ class ModelListHttpTest {
         // 1.Arrange — two brands, each with a pending model
 
         // 2.Act
-        final MockHttpServletResponse response = list(USER, "validated", "false");
+        final MockHttpServletResponse response = list(USER, fiatId, "validated", "false");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
@@ -166,7 +254,7 @@ class ModelListHttpTest {
         // 1.Arrange — one page of validated models
 
         // 2.Act
-        final MockHttpServletResponse response = list(null, "brand", brandUri(fordId), "page", "9");
+        final MockHttpServletResponse response = list(null, fordId, "page", "9");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -174,32 +262,32 @@ class ModelListHttpTest {
     }
 
     @Test
-    void testABrandThatIsNotAUrnIsABadRequest() throws Exception {
-        // 1.Arrange — a car URN where a brand URN goes
-
-        // 2.Act
-        final MockHttpServletResponse response = list(null, "brand", "http://localhost/paw-2026a-08/api/cars/3");
-
-        // 3.Assert
-        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
-    }
-
-    @Test
     void testAValidatedThatIsNeitherTrueNorFalseIsABadRequest() throws Exception {
         // 1.Arrange — an admin, who may ask for the pending models
 
         // 2.Act
-        final MockHttpServletResponse response = list(ADMIN, "validated", "maybe");
+        final MockHttpServletResponse response = list(ADMIN, fiatId, "validated", "maybe");
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
     /** {@code signedInAs} null asks without a session; {@code params} are name, value pairs. */
-    private MockHttpServletResponse list(final String signedInAs, final String... params) throws Exception {
+    private MockHttpServletResponse list(final String signedInAs, final long brandId, final String... params)
+            throws Exception {
+        return get("/brands/" + brandId + "/models", VndMediaType.MODEL_LIST_V1_JSON, signedInAs, params);
+    }
+
+    private MockHttpServletResponse brandsWithPendingModels(final String signedInAs, final String value)
+            throws Exception {
+        return get("/brands", VndMediaType.BRAND_LIST_V1_JSON, signedInAs, "pendingModels", value);
+    }
+
+    private MockHttpServletResponse get(
+            final String path, final String accept, final String signedInAs, final String... params) throws Exception {
         return api.get(
-                "/models",
-                VndMediaType.MODEL_LIST_V1_JSON,
+                path,
+                accept,
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
                 request -> {
                     final StringBuilder query = new StringBuilder();
@@ -215,12 +303,8 @@ class ModelListHttpTest {
     }
 
     private static List<String> names(final MockHttpServletResponse response) throws Exception {
-        final JsonNode models = JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8));
-        return StreamSupport.stream(models.spliterator(), false).map(model -> model.get("name").asText()).toList();
-    }
-
-    private static String brandUri(final long brandId) {
-        return "http://localhost/paw-2026a-08/api/brands/" + brandId;
+        final JsonNode items = JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        return StreamSupport.stream(items.spliterator(), false).map(item -> item.get("name").asText()).toList();
     }
 
     private long insertBrand(final String name) {

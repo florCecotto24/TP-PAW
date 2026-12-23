@@ -154,8 +154,9 @@ class CarSummaryHttpTest {
         final JsonNode links = item(plate).get("links");
 
         // 3.Assert
-        assertEquals("/models/" + catalogId(plate, "cm.id"), pathOf(links.get("model")));
-        assertEquals("/brands/" + catalogId(plate, "cm.brand_id"), pathOf(links.get("brand")));
+        final String brandPath = "/brands/" + catalogId(plate, "cm.brand_id");
+        assertEquals(brandPath, pathOf(links.get("brand")));
+        assertEquals(brandPath + "/models/" + catalogId(plate, "cm.id"), pathOf(links.get("model")));
     }
 
     @Test

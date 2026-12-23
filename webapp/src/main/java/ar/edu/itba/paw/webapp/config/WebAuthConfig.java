@@ -143,17 +143,19 @@ public class WebAuthConfig {
                         // CORS preflight (harmless when same-origin).
                         .requestMatchers(ant(HttpMethod.OPTIONS, "/api/**")).permitAll()
                         .requestMatchers(ant(HttpMethod.HEAD, "/api"), ant(HttpMethod.HEAD, "/api/")).permitAll()
-                        // Pending brands and models (?validated=false) are the admin moderation queue.
+                        // Pending brands and models (?validated=false, ?pendingModels=true) are the admin
+                        // moderation queue.
                         .requestMatchers(new PendingCatalogRequestMatcher()).hasRole(UserRole.ADMIN.name())
                         // Public reads: catalog + public car/profile data (Jersey under /api/*).
                         .requestMatchers(publicReads(
                                 "/api", "/api/config",
                                 "/api/brands", "/api/brands/*",
+                                "/api/brands/*/models", "/api/brands/*/models/*",
+                                "/api/brands/*/models/*/price-insight",
                                 "/api/cars", "/api/cars/*",
                                 "/api/cars/*/availabilities", "/api/cars/*/availabilities/*",
                                 "/api/cars/*/bookable-segments",
                                 "/api/cars/*/pictures", "/api/cars/*/pictures/*",
-                                "/api/models", "/api/models/*", "/api/models/*/price-insight",
                                 "/api/neighborhoods", "/api/neighborhoods/*",
                                 "/api/reviews", "/api/reviews/*", "/api/reviews/*/image",
                                 "/api/users/*", "/api/users/*/profile-picture")).permitAll()
