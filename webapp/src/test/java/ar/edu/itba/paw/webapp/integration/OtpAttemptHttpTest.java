@@ -19,6 +19,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -514,6 +516,52 @@ class OtpAttemptHttpTest {
         assertTrue(passwordEncoder.matches(NEW_PASSWORD, jdbcTemplate.queryForObject(
                 "SELECT password_hash FROM users WHERE email = ?", String.class, EMAIL)));
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "otp_attempt_windows"));
+    }
+
+    @Test
+    void testTheNewPasswordUsesTheResetCodeUp() throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+
+        // 2.Act
+        patchUser(NEW_PASSWORD_PATCH, ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "password_reset_codes"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DELETE, /users/{id}", "PUT, /users/{id}/documents/license", "PATCH, /cars/3"})
+    void testTheResetCodeOpensNothingButThePatchOfItsUser(final String verb, final String path) throws Exception {
+        // 1.Arrange
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        final String target = path.replace("{id}", String.valueOf(userId()));
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.send(verb, target, null, null, null, ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @Test
+    void testANewPasswordOver72BytesIsABadRequest() throws Exception {
+        // 1.Arrange — 40 characters, 80 bytes
+        insertAccount(true);
+        insertCode("password_reset_codes");
+        final String accented = "\u00e1".repeat(40);
+
+        // 2.Act
+        final MockHttpServletResponse response = patchUser(
+                "{\"password\": \"" + accented + "\", \"passwordConfirm\": \"" + accented + "\"}",
+                ApiHttpClient.basic(EMAIL, CODE));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"password\""), response.getContentAsString());
     }
 
     @Test
