@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,7 @@ import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import MyCarsPage from './MyCarsPage';
 
-const paging = vi.hoisted(() => ({ total: 1, totalPages: 1, pageSize: 6 }));
+const paging = vi.hoisted(() => ({ total: 1 as number | undefined, totalPages: 1, pageSize: 6 }));
 
 function carOf(id: number, modelName: string, model?: string) {
   return {
@@ -26,6 +26,8 @@ vi.mock('./hooks', async (importOriginal) => ({
   useMyCarsPage: () => ({
     isLoading: false,
     isError: false,
+    isSuccess: true,
+    isFetching: false,
     data: {
       items: cars,
       ...paging,
@@ -93,6 +95,21 @@ describe('MyCarsPage', () => {
     // 3.Assert
     expect(screen.getByText(i18n.t('myCars.resultsRange', { from: 7, to: 12, count: 13 }))).toBeTruthy();
     expect(screen.getByRole('link', { name: i18n.t('pagination.pageAria', { page: 3 }) })).toBeTruthy();
+  });
+
+  it.each([
+    ['the last page', 2, '?q=fiat&page=1'],
+    ['the first page when there are no cars', 1, '?q=fiat'],
+  ])('testAPagePastTheEndGoesTo %s', async (_case, totalPages, url) => {
+    // 1.Arrange — past the end the API answers 204, without a total
+    cars = [];
+    Object.assign(paging, { total: undefined, totalPages });
+
+    // 2.Act
+    renderAt('/my-cars?q=fiat&page=9');
+
+    // 3.Assert
+    await waitFor(() => expect(currentUrl()).toBe(url));
   });
 
   it('testTickingAStatusIsOneHistoryEntry', () => {

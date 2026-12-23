@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CarCardImage from '../../components/CarCardImage';
 import { ConsumerCarCard, EmptyState, LoadingBlock, Pagination } from '../../components/ryden';
+import { useClampedPage } from '../../components/ryden/layout/useClampedPage';
+import { pageIndexFromParams } from '../../api/pageParam';
 import { pageSizeFromLinks, totalPagesFromLinks } from '../../api/pageLinksCache';
 import { carDetailHref, carDtoToConsumerCard } from '../browse/carCardAdapter';
 import { useMyUserUri } from './hooks';
@@ -56,11 +57,8 @@ export default function FavoritesPage() {
 function FavoritesList({ user }: { user: UserDto }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = useMemo(() => {
-    const raw = Number(searchParams.get('page') ?? '0');
-    return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
-  }, [searchParams]);
+  const [searchParams] = useSearchParams();
+  const pageIndex = pageIndexFromParams(searchParams);
 
   const favQuery = useQuery({
     queryKey: ['profile', 'favorites', user.links.self, pageIndex],
@@ -80,22 +78,8 @@ function FavoritesList({ user }: { user: UserDto }) {
   const effectivePageSize = pageSizeFromLinks(favQuery.data?.page, FAVORITES_PAGE_SIZE);
   const totalPages = totalPagesFromLinks(favQuery.data?.page, effectivePageSize);
 
-  // Clamps an out-of-range page (also after removing the last item of a page > 0).
-  useEffect(() => {
-    if (favQuery.isLoading || favQuery.isFetching || total == null) return;
-    const maxPage = Math.max(0, totalPages - 1);
-    if (pageIndex > maxPage) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (maxPage <= 0) next.delete('page');
-          else next.set('page', String(maxPage));
-          return next;
-        },
-        { replace: true },
-      );
-    }
-  }, [favQuery.isLoading, favQuery.isFetching, total, totalPages, pageIndex, setSearchParams]);
+  // Also after removing the only favorite of the last page.
+  useClampedPage({ pageIndex, totalPages, ready: favQuery.isSuccess && !favQuery.isFetching });
 
   const showEmpty = !favQuery.isLoading && cars.length === 0 && pageIndex === 0 && (total == null || total === 0);
 

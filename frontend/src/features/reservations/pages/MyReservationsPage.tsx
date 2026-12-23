@@ -1,19 +1,14 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination, SortBar } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { useCar } from '../../browse/hooks';
 import MyReservationsOwnerFilterForm from '../components/MyReservationsOwnerFilterForm';
 import MyReservationsRiderFilterForm from '../components/MyReservationsRiderFilterForm';
 import ReservationListCard from '../components/ReservationListCard';
-import {
-  ownerReservationsPageCount,
-  useOwnerReservationsPage,
-} from '../hooks/useOwnerReservationsPage';
-import {
-  riderReservationsPageCount,
-  useRiderReservationsPage,
-} from '../hooks/useRiderReservationsPage';
+import { useOwnerReservationsPage } from '../hooks/useOwnerReservationsPage';
+import { useRiderReservationsPage } from '../hooks/useRiderReservationsPage';
 import { RESERVATION_SORT_OPTIONS, currentUrlReservationSort } from '../reservationListSort';
 import {
   filtersToOwnerSearchParams,
@@ -74,7 +69,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
 
   const items = list.data?.items ?? [];
   const total = list.data?.total;
-  const totalPages = riderReservationsPageCount(total);
+  const totalPages = list.data?.totalPages ?? 1;
   const activeFilters = hasActiveRiderReservationFilters(searchParams);
   const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = riderReservationsBasePath(searchParams);
@@ -82,21 +77,7 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const firstItem = total != null && total > 0 ? pageIndex * reservationsPageSize() + 1 : 0;
   const lastItem = total != null ? Math.min((pageIndex + 1) * reservationsPageSize(), total) : 0;
 
-  useEffect(() => {
-    if (list.isLoading || list.isFetching || total == null) return;
-    const maxPage = Math.max(0, totalPages - 1);
-    if (pageIndex > maxPage) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (maxPage <= 0) next.delete('riderPage');
-          else next.set('riderPage', String(maxPage));
-          return next;
-        },
-        { replace: true },
-      );
-    }
-  }, [list.isLoading, list.isFetching, total, totalPages, pageIndex, setSearchParams]);
+  useClampedPage({ pageIndex, totalPages, ready: list.isSuccess && !list.isFetching, pageParam: 'riderPage' });
 
   const applyFilters = (next: RiderReservationFilters) => {
     const params = filtersToRiderSearchParams(next);
@@ -223,7 +204,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
 
   const items = list.data?.items ?? [];
   const total = list.data?.total;
-  const totalPages = ownerReservationsPageCount(total);
+  const totalPages = list.data?.totalPages ?? 1;
   const activeFilters = hasActiveOwnerReservationFilters(searchParams, scopedToCar);
   const showFilters = items.length > 0 || activeFilters || list.isLoading;
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
@@ -233,21 +214,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const lastItem =
     total != null ? Math.min((pageIndex + 1) * reservationsPageSize(), total) : 0;
 
-  useEffect(() => {
-    if (list.isLoading || list.isFetching || total == null) return;
-    const maxPage = Math.max(0, totalPages - 1);
-    if (pageIndex > maxPage) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (maxPage <= 0) next.delete('page');
-          else next.set('page', String(maxPage));
-          return next;
-        },
-        { replace: true },
-      );
-    }
-  }, [list.isLoading, list.isFetching, total, totalPages, pageIndex, setSearchParams]);
+  useClampedPage({ pageIndex, totalPages, ready: list.isSuccess && !list.isFetching });
 
   const heading = t('res.list.ownerTitle');
   const carTitle =

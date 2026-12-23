@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { useSessionStore } from '../../../session/sessionStore';
-import { pageCount } from '../../browse/hooks';
 import { listReservations, type ReservationListQuery } from '../api';
 import { urlReservationSortToApi } from '../reservationListSort';
 import { type OwnerReservationFilters } from '../ownerReservationFilters';
@@ -52,11 +52,8 @@ export function useOwnerReservationsPage(
       return {
         items: (res.data ?? []) as ReservationSummaryDto[],
         total: res.page.total,
+        totalPages: totalPagesFromLinks(res.page, reservationsPageSize()),
       };
     },
   });
-}
-
-export function ownerReservationsPageCount(total: number | undefined): number {
-  return pageCount(total, reservationsPageSize());
 }

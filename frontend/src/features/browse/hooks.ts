@@ -86,11 +86,6 @@ export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize
   });
 }
 
-export function pageCount(total: number | undefined, pageSize: number): number {
-  if (total == null || total <= 0) return 0;
-  return Math.ceil(total / pageSize);
-}
-
 // --- Car detail ---------------------------------------------------------
 export function useCar(
   id: string | undefined,

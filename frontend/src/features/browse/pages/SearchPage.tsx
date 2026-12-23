@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Offcanvas } from 'react-bootstrap';
 import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination } from '../../../components/ryden';
+import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import BrowseCarCard from '../components/BrowseCarCard';
 import ExploreSearchForm from '../components/ExploreSearchForm';
 import ActiveFilters from '../components/search/ActiveFilters';
@@ -29,7 +30,7 @@ import {
 import { useNeighborhoods, useSearchCarsPage } from '../hooks';
 import { filtersToSearchParams, parseFilters, type SearchFilters } from '../searchFilters';
 import { paths } from '../../../routes/paths';
-import { pageIndexFromParams, withPageIndex } from '../../../api/pageParam';
+import { pageIndexFromParams } from '../../../api/pageParam';
 import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { formatCurrency } from '../../../api/format';
 
@@ -51,13 +52,7 @@ export default function SearchPage() {
   const totalPages = totalPagesFromLinks(search.data?.page, effectivePageSize);
   const loaded = !search.isLoading && !search.isError;
 
-  useEffect(() => {
-    if (search.isLoading || total == null) return;
-    const maxPage = Math.max(0, totalPages - 1);
-    if (pageIndex > maxPage) {
-      setSearchParams(withPageIndex(searchParams, maxPage), { replace: true });
-    }
-  }, [search.isLoading, total, totalPages, pageIndex, searchParams, setSearchParams]);
+  useClampedPage({ pageIndex, totalPages, ready: search.isSuccess && !search.isFetching });
 
   const catalogs = useMemo<ActiveFilterCatalogs>(
     () => ({
