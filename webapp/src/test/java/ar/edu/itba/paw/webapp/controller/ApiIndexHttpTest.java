@@ -111,6 +111,19 @@ class ApiIndexHttpTest {
                 resource::toString);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "models", "neighborhoods"})
+    void testEveryCollectionAnnouncesItsPaging(final String collection) throws Exception {
+        // 1.Arrange — no session
+
+        // 2.Act
+        final JsonNode queryParams = json(api.get("/", VndMediaType.API_V1_JSON, null))
+                .path("resources").path(collection).path("queryParams");
+
+        // 3.Assert
+        assertTrue(queryParams.toString().contains("\"page\",\"pageSize\""), queryParams::toString);
+    }
+
     @Test
     void testTheIndexAnnouncesNoResourceThatNoControllerServes() throws Exception {
         // 1.Arrange — no session

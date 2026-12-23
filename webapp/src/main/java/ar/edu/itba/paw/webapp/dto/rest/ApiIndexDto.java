@@ -51,7 +51,7 @@ public final class ApiIndexDto {
         dto.resources.put("models", ResourceDescriptor.of(href(uriInfo, "models"), itemTemplate(uriInfo, "models"),
                 List.of("brand", "validated", "page", "pageSize")));
         dto.resources.put("neighborhoods", ResourceDescriptor.of(href(uriInfo, "neighborhoods"),
-                itemTemplate(uriInfo, "neighborhoods"), List.of()));
+                itemTemplate(uriInfo, "neighborhoods"), List.of("page", "pageSize")));
 
         return dto;
     }
