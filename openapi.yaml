@@ -3077,6 +3077,7 @@ components:
       properties:
         forename: { type: string }
         surname: { type: string }
+        about: { type: string, nullable: true, description: Lo que el usuario cuenta de sí mismo. Null si no lo cargó o si la cuenta fue borrada. }
         memberSince: { type: string, format: date }
         deleted:
           type: boolean
