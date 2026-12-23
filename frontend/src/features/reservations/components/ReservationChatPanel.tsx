@@ -12,12 +12,11 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { sameResource } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
-import { MediaTypes } from '../../../api/mediaTypes';
 import { formatTime } from '../../../i18n/dateFormat';
-import { sessionClient } from '../../../session/sessionStore';
 import { useClientConfig } from '../../../api/clientConfig';
 import { apiErrorMessage } from '../../../api/apiErrorMessage';
 import {
+  followMessagesPage,
   idFromUri,
   lastUnseenReceived,
   listMessagesLatestPage,
@@ -441,7 +440,7 @@ export default function ReservationChatPanel({
     if (!link || paging) return;
     setPaging(true);
     try {
-      const res = await sessionClient.follow<MessageDto[]>(link, { accept: MediaTypes.messageList });
+      const res = await followMessagesPage(link);
       goToLatest();
       setMessages(res.data ?? []);
       setPageLinks({ prev: res.page.prev, next: res.page.next });
