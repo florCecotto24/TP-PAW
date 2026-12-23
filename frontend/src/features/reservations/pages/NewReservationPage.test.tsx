@@ -7,6 +7,7 @@ import { ApiError, type ApiResponse } from '../../../api/client';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
 import { uploadUserDocument } from '../api';
+import { formatDateTime } from '../../../i18n/dateFormat';
 import { formatPrice } from '../format';
 import NewReservationPage from './NewReservationPage';
 
@@ -72,6 +73,7 @@ describe('NewReservationPage', () => {
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllEnvs();
     useSessionStore.setState({ currentUserUri: null });
   });
 
@@ -85,6 +87,20 @@ describe('NewReservationPage', () => {
     // 3.Assert — the per-day sum, not the URL's 1
     expect(await screen.findByText(formatPrice(384000))).toBeInTheDocument();
     expect(screen.queryByText(formatPrice(1))).not.toBeInTheDocument();
+  });
+
+  it('testTheHoursAreTheChosenOnesInABrowserOfAnotherZone', async () => {
+    // 1.Arrange
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    const pickup = formatDateTime('2027-01-08T10:00:00-03:00', 'es');
+    const dropOff = formatDateTime('2027-01-11T18:00:00-03:00', 'es');
+
+    // 2.Act
+    renderAt(SEARCH);
+    const line = (await screen.findByText(i18n.t('res.new.pickupReturn'))).parentElement;
+
+    // 3.Assert
+    expect(line).toHaveTextContent(`${pickup} → ${dropOff}`);
   });
 
   it('testADocumentOverTheLimitSaysTheMaximum', async () => {

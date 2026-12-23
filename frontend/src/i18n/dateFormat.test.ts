@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatMonthYear, formatWallDay, formatWallTime, wallTodayYmd } from './dateFormat';
+import { formatDateTime, formatMonthYear, formatWallDateTime, formatWallDay, formatWallTime, wallTodayYmd } from './dateFormat';
 
 describe('dateFormat', () => {
+  describe('formatWallDateTime', () => {
+    it('testFormatWallDateTimeShowsABareDateWithoutATime', () => {
+      // 2.Act
+      const label = formatWallDateTime('2027-01-08', 'es');
+
+      // 3.Assert
+      expect(label).toBe('08/01/2027');
+    });
+  });
+
   describe('formatDateTime', () => {
     it('testFormatDateTimeDoesNotThrowForEnglish', () => {
       // 1.Arrange

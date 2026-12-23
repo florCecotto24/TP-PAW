@@ -16,7 +16,7 @@ import {
 import { useCarBookableSegments } from '../../browse/hooks';
 import { quoteReservation, toBookableSegments } from '../../browse/detailReservationFormLogic';
 import { formatPrice } from '../format';
-import { formatDateTime } from '../../../i18n/dateFormat';
+import { formatWallDateTime } from '../../../i18n/dateFormat';
 import { reservationActionError } from '../reservationError';
 import { useCurrentUser } from '../useCurrentUser';
 import { useSessionStore } from '../../../session/sessionStore';
@@ -261,9 +261,9 @@ export default function NewReservationPage() {
                         <p className="mb-1"><strong>{t('res.new.car')}</strong> {carName}</p>
                         <p className="mb-1">
                           <strong>{t('res.new.pickupReturn')}</strong>{' '}
-                          {startIso ? formatDateTime(startIso, i18n.language) : fromDateTimeParam}
+                          {formatWallDateTime(startIso, i18n.language)}
                           {' → '}
-                          {endIso ? formatDateTime(endIso, i18n.language) : untilDateTimeParam}
+                          {formatWallDateTime(endIso, i18n.language)}
                         </p>
                         {quote.pickupLocation ? (
                           <p className="mb-1">
