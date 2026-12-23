@@ -11,8 +11,6 @@ function reservation(id: string, status: ReservationStatus, startDate: string, e
     endDate,
     status,
     totalPrice: 100,
-    brandName: 'Fiat',
-    modelName: 'Cronos',
     links: { self: `/reservations/${id}` },
   };
 }

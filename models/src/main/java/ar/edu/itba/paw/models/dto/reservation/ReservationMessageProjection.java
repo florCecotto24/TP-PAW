@@ -13,9 +13,6 @@ public final class ReservationMessageProjection {
     private final long id;
     private final long reservationId;
     private final long senderUserId;
-    private final String senderForename;
-    private final String senderSurname;
-    private final boolean senderDeleted;
     private final String body;
     private final OffsetDateTime createdAt;
     private final boolean seen;
@@ -28,9 +25,6 @@ public final class ReservationMessageProjection {
             final long id,
             final long reservationId,
             final long senderUserId,
-            final String senderForename,
-            final String senderSurname,
-            final boolean senderDeleted,
             final String body,
             final OffsetDateTime createdAt,
             final boolean seen,
@@ -41,9 +35,6 @@ public final class ReservationMessageProjection {
         this.id = id;
         this.reservationId = reservationId;
         this.senderUserId = senderUserId;
-        this.senderForename = senderForename;
-        this.senderSurname = senderSurname;
-        this.senderDeleted = senderDeleted;
         this.body = body;
         this.createdAt = createdAt;
         this.seen = seen;
@@ -63,19 +54,6 @@ public final class ReservationMessageProjection {
 
     public long getSenderUserId() {
         return senderUserId;
-    }
-
-    public String getSenderForename() {
-        return senderForename;
-    }
-
-    public String getSenderSurname() {
-        return senderSurname;
-    }
-
-    /** Whether the sender's account was deleted (the names are then placeholders). */
-    public boolean isSenderDeleted() {
-        return senderDeleted;
     }
 
     public String getBody() {

@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiResponse } from '../../../api/client';
+import i18n from '../../../i18n';
+import { getCar, type CarDetailView } from '../api';
+import type { ReservationSummaryDto } from '../types';
+import ReservationListCard from './ReservationListCard';
+
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  getCar: vi.fn(),
+}));
+
+const CARS: Record<string, Partial<CarDetailView>> = {
+  '/api/cars/1': { brandName: 'Fiat', modelName: 'Cronos' },
+  '/api/cars/2': {},
+};
+
+function renderCard(car: string) {
+  const reservation: ReservationSummaryDto = {
+    startDate: '2030-08-12T10:00:00Z',
+    endDate: '2030-08-14T10:00:00Z',
+    status: 'accepted',
+    totalPrice: 100,
+    links: { self: '/api/reservations/7', car },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ReservationListCard reservation={reservation} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('ReservationListCard', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    vi.mocked(getCar).mockImplementation(async (uri) => {
+      const car = CARS[uri];
+      if (!car) throw new Error(`no car at ${uri}`);
+      return { data: car } as ApiResponse<CarDetailView>;
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('testTheNameOfTheCarComesFromItsLink', async () => {
+    // 1.Arrange — the cars of beforeEach
+
+    // 2.Act
+    renderCard('/api/cars/1');
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Fiat Cronos' })).toBeInTheDocument();
+  });
+
+  it.each(['/api/cars/2', '/api/cars/3'])('testACarWithoutANameShowsADash (%s)', async (car) => {
+    // 1.Arrange — /cars/2 lost its model and /cars/3 cannot be read
+
+    // 2.Act
+    renderCard(car);
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: '—' })).toBeInTheDocument();
+  });
+
+  it('testTheReservationOpensBeforeTheNameOfItsCarLoads', () => {
+    // 1.Arrange — the car is still on its way
+
+    // 2.Act
+    renderCard('/api/cars/1');
+
+    // 3.Assert
+    expect(screen.getByRole('link')).toHaveAttribute('href', expect.stringMatching(/^\/my-reservations\/7\b/));
+  });
+});

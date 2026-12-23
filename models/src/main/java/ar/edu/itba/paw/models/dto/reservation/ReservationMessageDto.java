@@ -9,9 +9,6 @@ public final class ReservationMessageDto {
     private final long id;
     private final long reservationId;
     private final long senderUserId;
-    private final String senderForename;
-    private final String senderSurname;
-    private final boolean senderDeleted;
     private final String body;
     private final OffsetDateTime createdAt;
     private final ReservationMessageAttachmentDto attachment;
@@ -21,9 +18,6 @@ public final class ReservationMessageDto {
             final long id,
             final long reservationId,
             final long senderUserId,
-            final String senderForename,
-            final String senderSurname,
-            final boolean senderDeleted,
             final String body,
             final OffsetDateTime createdAt,
             final ReservationMessageAttachmentDto attachment,
@@ -31,9 +25,6 @@ public final class ReservationMessageDto {
         this.id = id;
         this.reservationId = reservationId;
         this.senderUserId = senderUserId;
-        this.senderForename = Objects.requireNonNull(senderForename, "senderForename");
-        this.senderSurname = Objects.requireNonNull(senderSurname, "senderSurname");
-        this.senderDeleted = senderDeleted;
         this.body = body == null ? "" : body;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.attachment = attachment;
@@ -50,24 +41,6 @@ public final class ReservationMessageDto {
 
     public long getSenderUserId() {
         return senderUserId;
-    }
-
-    public String getSenderForename() {
-        return senderForename;
-    }
-
-    public String getSenderSurname() {
-        return senderSurname;
-    }
-
-    /** Whether the sender's account was deleted (the names are then placeholders). */
-    public boolean isSenderDeleted() {
-        return senderDeleted;
-    }
-
-    /** Derived full name for digests and email previews. */
-    public String getSenderDisplayName() {
-        return senderForename + " " + senderSurname;
     }
 
     public String getBody() {

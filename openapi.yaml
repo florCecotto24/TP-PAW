@@ -3458,12 +3458,10 @@ components:
         endDate: { type: string, format: date-time, description: UTC. }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         totalPrice: { type: number }
-        brandName: { type: string, description: Marca del auto de la reserva (denormalizada para listados). }
-        modelName: { type: string, description: Modelo del auto de la reserva (denormalizada para listados). }
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"
-          description: self, car, rider, owner, messages, reviews, cover (cuando hay imagen).
+          description: self, car (de ahí salen marca y modelo), rider, owner, messages, reviews, cover (cuando hay imagen).
 
     ReservationDto:
       type: object
@@ -3541,13 +3539,6 @@ components:
     MessageDto:
       type: object
       properties:
-        senderForename: { type: string }
-        senderSurname: { type: string }
-        senderDeleted:
-          type: boolean
-          description: >
-            True si quien mandó el mensaje borró su cuenta: senderForename y senderSurname son
-            valores de reemplazo y el cliente muestra un texto traducido.
         body: { type: string }
         createdAt: { type: string, format: date-time }
         seen: { type: boolean }
@@ -3559,7 +3550,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/MessageLinks"
-          description: self, reservation, sender, attachment (si hay).
+          description: self, reservation, sender (de ahí sale el nombre de quien escribe), attachment (si hay).
 
     MessagePatchDto:
       type: object

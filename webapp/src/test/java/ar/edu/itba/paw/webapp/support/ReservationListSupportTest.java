@@ -70,7 +70,7 @@ class ReservationListSupportTest {
 
         // 3.Assert
         final ReservationSummaryDto summary = summaries(response).get(0);
-        Assertions.assertEquals("Fiat", summary.getBrandName());
+        Assertions.assertEquals(new BigDecimal("100.00"), summary.getTotalPrice());
         Assertions.assertEquals(
                 "http://localhost/paw-2026a-08/api/reservations/" + RESERVATION_ID,
                 summary.getLinks().getSelf());
@@ -121,7 +121,7 @@ class ReservationListSupportTest {
     private static Page<ReservationCard> onePage() {
         final OffsetDateTime start = OffsetDateTime.parse("2026-12-20T10:00:00-03:00");
         final ReservationCard card = new ReservationCard(
-                RESERVATION_ID, 7L, 5L, 9L, "Fiat", "Cronos", new BigDecimal("100.00"), 0L,
+                RESERVATION_ID, 7L, 5L, 9L, new BigDecimal("100.00"), 0L,
                 start, start.plusDays(2), Reservation.Status.ACCEPTED);
         return new Page<>(List.of(card), 0, 10, 1L);
     }

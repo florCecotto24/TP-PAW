@@ -913,8 +913,6 @@ class OpenApiContractTest {
         dto.setEndDate("2026-06-05T18:00:00+00:00");
         dto.setStatus("pending");
         dto.setTotalPrice(new BigDecimal("15000.00"));
-        dto.setBrandName("Toyota");
-        dto.setModelName("Corolla");
         dto.setLinks(ReservationLinksDto.ofSelf("/reservations/1")
                 .withCar("/cars/10")
                 .withMessages("/reservations/1/messages")
@@ -948,9 +946,6 @@ class OpenApiContractTest {
 
     private static MessageDto sampleMessageDto() {
         final MessageDto dto = new MessageDto();
-        dto.setSenderForename("Alice");
-        dto.setSenderSurname("Smith");
-        dto.setSenderDeleted(false);
         dto.setBody("hello");
         dto.setCreatedAt("2026-06-02T15:30:00+00:00");
         dto.setSeen(false);
