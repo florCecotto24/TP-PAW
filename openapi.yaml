@@ -1413,6 +1413,9 @@ paths:
             (`car.invalidStatusTransition`). Agregar días pide además lo mismo que ofrecer un período: un auto con
             modelo (`car.activate.modelRequired`) ya validado (`car.create.modelPending`) y en un estado que
             admita períodos (`car.invalidStatusTransition`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
       tags: [cars]
@@ -1433,6 +1436,9 @@ paths:
           description: >-
             Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`), o el auto está
             `deactivated` (`car.invalidStatusTransition`).
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   # --- Galería del auto (sub-recurso débil) ---
   /cars/{id}/bookable-segments:
