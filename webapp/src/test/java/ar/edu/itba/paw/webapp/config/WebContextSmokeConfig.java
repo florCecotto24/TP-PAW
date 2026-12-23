@@ -33,7 +33,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
-import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.validation.beanvalidation.SpringConstraintValidatorFactory;
 
 import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
@@ -248,13 +247,5 @@ public class WebContextSmokeConfig {
     @Bean
     public MultipartSizeFilter multipartSizeFilter(final UploadLimitResolver uploadLimitResolver) {
         return new MultipartSizeFilter(uploadLimitResolver);
-    }
-
-    @Bean
-    public MethodValidationPostProcessor methodValidationPostProcessor(
-            final LocalValidatorFactoryBean localValidatorFactoryBean) {
-        final MethodValidationPostProcessor processor = new MethodValidationPostProcessor();
-        processor.setValidator(localValidatorFactoryBean);
-        return processor;
     }
 }
