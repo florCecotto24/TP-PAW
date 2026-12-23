@@ -44,9 +44,6 @@ import ar.edu.itba.paw.services.user.UserService;
  * Behavioural coverage for {@link ReservationWorkflowServiceImpl}. The end-to-end car-based
  * reservation flow is exercised through controller / integration tests; this class focuses
  * on the small, branchy validation paths that benefit from isolated mock-based assertions.
- *
- * Architectural rule: the workflow service no longer touches {@code ReservationDao}; tests
- * mock {@link ReservationService} (the sole DAO owner) instead.
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationWorkflowServiceImplTest {

@@ -26,8 +26,6 @@ import java.util.Optional;
 @ExtendWith(MockitoExtension.class)
 public class UserProfileMediaServiceImplTest {
 
-    // Architectural rule: this service no longer touches UserDao; tests mock UserService instead,
-    // which exposes the row-level FK setters used by the profile-media flows.
     @Mock
     private UserService userService;
 

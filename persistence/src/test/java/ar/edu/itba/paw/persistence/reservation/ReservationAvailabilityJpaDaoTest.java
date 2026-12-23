@@ -213,7 +213,7 @@ class ReservationAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testFindEffectivePickupAvailabilityForReservationIsEmptyWhenReservationHasNoBridgeRows() {
-        // 1. Arrange — reservation without bridge entries (e.g. legacy data).
+        // 1. Arrange — reservation without bridge entries.
         final long reservationId = insertReservation("2026-06-03T10:00", "2026-06-05T18:00");
 
         // 2. Act

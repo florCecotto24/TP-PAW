@@ -31,8 +31,6 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 @ExtendWith(MockitoExtension.class)
 public class CarAvailabilityCalendarServiceImplTest {
 
-    // Architectural rule: the calendar service no longer touches CarAvailabilityDao;
-    // tests mock CarAvailabilityService (the sole DAO owner) instead.
     @Mock
     private CarAvailabilityService carAvailabilityService;
 

@@ -44,8 +44,8 @@ import ar.edu.itba.paw.persistence.car.CarDao;
 
 /**
  * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
- * car it locks, which a test with a mocked DAO could only see through interaction checks (banned by
- * {@code testing.md}). The DAO reads it relies on are tested in {@code CarJpaDaoTest}.
+ * car it locks, which a test with a mocked DAO could only see through interaction checks, not used in this
+ * project. The DAO reads it relies on are tested in {@code CarJpaDaoTest}.
  */
 public class CarServiceImplTest extends CarServiceImplTestSupport {
 

@@ -476,7 +476,7 @@ class OpenApiContractTest {
         final boolean documented = credentialPath.matcher(openapiYaml).find();
 
         // 3.Assert
-        assertFalse(documented, "POST /credentials and POST /users/{id}/credentials no longer exist");
+        assertFalse(documented, "the codes are asked for with POST /users, not with a credentials resource");
     }
 
     @Test
@@ -733,7 +733,7 @@ class OpenApiContractTest {
         // 2.Act / 3.Assert
         assertTrue(openapiYaml.contains("url: /paw-2026a-08/api"), "Jetty and Pampero server entry");
         assertTrue(openapiYaml.contains("url: /api"), "Vite dev server entry");
-        assertFalse(openapiYaml.contains("/webapp/api"), "old context path");
+        assertFalse(openapiYaml.contains("/webapp/api"), "the context path is /paw-2026a-08");
     }
 
     @Test
@@ -766,8 +766,7 @@ class OpenApiContractTest {
 
     @Test
     void testRuntimeOptionalPathsDocumented() {
-        // 1.Arrange — T-06: bookable-segments, price-insight (runtime paths)
-        // openapiYaml from @BeforeAll
+        // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act
         final Set<String> bookable = OpenApiContractSupport.operationResponseStatusCodes(

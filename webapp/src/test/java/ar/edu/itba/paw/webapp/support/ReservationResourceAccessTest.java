@@ -25,8 +25,8 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
 /**
- * Authz for reservation visibility: participant vs stranger vs admin.
- * Strangers get a clean deny (AccessDenied → 403), never a leaked presence signal from this gate.
+ * Who may see a reservation: its participants and the admin. Anyone else is denied (403) when it exists; one
+ * that does not exist passes, so the resource answers 404.
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationResourceAccessTest {

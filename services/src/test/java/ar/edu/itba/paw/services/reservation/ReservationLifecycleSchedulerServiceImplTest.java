@@ -42,8 +42,6 @@ class ReservationLifecycleSchedulerServiceImplTest {
     private static final long RESERVATION_ID = 300L;
 
     @Mock
-    // Architectural rule: this service no longer touches ReservationDao; tests mock
-    // ReservationService (the sole DAO owner) instead.
     private ReservationService reservationService;
 
     @Mock
