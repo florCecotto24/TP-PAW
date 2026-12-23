@@ -56,7 +56,6 @@ function resetStore() {
     currentUserUri: null,
     currentUser: null,
     status: 'anonymous',
-    error: null,
   });
   memoryStorage.clear();
 }
@@ -132,7 +131,7 @@ describe('sessionStore', () => {
     // 3.Assert
     await expect(login).rejects.toMatchObject({ status: 401 });
     expect(useSessionStore.getState()).toMatchObject({
-      status: 'error', accessToken: null, refreshToken: null, currentUserUri: null, currentUser: null,
+      status: 'anonymous', accessToken: null, refreshToken: null, currentUserUri: null, currentUser: null,
     });
   });
 

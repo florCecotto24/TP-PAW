@@ -21,7 +21,7 @@ import { queryClient } from '../queryClient';
 const STORAGE_KEY = 'ryden.session';
 const SESSION_SCHEMA_VERSION = 1;
 
-export type SessionStatus = 'anonymous' | 'authenticating' | 'authenticated' | 'error';
+export type SessionStatus = 'anonymous' | 'authenticating' | 'authenticated';
 
 interface PersistedSession {
   schemaVersion?: number;
@@ -33,7 +33,6 @@ interface PersistedSession {
 export interface SessionState extends PersistedSession {
   currentUser: UserDto | null;
   status: SessionStatus;
-  error: string | null;
 
   login: (email: string, password: string) => Promise<void>;
   /**
@@ -123,7 +122,6 @@ function expireSession(rejectedRefresh: string): void {
     currentUserUri: null,
     currentUser: null,
     status: 'anonymous',
-    error: null,
   });
   // Another tab may already have stored a newer session (e.g. after a password change there).
   if (readStorage()?.refreshToken === rejectedRefresh) {
@@ -201,7 +199,6 @@ export const useSessionStore = create<SessionState>((set, get) => {
   currentUserUri: persistedUserUri,
   currentUser: null,
   status: hasSession ? 'authenticated' : 'anonymous',
-  error: null,
 
   applyTokens: (access, refresh) => {
     set({ accessToken: access, refreshToken: refresh });
@@ -218,12 +215,11 @@ export const useSessionStore = create<SessionState>((set, get) => {
       // No live session to re-authenticate: drop what a previous (expired) session left cached.
       clearCachedData();
     }
-    set({ status: 'authenticating', error: null });
+    set({ status: 'authenticating' });
     try {
       hydrateLocaleFromUser(await signIn(email, password));
     } catch (err) {
       get().logout();
-      set({ status: 'error', error: err instanceof Error ? err.message : 'login.failed' });
       throw err;
     }
   },
@@ -242,7 +238,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
     if (!get().currentUserUri) {
       clearCachedData();
     }
-    set({ status: 'authenticating', error: null });
+    set({ status: 'authenticating' });
     try {
       // 1) Basic email:code only names the account (Link rel="authenticated-user"): no tokens, nothing changes.
       await sessionClient.loginBasic(email, code);
@@ -266,7 +262,6 @@ export const useSessionStore = create<SessionState>((set, get) => {
       hydrateLocaleFromUser(res.data);
     } catch (err) {
       get().logout();
-      set({ status: 'error', error: err instanceof Error ? err.message : 'login.failed' });
       throw err;
     }
   },
@@ -280,7 +275,6 @@ export const useSessionStore = create<SessionState>((set, get) => {
       currentUserUri: null,
       currentUser: null,
       status: 'anonymous',
-      error: null,
     });
     writeStorage({ accessToken: null, refreshToken: null, currentUserUri: null });
   },
