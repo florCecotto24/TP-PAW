@@ -23,7 +23,7 @@ export async function patchUser(
   });
 }
 
-/** Abre un recurso binario autenticado (documento KYC, adjunto de chat). */
+/** Opens an authenticated binary (KYC document, chat attachment). */
 export async function openAuthenticatedBinary(link: string): Promise<boolean> {
   return openAuthenticatedBinaryCore(link);
 }

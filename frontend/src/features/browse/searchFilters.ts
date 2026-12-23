@@ -26,7 +26,7 @@ export interface SearchFilters {
   priceMax?: number;
   /** Price against the market of the same model, in the bands of the badge. */
   priceMarket?: PriceMarketFilter[];
-  /** UI keys {@code 3}/{@code 4}/{@code 5} (= piso 3+/4+/5+), repetibles. */
+  /** UI keys {@code 3}/{@code 4}/{@code 5} (3+/4+/5+ stars); the param can repeat. */
   rating?: string[];
   neighborhoodIds?: number[];
   from?: string; // YYYY-MM-DD
@@ -56,14 +56,14 @@ function inEnumList<T extends string>(values: string[], allowed: readonly T[]): 
   return out;
 }
 
-/** number finito >= 0, si no undefined. */
+/** A finite number >= 0, or undefined. */
 function toNonNegativeNumber(value: string | null): number | undefined {
   if (value == null || value.trim() === '') return undefined;
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
-/** entero positivo (ids), si no undefined. */
+/** A positive integer (an id), or undefined. */
 function toPositiveInt(value: string | null): number | undefined {
   const n = toNonNegativeNumber(value);
   return n !== undefined && Number.isInteger(n) && n > 0 ? n : undefined;

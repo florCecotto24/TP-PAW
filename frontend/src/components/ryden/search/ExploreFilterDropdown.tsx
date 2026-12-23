@@ -16,7 +16,6 @@ export interface ExploreFilterDropdownProps {
   onChange?: (paramName: string, selectedKeys: string[]) => void;
 }
 
-/** Espejo de {@code ryden-search:exploreFilterDropdown}. */
 export default function ExploreFilterDropdown({
   filterLabel,
   helperText,

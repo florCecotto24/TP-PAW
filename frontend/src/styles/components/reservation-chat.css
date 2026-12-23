@@ -1,6 +1,6 @@
 /* Reservation chat (embedded panel and floating widget). Imported in order from main.tsx: the cascade depends on it. */
 
-/* Widget flotante estilo Messenger (desktop) */
+/* Floating widget (desktop) */
 .reservation-chat-widget {
     position: fixed;
     bottom: 0;

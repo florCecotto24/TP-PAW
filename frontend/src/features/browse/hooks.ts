@@ -93,7 +93,7 @@ export function pageCount(total: number | undefined, pageSize: number): number {
   return Math.ceil(total / pageSize);
 }
 
-// --- Detalle de auto ---------------------------------------------------------
+// --- Car detail ---------------------------------------------------------
 export function useCar(
   id: string | undefined,
   carSelf?: string | undefined,

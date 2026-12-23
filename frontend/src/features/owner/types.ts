@@ -53,7 +53,7 @@ export interface CarSummaryDto {
   links: Links;
 }
 
-/** DTO de auto (lectura completa). `links`: self, owner, model, brand, price-insight, cover, pictures, availabilities, bookable-segments, insurance, reviews, similar. */
+/** Full car. `links`: self, owner, model, brand, price-insight, cover, pictures, availabilities, bookable-segments, insurance, reviews, similar. */
 export interface CarDto {
   plate: string;
   year?: number | null;

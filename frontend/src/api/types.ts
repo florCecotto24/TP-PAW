@@ -62,7 +62,7 @@ export interface UserCreateDto {
   passwordConfirm: string;
 }
 
-/** ErrorDto uniforme de los ExceptionMappers. */
+/** The body of every error the API answers. */
 export interface ErrorDto {
   status: number;
   code?: string;

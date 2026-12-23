@@ -41,10 +41,7 @@ function buildPageHref(
   return `${baseUrl}${sep}${pageParam}=${page}${sortSuffix}`;
 }
 
-/**
- * Mirror of {@code ryden:pagination}: first, previous, a page window with ellipses, next, last and
- * "Page X of Y".
- */
+/** First, previous, a page window with ellipses, next, last and "Page X of Y". */
 export default function Pagination({
   currentPage,
   totalPages,

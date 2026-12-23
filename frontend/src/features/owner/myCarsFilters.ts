@@ -42,7 +42,7 @@ export interface MyCarsFilters {
   priceMin?: number;
   priceMax?: number;
   rating?: string[];
-  sort?: string; // formato de la URL: "date,desc" | "price,asc" | "rating,desc" | ...
+  sort?: string; // URL format: "date,desc" | "price,asc" | "rating,desc" | ...
 }
 
 function readAll(params: URLSearchParams, key: string): string[] {

@@ -5,7 +5,6 @@ export interface ReviewStarsRowProps {
   halfStar?: boolean;
 }
 
-/** Espejo de {@code ryden-review:reviewStarsRow}. */
 export default function ReviewStarsRow({ fullStars, halfStar = false }: ReviewStarsRowProps) {
   const { t } = useTranslation();
   const extraHalf = halfStar ? 1 : 0;

@@ -21,15 +21,12 @@ export interface ConfirmModalProps {
   focusCancel?: boolean;
   /** The action is running: both buttons are disabled. */
   busy?: boolean;
-  /** Campos ocultos u otros inputs dentro del formulario POST. */
+  /** Hidden fields or other inputs of the form. */
   children?: ReactNode;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
 }
 
-/**
- * Espejo de {@code ryden:confirmModal}: compone {@link Modal} con formulario
- * (cancel + submit) y {@code showFooter=false} en el modal base.
- */
+/** A {@link Modal} that wraps a form: its buttons live inside the form, so the base modal shows no footer. */
 export default function ConfirmModal({
   id,
   title,

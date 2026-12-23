@@ -8,7 +8,7 @@ export interface Links {
   reservations?: string;
   'owned-reservations'?: string;
   favorites?: string;
-  /** `GET /cars?favoriteOf=<user URN>` (solo user.private). */
+  /** `GET /cars?favoriteOf=<user URN>` (only in user.private). */
   'favorite-cars'?: string;
   identityDocument?: string;
   licenseDocument?: string;
@@ -107,7 +107,7 @@ export interface CarSummaryDto {
   links: Links & { owner?: string; pictures?: string; cover?: string };
 }
 
-/** CarDto completo (lectura). */
+/** Full car. */
 export interface CarDto {
   plate: string;
   year?: number | null;

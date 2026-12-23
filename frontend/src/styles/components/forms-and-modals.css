@@ -149,7 +149,7 @@ body.modal-open {
     overflow: hidden;
 }
 
-/* Modal: contenedor, overlay y estados de apertura */
+/* Modal: container, overlay and open states */
 .modal-overlay {
     position: fixed;
     inset: 0;
@@ -225,7 +225,7 @@ body.modal-open {
     border-top: 6px solid var(--color-danger);
 }
 
-/* Modal: boton de cierre */
+/* Modal: close button */
 .modal__close {
     position: absolute;
     top: 1rem;
@@ -272,7 +272,7 @@ body.modal-open {
     color: var(--color-text-muted) !important;
 }
 
-/* Modal: acciones disponibles */
+/* Modal: actions */
 .modal__footer {
     display: flex;
     justify-content: center;

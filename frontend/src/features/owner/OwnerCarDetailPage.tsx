@@ -97,7 +97,7 @@ export default function OwnerCarDetailPage() {
     return () => { active = false; };
   }, [carSelfUri, ownerId, currentUser?.links?.self, currentUserRole, navigate, errorMessage]);
 
-  // Portada de cabecera: prefer image, else first gallery item (legacy video-only cars).
+  // Header cover: the first image or, in a gallery with only videos, its first item.
   useEffect(() => {
     if (!car) {
       setCoverMedia(null);
@@ -302,7 +302,7 @@ export default function OwnerCarDetailPage() {
       <PublishedNotice car={car} modelPending={modelPending} />
 
       <div className="row g-4 align-items-start">
-        {/* Columna principal */}
+        {/* Main column */}
         <div className="col-lg-8">
           <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
@@ -371,7 +371,7 @@ export default function OwnerCarDetailPage() {
           )}
         </div>
 
-        {/* Barra lateral: estado, acciones, seguro */}
+        {/* Sidebar: status, actions, insurance */}
         <div className="col-lg-4">
           <article className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 d-flex flex-column gap-3">
@@ -477,7 +477,7 @@ export default function OwnerCarDetailPage() {
                 </Button>
               )}
 
-              {/* Seguro */}
+              {/* Insurance */}
               <div className="border rounded-3 p-3 bg-light">
                 <div className="d-flex align-items-center gap-2 mb-2">
                   {car.hasInsurance ? (

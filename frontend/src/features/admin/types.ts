@@ -36,7 +36,7 @@ export type ReservationStatus =
   | 'cancelled_due_to_missing_payment_proof'
   | 'finished';
 
-// --- DTOs (lectura) ---------------------------------------------------------
+// --- DTOs ---------------------------------------------------------
 
 export interface CarDto {
   plate: string;

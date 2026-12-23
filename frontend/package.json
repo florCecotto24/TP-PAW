@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Ryden SPA (React + Vite + TypeScript) — consume la REST API hypermedia de Ryden.",
+  "description": "Ryden SPA (React + Vite + TypeScript), client of the Ryden hypermedia REST API.",
   "scripts": {
     "dev": "vite --base=/",
     "dev:war": "vite --base=/paw-2026a-08/",

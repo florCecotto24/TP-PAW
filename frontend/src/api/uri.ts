@@ -1,6 +1,3 @@
-// Helpers de URN/URI compartidos.
-// -----------------------------------------------------------------------------
-
 import { appBasePath } from '../appBasePath';
 
 /** JAX-RS servlet filter mount point ({@code web.xml} {@code /api/*}). */
@@ -54,12 +51,12 @@ export function idFromUri(uri: string | undefined | null): string | null {
   return lastPathSegment(uri) || null;
 }
 
-/** Colapsa barras duplicadas en un path (Spring StrictHttpFirewall rechaza {@code //}). */
+/** Collapses repeated slashes: the server rejects a path with {@code //} (Spring StrictHttpFirewall). */
 export function collapseDuplicateSlashes(pathname: string): string {
   return pathname.replace(/\/{2,}/g, '/');
 }
 
-/** Une context path + URN sin duplicar prefijo ni generar {@code //}. */
+/** Joins the context path and a URN; a URN that already carries the prefix keeps a single one. */
 export function joinBaseAndPath(base: string, path: string): string {
   const normalizedBase = base.replace(/\/+$/, '');
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;

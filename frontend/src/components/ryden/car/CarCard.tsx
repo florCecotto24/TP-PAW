@@ -35,7 +35,7 @@ export interface CarCardProps {
 }
 
 /**
- * Mirror of {@code ryden-car:carCard}: glass card with photo, brand and model with the year, rating,
+ * Glass card with photo, brand and model with the year, rating,
  * minimum days, price (none without a period), optional market badge and the "Ver" arrow pill, whose link covers the whole card.
  * {@code imageSlot} injects {@link CarCardImage}.
  */

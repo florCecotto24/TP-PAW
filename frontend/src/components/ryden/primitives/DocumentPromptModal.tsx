@@ -36,10 +36,7 @@ export interface DocumentPromptModalProps {
   children?: ReactNode;
 }
 
-/**
- * Espejo de {@code ryden:documentPromptModal}: dos slots de archivo (licencia / identidad)
- * con estado "subido" o input file, error y cancel/confirm.
- */
+/** Asks for the license and the identity document: a slot is a file input while its document is pending, a note once uploaded. */
 export default function DocumentPromptModal({
   id,
   title,

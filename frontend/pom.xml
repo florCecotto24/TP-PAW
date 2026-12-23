@@ -74,7 +74,7 @@
   </build>
 
   <properties>
-    <!-- Un solo WAR: {@code mvn package} siempre hornea base Pampero. -->
+    <!-- Vite writes this base path into the build: the context path of the WAR, the same on every server. -->
     <frontend.build.script>build</frontend.build.script>
     <frontend.vite.base>/paw-2026a-08/</frontend.vite.base>
   </properties>

@@ -24,9 +24,8 @@ function reservationDates(start: string, end: string, language: string): string 
 }
 
 /**
- * Banner de cuenta bloqueada (extraído de {@code navbar.tag}). A refund-overdue block names the most
- * overdue reservation and how many more there are; an admin block is not lifted by uploading receipts,
- * so it has no CTA and gives the support email instead.
+ * Banner of a blocked account. A refund-overdue block names the most overdue reservation and how many more
+ * there are; an admin block is not lifted by uploading receipts, so it has no CTA and gives the support email instead.
  */
 export function BlockedUserBanner({
   blockReason,

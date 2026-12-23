@@ -102,7 +102,7 @@ const FRONTEND_RESERVATION_STATUSES: ReservationStatus[] = [
   'finished',
 ];
 
-/** Posiciones de badge de mercado — deben coincidir con openapi PriceMarketPosition. */
+/** Positions of the market badge: the same as PriceMarketPosition in openapi.yaml. */
 const FRONTEND_PRICE_MARKET_POSITIONS: PriceMarketPosition[] = [
   'below_market',
   'at_market',
@@ -392,7 +392,7 @@ describe('openapi.yaml contract (frontend)', () => {
     expect(unknown, `query params not in openapi GET /cars: ${unknown.join(', ')}`).toEqual([]);
   });
 
-  it('testSprintBOpenApiDocumentsHypermediaAndCollectionSemantics', () => {
+  it('testOpenApiDocumentsHypermediaAndCollectionSemantics', () => {
     // 1.Arrange
     const bookableFields = schemaProperties(yaml, 'BookableSegmentDto');
     const publicUserFields = schemaProperties(yaml, 'UserDto');
@@ -413,7 +413,7 @@ describe('openapi.yaml contract (frontend)', () => {
   });
 
   it('testRuntimeOptionalPathsDocumentedInOpenApi', () => {
-    // 1.Arrange / 2.Act — T-06: paths used at runtime that needed contract coverage
+    // 1.Arrange / 2.Act — paths the SPA only follows through links
     // 3.Assert
     expect(yaml).toContain('/cars/{id}/bookable-segments:');
     expect(yaml).toContain('/models/{modelId}/price-insight:');
