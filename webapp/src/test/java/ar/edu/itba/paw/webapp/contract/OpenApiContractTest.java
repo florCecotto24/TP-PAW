@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.ws.rs.Produces;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
@@ -665,7 +666,7 @@ class OpenApiContractTest {
     void testChatAttachmentDocumentsEveryTypeItServes() throws Exception {
         // 1.Arrange
         final String[] served = ReservationMessageAttachmentController.class
-                .getMethod("download", long.class, long.class)
+                .getMethod("download", long.class, long.class, Request.class)
                 .getAnnotation(Produces.class)
                 .value();
         final Matcher response = Pattern.compile(
