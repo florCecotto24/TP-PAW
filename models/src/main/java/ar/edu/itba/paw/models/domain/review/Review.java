@@ -26,7 +26,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
  * Review left by a rider or owner after a reservation. Strong entity keyed by its own surrogate
  * {@code id} (so it can be addressed by a unique URN regardless of whether it is reached from a
  * car page, a user page or the owning reservation); {@code (reservation_id, made_by_rider)} keeps
- * the "one review per side" invariant as a UNIQUE constraint instead of the primary key. The constraint
+ * the "one review per side" invariant as a UNIQUE constraint. The constraint
  * comes from a migration: declared here too, {@code hbm2ddl=update} would add a second, identical one.
  */
 @Entity

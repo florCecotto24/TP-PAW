@@ -90,8 +90,8 @@ public class User {
 
     /**
      * Locale used for async mail copy (Hibernate persists it as a BCP 47 language tag in the
-     * {@code latest_locale} VARCHAR column via the built-in {@code LocaleType}). May be {@code null}
-     * for legacy rows that never set a preference.
+     * {@code latest_locale} VARCHAR column via the built-in {@code LocaleType}). {@code null}
+     * until the user sets a preference.
      */
     @Column(name = "latest_locale", length = 32)
     private Locale latestLocale;
@@ -461,7 +461,7 @@ public class User {
      * credentials epoch moves forward so every token issued before is rejected.
      *
      * {@code unusableHash} must be the hash of a secret nobody knows, never {@code null} or blank:
-     * an account without a hash is treated as a legacy one and can only sign in after a password reset.
+     * an account without a hash can still sign in after a password reset.
      * Profile picture and documents are files: the caller deletes them before calling this.
      */
     public void anonymize(final OffsetDateTime deletedAt, final String unusableHash) {

@@ -39,8 +39,6 @@ import ar.edu.itba.paw.services.user.UserService;
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
-    private static final int MIN_RATING = 1;
-    private static final int MAX_RATING = 5;
 
     private final ReviewDao reviewDao;
     private final ReservationService reservationService;
@@ -230,7 +228,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (trimmed.length() > maxCommentLength) {
             throw new RiderReservationException(MessageKeys.REVIEW_COMMENT_TOO_LONG, maxCommentLength);
         }
-        if (rating < MIN_RATING || rating > MAX_RATING) {
+        if (rating < ReviewValidationPolicy.MIN_RATING || rating > ReviewValidationPolicy.MAX_RATING) {
             throw new RiderReservationException(MessageKeys.REVIEW_RATING_INVALID);
         }
         return trimmed.isEmpty() ? null : trimmed;
@@ -263,7 +261,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     /**
      * Rejects a rated review {@code review-auto-skip-days} after the rental ended: from {@code endDate} for the rider,
-     * and from {@code carReturnedAt} for the owner ({@code endDate} on legacy rows without it).
+     * and from {@code carReturnedAt} for the owner ({@code endDate} on rows without it).
      */
     private void requireReviewWindowOpen(final Reservation r, final boolean madeByRider) {
         final int days = reservationTimingPolicy.getReviewAutoSkipDays();

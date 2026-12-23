@@ -435,8 +435,7 @@ public class AdminServiceImpl implements AdminService {
     }
 
     /**
-     * A deleted account can no longer be blocked or unblocked. An unknown id passes: blocking it stays the
-     * no-op it was before.
+     * A deleted account can no longer be blocked or unblocked. An unknown id passes: blocking it does nothing.
      */
     private void assertTargetNotDeleted(final long targetUserId) {
         if (userService.getUserById(targetUserId).filter(User::isDeleted).isPresent()) {
