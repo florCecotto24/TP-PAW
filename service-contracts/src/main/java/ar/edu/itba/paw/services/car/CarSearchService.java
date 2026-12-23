@@ -1,11 +1,12 @@
 package ar.edu.itba.paw.services.car;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 
@@ -32,7 +33,7 @@ public interface CarSearchService {
             String brand, String model, Long excludeCarId);
 
     /**
-     * Day prices of the cars of many brand and model pairs.
+     * Market figures for each of the cars, from the other cars of its brand and model, by car id.
      */
-    List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(List<String> brands, List<String> models);
+    Map<Long, CarPriceMarketInsight> findActiveDayPriceMarketInsightsByCarIds(Collection<Long> carIds);
 }

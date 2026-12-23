@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
@@ -76,9 +77,8 @@ public class CarSearchServiceImpl implements CarSearchService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(
-            final List<String> brands, final List<String> models) {
-        return carSearchDao.findActiveDayPricesForBrandModelPairs(brands, models);
+    public Map<Long, CarPriceMarketInsight> findActiveDayPriceMarketInsightsByCarIds(final Collection<Long> carIds) {
+        return carSearchDao.findActiveDayPriceMarketInsightsByCarIds(carIds);
     }
 
     private Page<CarCard> getCheapestCarCards(final int page, final int pageSize) {
