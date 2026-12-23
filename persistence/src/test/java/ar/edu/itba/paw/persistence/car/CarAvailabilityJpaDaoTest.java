@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.persistence.car;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -255,118 +254,6 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("offered", row.get("kind"));
         Assertions.assertEquals("2026-11-01", row.get("first_day"));
         Assertions.assertEquals("2026-11-05", row.get("last_day"));
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceIgnoresACheaperPeriodThatEndedYesterday() {
-        // 1. Arrange
-        clock.fixAt(Instant.parse("2026-08-10T15:00:00Z"));
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 9), new BigDecimal("20.00"), "offered", t);
-        insertAvailability(LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 31), new BigDecimal("90.00"), "offered", t);
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertEquals(Map.of(carId, new BigDecimal("90.00")), prices);
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceReadsTodayInTheWallZone() {
-        // 1. Arrange — already September in UTC, still August 31 in the wall zone.
-        clock.fixAt(Instant.parse("2026-09-01T02:00:00Z"));
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31), new BigDecimal("20.00"), "offered",
-                OffsetDateTime.parse("2026-07-01T10:00:00Z"));
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertEquals(Map.of(carId, new BigDecimal("20.00")), prices);
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceIgnoresACheaperPeriodCoveredByNewerOnes() {
-        // 1. Arrange — no single newer row covers the cheap one, the two together do.
-        clock.fixAt(Instant.parse("2026-08-01T15:00:00Z"));
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertAvailability(LocalDate.of(2026, 8, 5), LocalDate.of(2026, 8, 20), new BigDecimal("20.00"), "offered", t);
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 10), new BigDecimal("90.00"), "offered",
-                t.plusDays(1));
-        insertAvailability(LocalDate.of(2026, 8, 11), LocalDate.of(2026, 8, 20), new BigDecimal("95.00"), "offered",
-                t.plusDays(2));
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertEquals(Map.of(carId, new BigDecimal("90.00")), prices);
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceIgnoresAPeriodWhoseUncoveredDaysArePast() {
-        // 1. Arrange — the newer row leaves August 1 to 4 to the cheap one, all of them before today.
-        clock.fixAt(Instant.parse("2026-08-07T15:00:00Z"));
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 20), new BigDecimal("20.00"), "offered", t);
-        insertAvailability(LocalDate.of(2026, 8, 5), LocalDate.of(2026, 8, 20), new BigDecimal("90.00"), "offered",
-                t.plusDays(1));
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertEquals(Map.of(carId, new BigDecimal("90.00")), prices);
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceKeepsAPeriodThatDecidesOnlyTheDayBetweenNewerOnes() {
-        // 1. Arrange — August 11 is the only day left to the cheap row.
-        clock.fixAt(Instant.parse("2026-08-07T15:00:00Z"));
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 20), new BigDecimal("20.00"), "offered", t);
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 10), new BigDecimal("90.00"), "offered",
-                t.plusDays(1));
-        insertAvailability(LocalDate.of(2026, 8, 12), LocalDate.of(2026, 8, 20), new BigDecimal("90.00"), "withdrawn",
-                t.plusDays(1));
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertEquals(Map.of(carId, new BigDecimal("20.00")), prices);
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceBreaksACreationTieByTheHighestId() {
-        // 1. Arrange
-        clock.fixAt(Instant.parse("2026-08-01T15:00:00Z"));
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertAvailability(LocalDate.of(2026, 8, 5), LocalDate.of(2026, 8, 20), new BigDecimal("20.00"), "offered", t);
-        insertAvailability(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 20), new BigDecimal("90.00"), "offered", t);
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertEquals(Map.of(carId, new BigDecimal("90.00")), prices);
-    }
-
-    @Test
-    void testFindMinOfferedDayPriceOmitsACarWhosePeriodWasWithdrawn() {
-        // 1. Arrange
-        clock.fixAt(Instant.parse("2026-08-01T15:00:00Z"));
-        final OffsetDateTime t = OffsetDateTime.parse("2026-07-01T10:00:00Z");
-        insertAvailability(LocalDate.of(2026, 8, 5), LocalDate.of(2026, 8, 20), new BigDecimal("20.00"), "offered", t);
-        insertAvailability(LocalDate.of(2026, 8, 5), LocalDate.of(2026, 8, 20), new BigDecimal("20.00"), "withdrawn",
-                t.plusDays(1));
-
-        // 2. Act
-        final Map<Long, BigDecimal> prices = dao.findMinOfferedDayPriceByCarIds(List.of(carId));
-
-        // 3. Assert
-        Assertions.assertTrue(prices.isEmpty());
     }
 
     @Test

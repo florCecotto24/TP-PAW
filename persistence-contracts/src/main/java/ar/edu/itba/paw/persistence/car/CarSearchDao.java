@@ -41,9 +41,8 @@ public interface CarSearchDao {
 
     /**
      * Min, max, average and count of the "from" prices of the active cars with validated catalog brand/model that
-     * have one. Each car contributes one price, the same as its card: see
-     * {@link CarAvailabilityDao#findMinOfferedDayPriceByCarIds}. {@code excludeCarId} omits one car when editing
-     * (typically the current one).
+     * have one. Each car contributes one price, the same as its card: the lowest among its offered periods that
+     * still decide some day from today on. {@code excludeCarId} omits one car when editing (typically the current one).
      */
     Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
             String brand, String model, Long excludeCarId);

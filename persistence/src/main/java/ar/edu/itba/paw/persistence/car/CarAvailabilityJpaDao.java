@@ -7,9 +7,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -26,7 +24,6 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 
@@ -245,25 +242,5 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
             query.setParameter("minEndDate", minEndDate);
         }
         return query.getResultList();
-    }
-
-    @Override
-    public Map<Long, BigDecimal> findMinOfferedDayPriceByCarIds(final Collection<Long> carIds) {
-        if (carIds == null || carIds.isEmpty()) {
-            return Map.of();
-        }
-        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
-                        "SELECT la.car_id, MIN(la.day_price) FROM car_availability la "
-                                + "WHERE la.car_id IN (:carIds) AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
-                                + "AND " + CarQueries.decidesSomeDay("la", "today") + " "
-                                + "GROUP BY la.car_id")
-                .setParameter("carIds", carIds)
-                .setParameter("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE))));
-        final Map<Long, BigDecimal> result = new HashMap<>();
-        for (final Object[] row : rows) {
-            final long carId = ((Number) row[0]).longValue();
-            result.put(carId, CarQueries.toBigDecimal(row[1]));
-        }
-        return result;
     }
 }
