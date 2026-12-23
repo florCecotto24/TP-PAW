@@ -478,7 +478,8 @@ paths:
           description: >
             El usuario participa, como rider o como dueño, en una reserva pendiente, aceptada o en curso,
             o en una cancelada con reembolso pendiente (UserDeletionConflictException), o es el único
-            admin que queda (`user.delete.lastAdmin`), o es el admin que le dio el rol a quien llama.
+            admin que queda (`user.delete.lastAdmin`), o un admin quiso borrar a quien le dio el rol
+            (`admin.block.cannotBlockGrantor`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
