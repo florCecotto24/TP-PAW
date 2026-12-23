@@ -63,7 +63,7 @@ public final class UserCollectionSupport {
 
     /**
      * {@code GET /users}, the admin roster. With {@code ?email=} the answer is the collection with that one
-     * account, or 204.
+     * account, a single page, or 204.
      */
     public Response list(
             final PaginationParams paging,
@@ -73,7 +73,7 @@ public final class UserCollectionSupport {
             final String email,
             final UriInfo uriInfo) {
         return email != null
-                ? privateLookup(email, uriInfo)
+                ? privateLookup(email, paging, uriInfo)
                 : privateRoster(paging, blocked, role, query, uriInfo);
     }
 
@@ -89,15 +89,17 @@ public final class UserCollectionSupport {
         return Response.noContent().build();
     }
 
-    private Response privateLookup(final String email, final UriInfo uriInfo) {
+    private Response privateLookup(final String email, final PaginationParams paging, final UriInfo uriInfo) {
         final Optional<User> user = findLiveByEmail(email);
         if (user.isEmpty()) {
             return Response.noContent().build();
         }
         final List<UserPrivateDto> dtos = userRepresentationSupport.toPrivateDtos(List.of(user.get()), uriInfo);
-        return Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})
+        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<UserPrivateDto>>(dtos) {})
                 .type(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
-                .build();
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, dtos.size());
+        PaginationLinks.add(builder, uriInfo, 1, paging.getPageSize(), dtos.size());
+        return builder.build();
     }
 
     private Response privateRoster(
