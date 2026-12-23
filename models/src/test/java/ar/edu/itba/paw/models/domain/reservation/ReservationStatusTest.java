@@ -13,7 +13,7 @@ class ReservationStatusTest {
         "CANCELLED_BY_RIDER, true", "CANCELLED_BY_OWNER, true", "CANCELLED_BY_ADMIN, true"
     })
     void testMayOweRefundOnlyWhenSomebodyCancelled(final Reservation.Status status, final boolean expected) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final boolean mayOwe = status.mayOweRefund();
 
         // 3.Assert
@@ -27,7 +27,7 @@ class ReservationStatusTest {
         "CANCELLED_BY_RIDER, true", "CANCELLED_BY_OWNER, true", "CANCELLED_BY_ADMIN, true"
     })
     void testIsCancelledStatusCoversEveryCancellation(final Reservation.Status status, final boolean expected) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final boolean cancelled = Reservation.isCancelledStatus(status);
 
         // 3.Assert

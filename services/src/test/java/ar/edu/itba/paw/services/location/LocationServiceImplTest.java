@@ -25,68 +25,74 @@ public class LocationServiceImplTest {
 
     @Test
     public void testResolveSearchNeighborhoodIdNull() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodId(null).isEmpty());
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdBlank() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodId("   ").isEmpty());
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdZero() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodId("0").isEmpty());
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdNegative() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodId("-3").isEmpty());
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdNotANumber() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodId("x").isEmpty());
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdWhenCatalogHasRow() {
+        // 1.Arrange
         final Neighborhood n = new Neighborhood(5L, "Palermo");
         Mockito.when(locationDao.findNeighborhoodById(5L)).thenReturn(Optional.of(n));
 
+        // 2.Act
         final Optional<Long> result = locationService.resolveSearchNeighborhoodId(" 5 ");
 
+        // 3.Assert
         Assertions.assertEquals(Optional.of(5L), result);
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdWhenUnknownId() {
+        // 1.Arrange
         Mockito.when(locationDao.findNeighborhoodById(9L)).thenReturn(Optional.empty());
 
+        // 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodId("9").isEmpty());
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdsDedupesAndKeepsOrder() {
+        // 1.Arrange
         final Neighborhood a = new Neighborhood(1L, "A");
         final Neighborhood b = new Neighborhood(2L, "B");
         Mockito.when(locationDao.findNeighborhoodById(1L)).thenReturn(Optional.of(a));
         Mockito.when(locationDao.findNeighborhoodById(2L)).thenReturn(Optional.of(b));
 
+        // 2.Act
         final List<Long> result = locationService.resolveSearchNeighborhoodIds(List.of("2", "1", "2", "bad", "0"));
 
+        // 3.Assert
         Assertions.assertEquals(List.of(2L, 1L), result);
     }
 
     @Test
     public void testResolveSearchNeighborhoodIdsFromNullArray() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(locationService.resolveSearchNeighborhoodIds((String[]) null).isEmpty());
-    }
-
-    @Test
-    public void testFindAllNeighborhoodsDelegates() {
-        final List<Neighborhood> list = List.of(new Neighborhood(1L, "X"));
-        Mockito.when(locationDao.findAllNeighborhoods()).thenReturn(list);
-
-        Assertions.assertEquals(list, locationService.findAllNeighborhoods());
     }
 }

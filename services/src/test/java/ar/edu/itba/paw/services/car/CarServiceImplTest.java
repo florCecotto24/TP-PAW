@@ -53,44 +53,6 @@ public class CarServiceImplTest extends CarServiceImplTestSupport {
     private static final String UNIQUE_VIOLATION = "23505";
 
     @Test
-    public void testGetCarByIdWhenCarExists(){
-        // 1.Arrange
-        final long carId = 100L;
-        final long ownerId = 200L;
-        final String plate = "plateTest";
-        final Car.Powertrain powertrain = Car.Powertrain.DIESEL;
-        final Car.Transmission transmission = Car.Transmission.AUTOMATIC;
-        final Car car = Car.builder()
-                .id(carId)
-                .owner(User.identities(ownerId, "o@test.com", "O", "O"))
-                .plate(plate)
-                .powertrain(powertrain)
-                .transmission(transmission)
-                .build();
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.of(car));
-
-        // 2.Act
-        final Optional<Car> result = carService.getCarById(carId);
-
-        // 3.Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(car, result.get());
-    }
-
-    @Test
-    public void testGetCarByIdWhenCarDoesNotExist(){
-        // 1.Arrange
-        final long carId = 101L;
-        Mockito.when(carDao.getCarById(carId)).thenReturn(Optional.empty());
-
-        // 2.Act
-        final Optional<Car> result = carService.getCarById(carId);
-
-        // 3.Assert
-        Assertions.assertTrue(result.isEmpty());
-    }
-
-    @Test
     public void testPatchCarDoesNotFindAModelDeletedWhileItWasBeingChosen() {
         // 1.Arrange
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(activeCarOwnedBy(2L)));
@@ -695,29 +657,5 @@ public class CarServiceImplTest extends CarServiceImplTestSupport {
         Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
         Assertions.assertEquals(1, result.getCurrentPage());
         Assertions.assertEquals(3, result.getTotalItems());
-    }
-
-    @Test
-    public void testAUserWithACarOfTheModelOwnsOne() {
-        // 1. Arrange
-        Mockito.when(carDao.existsByOwnerAndModel(5L, 7L)).thenReturn(true);
-
-        // 2. Act
-        final boolean owns = carService.ownsCarOfModel(5L, 7L);
-
-        // 3. Assert
-        Assertions.assertTrue(owns);
-    }
-
-    @Test
-    public void testAUserWithoutCarsOfTheBrandDoesNotOwnOne() {
-        // 1. Arrange
-        Mockito.when(carDao.existsByOwnerAndBrand(5L, 3L)).thenReturn(false);
-
-        // 2. Act
-        final boolean owns = carService.ownsCarOfBrand(5L, 3L);
-
-        // 3. Assert
-        Assertions.assertFalse(owns);
     }
 }

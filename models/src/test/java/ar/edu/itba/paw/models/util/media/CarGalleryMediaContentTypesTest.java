@@ -15,7 +15,7 @@ class CarGalleryMediaContentTypesTest {
 
     @Test
     void testDetectVideoContentTypeReadsTheTypeFromTheBytes() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", QUICKTIME);
 
         // 3.Assert
@@ -24,7 +24,7 @@ class CarGalleryMediaContentTypesTest {
 
     @Test
     void testDetectVideoContentTypeAcceptsAGenericDeclaredType() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("application/octet-stream", MP4);
 
         // 3.Assert
@@ -33,7 +33,7 @@ class CarGalleryMediaContentTypesTest {
 
     @Test
     void testDetectVideoContentTypeRejectsANonVideoDeclaredType() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("text/html", MP4);
 
         // 3.Assert
@@ -42,7 +42,7 @@ class CarGalleryMediaContentTypesTest {
 
     @Test
     void testDetectVideoContentTypeRejectsMarkupDeclaredAsVideo() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Optional<String> detected = CarGalleryMediaContentTypes.detectVideoContentType("video/mp4", HTML);
 
         // 3.Assert
@@ -53,7 +53,7 @@ class CarGalleryMediaContentTypesTest {
     @CsvSource({"video/mp4, clip.mp4, true", "application/octet-stream, clip.mov, true",
             "text/html, page.mp4, false", "video/x-msvideo, clip.avi, false"})
     void testIsDeclaredVideo(final String contentType, final String fileName, final boolean expected) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertEquals(expected, CarGalleryMediaContentTypes.isDeclaredVideo(contentType, fileName));
     }
 
@@ -61,7 +61,7 @@ class CarGalleryMediaContentTypesTest {
     @CsvSource({"image/png, true", "video/webm, true", "video/quicktime, true",
             "text/html, false", "application/javascript, false", "image/svg+xml, false"})
     void testIsServableInline(final String contentType, final boolean expected) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertEquals(expected, CarGalleryMediaContentTypes.isServableInline(contentType));
     }
 }

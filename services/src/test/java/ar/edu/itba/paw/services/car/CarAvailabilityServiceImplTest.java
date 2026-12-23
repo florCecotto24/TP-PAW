@@ -136,36 +136,6 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
-    public void testFindByCarIdReturnsListFromDao() {
-        final CarAvailability a = buildAvailability(1L, CAR_ID,
-                LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 10), CarAvailability.Kind.OFFERED);
-        final CarAvailability b = buildAvailability(2L, CAR_ID,
-                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 15), CarAvailability.Kind.OFFERED);
-        Mockito.when(carAvailabilityDao.findByCarId(CAR_ID)).thenReturn(List.of(a, b));
-
-        final List<CarAvailability> result = carAvailabilityService.findByCarId(CAR_ID);
-
-        Assertions.assertEquals(2, result.size());
-        Assertions.assertEquals(a, result.get(0));
-        Assertions.assertEquals(b, result.get(1));
-    }
-
-    @Test
-    public void testFindByCarIdsEndingOnOrAfterReturnsListFromDao() {
-        final List<Long> ids = List.of(10L, 20L);
-        final LocalDate minEnd = LocalDate.of(2026, 7, 1);
-        final CarAvailability row = buildAvailability(3L, 10L,
-                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 8, 1), CarAvailability.Kind.OFFERED);
-        Mockito.when(carAvailabilityDao.findByCarIdsEndingOnOrAfter(ids, minEnd)).thenReturn(List.of(row));
-
-        final List<CarAvailability> result =
-                carAvailabilityService.findByCarIdsEndingOnOrAfter(ids, minEnd);
-
-        Assertions.assertEquals(1, result.size());
-        Assertions.assertEquals(row, result.get(0));
-    }
-
-    @Test
     public void testFindCurrentByCarReturnsThePageOfTheDao() {
         // 1.Arrange
         final CarAvailability row = buildAvailability(3L, CAR_ID, aug(1), aug(10), CarAvailability.Kind.OFFERED);
@@ -743,7 +713,9 @@ public class CarAvailabilityServiceImplTest {
         Mockito.when(reservation.getStartDate()).thenReturn(OffsetDateTime.parse("2030-08-10T13:00:00Z"));
         Mockito.when(reservation.getEndDate()).thenReturn(OffsetDateTime.parse("2030-08-12T21:00:00Z"));
         Mockito.when(reservationService.findBlockingReservationsByCarIdInRange(
-                        Mockito.eq(CAR_ID), Mockito.any(), Mockito.any()))
+                        CAR_ID,
+                        OffsetDateTime.parse("2030-08-01T00:00:00-03:00"),
+                        OffsetDateTime.parse("2030-09-01T00:00:00-03:00")))
                 .thenReturn(List.of(reservation));
 
         // 2. Act

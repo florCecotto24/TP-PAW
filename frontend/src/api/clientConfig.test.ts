@@ -35,7 +35,7 @@ describe('clientConfig', () => {
   });
 
   it('testGetClientConfigReturnsFallbackBeforeLoading', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(getClientConfig()).toEqual(CLIENT_CONFIG_FALLBACK);
   });
 
@@ -86,12 +86,12 @@ describe('clientConfig', () => {
   });
 
   it('testMegabytesToBytesConvertsBinaryMegabytes', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(megabytesToBytes(5)).toBe(5 * 1024 * 1024);
   });
 
   it('testGetMaxReceiptBytesUsesFallbackBeforeLoad', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(getMaxReceiptBytes()).toBe(CLIENT_CONFIG_FALLBACK.upload.maxPaymentReceiptMegabytes * 1024 * 1024);
   });
 

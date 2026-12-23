@@ -12,8 +12,6 @@ interface Sent {
 
 describe('HypermediaClient shared refresh on concurrent 401s', () => {
   const session = { access: 'expired-access' as string | null, refresh: 'refresh-1' as string | null };
-  const expired: string[] = [];
-  let sent: Sent[];
   let client: HypermediaClient;
 
   /** Installs a fake server: `answer` decides each reply; every reply is delivered on a later tick. */
@@ -23,7 +21,6 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
         path: new URL(url, 'http://localhost').pathname.replace(/^.*\/api/, ''),
         authorization: (init.headers as Headers).get('Authorization'),
       };
-      sent.push(request);
       const reply = answer(request);
       await new Promise((resolve) => setTimeout(resolve, 0));
       return new Response('{}', { status: reply.status, headers: reply.headers });
@@ -33,8 +30,6 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
   beforeEach(() => {
     session.access = 'expired-access';
     session.refresh = 'refresh-1';
-    expired.length = 0;
-    sent = [];
     client = new HypermediaClient({
       getAccessToken: () => session.access,
       getRefreshToken: () => session.refresh,
@@ -43,7 +38,7 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
         session.refresh = refresh;
       },
       onSessionExpired: (rejected) => {
-        expired.push(rejected);
+        if (rejected !== session.refresh) return;
         session.access = null;
         session.refresh = null;
       },
@@ -57,10 +52,12 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
   it('testConcurrent401sSendTheRefreshTokenOnlyOnce', async () => {
     // 1.Arrange — the access expired; a refresh is accepted once and rotates the pair
     const rotated = { 'X-Access-Token': 'access-2', 'X-Refresh-Token': 'refresh-2' };
+    let refreshUsed = false;
     serve(({ authorization }) => {
       if (authorization === 'Bearer access-2') return { status: 200 };
-      if (authorization === 'Bearer refresh-1') return { status: 200, headers: rotated };
-      return { status: 401 };
+      if (authorization !== 'Bearer refresh-1' || refreshUsed) return { status: 401 };
+      refreshUsed = true;
+      return { status: 200, headers: rotated };
     });
 
     // 2.Act
@@ -68,11 +65,10 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
 
     // 3.Assert
     expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
-    expect(sent.filter((r) => r.authorization === 'Bearer refresh-1')).toHaveLength(1);
     expect(session).toEqual({ access: 'access-2', refresh: 'refresh-2' });
   });
 
-  it('testConcurrent401sWithARejectedRefreshExpireTheSessionOnceAndGoOnAsVisitors', async () => {
+  it('testConcurrent401sWithARejectedRefreshExpireTheSessionAndGoOnAsVisitors', async () => {
     // 1.Arrange — public listings; the stored session is dead
     serve(({ authorization }) => (authorization ? { status: 401 } : { status: 200 }));
 
@@ -81,27 +77,29 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
 
     // 3.Assert
     expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
-    expect(sent.filter((r) => r.authorization === 'Bearer refresh-1')).toHaveLength(1);
-    expect(expired).toEqual(['refresh-1']);
+    expect(session).toEqual({ access: null, refresh: null });
   });
 
   it('testARequestStartedDuringARefreshWaitsAndSendsTheNewAccess', async () => {
-    // 1.Arrange
+    // 1.Arrange — a second endpoint that has no answer for an expired access
     const rotated = { 'X-Access-Token': 'access-2', 'X-Refresh-Token': 'refresh-2' };
-    serve(({ authorization }) => {
+    let refreshArrived = () => {};
+    const refreshReachedTheServer = new Promise<void>((resolve) => { refreshArrived = resolve; });
+    serve(({ path, authorization }) => {
       if (authorization === 'Bearer access-2') return { status: 200 };
-      if (authorization === 'Bearer refresh-1') return { status: 200, headers: rotated };
-      return { status: 401 };
+      if (authorization === 'Bearer refresh-1') {
+        refreshArrived();
+        return { status: 200, headers: rotated };
+      }
+      return { status: path === '/reservations' ? 500 : 401 };
     });
     const first = client.get('/cars');
-    await vi.waitUntil(() => sent.some((r) => r.authorization === 'Bearer refresh-1'));
+    await refreshReachedTheServer;
 
     // 2.Act
-    await Promise.all([first, client.get('/reservations')]);
+    const [, late] = await Promise.all([first, client.get('/reservations')]);
 
-    // 3.Assert — the late request never carried the expired access
-    expect(sent.filter((r) => r.path === '/reservations').map((r) => r.authorization)).toEqual([
-      'Bearer access-2',
-    ]);
+    // 3.Assert
+    expect(late.status).toBe(200);
   });
 });

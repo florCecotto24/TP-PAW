@@ -66,7 +66,7 @@ class RestUriPathsTest {
 
     @Test
     void testOptionalMessageIdReadsAMessageOfTheReservation() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Long id = RestUriPaths.optionalMessageId(
                 "http://localhost/paw-2026a-08/api/reservations/7/messages/33", 7L);
 
@@ -76,21 +76,21 @@ class RestUriPathsTest {
 
     @Test
     void testOptionalMessageIdRejectsAMessageOfAnotherReservation() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(BadRequestException.class,
                 () -> RestUriPaths.optionalMessageId("/api/reservations/8/messages/33", 7L));
     }
 
     @Test
     void testOptionalMessageIdRejectsTheReservationItself() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(BadRequestException.class,
                 () -> RestUriPaths.optionalMessageId("/api/reservations/7", 7L));
     }
 
     @Test
     void testOptionalMessageIdIsNullWithoutTheFilter() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Long id = RestUriPaths.optionalMessageId(null, 7L);
 
         // 3.Assert
@@ -106,7 +106,7 @@ class RestUriPathsTest {
 
     @Test
     void testAnInvalidUriAnswersItsMessageKey() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final BadRequestException ex = assertThrows(BadRequestException.class,
                 () -> RestUriPaths.parseCarId("/cars/5/pictures/2"));
 
@@ -116,7 +116,7 @@ class RestUriPathsTest {
 
     @Test
     void testParseAvailabilityUriReadsTheCarAndTheAvailability() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final RestUriPaths.CarAvailabilityIds ids =
                 RestUriPaths.parseAvailabilityUri("http://localhost/paw-2026a-08/api/cars/4/availabilities/12");
 
@@ -127,13 +127,13 @@ class RestUriPathsTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/cars/4", "/api/cars/4/availabilities", "/api/cars/4/availabilities/12/extra"})
     void testParseAvailabilityUriRejectsAnythingButAnAvailability(final String uri) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(BadRequestException.class, () -> RestUriPaths.parseAvailabilityUri(uri));
     }
 
     @Test
     void testOptionalMessageIdRejectsAUrnNestedUnderTheMessage() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(BadRequestException.class,
                 () -> RestUriPaths.optionalMessageId("/api/reservations/7/messages/33/attachment", 7L));
     }

@@ -17,7 +17,7 @@ describe('PriceMarketInsightCard', () => {
   });
 
   it('testTheMarketAverageIsRoundedAndThePublishedPricesAreNot', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     render(<PriceMarketInsightCard insight={INSIGHT} />);
 
     // 3.Assert

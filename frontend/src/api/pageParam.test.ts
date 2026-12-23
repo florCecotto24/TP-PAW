@@ -64,31 +64,24 @@ describe('pageParam', () => {
 
   it('testPastTheLastPageAsksPageOneForTheTotal', async () => {
     // 1.Arrange
-    const asked: number[] = [];
-    const fetchPage = async (p: number) => {
-      asked.push(p);
-      return p === 1 ? response(200, ['a', 'b'], 22) : response(204, undefined);
-    };
+    const fetchPage = async (p: number) =>
+      (p === 1 ? response(200, ['a', 'b'], 22) : response(204, undefined));
 
     // 2.Act
     const result = await fetchPageKnowingTotal(fetchPage, 100);
 
     // 3.Assert
-    expect({ asked, result }).toEqual({ asked: [100, 1], result: { items: [], page: { total: 22 } } });
+    expect(result).toEqual({ items: [], page: { total: 22 } });
   });
 
-  it('testPageInRangeIsFetchedOnce', async () => {
+  it('testPageInRangeKeepsItsItemsAndTotal', async () => {
     // 1.Arrange
-    const asked: number[] = [];
-    const fetchPage = async (p: number) => {
-      asked.push(p);
-      return response(200, ['c'], 22);
-    };
+    const fetchPage = async (p: number) => response(200, [`item of page ${p}`], 22);
 
     // 2.Act
     const result = await fetchPageKnowingTotal(fetchPage, 3);
 
     // 3.Assert
-    expect({ asked, result }).toEqual({ asked: [3], result: { items: ['c'], page: { total: 22 } } });
+    expect(result).toEqual({ items: ['item of page 3'], page: { total: 22 } });
   });
 });

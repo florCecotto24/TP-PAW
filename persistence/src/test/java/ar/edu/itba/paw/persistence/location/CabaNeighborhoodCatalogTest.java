@@ -75,7 +75,7 @@ class CabaNeighborhoodCatalogTest extends DaoIntegrationTestSupport {
     @Test
     void testFindPageCountsTheRowsOfTheTable() {
         // 1.Arrange - a row that was not there when the catalog was loaded
-        final long loaded = catalog.findAllNeighborhoods().size();
+        final Long loaded = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM neighborhoods", Long.class);
         jdbcTemplate.update("INSERT INTO neighborhoods (id, name) VALUES (?, ?)", 9_001L, "Zona de prueba");
 
         // 2.Act

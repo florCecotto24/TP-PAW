@@ -60,12 +60,12 @@ describe('navigationState', () => {
   });
 
   it('testIsAppLinkTargetAcceptsPathnameShape', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(isAppLinkTarget({ pathname: '/cars/1', state: { carSelf: '/cars/1' } })).toBe(true);
   });
 
   it.each(['/cars/1', { path: '/cars/1' }])('testIsAppLinkTargetRejects_%j', (value) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(isAppLinkTarget(value)).toBe(false);
   });
 });

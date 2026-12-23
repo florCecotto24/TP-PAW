@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaTypes } from '../../api/mediaTypes';
 import { queryClient } from '../../queryClient';
@@ -12,13 +14,17 @@ import {
   withdrawStretch,
 } from './api';
 
-type HttpOp =
-  | { op: 'del'; path: string; opts: unknown }
-  | { op: 'patch'; path: string; body: unknown; opts: unknown }
-  | { op: 'request'; path: string; opts: unknown }
-  | { op: 'follow'; path: string; opts: unknown };
+function answer<T>(data: T, status: number) {
+  return { data, status, page: {}, location: null, headers: new Headers() };
+}
 
-const httpOps: HttpOp[] = [];
+/** Answers `data` to the request the API documents and rejects any other. */
+function only<T>(expected: unknown[], data: T, status = 200) {
+  return async (...request: unknown[]) => {
+    if (!isDeepStrictEqual(request, expected)) throw new Error(`unexpected request ${JSON.stringify(request)}`);
+    return answer(data, status);
+  };
+}
 
 vi.mock('../../session/sessionStore', () => ({
   sessionClient: {
@@ -63,27 +69,10 @@ const persisted: AvailabilityDto = {
 
 describe('owner availability hypermedia', () => {
   beforeEach(() => {
-    httpOps.length = 0;
-    vi.mocked(sessionClient.del).mockReset();
     vi.mocked(sessionClient.patch).mockReset();
     vi.mocked(sessionClient.request).mockReset();
-    vi.mocked(sessionClient.del).mockImplementation(async (path, opts) => {
-      httpOps.push({ op: 'del', path: String(path), opts });
-      return { data: undefined, status: 204, page: {}, location: null, headers: new Headers() };
-    });
-    vi.mocked(sessionClient.patch).mockImplementation(async (path, body, opts) => {
-      httpOps.push({ op: 'patch', path: String(path), body, opts });
-      return { data: persisted, status: 200, page: {}, location: null, headers: new Headers() };
-    });
-    vi.mocked(sessionClient.request).mockImplementation(async (path, opts) => {
-      httpOps.push({ op: 'request', path: String(path), opts });
-      return { data: persisted, status: 201, page: {}, location: null, headers: new Headers() };
-    });
+    vi.mocked(sessionClient.request).mockImplementation(async () => answer(persisted, 201) as never);
     vi.mocked(sessionClient.follow).mockReset();
-    vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
-      httpOps.push({ op: 'follow', path: String(path), opts });
-      return { data: persisted, status: 200, page: {}, location: null, headers: new Headers() };
-    });
   });
 
   it('testAStretchIsIdentifiedByItsDays', () => {
@@ -101,31 +90,32 @@ describe('owner availability hypermedia', () => {
   });
 
   it('testWithdrawStretchCreatesAWithdrawalOfOnlyItsDays', async () => {
-    // 1.Arrange / 2.Act
-    await withdrawStretch(car, stretch);
-    // 3.Assert — the stretch's own range, never the whole period it comes from
-    expect(httpOps).toEqual([
-      {
-        op: 'request',
-        path: '/cars/7/availabilities',
-        opts: {
-          method: 'POST',
-          accept: MediaTypes.availabilityPrivate,
-          contentType: MediaTypes.availability,
-          body: { kind: 'withdrawn', startDate: '2026-08-01', endDate: '2026-08-10' },
-        },
-      },
-    ]);
+    // 1.Arrange — the stretch's own range, never the whole period it comes from
+    vi.mocked(sessionClient.request).mockImplementation(only(['/cars/7/availabilities', {
+      method: 'POST',
+      accept: MediaTypes.availabilityPrivate,
+      contentType: MediaTypes.availability,
+      body: { kind: 'withdrawn', startDate: '2026-08-01', endDate: '2026-08-10' },
+    }], persisted, 201) as never);
+
+    // 2.Act
+    const result = await withdrawStretch(car, stretch);
+
+    // 3.Assert
+    expect(result.status).toBe(201);
   });
 
   it('testFetchAvailabilityFollowsTheStretchLinkToTheStoredPeriod', async () => {
-    // 1.Arrange / 2.Act
+    // 1.Arrange
+    vi.mocked(sessionClient.follow).mockImplementation(
+      only(['/cars/7/availabilities/3', { accept: MediaTypes.availabilityPrivate }], persisted) as never,
+    );
+
+    // 2.Act
     const result = await fetchAvailability(stretch.links.availability as string);
+
     // 3.Assert — the owner's copy of the stored period, with its street number and full dates
     expect(result.data).toEqual(persisted);
-    expect(httpOps).toEqual([
-      { op: 'follow', path: '/cars/7/availabilities/3', opts: { accept: MediaTypes.availabilityPrivate } },
-    ]);
   });
 
   it('testUpdatePatchesThePeriodSelf', async () => {
@@ -140,41 +130,31 @@ describe('owner availability hypermedia', () => {
       checkInTime: '10:00',
       checkOutTime: '20:00',
     };
+    vi.mocked(sessionClient.patch).mockImplementation(only(['/cars/7/availabilities/3', body, {
+      accept: MediaTypes.availabilityPrivate,
+      contentType: MediaTypes.availability,
+    }], persisted) as never);
+
     // 2.Act
     const result = await updateAvailability(persisted, body);
-    // 3.Assert — one PATCH: the server applies the edit in a single transaction
+
+    // 3.Assert
     expect(result.data).toEqual(persisted);
-    expect(httpOps).toEqual([
-      {
-        op: 'patch',
-        path: '/cars/7/availabilities/3',
-        body,
-        opts: {
-          accept: MediaTypes.availabilityPrivate,
-          contentType: MediaTypes.availability,
-        },
-      },
-    ]);
   });
 
-  it('testTheOfferedStretchesOfEveryMonthAreOneGet', async () => {
+  it('testTheOfferedStretchesOfEveryMonthComeInOneAnswer', async () => {
     // 1.Arrange
-    const stretch = { from: '2026-08-01', to: '2026-08-20' } as OfferedStretchDto;
-    vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
-      httpOps.push({ op: 'follow', path, opts });
-      return { data: [stretch], status: 200, page: {}, location: null, headers: new Headers() };
-    });
+    const offeredStretch = { from: '2026-08-01', to: '2026-08-20' } as OfferedStretchDto;
+    vi.mocked(sessionClient.follow).mockImplementation(only(
+      ['/cars/7/bookable-segments', { accept: MediaTypes.bookableSegmentList, query: { offered: true } }],
+      [offeredStretch],
+    ) as never);
+
     // 2.Act
     const offered = await fetchOfferedStretches(car);
+
     // 3.Assert
-    expect(offered).toEqual([stretch]);
-    expect(httpOps).toEqual([
-      {
-        op: 'follow',
-        path: '/cars/7/bookable-segments',
-        opts: { accept: MediaTypes.bookableSegmentList, query: { offered: true } },
-      },
-    ]);
+    expect(offered).toEqual([offeredStretch]);
   });
 
   it('testACarThatOffersNoDayGivesAnEmptyList', async () => {

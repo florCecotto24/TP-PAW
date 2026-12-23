@@ -100,7 +100,7 @@ class ReservationPaymentReceiptHttpTest {
 
     @Test
     void testTheFirstReceiptIsCreatedAtItsOwnUri() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = putReceipt();
 
         // 3.Assert
@@ -122,7 +122,7 @@ class ReservationPaymentReceiptHttpTest {
 
     @Test
     void testStoringTheReceiptLeavesTheReservationPending() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         putReceipt();
 
         // 3.Assert
@@ -131,7 +131,7 @@ class ReservationPaymentReceiptHttpTest {
 
     @Test
     void testAcceptingWithoutAReceiptIsAConflict() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = patchStatus(RIDER);
 
         // 3.Assert
@@ -167,7 +167,7 @@ class ReservationPaymentReceiptHttpTest {
 
     @Test
     void testAReceiptOfAnotherTypeIsUnsupported() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.put(
                 "/reservations/" + reservationId + "/payment-receipt",
                 "application/octet-stream",

@@ -186,13 +186,15 @@ describe('MyCarsPage', () => {
     expect(queryField().value).toBe('fiat');
   });
 
-  it('testTwoCarsOfAPendingModelSaySoWithOneRequest', async () => {
-    // 1.Arrange
+  it('testTwoCarsOfAPendingModelShareOneReadOfIt', async () => {
+    // 1.Arrange — the model is approved right after its first read, so a second one would not say pending
     cars = [carOf(9, 'Cronos', '/brands/1/models/7'), carOf(10, 'Cronos', '/brands/1/models/7')];
-    const requested: string[] = [];
+    let validated = false;
     vi.stubGlobal('fetch', async (url: string) => {
-      requested.push(url);
-      return new Response(JSON.stringify({ name: 'Cronos', validated: false }), { status: 200 });
+      if (!url.includes('/brands/1/models/7')) return new Response(null, { status: 404 });
+      const model = { name: 'Cronos', validated };
+      validated = true;
+      return new Response(JSON.stringify(model), { status: 200 });
     });
 
     // 2.Act
@@ -200,7 +202,6 @@ describe('MyCarsPage', () => {
 
     // 3.Assert
     expect(await screen.findAllByText(i18n.t('owner.detail.modelPending'))).toHaveLength(2);
-    expect(requested).toEqual([expect.stringContaining('/brands/1/models/7')]);
   });
 
   it('testAModelThatCannotBeReadLeavesItsRowWithoutTheNote', async () => {

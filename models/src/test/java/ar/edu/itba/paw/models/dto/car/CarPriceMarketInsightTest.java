@@ -20,33 +20,41 @@ public class CarPriceMarketInsightTest {
 
     @Test
     public void testClassifyDayPriceWhenSampleCountBelowTwo() {
+        // 1.Arrange
         final CarPriceMarketInsight insight = insightWithSampleCount(1L);
 
+        // 2.Act / 3.Assert
         Assertions.assertTrue(insight.classifyDayPrice(new BigDecimal("9000.00")).isEmpty());
     }
 
     @Test
     public void testClassifyDayPriceWhenDayPriceNull() {
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(insightWithSampleCount(3L).classifyDayPrice(null).isEmpty());
     }
 
     @Test
     public void testClassifyDayPriceBelowMarketAtNinetyPercentThreshold() {
+        // 1.Arrange
         final CarPriceMarketInsight insight = insightWithSampleCount(2L);
 
+        // 2.Act
         final Optional<PriceMarketPosition> atThreshold =
                 insight.classifyDayPrice(new BigDecimal("9000.00"));
+        final Optional<PriceMarketPosition> belowThreshold =
+                insight.classifyDayPrice(new BigDecimal("8999.99"));
 
+        // 3.Assert
         Assertions.assertEquals(Optional.of(PriceMarketPosition.BELOW_MARKET), atThreshold);
-        Assertions.assertEquals(
-                Optional.of(PriceMarketPosition.BELOW_MARKET),
-                insight.classifyDayPrice(new BigDecimal("8999.99")));
+        Assertions.assertEquals(Optional.of(PriceMarketPosition.BELOW_MARKET), belowThreshold);
     }
 
     @Test
     public void testClassifyDayPriceAtMarketBetweenThresholds() {
+        // 1.Arrange
         final CarPriceMarketInsight insight = insightWithSampleCount(2L);
 
+        // 2.Act / 3.Assert
         Assertions.assertEquals(
                 Optional.of(PriceMarketPosition.AT_MARKET),
                 insight.classifyDayPrice(new BigDecimal("9000.01")));
@@ -72,8 +80,10 @@ public class CarPriceMarketInsightTest {
 
     @Test
     public void testClassifyDayPriceAboveMarketAboveOneTenPercentThreshold() {
+        // 1.Arrange
         final CarPriceMarketInsight insight = insightWithSampleCount(2L);
 
+        // 2.Act / 3.Assert
         Assertions.assertEquals(
                 Optional.of(PriceMarketPosition.ABOVE_MARKET),
                 insight.classifyDayPrice(new BigDecimal("11000.01")));

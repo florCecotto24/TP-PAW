@@ -92,7 +92,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testTheRiderReadsTheirReservation() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
 
@@ -102,7 +102,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testTheOwnerReadsTheReservationOfTheirCar() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
 
@@ -112,7 +112,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testAStrangerCannotCancelTheReservationOfOthers() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.patch(
                 "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, CANCEL_BODY,
                 VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
@@ -123,7 +123,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testTheRiderListsTheirReservations() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD),
                 request -> request.setQueryString("rider=/users/" + idOf(RIDER)));
@@ -134,7 +134,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testListingTheReservationsOfAnotherUserIsForbidden() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD),
                 request -> request.setQueryString("rider=/users/" + idOf(RIDER)));
@@ -145,7 +145,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testAMissingReservationIsNotFoundForAUser() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations/" + (reservationId + 1000), VndMediaType.RESERVATION_V1_JSON,
                 ApiHttpClient.basic(STRANGER, PASSWORD));
@@ -156,7 +156,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testAReservationOfOthersIsForbidden() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON,
                 ApiHttpClient.basic(STRANGER, PASSWORD));
@@ -194,7 +194,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testAWildcardAcceptGetsTheFullRepresentation() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations/" + reservationId, "*/*", ApiHttpClient.basic(RIDER, PASSWORD));
 
@@ -204,7 +204,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testTheSummaryIsServedWhenAskedFor() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get(
                 "/reservations/" + reservationId, VndMediaType.RESERVATION_SUMMARY_V1_JSON,
                 ApiHttpClient.basic(RIDER, PASSWORD));
@@ -215,7 +215,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testPatchingAMissingReservationIsNotFound() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.patch(
                 "/reservations/" + (reservationId + 1000), VndMediaType.RESERVATION_V1_JSON, CANCEL_BODY,
                 VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
@@ -226,7 +226,7 @@ class ReservationItemAccessHttpTest {
 
     @Test
     void testCreatingWithTheReservationTypeIsUnsupported() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.post(
                 "/reservations", VndMediaType.RESERVATION_V1_JSON, "{}",
                 VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));

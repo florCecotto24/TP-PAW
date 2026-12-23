@@ -128,7 +128,7 @@ class ImageJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testCreateImageMarksTheUploadChecked() {
-        // 2. Act
+        // 1. Arrange / 2. Act
         final Image created = dao.createImage("new.png", "image/png", new byte[] {1});
         em.flush();
 

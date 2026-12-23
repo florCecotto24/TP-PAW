@@ -39,7 +39,7 @@ describe('reservation list sorts', () => {
   });
 
   it('testOldestFirstAsksTheApiForTheOldest', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const sort = urlReservationSortToApi('date,asc');
 
     // 3.Assert

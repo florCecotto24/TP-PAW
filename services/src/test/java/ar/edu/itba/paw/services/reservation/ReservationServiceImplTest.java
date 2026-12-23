@@ -127,30 +127,6 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void testExistsReservationBetweenIsTrueForTheTwoSidesOfAReservation() {
-        // 1. Arrange
-        Mockito.when(reservationDao.existsBetweenUsers(RIDER_ID, OWNER_ID)).thenReturn(true);
-
-        // 2. Act
-        final boolean exists = reservationService.existsReservationBetween(RIDER_ID, OWNER_ID);
-
-        // 3. Assert
-        Assertions.assertTrue(exists);
-    }
-
-    @Test
-    void testExistsReservationBetweenIsFalseForUsersWithoutAReservation() {
-        // 1. Arrange
-        Mockito.when(reservationDao.existsBetweenUsers(99L, OWNER_ID)).thenReturn(false);
-
-        // 2. Act
-        final boolean exists = reservationService.existsReservationBetween(99L, OWNER_ID);
-
-        // 3. Assert
-        Assertions.assertFalse(exists);
-    }
-
-    @Test
     void testFindBlockingReservationsByCarIdsReturnsEmptyMapWhenNoCarIdsGiven() {
         // 1. Arrange — nothing to stub: the empty-input guard must answer without touching the DAO.
 

@@ -30,7 +30,7 @@ describe('editableDays', () => {
   });
 
   it('testACarWithoutBookableDaysLeavesTheDaysOfTheReservation', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(editableDayRanges([], OWN)).toEqual([OWN]);
   });
 

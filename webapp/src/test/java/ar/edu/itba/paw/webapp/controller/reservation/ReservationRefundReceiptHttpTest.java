@@ -87,7 +87,7 @@ class ReservationRefundReceiptHttpTest {
 
     @Test
     void testTheOwnerStoresTheRefundReceipt() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = putReceipt(OWNER);
 
         // 3.Assert
@@ -96,7 +96,7 @@ class ReservationRefundReceiptHttpTest {
 
     @Test
     void testTheStoredRefundReceiptIsLinkedToTheReservation() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         putReceipt(OWNER);
 
         // 3.Assert
@@ -106,7 +106,7 @@ class ReservationRefundReceiptHttpTest {
 
     @Test
     void testTheRiderCannotStoreTheRefundReceipt() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = putReceipt(RIDER);
 
         // 3.Assert

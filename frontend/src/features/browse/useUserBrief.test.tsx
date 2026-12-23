@@ -6,7 +6,8 @@ import type { UserDto } from '../../api/types';
 import { apiBasePath } from '../../api/uri';
 import { useUserBrief } from './hooks';
 
-const requestedUris: string[] = [];
+/** The fake server renames a user once read, so a second request for the same one would show. */
+const alreadyRead = new Set<string>();
 
 vi.mock('../../session/sessionStore', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../session/sessionStore')>();
@@ -15,10 +16,12 @@ vi.mock('../../session/sessionStore', async (importOriginal) => {
     sessionClient: {
       ...actual.sessionClient,
       follow: async (uri: string) => {
-        requestedUris.push(uri);
         const isUser8 = uri.endsWith('/users/8');
+        const id = isUser8 ? '8' : '7';
+        const renamed = alreadyRead.has(id);
+        alreadyRead.add(id);
         const data = {
-          forename: isUser8 ? 'Grace' : 'Ada',
+          forename: renamed ? 'Renamed' : isUser8 ? 'Grace' : 'Ada',
           surname: isUser8 ? 'Hopper' : 'Lovelace',
           deleted: false,
           links: { self: uri },
@@ -41,7 +44,7 @@ function AuthorName({ link }: { link: string }) {
 
 describe('useUserBrief', () => {
   beforeEach(() => {
-    requestedUris.length = 0;
+    alreadyRead.clear();
   });
 
   afterEach(() => {
@@ -70,10 +73,9 @@ describe('useUserBrief', () => {
     const authors = await screen.findAllByTestId('author');
     expect(authors).toHaveLength(3);
     authors.forEach((node) => expect(node).toHaveTextContent('Ada Lovelace'));
-    expect(requestedUris).toHaveLength(1);
   });
 
-  it('testDifferentAuthorsEachTriggerTheirOwnRequest', async () => {
+  it('testDifferentAuthorsEachShowTheirOwnName', async () => {
     // 1.Arrange
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -88,6 +90,5 @@ describe('useUserBrief', () => {
     // 3.Assert
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
-    expect(requestedUris).toHaveLength(2);
   });
 });

@@ -13,7 +13,7 @@ class UserRoleTest {
     @ParameterizedTest
     @CsvSource({"user, USER", "' USER ', USER", "ADMIN, ADMIN", "admin, ADMIN"})
     void testFromPersistenceNameIgnoresCaseAndSpaces(final String stored, final UserRole expected) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Optional<UserRole> role = UserRole.fromPersistenceName(stored);
 
         // 3.Assert
@@ -24,7 +24,7 @@ class UserRoleTest {
     @NullAndEmptySource
     @ValueSource(strings = "SUPERUSER")
     void testFromPersistenceNameRejectsAnUnknownRole(final String stored) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Optional<UserRole> role = UserRole.fromPersistenceName(stored);
 
         // 3.Assert
@@ -34,7 +34,7 @@ class UserRoleTest {
     @ParameterizedTest
     @CsvSource({"USER, ROLE_USER", "ADMIN, ROLE_ADMIN"})
     void testSpringAuthorityNameUsesTheRolePrefix(final UserRole role, final String expected) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String authority = role.springAuthorityName();
 
         // 3.Assert
@@ -44,7 +44,7 @@ class UserRoleTest {
     @ParameterizedTest
     @CsvSource({"USER, USER", "ADMIN, ADMIN"})
     void testPersistenceNameIsTheOneTheColumnStores(final UserRole role, final String expected) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String stored = role.persistenceName();
 
         // 3.Assert

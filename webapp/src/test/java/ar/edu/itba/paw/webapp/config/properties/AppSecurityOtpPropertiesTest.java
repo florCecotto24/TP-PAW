@@ -32,14 +32,14 @@ class AppSecurityOtpPropertiesTest {
 
     @Test
     void testDeployedProfileRejectsAMissingPepper() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(IllegalStateException.class, () -> digestWith(null));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"   ", "only-31-bytes-long-otp-pepper-x", "Please-CHANGE-ME-to-a-long-random-secret-value"})
     void testDeployedProfileRejectsAWeakPepper(final String pepper) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(IllegalStateException.class, () -> digestWith(pepper, "deployed"));
     }
 
@@ -58,7 +58,7 @@ class AppSecurityOtpPropertiesTest {
     @ParameterizedTest
     @ValueSource(strings = {"local", "test"})
     void testLocalAndTestProfilesAcceptAWeakPepper(final String profile) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String digest = digestWith(WEAK_PEPPER, profile).digest(SALT, CODE);
 
         // 3.Assert

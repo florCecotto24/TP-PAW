@@ -23,7 +23,7 @@ const BASE_USER: UserDto = {
 
 describe('profileValidation', () => {
   it('testSanitizePhoneKeepsDigitsAndPlusUpToMaxLength', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(sanitizePhone('+54 (9) 11-abc-9999', 8)).toBe('+5491199');
   });
 
@@ -33,7 +33,7 @@ describe('profileValidation', () => {
     ['+54 911', 20, 'invalid'],
     ['123456', 5, 'invalid'],
   ])('testValidatePhoneFor_%s_max_%d', (value, maxLength, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(validatePhone(value, maxLength)).toBe(expected);
   });
 
@@ -43,7 +43,7 @@ describe('profileValidation', () => {
     ['2026-12-21', '2026-12-21', null],
     ['2026-12-22', '2026-12-21', 'future'],
   ])('testValidateBirthDateFor_%s_today_%s', (value, today, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(validateBirthDate(value, today)).toBe(expected);
   });
 
@@ -54,7 +54,7 @@ describe('profileValidation', () => {
     ['12345678901234567890123', 22, 'invalid'],
     ['123456789012345678901a', 22, 'invalid'],
   ])('testValidateCbuFor_%s_digits_%d', (value, digits, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(validateCbu(value, digits)).toBe(expected);
   });
 

@@ -78,7 +78,7 @@ class InvalidFilterHttpTest {
 
     @Test
     void testAPageBelowOneNamesItsErrorInTheLanguageOfTheRequest() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null,
                 request -> {
                     request.setQueryString("page=0");

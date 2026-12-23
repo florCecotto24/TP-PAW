@@ -63,17 +63,17 @@ describe('resourceUri', () => {
   });
 
   it.each(['/users/1', '/cars/99', 'javascript:alert(1)'])('testSanitizeResourceSelfParamRejects_%s', (self) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(sanitizeResourceSelfParam(self, 'cars', '1')).toBeNull();
   });
 
   it('testSanitizeResourceSelfParamKeepsTheUrnOfTheRouteItem', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(sanitizeResourceSelfParam('/cars/7', 'cars', '7')).toBe('/cars/7');
   });
 
   it('testCanonicalItemUriEncodesTemplateIdentifier', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(canonicalItemUri('cars', '7/a')).toBe('/cars/7%2Fa');
   });
 

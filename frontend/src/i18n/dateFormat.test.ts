@@ -67,7 +67,7 @@ describe('dateFormat', () => {
 
   describe('formatWallTime', () => {
     it('testFormatWallTimeMatchesTheSpanishDateTimeClock', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const label = formatWallTime('20:00:00', 'es');
 
       // 3.Assert
@@ -75,7 +75,7 @@ describe('dateFormat', () => {
     });
 
     it('testFormatWallTimeMatchesTheEnglishDateTimeClock', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const label = formatWallTime('20:00', 'en');
 
       // 3.Assert
@@ -83,7 +83,7 @@ describe('dateFormat', () => {
     });
 
     it('testFormatWallTimeLeavesAnUnreadableValueAsItCame', () => {
-      // 2.Act / 3.Assert
+      // 1.Arrange / 2.Act / 3.Assert
       expect(formatWallTime('mediodía', 'es')).toBe('mediodía');
     });
   });
@@ -141,7 +141,7 @@ describe('dateFormat', () => {
 
   describe('formatWallDay', () => {
     it('testFormatWallDayLongSpanish', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const day = formatWallDay('2027-01-08T10:00', 'long', 'es');
 
       // 3.Assert
@@ -149,7 +149,7 @@ describe('dateFormat', () => {
     });
 
     it('testFormatWallDayLongEnglish', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const day = formatWallDay('2027-01-08', 'long', 'en');
 
       // 3.Assert

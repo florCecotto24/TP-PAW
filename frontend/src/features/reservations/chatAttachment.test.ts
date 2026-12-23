@@ -13,7 +13,7 @@ function fileOf(name: string, type: string, size: number): File {
 
 describe('validateChatFile', () => {
   it('testNoFileIsAnInvalidType', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const error = validateChatFile(null, MAX_MB);
 
     // 3.Assert

@@ -494,7 +494,7 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testTheFreeDaysAndTheOnesOfTheReservationCanBePicked', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const { isEnabled } = calendarOf('editStart');
 
       // 3.Assert
@@ -504,7 +504,7 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testTheEndCannotSkipATakenDay', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const { isEnabled } = calendarOf('editEnd');
 
       // 3.Assert
@@ -512,7 +512,7 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testAStartPastTheEndAsksForAnotherEnd', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       pick('editStart', '2099-04-12');
 
       // 3.Assert
@@ -521,7 +521,7 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testFewerDaysThanTheMinimumCannotBeSaved', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       pick('editEnd', '2099-04-01');
 
       // 3.Assert
@@ -532,7 +532,7 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testTheNewTotalShowsWhenEveryDayHasAPrice', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       pick('editStart', '2099-04-06');
       pick('editEnd', '2099-04-08');
 
@@ -541,7 +541,7 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testNoNewTotalShowsWithDaysOfTheReservationItself', () => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       pick('editEnd', '2099-04-08');
 
       // 3.Assert
@@ -665,13 +665,17 @@ describe('ReservationDetailPage actions', () => {
     });
 
     it('testTheDetailStopsAskingForThePayment', async () => {
+      // 1.Arrange / 2.Act — the rejected receipt of beforeEach
+
       // 3.Assert
       expect(await screen.findByText(i18n.t('res.detail.payment.riderTitle'))).toBeInTheDocument();
       expect(screen.queryByText(i18n.t('res.detail.payment.title'))).not.toBeInTheDocument();
     });
 
     it('testTheReasonOfTheRejectionStaysOnScreen', async () => {
-      // 1.Arrange
+      // 1.Arrange — the rejected receipt of beforeEach
+
+      // 2.Act
       await screen.findByText(i18n.t('res.detail.payment.riderTitle'));
 
       // 3.Assert

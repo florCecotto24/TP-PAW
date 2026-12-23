@@ -49,19 +49,6 @@ class CarModelServiceImplTest {
     }
 
     @Test
-    void testFindByBrandIdOrderedReturnsWhateverDaoReturns() {
-        // 1. Arrange
-        final List<CarModel> expected = List.of(sampleModel(1L, "Civic", true));
-        Mockito.when(carModelDao.findByBrandIdOrdered(BRAND_ID)).thenReturn(expected);
-
-        // 2. Act
-        final List<CarModel> result = carModelService.findByBrandIdOrdered(BRAND_ID);
-
-        // 3. Assert
-        Assertions.assertSame(expected, result);
-    }
-
-    @Test
     void testFindOrCreateUnvalidatedReturnsEmptyForNullName() {
         // 1. Arrange — no stubs.
 
@@ -200,19 +187,6 @@ class CarModelServiceImplTest {
         // 3. Assert
         Assertions.assertSame(pending, approved);
         Assertions.assertTrue(approved.isValidated());
-    }
-
-    @Test
-    void testFindByIdForUpdateReturnsTheLockedModel() {
-        // 1. Arrange
-        final CarModel locked = sampleModel(8L, "Waiting", false);
-        Mockito.when(carModelDao.findByIdForUpdate(8L)).thenReturn(Optional.of(locked));
-
-        // 2. Act
-        final Optional<CarModel> result = carModelService.findByIdForUpdate(8L);
-
-        // 3. Assert
-        Assertions.assertSame(locked, result.orElseThrow());
     }
 
     @Test

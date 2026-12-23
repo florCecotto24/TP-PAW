@@ -48,7 +48,7 @@ describe('navActive', () => {
       '/my-cars/reservations',
       '/my-cars/reservations/1',
     ])('testMyCarsAndOwnerReservationsAreMutuallyExclusiveOn_%s', (pathname) => {
-      // 2.Act
+      // 1.Arrange / 2.Act
       const bothActive = isMyCarsNavActive(pathname) && isOwnerReservationsNavActive(pathname, '');
 
       // 3.Assert

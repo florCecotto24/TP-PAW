@@ -122,7 +122,7 @@ class ReservationAdminPauseHttpTest {
 
     @Test
     void testAParticipantCannotCancelInTheNameOfAnAdmin() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = api.patch(
                 "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON,
                 "{\"status\": \"cancelled_by_admin\"}", VndMediaType.RESERVATION_V1_JSON,

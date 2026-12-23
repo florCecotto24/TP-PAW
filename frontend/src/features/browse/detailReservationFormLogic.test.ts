@@ -87,7 +87,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testApplyRangeProjectionReturnsEmptyStateWhenNoDatesSelected', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const result = applyRangeProjection([], segments);
 
     // 3.Assert
@@ -183,7 +183,7 @@ describe('detailReservationFormLogic', () => {
     ['', '2026-08-01', 0],
     ['bad-date', '2026-08-01', 0],
   ])('testBillableDaysInclusiveComputesCountFor_%s_%s', (fromIso, untilIso, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(billableDaysInclusive(fromIso, untilIso)).toBe(expected);
   });
 
@@ -194,7 +194,7 @@ describe('detailReservationFormLogic', () => {
     ['2026-08-01', '2026-08-02', 3, true],
     ['2026-08-01', '2026-08-03', 3, false],
   ])('testIsMinRentalDaysViolatedFor_%s_%s_min_%s', (fromIso, untilIso, minDays, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(isMinRentalDaysViolated(fromIso, untilIso, minDays)).toBe(expected);
   });
 
@@ -205,7 +205,7 @@ describe('detailReservationFormLogic', () => {
     ['2026-08-01', '2026-08-05', 5, false],
     ['2026-08-01', '2026-08-06', 5, true],
   ])('testIsMaxBillableViolatedFor_%s_%s_max_%s', (fromIso, untilIso, maxDays, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(isMaxBillableViolated(fromIso, untilIso, maxDays)).toBe(expected);
   });
 
@@ -214,7 +214,7 @@ describe('detailReservationFormLogic', () => {
     ['2026-08-01', '', false],
     ['', '2026-08-02', false],
   ])('testHasCompleteRangeFor_%s_%s', (fromIso, untilIso, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(hasCompleteRange(fromIso, untilIso)).toBe(expected);
   });
 
@@ -223,7 +223,7 @@ describe('detailReservationFormLogic', () => {
     ['2026-08-05', 'Palermo'],
     ['2026-08-06', null],
   ])('testFindSegmentForYmdMatchesInclusiveBound_%s', (ymd, expectedLocation) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(findSegmentForYmd(ymd, segments)?.location ?? null).toBe(expectedLocation);
   });
 
@@ -263,12 +263,12 @@ describe('detailReservationFormLogic', () => {
     ['2026-08-02', '2026-08-02', 0],
     ['2026-08-03', '2026-08-02', 1],
   ])('testYmdCompareOrders_%s_and_%s', (a, b, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(ymdCompare(a, b)).toBe(expected);
   });
 
   it('testYmdPlusOneAdvancesAcrossMonthBoundary', () => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(ymdPlusOne('2026-08-31')).toBe('2026-09-01');
   });
 
@@ -290,7 +290,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testReservationBlockReasonOwner', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const reason = reservationBlockReason({ viewerIsOwner: true, viewerBlocked: true, loadFailed: false, hasSegments: false });
 
     // 3.Assert
@@ -306,7 +306,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testReservationBlockReasonBlocked', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: true, loadFailed: false, hasSegments: false });
 
     // 3.Assert
@@ -314,7 +314,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testReservationBlockReasonNoDates', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, loadFailed: false, hasSegments: false });
 
     // 3.Assert
@@ -322,7 +322,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testReservationBlockReasonNullForRider', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, loadFailed: false, hasSegments: true });
 
     // 3.Assert
@@ -341,7 +341,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testPriceSummaryIsFixedWithOnePrice', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const summary = priceSummary(segments, '2026-08-10');
 
     // 3.Assert
@@ -360,7 +360,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testDayDecorationStart', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const decoration = dayDecoration('2026-08-02', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-04' });
 
     // 3.Assert
@@ -368,7 +368,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testDayDecorationEnd', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const decoration = dayDecoration('2026-08-04', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-04' });
 
     // 3.Assert
@@ -376,7 +376,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testDayDecorationStartEnd', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const decoration = dayDecoration('2026-08-02', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-02' });
 
     // 3.Assert
@@ -384,7 +384,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testDayDecorationInRange', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const decoration = dayDecoration('2026-08-03', segments, { enabled: true, startYmd: '2026-08-02', endYmd: '2026-08-04' });
 
     // 3.Assert
@@ -392,7 +392,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testDayDecorationUnavailableHasNoPrice', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const decoration = dayDecoration('2026-08-03', segments, { enabled: false });
 
     // 3.Assert
@@ -400,7 +400,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testMonthStartFromParamAcceptsFullDate', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const start = monthStartFromParam('2027-03-15');
 
     // 3.Assert
@@ -408,7 +408,7 @@ describe('detailReservationFormLogic', () => {
   });
 
   it('testMonthStartFromParamRejectsMonth13', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const start = monthStartFromParam('2027-13');
 
     // 3.Assert

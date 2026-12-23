@@ -23,7 +23,7 @@ class OtpCodeDigestTest {
 
     @Test
     void testDigestIsTheSameForTheSamePepperAndSalt() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String digest = withPepper("first-unit-test-otp-pepper-32-bytes").digest(SALT, " 123456 ");
 
         // 3.Assert
@@ -32,7 +32,7 @@ class OtpCodeDigestTest {
 
     @Test
     void testDigestIsTheHmacOfTheSaltAndTheCode() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String digest = otpCodeDigest.digest(SALT, CODE);
 
         // 3.Assert
@@ -41,13 +41,13 @@ class OtpCodeDigestTest {
 
     @Test
     void testDigestChangesWithTheSalt() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertNotEquals(otpCodeDigest.digest(SALT, CODE), otpCodeDigest.digest(OTHER_SALT, CODE));
     }
 
     @Test
     void testDigestChangesWithThePepper() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertNotEquals(
                 otpCodeDigest.digest(SALT, CODE),
                 withPepper("second-unit-test-otp-pepper-32-bytes").digest(SALT, CODE));
@@ -55,13 +55,13 @@ class OtpCodeDigestTest {
 
     @Test
     void testDigestDoesNotContainTheCode() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertFalse(otpCodeDigest.digest(SALT, CODE).contains(CODE));
     }
 
     @Test
     void testNewSaltIsARandom128BitHexValue() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String salt = otpCodeDigest.newSalt();
 
         // 3.Assert
@@ -71,25 +71,25 @@ class OtpCodeDigestTest {
 
     @Test
     void testMatchesAcceptsTheCodeOfTheRow() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(otpCodeDigest.matches(CODE, SALT, DIGEST));
     }
 
     @Test
     void testMatchesRejectsAnotherCode() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertFalse(otpCodeDigest.matches("654321", SALT, DIGEST));
     }
 
     @Test
     void testMatchesRejectsANullCode() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertFalse(otpCodeDigest.matches(null, SALT, DIGEST));
     }
 
     @Test
     void testMatchesRejectsABlankCode() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertFalse(otpCodeDigest.matches("  ", SALT, DIGEST_OF_NO_CODE));
     }
 }

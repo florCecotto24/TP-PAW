@@ -48,7 +48,7 @@ class OneToOneFileUniquePostgresIT {
 
     @Test
     void testMigratedSchemaHasOneUniqueConstraintPerOneToOneFile() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final List<String> constraints = findOneToOneFileConstraints();
 
         // 3.Assert

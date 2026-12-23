@@ -154,7 +154,7 @@ class ReviewServiceImplTest {
 
     @Test
     void testSubmitOwnerReviewOfRiderRequiresRatingWhenCommentPresent() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, null, "Nice ride!"));
         Assertions.assertEquals(MessageKeys.REVIEW_RATING_REQUIRED_WHEN_COMMENT, ex.getMessageCode());
@@ -163,7 +163,7 @@ class ReviewServiceImplTest {
     @ParameterizedTest
     @ValueSource(ints = {0, 6})
     void testSubmitOwnerReviewOfRiderRejectsARatingOutOfRange(final int rating) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         final RiderReservationException ex = Assertions.assertThrows(RiderReservationException.class,
                 () -> service.submitOwnerReviewOfRider(OWNER_ID, RESERVATION_ID, rating, null));
         Assertions.assertEquals(MessageKeys.REVIEW_RATING_INVALID, ex.getMessageCode());

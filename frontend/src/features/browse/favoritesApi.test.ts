@@ -13,81 +13,95 @@ vi.mock('../../session/sessionStore', () => ({
 
 const FAVORITES = '/users/5/favorites';
 const CAR = '/cars/42';
+const OTHER_CAR = '/cars/43';
 const FAVORITE_SELF = '/users/5/favorites/42';
 
-type Request = { method: string; path: string; body?: unknown; opts?: unknown };
-const requests: Request[] = [];
-let favoritesOnServer: unknown;
+/** The cars the fake server keeps as favorites of the user. */
+const favoriteCars = new Set<string>();
 
-function response<T>(data: T) {
-  return { data, status: 200, page: {}, location: null, headers: new Headers() };
+function response<T>(data: T, status = 200) {
+  return { data, status, page: {}, location: null, headers: new Headers() };
+}
+
+function rejectUnless(accepted: boolean, status: number) {
+  if (!accepted) throw new Error(`the server answers ${status}`);
 }
 
 describe('favorites api', () => {
   beforeEach(() => {
-    requests.length = 0;
-    favoritesOnServer = undefined;
+    favoriteCars.clear();
     vi.mocked(sessionClient.follow).mockImplementation(async (path, opts) => {
-      requests.push({ method: 'GET', path: String(path), opts });
-      return response(favoritesOnServer) as never;
+      rejectUnless(path === FAVORITES, 404);
+      rejectUnless(opts?.accept === MediaTypes.favoriteList, 406);
+      const car = String(opts?.query?.car);
+      return response(favoriteCars.has(car) ? [{ links: { self: FAVORITE_SELF, car } }] : []) as never;
     });
     vi.mocked(sessionClient.post).mockImplementation(async (path, body, opts) => {
-      requests.push({ method: 'POST', path: String(path), body, opts });
-      return response(undefined) as never;
+      rejectUnless(path === FAVORITES, 404);
+      rejectUnless(opts?.contentType === MediaTypes.favorite, 415);
+      favoriteCars.add((body as { car: string }).car);
+      return response(undefined, 201) as never;
     });
     vi.mocked(sessionClient.del).mockImplementation(async (path) => {
-      requests.push({ method: 'DELETE', path: String(path) });
-      return response(undefined) as never;
+      rejectUnless(path === FAVORITE_SELF, 404);
+      favoriteCars.delete(CAR);
+      return response(undefined, 204) as never;
     });
   });
 
-  it('testFindFavoriteAsksTheCollectionFilteredByCarUrn', async () => {
-    // 1.Arrange — no favorites on the server
+  it('testFindFavoriteReturnsTheFavoriteOfThatCar', async () => {
+    // 1.Arrange
+    favoriteCars.add(CAR);
+    favoriteCars.add(OTHER_CAR);
+
     // 2.Act
-    await findFavorite(FAVORITES, CAR);
+    const favorite = await findFavorite(FAVORITES, CAR);
+
     // 3.Assert
-    expect(requests).toEqual([
-      { method: 'GET', path: FAVORITES, opts: { accept: MediaTypes.favoriteList, query: { car: CAR } } },
-    ]);
+    expect(favorite?.links).toEqual({ self: FAVORITE_SELF, car: CAR });
   });
 
   it('testFindFavoriteReturnsNullWhenTheCarIsNotAFavorite', async () => {
-    // 1.Arrange — no favorites on the server
+    // 1.Arrange
+    favoriteCars.add(OTHER_CAR);
+
     // 2.Act
     const favorite = await findFavorite(FAVORITES, CAR);
+
     // 3.Assert
     expect(favorite).toBeNull();
   });
 
-  it('testAddFavoritePostsTheCarUrnToTheCollection', async () => {
+  it('testAddFavoriteKeepsTheCarAsAFavorite', async () => {
     // 1.Arrange — no favorites on the server
+
     // 2.Act
     await addFavorite(FAVORITES, CAR);
+
     // 3.Assert
-    expect(requests).toEqual([
-      {
-        method: 'POST',
-        path: FAVORITES,
-        body: { car: CAR },
-        opts: { accept: MediaTypes.favorite, contentType: MediaTypes.favorite },
-      },
-    ]);
+    expect([...favoriteCars]).toEqual([CAR]);
   });
 
-  it('testRemoveFavoriteDeletesTheFavoriteOwnUrn', async () => {
+  it('testRemoveFavoriteRemovesOnlyThatCar', async () => {
     // 1.Arrange
-    favoritesOnServer = [{ links: { self: FAVORITE_SELF, car: CAR } }];
+    favoriteCars.add(CAR);
+    favoriteCars.add(OTHER_CAR);
+
     // 2.Act
     await removeFavorite(FAVORITES, CAR);
+
     // 3.Assert
-    expect(requests.filter((r) => r.method === 'DELETE')).toEqual([{ method: 'DELETE', path: FAVORITE_SELF }]);
+    expect([...favoriteCars]).toEqual([OTHER_CAR]);
   });
 
-  it('testRemoveFavoriteDoesNothingWhenTheCarIsNotAFavorite', async () => {
-    // 1.Arrange — no favorites on the server
+  it('testRemoveFavoriteLeavesTheOthersWhenTheCarIsNotAFavorite', async () => {
+    // 1.Arrange
+    favoriteCars.add(OTHER_CAR);
+
     // 2.Act
     await removeFavorite(FAVORITES, CAR);
+
     // 3.Assert
-    expect(requests.filter((r) => r.method === 'DELETE')).toEqual([]);
+    expect([...favoriteCars]).toEqual([OTHER_CAR]);
   });
 });

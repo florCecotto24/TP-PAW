@@ -85,12 +85,15 @@ public class CarAvailabilityCalendarServiceImplTest {
 
     @Test
     public void testGetBookableSegmentsReturnsEmptyWhenNoAvailabilities() {
+        // 1.Arrange
         Mockito.when(carAvailabilityService.findByCarId(CAR_ID)).thenReturn(List.of());
         Mockito.when(reservationService.findBlockingReservationsByCarId(CAR_ID)).thenReturn(List.of());
 
+        // 2.Act
         final List<BookableSegmentProjection> result =
                 calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, Instant.now());
 
+        // 3.Assert
         Assertions.assertTrue(result.isEmpty());
     }
 
@@ -119,6 +122,7 @@ public class CarAvailabilityCalendarServiceImplTest {
 
     @Test
     public void testGetBookableSegmentsKeepsSeparateWhenContiguousButDifferentAvailabilityId() {
+        // 1.Arrange
         final LocalDate aStart = LocalDate.of(2030, 9, 1);
         final LocalDate aEnd = LocalDate.of(2030, 9, 3);
         final LocalDate bStart = LocalDate.of(2030, 9, 4);
@@ -133,9 +137,11 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(a)).thenReturn("Av. Centro");
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(b)).thenReturn("Av. Centro");
 
+        // 2.Act
         final List<BookableSegmentProjection> result =
                 calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(aStart));
 
+        // 3.Assert
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(20L, result.get(0).getAvailabilityId());
         Assertions.assertEquals(21L, result.get(1).getAvailabilityId());
@@ -143,6 +149,7 @@ public class CarAvailabilityCalendarServiceImplTest {
 
     @Test
     public void testGetBookableSegmentsKeepsSeparateWhenContiguousButDifferentPrice() {
+        // 1.Arrange
         final LocalDate aStart = LocalDate.of(2030, 10, 1);
         final LocalDate aEnd = LocalDate.of(2030, 10, 3);
         final LocalDate bStart = LocalDate.of(2030, 10, 4);
@@ -158,9 +165,11 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(a)).thenReturn("Av. Centro");
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(b)).thenReturn("Av. Centro");
 
+        // 2.Act
         final List<BookableSegmentProjection> result =
                 calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(aStart));
 
+        // 3.Assert
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(aStart, result.get(0).getFrom());
         Assertions.assertEquals(aEnd, result.get(0).getTo());
@@ -172,6 +181,7 @@ public class CarAvailabilityCalendarServiceImplTest {
 
     @Test
     public void testGetBookableSegmentsKeepsSeparateWhenContiguousButDifferentCheckInTime() {
+        // 1.Arrange
         final LocalDate aStart = LocalDate.of(2030, 11, 1);
         final LocalDate aEnd = LocalDate.of(2030, 11, 3);
         final LocalDate bStart = LocalDate.of(2030, 11, 4);
@@ -186,9 +196,11 @@ public class CarAvailabilityCalendarServiceImplTest {
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(a)).thenReturn("Av. Centro");
         Mockito.when(carAvailabilityAddressFormatter.formatPublicPickupLocation(b)).thenReturn("Av. Centro");
 
+        // 2.Act
         final List<BookableSegmentProjection> result =
                 calendarService.getBookableSegmentsForRiderDatePickerByCar(CAR_ID, null, null, farFutureInstant(aStart));
 
+        // 3.Assert
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(CHECK_IN, result.get(0).getCheckInTime());
         Assertions.assertEquals(LocalTime.of(8, 0), result.get(1).getCheckInTime());

@@ -29,7 +29,7 @@ class UnknownEnumValueExceptionMapperTest {
 
     @Test
     void testAnUnknownEnumValueIsABadRequest() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Response response = mapper.toResponse(UnknownEnumValueException.of(Car.Type.class));
 
         // 3.Assert
@@ -38,7 +38,7 @@ class UnknownEnumValueExceptionMapperTest {
 
     @Test
     void testTheErrorNamesNoInternalType() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Response response = mapper.toResponse(UnknownEnumValueException.of(Car.Type.class));
 
         // 3.Assert

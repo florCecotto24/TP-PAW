@@ -16,12 +16,12 @@ describe('flexibleSearch', () => {
     ['invalid', 31],
     ['2026-13', 31],
   ])('testDaysInFlexMonthFor_%s', (month, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(daysInFlexMonth(month)).toBe(expected);
   });
 
   it('testBuildFlexMonthOptionsReturnsTwelveConsecutiveMonths', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const options = buildFlexMonthOptions('en');
 
     // 3.Assert
@@ -55,7 +55,7 @@ describe('flexibleSearch', () => {
   });
 
   it('testBuildFlexMonthOptionsIgnoresInvalidSelection', () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const options = buildFlexMonthOptions('en', 'not-a-month');
 
     // 3.Assert
@@ -72,7 +72,7 @@ describe('flexibleSearch', () => {
     ['   ', 31, undefined],
     [null, 31, undefined],
   ])('testParseFlexDaysFor_%s_max_%d', (raw, maxDays, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(parseFlexDays(raw, maxDays)).toBe(expected);
   });
 
@@ -81,7 +81,7 @@ describe('flexibleSearch', () => {
     [10, 30, 10],
     [35, 30, 30],
   ])('testClampFlexDaysFor_%d_max_%d', (value, maxDays, expected) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(clampFlexDays(value, maxDays)).toBe(expected);
   });
 });

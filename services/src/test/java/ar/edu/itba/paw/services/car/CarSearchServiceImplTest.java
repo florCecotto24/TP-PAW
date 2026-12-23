@@ -129,12 +129,16 @@ public class CarSearchServiceImplTest {
 
     @Test
     public void testBuildSearchCriteriaWithFlexibleMonthSetsFlexibleSearchTrue() {
+        // 1.Arrange
         final CarSearchRequest request = CarSearchRequest.builder()
                 .page(0).uiPageSize(12)
                 .flexMonth(YearMonth.of(2026, 6))
                 .build();
+
+        // 2.Act
         final CarSearchCriteria criteria = carSearchService.buildSearchCriteria(request);
 
+        // 3.Assert
         Assertions.assertTrue(criteria.isFlexibleSearch());
         Assertions.assertEquals(YearMonth.of(2026, 6), criteria.getFlexibleMonth());
         Assertions.assertNull(criteria.getFlexibleDays());
@@ -142,12 +146,16 @@ public class CarSearchServiceImplTest {
 
     @Test
     public void testBuildSearchCriteriaWithFlexibleMonthAndDaysSetsFlexibleDays() {
+        // 1.Arrange
         final CarSearchRequest request = CarSearchRequest.builder()
                 .page(0).uiPageSize(12)
                 .flexMonth(YearMonth.of(2026, 8)).flexDays(7)
                 .build();
+
+        // 2.Act
         final CarSearchCriteria criteria = carSearchService.buildSearchCriteria(request);
 
+        // 3.Assert
         Assertions.assertTrue(criteria.isFlexibleSearch());
         Assertions.assertEquals(YearMonth.of(2026, 8), criteria.getFlexibleMonth());
         Assertions.assertEquals(Integer.valueOf(7), criteria.getFlexibleDays());

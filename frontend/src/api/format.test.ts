@@ -9,7 +9,7 @@ describe('formatCurrency', () => {
     // Adding up days with cents leaves binary noise, which is not a cent.
     { amount: 10.1 + 10.2 + 9.7, shown: '$30' },
   ])('testAnAmountShowsItsCentsOnlyWhenItHasThem $shown', ({ amount, shown }) => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const label = formatCurrency(amount);
 
     // 3.Assert
@@ -17,7 +17,7 @@ describe('formatCurrency', () => {
   });
 
   it.each([null, undefined, Number.NaN])('testAMissingAmountGivesAnEmptyLabel %s', (amount) => {
-    // 2.Act / 3.Assert
+    // 1.Arrange / 2.Act / 3.Assert
     expect(formatCurrency(amount)).toBe('');
   });
 });

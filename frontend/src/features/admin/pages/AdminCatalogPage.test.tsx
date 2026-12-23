@@ -5,7 +5,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import i18n from '../../../i18n';
 import AdminCatalogPage from './AdminCatalogPage';
 
-const deleted: string[] = [];
+/** The pending brands the fake server keeps. */
+const pendingBrands = new Set<string>();
 
 vi.mock('../../../api/apiDiscovery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/apiDiscovery')>()),
@@ -15,7 +16,7 @@ vi.mock('../../../api/apiDiscovery', async (importOriginal) => ({
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   rejectBrand: async (self: string) => {
-    deleted.push(self);
+    pendingBrands.delete(self);
     return { data: undefined, status: 204, page: {}, headers: new Headers() };
   },
 }));
@@ -57,7 +58,8 @@ describe('AdminCatalogPage', () => {
   });
 
   beforeEach(() => {
-    deleted.length = 0;
+    pendingBrands.clear();
+    pendingBrands.add('/brands/9');
   });
 
   afterEach(() => {
@@ -73,7 +75,7 @@ describe('AdminCatalogPage', () => {
 
     // 3.Assert
     expect(screen.getByRole('dialog', { name: 'Rechazar marca' })).toHaveTextContent('¿Rechazar la marca Lada?');
-    expect(deleted).toEqual([]);
+    expect([...pendingBrands]).toEqual(['/brands/9']);
   });
 
   it('testThePendingModelsShowTheirBrandAndHowManyBrandsHaveThem', () => {
@@ -95,6 +97,6 @@ describe('AdminCatalogPage', () => {
 
     // 3.Assert
     expect(await screen.findByRole('status')).toHaveTextContent('Se rechazó Lada.');
-    expect(deleted).toEqual(['/brands/9']);
+    expect([...pendingBrands]).toEqual([]);
   });
 });

@@ -1,33 +1,38 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { fetchOwnerCars } from './api';
 
-const OWNER = encodeURIComponent('http://localhost/api/users/5');
-const requested: { path: string; query: Record<string, unknown> }[] = [];
+const OWNER_URI = 'http://localhost/api/users/5';
+const OWNER = encodeURIComponent(OWNER_URI);
+
+/** Answers one page with the request as the server reads it: the link's parameters, then the ones added to it. */
+function readByTheServer(path: string, query: Record<string, unknown>) {
+  const url = new URL(path, 'http://localhost');
+  return {
+    owner: url.searchParams.get('owner'),
+    status: [...url.searchParams.getAll('status'), ...((query.status as string[] | undefined) ?? [])],
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+}
 
 vi.mock('../../session/sessionStore', () => ({
   sessionClient: {
-    get: async (path: string, opts: { query: Record<string, unknown> }) => {
-      requested.push({ path, query: opts.query });
-      return { data: [], page: {}, status: 200 };
-    },
+    get: async (path: string, opts: { query: Record<string, unknown> }) =>
+      ({ data: [readByTheServer(path, opts.query)], page: {}, status: 200 }),
   },
 }));
 
 describe('fetchOwnerCars', () => {
-  beforeEach(() => {
-    requested.length = 0;
-  });
-
   it('testAsksForEveryStatusWhenTheFilterHasNone', async () => {
     // 1.Arrange
     const link = `/cars?owner=${OWNER}&status=all`;
 
     // 2.Act
-    await fetchOwnerCars(link, { status: [] });
+    const res = await fetchOwnerCars(link, { status: [] });
 
     // 3.Assert
-    expect(requested[0]).toMatchObject({ path: link, query: { status: undefined } });
+    expect(res.data).toMatchObject([{ owner: OWNER_URI, status: ['all'] }]);
   });
 
   it('testLeavesThePageSizeToTheServer', async () => {
@@ -35,11 +40,10 @@ describe('fetchOwnerCars', () => {
     const link = `/cars?owner=${OWNER}&status=all`;
 
     // 2.Act
-    await fetchOwnerCars(link, { page: 2 });
+    const res = await fetchOwnerCars(link, { page: 2 });
 
     // 3.Assert
-    expect(requested[0].query).toMatchObject({ page: 2 });
-    expect(requested[0].query).not.toHaveProperty('pageSize');
+    expect(res.data).toMatchObject([{ page: 2, pageSize: undefined }]);
   });
 
   it('testTheChosenStatusesReplaceTheOneOfTheLink', async () => {
@@ -47,9 +51,9 @@ describe('fetchOwnerCars', () => {
     const link = `/cars?owner=${OWNER}&status=all`;
 
     // 2.Act
-    await fetchOwnerCars(link, { status: ['paused'] });
+    const res = await fetchOwnerCars(link, { status: ['paused'] });
 
     // 3.Assert
-    expect(requested[0]).toMatchObject({ path: `/cars?owner=${OWNER}`, query: { status: ['paused'] } });
+    expect(res.data).toMatchObject([{ owner: OWNER_URI, status: ['paused'] }]);
   });
 });

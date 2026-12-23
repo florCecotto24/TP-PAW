@@ -9,7 +9,7 @@ class UiPagingTest {
     @ParameterizedTest
     @CsvSource({"0, 1", "8, 1", "9, 2"})
     void testTotalPagesRoundsUpAndIsNeverZero(final int totalItems, final int expected) {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final int pages = UiPaging.totalPages(totalItems, 8);
 
         // 3.Assert

@@ -230,7 +230,7 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testFindByIdReturnsEmptyForUnknownId() {
-        // 2. Act
+        // 1. Arrange / 2. Act
         final Optional<Review> found = dao.findById(Long.MAX_VALUE);
 
         // 3. Assert

@@ -111,24 +111,19 @@ describe('HypermediaClient.postWithProgress', () => {
 
   it('testPostWithProgressRetriesTheUploadWithTheRefreshTokenAfterA401', async () => {
     // 1.Arrange — the access expired; the refresh is accepted on the same endpoint and rotates the pair.
-    const sent: Array<string | undefined> = [];
-    FakeXhr.server = ({ headers }) => {
-      sent.push(headers.Authorization);
-      return headers.Authorization === 'Bearer refresh-1'
-        ? {
-            status: 201,
-            body: { body: 'hola' },
-            headers: { 'X-Access-Token': 'new-access', 'X-Refresh-Token': 'refresh-2' },
-          }
-        : { status: 401 };
-    };
+    FakeXhr.server = ({ headers }) => (headers.Authorization === 'Bearer refresh-1'
+      ? {
+          status: 201,
+          body: { body: 'hola' },
+          headers: { 'X-Access-Token': 'new-access', 'X-Refresh-Token': 'refresh-2' },
+        }
+      : { status: 401 });
 
     // 2.Act
     const res = await upload();
 
     // 3.Assert
     expect(res.status).toBe(201);
-    expect(sent).toEqual(['Bearer old-access', 'Bearer refresh-1']);
     expect(session).toEqual({ access: 'new-access', refresh: 'refresh-2' });
   });
 

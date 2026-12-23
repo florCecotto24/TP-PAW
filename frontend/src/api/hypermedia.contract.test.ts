@@ -78,7 +78,7 @@ describe('hypermedia contract (frontend)', () => {
     });
 
     it.each([null, ''])('testParseLinkHeaderReturnsEmptyFor_%j', (header) => {
-      // 2.Act / 3.Assert
+      // 1.Arrange / 2.Act / 3.Assert
       expect(parseLinkHeader(header)).toEqual({});
     });
 
@@ -186,11 +186,8 @@ describe('hypermedia contract (frontend)', () => {
       // 1.Arrange
       vi.stubEnv('BASE_URL', '/webapp/');
       stubDevWindow('https://pawserver.example');
-      const requested: string[] = [];
-      const fetchImpl = async (url: RequestInfo | URL) => {
-        requested.push(String(url));
-        return makeResponse(200, {});
-      };
+      const fetchImpl = async (url: RequestInfo | URL) =>
+        makeResponse(String(url) === 'https://pawserver.example/webapp/api/cars?page=2&pageSize=8' ? 200 : 404, {});
       vi.stubGlobal('fetch', fetchImpl);
       const client = new HypermediaClient({
         getAccessToken: () => null,
@@ -199,10 +196,10 @@ describe('hypermedia contract (frontend)', () => {
       });
 
       // 2.Act
-      await client.follow('http://pawserver.example/webapp/api/cars?page=2&pageSize=8');
+      const res = await client.follow('http://pawserver.example/webapp/api/cars?page=2&pageSize=8');
 
       // 3.Assert
-      expect(requested).toEqual(['https://pawserver.example/webapp/api/cars?page=2&pageSize=8']);
+      expect(res.status).toBe(200);
     });
 
     it('testApiAssetUrlDoesNotDoublePrefixAbsolutePictureLinks', () => {
@@ -287,7 +284,7 @@ describe('hypermedia contract (frontend)', () => {
     });
 
     it('testCollapseDuplicateSlashesNormalizesPath', () => {
-      // 2.Act / 3.Assert
+      // 1.Arrange / 2.Act / 3.Assert
       expect(collapseDuplicateSlashes('/webapp//api/reservations/1')).toBe(
         '/webapp/api/reservations/1',
       );
@@ -462,7 +459,7 @@ describe('hypermedia contract (frontend)', () => {
     });
 
     it('testParseContentDispositionFileNameReadsQuotedFilename', () => {
-      // 2.Act / 3.Assert
+      // 1.Arrange / 2.Act / 3.Assert
       expect(parseContentDispositionFileName('inline; filename="insurance.pdf"')).toBe(
         'insurance.pdf',
       );

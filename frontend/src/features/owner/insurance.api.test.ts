@@ -16,9 +16,13 @@ describe('uploadInsurance', () => {
   ])('testSendsTheFileWithoutItsNameWhenItHas_%s', async (_case, name) => {
     // 1.Arrange
     const file = new File(['%PDF-1.4'], name, { type: 'application/pdf' });
-    const sent: RequestInit[] = [];
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-      sent.push(init);
+    let stored: BodyInit | null | undefined;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const headers = new Headers(init.headers);
+      if (!url.endsWith('/cars/33/insurance') || init.method !== 'PUT') return new Response(null, { status: 404 });
+      if (headers.get('Content-Type') !== 'application/pdf') return new Response(null, { status: 415 });
+      if (headers.has('X-Ryden-Filename')) return new Response(null, { status: 400 });
+      stored = init.body;
       return new Response(null, { status: 204 });
     });
 
@@ -26,10 +30,6 @@ describe('uploadInsurance', () => {
     await uploadInsurance(CAR, file);
 
     // 3.Assert
-    const headers = new Headers(sent[0].headers);
-    expect(sent[0].method).toBe('PUT');
-    expect(sent[0].body).toBe(file);
-    expect(headers.get('Content-Type')).toBe('application/pdf');
-    expect(headers.has('X-Ryden-Filename')).toBe(false);
+    expect(stored).toBe(file);
   });
 });

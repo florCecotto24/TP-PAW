@@ -49,6 +49,24 @@ function installMemoryLocalStorage(): void {
   });
 }
 
+interface ServedRequest {
+  path: string;
+  method: string;
+  authorization: string | null;
+  body: unknown;
+}
+
+/** Installs a fake server: `answer` decides each reply from the request, as the API does. */
+function serve(answer: (request: ServedRequest) => Response): void {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) =>
+    answer({
+      path: new URL(url, 'http://localhost').pathname.replace(/^.*\/api/, ''),
+      method: init.method ?? 'GET',
+      authorization: new Headers(init.headers).get('Authorization'),
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+    }));
+}
+
 function resetStore() {
   useSessionStore.setState({
     accessToken: null,
@@ -84,21 +102,19 @@ describe('sessionStore', () => {
   });
 
   it('testLoginSendsBasicAndStoresTokensThenLoadsUser', async () => {
-    // 1.Arrange
-    const authUserUrl = 'http://localhost:8080/webapp/api/users/42';
-    fetchMock
-      .mockResolvedValueOnce(
-        makeResponse(
-          200,
-          { resources: {} },
-          {
-            'X-Access-Token': 'access-1',
-            'X-Refresh-Token': 'refresh-1',
-            Link: `<${authUserUrl}>; rel="authenticated-user"`,
-          },
-        ),
-      )
-      .mockResolvedValueOnce(makeResponse(200, USER_DTO));
+    // 1.Arrange — tokens only for the right credentials, the user only for the new access token
+    serve(({ path, authorization }) => {
+      if (authorization === `Basic ${btoa('a@b.com:secret')}`) {
+        return makeResponse(200, { resources: {} }, {
+          'X-Access-Token': 'access-1',
+          'X-Refresh-Token': 'refresh-1',
+          Link: '<http://localhost:8080/webapp/api/users/42>; rel="authenticated-user"',
+        });
+      }
+      return path === '/users/42' && authorization === 'Bearer access-1'
+        ? makeResponse(200, USER_DTO)
+        : makeResponse(401, { status: 401, code: 'unauthorized' });
+    });
 
     // 2.Act
     await useSessionStore.getState().login('a@b.com', 'secret');
@@ -110,10 +126,6 @@ describe('sessionStore', () => {
     expect(state.currentUserUri).toContain('/users/42');
     expect(state.currentUser?.forename).toBe('Ana');
     expect(state.status).toBe('authenticated');
-
-    const firstInit = fetchMock.mock.calls[0][1] as RequestInit;
-    expect((firstInit.headers as Headers).get('Authorization')).toMatch(/^Basic /);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/users/42');
 
     const persisted = JSON.parse(localStorage.getItem('ryden.session') ?? '{}');
     expect(persisted.schemaVersion).toBe(1);
@@ -210,17 +222,24 @@ describe('sessionStore', () => {
   }
 
   it('testVerifyingTheEmailPatchesTheAccountWithTheCode', async () => {
-    // 1.Arrange
-    stubVerification();
+    // 1.Arrange — the account is verified only by its PATCH, sent with the code
+    let emailVerified = false;
+    serve(({ path, method, authorization, body }) => {
+      if (authorization !== `Basic ${btoa('a@b.com:123456')}`) return makeResponse(401, { status: 401 });
+      if (method === 'PATCH' && path === '/users/42') {
+        ({ emailVerified } = body as { emailVerified: boolean });
+        return makeResponse(200, USER_DTO, { 'X-Access-Token': 'access-1', 'X-Refresh-Token': 'refresh-1' });
+      }
+      return makeResponse(200, { resources: {} }, {
+        Link: '<http://localhost:8080/webapp/api/users/42>; rel="authenticated-user"',
+      });
+    });
 
     // 2.Act
     await useSessionStore.getState().verifyEmailAndSignIn('a@b.com', '123456');
 
     // 3.Assert
-    const patchInit = fetchMock.mock.calls[1][1] as RequestInit;
-    expect(patchInit.method).toBe('PATCH');
-    expect(JSON.parse(String(patchInit.body))).toEqual({ emailVerified: true });
-    expect((patchInit.headers as Headers).get('Authorization')).toBe(`Basic ${btoa('a@b.com:123456')}`);
+    expect(emailVerified).toBe(true);
   });
 
   it('testVerifyingTheEmailKeepsTheSessionThePatchAnswers', async () => {
@@ -262,27 +281,19 @@ describe('sessionStore', () => {
       status: 'authenticated',
     });
 
-    fetchMock
-      .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'unauthorized' }))
-      .mockResolvedValueOnce(
-        makeResponse(200, USER_DTO, {
-          'X-Access-Token': 'access-2',
-          'X-Refresh-Token': 'refresh-2',
-        }),
-      )
-      // Third attempt with fresh access after refresh rotates the pair (client.ts).
-      .mockResolvedValueOnce(makeResponse(200, USER_DTO));
+    const rotated = { 'X-Access-Token': 'access-2', 'X-Refresh-Token': 'refresh-2' };
+    serve(({ authorization }) => {
+      if (authorization === 'Bearer refresh-old') return makeResponse(200, USER_DTO, rotated);
+      return authorization === 'Bearer access-2'
+        ? makeResponse(200, USER_DTO)
+        : makeResponse(401, { status: 401, code: 'unauthorized' });
+    });
 
     // 2.Act
     const res = await sessionClient.get('/users/42');
 
     // 3.Assert
     expect(res.status).toBe(200);
-    const authHeaders = fetchMock.mock.calls.map(
-      (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
-    );
-    expect(authHeaders).toContain('Bearer refresh-old');
-
     const state = useSessionStore.getState();
     expect(state.accessToken).toBe('access-2');
     expect(state.refreshToken).toBe('refresh-2');
@@ -296,21 +307,16 @@ describe('sessionStore', () => {
       currentUserUri: '/users/42',
       status: 'authenticated',
     });
-    const invalidToken = { status: 401, code: 'invalid_token' };
-    fetchMock
-      .mockResolvedValueOnce(makeResponse(401, invalidToken))
-      .mockResolvedValueOnce(makeResponse(401, invalidToken))
-      .mockResolvedValueOnce(makeResponse(200, { items: [] }));
+    serve(({ authorization }) => (authorization === null
+      ? makeResponse(200, { items: [] })
+      : makeResponse(401, { status: 401, code: 'invalid_token' })));
 
     // 2.Act
     const res = await sessionClient.get('/cars');
 
     // 3.Assert — the public listing still loads, as a visitor
     expect(res.status).toBe(200);
-    const authHeaders = fetchMock.mock.calls.map(
-      (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
-    );
-    expect(authHeaders).toEqual(['Bearer dead-access', 'Bearer dead-refresh', null]);
+    expect(res.data).toEqual({ items: [] });
     const state = useSessionStore.getState();
     expect(state.accessToken).toBeNull();
     expect(state.refreshToken).toBeNull();
@@ -326,20 +332,16 @@ describe('sessionStore', () => {
       currentUserUri: '/users/42',
       status: 'authenticated',
     });
-    fetchMock
-      .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'token_expired' }))
-      .mockResolvedValueOnce(makeResponse(401, { status: 401, code: 'invalid_token' }))
-      .mockResolvedValueOnce(makeResponse(200, { items: [] }));
+    serve(({ authorization }) => (authorization === null
+      ? makeResponse(200, { items: [] })
+      : makeResponse(401, { status: 401, code: authorization === 'Bearer dead-refresh' ? 'invalid_token' : 'token_expired' })));
 
     // 2.Act
     const res = await sessionClient.get('/cars');
 
     // 3.Assert
     expect(res.status).toBe(200);
-    const authHeaders = fetchMock.mock.calls.map(
-      (call) => ((call[1] as RequestInit).headers as Headers).get('Authorization'),
-    );
-    expect(authHeaders).toEqual(['Bearer expired-access', 'Bearer dead-refresh', null]);
+    expect(res.data).toEqual({ items: [] });
     expect(useSessionStore.getState().status).toBe('anonymous');
   });
 
@@ -609,13 +611,20 @@ describe('sessionStore', () => {
   });
 
   it('testPersistLocaleToServerIsNoOpWhenAnonymous', async () => {
-    // 1.Arrange — anonymous store
+    // 1.Arrange — anonymous store; a server that would keep whatever locale it is sent
+    let storedLocale = 'es';
+    serve(({ body }) => {
+      storedLocale = (body as { latestLocale: string }).latestLocale;
+      return makeResponse(200, USER_DTO);
+    });
+
     // 2.Act
     await persistLocaleToServer('en');
-    // 3.Assert — no network; session stays anonymous
+
+    // 3.Assert
+    expect(storedLocale).toBe('es');
     expect(useSessionStore.getState().status).toBe('anonymous');
     expect(useSessionStore.getState().accessToken).toBeNull();
-    expect(fetchMock.mock.calls).toEqual([]);
   });
 
   it('testPersistLocaleToServerPatchesLatestLocaleWhenAuthenticated', async () => {
@@ -628,19 +637,14 @@ describe('sessionStore', () => {
       status: 'authenticated',
     });
     await i18n.changeLanguage('en');
-    fetchMock.mockResolvedValueOnce(
-      makeResponse(200, { ...USER_DTO, latestLocale: 'en' }),
-    );
+    serve(({ path, method, body }) => (path === '/users/42' && method === 'PATCH'
+      ? makeResponse(200, { ...USER_DTO, ...(body as object) })
+      : makeResponse(404, { status: 404 })));
 
     // 2.Act
     await persistLocaleToServer('en');
 
-    // 3.Assert — PATCH body + user state (request transcript, not call-count probes)
-    expect(fetchMock.mock.calls).toHaveLength(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(String(url)).toContain('/users/42');
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(String(init.body))).toEqual({ latestLocale: 'en' });
+    // 3.Assert — the user the server answered, with the locale it was sent
     expect(useSessionStore.getState().currentUser?.latestLocale).toBe('en');
   });
   it('testLoadFromStorageRejectsTokensWithoutUserUri', () => {

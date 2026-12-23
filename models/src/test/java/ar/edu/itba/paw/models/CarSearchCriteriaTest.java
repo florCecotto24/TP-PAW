@@ -11,7 +11,7 @@ public final class CarSearchCriteriaTest {
 
     @Test
     void testBuilderTurnsBlankQueryIntoNullAndNullListsIntoEmptyLists() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final CarSearchCriteria criteria = CarSearchCriteria.builder()
                 .query("   ")
                 .transmissions(null)

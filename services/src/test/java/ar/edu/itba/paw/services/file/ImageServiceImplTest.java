@@ -44,7 +44,7 @@ public class ImageServiceImplTest {
         final Image image = Image.identified(1L, "imageName", "image/png", imageData);
         Mockito.when(imageDao.createImage("imageName", "image/png", imageData)).thenReturn(image);
 
-        // 2. Execute
+        // 2. Act
         final Image result = imageService.createImage("imageName", "image/png", imageData);
 
         // 3. Assert

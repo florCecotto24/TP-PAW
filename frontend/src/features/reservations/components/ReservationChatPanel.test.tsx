@@ -612,7 +612,7 @@ describe('ReservationChatPanel thread and composer', () => {
   });
 
   it('testSendingLeavesTheFocusInTheField', async () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     await send('Llego 10:15');
 
     // 3.Assert
@@ -661,6 +661,8 @@ describe('ReservationChatPanel thread and composer', () => {
   });
 
   it('testTheFileInputIsNotAStopForTheKeyboard', () => {
+    // 1.Arrange / 2.Act — the panel beforeEach renders
+
     // 3.Assert
     expect(document.querySelector('input[type="file"]')).not.toBeVisible();
   });

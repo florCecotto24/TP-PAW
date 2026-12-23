@@ -129,7 +129,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
         final UserPatchCommand patch = UserPatchCommand.builder().about("Still here").build();
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserDeletedException.class, () -> userService.patchUser(1L, patch, 9L, 0));
     }
 
@@ -149,7 +149,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.createUser("test@test.com", "TestName", "TestSurname", "ENC"))
                 .thenReturn(user);
 
-        // 2. Execute
+        // 2. Act
         final User result = userService.registerUser(
                 "  Test@Test.COM ", "TestName", "TestSurname", "password12", "password12");
 
@@ -167,7 +167,7 @@ public class UserServiceImplTest {
         final User existing = User.identities(1L, "test@test.com", "TestName", "TestSurname");
         Mockito.when(userDao.findByEmail("test@test.com")).thenReturn(Optional.of(existing));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final EmailAlreadyExistsException thrown = Assertions.assertThrows(EmailAlreadyExistsException.class,
                 () -> userService.registerUser(
                         "  TEST@Test.com ", "TestNameDifferent", "TestSurnameDifferent", "password12", "password12"));
@@ -182,7 +182,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.createUser("test@test.com", "TestName", "TestSurname", "ENC"))
                 .thenThrow(collision);
 
-        // 2. Execute
+        // 2. Act
         final EmailAlreadyExistsException thrown = Assertions.assertThrows(EmailAlreadyExistsException.class,
                 () -> userService.registerUser(
                         "test@test.com", "TestName", "TestSurname", "password12", "password12"));
@@ -202,6 +202,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.getUserById(99L)).thenReturn(Optional.empty());
 
+        // 2. Act / 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.updateDisplayName(99L, "X", "Y"));
     }
@@ -213,7 +214,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
         final LocalDate future = LocalDate.ofInstant(NOW, AppTimezone.WALL_ZONE).plusDays(1);
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final InvalidProfileBirthDateException thrown = Assertions.assertThrows(InvalidProfileBirthDateException.class,
                 () -> userService.updateBirthDate(1L, future));
         Assertions.assertEquals(MessageKeys.USER_PROFILE_BIRTH_DATE_FUTURE, thrown.getMessageCode());
@@ -226,7 +227,7 @@ public class UserServiceImplTest {
         final User user = User.identities(1L, "u@mail.com", "A", "B");
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final InvalidProfilePhoneException thrown = Assertions.assertThrows(InvalidProfilePhoneException.class,
                 () -> userService.updatePhoneNumber(1L, "12a34"));
         Assertions.assertEquals(MessageKeys.USER_PROFILE_PHONE_INVALID, thrown.getMessageCode());
@@ -234,12 +235,16 @@ public class UserServiceImplTest {
 
     @Test
     public void testUpdateAboutWhenTooLongThrows() {
+        // 1. Arrange
         final User user = User.identities(1L, "u@mail.com", "A", "B");
         Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
         final String tooLong = "a".repeat(501);
 
+        // 2. Act
         final InvalidUserFieldLengthException thrown = Assertions.assertThrows(InvalidUserFieldLengthException.class,
                 () -> userService.updateAbout(1L, tooLong));
+
+        // 3. Assert
         Assertions.assertEquals(MessageKeys.USER_PROFILE_ABOUT_TOO_LONG, thrown.getMessageCode());
     }
 
@@ -248,7 +253,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.getUserById(99L)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.updatePhoneNumber(99L, "+1"));
     }
@@ -258,7 +263,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.getUserById(99L)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.updateBirthDate(99L, LocalDate.of(2000, 1, 1)));
     }
@@ -275,7 +280,7 @@ public class UserServiceImplTest {
                 .build();
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final AdminPromoterNotAdminException thrown = Assertions.assertThrows(
                 AdminPromoterNotAdminException.class,
                 () -> userService.promoteToAdmin(20L, 10L));
@@ -362,7 +367,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
         Mockito.when(userDao.getUserById(20L)).thenReturn(Optional.of(target));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final UserAlreadyAdminException thrown = Assertions.assertThrows(
                 UserAlreadyAdminException.class,
                 () -> userService.promoteToAdmin(20L, 10L));
@@ -382,7 +387,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
         Mockito.when(userDao.getUserById(20L)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.promoteToAdmin(20L, 10L));
     }
@@ -392,7 +397,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.promoteToAdmin(20L, 10L));
     }
@@ -422,7 +427,7 @@ public class UserServiceImplTest {
                         "newadmin@test.com", "New", "Admin", "HASH", UserRole.ADMIN, true, 10L))
                 .thenReturn(created);
 
-        // 2. Execute
+        // 2. Act
         final User result = userService.createAdminUserWithEncodedPassword(
                 "newadmin@test.com", "New", "Admin", "HASH", 10L);
 
@@ -453,7 +458,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
         Mockito.when(userDao.findByEmail("newadmin@test.com")).thenReturn(Optional.of(existing));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(EmailAlreadyExistsException.class,
                 () -> userService.createAdminUserWithEncodedPassword(
                         "newadmin@test.com", "New", "Admin", "HASH", 10L));
@@ -464,7 +469,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class,
                 () -> userService.createAdminUserWithEncodedPassword(
                         "x@test.com", "X", "Y", "HASH", 10L));
@@ -482,7 +487,7 @@ public class UserServiceImplTest {
                 .build();
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final AdminPromoterNotAdminException thrown = Assertions.assertThrows(
                 AdminPromoterNotAdminException.class,
                 () -> userService.createAdminUserWithEncodedPassword(
@@ -503,7 +508,7 @@ public class UserServiceImplTest {
         granting.anonymize(OffsetDateTime.parse("2026-01-01T12:00:00Z"), "unusable-hash");
         Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(granting));
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(AdminPromoterNotAdminException.class,
                 () -> userService.createAdminUserWithEncodedPassword(
                         "x@test.com", "X", "Y", "HASH", 10L));
@@ -599,7 +604,7 @@ public class UserServiceImplTest {
         }).when(userDao).updateUserName(1L, "Grace", "Changed");
         final UserPatchCommand patch = UserPatchCommand.builder().forename("Grace").build();
 
-        // 2. Execute
+        // 2. Act
         userService.patchUser(1L, patch, 1L, 0);
 
         // 3. Assert
@@ -615,7 +620,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(reset));
         final UserPatchCommand patch = UserPatchCommand.builder().about("Stolen").build();
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(SessionRevokedException.class, () -> userService.patchUser(1L, patch, 1L, 3));
     }
 
@@ -626,7 +631,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(4));
         final UserPatchCommand patch = UserPatchCommand.builder().role(UserRole.ADMIN).build();
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(SessionRevokedException.class, () -> userService.patchUser(1L, patch, 9L, 3));
     }
 
@@ -648,7 +653,7 @@ public class UserServiceImplTest {
                 .passwordChange("wrong-pass", "brand-new-pass", "brand-new-pass")
                 .build();
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(IncorrectCurrentPasswordException.class, () -> userService.patchUser(1L, patch, 1L, 0));
         Assertions.assertEquals(Optional.of("RESET-DIGEST"), passwordResetCodes.storedCodeFor(1L),
                 "a rejected password change must keep the user's reset code");
@@ -673,7 +678,7 @@ public class UserServiceImplTest {
                 .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
                 .build();
 
-        // 2. Execute
+        // 2. Act
         userService.patchUser(1L, patch, 1L, 0);
 
         // 3. Assert
@@ -687,7 +692,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.findByEmail("a@test.com")).thenReturn(Optional.empty());
 
-        // 2. Execute
+        // 2. Act
         final RegistrationPasswordException thrown = Assertions.assertThrows(RegistrationPasswordException.class,
                 () -> userService.registerUser("a@test.com", "A", "A", password, password));
 
@@ -713,7 +718,7 @@ public class UserServiceImplTest {
                 .passwordChange("current-pass", password, password)
                 .build();
 
-        // 2. Execute
+        // 2. Act
         final RegistrationPasswordException thrown = Assertions.assertThrows(RegistrationPasswordException.class,
                 () -> userService.patchUser(1L, patch, 1L, 0));
 
@@ -733,7 +738,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.empty());
         final UserPatchCommand patch = UserPatchCommand.builder().about("Hello").build();
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class, () -> userService.patchUser(1L, patch, 2L, 0));
     }
 }

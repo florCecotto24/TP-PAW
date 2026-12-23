@@ -32,26 +32,16 @@ describe('useCarReservationPreview', () => {
 
   it('testItAsksTheReservationsLinkOfTheCarForTheActiveOnes', async () => {
     // 1.Arrange
-    let asked = '';
-    vi.stubGlobal('fetch', async (url: string) => {
-      asked = url;
-      return new Response(null, { status: 204 });
-    });
+    vi.stubGlobal('fetch', async (url: string) =>
+      new Response(null, {
+        status: url === `${RESERVATIONS}&status=pending&status=accepted&status=started` ? 204 : 400,
+      }));
 
     // 2.Act
     const { result } = renderHook(() => useCarReservationPreview(RESERVATIONS), { wrapper });
 
     // 3.Assert
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const { origin, pathname, searchParams } = new URL(asked);
-    expect(`${origin}${pathname}`).toBe(`${API}/reservations`);
-    expect([...searchParams]).toEqual([
-      ['owner', '5'],
-      ['car', '33'],
-      ['status', 'pending'],
-      ['status', 'accepted'],
-      ['status', 'started'],
-    ]);
   });
 
   it('testTheSoonestReservationShowsEvenOnALaterPage', async () => {

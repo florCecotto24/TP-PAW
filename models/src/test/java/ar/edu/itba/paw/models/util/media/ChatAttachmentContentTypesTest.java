@@ -19,7 +19,7 @@ class ChatAttachmentContentTypesTest {
             "image/jpeg, photo.pjpeg, true", "image/jpeg, photo.pjp, true",
             "video/mp4, clip.m4v, true", "application/octet-stream, photo.jfif, false"})
     void testIsAllowed(final String contentType, final String fileName, final boolean expected) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertEquals(expected, ChatAttachmentContentTypes.isAllowed(contentType, fileName));
     }
 

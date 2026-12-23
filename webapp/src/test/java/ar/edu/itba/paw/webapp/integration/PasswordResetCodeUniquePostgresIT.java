@@ -51,7 +51,7 @@ class PasswordResetCodeUniquePostgresIT {
 
     @Test
     void testMigratedSchemaKeepsTheBaselineUserIdIndex() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Long indexes = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE tablename = 'password_reset_codes' "
                         + "AND indexname = 'idx_password_reset_codes_user_id'",

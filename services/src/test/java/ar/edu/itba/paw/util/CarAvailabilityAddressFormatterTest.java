@@ -41,6 +41,7 @@ public class CarAvailabilityAddressFormatterTest {
 
     @Test
     public void testFormatPublicPickupLocationJoinsStreetAndNeighborhoodName() {
+        // 1.Arrange
         final CarAvailability availability = baseAvailability()
                 .startPointStreet("  Corrientes  ")
                 .neighborhood(new Neighborhood(9L, ""))
@@ -48,22 +49,26 @@ public class CarAvailabilityAddressFormatterTest {
         Mockito.when(locationService.findNeighborhoodById(9L))
                 .thenReturn(Optional.of(new Neighborhood(9L, "Palermo")));
 
+        // 2.Act / 3.Assert
         Assertions.assertEquals("Corrientes, Palermo", carAvailabilityAddressFormatter.formatPublicPickupLocation(availability));
     }
 
     @Test
     public void testFormatPublicPickupLocationWhenNeighborhoodMissingReturnsStreetOnly() {
+        // 1.Arrange
         final CarAvailability availability = baseAvailability()
                 .startPointStreet("Solo")
                 .neighborhood(new Neighborhood(99L, ""))
                 .build();
         Mockito.when(locationService.findNeighborhoodById(99L)).thenReturn(Optional.empty());
 
+        // 2.Act / 3.Assert
         Assertions.assertEquals("Solo", carAvailabilityAddressFormatter.formatPublicPickupLocation(availability));
     }
 
     @Test
     public void testFormatOwnerReservationHandoverSummaryShowsTheDoorNumberAndTheNeighborhood() {
+        // 1.Arrange
         final CarAvailability availability = baseAvailability()
                 .startPointStreet("X")
                 .startPointNumber("123")
@@ -72,6 +77,7 @@ public class CarAvailabilityAddressFormatterTest {
         Mockito.when(locationService.findNeighborhoodById(1L))
                 .thenReturn(Optional.of(new Neighborhood(1L, "N")));
 
+        // 2.Act / 3.Assert
         Assertions.assertEquals("X 123, N", carAvailabilityAddressFormatter.formatOwnerReservationHandoverSummary(availability));
     }
 

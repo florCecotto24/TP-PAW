@@ -33,7 +33,7 @@ describe.each(['es', 'en'])('reservation status labels in %s', (language) => {
   });
 
   it('testTheRiderCancellationHasALabelInTheDetail', () => {
-    // 1.Arrange
+    // 1.Arrange / 2.Act
     const key = statusLabelKey('cancelled_by_rider');
 
     // 3.Assert

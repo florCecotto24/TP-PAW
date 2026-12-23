@@ -151,7 +151,7 @@ describe('NewReservationPage', () => {
   });
 
   it('testWithoutDatesTheMessageSaysTheDetailsAreMissing', async () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     renderAt('?self=/cars/9');
 
     // 3.Assert
@@ -160,7 +160,7 @@ describe('NewReservationPage', () => {
   });
 
   it('testDatesWithoutAvailabilitySayThereAreNoPeriods', async () => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     renderAt('?self=/cars/9&fromDateTime=2027-02-01T10:00&untilDateTime=2027-02-03T18:00');
 
     // 3.Assert

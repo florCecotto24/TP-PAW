@@ -113,7 +113,7 @@ class ReservationCreateHttpTest {
 
     @Test
     void testARiderWithTheirDocumentsCreatesAReservation() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = create(RIDER);
 
         // 3.Assert
@@ -122,7 +122,7 @@ class ReservationCreateHttpTest {
 
     @Test
     void testTheCreatedReservationIsAtItsLocation() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = create(RIDER);
 
         // 3.Assert
@@ -147,7 +147,7 @@ class ReservationCreateHttpTest {
 
     @Test
     void testTheCreatedReservationWaitsForThePayment() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         create(RIDER);
 
         // 3.Assert
@@ -157,7 +157,7 @@ class ReservationCreateHttpTest {
 
     @Test
     void testARiderWithoutDocumentsIsForbidden() throws Exception {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final MockHttpServletResponse response = create(UNDOCUMENTED);
 
         // 3.Assert

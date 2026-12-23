@@ -40,7 +40,7 @@ class UserValidationPolicyTest {
     void testFromValidatedConfigurationRejectsALimitThatAllowsNothing(
             final int passwordMin, final int passwordMax, final int emailMax,
             final int nameMax, final int phoneMax, final int aboutMax) {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertThrows(IllegalArgumentException.class, () -> UserValidationPolicy.fromValidatedConfiguration(
                 passwordMin, passwordMax, emailMax, nameMax, phoneMax, aboutMax, ".*"));
     }

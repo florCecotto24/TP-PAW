@@ -45,13 +45,13 @@ class OtpAttemptWindowJpaDaoTest extends DaoIntegrationTestSupport {
 
     @Test
     void testFindByEmailKeyIsEmptyWithoutAWindow() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         Assertions.assertTrue(dao.findByEmailKey(KEY).isEmpty());
     }
 
     @Test
     void testRegisterFailureOpensTheWindowOnTheFirstFailure() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         dao.registerFailure(KEY, NOW, LOCKOUT);
         em.flush();
 

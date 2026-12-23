@@ -24,7 +24,7 @@ class ReservationAvailabilityMatchesCarValidatorTest {
 
     @Test
     void testAcceptsAnAvailabilityOfTheSameCar() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final boolean valid = valid("/api/cars/4", "/api/cars/4/availabilities/9");
 
         // 3.Assert
@@ -33,7 +33,7 @@ class ReservationAvailabilityMatchesCarValidatorTest {
 
     @Test
     void testRejectsAnAvailabilityOfAnotherCar() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final boolean valid = valid("/api/cars/4", "/api/cars/5/availabilities/9");
 
         // 3.Assert
@@ -42,7 +42,7 @@ class ReservationAvailabilityMatchesCarValidatorTest {
 
     @Test
     void testLeavesAMalformedAvailabilityUriToTheResource() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final boolean valid = valid("/api/cars/4", "/api/cars/4");
 
         // 3.Assert

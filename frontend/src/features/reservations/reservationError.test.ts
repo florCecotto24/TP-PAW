@@ -78,7 +78,7 @@ describe('reservation errors', () => {
     ['an error code with no translation', new ApiError(500, { status: 500, code: 'not.a.known.code', message: 'x' })],
     ['a network failure', new TypeError('Failed to fetch')],
   ])('testAListThatFailsWith %s KeepsTheListMessage', (_case, err) => {
-    // 2.Act
+    // 1.Arrange / 2.Act
     const message = reservationListError(i18n.t, err);
 
     // 3.Assert

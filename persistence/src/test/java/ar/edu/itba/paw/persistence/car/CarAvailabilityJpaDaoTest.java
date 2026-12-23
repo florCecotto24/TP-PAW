@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.Page;
@@ -608,14 +609,12 @@ class CarAvailabilityJpaDaoTest extends DaoIntegrationTestSupport {
         insertLayer(7, 10, "withdrawn", 2);
 
         // 2. Act
-        final Number rows = (Number) em.createNativeQuery(
-                        "SELECT COUNT(*) FROM car_availability ca WHERE ca.id = :id AND "
-                                + CarQueries.decidesSomeDay("ca", "today"))
-                .setParameter("id", older)
-                .setParameter("today", sep(notBeforeDay))
-                .getSingleResult();
+        final Integer rows = new NamedParameterJdbcTemplate(jdbcTemplate).queryForObject(
+                "SELECT COUNT(*) FROM car_availability ca WHERE ca.id = :id AND "
+                        + CarQueries.decidesSomeDay("ca", "today"),
+                Map.of("id", older, "today", sep(notBeforeDay)), Integer.class);
 
         // 3. Assert
-        Assertions.assertEquals(expectedRows, rows.intValue());
+        Assertions.assertEquals(expectedRows, rows);
     }
 }

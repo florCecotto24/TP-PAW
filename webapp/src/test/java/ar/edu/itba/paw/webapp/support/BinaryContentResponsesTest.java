@@ -15,7 +15,7 @@ class BinaryContentResponsesTest {
 
     @Test
     void testAStoredFileIsCreatedAtItsUri() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Response response = BinaryContentResponses.stored(true, RECEIPT);
 
         // 3.Assert
@@ -24,7 +24,7 @@ class BinaryContentResponsesTest {
 
     @Test
     void testAReplacedFileAnswersNoContent() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final Response response = BinaryContentResponses.stored(false, RECEIPT);
 
         // 3.Assert
@@ -34,7 +34,7 @@ class BinaryContentResponsesTest {
 
     @Test
     void testTheFallbackNameCarriesTheExtensionOfItsType() {
-        // 2.Act
+        // 1.Arrange / 2.Act
         final String name = BinaryContentResponses.fallbackFileName("refund-receipt", "image/jpeg");
 
         // 3.Assert

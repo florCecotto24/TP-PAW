@@ -96,18 +96,6 @@ public class CarPictureServiceImplTest {
     }
 
     @Test
-    public void testCountPhotosByCarIdAnswersThePhotosOfTheGallery() {
-        // 1.Arrange
-        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenReturn(2L);
-
-        // 2.Act
-        final long photos = carPictureService.countPhotosByCarId(1L);
-
-        // 3.Assert
-        Assertions.assertEquals(2L, photos);
-    }
-
-    @Test
     public void testDeleteCarPictureForCarWhenPictureDoesNotExist() {
         // 1.Arrange
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car(1L, Car.Status.ACTIVE)));
@@ -138,15 +126,6 @@ public class CarPictureServiceImplTest {
         // 2.Act / 3.Assert
         Assertions.assertThrows(CarNotFoundException.class,
                 () -> carPictureService.deleteCarPictureForCar(1L, 10L));
-    }
-
-    @Test
-    public void testCountByCarIdCountsTheWholeGallery() {
-        // 1.Arrange
-        Mockito.when(carPictureDao.countByCarId(1L)).thenReturn(3L);
-
-        // 2.Act / 3.Assert
-        Assertions.assertEquals(3L, carPictureService.countByCarId(1L));
     }
 
     private static Car car(final long carId, final Car.Status status) {
@@ -181,7 +160,7 @@ public class CarPictureServiceImplTest {
         Mockito.when(imageService.getImageById(imageId)).thenReturn(Optional.of(image));
         Mockito.when(carPictureDao.createCarPicture(carId, imageId, displayOrder)).thenReturn(carPicture);
 
-        // 2. Execute
+        // 2. Act
         final CarPicture result = carPictureService.createCarPicture(carId, imageId, displayOrder);
 
         // 3. Assert
@@ -197,7 +176,7 @@ public class CarPictureServiceImplTest {
         final int displayOrder = 1;
         Mockito.when(imageService.getImageById(imageId)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final ImageValidationException ex = Assertions.assertThrows(
                 ImageValidationException.class,
                 () -> carPictureService.createCarPicture(carId, imageId, displayOrder));
@@ -211,44 +190,11 @@ public class CarPictureServiceImplTest {
         final long imageId = 0L;
         final int displayOrder = 1;
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final ImageValidationException ex = Assertions.assertThrows(
                 ImageValidationException.class,
                 () -> carPictureService.createCarPicture(carId, imageId, displayOrder));
         Assertions.assertEquals(MessageKeys.IMAGE_INVALID_ID, ex.getMessageCode());
-    }
-
-    @Test
-    public void testGetCarPictureByIdWhenPictureExists() {
-        // 1. Arrange
-        final long pictureId = 50L;
-        final long carId = 5L;
-        final long imageId = 6L;
-        final int displayOrder = 1;
-        final OffsetDateTime createdAt = OffsetDateTime.parse("2026-03-01T12:00:00Z");
-        final OffsetDateTime updatedAt = OffsetDateTime.parse("2026-03-02T12:00:00Z");
-        final CarPicture carPicture = CarPicture.identifiedForImage(pictureId, Mockito.mock(Car.class), Image.identified(imageId, "img.jpg", "image/jpeg", new byte[0]), displayOrder, createdAt, updatedAt);
-        Mockito.when(carPictureDao.getCarPictureById(pictureId)).thenReturn(Optional.of(carPicture));
-
-        // 2. Execute
-        final Optional<CarPicture> result = carPictureService.getCarPictureById(pictureId);
-
-        // 3. Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertSame(carPicture, result.get());
-    }
-
-    @Test
-    public void testGetCarPictureByIdWhenPictureDoesNotExist() {
-        // 1. Arrange
-        final long pictureId = 51L;
-        Mockito.when(carPictureDao.getCarPictureById(pictureId)).thenReturn(Optional.empty());
-
-        // 2. Execute
-        final Optional<CarPicture> result = carPictureService.getCarPictureById(pictureId);
-
-        // 3. Assert
-        Assertions.assertTrue(result.isEmpty());
     }
 
     @Test
@@ -273,7 +219,7 @@ public class CarPictureServiceImplTest {
         Mockito.when(carPictureDao.createCarPictureFromVideo(carId, storedFileId, displayOrder))
                 .thenReturn(carPicture);
 
-        // 2. Execute
+        // 2. Act
         final CarPicture result = carPictureService.createCarPictureFromVideo(carId, storedFileId, displayOrder);
 
         // 3. Assert
@@ -289,24 +235,11 @@ public class CarPictureServiceImplTest {
         final int displayOrder = 1;
         Mockito.when(storedFileService.findById(storedFileId)).thenReturn(Optional.empty());
 
-        // 2. Execute and 3. Assert
+        // 2. Act and 3. Assert
         final ImageValidationException ex = Assertions.assertThrows(
                 ImageValidationException.class,
                 () -> carPictureService.createCarPictureFromVideo(carId, storedFileId, displayOrder));
         Assertions.assertEquals(MessageKeys.IMAGE_INVALID_ID, ex.getMessageCode());
-    }
-
-    @Test
-    public void testFindSummaryByCarAndIdReturnsThePictureOfTheCar() {
-        // 1.Arrange
-        final CarPictureSummary summary = new CarPictureSummary(10L, 1L, 2, "image/png", null);
-        Mockito.when(carPictureDao.findSummaryByCarIdAndId(1L, 10L)).thenReturn(Optional.of(summary));
-
-        // 2.Execute
-        final Optional<CarPictureSummary> result = carPictureService.findSummaryByCarAndId(1L, 10L);
-
-        // 3.Assert
-        Assertions.assertSame(summary, result.orElseThrow());
     }
 
     @Test
@@ -316,7 +249,7 @@ public class CarPictureServiceImplTest {
         Mockito.when(carPictureDao.countByCarId(11L)).thenReturn(3L);
         Mockito.when(carPictureDao.findSummariesByCarIdOrderByDisplayOrderAsc(11L, 2, 2)).thenReturn(List.of(third));
 
-        // 2. Execute
+        // 2. Act
         final Page<CarPictureSummary> page = carPictureService.findSummariesByCarPaginated(11L, 1, 2);
 
         // 3. Assert

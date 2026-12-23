@@ -174,7 +174,7 @@ class JwtTokenServiceTest {
 
     @Test
     void testRejectsGarbageToken() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(BadCredentialsException.class, () -> service(SECRET, 15, 30).parseToken("not-a-jwt"));
     }
 
@@ -216,26 +216,26 @@ class JwtTokenServiceTest {
 
     @Test
     void testDeployedProfileRejectsShortSecret() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(IllegalStateException.class, () -> service("x".repeat(ConfiguredSecret.MIN_BYTES - 1), "deployed"));
     }
 
     @Test
     void testDeployedProfileRejectsLongPlaceholderSecret() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertThrows(IllegalStateException.class,
                 () -> service("Please-CHANGE-ME-to-a-long-random-secret-value", "deployed"));
     }
 
     @Test
     void testDeployedProfileAcceptsSecretOfExactlyMinimumLength() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertNotNull(service("x".repeat(ConfiguredSecret.MIN_BYTES), "deployed"));
     }
 
     @Test
     void testLocalProfileAcceptsWeakSecret() {
-        // 2.Act / 3.Assert
+        // 1.Arrange / 2.Act / 3.Assert
         assertNotNull(service("change-me", "local"));
     }
 

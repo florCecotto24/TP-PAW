@@ -64,6 +64,7 @@ class CarFlexibleSearchPostgresIT {
 
     @Test
     void testFlexibleSearchOnlyMatchesCarsWithAFreeWindowLongEnough() {
+        // 1. Arrange
         final long ownerId = seedUser("flex-search-owner@test.com");
         final long riderId = seedUser("flex-search-rider@test.com");
         final long modelId = seedValidatedModel("FlexBrand", "FlexModel");
@@ -89,10 +90,12 @@ class CarFlexibleSearchPostgresIT {
                 .uiPageSize(10)
                 .build();
 
+        // 2. Act
         final Page<CarCard> result = dao.searchCarCards(criteria);
         final Set<Long> matchedIds =
                 result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toSet());
 
+        // 3. Assert
         Assertions.assertTrue(matchedIds.contains(carA), "Car A (mes libre) deberia matchear.");
         Assertions.assertFalse(matchedIds.contains(carB), "Car B (sin hueco de 5 dias) NO deberia matchear.");
         Assertions.assertTrue(matchedIds.contains(carC), "Car C (hueco de EXACTO 5 dias, limite) deberia matchear.");

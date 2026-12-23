@@ -460,8 +460,8 @@ describe('AvailabilityManager', () => {
 
   it('testWithdrawingDaysTellsThePageTheCarMayHaveChanged', async () => {
     // 1.Arrange
-    let changes = 0;
-    renderManager('/my-cars/7?month=2030-08', () => { changes += 1; });
+    let carOnThePage = 'before';
+    renderManager('/my-cars/7?month=2030-08', () => { carOnThePage = 'reloaded'; });
     fireEvent.click(await screen.findByRole('button', { name: 'Retirar' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -469,20 +469,20 @@ describe('AvailabilityManager', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Retirar' }));
 
     // 3.Assert
-    await waitFor(() => expect(changes).toBe(1));
+    await waitFor(() => expect(carOnThePage).toBe('reloaded'));
   });
 
   it('testSavingAPeriodTellsThePageTheCarMayHaveChanged', async () => {
     // 1.Arrange
-    let changes = 0;
+    let carOnThePage = 'before';
     vi.mocked(api.updateAvailability).mockResolvedValue(ok(PERIOD));
-    renderManager('/my-cars/7?month=2030-08&period=3', () => { changes += 1; });
+    renderManager('/my-cars/7?month=2030-08&period=3', () => { carOnThePage = 'reloaded'; });
 
     // 2.Act
     fireEvent.click(await screen.findByRole('button', { name: i18n.t('owner.availability.saveEdit') }));
 
     // 3.Assert
-    await waitFor(() => expect(changes).toBe(1));
+    await waitFor(() => expect(carOnThePage).toBe('reloaded'));
   });
 
   it('testClosingTheConfirmationWithdrawsNothing', async () => {
