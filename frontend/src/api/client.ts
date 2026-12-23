@@ -183,7 +183,8 @@ export function extractPageLinks(headers: Headers): PageLinks {
 
 /**
  * Follows {@code res.page.next} until it has gathered every page of a paginated collection.
- * Useful when the UI needs the whole set (e.g. a car's bounded gallery).
+ * Useful when the UI needs the whole set (e.g. a car's bounded gallery). {@code opts.query} is for the
+ * first page only: the `next` links already carry it.
  */
 export async function followAllPages<T>(
   client: Pick<HypermediaClient, 'follow'>,
@@ -192,11 +193,13 @@ export async function followAllPages<T>(
 ): Promise<ApiResponse<T[]>> {
   const all: T[] = [];
   let url: string | undefined = startLink;
+  let pageOpts = opts;
   let lastRes!: ApiResponse<T[]>;
   while (url) {
-    lastRes = await client.follow<T[]>(url, opts);
+    lastRes = await client.follow<T[]>(url, pageOpts);
     all.push(...(lastRes.data ?? []));
     url = lastRes.page.next;
+    pageOpts = { ...opts, query: undefined };
   }
   return { ...lastRes, data: all };
 }
