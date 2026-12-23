@@ -111,9 +111,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     public Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
             final String brand, final String model, final Long excludeCarId) {
         // Aggregates the per-car minimum offered day price across the eligible active listings
-        // for {@code brand}+{@code model} in a single round-trip. Previous version pulled every
-        // per-car min into memory and folded them in Java, which scales linearly with how popular
-        // the model is and adds nothing the database cannot do.
+        // for {@code brand}+{@code model} in a single round-trip.
         //
         // We use a derived-table form so the outer aggregate operates on the per-car minima
         // rather than on the raw availability rows: a car with multiple OFFERED periods at

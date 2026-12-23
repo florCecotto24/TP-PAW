@@ -14,8 +14,8 @@ public interface CarSearchService {
 
     /**
      * Public browse ({@code GET /cars} with no owner, favorites or similar-car filter). Without any filter and
-     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the precomputed
-     * cheapest / most recent queries; otherwise the full search.
+     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the cheapest / most
+     * recent queries, which have no filters; otherwise the full search.
      */
     Page<CarCardWithMarket> browseCarCards(CarSearchRequest request);
 

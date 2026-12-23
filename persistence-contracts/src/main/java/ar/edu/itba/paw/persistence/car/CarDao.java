@@ -10,7 +10,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 
-/** JPA-backed access to {@code cars} and catalogue queries joined to active listings. */
+/** JPA-backed access to {@code cars}: the rows, their status and locks, and the owner's cards. */
 public interface CarDao {
     /** Creates a car linked to the given catalog model. {@code year} is optional. */
     Car createCar(long ownerId, String plate, long carModelId, Integer year,
@@ -34,7 +34,7 @@ public interface CarDao {
      */
     void lockForReservationWrite(long carId);
 
-    /** All cars for the owner (LEFT JOIN to non-finished listings), with the same filters as the owner listing grid. */
+    /** One page of the cards of the owner's cars, filtered and ordered as asked. */
     Page<CarCard> getOwnerCarCards(OwnerCarSearchCriteria criteria);
 
     /** The cards of the given cars, in that order and whatever their status; an id without a car is left out. */

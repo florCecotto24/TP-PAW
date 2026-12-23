@@ -15,8 +15,8 @@ import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
  *
  * The class is immutable and field-renaming friendly: the controller fills the builder once with
  * the bound request parameters and the service consumes it to produce a {@link CarSearchCriteria}.
- * Bounds and normalisation (flexible-date parsing,
- * neighborhood fuzzy-matching, etc.) happen inside the service - not here.
+ * What the service adds to it (the first pickup day on offer, the dates in order, the neighborhoods
+ * named in the text) is not here.
  */
 public final class CarSearchRequest {
 

@@ -178,7 +178,7 @@ public class CarJpaDao implements CarDao {
 
         // When prioritizeRefundPending is set, expose a 0/1 column via EXISTS on the reservations table
         // and prepend it to the ORDER BY. The EXISTS subquery only touches reservations rows for this
-        // car so it stays cheap with the (car_id, status) index. Keeping it in the same paginated query
+        // car so it stays cheap with the car_id index. Keeping it in the same paginated query
         // (rather than a separate fetch + in-memory shuffle) preserves correctness across pages.
         final String pendingRefundProjection = criteria.isPrioritizeRefundPending()
                 ? ", CASE WHEN EXISTS (SELECT 1 FROM reservations r WHERE r.car_id = c.id "
@@ -460,13 +460,4 @@ public class CarJpaDao implements CarDao {
             car.setUpdatedAt(OffsetDateTime.now(clock));
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Public car-card browse + search (replaces ListingJpaDao queries)
-    // -------------------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    // Browse query helpers
-    // -------------------------------------------------------------------------
-
 }

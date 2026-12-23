@@ -36,11 +36,7 @@ public final class CarRestEnums {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        final String normalized = raw.trim().toUpperCase(Locale.ROOT);
-        if ("SEMI_AUTOMATIC".equals(normalized)) {
-            return Car.Transmission.SEMI_AUTOMATIC;
-        }
-        return valueOf(Car.Transmission.class, normalized);
+        return valueOf(Car.Transmission.class, raw.trim().toUpperCase(Locale.ROOT));
     }
 
     /** Whether the {@code status} filter asks for every status: {@code all} and nothing else but blank values. */

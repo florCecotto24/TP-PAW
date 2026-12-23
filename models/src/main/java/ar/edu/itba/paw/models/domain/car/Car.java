@@ -47,7 +47,8 @@ public class Car {
     /**
      * Lifecycle status of a car:
      * 
-     *   {@code ACTIVE}: published with at least one bookable availability and all required documents.
+     *   {@code ACTIVE}: published with everything it needs; the nightly sweep moves one left without bookable days to
+     *   {@code UNAVAILABLE}.
      *   {@code PAUSED}: paused by the owner; reversible.
      *   {@code ADMIN_PAUSED}: paused by an admin; only admins may un-pause.
      *   {@code LACK_DOC}: lacks something it needs to be {@code ACTIVE} (owner CBU, identity file, insurance, model or
@@ -334,7 +335,10 @@ public class Car {
         this.status = status;
     }
 
-    /** The status an admin pause interrupted; empty when the car is not paused by an admin, or was before it was kept. */
+    /**
+     * The status an admin pause interrupted. Releasing the pause clears it, so it is empty for a car no admin has
+     * paused, or one paused before the status was kept; a car deactivated while paused keeps it.
+     */
     public Optional<Status> getStatusBeforeAdminPause() {
         return Optional.ofNullable(statusBeforeAdminPause);
     }

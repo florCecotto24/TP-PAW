@@ -17,17 +17,17 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 
 /**
- * Car rows for owners and public catalog/search (browse cheapest/most-recent, search, owner hub,
- * counterparty profile grid, owner detail page).
+ * Cars: publishing, the owner's cards, status changes, the insurance document and what the admin does to them.
+ * The public browse and search are in {@link CarSearchService}.
  */
 public interface CarService {
 
     /**
      * Creates a car (linked to the given catalog model), saves its pictures, and optionally stores an
-     * insurance document in one transaction (step 1 of the two-step publish flow). Duplicate plate
-     * check is performed here. When {@code insuranceData} is {@code null}/empty the car is created in
-     * {@link Car.Status#LACK_DOC}; otherwise it stays {@link Car.Status#ACTIVE}. An insurance that is
-     * not an image nor a PDF is rejected, as when it is uploaded later, and no car is created.
+     * insurance document in one transaction. Duplicate plate check is performed here. The car is
+     * {@link Car.Status#ACTIVE} when it has all it needs (owner CBU and identity file, insurance, model
+     * and photo), and {@link Car.Status#LACK_DOC} otherwise. An insurance that is not an image nor a PDF
+     * is rejected, as when it is uploaded later, and no car is created.
      * {@code description} is optional free-text (max 200 chars) and may be {@code null}.
      * {@code year} is optional manufacture year (1886 .. current year).
      */
@@ -198,8 +198,8 @@ public interface CarService {
     void updateRatingAvg(long carId, BigDecimal average);
 
     /**
-     * Applies a {@code PATCH /cars/{id}} body in one transaction: the status transition, then the description,
-     * then the minimum rental days, so a failing field leaves none of the others behind. Each
+     * Applies a {@code PATCH /cars/{id}} body in one transaction: the model, the status transition, the description
+     * and the minimum rental days, in that order, so a failing field leaves none of the others behind. Each
      * status target is checked here against whoever may request it.
      *
      * @return the car as the patch left it

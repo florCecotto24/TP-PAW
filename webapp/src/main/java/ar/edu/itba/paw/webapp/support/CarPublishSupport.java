@@ -27,6 +27,7 @@ import ar.edu.itba.paw.services.car.CarPublishingService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.CarPrivateDto;
 import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 
 /**
@@ -77,10 +78,7 @@ public final class CarPublishSupport {
                 form, galleryUploads, insurance.fileName, insurance.contentType, insurance.bytes);
 
         final CarWithCover published = carPublishingService.publishCar(ownerId, fullRequest);
-        final URI location = uriInfo.getBaseUriBuilder()
-                .path("cars")
-                .path(String.valueOf(published.car().getId()))
-                .build();
+        final URI location = RestUriUtils.carUri(uriInfo, published.car().getId());
         return Response.created(location)
                 .entity(CarPrivateDto.from(published.car(), published.coverPictureId(), uriInfo))
                 .type(VndMediaType.CAR_PRIVATE_V1_JSON)
