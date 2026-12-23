@@ -35,13 +35,15 @@ export default function PublicProfilePage() {
   });
 
   const reviewsLink = userQuery.data?.links ? userReviewsLink(userQuery.data) : null;
-  const reviewsQuery = useQuery({
+  const reviewsQuery = useInfiniteQuery({
     queryKey: ['profile', 'public', 'reviews', reviewsLink],
-    queryFn: () => getUserReviews(reviewsLink as string),
+    initialPageParam: reviewsLink as string,
     enabled: !!reviewsLink,
+    queryFn: ({ pageParam }) => getUserReviews(pageParam),
+    getNextPageParam: (last) => last.page.next ?? undefined,
   });
-  const reviews = reviewsQuery.data?.data ?? [];
-  const reviewCount = reviewsQuery.data?.total ?? 0;
+  const reviews = reviewsQuery.data?.pages.flatMap((page) => page.data) ?? [];
+  const reviewCount = reviewsQuery.data?.pages[0].page.total ?? 0;
 
   if (userQuery.isLoading) {
     return (
@@ -122,7 +124,11 @@ export default function PublicProfilePage() {
             <UserReviews
               reviews={reviews}
               isLoading={reviewsQuery.isLoading}
-              isError={reviewsQuery.isError}
+              isError={reviewsQuery.isError && !reviewsQuery.isFetchNextPageError}
+              hasMore={reviewsQuery.hasNextPage}
+              loadingMore={reviewsQuery.isFetchingNextPage}
+              loadMoreError={reviewsQuery.isFetchNextPageError}
+              onLoadMore={() => void reviewsQuery.fetchNextPage()}
             />
           </div>
         </div>
@@ -187,7 +193,7 @@ function UserCars({ user }: { user: UserDto }) {
                   onClick={() => void carsQuery.fetchNextPage()}
                   disabled={carsQuery.isFetchingNextPage}
                 >
-                  {carsQuery.isFetchingNextPage ? t('profile.common.loading') : t('profile.public.viewMoreCars')}
+                  {carsQuery.isFetchingNextPage ? t('profile.common.loading') : t('profile.public.viewMore')}
                 </button>
               </div>
             )}
@@ -223,10 +229,18 @@ function UserReviews({
   reviews,
   isLoading,
   isError,
+  hasMore,
+  loadingMore,
+  loadMoreError,
+  onLoadMore,
 }: {
   reviews: ReviewDto[];
   isLoading: boolean;
   isError: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMoreError: boolean;
+  onLoadMore: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -254,6 +268,18 @@ function UserReviews({
               </li>
             ))}
           </ul>
+        )}
+        {loadMoreError && (
+          <div className="alert alert-danger mt-3 mb-0 py-2" role="alert">
+            {t('profile.common.error')}
+          </div>
+        )}
+        {hasMore && (
+          <div className="text-center mt-4">
+            <button type="button" className="btn btn-outline-primary" onClick={onLoadMore} disabled={loadingMore}>
+              {loadingMore ? t('profile.common.loading') : t('profile.public.viewMore')}
+            </button>
+          </div>
         )}
       </div>
     </section>
