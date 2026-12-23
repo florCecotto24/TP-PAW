@@ -203,7 +203,7 @@ function DocumentRow({
       )}
 
       <ConfirmModal
-        id="profileRemoveDocumentModal"
+        id={`profileRemoveDocumentModal-${type}`}
         title={t('profile.docs.remove')}
         message={t('profile.docs.removeConfirm', { label })}
         action="#"
