@@ -11,6 +11,13 @@ public final class CatalogApprovalRequiresValidatedValidator
 
     @Override
     public boolean isValid(final CatalogApprovalDto dto, final ConstraintValidatorContext context) {
-        return dto != null && Boolean.TRUE.equals(dto.getValidated());
+        if (dto != null && Boolean.TRUE.equals(dto.getValidated())) {
+            return true;
+        }
+        context.disableDefaultConstraintViolation();
+        context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("validated")
+                .addConstraintViolation();
+        return false;
     }
 }

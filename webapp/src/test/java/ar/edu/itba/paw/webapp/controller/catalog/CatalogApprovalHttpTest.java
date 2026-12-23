@@ -154,6 +154,20 @@ class CatalogApprovalHttpTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"{\"validated\": false}", "{\"validated\": null}", "{}"})
+    void testABodyThatApprovesNothingNamesTheField(final String body) throws Exception {
+        // 1.Arrange
+        final String brand = "/brands/" + idIn("car_brands");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(brand, VndMediaType.BRAND_V1_JSON, body, ADMIN);
+
+        // 3.Assert
+        assertEquals("validated", JSON.readTree(response.getContentAsString())
+                .path("errors").path(0).path("field").asText());
+    }
+
+    @ParameterizedTest
     @CsvSource({
         "/brands/, catalog.brand.notFound, " + VndMediaType.BRAND_V1_JSON,
         "/brands/{brand}/models/, catalog.model.notFound, " + VndMediaType.MODEL_V1_JSON})

@@ -8,6 +8,7 @@ import javax.validation.Validator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
@@ -58,6 +59,22 @@ class ReservationPatchFormTest {
 
         // 3.Assert
         Assertions.assertEquals(Set.of("{validation.reservation.patch.singleAction}"), messages);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2030-06-01T10:00:00Z, , endDate", ", 2030-06-02T18:00:00Z, startDate"})
+    void testADateSentAloneIsRejectedOnTheMissingOne(
+            final String startDate, final String endDate, final String missing) {
+        // 1.Arrange
+        final ReservationPatchForm form = new ReservationPatchForm();
+        form.setStartDate(startDate);
+        form.setEndDate(endDate);
+
+        // 2.Act
+        final Set<String> rejected = rejectedFields(form);
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of(missing), rejected);
     }
 
     @Test

@@ -23,6 +23,8 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
@@ -222,6 +224,22 @@ class ReservationItemAccessHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testMovingAReservationWithoutTheReturnDateNamesThatField() throws Exception {
+        // 1.Arrange
+        final String body = "{\"startDate\": \"2030-06-01\"}";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                "/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, body,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("endDate", new ObjectMapper().readTree(response.getContentAsString())
+                .path("errors").path(0).path("field").asText());
     }
 
     @Test
