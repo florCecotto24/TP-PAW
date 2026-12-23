@@ -95,13 +95,14 @@ describe('SearchPage', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Ordenar por' }), {
       target: { value: 'price,asc' },
     });
-    expect(currentUrl()).toContain('sort=price%2Casc');
+    const sorted = currentUrl();
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'back' }));
 
     // 3.Assert — the sort change was its own history entry
-    expect(screen.getByLabelText('url')).toHaveTextContent('?q=fiat');
+    expect(sorted).toContain('sort=price%2Casc');
+    expect(currentUrl()).toBe('?q=fiat');
   });
 
   it('testNoCountWhileLoading', () => {
@@ -174,12 +175,13 @@ describe('SearchPage', () => {
     // 1.Arrange
     renderAt('/search?query=fiat');
     fireEvent.click(screen.getByRole('button', { name: 'Nafta', pressed: false }));
-    expect(currentUrl()).toContain('powertrain=gasoline');
+    const filtered = currentUrl();
 
     // 2.Act
     fireEvent.click(screen.getByRole('button', { name: 'back' }));
 
     // 3.Assert — Back undoes the chip alone
+    expect(filtered).toContain('powertrain=gasoline');
     expect(currentUrl()).toBe('?query=fiat');
   });
 

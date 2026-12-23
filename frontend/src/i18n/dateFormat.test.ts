@@ -27,10 +27,9 @@ describe('dateFormat', () => {
       expect(label).not.toBe(iso);
     });
 
-    it('testFormatDateTimeReturnsEmptyForMissingValue', () => {
+    it.each([null, undefined])('testFormatDateTimeReturnsEmptyFor_%s', (value) => {
       // 1.Arrange / 2.Act / 3.Assert
-      expect(formatDateTime(null, 'en')).toBe('');
-      expect(formatDateTime(undefined, 'es')).toBe('');
+      expect(formatDateTime(value, 'es')).toBe('');
     });
 
     it('testFormatDateTimeUsesTheTwentyFourHourClockInSpanish', () => {
@@ -105,9 +104,15 @@ describe('dateFormat', () => {
     });
 
     it('testFormatMonthYearFromYearMonth', () => {
-      // 1.Arrange / 2.Act / 3.Assert
-      expect(formatMonthYear('2026-04', 'en')).toContain('April');
-      expect(formatMonthYear('2026-04', 'en')).toContain('2026');
+      // 1.Arrange
+      const yearMonth = '2026-04';
+
+      // 2.Act
+      const label = formatMonthYear(yearMonth, 'en');
+
+      // 3.Assert
+      expect(label).toContain('April');
+      expect(label).toContain('2026');
     });
   });
 

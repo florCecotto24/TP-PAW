@@ -94,7 +94,7 @@ describe('HypermediaClient shared refresh on concurrent 401s', () => {
       return { status: 401 };
     });
     const first = client.get('/cars');
-    await vi.waitFor(() => expect(sent.some((r) => r.authorization === 'Bearer refresh-1')).toBe(true));
+    await vi.waitUntil(() => sent.some((r) => r.authorization === 'Bearer refresh-1'));
 
     // 2.Act
     await Promise.all([first, client.get('/reservations')]);

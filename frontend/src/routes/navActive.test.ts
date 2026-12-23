@@ -18,67 +18,63 @@ describe('navActive', () => {
       expect(isMyCarsNavActive('/my-cars/car/42')).toBe(true);
     });
 
-    it('testIsMyCarsNavActiveFalseOnOwnerReservations', () => {
+    it.each(['/my-cars/reservations', '/my-cars/reservations/7'])('testIsMyCarsNavActiveFalseOn_%s', (pathname) => {
       // 1.Arrange / 2.Act / 3.Assert
-      expect(isMyCarsNavActive('/my-cars/reservations')).toBe(false);
-      expect(isMyCarsNavActive('/my-cars/reservations/7')).toBe(false);
+      expect(isMyCarsNavActive(pathname)).toBe(false);
     });
   });
 
   describe('isOwnerReservationsNavActive', () => {
-    it('testIsOwnerReservationsNavActiveOnListAndCarFilter', () => {
+    it.each([
+      ['/my-cars/reservations', ''],
+      ['/my-cars/reservations/7', ''],
+      ['/my-reservations/9', '?role=OWNER'],
+      ['/my-reservations/9', '?fromCar=3'],
+    ])('testIsOwnerReservationsNavActiveOn_%s%s', (pathname, search) => {
       // 1.Arrange / 2.Act / 3.Assert
-      expect(isOwnerReservationsNavActive('/my-cars/reservations', '')).toBe(true);
-      expect(isOwnerReservationsNavActive('/my-cars/reservations/7', '')).toBe(true);
+      expect(isOwnerReservationsNavActive(pathname, search)).toBe(true);
     });
 
-    it('testIsOwnerReservationsNavActiveOnOwnerDetailQuery', () => {
+    it.each(['/my-cars', '/my-cars/car/42'])('testIsOwnerReservationsNavActiveFalseOn_%s', (pathname) => {
       // 1.Arrange / 2.Act / 3.Assert
-      expect(isOwnerReservationsNavActive('/my-reservations/9', '?role=OWNER')).toBe(true);
-      expect(isOwnerReservationsNavActive('/my-reservations/9', '?fromCar=3')).toBe(true);
-    });
-
-    it('testIsOwnerReservationsNavActiveFalseOnFleetRoutes', () => {
-      // 1.Arrange / 2.Act / 3.Assert
-      expect(isOwnerReservationsNavActive('/my-cars', '')).toBe(false);
-      expect(isOwnerReservationsNavActive('/my-cars/car/42', '')).toBe(false);
+      expect(isOwnerReservationsNavActive(pathname, '')).toBe(false);
     });
   });
 
   describe('mutual exclusion', () => {
-    it('testMyCarsAndOwnerReservationsAreMutuallyExclusive', () => {
-      // 1.Arrange
-      const cases = [
-        '/my-cars',
-        '/my-cars/car/1',
-        '/my-cars/reservations',
-        '/my-cars/reservations/1',
-      ] as const;
+    it.each([
+      '/my-cars',
+      '/my-cars/car/1',
+      '/my-cars/reservations',
+      '/my-cars/reservations/1',
+    ])('testMyCarsAndOwnerReservationsAreMutuallyExclusiveOn_%s', (pathname) => {
+      // 2.Act
+      const bothActive = isMyCarsNavActive(pathname) && isOwnerReservationsNavActive(pathname, '');
 
-      // 2.Act / 3.Assert
-      for (const pathname of cases) {
-        const myCars = isMyCarsNavActive(pathname);
-        const owner = isOwnerReservationsNavActive(pathname, '');
-        expect(myCars && owner).toBe(false);
-      }
+      // 3.Assert
+      expect(bothActive).toBe(false);
     });
   });
 
   describe('isOwnerReservationDetailPath', () => {
-    it('testIsOwnerReservationDetailPathRequiresOwnerContext', () => {
+    it.each([
+      ['/my-reservations/9', '', false],
+      ['/my-reservations/9', '?role=OWNER', true],
+      ['/my-cars/reservations', '?role=OWNER', false],
+    ])('testIsOwnerReservationDetailPathOf_%s%s_is_%s', (pathname, search, expected) => {
       // 1.Arrange / 2.Act / 3.Assert
-      expect(isOwnerReservationDetailPath('/my-reservations/9', '')).toBe(false);
-      expect(isOwnerReservationDetailPath('/my-reservations/9', '?role=OWNER')).toBe(true);
-      expect(isOwnerReservationDetailPath('/my-cars/reservations', '?role=OWNER')).toBe(false);
+      expect(isOwnerReservationDetailPath(pathname, search)).toBe(expected);
     });
   });
 
   describe('isRiderReservationsNavActive', () => {
-    it('testIsRiderReservationsNavActiveOnRiderListAndDetail', () => {
+    it.each([
+      ['/my-reservations', '', true],
+      ['/my-reservations/9', '', true],
+      ['/my-reservations/9', '?role=OWNER', false],
+    ])('testIsRiderReservationsNavActiveOn_%s%s_is_%s', (pathname, search, expected) => {
       // 1.Arrange / 2.Act / 3.Assert
-      expect(isRiderReservationsNavActive('/my-reservations', '')).toBe(true);
-      expect(isRiderReservationsNavActive('/my-reservations/9', '')).toBe(true);
-      expect(isRiderReservationsNavActive('/my-reservations/9', '?role=OWNER')).toBe(false);
+      expect(isRiderReservationsNavActive(pathname, search)).toBe(expected);
     });
   });
 });

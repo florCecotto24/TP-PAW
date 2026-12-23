@@ -55,7 +55,7 @@ describe('i18n es/en parity contract', () => {
     expect(collisions).toEqual([]);
   });
 
-  it('testSearchFilterLabelsResolveToNonEmptyStrings', () => {
+  it.each(['es', 'en'])('testSearchFilterLabelsHaveATextIn_%s', (locale) => {
     // 1.Arrange
     const keys = [
       'searchBar.from.label',
@@ -69,13 +69,10 @@ describe('i18n es/en parity contract', () => {
       'search.filter.rating',
     ];
 
-    // 2.Act / 3.Assert
-    for (const locale of ['es', 'en'] as const) {
-      for (const key of keys) {
-        const value = i18n.t(key, { lng: locale });
-        expect(typeof value, `${locale}:${key}`).toBe('string');
-        expect(value.length, `${locale}:${key}`).toBeGreaterThan(0);
-      }
-    }
+    // 2.Act — a missing key comes back as the key itself
+    const untranslated = keys.filter((key) => ['', key].includes(i18n.t(key, { lng: locale })));
+
+    // 3.Assert
+    expect(untranslated).toEqual([]);
   });
 });

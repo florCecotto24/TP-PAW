@@ -87,10 +87,9 @@ describe('hypermedia contract (frontend)', () => {
       expect(rels['authenticated-user']).toBe('/users/42');
     });
 
-    it('testParseLinkHeaderReturnsEmptyForNullOrBlank', () => {
+    it.each([null, ''])('testParseLinkHeaderReturnsEmptyFor_%j', (header) => {
       // 2.Act / 3.Assert
-      expect(parseLinkHeader(null)).toEqual({});
-      expect(parseLinkHeader('')).toEqual({});
+      expect(parseLinkHeader(header)).toEqual({});
     });
 
     it('testExtractPageLinksCombinesLinkWithXTotalCount', () => {
@@ -128,10 +127,19 @@ describe('hypermedia contract (frontend)', () => {
 
       // 2.Act
       const apiIndex = resolveApiUrl('/api');
-      const base = apiBasePath();
 
       // 3.Assert
       expect(apiIndex).toBe('/webapp/api');
+    });
+
+    it('testApiBasePathIsTheApiMountUnderTheContextPath', () => {
+      // 1.Arrange
+      vi.stubEnv('BASE_URL', '/webapp/');
+
+      // 2.Act
+      const base = apiBasePath();
+
+      // 3.Assert
       expect(base).toBe('/webapp/api');
     });
 
