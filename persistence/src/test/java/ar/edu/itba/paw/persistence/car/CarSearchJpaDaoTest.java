@@ -527,12 +527,12 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"toyota", "COROL", "roof rack", "belgrano 742"})
+    @ValueSource(strings = {"toyota", "COROL", "roof rack", "cabildo"})
     void testSearchCarCardsFindsTheTextInTheBrandModelDescriptionAndStreet(final String query) {
         // 1. Arrange
         final long corollaId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");
         jdbcTemplate.update("UPDATE cars SET description = 'With a Roof Rack' WHERE id = ?", corollaId);
-        jdbcTemplate.update("UPDATE car_availability SET start_point_number = '742' WHERE car_id = ?", corollaId);
+        jdbcTemplate.update("UPDATE car_availability SET start_point_street = 'Cabildo' WHERE car_id = ?", corollaId);
         insertOfferedCar("KA0001", insertModel("Ford", "Ka"), "100.00");
 
         // 2. Act
@@ -540,6 +540,20 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(List.of(corollaId), idsOf(result));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"belgrano 742", "belgrano 7", "742"})
+    void testSearchCarCardsDoesNotFindACarByItsStreetNumber(final String query) {
+        // 1. Arrange
+        final long carId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET start_point_number = '742' WHERE car_id = ?", carId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria().query(query).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(), idsOf(result));
     }
 
     @Test
