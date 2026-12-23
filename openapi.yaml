@@ -278,6 +278,7 @@ paths:
             los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -503,6 +504,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ProfilePictureImage" }
         "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
@@ -2616,6 +2618,7 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /neighborhoods/{id}:
     parameters:
