@@ -15,13 +15,14 @@ export function reservationsPageSize(): number {
   return getClientConfig().pagination.defaultPageSize;
 }
 
-// No generic `cancelled`: its three variants cover it, and offering both lists "Cancelada" twice.
+// No generic `cancelled`: its variants cover it, and offering both lists "Cancelada" twice.
 export const RESERVATION_FILTER_STATUSES: readonly ReservationStatus[] = [
   'pending',
   'accepted',
   'started',
   'cancelled_by_rider',
   'cancelled_by_owner',
+  'cancelled_by_admin',
   'cancelled_due_to_missing_payment_proof',
   'finished',
 ];

@@ -10,6 +10,7 @@ const STATUSES: ReservationStatus[] = [
   'started',
   'cancelled',
   'cancelled_by_owner',
+  'cancelled_by_admin',
   'cancelled_due_to_missing_payment_proof',
   'finished',
 ];

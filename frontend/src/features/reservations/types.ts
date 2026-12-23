@@ -10,6 +10,7 @@ export type ReservationStatus =
   | 'cancelled'
   | 'cancelled_by_rider'
   | 'cancelled_by_owner'
+  | 'cancelled_by_admin'
   | 'cancelled_due_to_missing_payment_proof'
   | 'finished';
 

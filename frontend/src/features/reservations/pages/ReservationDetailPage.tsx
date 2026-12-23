@@ -30,6 +30,7 @@ import {
   availableActions,
   cancelRefundNotice,
   cancelStatusFor,
+  isRefundPending,
   otherParticipantUri,
   sideOf,
   type Side,
@@ -466,10 +467,7 @@ export default function ReservationDetailPage() {
             </section>
           ) : null}
 
-          {side === 'rider'
-          && reservation.paymentRefundRequired
-          && !reservation.hasRefundReceipt
-          && (reservation.status === 'cancelled_by_owner' || reservation.status === 'cancelled_by_rider') ? (
+          {side === 'rider' && isRefundPending(reservation) ? (
             <section className="card ry-glass-flat rounded-4 mb-4">
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-2">{t('res.detail.refund.riderWaitingTitle')}</h2>
