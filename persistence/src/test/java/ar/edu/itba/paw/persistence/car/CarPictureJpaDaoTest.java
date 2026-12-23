@@ -268,4 +268,23 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
                         + "VALUES (?, ?, ?, ?, ?)",
                 carId, storedFileId, displayOrder, now, now);
     }
+    @Test
+    void testDeleteCarPictureRemovesTheRow() {
+        // 1.Arrange
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        jdbcTemplate.update(
+                "INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at) "
+                        + "VALUES (?, ?, 1, ?, ?)",
+                carId, imageId, now, now);
+        final long pictureId = jdbcTemplate.queryForObject(
+                "SELECT id FROM car_pictures WHERE car_id = ?", Long.class, carId);
+
+        // 2.Act
+        dao.deleteCarPicture(pictureId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM car_pictures WHERE id = ?", Integer.class, pictureId));
+    }
 }

@@ -5,7 +5,9 @@ import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -525,5 +527,77 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3.Assert
         Assertions.assertEquals(2L, page.getTotalItems());
+    }
+    @Test
+    void testFindAverageRatingForCounterpartyAveragesWhatRidersSaidOfAnOwner() {
+        // 1.Arrange
+        final long carId = insertCar("AVG01");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long firstId = insertFinishedReservation(carId, riderId);
+        final long secondId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(firstId, carId, 5, null, now);
+        insertRiderReview(secondId, carId, 4, null, now);
+        insertOwnerReview(firstId, carId, 2, null, now);
+        insertOwnerReview(secondId, carId, 1, null, now);
+
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(
+                0, new BigDecimal("4.5").compareTo(dao.findAverageRatingForCounterparty(ownerId, true).orElseThrow()));
+    }
+
+    @Test
+    void testFindAverageRatingForCounterpartyAveragesWhatOwnersSaidOfARider() {
+        // 1.Arrange
+        final long carId = insertCar("AVG01");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long firstId = insertFinishedReservation(carId, riderId);
+        final long secondId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(firstId, carId, 5, null, now);
+        insertRiderReview(secondId, carId, 4, null, now);
+        insertOwnerReview(firstId, carId, 2, null, now);
+        insertOwnerReview(secondId, carId, 1, null, now);
+
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(
+                0, new BigDecimal("1.5").compareTo(dao.findAverageRatingForCounterparty(riderId, false).orElseThrow()));
+    }
+
+    @Test
+    void testFindAverageRatingsAsOwnerForUserIdsLeavesOutUsersWithoutReviews() {
+        // 1.Arrange
+        final long carId = insertCar("AVG01");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long firstId = insertFinishedReservation(carId, riderId);
+        final long secondId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(firstId, carId, 5, null, now);
+        insertRiderReview(secondId, carId, 4, null, now);
+        insertOwnerReview(firstId, carId, 2, null, now);
+        insertOwnerReview(secondId, carId, 1, null, now);
+
+        // 2.Act
+        final Map<Long, BigDecimal> averages = dao.findAverageRatingsAsOwnerForUserIds(List.of(ownerId, riderId));
+
+        // 3.Assert
+        Assertions.assertEquals(Set.of(ownerId), averages.keySet());
+    }
+
+    @Test
+    void testFindAverageRatingsAsRiderForUserIdsAveragesWhatOwnersSaid() {
+        // 1.Arrange
+        final long carId = insertCar("AVG01");
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long firstId = insertFinishedReservation(carId, riderId);
+        final long secondId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(firstId, carId, 5, null, now);
+        insertRiderReview(secondId, carId, 4, null, now);
+        insertOwnerReview(firstId, carId, 2, null, now);
+        insertOwnerReview(secondId, carId, 1, null, now);
+
+        // 2.Act
+        final Map<Long, BigDecimal> averages =
+                dao.findAverageRatingsAsRiderForUserIds(List.of(riderId, otherRiderId));
+
+        // 3.Assert
+        Assertions.assertEquals(0, new BigDecimal("1.5").compareTo(averages.get(riderId)));
     }
 }

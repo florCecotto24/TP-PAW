@@ -286,4 +286,18 @@ class CarModelJpaDaoTest extends DaoIntegrationTestSupport {
     private static List<String> names(final Page<CarModel> page) {
         return page.getContent().stream().map(CarModel::getName).toList();
     }
+    @Test
+    void testCountByBrandIdLeavesOutTheModelsOfOtherBrands() {
+        // 1.Arrange
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, 'Civic', TRUE, 'SEDAN')", brandId);
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, 'Fit', FALSE, 'HATCHBACK')", brandId);
+        jdbcTemplate.update(
+                "INSERT INTO car_models (brand_id, name, validated, type) VALUES (?, 'Yaris', TRUE, 'HATCHBACK')",
+                otherBrandId);
+
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(2, dao.countByBrandId(brandId));
+    }
 }
