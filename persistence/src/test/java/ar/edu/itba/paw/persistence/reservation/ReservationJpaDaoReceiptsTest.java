@@ -211,6 +211,20 @@ class ReservationJpaDaoReceiptsTest extends ReservationDaoTestSupport {
     }
 
     @Test
+    void testAcceptWithPaymentReceiptLeavesTheReservationPendingPastTheDeadline() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        final long reservationId = overduePendingReservation(insertStoredFile("payment.pdf"), now);
+
+        // 2. Act
+        dao.acceptWithPaymentReceipt(reservationId, riderId, now);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("pending", statusOf(reservationId));
+    }
+
+    @Test
     void testAcceptPendingWithPaymentReceiptPastDeadlineAcceptsAnUnconfirmedReceipt() {
         // 1.Arrange
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -353,5 +367,22 @@ class ReservationJpaDaoReceiptsTest extends ReservationDaoTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(PaymentConfirmation.NOT_PENDING, outcome);
+    }
+
+    @Test
+    void testAcceptWithPaymentReceiptKeepsTheCancellationMadeAfterTheReservationWasLoaded() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+        final long receiptId = insertStoredFile("receipt.pdf");
+        jdbcTemplate.update(
+                "UPDATE reservations SET status = 'cancelled_by_rider', payment_receipt_file_id = ? WHERE id = ?",
+                receiptId, reservationId);
+
+        // 2. Act
+        dao.acceptWithPaymentReceipt(reservationId, riderId, OffsetDateTime.now(ZoneOffset.UTC));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("cancelled_by_rider", statusOf(reservationId));
     }
 }
