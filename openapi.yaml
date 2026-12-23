@@ -2682,7 +2682,7 @@ components:
         image/webp:
           schema: { type: string, format: binary }
     ProfileDocumentFile:
-      description: Bytes de un documento de perfil (imagen o PDF).
+      description: Bytes de un documento de perfil (imagen o PDF), bajado con la extensión de su tipo.
       content:
         image/jpeg:
           schema: { type: string, format: binary }

@@ -120,6 +120,20 @@ class UserDocumentAccessHttpTest {
         assertNull(response.getHeader("ETag"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"license", "identity"})
+    void testAnUploadedDocumentIsDownloadedWithTheExtensionOfItsType(final String documentType) throws Exception {
+        // 1.Arrange
+        final String document = "/users/" + idOf(OWNER) + "/documents/" + documentType;
+        api.put(document, "application/pdf", PDF, null, basic(OWNER));
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(document, null, basic(OWNER));
+
+        // 3.Assert
+        assertEquals("attachment; filename=\"" + documentType + ".pdf\"", response.getHeader("Content-Disposition"));
+    }
+
     @Test
     void testTheDocumentIsUnauthorizedWithoutASession() throws Exception {
         // 1.Arrange — no session
