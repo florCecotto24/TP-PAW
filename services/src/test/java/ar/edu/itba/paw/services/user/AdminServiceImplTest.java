@@ -38,6 +38,7 @@ import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.email.listing.CarRejectedByAdminOwnerEmailPayload;
+import ar.edu.itba.paw.models.email.listing.CarValidatedByAdminOwnerEmailPayload;
 import ar.edu.itba.paw.models.security.UserRole;
 
 import ar.edu.itba.paw.services.car.CarBrandService;
@@ -334,17 +335,20 @@ public class AdminServiceImplTest {
     }
 
     @Test
-    public void testValidateCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
+    public void testValidateCatalogEntryMailsOnlyTheCarsThatAreNotDeactivated() {
         // 1. Arrange
         givenModel(pendingModel(8L, "Piruloto"));
-        Mockito.when(carService.markModelValidated(8L))
-                .thenReturn(List.of(carWithoutModel(5L, Car.Status.DEACTIVATED)));
+        Mockito.when(carService.markModelValidated(8L)).thenReturn(List.of(
+                carWithoutModel(5L, Car.Status.DEACTIVATED), carWithoutModel(6L, Car.Status.ACTIVE)));
+        Mockito.when(userLocaleService.resolveMailLocaleFor(CAR_OWNER)).thenReturn(Locale.ENGLISH);
 
         // 2. Act
         adminService.validateCatalogEntry(8L, ACTING_ADMIN_ID);
 
         // 3. Assert
-        Assertions.assertTrue(emailService.mailedCarApprovals().isEmpty());
+        Assertions.assertEquals(List.of(6L), emailService.mailedCarApprovals().stream()
+                .map(CarValidatedByAdminOwnerEmailPayload::getCarId)
+                .toList());
     }
 
     @ParameterizedTest
@@ -594,17 +598,19 @@ public class AdminServiceImplTest {
     }
 
     @Test
-    public void testRejectCatalogEntryDoesNotMailTheOwnerOfADeactivatedCar() {
+    public void testRejectCatalogEntryMailsOnlyTheCarsThatAreNotDeactivated() {
         // 1. Arrange
         givenModel(pendingModel(8L, "Piruloto"));
-        Mockito.when(carService.clearCarModels(List.of(8L)))
-                .thenReturn(Map.of(8L, List.of(carWithoutModel(5L, Car.Status.DEACTIVATED))));
+        givenRejectedCars(List.of(8L), Map.of(8L, List.of(
+                carWithoutModel(5L, Car.Status.DEACTIVATED), carWithoutModel(6L, Car.Status.LACK_DOC))));
 
         // 2. Act
         adminService.rejectCatalogEntry(8L, ACTING_ADMIN_ID);
 
         // 3. Assert
-        Assertions.assertTrue(emailService.mailedCarRejections().isEmpty());
+        Assertions.assertEquals(List.of(6L), emailService.mailedCarRejections().stream()
+                .map(CarRejectedByAdminOwnerEmailPayload::getCarId)
+                .toList());
     }
 
     @Test
