@@ -1,8 +1,6 @@
 package ar.edu.itba.paw.scheduling;
 
 import ar.edu.itba.paw.services.reservation.ReservationService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -13,8 +11,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public final class ReservationStartTransitionScheduler {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ReservationStartTransitionScheduler.class);
 
     private final ReservationService reservationService;
 
@@ -27,10 +23,6 @@ public final class ReservationStartTransitionScheduler {
             cron = "${app.scheduler.reservation-start.cron:0 0/10 * * * ?}",
             zone = "${app.scheduler.reservation-start.zone:${app.scheduler.default-zone}}")
     public void transitionDueAcceptedReservationsToStarted() {
-        try {
-            reservationService.transitionAcceptedReservationsToStarted();
-        } catch (final RuntimeException e) {
-            LOGGER.atError().setCause(e).log("Reservation start transition failed");
-        }
+        reservationService.transitionAcceptedReservationsToStarted();
     }
 }
