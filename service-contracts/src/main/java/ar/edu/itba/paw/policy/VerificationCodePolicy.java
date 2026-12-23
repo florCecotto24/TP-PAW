@@ -2,13 +2,11 @@ package ar.edu.itba.paw.policy;
 
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.regex.Pattern;
 
 /**
- * Single source of truth for the length / shape / lifetime of numeric verification codes
+ * Single source of truth for the length and lifetime of numeric verification codes
  * (email verify, forgot password). Length comes from {@code app.validation.verification-code-length};
- * TTL from {@code app.validation.otp-code-ttl-minutes}. The digits-only regex is derived from length
- * so the {@link Pattern} and the form validator never drift apart.
+ * TTL from {@code app.validation.otp-code-ttl-minutes}.
  */
 public final class VerificationCodePolicy {
 
@@ -18,7 +16,6 @@ public final class VerificationCodePolicy {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final int codeLength;
-    private final Pattern codePattern;
     private final Duration codeTtl;
 
     public static VerificationCodePolicy fromValidatedConfiguration(final int codeLength, final int ttlMinutes) {
@@ -34,24 +31,16 @@ public final class VerificationCodePolicy {
             throw new IllegalArgumentException(
                     "app.validation.otp-code-ttl-minutes must be >= 1, got " + ttlMinutes);
         }
-        return new VerificationCodePolicy(
-                codeLength,
-                Pattern.compile("[0-9]{" + codeLength + "}"),
-                Duration.ofMinutes(ttlMinutes));
+        return new VerificationCodePolicy(codeLength, Duration.ofMinutes(ttlMinutes));
     }
 
-    private VerificationCodePolicy(final int codeLength, final Pattern codePattern, final Duration codeTtl) {
+    private VerificationCodePolicy(final int codeLength, final Duration codeTtl) {
         this.codeLength = codeLength;
-        this.codePattern = codePattern;
         this.codeTtl = codeTtl;
     }
 
     public int getCodeLength() {
         return codeLength;
-    }
-
-    public Pattern getCodePattern() {
-        return codePattern;
     }
 
     public Duration getCodeTtl() {
