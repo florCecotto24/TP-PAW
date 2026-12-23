@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.support;
 
+import java.util.List;
 import java.util.Locale;
 
 import ar.edu.itba.paw.models.domain.car.Car;
@@ -40,6 +41,12 @@ public final class CarRestEnums {
             return Car.Transmission.SEMI_AUTOMATIC;
         }
         return valueOf(Car.Transmission.class, normalized);
+    }
+
+    /** Whether the {@code status} filter asks for every status: {@code all} and nothing else but blank values. */
+    public static boolean isEveryStatus(final List<String> raw) {
+        final List<String> present = raw.stream().filter(token -> token != null && !token.isBlank()).toList();
+        return present.size() == 1 && "all".equalsIgnoreCase(present.get(0).trim());
     }
 
     public static Car.Status parseStatus(final String raw) {
