@@ -412,7 +412,7 @@ class OpenApiContractTest {
         // 1.Arrange — openapiYaml from @BeforeAll
 
         // 2.Act / 3.Assert
-        assertTrue(openapiYaml.contains("required: [reservationUri]"));
+        assertTrue(openapiYaml.contains("required: [reservationUri, rating]"));
         assertTrue(openapiYaml.contains("description: URN canónica de la reserva (`links.self`)."));
     }
 

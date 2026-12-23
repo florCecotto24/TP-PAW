@@ -75,7 +75,7 @@ public final class ApiIndexDto {
                 .accepts(HttpMethod.PATCH, VndMediaType.USER_PRIVATE_V1_JSON)
                 .representations(VndMediaType.USER_PRIVATE_LIST_V1_JSON));
         describe("profile-picture", ResourceDescriptor.at(uriInfo, "users/{id}/profile-picture")
-                .queryParams("size")
+                .queryParams("size", "v")
                 .accepts(HttpMethod.PUT, IMAGE)
                 .representations(IMAGE));
         describe("documents", ResourceDescriptor.at(uriInfo, "users/{id}/documents/{documentType}")
