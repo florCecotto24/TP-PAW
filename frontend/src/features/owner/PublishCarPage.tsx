@@ -64,7 +64,7 @@ export default function PublishCarPage() {
 
   const cbuOk = hasCbu(user);
   // An uploaded document is enough: an admin validates it later.
-  const identityOk = !!user?.identityValidated || !!user?.identityUploaded;
+  const identityOk = !!user?.identityUploaded;
 
   if (!cbuOk || !identityOk) {
     return (

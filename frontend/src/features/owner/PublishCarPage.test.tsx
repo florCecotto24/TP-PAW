@@ -123,4 +123,21 @@ describe('PublishCarPage', () => {
     // 3.Assert
     expect(useSessionStore.getState().currentUser?.cbu).toBe(CBU);
   });
+
+  it('testPublishingRequiresAnUploadedIdentityDocumentEvenWhenValidatedIsTrue', async () => {
+    // 1.Arrange
+    const ownerWithoutFile = {
+      ...OWNER,
+      identityUploaded: false,
+      identityValidated: true,
+    } as unknown as UserDto;
+    useSessionStore.setState({ currentUser: ownerWithoutFile });
+    vi.mocked(api.fetchUser).mockResolvedValue(ok(ownerWithoutFile));
+
+    // 2.Act
+    await renderPage();
+
+    // 3.Assert
+    expect(screen.queryByLabelText('Patente')).not.toBeInTheDocument();
+  });
 });
