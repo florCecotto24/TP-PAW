@@ -21,8 +21,8 @@ import { resolveApiUrl } from './uri';
 //   - pagination ONLY through the `Link` header (RFC 5988) + X-Total-Count.
 //   - hyperlinks: navigation follows the DTOs' `links` (follow); URLs are never
 //     built by hand.
-//   - conditional GET: when an earlier response carried an `ETag`, refetches send
-//     `If-None-Match` and a `304` reuses the body cached in memory.
+//   - caching belongs to the server and the browser: no cache header is set here, so the
+//     browser revalidates the `ETag` of a response by itself.
 //
 // Token state does NOT live here: it is injected through callbacks (getAccessToken /
 // getRefreshToken / onTokens / onAuthenticatedUser) so the sessionStore (zustand)
@@ -70,11 +70,6 @@ export interface RequestOptions {
   extraHeaders?: Record<string, string>;
   /** Enables/disables the 401→refresh retry (default: true). */
   retryOnUnauthorized?: boolean;
-  /**
-   * On GET, revalidate with `If-None-Match` when an `ETag` is cached for the
-   * same URL + `Accept` (default: true). Ignored for other methods.
-   */
-  conditionalGet?: boolean;
 }
 
 /** Typed response: parsed body + pagination metadata + status. */
@@ -86,8 +81,6 @@ export interface ApiResponse<T> {
   location: string | null;
   /** Raw header access in case a feature needs it. */
   headers: Headers;
-  /** True when the server answered 304 and the body came from the local cache. */
-  notModified?: boolean;
 }
 
 /** Options of {@link HypermediaClient.postWithProgress}. */
@@ -204,16 +197,6 @@ export async function followAllPages<T>(
   return { ...lastRes, data: all };
 }
 
-interface ConditionalGetCacheEntry {
-  etag: string;
-  data: unknown;
-}
-
-/** Cache key for in-memory conditional GET (resolved URL + negotiated Accept). */
-export function conditionalGetCacheKey(resolvedUrl: string, accept?: string): string {
-  return `${accept ?? ''}\u0000${resolvedUrl}`;
-}
-
 /** Parses a response body: JSON when it is JSON, the raw text otherwise, `undefined` when empty. */
 function parseResponseText(text: string): unknown {
   if (!text) return undefined;
@@ -238,14 +221,8 @@ function parseXhrHeaders(raw: string): Headers {
 export class HypermediaClient {
   /** The request retrying with the refresh token; other 401s wait for it instead of reusing the token. */
   private refreshInFlight: Promise<void> | null = null;
-  private readonly conditionalGetCache = new Map<string, ConditionalGetCacheEntry>();
 
   constructor(private readonly tokens: TokenAccessors) {}
-
-  /** Clears the `If-None-Match` entries (e.g. on logout). */
-  clearConditionalGetCache(): void {
-    this.conditionalGetCache.clear();
-  }
 
   /**
    * Repeats a request that got a 401 with a renewed session, sharing a single refresh among
@@ -308,7 +285,6 @@ export class HypermediaClient {
    */
   private expireSession(rejectedRefresh: string): void {
     if (this.tokens.getRefreshToken() !== rejectedRefresh) return;
-    this.conditionalGetCache.clear();
     this.tokens.onSessionExpired?.(rejectedRefresh);
   }
 
@@ -416,7 +392,7 @@ export class HypermediaClient {
 
   private async toApiResponse<T>(res: Response): Promise<ApiResponse<T>> {
     let data: unknown = undefined;
-    if (res.status !== 204 && res.status !== 205 && res.status !== 304) {
+    if (res.status !== 204 && res.status !== 205) {
       data = parseResponseText(await res.text());
     }
 
@@ -463,52 +439,8 @@ export class HypermediaClient {
 
   /** Client core for JSON/text responses (see {@link fetchWithRetry}). */
   async request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
-    const method = opts.method ?? 'GET';
-    const useConditionalGet = method === 'GET' && opts.conditionalGet !== false;
-    const resolvedUrl = this.buildUrl(path, opts.query);
-    const cacheKey = useConditionalGet ? conditionalGetCacheKey(resolvedUrl, opts.accept) : null;
-    const cachedEntry = cacheKey ? this.conditionalGetCache.get(cacheKey) : undefined;
-
-    let requestOpts = opts;
-    if (cachedEntry?.etag) {
-      requestOpts = {
-        ...opts,
-        extraHeaders: {
-          ...opts.extraHeaders,
-          'If-None-Match': cachedEntry.etag,
-        },
-      };
-    }
-
-    const res = await this.fetchWithRetry(path, requestOpts, method);
-
-    if (res.status === 304) {
-      if (!cachedEntry) {
-        throw new ApiError(304);
-      }
-      return {
-        data: cachedEntry.data as T,
-        status: 304,
-        page: extractPageLinks(res.headers),
-        location: null,
-        headers: res.headers,
-        notModified: true,
-      };
-    }
-
-    const apiRes = await this.toApiResponse<T>(res);
-    if (cacheKey && res.status === 200) {
-      const etag = res.headers.get('ETag');
-      if (etag) {
-        this.conditionalGetCache.set(cacheKey, { etag, data: apiRes.data });
-      }
-    }
-    // Mutations invalidate the whole conditional-GET cache: otherwise a later
-    // GET with a stale ETag can 304 and return pre-mutation bodies until logout.
-    if (method !== 'GET' && res.status >= 200 && res.status < 300) {
-      this.conditionalGetCache.clear();
-    }
-    return apiRes;
+    const res = await this.fetchWithRetry(path, opts, opts.method ?? 'GET');
+    return this.toApiResponse<T>(res);
   }
 
   /**
@@ -541,8 +473,8 @@ export class HypermediaClient {
 
   /**
    * POST with upload progress, for chat attachments: fetch reports no upload progress, so this one
-   * request goes through XMLHttpRequest. Same Authorization, Accept-Language, token absorption,
-   * shared 401 → refresh retry and conditional-GET invalidation as {@link request}.
+   * request goes through XMLHttpRequest. Same Authorization, Accept-Language, token absorption
+   * and shared 401 → refresh retry as {@link request}.
    */
   async postWithProgress<T = unknown>(
     path: string,
@@ -561,7 +493,6 @@ export class HypermediaClient {
     if (res.status < 200 || res.status >= 300) {
       throw new ApiError(res.status, (res.data as ErrorDto) ?? undefined, res.headers);
     }
-    this.conditionalGetCache.clear();
     return {
       data: res.data as T,
       status: res.status,

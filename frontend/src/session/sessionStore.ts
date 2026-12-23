@@ -255,7 +255,6 @@ export const useSessionStore = create<SessionState>((set, get) => {
 
   logout: () => {
     userFetchSeq++;
-    sessionClient.clearConditionalGetCache();
     clearCachedData();
     set({
       accessToken: null,

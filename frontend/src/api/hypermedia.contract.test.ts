@@ -5,7 +5,6 @@ import {
   parseLinkHeader,
   extractPageLinks,
   parseContentDispositionFileName,
-  conditionalGetCacheKey,
   type TokenAccessors,
 } from './client';
 import {
@@ -26,15 +25,6 @@ function makeResponse(
   headers: Record<string, string> = {},
 ): Response {
   const h = new Headers(headers);
-  if (status === 304) {
-    return {
-      status: 304,
-      ok: true,
-      headers: h,
-      text: async () => '',
-      blob: async () => new Blob(),
-    } as unknown as Response;
-  }
   const text = body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body);
   return new Response(status === 204 ? null : text, { status, headers: h });
 }
@@ -515,56 +505,22 @@ describe('hypermedia contract (frontend)', () => {
       expect(storedRefresh).toBe('fresh-refresh');
     });
 
-    it('testConditionalGetSendsIfNoneMatchOnRefetch', async () => {
-      // 1.Arrange
-      vi.stubEnv('BASE_URL', '/webapp/');
+    it('testARepeatedGetSendsNoCacheHeaders', async () => {
+      // 1.Arrange — the server refuses a request that brings a cache header of its own
       const accept = 'application/vnd.paw.car.v1+json';
       const car = { plate: 'ABC123', links: { self: '/cars/1' } };
-      const etag = '"car-1-detail-1700000000000"';
-      fakeServer((_url, init) => {
-        const sent = headerOf(init, 'If-None-Match');
-        if (sent === null) return makeResponse(200, car, { ETag: etag });
-        return sent === etag ? makeResponse(304, undefined, { ETag: etag }) : undefined;
-      });
-
-      // 2.Act
-      const first = await client.get('/cars/1', { accept });
-      const second = await client.get('/cars/1', { accept });
-
-      // 3.Assert
-      expect(first.data).toEqual(car);
-      expect(first.notModified).toBeUndefined();
-      expect(second.status).toBe(304);
-      expect(second.notModified).toBe(true);
-      expect(second.data).toEqual(car);
-    });
-
-    it('testConditionalGetCacheKeySeparatesAcceptNegotiation', () => {
-      // 1.Arrange
-      const url = '/webapp/api/cars/1';
-
-      // 2.Act / 3.Assert
-      expect(conditionalGetCacheKey(url, 'application/vnd.paw.car.v1+json')).not.toBe(
-        conditionalGetCacheKey(url, 'application/vnd.paw.car.summary.v1+json'),
-      );
-    });
-
-    it('testClearConditionalGetCacheDropsStoredEtag', async () => {
-      // 1.Arrange
-      const accept = 'application/vnd.paw.car.v1+json';
       fakeServer((_url, init) => (
-        headerOf(init, 'If-None-Match') === null
-          ? makeResponse(200, { plate: 'ABC123' }, { ETag: '"car-1-detail-1"' })
+        ['If-None-Match', 'Cache-Control', 'Pragma'].every((name) => headerOf(init, name) === null)
+          ? makeResponse(200, car, { ETag: '"car-1-detail-1"' })
           : undefined
       ));
       await client.get('/cars/1', { accept });
-      client.clearConditionalGetCache();
 
       // 2.Act
       const res = await client.get('/cars/1', { accept });
 
-      // 3.Assert — the server refuses a conditional request, so a 200 means none was sent
-      expect(res.status).toBe(200);
+      // 3.Assert
+      expect(res.data).toEqual(car);
     });
   });
 });
