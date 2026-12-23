@@ -22,6 +22,9 @@ import ar.edu.itba.paw.persistence.user.OtpAttemptWindowDao;
  * Attempt window for numeric OTPs (email verify / password reset): every attempt counts until a right code
  * clears the window. Wrong passwords at sign-in and password-reset requests have windows of their own.
  * Persisted in {@code otp_attempt_windows} so restart / multi-node share the same quota.
+ *
+ * Counted per account, not per client address: the guess is against the secret of one account, and a limit per
+ * address would start over with each new one.
  */
 @Component
 public class OtpAttemptLimiter {
@@ -68,8 +71,8 @@ public class OtpAttemptLimiter {
     /**
      * Counts one attempt and rejects it when it is past the limit. Call it before looking at the code.
      *
-     * Deliberately NOT {@code @Transactional}: each try commits on its own, on the connection the request
-     * already holds. Inside a caller's transaction the count is part of it, so a rollback discards it.
+     * Deliberately NOT {@code @Transactional}: each try commits on its own before the code is checked, so a later
+     * rollback does not discard it. Inside a caller's transaction the count is part of it, so a rollback discards it.
      *
      * @throws OtpAttemptsExceededException when the window already had the maximum number of attempts
      */

@@ -16,7 +16,11 @@ public final class NativeRows {
         return query.getResultList();
     }
 
-    /** The values of a query that selects one numeric column, such as the ids of a page. */
+    /**
+     * The values of a query that selects one numeric column, such as the ids of a page. Paginated DAO methods read
+     * those ids with SQL {@code LIMIT}/{@code OFFSET} and then load the entities by id with JPQL, so the page is
+     * always cut in the database, whatever associations the second query fetches.
+     */
     @SuppressWarnings("unchecked") // the driver reads every numeric column (INTEGER, BIGINT, NUMERIC) as a Number
     public static List<Number> numbers(final Query query) {
         return query.getResultList();

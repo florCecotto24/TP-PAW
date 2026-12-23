@@ -52,6 +52,7 @@ public class OtpAttemptWindowJpaDao implements OtpAttemptWindowDao {
 
     @Override
     public int deleteStartedBefore(final Instant cutoff) {
+        // Bulk DELETE: an expired window no longer limits anything, so there is no reason to load the rows one by one.
         return em.createQuery("DELETE FROM OtpAttemptWindow w WHERE w.windowStart < :cutoff")
                 .setParameter("cutoff", cutoff)
                 .executeUpdate();

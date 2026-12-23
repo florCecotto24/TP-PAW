@@ -172,6 +172,7 @@ public class CarServiceImpl implements CarService {
             final byte[] insuranceData) {
         final User owner = userService.getUserByIdForUpdate(ownerId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        // A blocked owner can still sign in, so having a session is not enough to publish.
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
         if (carDao.existsByOwnerAndPlate(ownerId, plate)) {
             throw new DuplicatePlateException(plate);

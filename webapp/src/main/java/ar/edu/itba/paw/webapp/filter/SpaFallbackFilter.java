@@ -20,6 +20,8 @@ import ar.edu.itba.paw.webapp.security.ContentSecurityPolicy;
  * and routes static assets straight to the container's {@code default} servlet before Jersey.
  * Vendor JSON ({@code Accept: application/vnd.paw.*}) and binary sub-resources ({@code image/*},
  * {@code video/*}, etc.) pass through to Jersey unchanged.
+ * An unknown page also gets the shell, with a 200: only the router of the SPA knows which routes exist, and it
+ * shows the not-found page.
  */
 public final class SpaFallbackFilter extends OncePerRequestFilter {
 
@@ -44,7 +46,8 @@ public final class SpaFallbackFilter extends OncePerRequestFilter {
         }
 
         if (indexExists(request.getServletContext())) {
-            // SPA shell must not be cached: it points at content-hashed /public/*.js.
+            // The browser may keep the shell but has to revalidate it: its URL never changes, while the names of the
+            // hashed /public files it loads change with each build.
             response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
             // Security headers for HTML navigations: SpaFallbackFilter runs before Spring Security,
             // so WebAuthConfig headers never reach the shell / deep-link forwards.

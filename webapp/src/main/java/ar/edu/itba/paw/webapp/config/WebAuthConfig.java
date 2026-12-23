@@ -128,6 +128,8 @@ public class WebAuthConfig {
             final SecurityErrorWriter securityErrorWriter) throws Exception {
 
         http
+                // No cookie authenticates a request: the SPA sets the Authorization header itself, so another site
+                // cannot make the browser send it.
                 .csrf(csrf -> csrf.disable())
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable())

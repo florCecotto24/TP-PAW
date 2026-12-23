@@ -233,6 +233,8 @@ public class WebConfig {
         copyIfPresent(environment, properties, "hibernate.show_sql");
         copyIfPresent(environment, properties, "hibernate.format_sql");
         copyIfPresent(environment, properties, "hibernate.use_sql_comments");
+        // The persistence context lasts the whole request (OpenEntityManagerInViewFilter). By default it would keep
+        // its connection as long, and a few slow uploads would leave the rest of the API without one.
         properties.setProperty(
                 "hibernate.connection.handling_mode", "DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION");
         return properties;
