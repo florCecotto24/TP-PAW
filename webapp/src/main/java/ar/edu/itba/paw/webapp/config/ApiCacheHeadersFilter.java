@@ -32,7 +32,7 @@ import ar.edu.itba.paw.webapp.security.jwt.TokenService;
  *   <li><b>Responses that issue JWTs</b> ({@code X-Access-Token} / {@code X-Refresh-Token}, flagged by
  *       {@link TokenService#TOKENS_ISSUED_ATTRIBUTE}) get {@code private, no-store}: a stored copy
  *       would keep the tokens on disk.</li>
- *   <li><b>Vendor-JSON GETs without their own policy</b> (no {@code Cache-Control} nor {@code ETag})
+ *   <li><b>Vendor-JSON GETs (and their HEAD) without their own policy</b> (no {@code Cache-Control} nor {@code ETag})
  *       get a default: {@code no-store} when anonymous, {@code private, no-cache} when credentialed,
  *       plus {@code Vary: Accept} because the same URI negotiates summary vs full representations.</li>
  * </ul>
@@ -68,10 +68,15 @@ public final class ApiCacheHeadersFilter implements ContainerResponseFilter {
 
     private static boolean needsDefaultJsonPolicy(
             final ContainerRequestContext requestContext, final ContainerResponseContext responseContext) {
-        return HttpMethod.GET.equals(requestContext.getMethod())
+        return isRead(requestContext.getMethod())
                 && !responseContext.getHeaders().containsKey(HttpHeaders.CACHE_CONTROL)
                 && !responseContext.getHeaders().containsKey(HttpHeaders.ETAG)
                 && isJsonFamily(responseContext.getMediaType());
+    }
+
+    /** {@code HEAD} answers the headers of its {@code GET}. */
+    private static boolean isRead(final String method) {
+        return HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
     }
 
     private static boolean isJsonFamily(final MediaType mediaType) {

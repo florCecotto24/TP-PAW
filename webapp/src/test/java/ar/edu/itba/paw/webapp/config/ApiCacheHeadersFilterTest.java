@@ -127,6 +127,21 @@ class ApiCacheHeadersFilterTest {
     }
 
     @Test
+    void testAHeadGetsThePolicyOfItsGet() {
+        // 1.Arrange
+        when(requestContext.getMethod()).thenReturn("HEAD");
+        when(responseContext.getMediaType()).thenReturn(MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON));
+        authenticateUser();
+
+        // 2.Act
+        filter.filter(requestContext, responseContext);
+
+        // 3.Assert
+        assertEquals("private, no-cache", headers.getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals("Accept, Authorization", headers.getFirst(HttpHeaders.VARY));
+    }
+
+    @Test
     void testAuthorizationHeaderAloneMakesJsonGetPrivate() {
         // 1.Arrange — a Bearer the filter chain did not accept still makes the response caller-specific
         givenJsonGet();
