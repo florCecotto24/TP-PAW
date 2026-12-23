@@ -128,7 +128,7 @@ public final class JwtTokenService implements TokenService {
      */
     private static String buildUserUri(final HttpServletRequest request, final long userId) {
         final String context = request.getContextPath() == null ? "" : request.getContextPath();
-        // Host-relative path via UriBuilder (same policy as RestUriUtils): avoid baking a wrong origin.
+        // Unlike the links of the bodies, which are absolute: the path alone, context path included.
         return UriBuilder.fromPath(context)
                 .path("api")
                 .path("users")

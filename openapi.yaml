@@ -2622,9 +2622,9 @@ components:
       description: Cantidad total de elementos (opcional, complementa Link).
       schema: { type: integer }
     Link-AuthenticatedUser:
-      description: Tras autenticar, Link rel="authenticated-user" con la URN del usuario logueado (sustituto canónico de /me).
+      description: Tras autenticar, Link rel="authenticated-user" con la URN del usuario logueado (sustituto canónico de /me), como referencia relativa al host.
       schema: { type: string }
-      example: '</users/42>; rel="authenticated-user"'
+      example: '</paw-2026a-08/api/users/42>; rel="authenticated-user"'
     X-Access-Token:
       description: Access Token (JWT, vida corta). Devuelto tras Basic auth o refresh.
       schema: { type: string }
