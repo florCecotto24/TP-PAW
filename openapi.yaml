@@ -1034,8 +1034,8 @@ paths:
       summary: Publicar un auto
       description: >
         Crea el Car. Según prerequisitos (identidad+cbu) y si la marca/modelo
-        está validada, el server fija el `status` inicial (active / lack_doc) y
-        si el modelo quedó pendiente lo indica en la representación. Las fotos
+        está validada, el server fija el `status` inicial (active / lack_doc).
+        Si el modelo quedó pendiente se lee en `links.model` (`validated: false`). Las fotos
         y el seguro van en el mismo POST multipart; después se agregan fotos con
         `POST /cars/{id}/pictures` y se reemplaza el seguro con `PUT /cars/{id}/insurance`.
       requestBody:
