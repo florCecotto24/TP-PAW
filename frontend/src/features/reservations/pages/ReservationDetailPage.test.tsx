@@ -480,6 +480,22 @@ describe('ReservationDetailPage actions', () => {
     });
   });
 
+  it('testAStartAfterTheEndAsksForANewEnd', async () => {
+    // 1.Arrange
+    renderAs(RIDER_URI, '?edit=dates');
+    await screen.findByText(i18n.t('res.detail.editDatesTitle'));
+    const start = Array.from(document.querySelectorAll('input'))
+      .map((input) => (input as HTMLInputElement & { _flatpickr?: { altInput?: HTMLElement; setDate: (d: string, emit: boolean) => void } })._flatpickr)
+      .find((picker) => picker?.altInput?.id === 'editStart');
+
+    // 2.Act
+    act(() => start?.setDate('2099-04-10', true));
+
+    // 3.Assert
+    expect((document.getElementById('editEnd') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: i18n.t('res.detail.saveDates') })).toBeDisabled();
+  });
+
   it('testOpeningTheChatKeepsFollowingTheReservationLink', async () => {
     // 1.Arrange — the page came with the reservation link and the API index has no item template
     serveReservation({

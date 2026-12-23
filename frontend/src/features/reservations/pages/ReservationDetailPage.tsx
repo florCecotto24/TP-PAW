@@ -140,7 +140,7 @@ export default function ReservationDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   // The date edit lives in the URL (?edit=dates), so a reload keeps it open. Until a day is picked,
-  // each field shows the reservation's own day in the business zone.
+  // each field shows the reservation's own day in the business zone. An end before the start is no end.
   const editDatesOpen = searchParams.get('edit') === 'dates';
   const setEditDatesOpen = useCallback(
     (open: boolean) => {
@@ -162,7 +162,8 @@ export default function ReservationDetailPage() {
   const ownStart = reservation ? wallTodayYmd(new Date(reservation.startDate)) : '';
   const ownEnd = reservation ? wallTodayYmd(new Date(reservation.endDate)) : '';
   const editStart = pickedStart || ownStart;
-  const editEnd = pickedEnd || ownEnd;
+  const chosenEnd = pickedEnd || ownEnd;
+  const editEnd = chosenEnd < editStart ? '' : chosenEnd;
 
   // Until the bookable days load (or if they fail), any day can be picked and the server has the last word.
   const segmentsQuery = useCarBookableSegments(
@@ -787,7 +788,7 @@ export default function ReservationDetailPage() {
                         <button
                           type="button"
                           className="btn btn-primary flex-fill"
-                          disabled={busy || editDatesProblem != null}
+                          disabled={busy || !editEnd || editDatesProblem != null}
                           onClick={onSaveDates}
                         >
                           {t('res.detail.saveDates')}
