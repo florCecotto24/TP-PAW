@@ -82,8 +82,7 @@ public final class SpaFallbackFilter extends OncePerRequestFilter {
 
     private static boolean isStaticAsset(final HttpServletRequest request) {
         final String path = staticAssetPath(request);
-        return path.startsWith("/public/") || path.startsWith("/assets/") || path.startsWith("/css/")
-                || path.startsWith("/js/") || path.startsWith("/WEB-INF/");
+        return path.startsWith("/public/") || path.startsWith("/WEB-INF/");
     }
 
     private static String staticAssetPath(final HttpServletRequest request) {

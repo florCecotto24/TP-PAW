@@ -91,11 +91,11 @@ public class WebAuthConfig {
 
     /**
      * Static SPA assets bypass the security filter chain entirely (no SecurityContext work, no headers
-     * processing). Revved {@code /public} and non-revved {@code /assets}.
+     * processing).
      */
     @Bean
     public WebSecurityCustomizer staticResourcesSecurityCustomizer() {
-        return web -> web.ignoring().requestMatchers("/public/**", "/assets/**");
+        return web -> web.ignoring().requestMatchers("/public/**");
     }
 
     @Bean
