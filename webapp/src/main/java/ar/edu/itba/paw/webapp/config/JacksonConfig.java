@@ -5,9 +5,12 @@ import org.springframework.context.annotation.Configuration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.cfg.CoercionAction;
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.type.LogicalType;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-/** Shared Jackson setup for REST JSON payloads (ISO-8601 dates, not epoch numbers). */
+/** Shared Jackson setup for REST JSON payloads (ISO-8601 dates, not epoch numbers; a text field takes only text). */
 @Configuration
 public class JacksonConfig {
 
@@ -16,6 +19,11 @@ public class JacksonConfig {
         final ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.registerModule(new JavaTimeModule());
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        // Jackson would otherwise turn {"name": false} into the text "false".
+        objectMapper.coercionConfigFor(LogicalType.Textual)
+                .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
+                .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                .setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
         return objectMapper;
     }
 
