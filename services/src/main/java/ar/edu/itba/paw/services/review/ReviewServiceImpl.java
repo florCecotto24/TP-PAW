@@ -93,6 +93,8 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public Page<Review> getReservationReviewEntities(
             final long reservationId, final int page, final int pageSize) {
+        reservationService.getReservationById(reservationId)
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND));
         return reviewDao.findReviewsForReservation(reservationId, page, pageSize);
     }
 

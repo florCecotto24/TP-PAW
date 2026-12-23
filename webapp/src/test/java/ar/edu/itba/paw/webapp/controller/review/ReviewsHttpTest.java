@@ -451,6 +451,19 @@ class ReviewsHttpTest {
         assertTrue(error.path("message").asText().contains("5"), error.toString());
     }
 
+    @Test
+    void testTheReviewsOfAReservationThatDoesNotExistAreNotFound() throws Exception {
+        // 1.Arrange
+        final long missingId = secondReservationId + 1000;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews?reservation=/api/reservations/" + missingId,
+                VndMediaType.REVIEW_LIST_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus(), response.getContentAsString());
+    }
+
     private MockHttpServletResponse review(final String author, final long reservationId) throws Exception {
         return post(author, formField("reservationUri", "/paw-2026a-08/api/reservations/" + reservationId)
                 + formField("rating", "5"));

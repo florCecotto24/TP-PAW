@@ -739,7 +739,8 @@ paths:
         de la más nueva a la más vieja. Más de un filtro a la vez → `400`.
         Esos filtros de colección se publican ya completos en `links.reviews`
         del auto, usuario o reserva padre; el cliente sigue el link y no extrae
-        ids de una URN para reconstruir la query. Cada filtro recibe la URN del recurso (`?car=/cars/5`); una URN de otra colección → `400`.
+        ids de una URN para reconstruir la query. Cada filtro recibe la URN del recurso (`?car=/cars/5`); una URN de otra colección → `400`,
+        y un filtro que nombra un auto, usuario o reserva que no existe → `404`.
         Las ramas públicas (`car`, `recipient`, sin filtro) devuelven únicamente
         reseñas con calificación y producen el mismo resultado y `X-Total-Count`
         sin importar quién consulta.
