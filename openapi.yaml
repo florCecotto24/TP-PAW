@@ -1220,12 +1220,13 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [cars]
-      summary: Períodos de disponibilidad vigentes del auto
+      summary: Períodos de disponibilidad del auto
       description: >
         Los períodos guardados que todavía deciden al menos un día (cada día es del
         más nuevo que lo cubre), ordenados por fecha de inicio e iguales para todos.
-        Uno retirado, o tapado entero por otros más nuevos, no está. Con `from` o
-        `until`, los que tocan ese rango. Los días que se pueden reservar, ya
+        Uno retirado, o tapado entero por otros más nuevos, no está; uno que ya terminó, sí.
+        Con `from` o `until`, los que tocan ese rango: con `from` en hoy, los que no terminaron.
+        Los días que se pueden reservar, ya
         calculados, son `GET /cars/{id}/bookable-segments`.
 
         **Representación embebida (patrón B):** sub-colección de
