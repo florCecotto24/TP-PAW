@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { persistLocaleToServer, useSessionStore, sessionClient } from './sessionStore';
 import { parseLinkHeader } from '../api/client';
+import { rememberPageLinks, resolvePageLink } from '../api/pageLinksCache';
 import i18n from '../i18n';
 import { queryClient } from '../queryClient';
 
@@ -70,6 +71,17 @@ describe('sessionStore', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('testLogoutForgetsThePageLinksOfTheSession', () => {
+    // 1.Arrange
+    rememberPageLinks('admin:list', 1, { next: '/users?page=2' });
+
+    // 2.Act
+    useSessionStore.getState().logout();
+
+    // 3.Assert
+    expect(resolvePageLink('admin:list', 2)).toBeNull();
   });
 
   it('testLoginSendsBasicAndStoresTokensThenLoadsUser', async () => {

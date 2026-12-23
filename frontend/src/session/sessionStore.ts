@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { ApiError, encodeBase64, HypermediaClient, type TokenAccessors } from '../api/client';
 import { canonicalApiUserPath } from '../api/uri';
 import { MediaTypes } from '../api/mediaTypes';
+import { clearPageLinksCache } from '../api/pageLinksCache';
 import type { UserDto } from '../api/types';
 import i18n, { isSupported, type Locale } from '../i18n';
 import { queryClient } from '../queryClient';
@@ -91,6 +92,12 @@ function hydrateLocaleFromUser(user: UserDto | null): void {
   if (locale && isSupported(locale) && i18n.language !== locale) {
     void i18n.changeLanguage(locale);
   }
+}
+
+/** Drops what the previous session read: the query results and the page links of its lists. */
+function clearCachedData(): void {
+  queryClient.clear();
+  clearPageLinksCache();
 }
 
 /** Invalidates in-flight {@link fetchCurrentUser} calls (login/logout must win over boot rehydration). */
@@ -184,7 +191,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
     userFetchSeq++;
     if (!get().currentUserUri) {
       // No live session to re-authenticate: drop what a previous (expired) session left cached.
-      queryClient.clear();
+      clearCachedData();
     }
     set({ status: 'authenticating', error: null });
     try {
@@ -214,7 +221,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
   verifyEmailAndSignIn: async (email, code) => {
     userFetchSeq++;
     if (!get().currentUserUri) {
-      queryClient.clear();
+      clearCachedData();
     }
     set({ status: 'authenticating', error: null });
     try {
@@ -248,7 +255,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
   logout: () => {
     userFetchSeq++;
     sessionClient.clearConditionalGetCache();
-    queryClient.clear();
+    clearCachedData();
     set({
       accessToken: null,
       refreshToken: null,
