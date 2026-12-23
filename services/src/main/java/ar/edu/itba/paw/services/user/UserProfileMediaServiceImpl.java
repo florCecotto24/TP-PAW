@@ -110,8 +110,8 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
                     MessageKeys.USER_PROFILE_DOCUMENT_TOO_LARGE,
                     profileDocumentUploadPolicy.getMaxMegabytesRoundedUp());
         }
-        // Non-admin self-upload stays pending review (validated=false). Admins self-validate
-        // on upload so they are not blocked waiting for another admin to moderate their KYC.
+        // The uploaded file is what publishing and reserving ask for. The validated flag only says that an
+        // admin reviewed it and blocks nothing: false after a user uploads, true when an admin uploads their own.
         // Lock before reading the previous file id: a concurrent replacement waits and sees ours.
         final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
