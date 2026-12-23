@@ -10,6 +10,8 @@ export const MediaTypes = {
   userPrivate: 'application/vnd.paw.user.private.v1+json',
   // Name, email and phone of a user, for whoever shares a reservation with them. Same URN as `user`.
   userContact: 'application/vnd.paw.user.contact.v1+json',
+  // POST /users body that creates an account; the answer is a `user`.
+  userCreate: 'application/vnd.paw.user.create.v1+json',
   // POST /users bodies {"email": …} that ask for a password-reset code or a new verification code.
   userPasswordReset: 'application/vnd.paw.user.password-reset.v1+json',
   userVerificationCode: 'application/vnd.paw.user.verification-code.v1+json',

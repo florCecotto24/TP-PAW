@@ -259,7 +259,7 @@ paths:
       description: >
         Según el `Content-Type`:
 
-        - `application/vnd.paw.user.v1+json`: crea el recurso usuario; NO existe /register. El `role`
+        - `application/vnd.paw.user.create.v1+json`: crea el recurso usuario; NO existe /register. El `role`
           del body, opcional, dice qué cuenta es (ver abajo). Responde 201.
         - `application/vnd.paw.user.password-reset.v1+json` con `{"email": …}`: pide el código para
           resetear la contraseña olvidada. La contraseña NO se borra: la actual sigue andando hasta que
@@ -290,7 +290,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/vnd.paw.user.v1+json:
+          application/vnd.paw.user.create.v1+json:
             schema: { $ref: "#/components/schemas/UserCreateDto" }
           application/vnd.paw.user.password-reset.v1+json:
             schema: { $ref: "#/components/schemas/AccountCodeRequestDto" }

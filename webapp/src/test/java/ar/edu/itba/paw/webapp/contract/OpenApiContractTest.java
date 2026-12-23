@@ -435,9 +435,10 @@ class OpenApiContractTest {
         // 2.Act
         final Set<String> types = OpenApiContractSupport.vendorJsonMediaTypes(block);
 
-        // 3.Assert — the account body, the two code requests and the error type of the 409.
-        assertEquals(Set.of(VndMediaType.USER_V1_JSON, VndMediaType.USER_PASSWORD_RESET_V1_JSON,
-                VndMediaType.USER_VERIFICATION_CODE_V1_JSON, VndMediaType.ERROR_V1_JSON), types);
+        // 3.Assert — the new account, the user it answers, the two code requests and the error type of the 409.
+        assertEquals(Set.of(VndMediaType.USER_CREATE_V1_JSON, VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_PASSWORD_RESET_V1_JSON, VndMediaType.USER_VERIFICATION_CODE_V1_JSON,
+                VndMediaType.ERROR_V1_JSON), types);
     }
 
     @Test
@@ -526,6 +527,7 @@ class OpenApiContractTest {
         final Set<String> inCode = Set.of(
                 VndMediaType.API_V1_JSON,
                 VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_CREATE_V1_JSON,
                 VndMediaType.FAVORITE_V1_JSON,
                 VndMediaType.FAVORITE_LIST_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,

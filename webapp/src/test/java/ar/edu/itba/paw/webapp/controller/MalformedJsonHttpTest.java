@@ -144,6 +144,6 @@ class MalformedJsonHttpTest {
     }
 
     private MockHttpServletResponse register(final String body) throws Exception {
-        return api.post("/users", VndMediaType.USER_V1_JSON, body, VndMediaType.USER_V1_JSON, null);
+        return api.post("/users", VndMediaType.USER_CREATE_V1_JSON, body, VndMediaType.USER_V1_JSON, null);
     }
 }

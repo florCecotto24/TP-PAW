@@ -12,6 +12,8 @@ public final class VndMediaType {
     /** A user's favorite mark on a car ({@code /users/{id}/favorites/{carId}}). */
     public static final String FAVORITE_V1_JSON = "application/vnd.paw.favorite.v1+json";
     public static final String FAVORITE_LIST_V1_JSON = "application/vnd.paw.favorite.list.v1+json";
+    /** Body of {@code POST /users}: it has fields (password, role) that no representation of a user has. */
+    public static final String USER_CREATE_V1_JSON = "application/vnd.paw.user.create.v1+json";
     public static final String USER_PRIVATE_V1_JSON = "application/vnd.paw.user.private.v1+json";
     public static final String USER_PRIVATE_LIST_V1_JSON = "application/vnd.paw.user.private.list.v1+json";
     /** Name, email and phone, for whoever shares a reservation with the user. Same URN as {@link #USER_V1_JSON}. */

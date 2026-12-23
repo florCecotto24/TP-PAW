@@ -8,7 +8,7 @@ import type { RegisterForm } from './types';
 export async function registerUser(form: RegisterForm): Promise<UserDto> {
   const res = await sessionClient.post<UserDto>(getCollectionPath('users'), form, {
     accept: MediaTypes.user,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userCreate,
     anonymous: true,
   });
   return res.data;

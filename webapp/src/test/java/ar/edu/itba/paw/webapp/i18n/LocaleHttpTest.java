@@ -236,7 +236,7 @@ class LocaleHttpTest {
         // 1.Arrange — a registration without forename
 
         // 2.Act
-        final MockHttpServletResponse response = api.post("/users", VndMediaType.USER_V1_JSON,
+        final MockHttpServletResponse response = api.post("/users", VndMediaType.USER_CREATE_V1_JSON,
                 REGISTRATION_WITHOUT_FORENAME, VndMediaType.USER_V1_JSON, null,
                 request -> localize(request, header));
 

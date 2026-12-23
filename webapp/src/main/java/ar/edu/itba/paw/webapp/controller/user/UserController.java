@@ -111,7 +111,7 @@ public class UserController {
      * which only an admin may ask for.
      */
     @POST
-    @Consumes(VndMediaType.USER_V1_JSON)
+    @Consumes(VndMediaType.USER_CREATE_V1_JSON)
     @Produces(VndMediaType.USER_V1_JSON)
     @PreAuthorize("@userResourceAccess.canCreateUser(#form)")
     public Response createUser(@P("form") @NotNull @Valid final UserCreateForm form) {

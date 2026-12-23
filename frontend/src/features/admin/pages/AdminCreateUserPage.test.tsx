@@ -49,7 +49,7 @@ describe('AdminCreateUserPage', () => {
     vi.mocked(sessionClient.post).mockImplementation((async (path: string, body: unknown, opts: unknown) =>
       path === '/users'
       && JSON.stringify(body) === JSON.stringify({ forename: 'Ada', surname: 'Lovelace', email: 'ada@example.com', role: 'admin' })
-      && JSON.stringify(opts) === JSON.stringify({ accept: MediaTypes.user, contentType: MediaTypes.user })
+      && JSON.stringify(opts) === JSON.stringify({ accept: MediaTypes.user, contentType: MediaTypes.userCreate })
         ? { data: PUBLIC_USER, status: 201, page: {}, location: '/users/21', headers: new Headers() }
         : Promise.reject(new Error('unexpected post'))) as never);
   });

@@ -106,7 +106,7 @@ class UserCreationHttpTest {
         // 1.Arrange — no session, an English client
 
         // 2.Act
-        api.post("/users", VndMediaType.USER_V1_JSON, REGISTRATION, VndMediaType.USER_V1_JSON, null,
+        api.post("/users", VndMediaType.USER_CREATE_V1_JSON, REGISTRATION, VndMediaType.USER_V1_JSON, null,
                 request -> request.addHeader("Accept-Language", "en"));
 
         // 3.Assert
@@ -309,7 +309,7 @@ class UserCreationHttpTest {
 
     private MockHttpServletResponse postAuthorized(
             final String body, final String authorization, final String accept) throws Exception {
-        return api.post("/users", VndMediaType.USER_V1_JSON, body, accept, authorization);
+        return api.post("/users", VndMediaType.USER_CREATE_V1_JSON, body, accept, authorization);
     }
 
     /** How many accounts with the email of the request body match {@code condition}. */

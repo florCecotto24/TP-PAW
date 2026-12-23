@@ -103,6 +103,6 @@ export async function createAdminUser(
   return sessionClient.post<UserDto>(
     getCollectionPath('users'),
     { ...payload, role: 'admin' },
-    { accept: MediaTypes.user, contentType: MediaTypes.user },
+    { accept: MediaTypes.user, contentType: MediaTypes.userCreate },
   );
 }
