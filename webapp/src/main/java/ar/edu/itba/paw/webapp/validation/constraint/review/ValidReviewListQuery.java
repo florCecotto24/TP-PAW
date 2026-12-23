@@ -11,7 +11,10 @@ import javax.validation.Payload;
 
 import ar.edu.itba.paw.webapp.validation.review.ValidReviewListQueryValidator;
 
-/** {@code GET /reviews} must filter by exactly one of carId, recipientUserId, or reservationId. */
+/**
+ * {@code GET /reviews} filters by at most one of carId, recipientUserId or reservationId, and takes a recipientRole
+ * only with a recipientUserId.
+ */
 @Documented
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

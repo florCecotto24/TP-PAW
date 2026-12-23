@@ -58,7 +58,7 @@ public final class ApiIndexDto {
                         List.of(VndMediaType.RESERVATION_CREATE_V1_JSON),
                         List.of(VndMediaType.RESERVATION_V1_JSON))));
         dto.resources.put("reviews", ResourceDescriptor.of(href(uriInfo, "reviews"), itemTemplate(uriInfo, "reviews"),
-                List.of("car", "recipient", "reservation", "page", "pageSize"),
+                List.of("car", "recipient", "recipientRole", "reservation", "page", "pageSize"),
                 accepts(List.of(MediaType.MULTIPART_FORM_DATA), List.of())));
         dto.resources.put("brands", ResourceDescriptor.of(href(uriInfo, "brands"), itemTemplate(uriInfo, "brands"),
                 List.of("validated", "pendingModels", "page", "pageSize"),

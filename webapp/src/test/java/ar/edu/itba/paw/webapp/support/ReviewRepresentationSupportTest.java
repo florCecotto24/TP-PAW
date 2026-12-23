@@ -23,6 +23,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.env.MockEnvironment;
 
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.file.ImageService;
@@ -67,7 +68,7 @@ class ReviewRepresentationSupportTest {
                 .thenReturn(URI.create("http://localhost/paw-2026a-08/api/reviews"));
 
         // 2.Act
-        final Response response = support.listReviews(null, null, null, 1, null, uriInfo);
+        final Response response = support.listReviews(null, null, null, null, 1, null, uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(MediaType.valueOf(VndMediaType.REVIEW_LIST_V1_JSON), response.getMediaType());
@@ -80,7 +81,7 @@ class ReviewRepresentationSupportTest {
                 .thenReturn(new Page<>(List.of(), 0, pageSize, 0L));
 
         // 2.Act
-        final Response response = support.listReviews(null, null, null, 1, null, uriInfo);
+        final Response response = support.listReviews(null, null, null, null, 1, null, uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
@@ -92,7 +93,16 @@ class ReviewRepresentationSupportTest {
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(ConstraintViolationException.class,
-                () -> support.listReviews(7L, 9L, null, 1, null, uriInfo));
+                () -> support.listReviews(7L, 9L, null, null, 1, null, uriInfo));
+    }
+
+    @Test
+    void testListRejectsARecipientRoleWithoutARecipient() {
+        // 1.Arrange: a role and no recipientUserId
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(ConstraintViolationException.class,
+                () -> support.listReviews(7L, null, ReservationParticipantRole.OWNER, null, 1, null, uriInfo));
     }
 
     @Test
@@ -110,7 +120,7 @@ class ReviewRepresentationSupportTest {
                 .thenReturn(URI.create("http://localhost/paw-2026a-08/api/reviews?reservation=/api/reservations/42&page=1&pageSize=1"));
 
         // 2.Act
-        final Response response = support.listReviews(null, null, 42L, 1, 1, uriInfo);
+        final Response response = support.listReviews(null, null, null, 42L, 1, 1, uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());

@@ -160,6 +160,33 @@ class ReviewsHttpTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"owner, " + HttpServletResponse.SC_OK, "rider, " + HttpServletResponse.SC_NO_CONTENT})
+    void testTheRecipientRolePicksOneSideOfTheReviews(final String role, final int status) throws Exception {
+        // 1.Arrange — the owner only has a rated review as owner
+        final String query = "recipient=/api/users/" + ownerId + "&recipientRole=" + role;
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(status, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"recipientRole=owner", "recipient=/api/users/1&recipientRole=admin"})
+    void testARecipientRoleWithoutRecipientOrUnknownIsABadRequest(final String query) throws Exception {
+        // 1.Arrange — no session
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reviews", VndMediaType.REVIEW_LIST_V1_JSON, null,
+                request -> request.setQueryString(query));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"", "/image"})
     void testAnOmittedReviewNeedsASession(final String subresource) throws Exception {
         // 1.Arrange

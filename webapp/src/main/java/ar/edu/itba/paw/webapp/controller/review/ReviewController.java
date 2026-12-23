@@ -24,6 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.webapp.api.common.BinaryMediaTypes;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.support.RestUriPaths;
@@ -64,12 +65,14 @@ public class ReviewController {
     public Response listReviews(
             @QueryParam("car") final String car,
             @QueryParam("recipient") final String recipient,
+            @QueryParam("recipientRole") final ReservationParticipantRole recipientRole,
             @P("reservation") @QueryParam("reservation") final String reservation,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return reviewRepresentationSupport.listReviews(
                 RestUriPaths.optionalId(car, "cars"),
                 RestUriPaths.optionalId(recipient, "users"),
+                recipientRole,
                 RestUriPaths.optionalId(reservation, "reservations"),
                 page,
                 pageSizeParam,

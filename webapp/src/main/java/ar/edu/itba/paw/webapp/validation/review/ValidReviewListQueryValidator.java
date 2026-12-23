@@ -17,6 +17,6 @@ public final class ValidReviewListQueryValidator
         final int filterCount = (form.getCarId() != null ? 1 : 0)
                 + (form.getRecipientUserId() != null ? 1 : 0)
                 + (form.getReservationId() != null ? 1 : 0);
-        return filterCount <= 1;
+        return filterCount <= 1 && (form.getRecipientRole() == null || form.getRecipientUserId() != null);
     }
 }

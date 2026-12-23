@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 
@@ -26,10 +27,11 @@ public interface ReviewService {
     Page<Review> getCarPublicReviewEntities(long carId, int page, int pageSize);
 
     /**
-     * SQL-paginated reviews received by {@code userId} (owner and rider directions merged),
-     * as hydrated entities for REST {@code GET /reviews?recipientUserId=}.
+     * SQL-paginated reviews received by {@code userId} in {@code recipientRole}, or as owner and as rider when it is
+     * {@code null}, as hydrated entities for REST {@code GET /reviews?recipient=}.
      */
-    Page<Review> getReviewsReceivedByUserEntities(long userId, int page, int pageSize);
+    Page<Review> getReviewsReceivedByUserEntities(
+            long userId, ReservationParticipantRole recipientRole, int page, int pageSize);
 
     /** Reviews attached to a single reservation (participants/admin). */
     List<Review> getReviewsForReservation(long reservationId);

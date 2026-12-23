@@ -695,7 +695,8 @@ paths:
       summary: Listar reseñas (colección canónica)
       description: >
         Admite a lo sumo un filtro de ámbito: `car` (URN del auto: sus reseñas públicas),
-        `recipient` (URN del usuario: las que recibió, para su perfil) o
+        `recipient` (URN del usuario: las que recibió, para su perfil, como dueño y como
+        conductor; con `recipientRole`, sólo las de un lado) o
         `reservation` (URN de la reserva: sus reseñas paginadas, incluyendo omitidas,
         solo para participantes y admins; `401` sin sesión, `403` para terceros).
         Sin filtros devuelve todas las reseñas públicas (con calificación),
@@ -718,6 +719,12 @@ paths:
         - name: recipient
           in: query
           schema: { type: string, format: uri }
+        - name: recipientRole
+          in: query
+          description: >-
+            En qué papel recibió las reseñas el usuario de `recipient`: `owner` (se las dejaron conductores)
+            o `rider` (se las dejaron dueños). Sin `recipient`, o con otro valor, 400.
+          schema: { type: string, enum: [owner, rider] }
         - name: reservation
           in: query
           schema: { type: string, format: uri }

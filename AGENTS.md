@@ -324,7 +324,7 @@ Body returns DTOs; **each item must include `links.self`** pointing at the canon
 |----------|------|--------------|
 | `GET /cars` | `car.summary` / `car.private` (admin catalog) | Primary browse/search collection; paginated grids. Similar cars are the `similarTo=<car URN>` filter (`car.links.similar`); a user's favorite cars are the `favoriteOf=<user URN>` filter (`links.favorite-cars`, self or admin only). |
 | `GET /reservations` | `reservation.summary` | Reservation hub lists (rider, owner, admin); summaries with `links.self`. |
-| `GET /reviews` | `review` | Reviews with content; filters optional (`car`, `recipient`, `reservation`, each a URN), none = every public review. |
+| `GET /reviews` | `review` | Reviews with content; filters optional (`car`, `recipient`, `reservation`, each a URN), none = every public review; `recipientRole` (`owner` or `rider`) narrows `recipient`. |
 | `GET /users/{id}/favorites` | `favorite` | Each favorite is a resource (`/users/{id}/favorites/{carId}`, created by `POST` with the car URN); `?car=<URN>` returns 0–1 items. |
 | `GET /cars/{id}/pictures` | `picture` | Gallery sub-resource; metadata + pagination in one response. |
 | `GET /cars/{id}/availabilities` | `availability` | The car's current periods; dates and prices needed together. |
