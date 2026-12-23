@@ -495,7 +495,7 @@ describe('openapi.yaml contract (frontend)', () => {
     const specProps = schemaProperties(yaml, 'ApiIndexResourceDescriptor').sort();
 
     // 2.Act
-    const clientShape = ['href', 'itemTemplate', 'queryParams'].sort();
+    const clientShape = ['accepts', 'href', 'itemTemplate', 'queryParams'].sort();
 
     // 3.Assert
     expect(clientShape).toEqual(specProps);
