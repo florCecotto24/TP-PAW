@@ -4,7 +4,6 @@ import java.util.Locale;
 
 import javax.ws.rs.core.UriInfo;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
@@ -70,12 +69,5 @@ public final class ModelDto {
 
     public void setLinks(final ModelLinksDto links) {
         this.links = links;
-    }
-
-    public static Car.Type parseTypeOrNull(final String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        return Car.Type.valueOf(raw.trim().toUpperCase(Locale.ROOT));
     }
 }

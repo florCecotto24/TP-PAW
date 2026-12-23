@@ -26,19 +26,6 @@ class EmailMessagingExceptionTest {
     }
 
     @Test
-    void testWithMessageAndCausePropagatesBoth() {
-        // 1.Arrange
-        final IllegalStateException cause = new IllegalStateException("smtp dead");
-
-        // 2.Act
-        final EmailMessagingException ex = EmailMessagingException.withMessageAndCause("send failed", cause);
-
-        // 3.Assert
-        Assertions.assertEquals("send failed", ex.getMessage());
-        Assertions.assertSame(cause, ex.getCause());
-    }
-
-    @Test
     void testWrappingPropagatesCauseAndDerivesMessage() {
         // 1.Arrange
         final IllegalStateException cause = new IllegalStateException("smtp dead");

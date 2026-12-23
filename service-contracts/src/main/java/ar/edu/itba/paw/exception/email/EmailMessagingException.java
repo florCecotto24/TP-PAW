@@ -13,10 +13,6 @@ public final class EmailMessagingException extends Exception {
         return new EmailMessagingException(message, null);
     }
 
-    public static EmailMessagingException withMessageAndCause(final String message, final Throwable cause) {
-        return new EmailMessagingException(message, cause);
-    }
-
     public static EmailMessagingException wrapping(final Throwable cause) {
         return new EmailMessagingException(cause != null ? cause.getMessage() : null, cause);
     }

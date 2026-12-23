@@ -18,8 +18,4 @@ public final class ReservationCancelNotAllowedException extends ReservationExcep
     public static ReservationCancelNotAllowedException notAllowed() {
         return new ReservationCancelNotAllowedException(MessageKeys.RESERVATION_CANCEL_NOT_ALLOWED);
     }
-
-    public static ReservationCancelNotAllowedException withCode(final String messageCode, final Object... args) {
-        return new ReservationCancelNotAllowedException(messageCode, args);
-    }
 }

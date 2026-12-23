@@ -39,12 +39,4 @@ public final class MoneyFormat {
         nf.setMaximumFractionDigits(policy.getMaxFractionDigits());
         return nf.format(amount);
     }
-
-    /**
-     * Exposes the configured currency code so views/JS can read the same value the formatter uses
-     * (e.g. {@code price-market-insight.js}'s {@code Intl.NumberFormat}).
-     */
-    public String getCurrencyCode() {
-        return policy.getCurrencyCode();
-    }
 }

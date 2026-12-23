@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -18,9 +17,7 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 /**
  * Authorization predicates for car resources.
  *
- * See {@link UserResourceAccess} for the {@code is*} vs. {@code require*} split rationale. The
- * {@code *ById}
- * variants exist for {@code @PreAuthorize}, which runs before the resource method body loads the
+ * The {@code *ById} variants exist for {@code @PreAuthorize}, which runs before the resource method body loads the
  * {@link Car} entity: they resolve the car themselves with {@link #requireViewableCar}, so a car that
  * does not exist or that the viewer cannot read is a 404, and answer {@code false} (403) when the viewer
  * can read the car but not do that to it.
@@ -31,8 +28,6 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
  */
 @Component
 public final class CarResourceAccess {
-
-    private static final String ACCESS_DENIED_MESSAGE = "You do not have permission to perform this action.";
 
     private final CarService carService;
     private final ReservationService reservationService;
@@ -122,15 +117,6 @@ public final class CarResourceAccess {
                 && reservationService.existsRiderReservationForCar(viewer.getUserId(), car.getId());
     }
 
-    public boolean canViewCarById(final long carId, final RydenUserDetails viewer) {
-        return carService.getCarById(carId).map(car -> canViewCar(car, viewer)).orElse(true);
-    }
-
-    /** Read predicate for already-resolved related-resource ids; missing cars are not viewable. */
-    public boolean canViewExistingCarById(final long carId, final RydenUserDetails viewer) {
-        return carService.getCarById(carId).map(car -> canViewCar(car, viewer)).orElse(false);
-    }
-
     /**
      * Loads a car for public read sub-resources ({@code GET /cars/{id}/…}). Missing cars and cars the
      * viewer cannot read both raise {@link CarNotFoundException} so "not found" masks "forbidden".
@@ -171,12 +157,6 @@ public final class CarResourceAccess {
         return viewer != null && reservationAvailabilityService.isReservedByRider(availabilityId, viewer.getUserId());
     }
 
-    public void requireCanViewCar(final Car car, final RydenUserDetails viewer) {
-        if (!canViewCar(car, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
     public boolean isOwner(final Car car, final RydenUserDetails viewer) {
         return viewer != null && car.getOwnerId() == viewer.getUserId();
     }
@@ -189,17 +169,5 @@ public final class CarResourceAccess {
     /** Owner-or-admin gate, with the same 404 and 403 as {@link #isOwnerById}. */
     public boolean isOwnerOrAdminById(final long carId, final RydenUserDetails viewer) {
         return isOwnerOrAdmin(requireViewableCar(carId, viewer), viewer);
-    }
-
-    public void requireOwner(final Car car, final RydenUserDetails viewer) {
-        if (!isOwner(car, viewer)) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
-    }
-
-    public void requireAdmin() {
-        if (!isAdmin()) {
-            throw new AccessDeniedException(ACCESS_DENIED_MESSAGE);
-        }
     }
 }
