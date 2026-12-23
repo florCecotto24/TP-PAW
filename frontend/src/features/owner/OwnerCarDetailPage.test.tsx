@@ -348,6 +348,17 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Guardar período' })).not.toBeInTheDocument();
   });
 
+  it('testTheNameOfTheCarIsTheMainHeading', async () => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fiat Cronos' })).toBeInTheDocument();
+  });
+
   it('testACarWithoutAModelHasATitleAndNoBadgeOfItsType', async () => {
     // 1.Arrange
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify(CAR_WITHOUT_MODEL), { status: 200 }));

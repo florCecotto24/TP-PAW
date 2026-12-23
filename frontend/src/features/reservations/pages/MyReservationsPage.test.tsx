@@ -118,6 +118,19 @@ describe('MyReservationsPage', () => {
     expect(screen.getByText(i18n.t('res.list.ownerCarEmpty.description'))).toBeInTheDocument();
   });
 
+  it.each<[string, 'owner' | undefined, string]>([
+    ['rider', undefined, '/my-reservations'],
+    ['owner', 'owner', '/my-cars/reservations'],
+  ])('testNoHeadingLevelIsSkipped %s', (_case, scope, entry) => {
+    // 1.Arrange / 2.Act
+    renderList(entry, scope);
+
+    // 3.Assert
+    const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    expect(levels.every((level, i) => i === 0 || level <= levels[i - 1] + 1)).toBe(true);
+  });
+
   it.each<[string, 'owner' | undefined, PageLinks, string, string]>([
     ['rider', undefined, { last: '/reservations?page=2&pageSize=6' }, '/my-reservations?q=fiat&riderPage=9', '?q=fiat&riderPage=1'],
     ['rider without reservations', undefined, {}, '/my-reservations?q=fiat&riderPage=9', '?q=fiat'],

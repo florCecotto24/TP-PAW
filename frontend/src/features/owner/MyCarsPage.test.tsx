@@ -85,6 +85,16 @@ describe('MyCarsPage', () => {
     useSessionStore.setState({ currentUserUri: null });
   });
 
+  it('testNoHeadingLevelIsSkipped', () => {
+    // 1.Arrange / 2.Act
+    renderAt('/my-cars');
+
+    // 3.Assert
+    const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    expect(levels.every((level, i) => i === 0 || level <= levels[i - 1] + 1)).toBe(true);
+  });
+
   it('testTheRangeAndThePagesUseTheSizeOfTheServer', () => {
     // 1.Arrange
     Object.assign(paging, { total: 13, totalPages: 3, pageSize: 6 });

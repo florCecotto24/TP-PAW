@@ -239,23 +239,23 @@ export default function PublishCarForm({
         <div className="col-md-8 col-lg-6">
           <div className="card ry-glass-flat rounded-4">
             <div className="card-body p-4 p-md-5">
-              <h4 className="fw-semibold mb-2">{t('owner.publish.title')}</h4>
+              <h1 className="h4 fw-semibold mb-2">{t('owner.publish.title')}</h1>
               <p className="text-secondary small mb-4">{t('owner.publish.prerequisitesNote')}</p>
 
               <form onSubmit={onSubmit} noValidate>
                 {error && <Alert variant="danger" role="alert">{error}</Alert>}
 
                 {/* Brand and model */}
-                <h6 className="fw-semibold text-secondary text-uppercase mb-3" style={{ letterSpacing: '.04em' }}>
+                <h2 className="h6 fw-semibold text-secondary text-uppercase mb-3" style={{ letterSpacing: '.04em' }}>
                   {t('owner.publish.catalogSection')}
-                </h6>
+                </h2>
 
                 <CatalogFields choice={catalog} idPrefix="publish" />
 
                 {/* Car */}
-                <h6 className="fw-semibold text-secondary text-uppercase mb-3 mt-4" style={{ letterSpacing: '.04em' }}>
+                <h2 className="h6 fw-semibold text-secondary text-uppercase mb-3 mt-4" style={{ letterSpacing: '.04em' }}>
                   {t('owner.publish.carSection')}
-                </h6>
+                </h2>
 
                 <div className="mb-3">
                   <label className="form-label required-label" htmlFor="publishPlate">{t('owner.publish.plate')}</label>
@@ -387,9 +387,9 @@ export default function PublishCarForm({
                 </div>
 
                 {/* Photos and insurance */}
-                <h6 className="fw-semibold text-secondary text-uppercase mb-3 mt-4" style={{ letterSpacing: '.04em' }}>
+                <h2 className="h6 fw-semibold text-secondary text-uppercase mb-3 mt-4" style={{ letterSpacing: '.04em' }}>
                   {t('owner.publish.filesSection')}
-                </h6>
+                </h2>
 
                 <GalleryPicker
                   onChange={onPicturesChange}
