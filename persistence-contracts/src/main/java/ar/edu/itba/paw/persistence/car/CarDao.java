@@ -40,12 +40,6 @@ public interface CarDao {
     /** The cards of the given cars, in that order and whatever their status; an id without a car is left out. */
     List<CarCard> findCarCards(List<Long> carIds);
 
-    /** Whether the owner has a car, in any status, of that catalog model. */
-    boolean existsByOwnerAndModel(long ownerId, long modelId);
-
-    /** Whether the owner has a car, in any status, of some model of that brand. */
-    boolean existsByOwnerAndBrand(long ownerId, long brandId);
-
     /** Updates a car's lifecycle status via dirty-checking (load + mutate). */
     void setCarStatus(long carId, Car.Status newStatus);
 

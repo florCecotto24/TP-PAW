@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.AdditionalAnswers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -595,13 +596,8 @@ public class UserServiceImplTest {
         // 1. Arrange: the locked read sees the surname another request just changed; a plain read is stale
         final User stale = User.identities(1L, "a@test.com", "Ada", "Old");
         final User refreshed = User.identities(1L, "a@test.com", "Ada", "Changed");
-        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(refreshed));
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(stale));
-        Mockito.doAnswer(invocation -> {
-            refreshed.setForename(invocation.getArgument(1));
-            refreshed.setSurname(invocation.getArgument(2));
-            return null;
-        }).when(userDao).updateUserName(1L, "Grace", "Changed");
+        userDao = Mockito.mock(UserDao.class, AdditionalAnswers.delegatesTo(new UserRow(stale, refreshed)));
+        setUp();
         final UserPatchCommand patch = UserPatchCommand.builder().forename("Grace").build();
 
         // 2. Act
@@ -740,5 +736,30 @@ public class UserServiceImplTest {
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(UserNotFoundException.class, () -> userService.patchUser(1L, patch, 2L, 0));
+    }
+
+    /** A user whose current row is only read with its lock; the write of the name goes to that row. */
+    public static final class UserRow {
+
+        private final User stale;
+        private final User refreshed;
+
+        private UserRow(final User stale, final User refreshed) {
+            this.stale = stale;
+            this.refreshed = refreshed;
+        }
+
+        public Optional<User> getUserById(final long userId) {
+            return Optional.of(stale);
+        }
+
+        public Optional<User> getUserByIdForUpdate(final long userId) {
+            return Optional.of(refreshed);
+        }
+
+        public void updateUserName(final long userId, final String forename, final String surname) {
+            refreshed.setForename(forename);
+            refreshed.setSurname(surname);
+        }
     }
 }

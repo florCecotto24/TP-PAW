@@ -4,15 +4,17 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.AdditionalAnswers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
@@ -136,12 +138,12 @@ class CarGalleryMediaServiceImplTest {
         // 1. Arrange — another upload took the last place before this one got the lock
         givenAnOwnedCar();
         givenAGalleryOfUpToEightItems();
-        final AtomicLong items = new AtomicLong(7);
-        Mockito.doAnswer(invocation -> {
-            items.set(8);
-            return null;
-        }).when(carService).lockForGalleryWrite(OWNER_ID, CAR_ID);
-        Mockito.when(carPictureService.countByCarId(CAR_ID)).thenAnswer(invocation -> items.get());
+        final GalleryFilledDuringTheWait gallery = new GalleryFilledDuringTheWait();
+        service = new CarGalleryMediaServiceImpl(
+                imageService, storedFileService,
+                Mockito.mock(CarPictureService.class, AdditionalAnswers.delegatesTo(gallery)),
+                Mockito.mock(CarService.class, AdditionalAnswers.delegatesTo(gallery)),
+                carGalleryUploadPolicy);
         final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
 
         // 2. Act
@@ -237,16 +239,45 @@ class CarGalleryMediaServiceImplTest {
         givenThePngIsStored();
         final GalleryMediaUpload photo = new GalleryMediaUpload("car.png", "image/png", PNG);
         final GalleryMediaUpload empty = new GalleryMediaUpload("empty.png", "image/png", new byte[0]);
-        final CarPicture first = Mockito.mock(CarPicture.class);
-        final CarPicture second = Mockito.mock(CarPicture.class);
-        Mockito.when(carPictureService.createCarPicture(CAR_ID, IMAGE_ID, 1)).thenReturn(first);
-        Mockito.when(carPictureService.createCarPicture(CAR_ID, IMAGE_ID, 2)).thenReturn(second);
+        final StoredGallery gallery = new StoredGallery();
+        service = new CarGalleryMediaServiceImpl(
+                imageService, storedFileService,
+                Mockito.mock(CarPictureService.class, AdditionalAnswers.delegatesTo(gallery)),
+                carService, carGalleryUploadPolicy);
 
         // 2. Act
         service.attachGalleryMedia(OWNER_ID, CAR_ID, List.of(photo, empty, photo), 1);
 
         // 3. Assert
-        Mockito.verify(carPictureService).createCarPicture(CAR_ID, IMAGE_ID, 1);
-        Mockito.verify(carPictureService).createCarPicture(CAR_ID, IMAGE_ID, 2);
+        Assertions.assertEquals(Map.of(1, IMAGE_ID, 2, IMAGE_ID), gallery.imageByOrder);
+    }
+
+    /** The photos of a gallery by the place each one takes. */
+    public static final class StoredGallery {
+
+        private final Map<Integer, Long> imageByOrder = new HashMap<>();
+
+        public CarPicture createCarPicture(final long carId, final long imageId, final int displayOrder) {
+            imageByOrder.put(displayOrder, imageId);
+            return Mockito.mock(CarPicture.class);
+        }
+    }
+
+    /** A gallery with one free place until the lock is granted: another upload took it during the wait. */
+    public final class GalleryFilledDuringTheWait {
+
+        private long items = 7;
+
+        public Optional<Car> getCarById(final long carId) {
+            return carService.getCarById(carId);
+        }
+
+        public void lockForGalleryWrite(final long ownerId, final long carId) {
+            items = 8;
+        }
+
+        public long countByCarId(final long carId) {
+            return items;
+        }
     }
 }

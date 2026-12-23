@@ -1,16 +1,22 @@
 import { Suspense, useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { matchPath, Outlet, useLocation } from 'react-router-dom';
 import NavBar from './NavBar';
 import Footer from './Footer';
+import LanguageToggle from './LanguageToggle';
 import { BlockedUserBanner, LoadingBlock } from './ryden';
 import { useDocumentTitle } from '../i18n/useDocumentTitle';
+import { paths } from '../routes/paths';
 import { useSessionStore } from '../session/sessionStore';
+
+/** Their own logo leads home, so of the header they only keep the language switch. */
+const PATHS_WITHOUT_HEADER = [paths.login, paths.register];
 
 /** Root layout: sticky header, optional blocked-user banner, the page's only <main>, footer. */
 export default function Layout() {
   useDocumentTitle();
   const { pathname, hash } = useLocation();
   const currentUser = useSessionStore((s) => s.currentUser);
+  const withHeader = !PATHS_WITHOUT_HEADER.some((path) => matchPath(path, pathname) !== null);
   const showBlockedBanner = currentUser?.blocked === true;
 
   useEffect(() => {
@@ -21,7 +27,13 @@ export default function Layout() {
 
   return (
     <div className="min-vh-100">
-      <NavBar />
+      {withHeader ? (
+        <NavBar />
+      ) : (
+        <div className="auth-page__language">
+          <LanguageToggle />
+        </div>
+      )}
       {showBlockedBanner ? (
         <BlockedUserBanner
           blockReason={currentUser?.blockReason}
@@ -35,7 +47,7 @@ export default function Layout() {
           <Outlet />
         </Suspense>
       </main>
-      <Footer />
+      {withHeader ? <Footer /> : null}
     </div>
   );
 }

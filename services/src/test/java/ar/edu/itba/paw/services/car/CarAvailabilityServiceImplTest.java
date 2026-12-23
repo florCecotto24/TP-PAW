@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.AdditionalAnswers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -457,11 +458,9 @@ public class CarAvailabilityServiceImplTest {
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
         givenCarRows(period);
         givenLockedPeriod(period, false);
-        givenOwnerNotBlocked();
-        Mockito.doAnswer(lock -> {
-            period.change(aug(1), aug(31), NEW_PRICE, "Street", null, NEIGHBORHOOD, CHECK_IN, CHECK_OUT, NEWER);
-            return null;
-        }).when(carService).lockForStatusWrite(CAR_ID);
+        carService = Mockito.mock(
+                CarService.class, AdditionalAnswers.delegatesTo(new PriceChangedDuringTheWait(period)));
+        carAvailabilityService = serviceAt(NOW);
         final CarAvailability updated = givenUpdate(period, aug(1), aug(20));
 
         // 2. Act - strict stubs: an update with the old price would not match
@@ -618,11 +617,9 @@ public class CarAvailabilityServiceImplTest {
         // 1. Arrange - an admin rejects the model while the publication waits for the lock
         givenOwnerWithCbu();
         Mockito.when(reservationTimingPolicy.getPickupLeadHours()).thenReturn(24);
-        final Car withoutModel = car(CAR_ID);
-        Mockito.doAnswer(lock -> {
-            Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(withoutModel));
-            return null;
-        }).when(carService).lockForStatusWrite(CAR_ID);
+        final Car withModel = car(CAR_ID);
+        withModel.setCarModel(model(true));
+        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(withModel), Optional.of(car(CAR_ID)));
 
         // 2. Act
         final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
@@ -1027,5 +1024,27 @@ public class CarAvailabilityServiceImplTest {
     private void givenNotCurrent(final CarAvailability row) {
         Mockito.when(carAvailabilityDao.findCurrentById(CAR_ID, 1L)).thenReturn(Optional.empty());
         Mockito.when(carAvailabilityDao.findById(1L)).thenReturn(Optional.of(row));
+    }
+
+    /** The car of a period whose price another edit changes while this one waits for the lock. */
+    public static final class PriceChangedDuringTheWait {
+
+        private final CarAvailability period;
+
+        private PriceChangedDuringTheWait(final CarAvailability period) {
+            this.period = period;
+        }
+
+        public Optional<Car> getCarById(final long carId) {
+            return Optional.of(car(carId));
+        }
+
+        public void lockForStatusWrite(final long carId) {
+            period.change(aug(1), aug(31), NEW_PRICE, "Street", null, NEIGHBORHOOD, CHECK_IN, CHECK_OUT, NEWER);
+        }
+
+        public void republishIfBookable(final long carId, final Instant now) {
+            // The car of this test is already published
+        }
     }
 }

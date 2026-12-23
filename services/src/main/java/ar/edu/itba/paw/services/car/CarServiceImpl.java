@@ -207,18 +207,6 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean ownsCarOfModel(final long ownerId, final long modelId) {
-        return carDao.existsByOwnerAndModel(ownerId, modelId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean ownsCarOfBrand(final long ownerId, final long brandId) {
-        return carDao.existsByOwnerAndBrand(ownerId, brandId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Optional<Car> getCarById(final long id) {
         return carDao.getCarById(id);
     }

@@ -3,8 +3,6 @@ package ar.edu.itba.paw.webapp.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.concurrent.atomic.AtomicInteger;
-
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 
@@ -60,17 +58,14 @@ class WebConfigConnectionReleaseTest {
 
     @Test
     void testTheConnectionIsBackInThePoolOnceTheTransactionCommits() {
-        // 1.Arrange
-        final AtomicInteger duringTransaction = new AtomicInteger();
-
         // 2.Act
-        transaction.executeWithoutResult(status -> {
+        final Integer duringTransaction = transaction.execute(status -> {
             query();
-            duringTransaction.set(activeConnections());
+            return activeConnections();
         });
 
         // 3.Assert
-        assertEquals(1, duringTransaction.get());
+        assertEquals(1, duringTransaction);
         assertTrue(requestEntityManager.isOpen());
         assertEquals(0, activeConnections());
     }
@@ -78,21 +73,26 @@ class WebConfigConnectionReleaseTest {
     @Test
     void testAnAfterCommitCallbackHoldsNoConnection() {
         // 1.Arrange
-        final AtomicInteger afterCommit = new AtomicInteger(-1);
+        final ConnectionsAfterCommit callback = new ConnectionsAfterCommit();
 
         // 2.Act
         transaction.executeWithoutResult(status -> {
             query();
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    afterCommit.set(activeConnections());
-                }
-            });
+            TransactionSynchronizationManager.registerSynchronization(callback);
         });
 
         // 3.Assert
-        assertEquals(0, afterCommit.get());
+        assertEquals(0, callback.active);
+    }
+
+    private final class ConnectionsAfterCommit implements TransactionSynchronization {
+
+        private int active = -1;
+
+        @Override
+        public void afterCommit() {
+            active = activeConnections();
+        }
     }
 
     private void query() {

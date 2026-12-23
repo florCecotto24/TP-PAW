@@ -3,11 +3,11 @@ package ar.edu.itba.paw.services.car;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.AdditionalAnswers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -63,36 +63,23 @@ public class CarPictureServiceImplTest {
     @Test
     public void testDeleteCarPictureForCarDecidesWithTheStateReadUnderTheLock() {
         // 1.Arrange — another request reactivated the car before this one got the lock
-        final Car car = car(1L, Car.Status.PAUSED);
-        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.doAnswer(invocation -> {
-            car.setStatus(Car.Status.ACTIVE);
-            return null;
-        }).when(carService).lockForGalleryWrite(2L, 1L);
-        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(photo(10L, car)));
-        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenReturn(1L);
+        final CarChangedDuringTheWait gallery =
+                new CarChangedDuringTheWait(car(1L, Car.Status.PAUSED), 1, Car.Status.ACTIVE, 1);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(CarLastPictureException.class,
-                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+                () -> serviceOver(gallery).deleteCarPictureForCar(1L, 10L));
     }
 
     @Test
     public void testDeleteCarPictureForCarCountsThePhotosUnderTheLock() {
         // 1.Arrange — another removal of this car's photos ended before this one got the lock
-        final Car car = car(1L, Car.Status.ACTIVE);
-        final AtomicLong photos = new AtomicLong(2);
-        Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(car));
-        Mockito.doAnswer(invocation -> {
-            photos.set(1);
-            return null;
-        }).when(carService).lockForGalleryWrite(2L, 1L);
-        Mockito.when(carPictureDao.getCarPictureById(10L)).thenReturn(Optional.of(photo(10L, car)));
-        Mockito.when(carPictureDao.countPhotosByCarId(1L)).thenAnswer(invocation -> photos.get());
+        final CarChangedDuringTheWait gallery =
+                new CarChangedDuringTheWait(car(1L, Car.Status.ACTIVE), 2, Car.Status.ACTIVE, 1);
 
         // 2.Act / 3.Assert
         Assertions.assertThrows(CarLastPictureException.class,
-                () -> carPictureService.deleteCarPictureForCar(1L, 10L));
+                () -> serviceOver(gallery).deleteCarPictureForCar(1L, 10L));
     }
 
     @Test
@@ -256,5 +243,47 @@ public class CarPictureServiceImplTest {
         Assertions.assertEquals(List.of(third), page.getContent());
         Assertions.assertEquals(3L, page.getTotalItems());
         Assertions.assertEquals(2, page.getPageSize());
+    }
+
+    private CarPictureServiceImpl serviceOver(final CarChangedDuringTheWait gallery) {
+        return new CarPictureServiceImpl(
+                Mockito.mock(CarPictureDao.class, AdditionalAnswers.delegatesTo(gallery)),
+                imageService,
+                storedFileService,
+                Mockito.mock(CarService.class, AdditionalAnswers.delegatesTo(gallery)));
+    }
+
+    /** A car whose status and number of photos another request changes while this one waits for the lock. */
+    public static final class CarChangedDuringTheWait {
+
+        private final Car car;
+        private final Car.Status statusOnceLocked;
+        private final long photosOnceLocked;
+        private long photos;
+
+        private CarChangedDuringTheWait(
+                final Car car, final long photos, final Car.Status statusOnceLocked, final long photosOnceLocked) {
+            this.car = car;
+            this.photos = photos;
+            this.statusOnceLocked = statusOnceLocked;
+            this.photosOnceLocked = photosOnceLocked;
+        }
+
+        public Optional<Car> getCarById(final long carId) {
+            return Optional.of(car);
+        }
+
+        public void lockForGalleryWrite(final long ownerId, final long carId) {
+            car.setStatus(statusOnceLocked);
+            photos = photosOnceLocked;
+        }
+
+        public Optional<CarPicture> getCarPictureById(final long pictureId) {
+            return Optional.of(photo(pictureId, car));
+        }
+
+        public long countPhotosByCarId(final long carId) {
+            return photos;
+        }
     }
 }

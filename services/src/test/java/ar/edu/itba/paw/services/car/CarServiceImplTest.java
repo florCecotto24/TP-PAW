@@ -8,12 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.AdditionalAnswers;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.dao.DataAccessException;
@@ -30,6 +30,7 @@ import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
+import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
@@ -41,6 +42,8 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
+import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.services.user.UserService;
 
 /**
  * Not tested here: {@code deactivateAllCarsOfOwner}. Its only effect is {@code CarDao.setCarStatus} on each
@@ -243,17 +246,11 @@ public class CarServiceImplTest extends CarServiceImplTestSupport {
         // 1.Arrange: the lock refreshes the row, so a car read before it would be the stale one
         final Car stale = activeCarOwnedBy(2L);
         final Car refreshed = activeCarOwnedBy(2L);
-        final AtomicBoolean locked = new AtomicBoolean();
-        Mockito.doAnswer(invocation -> {
-            locked.set(true);
-            return null;
-        }).when(carDao).lockForReservationWrite(1L);
-        Mockito.when(carDao.getCarById(1L)).thenAnswer(
-                invocation -> Optional.of(locked.get() ? refreshed : stale));
+        final CarDao cars = Mockito.mock(CarDao.class, AdditionalAnswers.delegatesTo(new CarRow(stale, refreshed)));
         final CarPatchCommand patch = CarPatchCommand.builder().description("Updated").build();
 
         // 2.Act
-        carService.patchCar(1L, patch, 2L);
+        serviceOver(cars, userService, storedFileService).patchCar(1L, patch, 2L);
 
         // 3.Assert
         Assertions.assertEquals(Optional.of("Updated"), refreshed.getDescription());
@@ -289,30 +286,17 @@ public class CarServiceImplTest extends CarServiceImplTestSupport {
     @Test
     public void testUploadInsuranceReadsTheCarAfterTakingTheOwnersLock() {
         // 1.Arrange: another upload replaced file 70 with 71 while this one waited for the owner's row
-        final Set<Long> storedFiles = new HashSet<>(Set.of(71L));
-        final AtomicBoolean ownerLocked = new AtomicBoolean();
-        Mockito.when(userService.getUserByIdForUpdate(2L)).thenAnswer(invocation -> {
-            ownerLocked.set(true);
-            return Optional.of(User.identities(2L, "o@test.com", "O", "O"));
-        });
-        final Car stale = carWithInsurance(70L, Car.Status.ACTIVE);
-        final Car refreshed = carWithInsurance(71L, Car.Status.ACTIVE);
-        Mockito.when(carDao.getCarByIdForUpdate(1L)).thenAnswer(
-                invocation -> Optional.of(ownerLocked.get() ? refreshed : stale));
-        Mockito.when(storedFileService.create(2L, "policy.pdf", "application/pdf", PDF)).thenAnswer(invocation -> {
-            storedFiles.add(80L);
-            return storedFile(80L);
-        });
-        Mockito.doAnswer(invocation -> {
-            storedFiles.remove(invocation.<Long>getArgument(0));
-            return null;
-        }).when(storedFileService).deleteById(71L);
+        final InsuranceReplacedDuringTheWait rows = new InsuranceReplacedDuringTheWait();
+        final CarServiceImpl service = serviceOver(
+                Mockito.mock(CarDao.class, AdditionalAnswers.delegatesTo(rows)),
+                Mockito.mock(UserService.class, AdditionalAnswers.delegatesTo(rows)),
+                Mockito.mock(StoredFileService.class, AdditionalAnswers.delegatesTo(rows)));
 
         // 2.Act
-        carService.uploadValidatedCarInsuranceDocument(2L, 1L, "policy.pdf", "application/pdf", PDF);
+        service.uploadValidatedCarInsuranceDocument(2L, 1L, "policy.pdf", "application/pdf", PDF);
 
         // 3.Assert
-        Assertions.assertEquals(Set.of(80L), storedFiles);
+        Assertions.assertEquals(Set.of(80L), rows.storedFiles);
     }
 
     @Test
@@ -657,5 +641,59 @@ public class CarServiceImplTest extends CarServiceImplTestSupport {
         Assertions.assertEquals(List.of(new CarCardWithMarket(CARD, null)), result.getContent());
         Assertions.assertEquals(1, result.getCurrentPage());
         Assertions.assertEquals(3, result.getTotalItems());
+    }
+
+    /** A car whose current row is only read once it is locked. */
+    public static final class CarRow {
+
+        private final Car refreshed;
+        private Car read;
+
+        private CarRow(final Car stale, final Car refreshed) {
+            this.read = stale;
+            this.refreshed = refreshed;
+        }
+
+        public void lockForReservationWrite(final long carId) {
+            read = refreshed;
+        }
+
+        public Optional<Car> getCarById(final long carId) {
+            return Optional.of(read);
+        }
+    }
+
+    /** The insurance of a car, file 70 until the lock of its owner is granted: another upload left file 71. */
+    public static final class InsuranceReplacedDuringTheWait {
+
+        private final Set<Long> storedFiles = new HashSet<>(Set.of(71L));
+        private Car car = carWithInsurance(70L, Car.Status.ACTIVE);
+
+        public Optional<User> getUserByIdForUpdate(final long userId) {
+            car = carWithInsurance(71L, Car.Status.ACTIVE);
+            return Optional.of(car.getOwner());
+        }
+
+        public Optional<Car> getCarByIdForUpdate(final long carId) {
+            return Optional.of(car);
+        }
+
+        public Optional<Car> getCarById(final long carId) {
+            return Optional.of(car);
+        }
+
+        public void updateInsuranceDocument(final long carId, final long insuranceFileId) {
+            car.setInsuranceFile(storedFile(insuranceFileId));
+        }
+
+        public StoredFile create(
+                final long uploaderUserId, final String fileName, final String contentType, final byte[] data) {
+            storedFiles.add(80L);
+            return storedFile(80L);
+        }
+
+        public boolean deleteById(final long id) {
+            return storedFiles.remove(id);
+        }
     }
 }
