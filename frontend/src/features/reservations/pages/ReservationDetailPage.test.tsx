@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { Instance } from 'flatpickr/dist/types/instance';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
@@ -38,6 +39,7 @@ const RESERVATION_URI = '/paw-2026a-08/api/reservations/42';
 const CAR_URI = '/paw-2026a-08/api/cars/9';
 const AVAILABILITY_URI = '/paw-2026a-08/api/cars/9/availabilities/3';
 const NEIGHBORHOOD_URI = '/paw-2026a-08/api/neighborhoods/14';
+const SEGMENTS_URI = '/paw-2026a-08/api/cars/9/bookable-segments';
 const REVIEWS_URI = '/paw-2026a-08/api/reviews?reservationId=42';
 const PAYMENT_RECEIPT_URI = '/paw-2026a-08/api/reservations/42/payment-receipt';
 const RIDER_URI = '/paw-2026a-08/api/users/5';
@@ -363,6 +365,109 @@ describe('ReservationDetailPage actions', () => {
 
     // 3.Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('res.detail.actionError.validation'));
+  });
+
+  it('testSavingTheDatesTellsTheTotalTheServerAnswers', async () => {
+    // 1.Arrange
+    vi.mocked(patchReservation).mockResolvedValue(ok({ ...PENDING_RESERVATION, totalPrice: 384000.5 }));
+    renderAs(RIDER_URI);
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('res.detail.editDates') }));
+
+    // 2.Act
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('res.detail.saveDates') }));
+
+    // 3.Assert
+    expect(await screen.findByText(/El total ahora es \$384\.000,50/)).toBeInTheDocument();
+  });
+
+  describe('when the date edit knows the bookable days of the car', () => {
+    /** The calendar of a date field; Flatpickr keeps it on the hidden input before the visible one. */
+    function calendarOf(fieldId: string): Instance {
+      const field = document.getElementById(fieldId) as HTMLElement;
+      return (field.previousElementSibling as unknown as { _flatpickr: Instance })._flatpickr;
+    }
+
+    function pick(fieldId: string, ymd: string) {
+      act(() => calendarOf(fieldId).setDate(ymd, true));
+    }
+
+    beforeEach(async () => {
+      // The reservation takes April 1 to 5: free from the 6th to the 10th, taken on the 11th and free again.
+      const segment = { dayPrice: 1000, checkInTime: '10:00', checkOutTime: '10:00', location: '', links: {} };
+      vi.mocked(getCar).mockResolvedValue(
+        ok({
+          brandName: 'Fiat',
+          modelName: 'Cronos',
+          minimumRentalDays: 2,
+          links: { self: CAR_URI, 'bookable-segments': SEGMENTS_URI },
+        }),
+      );
+      vi.spyOn(sessionClient, 'get').mockImplementation(async (uri) => {
+        if (uri !== SEGMENTS_URI) unexpected(uri);
+        return ok([
+          { ...segment, from: '2099-04-06', to: '2099-04-10' },
+          { ...segment, from: '2099-04-12', to: '2099-04-20' },
+        ]) as never;
+      });
+      renderAs(RIDER_URI, '?edit=dates');
+      await waitFor(() => expect(calendarOf('editStart').isEnabled('2099-04-11')).toBe(false));
+    });
+
+    it('testTheFreeDaysAndTheOnesOfTheReservationCanBePicked', () => {
+      // 2.Act
+      const { isEnabled } = calendarOf('editStart');
+
+      // 3.Assert
+      expect(['2099-04-01', '2099-04-05', '2099-04-10', '2099-04-12'].map((day) => isEnabled(day))).toEqual([
+        true, true, true, true,
+      ]);
+    });
+
+    it('testTheEndCannotSkipATakenDay', () => {
+      // 2.Act
+      const { isEnabled } = calendarOf('editEnd');
+
+      // 3.Assert
+      expect([isEnabled('2099-04-10'), isEnabled('2099-04-12')]).toEqual([true, false]);
+    });
+
+    it('testAStartPastTheEndAsksForAnotherEnd', () => {
+      // 2.Act
+      pick('editStart', '2099-04-12');
+
+      // 3.Assert
+      expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('res.detail.datesNotFree'));
+      expect(screen.getByRole('button', { name: i18n.t('res.detail.saveDates') })).toBeDisabled();
+    });
+
+    it('testFewerDaysThanTheMinimumCannotBeSaved', () => {
+      // 2.Act
+      pick('editEnd', '2099-04-01');
+
+      // 3.Assert
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        i18n.t('validation.reservationForm.minRentalDays', { count: 2 }),
+      );
+      expect(screen.getByRole('button', { name: i18n.t('res.detail.saveDates') })).toBeDisabled();
+    });
+
+    it('testTheNewTotalShowsWhenEveryDayHasAPrice', () => {
+      // 2.Act
+      pick('editStart', '2099-04-06');
+      pick('editEnd', '2099-04-08');
+
+      // 3.Assert
+      expect(screen.getByText('$3.000')).toBeInTheDocument();
+    });
+
+    it('testNoNewTotalShowsWithDaysOfTheReservationItself', () => {
+      // 2.Act
+      pick('editEnd', '2099-04-08');
+
+      // 3.Assert
+      expect(screen.queryByText(i18n.t('res.detail.datesNewTotal'))).not.toBeInTheDocument();
+      expect(screen.getByText(i18n.t('res.detail.datesRecalculated'))).toBeInTheDocument();
+    });
   });
 
   it('testOpeningTheChatKeepsFollowingTheReservationLink', async () => {

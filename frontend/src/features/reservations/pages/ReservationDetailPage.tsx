@@ -17,6 +17,7 @@ import ReservationChatPanel from '../components/ReservationChatPanel';
 import ReservationDetailsList from '../components/ReservationDetailsList';
 import ReservationReceiptCard from '../components/ReservationReceiptCard';
 import ReservationReviewItem from '../components/ReservationReviewItem';
+import { editableDayRanges, fitsEditableDays } from '../editableDays';
 import { reservationQueries } from '../queryKeys';
 import { formatDateTime, formatPrice } from '../format';
 import { isChatAvailable } from '../reservationChat';
@@ -36,6 +37,13 @@ import {
   type Side,
 } from '../reservationActions';
 import { useCurrentUser } from '../useCurrentUser';
+import {
+  isMaxBillableViolated,
+  isMinRentalDaysViolated,
+  quoteReservation,
+  toBookableSegments,
+} from '../../browse/detailReservationFormLogic';
+import { useCarBookableSegments } from '../../browse/hooks';
 import { refreshCurrentUser } from '../../../session/sessionStore';
 import type { ReviewDto } from '../types';
 
@@ -54,7 +62,8 @@ function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
 
 export default function ReservationDetailPage() {
   const { t } = useTranslation();
-  const { commentMaxLength: reviewCommentMaxLength, autoSkipDays: reviewWindowDays } = useClientConfig().review;
+  const { maxBillableDays, review: reviewConfig } = useClientConfig();
+  const { commentMaxLength: reviewCommentMaxLength, autoSkipDays: reviewWindowDays } = reviewConfig;
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const reservationSelfFromNav = (location.state as ReservationDetailLocationState | null)?.reservationSelf;
@@ -150,8 +159,39 @@ export default function ReservationDetailPage() {
   );
   const [pickedStart, setPickedStart] = useState('');
   const [pickedEnd, setPickedEnd] = useState('');
-  const editStart = pickedStart || (reservation ? wallTodayYmd(new Date(reservation.startDate)) : '');
-  const editEnd = pickedEnd || (reservation ? wallTodayYmd(new Date(reservation.endDate)) : '');
+  const ownStart = reservation ? wallTodayYmd(new Date(reservation.startDate)) : '';
+  const ownEnd = reservation ? wallTodayYmd(new Date(reservation.endDate)) : '';
+  const editStart = pickedStart || ownStart;
+  const editEnd = pickedEnd || ownEnd;
+
+  // Until the bookable days load (or if they fail), any day can be picked and the server has the last word.
+  const segmentsQuery = useCarBookableSegments(
+    editDatesOpen && actions?.canEditDates ? carQuery.data?.links?.['bookable-segments'] : undefined,
+  );
+  const segments = useMemo(
+    () => (segmentsQuery.data ? toBookableSegments(segmentsQuery.data) : undefined),
+    [segmentsQuery.data],
+  );
+  const editableDays = useMemo(
+    () => (segments ? editableDayRanges(segments, { from: ownStart, to: ownEnd }) : undefined),
+    [segments, ownStart, ownEnd],
+  );
+  // The stay has no gaps: its end is in the same range as its start.
+  const editableEndDays = useMemo(
+    () => editableDays?.filter((range) => range.from <= editStart && editStart <= range.to),
+    [editableDays, editStart],
+  );
+  const minimumRentalDays = carQuery.data?.minimumRentalDays;
+  let editDatesProblem: string | null = null;
+  if (editableDays && !fitsEditableDays(editStart, editEnd, editableDays)) {
+    editDatesProblem = t('res.detail.datesNotFree');
+  } else if (isMinRentalDaysViolated(editStart, editEnd, minimumRentalDays)) {
+    editDatesProblem = t('validation.reservationForm.minRentalDays', { count: minimumRentalDays });
+  } else if (isMaxBillableViolated(editStart, editEnd, maxBillableDays)) {
+    editDatesProblem = t('validation.reservationForm.maxBillableDays', { days: maxBillableDays });
+  }
+  // Exact, or null: the API does not price the days this reservation already takes.
+  const editedTotal = segments && !editDatesProblem ? quoteReservation(editStart, editEnd, segments).total : null;
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -238,9 +278,11 @@ export default function ReservationDetailPage() {
     if (!reservation || !editStart || !editEnd) return;
     void runAction('actions', async () => {
       // Only the days: the API gives each one the handover time the owner offers for it now.
-      await patchReservation(reservation.links.self, { startDate: editStart, endDate: editEnd });
+      const saved = await patchReservation(reservation.links.self, { startDate: editStart, endDate: editEnd });
       setEditDatesOpen(false);
-      setNotice(t('res.detail.datesSavedNotice'));
+      setNotice(t('res.detail.datesSavedNotice', { total: formatPrice(saved.data.totalPrice) }));
+      // The editor is closing: the days are only marked stale, and read again the next time they are needed.
+      await queryClient.invalidateQueries({ queryKey: ['browse', 'bookable-segments'], refetchType: 'none' });
     });
   };
 
@@ -719,6 +761,7 @@ export default function ReservationDetailPage() {
                         className="form-control mb-2"
                         value={editStart}
                         minDate="today"
+                        enabledRanges={editableDays}
                         onChange={setPickedStart}
                       />
                       <label className="form-label small" htmlFor="editEnd">{t('res.detail.newEnd')}</label>
@@ -727,13 +770,23 @@ export default function ReservationDetailPage() {
                         className="form-control mb-3"
                         value={editEnd}
                         minDate={editStart || 'today'}
+                        enabledRanges={editableEndDays}
                         onChange={setPickedEnd}
                       />
+                      {editDatesProblem ? (
+                        <div className="alert alert-warning py-2 small mb-3" role="alert">{editDatesProblem}</div>
+                      ) : null}
+                      {editedTotal != null ? (
+                        <p className="small mb-1">
+                          {t('res.detail.datesNewTotal')} <strong>{formatPrice(editedTotal)}</strong>
+                        </p>
+                      ) : null}
+                      <p className="small text-secondary mb-3">{t('res.detail.datesRecalculated')}</p>
                       <div className="d-flex flex-wrap gap-2">
                         <button
                           type="button"
                           className="btn btn-primary flex-fill"
-                          disabled={busy}
+                          disabled={busy || editDatesProblem != null}
                           onClick={onSaveDates}
                         >
                           {t('res.detail.saveDates')}

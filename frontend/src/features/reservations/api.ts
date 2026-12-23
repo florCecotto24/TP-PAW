@@ -125,12 +125,13 @@ export function getCarSummary(carUri: string): Promise<ApiResponse<CarSummaryVie
   return sessionClient.follow<CarSummaryView>(carUri, { accept: MediaTypes.carSummary });
 }
 
-/** The car of the reservation: brand and model, transmission, powertrain and owner. */
+/** The car of the reservation: brand and model, transmission, powertrain, minimum days and owner. */
 export interface CarDetailView {
   brandName: string;
   modelName: string;
   transmission?: string;
   powertrain?: string;
+  minimumRentalDays?: number;
   links: Record<string, string>;
 }
 
