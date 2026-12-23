@@ -150,11 +150,15 @@ public final class CarResourceAccess {
     }
 
     /**
-     * Whether the viewer has a reservation priced with that period: it is their pickup snapshot, so they read it
-     * even if it is no longer current.
+     * Who reads a period that is no longer current: the owner and admins, who follow the {@code Location} of a
+     * withdrawal and the period a reservation links, and the rider of a reservation priced with it, whose pickup
+     * snapshot it is.
      */
-    public boolean isRiderOfAvailability(final long availabilityId, final RydenUserDetails viewer) {
-        return viewer != null && reservationAvailabilityService.isReservedByRider(availabilityId, viewer.getUserId());
+    public boolean canReadStoredAvailability(
+            final Car car, final long availabilityId, final RydenUserDetails viewer) {
+        return isOwnerOrAdmin(car, viewer)
+                || viewer != null
+                && reservationAvailabilityService.isReservedByRider(availabilityId, viewer.getUserId());
     }
 
     public boolean isOwner(final Car car, final RydenUserDetails viewer) {

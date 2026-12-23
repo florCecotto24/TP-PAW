@@ -1313,11 +1313,11 @@ paths:
         403, o 401 sin sesión). Un comodín, o ningún `Accept`, resuelve a la pública. La reserva
         lo linkea en `links.availability`.
 
-        La pública da los períodos de la lista: uno inexistente, de otro auto,
-        retirado o tapado entero por otros más nuevos es 404
-        (`carAvailability.notFound`), también para el dueño. El rider lee siempre el período con el
-        que se cotizó su reserva. La privada da además las filas de un retiro y los períodos con
-        los que se cotizó una reserva.
+        Quien sólo ve el auto lee los períodos de la lista: uno inexistente, de otro auto,
+        retirado o tapado entero por otros más nuevos es 404 (`carAvailability.notFound`). El dueño y
+        los admins leen además, con cualquiera de los dos tipos, las filas de un retiro
+        (`kind: withdrawn`) y los períodos con los que se cotizó una reserva; su rider, siempre ese
+        período.
       security: []
       responses:
         "200":
@@ -1380,11 +1380,12 @@ paths:
       tags: [cars]
       summary: Retirar un período (owner)
       description: >
-        El período deja de existir (un `GET` o un segundo `DELETE` dan 404) y los días
+        El período sale de la lista (un segundo `DELETE` da 404) y los días
         que decidía quedan sin ofrecer, también si los cubre un período más viejo;
-        los que decide uno más nuevo siguen con ése. Si una reserva se cotizó con él,
-        conserva su precio y su punto de encuentro. Falla si hay reservas activas en
-        los días que decide.
+        los que decide uno más nuevo siguen con ése. Si ninguna reserva se cotizó con él,
+        se borra y su `GET` da 404. Si alguna lo hizo, el período queda guardado con su precio y
+        su punto de encuentro: lo siguen leyendo el dueño, los admins y el rider de esa
+        reserva, y para los demás es 404. Falla si hay reservas activas en los días que decide.
       responses:
         "204": { description: Retirado. }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -3446,6 +3447,10 @@ components:
         startPointStreet: { type: string, description: Calle del punto de retiro, sin la altura. }
         checkInTime: { type: string, example: "10:00" }
         checkOutTime: { type: string, example: "20:00" }
+        kind:
+          type: string
+          enum: [offered, withdrawn]
+          description: Si la fila ofrece sus días o los retira; en la lista, siempre `offered`.
         links:
           allOf:
             - $ref: "#/components/schemas/AvailabilityLinks"
@@ -3455,14 +3460,12 @@ components:
       description: >
         Representación privada (`Accept: application/vnd.paw.availability.private.v1+json`), para el
         dueño del auto, los admins y el rider que ya subió el comprobante de una reserva cotizada con
-        ese período: la pública más la altura del punto de retiro, que suele ser la casa del dueño, y
-        si la fila ofrece sus días o los retira.
+        ese período: la pública más la altura del punto de retiro, que suele ser la casa del dueño.
       allOf:
         - $ref: "#/components/schemas/AvailabilityDto"
         - type: object
           properties:
             startPointNumber: { type: string, nullable: true, description: Null si no la cargó. }
-            kind: { type: string, enum: [offered, withdrawn] }
 
     AvailabilityCreateDto:
       type: object

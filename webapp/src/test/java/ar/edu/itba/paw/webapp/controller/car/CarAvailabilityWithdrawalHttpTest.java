@@ -105,20 +105,48 @@ class CarAvailabilityWithdrawalHttpTest extends CarAvailabilityHttpTestSupport {
     }
 
     @Test
-    void testAWithdrawalIsOnlyReadableWithThePrivateType() throws Exception {
+    void testTheOwnerFollowsTheLocationOfAWithdrawalWithoutAskingForAType() throws Exception {
         // 1.Arrange
-        insertPeriod(1, 20, 0);
-        final String path = pathOf(postWithdrawal(month.atDay(5).toString(), month.atDay(8).toString())
-                .getHeader("Location"));
+        final String path = withdrawnPath();
 
         // 2.Act
-        final MockHttpServletResponse asPublic =
-                api.get(path, VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+        final MockHttpServletResponse response = api.get(path, null, ApiHttpClient.basic(OWNER, PASSWORD));
 
-        // 3.Assert - the public type has the same rows as the list, for the owner too
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, asPublic.getStatus());
+        // 3.Assert - the public representation, without the street number
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        final JsonNode row = JSON.readTree(response.getContentAsString());
+        assertEquals("withdrawn", row.get("kind").asText());
+        assertFalse(row.has("startPointNumber"));
+    }
+
+    @Test
+    void testAnAdminReadsAWithdrawalWithThePublicType() throws Exception {
+        // 1.Arrange
+        final String path = withdrawnPath();
+        jdbcTemplate.update("UPDATE users SET user_role = 'ADMIN' WHERE email = ?", OTHER_USER);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get(path, VndMediaType.AVAILABILITY_V1_JSON, ApiHttpClient.basic(OTHER_USER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testAWithdrawalIsNotFoundForWhoeverOnlySeesTheCar(final boolean signedIn) throws Exception {
+        // 1.Arrange
+        final String path = withdrawnPath();
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, VndMediaType.AVAILABILITY_V1_JSON,
+                signedIn ? ApiHttpClient.basic(OTHER_USER, PASSWORD) : null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
         assertEquals("carAvailability.notFound",
-                JSON.readTree(asPublic.getContentAsString()).get("code").asText());
+                JSON.readTree(response.getContentAsString()).get("code").asText());
     }
 
     @Test
@@ -136,15 +164,17 @@ class CarAvailabilityWithdrawalHttpTest extends CarAvailabilityHttpTestSupport {
         assertEquals(HttpServletResponse.SC_NOT_FOUND, asPrivate.getStatus());
     }
 
-    @Test
-    void testTheOwnerReadsACoveredPeriodAReservationUses() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON})
+    void testTheOwnerReadsACoveredPeriodAReservationUses(final String type) throws Exception {
         // 1.Arrange
         final long periodId = insertPeriod(5, 10, 0);
         reserve(periodId, 5, 6, "finished");
         insertPeriod(1, 20, 1);
 
         // 2.Act
-        final MockHttpServletResponse response = getPrivate(availabilityPath(periodId));
+        final MockHttpServletResponse response =
+                api.get(availabilityPath(periodId), type, ApiHttpClient.basic(OWNER, PASSWORD));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -298,6 +328,12 @@ class CarAvailabilityWithdrawalHttpTest extends CarAvailabilityHttpTestSupport {
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
         assertEquals("carAvailability.withdrawConflict",
                 JSON.readTree(response.getContentAsString()).get("code").asText());
+    }
+
+    /** The path the API gives for days 5 to 8 withdrawn from a longer period. */
+    private String withdrawnPath() throws Exception {
+        insertPeriod(1, 20, 0);
+        return pathOf(postWithdrawal(month.atDay(5).toString(), month.atDay(8).toString()).getHeader("Location"));
     }
 
     private MockHttpServletResponse postWithdrawal(final String startDate, final String endDate) throws Exception {

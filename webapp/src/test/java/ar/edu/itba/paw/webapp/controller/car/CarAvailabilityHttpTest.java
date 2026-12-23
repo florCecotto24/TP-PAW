@@ -49,7 +49,7 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
         // 3.Assert
         assertEquals(1, periods.size());
         assertTrue(periods.get(0).get("links").get("self").asText().endsWith("/availabilities/" + periodId));
-        assertFalse(periods.get(0).has("kind"));
+        assertEquals("offered", periods.get(0).get("kind").asText());
     }
 
     @Test
