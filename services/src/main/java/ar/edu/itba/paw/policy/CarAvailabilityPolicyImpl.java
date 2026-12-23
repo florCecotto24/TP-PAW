@@ -12,12 +12,11 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 
-/**
- * Backs {@link CarAvailabilityPolicy} with {@code app.listing.max-availability-forward-wall-days} or, when it is
- * not set, with {@code app.listing.max-availability-total-days}.
- */
+/** Backs {@link CarAvailabilityPolicy} with {@code app.listing.max-availability-forward-wall-days}. */
 @Component
 public final class CarAvailabilityPolicyImpl implements CarAvailabilityPolicy {
+
+    private static final int FALLBACK_FORWARD_WALL_DAYS = 365;
 
     private final int maxAvailabilityForwardWallDays;
 
@@ -31,16 +30,7 @@ public final class CarAvailabilityPolicyImpl implements CarAvailabilityPolicy {
         if (forward != null && forward >= 1) {
             return forward;
         }
-        final Integer legacy = environment.getProperty("app.listing.max-availability-total-days", Integer.class);
-        if (legacy != null && legacy >= 1) {
-            return legacy;
-        }
-        return 365;
-    }
-
-    @Override
-    public int getMaxAvailabilityForwardWallDays() {
-        return maxAvailabilityForwardWallDays;
+        return FALLBACK_FORWARD_WALL_DAYS;
     }
 
     @Override

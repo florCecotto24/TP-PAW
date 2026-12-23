@@ -14,8 +14,6 @@ import ar.edu.itba.paw.models.util.time.AppTimezone;
  */
 public interface CarAvailabilityPolicy {
 
-    int getMaxAvailabilityForwardWallDays();
-
     void validateAvailabilityWithinPublishHorizon(LocalDate referenceWallDay, List<AvailabilityPeriod> periods);
 
     /**
