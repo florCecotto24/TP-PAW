@@ -11,6 +11,7 @@ import { getCollectionPath } from '../../api/apiDiscovery';
 import { resolveResourceUri } from '../../api/resourceUri';
 import { MediaTypes } from '../../api/mediaTypes';
 import { ApiError, followAllPages } from '../../api/client';
+import { getAllNeighborhoods } from '../../api/neighborhoods';
 import { rememberPageLinks, resolvePageLink } from '../../api/pageLinksCache';
 import type { UserDto } from '../../api/types';
 import { hrefToRelativeApiPath } from '../../api/uri';
@@ -151,9 +152,7 @@ export function useNeighborhoods() {
     queryKey: ['browse', 'neighborhoods'],
     staleTime: 60 * 60 * 1000, // the catalog hardly changes
     queryFn: async () => {
-      const res = await followAllPages<NeighborhoodDto>(sessionClient, getCollectionPath('neighborhoods'), {
-        accept: MediaTypes.neighborhoodList,
-      });
+      const res = await getAllNeighborhoods<NeighborhoodDto>();
       return res.data ?? [];
     },
   });

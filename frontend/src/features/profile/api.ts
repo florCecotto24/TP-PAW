@@ -2,6 +2,7 @@ import { sessionClient } from '../../session/sessionStore';
 import { MediaTypes } from '../../api/mediaTypes';
 import { rememberPageLinks, resolvePageLink } from '../../api/pageLinksCache';
 import { openAuthenticatedBinary } from '../../api/openAuthenticatedBinary';
+import { getPrivateUser, patchPrivateUser, putUserDocument } from '../../api/users';
 import { removeFavorite as removeFavoriteResource } from '../browse/favoritesApi';
 import type { CarSummaryDto, DocumentType, UserDto, UserPatchDto } from './types';
 import type { ReviewDto } from '../browse/types';
@@ -13,17 +14,15 @@ import type { ReviewDto } from '../browse/types';
  * to an admin.
  */
 export async function fetchUser(userUri: string, opts?: { private?: boolean }): Promise<UserDto> {
-  const accept = opts?.private ? MediaTypes.userPrivate : MediaTypes.user;
-  const res = await sessionClient.get<UserDto>(userUri, { accept });
+  const res = opts?.private
+    ? await getPrivateUser<UserDto>(userUri)
+    : await sessionClient.get<UserDto>(userUri, { accept: MediaTypes.user });
   return res.data;
 }
 
 /** Sends only the fields that changed; the answer is the private view. */
 export async function patchUser(userUri: string, patch: UserPatchDto): Promise<UserDto> {
-  const res = await sessionClient.patch<UserDto>(userUri, patch, {
-    accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.userPrivate,
-  });
+  const res = await patchPrivateUser<UserDto>(userUri, patch);
   return res.data;
 }
 
@@ -60,11 +59,7 @@ export async function uploadDocument(
   type: DocumentType,
   file: File,
 ): Promise<void> {
-  await sessionClient.request(documentPath(user, type), {
-    method: 'PUT',
-    body: file,
-    contentType: file.type || 'application/octet-stream',
-  });
+  await putUserDocument(documentPath(user, type), file);
 }
 
 /** Deletes the document. */

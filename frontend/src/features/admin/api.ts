@@ -4,6 +4,7 @@ import { MediaTypes } from '../../api/mediaTypes';
 import { openAuthenticatedBinary as openAuthenticatedBinaryCore } from '../../api/openAuthenticatedBinary';
 import { followAllPages, type ApiResponse } from '../../api/client';
 import type { UserDto } from '../../api/types';
+import { patchPrivateUser } from '../../api/users';
 import type { BrandDto, CarDto, CarStatus, ModelDto } from './types';
 
 export type AdminUserPatch = Partial<{
@@ -13,14 +14,11 @@ export type AdminUserPatch = Partial<{
   identityValidated: boolean;
 }>;
 
-export async function patchUser(
+export function patchUser(
   userSelfLink: string,
   body: AdminUserPatch,
 ): Promise<ApiResponse<UserDto>> {
-  return sessionClient.patch<UserDto>(userSelfLink, body, {
-    accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.userPrivate,
-  });
+  return patchPrivateUser<UserDto>(userSelfLink, body);
 }
 
 /** Opens an authenticated binary (KYC document, chat attachment). */
