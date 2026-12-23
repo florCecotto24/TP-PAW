@@ -158,6 +158,27 @@ class ReservationCreateHttpTest {
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus(), response.getContentAsString());
     }
 
+    @Test
+    void testAPeriodOfAnotherCarUnderTheBookedCarIsABadRequest() throws Exception {
+        // 1.Arrange — a period of a second car, over the same days, named under the path of the first one
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, 'NEW002', 'MANUAL', 'GASOLINE')",
+                idOf(OWNER));
+        jdbcTemplate.update(
+                "INSERT INTO car_availability (id, car_id, start_date, end_date, created_at, updated_at, day_price,"
+                        + " start_point_street, check_in_time, check_out_time)"
+                        + " SELECT 9002, c.id, a.start_date, a.end_date, a.created_at, a.updated_at, a.day_price,"
+                        + " a.start_point_street, a.check_in_time, a.check_out_time"
+                        + " FROM car_availability a, cars c WHERE a.id = 9001 AND c.plate = 'NEW002'");
+        body = body.replace("/availabilities/9001", "/availabilities/9002");
+
+        // 2.Act
+        final MockHttpServletResponse response = create(RIDER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus(), response.getContentAsString());
+    }
+
     private MockHttpServletResponse create(final String email) throws Exception {
         return api.post("/reservations", VndMediaType.RESERVATION_CREATE_V1_JSON, body,
                 VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(email, PASSWORD));

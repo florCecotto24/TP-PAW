@@ -219,7 +219,8 @@ public class ReservationPricingServiceImpl implements ReservationPricingService 
         final LocalDate lastDay = endDate.atZoneSameInstant(AppTimezone.WALL_ZONE).toLocalDate();
         if (availabilityId != null) {
             final Optional<CarAvailability> specific = carAvailabilityService.findById(availabilityId);
-            if (specific.isEmpty() || specific.get().getKind() != CarAvailability.Kind.OFFERED) {
+            if (specific.isEmpty() || specific.get().getCarId() != carId
+                    || specific.get().getKind() != CarAvailability.Kind.OFFERED) {
                 return false;
             }
             final CarAvailability av = specific.get();
