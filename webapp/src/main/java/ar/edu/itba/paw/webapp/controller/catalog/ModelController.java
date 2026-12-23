@@ -27,7 +27,6 @@ import ar.edu.itba.paw.webapp.support.RestUriPaths;
 import ar.edu.itba.paw.webapp.support.CurrentUserResolver;
 import ar.edu.itba.paw.webapp.support.ModelCatalogSupport;
 import ar.edu.itba.paw.webapp.support.PaginationSupport;
-import ar.edu.itba.paw.webapp.support.RestQueryParams;
 
 /**
  * The models of a brand ({@code /brands/{id}/models}, {@code /brands/{id}/models/{modelId}}): a model does not
@@ -60,12 +59,12 @@ public class ModelController {
     @Produces(VndMediaType.MODEL_LIST_V1_JSON)
     public Response listModels(
             @PathParam("id") final long brandId,
-            @QueryParam("validated") final String validated,
+            @QueryParam("validated") final Boolean validated,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSize) {
         return modelCatalogSupport.listModels(
                 brandId,
-                RestQueryParams.optionalBoolean(validated),
+                validated,
                 paginationSupport.forCatalog(page, pageSize),
                 uriInfo);
     }

@@ -61,6 +61,7 @@ class InvalidFilterHttpTest {
             "category, spaceship",
             "transmission, pedals",
             "powertrain, steam",
+            "flexible, yes",
             "from, 2026-13-40",
             "page, abc"
     })

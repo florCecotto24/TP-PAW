@@ -637,6 +637,19 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
                 segment::toString);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"offered=1", "offered=si"})
+    void testAnUnreadableOfferedFlagIsABadRequest(final String query) throws Exception {
+        // 1.Arrange
+        insertPeriod(1, 20, 0);
+
+        // 2.Act
+        final MockHttpServletResponse response = segments(query, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+    }
+
     @Test
     void testTheOfferedSegmentsNeedASession() throws Exception {
         // 1.Arrange

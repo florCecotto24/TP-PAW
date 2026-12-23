@@ -111,6 +111,19 @@ class UserListHttpTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"blocked=1", "blocked=yes", "blocked=banana"})
+    void testAnUnreadableBlockedFilterIsABadRequest(final String query) throws Exception {
+        // 1.Arrange — an admin asks with a value that is neither true nor false
+
+        // 2.Act
+        final MockHttpServletResponse response = list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), query);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("blocked", json(response).path("errors").path(0).path("field").asText());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"", "role=admin", "q=an", "page=1"})
     void testWithoutAnEmailTheAnonymousListIsUnauthorized(final String query) throws Exception {
         // 1.Arrange — no session
