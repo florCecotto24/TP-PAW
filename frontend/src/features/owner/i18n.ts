@@ -208,7 +208,8 @@ export const ownerI18n = {
       earnings: {
         title: 'Ganancias y actividad',
         subtitle: 'Resumen de reservas e ingresos de este auto.',
-        totalReservations: '{{count}} reservas',
+        totalReservations_one: '{{count}} reserva',
+        totalReservations_other: '{{count}} reservas',
         totalEarnings: 'Ganancias totales',
         totalEarningsHint: 'Aceptadas, en curso y finalizadas',
         pendingEarnings: 'Pendientes de cobro',
@@ -521,7 +522,8 @@ export const ownerI18n = {
       earnings: {
         title: 'Earnings and activity',
         subtitle: 'Summary of reservations and revenue for this car.',
-        totalReservations: '{{count}} reservations',
+        totalReservations_one: '{{count}} reservation',
+        totalReservations_other: '{{count}} reservations',
         totalEarnings: 'Total earnings',
         totalEarningsHint: 'Accepted, started, and finished',
         pendingEarnings: 'Pending earnings',

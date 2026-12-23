@@ -98,6 +98,21 @@ describe('PublicProfilePage', () => {
     expect(screen.queryByText(/Deleted user/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    [1, '1 reseña'],
+    [2, '2 reseñas'],
+  ])('testRatedProfileCountsItsReviews %i', async (total, label) => {
+    // 1.Arrange
+    vi.mocked(fetchUser).mockResolvedValue(userDto({ ratingAsOwner: 4 }));
+    vi.mocked(getUserReviews).mockResolvedValue({ data: [], total });
+
+    // 2.Act
+    renderProfile();
+
+    // 3.Assert
+    expect(await screen.findByText(label)).toBeInTheDocument();
+  });
+
   it('testLiveProfileShowsItsNameWithoutTheDeletedNotice', async () => {
     // 1.Arrange
     vi.mocked(fetchUser).mockResolvedValue(userDto({}));
