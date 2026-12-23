@@ -2590,7 +2590,8 @@ components:
         sigue sin `Authorization`. Un `Basic` que no autentica da `invalid_credentials`, igual
         (y con el mismo costo de BCrypt) para un email sin cuenta, una cuenta sin verificar con un
         código malo y una contraseña mala, o `password_reset_required` (cuenta sin contraseña
-        guardada). El esquema no distingue mayúsculas y un
+        guardada). El límite de intentos es por cuenta: la que lo agota da 429, y un email sin
+        cuenta sigue en 401. El esquema no distingue mayúsculas y un
         `Bearer` sin token también es `invalid_token`; el `message` va en el
         idioma de `Accept-Language`.
       headers:
