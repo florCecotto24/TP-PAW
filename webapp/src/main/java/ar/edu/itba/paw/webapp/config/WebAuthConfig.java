@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
@@ -96,6 +97,17 @@ public class WebAuthConfig {
     @Bean
     public WebSecurityCustomizer staticResourcesSecurityCustomizer() {
         return web -> web.ignoring().requestMatchers("/public/**");
+    }
+
+    /**
+     * What the firewall of the chain rejects (a {@code //} or a {@code ;} in the path, an unknown verb) is a mistake
+     * of the client. Without this bean the exception reaches the container, which answers 500. The answer is 400 for a
+     * verb too: a 405 has to say which ones the resource takes, and nothing here knows them.
+     */
+    @Bean
+    public RequestRejectedHandler requestRejectedHandler(final SecurityErrorWriter securityErrorWriter) {
+        return (request, response, rejection) -> securityErrorWriter.badRequest(
+                response, MessageKeys.ERROR_REQUEST_REJECTED, MessageKeys.ERROR_REQUEST_REJECTED);
     }
 
     @Bean

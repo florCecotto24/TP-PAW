@@ -261,6 +261,7 @@
       "error.notFound": "The requested resource could not be found.",
       "error.invalidRequestParameter": "One or more request parameters are invalid.",
       "error.conflict": "The request conflicts with the current data. Reload and try again.",
+      "error.requestRejected": "The address or the method of the request is not valid.",
       "error.malformedJson": "The request body is not valid JSON or has values of the wrong type."
     }
   },

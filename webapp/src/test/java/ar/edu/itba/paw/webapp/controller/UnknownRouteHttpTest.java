@@ -176,6 +176,20 @@ class UnknownRouteHttpTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"GET, //cars", "GET, /cars;x=1", "GET, /cars%25", "PROPFIND, /cars"})
+    void testWhatTheFirewallRejectsIsABadRequest(final String verb, final String path) throws Exception {
+        // 1.Arrange — no session
+
+        // 2.Act
+        final MockHttpServletResponse response = api.send(verb, path, null, null, null, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(VndMediaType.ERROR_V1_JSON, response.getContentType().split(";")[0]);
+        assertEquals("error.requestRejected", json(response).path("code").asText());
+    }
+
+    @ParameterizedTest
     @MethodSource("withAndWithoutASession")
     void testTheWadlIsNotServed(final String authorization) throws Exception {
         // 1.Arrange — the account of setUp

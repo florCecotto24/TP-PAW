@@ -22,6 +22,9 @@ openapi: 3.0.3
 #     securitySchemes.
 #   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
 #     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
+#   - Una ruta mal escrita (con `//`, `;` o `%25`) y un verbo que no es de los
+#     habituales de HTTP (por ejemplo, PROPFIND) dan 400 con `code`
+#     `error.requestRejected`.
 #   - Lo que sólo el dueño de un auto (o un admin) puede hacer con él o con sus
 #     sub-recursos da 403 a quien ve el auto y no puede hacerlo, y 404 a quien no
 #     lo ve: un auto que no está activo, o de un dueño bloqueado, sólo lo ven su

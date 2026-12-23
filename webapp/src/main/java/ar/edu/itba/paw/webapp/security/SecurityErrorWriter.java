@@ -16,7 +16,7 @@ import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
- * Writes the 401, 403 and 429 the security filters answer before Jersey runs, as the same {@link ErrorDto}
+ * Writes the 400, 401, 403 and 429 the security filters answer before Jersey runs, as the same {@link ErrorDto}
  * the exception mappers return, serialized with the application's {@link ObjectMapper}.
  *
  * The message is resolved in the request's language ({@code RydenLocaleFilter} runs before security).
@@ -31,6 +31,12 @@ public final class SecurityErrorWriter {
     public SecurityErrorWriter(final ObjectMapper objectMapper, final LocaleMessages localeMessages) {
         this.objectMapper = objectMapper;
         this.localeMessages = localeMessages;
+    }
+
+    /** 400: the firewall of the security chain rejected the path or the verb. */
+    public void badRequest(final HttpServletResponse response, final String code, final String messageKey)
+            throws IOException {
+        write(response, HttpServletResponse.SC_BAD_REQUEST, code, messageKey);
     }
 
     /** 401 with the given {@code WWW-Authenticate} challenge (RFC 7235 §4.1 requires one on every 401). */
