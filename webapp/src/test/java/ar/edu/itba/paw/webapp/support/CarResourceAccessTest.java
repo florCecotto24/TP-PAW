@@ -35,9 +35,6 @@ class CarResourceAccessTest {
     @Mock
     private ReservationAvailabilityService reservationAvailabilityService;
 
-    @Mock
-    private Car car;
-
     private CarResourceAccess access;
     private RydenUserDetails ownerViewer;
     private RydenUserDetails otherViewer;
@@ -54,8 +51,7 @@ class CarResourceAccessTest {
     @Test
     void testActiveCarIsPubliclyReadable() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
-        when(car.getOwner()).thenReturn(User.identities(10L, "owner@example.com", "Owner", "User"));
+        final Car car = car(Car.Status.ACTIVE);
 
         // 2.Act
         final boolean publiclyReadable = access.isPubliclyReadable(car);
@@ -69,9 +65,7 @@ class CarResourceAccessTest {
     @Test
     void testDeactivatedCarVisibleOnlyToOwner() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.DEACTIVATED);
-        when(car.getOwnerId()).thenReturn(10L);
-        when(car.getId()).thenReturn(5L);
+        final Car car = car(Car.Status.DEACTIVATED);
         when(reservationService.existsRiderReservationForCar(20L, 5L)).thenReturn(false);
 
         // 2.Act
@@ -90,9 +84,7 @@ class CarResourceAccessTest {
     @Test
     void testDeactivatedCarVisibleToRiderWithReservation() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.DEACTIVATED);
-        when(car.getOwnerId()).thenReturn(10L);
-        when(car.getId()).thenReturn(5L);
+        final Car car = car(Car.Status.DEACTIVATED);
         when(reservationService.existsRiderReservationForCar(30L, 5L)).thenReturn(true);
 
         // 2.Act
@@ -105,9 +97,7 @@ class CarResourceAccessTest {
     @Test
     void testDeactivatedCarHiddenFromStrangerWithoutReservation() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.PAUSED);
-        when(car.getOwnerId()).thenReturn(10L);
-        when(car.getId()).thenReturn(5L);
+        final Car car = car(Car.Status.PAUSED);
         when(reservationService.existsRiderReservationForCar(20L, 5L)).thenReturn(false);
 
         // 2.Act
@@ -120,8 +110,7 @@ class CarResourceAccessTest {
     @Test
     void testRequireViewableCarReturnsCarForOwner() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.DEACTIVATED);
-        when(car.getOwnerId()).thenReturn(10L);
+        final Car car = car(Car.Status.DEACTIVATED);
         when(carService.getCarById(5L)).thenReturn(Optional.of(car));
 
         // 2.Act
@@ -143,9 +132,7 @@ class CarResourceAccessTest {
     @Test
     void testRequireViewableCarThrowsWhenViewerCannotRead() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.DEACTIVATED);
-        when(car.getOwnerId()).thenReturn(10L);
-        when(car.getId()).thenReturn(5L);
+        final Car car = car(Car.Status.DEACTIVATED);
         when(carService.getCarById(5L)).thenReturn(Optional.of(car));
         when(reservationService.existsRiderReservationForCar(20L, 5L)).thenReturn(false);
 
@@ -156,9 +143,7 @@ class CarResourceAccessTest {
     @Test
     void testTheOwnerGateDeniesAnotherUserWhoSeesTheCar() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.ACTIVE);
-        when(car.getOwner()).thenReturn(User.identities(10L, "owner@example.com", "Owner", "User"));
-        when(car.getOwnerId()).thenReturn(10L);
+        final Car car = car(Car.Status.ACTIVE);
         when(carService.getCarById(5L)).thenReturn(Optional.of(car));
 
         // 2.Act / 3.Assert
@@ -170,9 +155,7 @@ class CarResourceAccessTest {
     @Test
     void testTheOwnerGateHidesACarTheUserCannotSee() {
         // 1.Arrange
-        when(car.getStatus()).thenReturn(Car.Status.PAUSED);
-        when(car.getOwnerId()).thenReturn(10L);
-        when(car.getId()).thenReturn(5L);
+        final Car car = car(Car.Status.PAUSED);
         when(carService.getCarById(5L)).thenReturn(Optional.of(car));
         when(reservationService.existsRiderReservationForCar(20L, 5L)).thenReturn(false);
 
@@ -221,5 +204,16 @@ class CarResourceAccessTest {
 
     private static RydenUserDetails viewer(final long userId) {
         return RydenUserDetails.builder().userId(userId).email("u@example.com").authorities(List.of()).build();
+    }
+
+    private static Car car(final Car.Status status) {
+        return Car.builder()
+                .id(5L)
+                .owner(User.identities(10L, "owner@example.com", "Owner", "User"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .status(status)
+                .build();
     }
 }

@@ -90,7 +90,7 @@ public final class CarResourceAccess {
         if (viewer == null) {
             return false;
         }
-        if (car.getOwnerId() == viewer.getUserId()) {
+        if (car.isOwnedBy(viewer.getUserId())) {
             return true;
         }
         return isAdmin();
@@ -101,7 +101,7 @@ public final class CarResourceAccess {
      * owner/admin/rider context, the same cars public browse lists.
      */
     public boolean isPubliclyReadable(final Car car) {
-        return car.getStatus() == Car.Status.ACTIVE && !car.getOwner().isBlocked();
+        return car.isPubliclyListed();
     }
 
     /**
@@ -162,7 +162,7 @@ public final class CarResourceAccess {
     }
 
     public boolean isOwner(final Car car, final RydenUserDetails viewer) {
-        return viewer != null && car.getOwnerId() == viewer.getUserId();
+        return viewer != null && car.isOwnedBy(viewer.getUserId());
     }
 
     /** Owner gate for mutations: 404 for a car the viewer cannot read, {@code false} (403) for one they can. */

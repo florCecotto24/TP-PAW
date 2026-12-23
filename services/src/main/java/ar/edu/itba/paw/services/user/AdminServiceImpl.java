@@ -214,7 +214,7 @@ public class AdminServiceImpl implements AdminService {
     public void adminResumeCar(final long carId, final long actingAdminId) {
         final Car car = carService.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
-        if (car.getOwnerId() == actingAdminId) {
+        if (car.isOwnedBy(actingAdminId)) {
             throw new AdminCannotResumeOwnCarException(carId);
         }
         carService.releaseAdminCarPause(carId);

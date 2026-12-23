@@ -496,7 +496,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public int markCarReturned(final long reservationId, final long ownerUserId) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.getCar().getOwner().getId() != ownerUserId) {
+        if (r == null || !r.getCar().isOwnedBy(ownerUserId)) {
             return 0;
         }
         if (r.isCarReturned()) {
@@ -706,9 +706,9 @@ public class ReservationJpaDao implements ReservationDao {
     @Transactional
     public ReceiptAttachment attachRefundReceipt(
             final long reservationId, final long ownerUserId, final long storedFileId, final OffsetDateTime now) {
-        // Ownership uses getOwnerId() on the car proxy, so no JOIN FETCH widens the FOR UPDATE.
+        // Ownership reads only the owner id through the car proxy, so no JOIN FETCH widens the FOR UPDATE.
         final Reservation r = findForUpdate(reservationId);
-        if (r == null || r.getCar().getOwnerId() != ownerUserId || !r.isPaymentRefundRequired()) {
+        if (r == null || !r.getCar().isOwnedBy(ownerUserId) || !r.isPaymentRefundRequired()) {
             return ReceiptAttachment.rejected();
         }
         if (!r.getStatus().mayOweRefund()) {

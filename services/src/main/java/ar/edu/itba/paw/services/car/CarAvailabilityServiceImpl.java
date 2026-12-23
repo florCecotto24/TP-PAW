@@ -395,7 +395,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         // Serialize against concurrent booking before the overlap check + OFFERED writes.
         carService.lockForStatusWrite(carId);
         final Car car = requireCar(carId);
-        if (car.getOwnerId() != ownerUserId) {
+        if (!car.isOwnedBy(ownerUserId)) {
             throw new CarNotFoundException(carId);
         }
         requireCarThatOffersDays(car);
