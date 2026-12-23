@@ -283,6 +283,10 @@ paths:
 
         `GET /` publica estos MIME types en `resources.users.accepts`.
 
+        Los códigos se piden acá, y no en una colección propia, porque no son un recurso que el cliente pueda
+        leer, listar o borrar: el pedido lleva el email de una cuenta de esta colección en otra
+        representación, y el tipo dice qué trae el body.
+
         Los dos pedidos de código no necesitan sesión y responden siempre 204, haya o no una cuenta con
         ese email, esté o no verificada, tenga ya un código vigente o haya pasado la cuota de pedidos:
         así la respuesta nunca dice si el email está registrado. El código llega por mail solo cuando
@@ -326,7 +330,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: Email ya registrado (EmailAlreadyExistsException).
+          description: >
+            Ya hay una cuenta con ese email (EmailAlreadyExistsException). A diferencia de los pedidos de código, crear
+            una cuenta sí lo dice, porque no se creó ninguna y quien la pidió tiene que enterarse.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -457,7 +463,7 @@ paths:
           description: >
             El usuario participa, como rider o como dueño, en una reserva pendiente, aceptada o en curso,
             o en una cancelada con reembolso pendiente (UserDeletionConflictException), o es el único
-            admin que queda (`user.delete.lastAdmin`).
+            admin que queda (`user.delete.lastAdmin`), o es el admin que le dio el rol a quien llama.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -615,6 +621,7 @@ paths:
         "400": { description: "`car` no es una URN de auto válida." }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [users]
       summary: Agregar un auto a favoritos
@@ -638,17 +645,26 @@ paths:
             application/vnd.paw.favorite.v1+json:
               schema: { $ref: "#/components/schemas/FavoriteDto" }
         "400":
-          description: >
-            Body vacío, URN de auto inválida o inexistente, auto propio, o auto que no está publicado (`ACTIVE`).
-            Un auto oculto da el mismo error que uno inexistente, para no revelar que existe.
+          description: Body vacío o URN de auto inválida.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "403":
+          description: >
+            La lista es de otro usuario, o el auto es propio.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+        "404":
+          description: >
+            El auto no existe o no está publicado (`active`). Los dos casos responden igual, para no revelar que existe
+            un auto oculto.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "409":
           description: El auto ya está en favoritos.
           content:
@@ -767,14 +783,14 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [reservationUri]
+              required: [reservationUri, rating]
               properties:
                 reservationUri:
                   type: string
                   format: uri
                   description: URN canónica de la reserva (`links.self`).
                 rating: { type: integer, minimum: 1, maximum: 5 }
-                comment: { type: string }
+                comment: { type: string, maxLength: 200 }
                 image: { type: string, format: binary }
             encoding:
               image: { contentType: image/* }
@@ -839,6 +855,7 @@ paths:
         "200":
           $ref: "#/components/responses/BinaryImage"
         "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1067,6 +1084,12 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "404":
+          description: >
+            `similarTo` apunta a un auto que no existe o que quien llama no puede ver.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "406":
           description: >
             El `Accept` no admite ninguna representación de este caso (por ejemplo, `application/json`, o
@@ -1173,6 +1196,7 @@ paths:
               schema: { $ref: "#/components/schemas/CarSummaryDto" }
         "304":
           $ref: "#/components/responses/NotModified"
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: Se pidió `car.private` sin ser owner/admin.
           content:
@@ -1570,6 +1594,7 @@ paths:
           description: Sin ítems en esta página; pasada del final, con los links de paginación.
           headers:
             Link: { $ref: "#/components/headers/Link-Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/CarNotFound" }
     post:
       tags: [cars, files]
@@ -1646,6 +1671,7 @@ paths:
             video/*:
               schema: { type: string, format: binary }
         "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
@@ -2151,7 +2177,7 @@ paths:
             schema:
               type: object
               properties:
-                body: { type: string }
+                body: { type: string, maxLength: 1000 }
                 file:
                   type: string
                   format: binary
@@ -2166,6 +2192,7 @@ paths:
           content:
             application/vnd.paw.message.v1+json:
               schema: { $ref: "#/components/schemas/MessageDto" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2304,7 +2331,7 @@ paths:
     post:
       tags: [catalog]
       summary: Crear una marca
-      description: Si la crea un no-admin queda validated=false (pendiente de aprobación).
+      description: Toda marca nueva queda pendiente de aprobación (`validated` en false), también la que crea un admin.
       requestBody:
         required: true
         content:
@@ -2645,8 +2672,8 @@ components:
         hasta 320 px, para tarjetas, avatares y tiras de miniaturas) o `medium`
         (hasta 1024 px, para la foto principal de un detalle). Sin el parámetro
         se sirve el original. Si la imagen ya entra en ese tamaño (o su formato
-        no se decodifica en el servidor: WebP y AVIF), o si se subió antes de que
-        existieran las copias, se sirve el original. Cada
+        no se decodifica en el servidor: WebP y AVIF), o si todavía no tiene la copia
+        (un barrido periódico genera las de las imágenes viejas), se sirve el original. Cada
         variante tiene su propio `ETag`. Un valor desconocido → `400`. El
         cliente lo agrega al link que recibe (`links.cover`, `links.self` de una
         foto, `links.profilePicture`, `links.image` de una reseña); no arma URIs.
@@ -3461,7 +3488,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/UserLinks"
           description: >
-            self, profilePicture (siempre), cars, reservations, owned-reservations, favorites,
+            self, profilePicture (siempre), cars, owned-cars, reservations, owned-reservations, favorites,
             favorite-cars (`GET /cars?favoriteOf=<URN>`), reviews, identityDocument,
             licenseDocument, blocked-overdue-reservation (cuando aplica). Si deleted=true, sólo self, cars y reviews.
 
@@ -3502,7 +3529,7 @@ components:
         forename: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
         surname: { type: string, minLength: 1, maxLength: 50, description: "Letras, números y espacios, como en el alta." }
         phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
-        birthDate: { type: string, format: date }
+        birthDate: { type: string, format: date, description: Vacío la borra. }
         about: { type: string, maxLength: 500, description: Vacío lo borra. }
         cbu: { type: string, description: 22 dígitos; vacío lo borra. Solo self. }
         latestLocale: { type: string, example: es, description: Etiqueta de idioma; sólo `es` o `en` (con región o sin ella). }
