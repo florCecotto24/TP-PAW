@@ -91,31 +91,31 @@ class SpringMailConfigTest {
         assertNotNull(sender);
     }
 
-    private static String render(final String template, final String key, final Locale locale) throws IOException {
+    @ParameterizedTest
+    @CsvSource({
+            "html/email-verification-code, mail.emailVerification.intro, en, valid for 7 minutes",
+            "html/email-verification-code, mail.emailVerification.intro, es, válido por 7 minutos",
+            "html/password-reset-code, mail.passwordReset.intro, en, valid for 7 minutes",
+            "html/password-reset-code, mail.passwordReset.intro, es, válido por 7 minutos"
+    })
+    void testCodeEmailsSayTheConfiguredLifetimeInBothLanguages(
+            final String template, final String introKey, final String language, final String lifetime)
+            throws IOException {
+        // 1.Arrange
         final SpringMailConfig config = configFor();
+        final Locale locale = new Locale(language);
         final Context ctx = new Context(locale);
         ctx.setVariable("code", "482913");
         ctx.setVariable("codeTtlMinutes", 7L);
         ctx.setVariable("verifyUrl", "https://ryden.test/verify-email");
         ctx.setVariable("resetUrl", "https://ryden.test/forgot-password");
-        final String html = config.emailTemplateEngine().process(template, ctx);
-        assertTrue(html.contains(config.emailMessageSource().getMessage(key, new Object[] {7L}, locale)));
-        return html;
-    }
 
-    @Test
-    void testCodeEmailsSayTheConfiguredLifetimeInBothLanguages() throws IOException {
-        // 1.Arrange / 2.Act
-        final String verificationEn = render("html/email-verification-code", "mail.emailVerification.intro", Locale.ENGLISH);
-        final String verificationEs = render("html/email-verification-code", "mail.emailVerification.intro", new Locale("es"));
-        final String resetEn = render("html/password-reset-code", "mail.passwordReset.intro", Locale.ENGLISH);
-        final String resetEs = render("html/password-reset-code", "mail.passwordReset.intro", new Locale("es"));
+        // 2.Act
+        final String html = config.emailTemplateEngine().process(template, ctx);
 
         // 3.Assert
-        assertTrue(verificationEn.contains("valid for 7 minutes"));
-        assertTrue(verificationEs.contains("válido por 7 minutos"));
-        assertTrue(resetEn.contains("valid for 7 minutes"));
-        assertTrue(resetEs.contains("válido por 7 minutos"));
+        assertTrue(html.contains(config.emailMessageSource().getMessage(introKey, new Object[] {7L}, locale)));
+        assertTrue(html.contains(lifetime));
     }
 
     @ParameterizedTest
