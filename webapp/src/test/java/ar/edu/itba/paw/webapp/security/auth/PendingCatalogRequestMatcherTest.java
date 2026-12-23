@@ -2,6 +2,8 @@ package ar.edu.itba.paw.webapp.security.auth;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class PendingCatalogRequestMatcherTest {
@@ -43,6 +45,26 @@ class PendingCatalogRequestMatcherTest {
 
         // 3. Assert
         Assertions.assertTrue(matches);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "/api/brands, true, true",
+        "/api/brands/, TRUE, true",
+        "/api/brands, false, false",
+        "/api/brands, maybe, false",
+        "/api/models, true, false",
+        "/api/cars, true, false"})
+    void testMatchesTheBrandsWithPendingModels(final String path, final String value, final boolean expected) {
+        // 1. Arrange
+        final MockHttpServletRequest request = get(path, null);
+        request.setParameter("pendingModels", value);
+
+        // 2. Act
+        final boolean matches = matcher.matches(request);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, matches);
     }
 
     @Test

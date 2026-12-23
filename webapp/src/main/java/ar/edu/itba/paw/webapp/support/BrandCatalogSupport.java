@@ -21,7 +21,7 @@ import ar.edu.itba.paw.webapp.dto.rest.BrandDto;
 import ar.edu.itba.paw.webapp.form.catalog.BrandCreateForm;
 
 /**
- * HTTP orchestration for the brand catalog ({@code /brands}). Models live in {@code /models}.
+ * HTTP orchestration for the brand catalog ({@code /brands}). Its models: {@link ModelCatalogSupport}.
  */
 @Component
 public final class BrandCatalogSupport {
@@ -37,13 +37,18 @@ public final class BrandCatalogSupport {
         this.adminService = adminService;
     }
 
+    /**
+     * The validated brands unless {@code validated} says otherwise. {@code withPendingModels} keeps the brands with a
+     * model waiting for approval, whether the brand itself is approved or not, so an admin finds them all.
+     */
     public Response listBrands(
             final Boolean validated,
+            final boolean withPendingModels,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        final Boolean visible = validated == null ? Boolean.TRUE : validated;
-        final Page<CarBrand> brandPage =
-                carBrandService.findPage(visible, paging.getZeroBasedPage(), paging.getPageSize());
+        final Boolean visible = validated == null && !withPendingModels ? Boolean.TRUE : validated;
+        final Page<CarBrand> brandPage = carBrandService.findPage(
+                visible, withPendingModels, paging.getZeroBasedPage(), paging.getPageSize());
         final List<BrandDto> dtos = brandPage.getContent().stream()
                 .map(brand -> BrandDto.from(brand, uriInfo))
                 .collect(Collectors.toList());

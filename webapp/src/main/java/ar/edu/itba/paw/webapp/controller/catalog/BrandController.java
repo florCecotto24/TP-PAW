@@ -29,7 +29,7 @@ import ar.edu.itba.paw.webapp.support.PaginationSupport;
 import ar.edu.itba.paw.webapp.support.RestQueryParams;
 
 /**
- * Catalog brands ({@code /brands}, {@code /brands/{id}}). A brand's models are {@code GET /models?brand=<URN>}.
+ * Catalog brands ({@code /brands}, {@code /brands/{id}}). A brand's models are in {@link ModelController}.
  * HTTP routing only; catalog ACL / DTO binding lives in {@link BrandCatalogSupport}.
  */
 @Path("/brands")
@@ -53,15 +53,18 @@ public class BrandController {
         this.currentUserResolver = currentUserResolver;
     }
 
-    // validated=false (pending brands) is admin-only: PendingCatalogRequestMatcher in WebAuthConfig.
+    // validated=false (pending brands) and pendingModels=true are admin-only: PendingCatalogRequestMatcher in
+    // WebAuthConfig.
     @GET
     @Produces(VndMediaType.BRAND_LIST_V1_JSON)
     public Response listBrands(
             @QueryParam("validated") final String validated,
+            @QueryParam("pendingModels") final String pendingModels,
             @QueryParam("page") @DefaultValue("1") final int page,
             @QueryParam("pageSize") final Integer pageSizeParam) {
         return brandCatalogSupport.listBrands(
                 RestQueryParams.optionalBoolean(validated),
+                Boolean.TRUE.equals(RestQueryParams.optionalBoolean(pendingModels)),
                 paginationSupport.forCatalog(page, pageSizeParam),
                 uriInfo);
     }

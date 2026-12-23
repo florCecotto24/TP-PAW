@@ -14,10 +14,10 @@ public interface CarBrandDao {
     /**
      * SQL-paginated brand listing for {@code GET /brands}: {@code validated=null} brings the
      * validated ones first and then the pending ones, each group alphabetical; {@code true}/{@code false}
-     * keep only those, alphabetical. Counts
+     * keep only those, alphabetical. {@code withPendingModels} keeps only the brands that have a pending model. Counts
      * via {@code SELECT COUNT} rather than sizing an already-loaded list.
      */
-    Page<CarBrand> findPage(Boolean validated, int page, int pageSize);
+    Page<CarBrand> findPage(Boolean validated, boolean withPendingModels, int page, int pageSize);
 
     /** Single brand by id when present. */
     Optional<CarBrand> findById(long brandId);

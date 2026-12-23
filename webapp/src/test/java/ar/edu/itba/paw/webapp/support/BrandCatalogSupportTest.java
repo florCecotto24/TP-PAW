@@ -37,11 +37,11 @@ class BrandCatalogSupportTest {
     @Test
     void testListBrandsWithoutTheParamAsksOnlyForTheValidatedBrands() {
         // 1. Arrange
-        Mockito.when(carBrandService.findPage(Boolean.TRUE, 0, 10))
+        Mockito.when(carBrandService.findPage(Boolean.TRUE, false, 0, 10))
                 .thenReturn(new Page<CarBrand>(List.of(), 1, 10, 0));
 
         // 2. Act
-        final Response response = support.listBrands(null, FIRST_PAGE, null);
+        final Response response = support.listBrands(null, false, FIRST_PAGE, null);
 
         // 3. Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
