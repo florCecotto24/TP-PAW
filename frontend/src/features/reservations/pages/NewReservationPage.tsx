@@ -20,6 +20,8 @@ import { formatDateTime } from '../../../i18n/dateFormat';
 import { reservationActionError } from '../reservationError';
 import { useCurrentUser } from '../useCurrentUser';
 import { useSessionStore } from '../../../session/sessionStore';
+import { apiErrorMessage } from '../../../api/apiErrorMessage';
+import { megabytesToBytes, useClientConfig } from '../../../api/clientConfig';
 import { paths } from '../../../routes/paths';
 import { resolveResourceUri } from '../../../api/resourceUri';
 import {
@@ -37,6 +39,7 @@ export default function NewReservationPage() {
   const carSelfFromNav = (location.state as NewReservationLocationState | null)?.carSelf;
   const [searchParams] = useSearchParams();
   const { uri: myUri, isAuthenticated } = useCurrentUser();
+  const maxDocumentMegabytes = useClientConfig().upload.maxProfileDocumentMegabytes;
   const userUri = useSessionStore((s) => s.currentUserUri);
 
   const carUri = resolveResourceUri({
@@ -153,6 +156,11 @@ export default function NewReservationPage() {
       else setDocsError(t('res.new.docs.needIdentity'));
       return;
     }
+    const chosen = [needLicense ? pendingLicenseFile : null, needIdentity ? pendingIdentityFile : null];
+    if (chosen.some((file) => file && file.size > megabytesToBytes(maxDocumentMegabytes))) {
+      setDocsError(t('res.new.docs.fileTooLarge', { maxMb: maxDocumentMegabytes }));
+      return;
+    }
     setDocsSaving(true);
     setDocsError(null);
     try {
@@ -167,8 +175,8 @@ export default function NewReservationPage() {
       setPendingLicenseFile(null);
       setPendingIdentityFile(null);
       await submitReservation();
-    } catch {
-      setDocsError(t('res.new.docs.saveFailed'));
+    } catch (err) {
+      setDocsError(apiErrorMessage(t, err, 'res.new.docs.saveFailed'));
     } finally {
       setDocsSaving(false);
     }

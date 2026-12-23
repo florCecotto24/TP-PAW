@@ -42,6 +42,7 @@ export const reservationsI18n = {
           needBoth: 'Subí tu DNI y tu licencia de conducir.',
           needLicense: 'Seleccioná tu archivo de licencia de conducir.',
           needIdentity: 'Seleccioná tu archivo de DNI.',
+          fileTooLarge: 'El archivo puede pesar hasta {{maxMb}} MB.',
           saveFailed: 'No se pudieron guardar los documentos. Intentá de nuevo o actualizalos desde tu perfil.',
         },
         actionError: {
@@ -321,6 +322,7 @@ export const reservationsI18n = {
           needBoth: 'Upload your ID and your driver license.',
           needLicense: 'Select your driver license file.',
           needIdentity: 'Select your ID file.',
+          fileTooLarge: 'The file can be up to {{maxMb}} MB.',
           saveFailed: 'The documents could not be saved. Try again or update them from your profile.',
         },
         actionError: {

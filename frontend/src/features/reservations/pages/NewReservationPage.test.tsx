@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiResponse } from '../../../api/client';
+import { ApiError, type ApiResponse } from '../../../api/client';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
+import { uploadUserDocument } from '../api';
 import { formatPrice } from '../format';
 import NewReservationPage from './NewReservationPage';
 
@@ -17,6 +18,7 @@ function ok<T>(data: T): ApiResponse<T> {
 
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
+  uploadUserDocument: vi.fn(),
   getCarSummary: async () =>
     ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI, owner: '/users/7', 'bookable-segments': '/cars/9/bookable-segments' } }),
   getUser: async () => ok({ forename: 'Rita', surname: 'Rider', email: 'rita@example.com', links: { self: '/users/5' } }),
@@ -46,6 +48,19 @@ function renderAt(search: string) {
   );
 }
 
+const SEARCH = '?self=/cars/9&fromDateTime=2027-01-08T10:00&untilDateTime=2027-01-11T18:00';
+
+/** Confirms, picks a license and an identity file of that size in the dialog and saves them. */
+async function saveDocumentsOfSize(bytes: number) {
+  renderAt(SEARCH);
+  fireEvent.click(await screen.findByRole('button', { name: i18n.t('res.new.confirm') }));
+  for (const id of ['licenseFile', 'identityFile']) {
+    const file = new File([new Uint8Array(bytes)], `${id}.png`, { type: 'image/png' });
+    fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { files: [file] } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('res.new.docs.save') }));
+}
+
 describe('NewReservationPage', () => {
   beforeAll(async () => {
     await i18n.changeLanguage('es');
@@ -70,6 +85,27 @@ describe('NewReservationPage', () => {
     // 3.Assert — the per-day sum, not the URL's 1
     expect(await screen.findByText(formatPrice(384000))).toBeInTheDocument();
     expect(screen.queryByText(formatPrice(1))).not.toBeInTheDocument();
+  });
+
+  it('testADocumentOverTheLimitSaysTheMaximum', async () => {
+    // 1.Arrange / 2.Act
+    await saveDocumentsOfSize(5 * 1024 * 1024 + 1);
+
+    // 3.Assert
+    expect(await screen.findByText('El archivo puede pesar hasta 5 MB.')).toBeInTheDocument();
+  });
+
+  it('testARejectedDocumentShowsWhatTheApiSays', async () => {
+    // 1.Arrange
+    vi.mocked(uploadUserDocument).mockRejectedValue(
+      new ApiError(400, { status: 400, code: 'user.profile.document.invalid', message: 'invalid' }),
+    );
+
+    // 2.Act
+    await saveDocumentsOfSize(10);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('error.byCode.user.profile.document.invalid'))).toBeInTheDocument();
   });
 
   it('testWithoutDatesTheMessageSaysTheDetailsAreMissing', async () => {
