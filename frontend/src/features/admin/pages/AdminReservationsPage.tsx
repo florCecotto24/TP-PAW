@@ -50,7 +50,7 @@ export default function AdminReservationsPage() {
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
       {guardLoading || list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
-      {!list.loading && list.items.length === 0 ? (
+      {!guardLoading && !list.loading && !list.error && list.items.length === 0 ? (
         <EmptyState icon="bi-calendar-check" title={t('admin.reservations.empty')} inCard />
       ) : null}
 

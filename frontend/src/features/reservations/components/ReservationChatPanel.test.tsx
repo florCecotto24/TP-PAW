@@ -287,6 +287,19 @@ describe('ReservationChatPanel from 576px', () => {
     vi.unstubAllGlobals();
   });
 
+  it('testAHistoryThatFailsToLoadIsNotShownAsEmpty', async () => {
+    // 1.Arrange
+    vi.mocked(listMessagesLatestPage).mockRejectedValue(new ApiError(503));
+    await renderChat();
+
+    // 2.Act
+    await openWithLauncher();
+
+    // 3.Assert
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('res.chat.loadError'));
+    expect(screen.queryByText(i18n.t('res.chat.empty'))).not.toBeInTheDocument();
+  });
+
   it('testOpeningTheChatKeepsTheFloatingWindow', async () => {
     // 1.Arrange
     await renderChat();

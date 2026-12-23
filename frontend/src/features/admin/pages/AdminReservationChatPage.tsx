@@ -95,7 +95,7 @@ export default function AdminReservationChatPage() {
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
       {resolvingMessages || list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
-      {!resolvingMessages && !list.loading && list.items.length === 0 ? (
+      {!resolvingMessages && !list.loading && !list.error && list.items.length === 0 ? (
         <EmptyState icon="bi-chat-dots" title={t('admin.reservationChat.noMessages')} inCard />
       ) : null}
 

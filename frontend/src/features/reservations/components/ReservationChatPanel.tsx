@@ -16,6 +16,7 @@ import { formatTime } from '../../../i18n/dateFormat';
 import { useClientConfig } from '../../../api/clientConfig';
 import { apiErrorMessage } from '../../../api/apiErrorMessage';
 import {
+  completeNewestPage,
   followMessagesPage,
   idFromUri,
   lastUnseenReceived,
@@ -443,7 +444,7 @@ export default function ReservationChatPanel({
     if (!link || paging) return;
     setPaging(true);
     try {
-      const res = await followMessagesPage(link);
+      const res = await completeNewestPage(await followMessagesPage(link));
       goToLatest();
       setMessages(res.data ?? []);
       setPageLinks({ prev: res.page.prev, next: res.page.next });
@@ -517,7 +518,7 @@ export default function ReservationChatPanel({
 
   const dayGroups = groupMessagesByDay(messages);
   const composerDisabled = sending || uploading;
-  const showEmptyState = !loading && messages.length === 0;
+  const showEmptyState = !loading && !loadError && messages.length === 0;
   const displayName = counterparty?.name?.trim() || t('res.chat.title');
   const sheetName = counterparty?.forename?.trim() || counterparty?.name?.trim();
   const reservationId = idFromUri(reservation.links.self);

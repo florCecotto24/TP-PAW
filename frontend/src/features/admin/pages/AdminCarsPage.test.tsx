@@ -22,6 +22,7 @@ function car(id: number, owner: string): CarDto {
 const CARS = [car(1, '/users/1'), car(2, '/users/2')];
 
 let storedCars: CarDto[] = CARS;
+let listError: Error | null = null;
 
 vi.mock('../../../api/apiDiscovery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/apiDiscovery')>()),
@@ -35,7 +36,9 @@ vi.mock('../api', async (importOriginal) => ({
 
 vi.mock('../usePagedList', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../usePagedList')>()),
-  usePagedList: () => ({ items: storedCars, page: { total: 2 }, loading: false, error: null, reload: () => undefined }),
+  usePagedList: () => ({
+    items: storedCars, page: { total: 2 }, loading: false, error: listError, reload: () => undefined,
+  }),
 }));
 
 function renderPage() {
@@ -57,7 +60,21 @@ describe('AdminCarsPage', () => {
   afterEach(() => {
     cleanup();
     storedCars = CARS;
+    listError = null;
     useSessionStore.setState({ status: 'anonymous', currentUser: null });
+  });
+
+  it('testAFailedListIsNotShownAsEmpty', () => {
+    // 1.Arrange
+    storedCars = [];
+    listError = new Error('down');
+
+    // 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('admin.cars.empty'))).not.toBeInTheDocument();
   });
 
   it('testPauseIsOfferedOnlyForCarsOfNonAdminOwners', async () => {

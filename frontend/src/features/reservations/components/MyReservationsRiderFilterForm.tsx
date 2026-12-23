@@ -106,6 +106,7 @@ export default function MyReservationsRiderFilterForm({
             idPrefix="myReservations"
             priceMin={filters.priceMin}
             priceMax={filters.priceMax}
+            legend={t('res.list.priceLegend')}
             onApply={(priceMin, priceMax) => onChange({ ...filters, priceMin, priceMax })}
           />
           <ExploreFilterDropdown

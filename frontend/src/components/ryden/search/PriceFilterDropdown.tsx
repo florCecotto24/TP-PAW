@@ -2,7 +2,7 @@ import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import PriceRangeFields, { type PriceRangeFieldsProps } from './PriceRangeFields';
 
-export default function PriceFilterDropdown({ idPrefix, priceMin, priceMax, onApply }: PriceRangeFieldsProps) {
+export default function PriceFilterDropdown({ idPrefix, priceMin, priceMax, legend, onApply }: PriceRangeFieldsProps) {
   const { t } = useTranslation();
   const label = t('search.filter.price.label');
   const toggleId = `${idPrefix}-price-toggle`;
@@ -29,7 +29,13 @@ export default function PriceFilterDropdown({ idPrefix, priceMin, priceMax, onAp
         style={{ minWidth: '20rem' }}
         aria-labelledby={toggleId}
       >
-        <PriceRangeFields idPrefix={idPrefix} priceMin={priceMin} priceMax={priceMax} onApply={onApply} />
+        <PriceRangeFields
+          idPrefix={idPrefix}
+          priceMin={priceMin}
+          priceMax={priceMax}
+          legend={legend}
+          onApply={onApply}
+        />
       </Dropdown.Menu>
     </Dropdown>
   );

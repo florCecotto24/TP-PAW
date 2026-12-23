@@ -182,6 +182,10 @@ export default function NeighborhoodPicker({
               aria-label={searchPlaceholder}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
+              // The picker sits inside forms: Enter while searching would submit them.
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
             />
           </div>
           <div className="neighborhood-picker__scroll px-2 pb-2">

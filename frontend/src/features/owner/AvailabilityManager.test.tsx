@@ -498,4 +498,18 @@ describe('AvailabilityManager', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retirar' })).toBeInTheDocument();
   });
+
+  it('testTheCalendarShowsTheNewPriceWhenOnlyThePriceOfAPeriodChanged', async () => {
+    // 1.Arrange — after saving, the same days come back at another price
+    vi.mocked(api.updateAvailability).mockResolvedValue(ok(PERIOD));
+    const { container } = renderManager('/my-cars/7?month=2030-08&period=3');
+    const save = await screen.findByRole('button', { name: i18n.t('owner.availability.saveEdit') });
+    vi.mocked(api.fetchOfferedStretches).mockResolvedValue([{ ...STRETCH, dayPrice: 150 }]);
+
+    // 2.Act
+    fireEvent.click(save);
+
+    // 3.Assert
+    await waitFor(() => expect(container.querySelector('.owner-cal-readonly .fp-day-price')).toHaveTextContent('150'));
+  });
 });

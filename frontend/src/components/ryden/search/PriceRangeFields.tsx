@@ -8,6 +8,8 @@ export interface PriceRangeFieldsProps {
   idPrefix: string;
   priceMin?: number;
   priceMax?: number;
+  /** What the two numbers bound, when it is not the price per day. */
+  legend?: string;
   /** Applies the range: called once per change of the range, never per field or keystroke. */
   onApply: (priceMin: number | undefined, priceMax: number | undefined) => void;
 }
@@ -28,8 +30,8 @@ function toValue(text: string): number | undefined {
 
 const digits = (value: string) => value.replace(/\D/g, '');
 
-/** Minimum and maximum price per day: the range applies when the focus leaves the pair, or on Enter. */
-export default function PriceRangeFields({ idPrefix, priceMin, priceMax, onApply }: PriceRangeFieldsProps) {
+/** Minimum and maximum price (per day unless `legend` says otherwise): the range applies when the focus leaves the pair, or on Enter. */
+export default function PriceRangeFields({ idPrefix, priceMin, priceMax, legend, onApply }: PriceRangeFieldsProps) {
   const { t } = useTranslation();
   const prefix = currencyPrefix(useClientConfig().money.currency);
   const [draft, edit] = useUrlDraft<PriceDraft>({ min: toText(priceMin), max: toText(priceMax), rejected: false });
@@ -63,7 +65,7 @@ export default function PriceRangeFields({ idPrefix, priceMin, priceMax, onApply
 
   return (
     <fieldset onBlur={onBlur}>
-      <legend className="ry-filter-group__legend">{t('search.panel.priceLegend')}</legend>
+      <legend className="ry-filter-group__legend">{legend ?? t('search.panel.priceLegend')}</legend>
       <div className="ry-filter-price">
         <div className="ry-filter-price__field">
           <label className="ry-search-muted" htmlFor={minId}>

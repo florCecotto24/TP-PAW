@@ -116,6 +116,7 @@ export default function MyReservationsOwnerFilterForm({
             idPrefix="ownerRes"
             priceMin={filters.ownerPriceMin}
             priceMax={filters.ownerPriceMax}
+            legend={t('res.list.priceLegend')}
             onApply={(ownerPriceMin, ownerPriceMax) => onChange({ ...filters, ownerPriceMin, ownerPriceMax })}
           />
           <ExploreFilterDropdown
