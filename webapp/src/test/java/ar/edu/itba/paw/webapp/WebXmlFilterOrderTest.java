@@ -43,6 +43,17 @@ class WebXmlFilterOrderTest {
     }
 
     @Test
+    void testGzipFilterRunsFirst() {
+        // 1.Arrange — web.xml of the module
+
+        // 2.Act
+        final List<String> order = filterMappingNames();
+
+        // 3.Assert
+        assertEquals("gzipFilter", order.get(0));
+    }
+
+    @Test
     void testEarlyLocaleFilterDelegatesToTheLocaleFilterBean() {
         // 1.Arrange — web.xml of the module
 

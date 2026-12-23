@@ -34,6 +34,16 @@
     <listener-class>ar.edu.itba.paw.webapp.listener.SessionTrackingDisablingListener</listener-class>
   </listener>
 
+  <!-- Gzip wraps the response first so SPA JS/CSS/HTML can be compressed after the default servlet writes. -->
+  <filter>
+    <filter-name>gzipFilter</filter-name>
+    <filter-class>ar.edu.itba.paw.webapp.filter.GzipFilter</filter-class>
+  </filter>
+  <filter-mapping>
+    <filter-name>gzipFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+  </filter-mapping>
+
   <!-- 1. Jersey serves the REST API under /api/* as a filter. -->
 
   <filter>
