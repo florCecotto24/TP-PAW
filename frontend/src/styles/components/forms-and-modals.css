@@ -80,6 +80,14 @@ body.auth-page .ryden-footer {
     display: none;
 }
 
+/* Over the page, so it does not move the form off the center */
+.auth-page__language {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1;
+}
+
 .auth-page__shell {
     height: calc(100dvh - var(--ryden-navbar-h));
     display: flex;

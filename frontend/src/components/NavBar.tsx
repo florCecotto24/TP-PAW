@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Navbar, Nav, Dropdown, Offcanvas } from 'react-bootstrap';
-import i18n, { SUPPORTED_LOCALES, type Locale } from '../i18n';
-import { persistLocaleToServer, useSessionStore } from '../session/sessionStore';
+import { useSessionStore } from '../session/sessionStore';
 import { paths } from '../routes/paths';
 import {
   isMyCarsNavActive,
@@ -11,6 +10,7 @@ import {
   isRiderReservationsNavActive,
 } from '../routes/navActive';
 import { resolveProfilePictureAssetUrl } from '../api/uri';
+import LanguageToggle from './LanguageToggle';
 import { LogoutConfirmModal, Avatar } from './ryden';
 import logoUrl from '../assets/images/Ryden_logo.ico';
 
@@ -37,20 +37,11 @@ export default function NavBar() {
 
   const isAuthenticated = status === 'authenticated';
   const isAdmin = currentUser?.role === 'admin';
-  const lang = i18n.language;
 
   function onLogoutConfirm() {
     logout();
     setLogoutOpen(false);
     navigate(paths.home);
-  }
-
-  function setLanguage(next: Locale) {
-    if (next === lang) {
-      return;
-    }
-    void i18n.changeLanguage(next);
-    void persistLocaleToServer(next);
   }
 
   const avatarUrl = currentUser?.hasProfilePicture === false
@@ -114,19 +105,7 @@ export default function NavBar() {
               </Nav>
 
               <div className="d-flex flex-wrap align-items-center gap-2 mt-4 mt-lg-0">
-                <div className="ryden-language-toggle" role="group" aria-label={t('nav.language')}>
-                  {SUPPORTED_LOCALES.map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      className={`ryden-language-toggle__btn${lang === l ? ' is-active' : ''}`}
-                      aria-pressed={lang === l}
-                      onClick={() => setLanguage(l)}
-                    >
-                      {l.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
+                <LanguageToggle />
 
                 {!isAuthenticated && (
                   <>
