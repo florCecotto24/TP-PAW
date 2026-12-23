@@ -368,23 +368,9 @@ public class AdminServiceImpl implements AdminService {
             final int page,
             final int pageSize,
             final Boolean blocked,
-            final String role,
+            final UserRole role,
             final String query) {
-        final UserRole roleFilter = parseAdminRoleFilter(role);
-        return userService.findUsersPaginated(page, pageSize, blocked, roleFilter, query);
-    }
-
-    private static UserRole parseAdminRoleFilter(final String role) {
-        if (role == null || role.isBlank()) {
-            return null;
-        }
-        if ("admin".equalsIgnoreCase(role.trim())) {
-            return UserRole.ADMIN;
-        }
-        if ("user".equalsIgnoreCase(role.trim())) {
-            return UserRole.USER;
-        }
-        throw new IllegalArgumentException("Invalid role filter: " + role);
+        return userService.findUsersPaginated(page, pageSize, blocked, role, query);
     }
 
     @Override

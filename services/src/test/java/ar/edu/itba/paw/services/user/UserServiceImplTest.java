@@ -628,7 +628,7 @@ public class UserServiceImplTest {
         // 1. Arrange
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
         Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(4));
-        final UserPatchCommand patch = UserPatchCommand.builder().role("admin").build();
+        final UserPatchCommand patch = UserPatchCommand.builder().role(UserRole.ADMIN).build();
 
         // 2. Execute and 3. Assert
         Assertions.assertThrows(SessionRevokedException.class, () -> userService.patchUser(1L, patch, 9L, 3));
@@ -668,7 +668,7 @@ public class UserServiceImplTest {
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
         Mockito.when(userDao.findRolesForUser(1L)).thenReturn(List.of(UserRole.USER));
         final UserPatchCommand patch = UserPatchCommand.builder()
-                .role("admin")
+                .role(UserRole.ADMIN)
                 .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
                 .build();
 

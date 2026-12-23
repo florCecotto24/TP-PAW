@@ -17,6 +17,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
 import ar.edu.itba.paw.services.user.UserService;
@@ -118,9 +119,7 @@ public final class UserPatchSupport {
         if (patch.getLatestLocale() != null) {
             builder.latestLocale(patch.getLatestLocale());
         }
-        if (patch.getRole() != null) {
-            builder.role(patch.getRole());
-        }
+        UserRole.fromPersistenceName(patch.getRole()).ifPresent(builder::role);
         if (patch.getBlocked() != null) {
             builder.blocked(patch.getBlocked());
         }

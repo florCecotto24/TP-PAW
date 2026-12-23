@@ -283,7 +283,10 @@ public class UserServiceImpl implements UserService {
         }
         if (patch.hasAdminFields()) {
             if (patch.getRole() != null) {
-                applyRolePatch(userId, patch.getRole(), actingUserId);
+                switch (patch.getRole()) {
+                    case ADMIN -> adminService.promoteUserToAdmin(userId, actingUserId);
+                    case USER -> adminService.demoteUserFromAdmin(userId, actingUserId);
+                }
             }
             if (patch.getBlocked() != null) {
                 if (patch.getBlocked()) {
@@ -330,18 +333,6 @@ public class UserServiceImpl implements UserService {
         if (patch.hasPasswordChange() && !isSelf) {
             throw new UserForbiddenException();
         }
-    }
-
-    private void applyRolePatch(final long userId, final String role, final long actingUserId) {
-        if ("admin".equalsIgnoreCase(role.trim())) {
-            adminService.promoteUserToAdmin(userId, actingUserId);
-            return;
-        }
-        if ("user".equalsIgnoreCase(role.trim())) {
-            adminService.demoteUserFromAdmin(userId, actingUserId);
-            return;
-        }
-        throw new IllegalArgumentException("Invalid role patch value: " + role);
     }
 
     @Override

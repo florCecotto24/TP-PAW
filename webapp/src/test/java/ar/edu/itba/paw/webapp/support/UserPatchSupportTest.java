@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.support;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -16,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AccountCodeAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
@@ -163,6 +165,19 @@ class UserPatchSupportTest {
 
         // 2.Act / 3.Assert
         assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+    }
+
+    @Test
+    void testToPatchCommandReadsTheRoleWhateverItsCase() {
+        // 1.Arrange
+        final UserPatchForm form = new UserPatchForm();
+        form.setRole(" Admin ");
+
+        // 2.Act
+        final UserPatchCommand command = support.toPatchCommand(form);
+
+        // 3.Assert
+        assertEquals(UserRole.ADMIN, command.getRole());
     }
 
     private static UserPatchForm verifiedForm(final Boolean emailVerified) {

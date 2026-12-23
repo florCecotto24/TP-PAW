@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
@@ -106,7 +107,8 @@ public final class UserCollectionSupport {
             final String query,
             final UriInfo uriInfo) {
         final Page<User> usersPage = adminService.listUsers(
-                paging.getZeroBasedPage(), paging.getPageSize(), blocked, role, query);
+                paging.getZeroBasedPage(), paging.getPageSize(), blocked,
+                UserRole.fromPersistenceName(role).orElse(null), query);
         if (usersPage.getContent().isEmpty()) {
             // No match, or a page past the last one: a 204 whose links lead back to the pages with accounts.
             return PaginationLinks.emptyPage(
