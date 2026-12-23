@@ -426,6 +426,18 @@ class CarPatchHttpTest {
         assertEquals("paused", carColumn("status"));
     }
 
+    @Test
+    void testAMinimumWithDecimalsIsABadRequestAndIsNotTruncated() throws Exception {
+        // 1.Arrange — the owner's car, with a minimum of one day
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"minimumRentalDays\": 2.7}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("1", carColumn("minimum_rental_days"));
+    }
+
     @ParameterizedTest
     @CsvSource({ADMIN + ", true", OWNER + ", false"})
     void testAPendingModelIsApprovedOnlyWhenAnAdminChoosesIt(final String owner, final boolean approved)

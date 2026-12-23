@@ -75,6 +75,7 @@ describe('the fields of the publish form', () => {
   it.each([
     ['', 'minimumRentalDaysInvalid'],
     ['0', 'minimumRentalDaysInvalid'],
+    ['2.7', 'minimumRentalDaysInvalid'],
     ['1', null],
   ])('testTheMinimumRentalDays_%s', (days, error) => {
     // 1.Arrange / 2.Act / 3.Assert

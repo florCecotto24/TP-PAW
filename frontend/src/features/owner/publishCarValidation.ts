@@ -83,7 +83,7 @@ export function validatePublishDescription(description: string): string | null {
 
 export function validatePublishMinimumRentalDays(raw: string): string | null {
   const minDays = raw ? Number(raw) : 0;
-  if (!Number.isFinite(minDays) || minDays < 1) {
+  if (!Number.isInteger(minDays) || minDays < 1) {
     return 'owner.publish.errors.minimumRentalDaysInvalid';
   }
   return null;
