@@ -452,7 +452,9 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
         sql.append("AND EXISTS (")
                 .append("SELECT 1 FROM (")
-                .append("  SELECT AVG(peer.min_price) AS avg_price, COUNT(*) AS sample_count ")
+                // In cents, as the badge; the cast keeps HSQLDB from truncating the average before rounding.
+                .append("  SELECT ROUND(AVG(CAST(peer.min_price AS DECIMAL(14, 6))), 2) AS avg_price, ")
+                .append("  COUNT(*) AS sample_count ")
                 .append("  FROM (")
                 .append("    SELECT MIN(la_peer.day_price) AS min_price ")
                 .append("    FROM car_availability la_peer ")
