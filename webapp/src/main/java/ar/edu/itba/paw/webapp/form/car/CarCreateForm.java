@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.form.car;
 
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
 
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
 import ar.edu.itba.paw.webapp.validation.constraint.car.CarCreateHasModel;

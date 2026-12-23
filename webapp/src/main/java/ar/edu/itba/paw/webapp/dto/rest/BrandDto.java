@@ -1,8 +1,5 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.domain.car.CarBrand;

@@ -23,7 +23,6 @@ import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
-import ar.edu.itba.paw.models.util.time.BookableWallAvailabilityCalendar;
 import ar.edu.itba.paw.util.CarAvailabilityAddressFormatter;
 import ar.edu.itba.paw.util.CarAvailabilityCalendarMath;
 
