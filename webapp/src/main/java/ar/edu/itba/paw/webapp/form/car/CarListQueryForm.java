@@ -17,6 +17,7 @@ import javax.ws.rs.QueryParam;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.webapp.form.common.PriceLimits;
 import ar.edu.itba.paw.webapp.form.common.QueryTokens;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.support.RestUriPaths;
@@ -37,9 +38,6 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.ValidIsoLocalDate;
 @SupportedCarListFilters(groups = CarListQueryForm.WholeQuery.class)
 @ValidCarListRanges(groups = CarListQueryForm.WholeQuery.class)
 public final class CarListQueryForm {
-
-    /** PostgreSQL fails on a numeric with an exponent out of its range, like {@code 1e999999}. */
-    private static final int MAX_PRICE_DIGITS = 30;
 
     private static final String Q = "q";
     private static final String OWNER = "owner";
@@ -113,12 +111,14 @@ public final class CarListQueryForm {
 
     @QueryParam(PRICE_MIN)
     @DecimalMin(value = "0", message = "{validation.carSearch.price.negative}")
-    @Digits(integer = MAX_PRICE_DIGITS, fraction = MAX_PRICE_DIGITS, message = "{validation.carSearch.price.digits}")
+    @Digits(integer = PriceLimits.MAX_DIGITS, fraction = PriceLimits.MAX_DIGITS,
+            message = "{validation.carSearch.price.digits}")
     private BigDecimal priceMin;
 
     @QueryParam(PRICE_MAX)
     @DecimalMin(value = "0", message = "{validation.carSearch.price.negative}")
-    @Digits(integer = MAX_PRICE_DIGITS, fraction = MAX_PRICE_DIGITS, message = "{validation.carSearch.price.digits}")
+    @Digits(integer = PriceLimits.MAX_DIGITS, fraction = PriceLimits.MAX_DIGITS,
+            message = "{validation.carSearch.price.digits}")
     private BigDecimal priceMax;
 
     @QueryParam(PRICE_MARKET)

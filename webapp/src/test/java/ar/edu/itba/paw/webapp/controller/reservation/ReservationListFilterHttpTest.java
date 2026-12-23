@@ -77,7 +77,9 @@ class ReservationListFilterHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rating=2", "priceMin=-5", "priceMax=-5"})
+    @ValueSource(strings = {
+            "rating=2", "priceMin=-5", "priceMax=-5", "priceMin=20&priceMax=10", "priceMin=1e999999",
+            "priceMax=1e999999"})
     void testAFilterOutsideTheContractIsABadRequest(final String filter) throws Exception {
         // 2.Act
         final MockHttpServletResponse response = api.get(
@@ -86,6 +88,7 @@ class ReservationListFilterHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(VndMediaType.VALIDATION_ERROR_V1_JSON, response.getContentType());
     }
 
     @Test

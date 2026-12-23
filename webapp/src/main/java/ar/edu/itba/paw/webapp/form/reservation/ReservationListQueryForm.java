@@ -4,12 +4,14 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Digits;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.QueryParam;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.webapp.form.common.PriceLimits;
 import ar.edu.itba.paw.webapp.form.common.QueryTokens;
 import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
@@ -18,9 +20,11 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTypeList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidMinimumRatingList;
+import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservationPriceRange;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservationStatusList;
 
 /** Query params of {@code GET /reservations}. */
+@ValidReservationPriceRange
 public final class ReservationListQueryForm {
 
     @QueryParam("page")
@@ -60,10 +64,14 @@ public final class ReservationListQueryForm {
 
     @QueryParam("priceMin")
     @DecimalMin(value = "0", message = "{validation.carSearch.price.negative}")
+    @Digits(integer = PriceLimits.MAX_DIGITS, fraction = PriceLimits.MAX_DIGITS,
+            message = "{validation.carSearch.price.digits}")
     private BigDecimal priceMin;
 
     @QueryParam("priceMax")
     @DecimalMin(value = "0", message = "{validation.carSearch.price.negative}")
+    @Digits(integer = PriceLimits.MAX_DIGITS, fraction = PriceLimits.MAX_DIGITS,
+            message = "{validation.carSearch.price.digits}")
     private BigDecimal priceMax;
 
     @QueryParam("rating")

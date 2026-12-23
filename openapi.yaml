@@ -1737,9 +1737,11 @@ paths:
         - name: priceMin
           in: query
           schema: { type: number, minimum: 0 }
+          description: Mínimo del total de la reserva. Mayor que `priceMax` → `400`.
         - name: priceMax
           in: query
           schema: { type: number, minimum: 0 }
+          description: Máximo del total de la reserva.
         - name: rating
           in: query
           style: form
@@ -1773,8 +1775,11 @@ paths:
           description: >
             Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
             menor que 1 (`error.invalidPage`), `rider` y `owner` a la vez
-            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde.
+            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde, o un
+            precio negativo, con demasiados dígitos o con `priceMin` mayor que `priceMax`.
           content:
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
