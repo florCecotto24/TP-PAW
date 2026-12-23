@@ -31,7 +31,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
-import ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException;
 import ar.edu.itba.paw.exception.car.CarHasActiveReservationsException;
 import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
@@ -457,7 +456,7 @@ public class CarServiceImpl implements CarService {
             case ACTIVE -> {
                 if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
                     if (!actingUserIsAdmin) {
-                        throw new AdminPromoterNotAdminException();
+                        throw new CarValidationException(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN);
                     }
                 } else {
                     assertOwnerChangesStatus(car, actingUserId, actingUserIsAdmin);
@@ -466,7 +465,7 @@ public class CarServiceImpl implements CarService {
             case PAUSED, DEACTIVATED -> assertOwnerChangesStatus(car, actingUserId, actingUserIsAdmin);
             case ADMIN_PAUSED -> {
                 if (!actingUserIsAdmin) {
-                    throw new AdminPromoterNotAdminException();
+                    throw new CarValidationException(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN);
                 }
             }
             default -> throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);

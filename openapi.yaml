@@ -1211,7 +1211,7 @@ paths:
         "403":
           description: >-
             Quien llama ve el auto, pero no puede hacer esto con él: no es el owner ni un admin, un admin pide
-            un cambio de estado del dueño (`car.statusTransition.forbidden`), el dueño pide uno de admin, o un admin
+            un cambio de estado del dueño o el dueño uno de admin (`car.statusTransition.forbidden`), o un admin
             levanta la pausa de su propio auto. También si el dueño despausa sin CBU (`car.activate.cbuRequired`),
             sin documento de identidad (`car.activate.identityRequired`) o bloqueado
             (`car.activate.ownerBlocked`), y con `modelUri` si el dueño está bloqueado (`car.mutation.ownerBlocked`).

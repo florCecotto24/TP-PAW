@@ -219,6 +219,7 @@ class CarPatchHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertTrue(response.getContentAsString().contains("car.statusTransition.forbidden"));
         assertEquals(current, carColumn("status"));
     }
 
