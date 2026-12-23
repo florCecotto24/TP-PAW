@@ -36,6 +36,17 @@ describe('ExploreSearchForm', () => {
     cleanup();
   });
 
+  it('testTheVisibleDateFieldsHaveAName', () => {
+    // 1.Arrange — flatpickr hides each date input and shows a copy of it
+
+    // 2.Act
+    renderForm();
+
+    // 3.Assert
+    expect(screen.getByRole('textbox', { name: i18n.t('searchBar.from.ariaLabel') })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: i18n.t('searchBar.until.ariaLabel') })).toBeInTheDocument();
+  });
+
   it('testFlexibleSearchKeepsTheMonthShownByDefault', () => {
     // 1.Arrange — the switch on, the month left as the button shows it
     renderForm();

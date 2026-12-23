@@ -87,7 +87,7 @@ function renderList(entry: string, scope?: 'owner') {
 }
 
 function queryField(): HTMLInputElement {
-  return screen.getByPlaceholderText(i18n.t('myCars.filter.query.placeholder')) as HTMLInputElement;
+  return screen.getByRole('searchbox', { name: i18n.t('myCars.filter.query.placeholder') }) as HTMLInputElement;
 }
 
 function currentUrl(): string {

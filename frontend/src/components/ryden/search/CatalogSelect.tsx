@@ -109,6 +109,7 @@ export default function CatalogSelect({
               className="form-control form-control-sm"
               autoComplete="off"
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

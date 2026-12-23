@@ -12,6 +12,12 @@ function formatYmd(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/** flatpickr hides the input and shows a copy of it that does not take its `aria-label`. */
+function nameVisibleField(_dates: Date[], _value: string, fp: Instance) {
+  const label = fp.input.getAttribute('aria-label');
+  if (label) fp.altInput?.setAttribute('aria-label', label);
+}
+
 /**
  * From/until picker pair.
  * Returns {@code clearPickers} to empty the visible inputs when the bar is reset.
@@ -53,6 +59,7 @@ export function useSearchDatePickers(
     fromFp.current = flatpickr(fromPicker, {
       ...fpLocale,
       disableMobile: true,
+      onReady: nameVisibleField,
       minDate: wallTodayYmd(),
       onChange: (dates) => {
         onFromChangeRef.current(dates[0] ? formatYmd(dates[0]) : '');
@@ -66,6 +73,7 @@ export function useSearchDatePickers(
     untilFp.current = flatpickr(untilPicker, {
       ...fpLocale,
       disableMobile: true,
+      onReady: nameVisibleField,
       minDate: wallTodayYmd(),
       onChange: (dates) => onUntilChangeRef.current(dates[0] ? formatYmd(dates[0]) : ''),
     });

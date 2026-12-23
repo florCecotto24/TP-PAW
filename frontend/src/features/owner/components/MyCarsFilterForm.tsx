@@ -56,6 +56,7 @@ export default function MyCarsFilterForm({ filters, showClear, onChange }: MyCar
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('myCars.filter.query.placeholder')}
+              aria-label={t('myCars.filter.query.placeholder')}
             />
           </div>
           <button type="submit" className="btn btn-primary rounded-3 flex-shrink-0">
