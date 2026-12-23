@@ -70,8 +70,10 @@ export function joinBaseAndPath(base: string, path: string): string {
 }
 
 /**
- * Turns a URN of the API, relative or absolute, into a URL for fetch or `<img src>`. An absolute link is used as it is,
- * except when it has our origin but lacks the context path of the WAR.
+ * Turns a URN of the API, relative or absolute, into a URL for fetch or `<img src>`. A link to another host is used as
+ * it is. One to our own host gets the context path of the WAR when it lacks it, and always the protocol of the page:
+ * behind a proxy that ends the TLS connection the API writes its links with `http`, and a page open over `https`
+ * cannot request those.
  */
 export function resolveApiUrl(uri: string): string {
   if (!uri) {
@@ -82,7 +84,8 @@ export function resolveApiUrl(uri: string): string {
     if (typeof window !== 'undefined') {
       try {
         const parsed = new URL(uri);
-        if (parsed.origin === window.location.origin) {
+        if (parsed.host === window.location.host) {
+          parsed.protocol = window.location.protocol;
           let pathname = parsed.pathname;
           if (ctx && !pathname.startsWith(`${ctx}/`) && pathname !== ctx) {
             pathname = joinBaseAndPath(ctx, pathname);

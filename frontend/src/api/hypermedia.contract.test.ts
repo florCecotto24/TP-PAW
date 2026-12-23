@@ -167,6 +167,54 @@ describe('hypermedia contract (frontend)', () => {
       expect(resolved).toBe(link);
     });
 
+    it('testResolveApiUrlTakesTheProtocolOfThePageForALinkToTheSameHost', () => {
+      // 1.Arrange — Pampero answers over https, and the API behind it writes its links with http
+      vi.stubEnv('BASE_URL', '/webapp/');
+      stubDevWindow('https://pawserver.example');
+
+      // 2.Act
+      const resolved = resolveApiUrl('http://pawserver.example/webapp/api/cars/16/pictures?page=2');
+
+      // 3.Assert
+      expect(resolved).toBe('https://pawserver.example/webapp/api/cars/16/pictures?page=2');
+    });
+
+    it('testResolveApiUrlKeepsALinkToAnotherHostUntouched', () => {
+      // 1.Arrange
+      vi.stubEnv('BASE_URL', '/webapp/');
+      stubDevWindow('https://pawserver.example');
+      const link = 'http://other.example/webapp/api/cars/16';
+
+      // 2.Act
+      const resolved = resolveApiUrl(link);
+
+      // 3.Assert
+      expect(resolved).toBe(link);
+    });
+
+    it('testFollowRequestsAnHttpLinkOverHttpsWhenThePageIsHttps', async () => {
+      // 1.Arrange
+      vi.stubEnv('BASE_URL', '/webapp/');
+      stubDevWindow('https://pawserver.example');
+      const requested: string[] = [];
+      const fetchImpl = async (url: RequestInfo | URL) => {
+        requested.push(String(url));
+        return makeResponse(200, {});
+      };
+      vi.stubGlobal('fetch', fetchImpl);
+      const client = new HypermediaClient({
+        getAccessToken: () => null,
+        getRefreshToken: () => null,
+        onTokens: () => undefined,
+      });
+
+      // 2.Act
+      await client.follow('http://pawserver.example/webapp/api/cars?page=2&pageSize=8');
+
+      // 3.Assert
+      expect(requested).toEqual(['https://pawserver.example/webapp/api/cars?page=2&pageSize=8']);
+    });
+
     it('testApiAssetUrlDoesNotDoublePrefixAbsolutePictureLinks', () => {
       // 1.Arrange
       vi.stubEnv('BASE_URL', '/webapp/');
