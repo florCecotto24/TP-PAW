@@ -322,6 +322,30 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
     }
 
     @Test
+    void testEditingAReservedPeriodWithWithdrawnDaysInTheMiddleLinksToTheListWithBothParts() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0, neighborhoodId());
+        final long withdrawnId = insertPeriod(8, 9, 1);
+        jdbcTemplate.update("UPDATE car_availability SET kind = 'withdrawn' WHERE id = ?", withdrawnId);
+        reserve(periodId, 10, 12, "accepted");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(availabilityPath(periodId), "{\"dayPrice\": 150}");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        final String link = response.getHeader("Link");
+        assertTrue(link.endsWith("/cars/" + carId() + "/availabilities>; rel=\"collection\""), link);
+        final JsonNode periods = getJsonAnonymously(
+                "/cars/" + carId() + "/availabilities", VndMediaType.AVAILABILITY_LIST_V1_JSON);
+        assertEquals(2, periods.size(), periods::toString);
+        assertEquals(month.atDay(1).toString(), periods.get(0).get("startDate").asText());
+        assertEquals(month.atDay(7).toString(), periods.get(0).get("endDate").asText());
+        assertEquals(month.atDay(10).toString(), periods.get(1).get("startDate").asText());
+        assertEquals(month.atDay(20).toString(), periods.get(1).get("endDate").asText());
+    }
+
+    @Test
     void testMovingAReservationTakesTheHandoverTimesTheOwnerOffersNow() throws Exception {
         // 1.Arrange - reserved from 10:00 to 18:00, and then the owner changed the hours of those days
         final String reservation = reserve(insertPeriod(1, 20, 0), 10, 12, "pending");

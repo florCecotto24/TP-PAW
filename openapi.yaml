@@ -1411,8 +1411,11 @@ paths:
         también si los cubre uno más viejo. Se actualiza en el lugar y conserva
         su URN, salvo que una reserva se haya cotizado con él: es la foto de su
         punto de encuentro y sus horarios, que no cambia, así que los datos
-        nuevos van en un período nuevo encima. La URN del período resultante
-        viene en `Content-Location` y en `links.self`.
+        nuevos van en períodos nuevos encima, uno por cada tramo seguido de días que
+        el editado decidía (dos si en el medio había días retirados o de otro período). La
+        respuesta es el primero, con su URN en `Content-Location` y en `links.self`; todos están
+        en la lista de períodos, que va en `Link: rel="collection"`. El editado sale de esa lista
+        y sólo lo sigue linkeando la reserva.
       requestBody:
         required: true
         content:
@@ -1423,8 +1426,11 @@ paths:
           description: Período editado, con el número de calle.
           headers:
             Content-Location:
-              description: URN del período resultante, distinta de la pedida si una reserva usa el original.
+              description: URN del período de la respuesta, distinta de la pedida si una reserva usa el original.
               schema: { type: string, format: uri }
+            Link:
+              description: La lista de períodos del auto, donde están todos los que dejó la edición.
+              schema: { type: string, example: '<https://.../cars/5/availabilities>; rel="collection"' }
           content:
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
