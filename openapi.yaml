@@ -864,7 +864,8 @@ paths:
         estado (o `status=all`, todos) es solo para ese usuario o un admin
         (403 al resto). La lista pública de un dueño bloqueado está vacía; (3) `similarTo` → parecidos a un auto;
         (4) `favoriteOf` → favoritos de un usuario; (5) sin ninguno de ésos, browse público → siempre
-        `active` únicamente.
+        `active` únicamente, y de ésos los que todavía ofrecen algún día y tienen la marca y el
+        modelo aprobados: con `owner` también están los demás `active` de ese dueño.
 
         Un filtro que el caso no aplica devuelve `400` con el nombre del parámetro, nunca se ignora:
         el catálogo admin (1) sólo admite `status`; `similarTo` y `favoriteOf` no se combinan con otro
