@@ -30,6 +30,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.persistence.config.TestClock;
 import ar.edu.itba.paw.persistence.support.DaoIntegrationTestSupport;
@@ -241,8 +242,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 .page(0)
                 .pageSize(10)
                 .carStatusFilters(List.of(Car.Status.ACTIVE))
-                .sortBy("date")
-                .sortDirection("desc")
+                .sortOrder(SortOrder.NEWEST)
                 .build();
 
         // 2. Act
@@ -271,7 +271,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         insertAvailability(offeredId, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "80.00", "offered", t);
         insertAvailability(expiredId, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "10.00", "offered", t);
         final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
-                .page(0).pageSize(10).sortBy("price").sortDirection("asc").prioritizeRefundPending(true).build();
+                .page(0).pageSize(10).sortOrder(SortOrder.PRICE_ASC).prioritizeRefundPending(true).build();
 
         // 2. Act
         final Page<CarCard> result = dao.getOwnerCarCards(criteria);
@@ -316,7 +316,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 2. Act
         final Page<CarCard> result = dao.getOwnerCarCards(OwnerCarSearchCriteria.builderFor(ownerId)
-                .page(0).pageSize(10).sortDirection("asc").prioritizeRefundPending(true).build());
+                .page(0).pageSize(10).sortOrder(SortOrder.OLDEST).prioritizeRefundPending(true).build());
 
         // 3. Assert
         Assertions.assertEquals(List.of(owingId, settledId),
@@ -402,7 +402,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
                 .carTypes(List.of(Car.Type.SEDAN))
                 .transmissions(List.of(Car.Transmission.MANUAL))
                 .powertrains(List.of(Car.Powertrain.GASOLINE))
-                .sortBy("name").sortDirection("asc")
+                .sortOrder(SortOrder.NAME_ASC)
                 .build();
 
         // 2. Act

@@ -30,6 +30,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
@@ -193,7 +194,7 @@ public class CarJpaDao implements CarDao {
         if (criteria.isPrioritizeRefundPending()) {
             idsSql.append("pending_refund DESC, ");
         }
-        idsSql.append(buildCarOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idsSql.append(buildCarOrderBy(criteria.getSortOrder()))
               .append(" LIMIT :limit OFFSET :offset");
         params.put("limit", pageSize);
         params.put("offset", page * pageSize);
@@ -232,21 +233,15 @@ public class CarJpaDao implements CarDao {
     // Filter helpers
     // -------------------------------------------------------------------------
 
-    private static final Map<String, String> CAR_SORT_COLUMNS = Map.of(
-            "price",  "from_price.min_price",
-            "date",   "c.id",
-            "rating", "c.rating_avg"
-    );
-
-    private static String buildCarOrderBy(final String sortBy, final String sortDirection) {
-        final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
-        if ("name".equals(sortBy)) {
-            return "LOWER(COALESCE(cb.name, '')) " + dir
-                    + ", LOWER(COALESCE(cm.name, '')) " + dir
-                    + ", c.id ASC";
-        }
-        final String col = CAR_SORT_COLUMNS.getOrDefault(sortBy, "c.id");
-        return col + " " + dir + " NULLS LAST, c.id ASC";
+    private static String buildCarOrderBy(final SortOrder sortOrder) {
+        return switch (sortOrder) {
+            case NEWEST -> "c.id DESC";
+            case OLDEST -> "c.id ASC";
+            case PRICE_ASC -> "from_price.min_price ASC NULLS LAST, c.id ASC";
+            case PRICE_DESC -> "from_price.min_price DESC NULLS LAST, c.id ASC";
+            case RATING_DESC -> "c.rating_avg DESC NULLS LAST, c.id ASC";
+            case NAME_ASC -> "LOWER(COALESCE(cb.name, '')) ASC, LOWER(COALESCE(cm.name, '')) ASC, c.id ASC";
+        };
     }
 
     private static void appendOwnerCarFilters(

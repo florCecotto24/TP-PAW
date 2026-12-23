@@ -126,7 +126,6 @@ public final class CarListSupport {
         final List<Car.Status> statuses = query.getStatus().isEmpty()
                 ? List.of(Car.Status.ACTIVE)
                 : toCarStatuses(query.getStatus());
-        final String[] order = RestCarSortMapper.toInternalSort(query.getSort()).split(",");
         final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
                 .carStatusFilters(statuses)
                 .textQuery(query.getQ())
@@ -138,8 +137,7 @@ public final class CarListSupport {
                 .minimumRatings(query.getMinimumRatings())
                 .page(paging.getZeroBasedPage())
                 .pageSize(paging.getPageSize())
-                .sortBy(order[0])
-                .sortDirection(order[1])
+                .sortOrder(RestCarSortMapper.toSortOrder(query.getSort()))
                 .prioritizeRefundPending(true)
                 .build();
         return pagedCarSummaries(carService.getOwnerCarCards(criteria), paging, uriInfo);
@@ -161,7 +159,7 @@ public final class CarListSupport {
                 .page(paging.getZeroBasedPage())
                 .uiPageSize(paging.getPageSize())
                 // Only an explicit sort: the service picks its browse shortcuts from it.
-                .sort(sort == null || sort.isBlank() ? null : RestCarSortMapper.toInternalSort(sort))
+                .sort(sort == null || sort.isBlank() ? null : RestCarSortMapper.toSortOrder(sort))
                 .neighborhoodIds(query.getNeighborhoodIds())
                 .flexMonth(query.isFlexible() ? query.getFlexMonth() : null)
                 .flexDays(query.getFlexDays())

@@ -24,6 +24,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -162,17 +163,17 @@ class ReservationListSupportTest {
     @Test
     void testTheOldestSortListsTheFirstCreatedFirst() {
         // 2.Act
-        final String hubSort = ReservationListSupport.toHubSort("oldest");
+        final SortOrder order = ReservationListSupport.toSortOrder("oldest");
 
         // 3.Assert
-        Assertions.assertEquals("date,asc", hubSort);
+        Assertions.assertEquals(SortOrder.OLDEST, order);
     }
 
     @Test
     void testASortTheCollectionDoesNotDocumentIsABadRequest() {
         // 2.Act / 3.Assert
         final BadRequestException error = Assertions.assertThrows(
-                BadRequestException.class, () -> ReservationListSupport.toHubSort("rating,desc"));
+                BadRequestException.class, () -> ReservationListSupport.toSortOrder("rating_desc"));
         Assertions.assertEquals(MessageKeys.ERROR_UNKNOWN_SORT, error.getMessage());
     }
 }

@@ -15,6 +15,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
@@ -28,8 +29,6 @@ import ar.edu.itba.paw.webapp.form.reservation.ReservationListQueryForm;
  */
 @Component
 public final class ReservationListSupport {
-
-    private static final String DEFAULT_HUB_SORT = "date,desc";
 
     private final ReservationService reservationService;
     private final AdminService adminService;
@@ -60,7 +59,6 @@ public final class ReservationListSupport {
 
     private static ReservationSearchCriteria criteriaOf(
             final ReservationListQueryForm query, final PaginationParams paging) {
-        final String[] order = toHubSort(query.getSort()).split(",");
         return ReservationSearchCriteria.builder()
                 .riderId(query.getRiderId())
                 .ownerId(query.getOwnerId())
@@ -75,8 +73,7 @@ public final class ReservationListSupport {
                 .textQuery(query.getQ())
                 .page(paging.getZeroBasedPage())
                 .pageSize(paging.getPageSize())
-                .sortBy(order[0])
-                .sortDirection(order[1])
+                .sortOrder(toSortOrder(query.getSort()))
                 .build();
     }
 
@@ -97,18 +94,18 @@ public final class ReservationListSupport {
     }
 
     /** The list order of a {@code sort} query param; one the collection does not document is a 400. */
-    static String toHubSort(final String sort) {
+    static SortOrder toSortOrder(final String sort) {
         if (sort == null || sort.isBlank() || "recent".equalsIgnoreCase(sort)) {
-            return DEFAULT_HUB_SORT;
+            return SortOrder.NEWEST;
         }
         if ("oldest".equalsIgnoreCase(sort)) {
-            return "date,asc";
+            return SortOrder.OLDEST;
         }
         if ("price_asc".equalsIgnoreCase(sort)) {
-            return "price,asc";
+            return SortOrder.PRICE_ASC;
         }
         if ("price_desc".equalsIgnoreCase(sort)) {
-            return "price,desc";
+            return SortOrder.PRICE_DESC;
         }
         throw new BadRequestException(MessageKeys.ERROR_UNKNOWN_SORT);
     }

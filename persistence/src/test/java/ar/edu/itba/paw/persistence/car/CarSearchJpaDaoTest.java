@@ -20,6 +20,7 @@ import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 
 class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
@@ -348,8 +349,7 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
                 .browseWallDate(LocalDate.of(2030, 6, 1))
                 .page(0)
                 .uiPageSize(10)
-                .sortBy("date")
-                .sortDirection("desc")
+                .sortOrder(SortOrder.NEWEST)
                 .build();
 
         // 2. Act
@@ -403,8 +403,7 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
                 .browseWallDate(LocalDate.of(2026, 6, 1))
                 .page(0)
                 .uiPageSize(10)
-                .sortBy("date")
-                .sortDirection("desc")
+                .sortOrder(SortOrder.NEWEST)
                 .build();
 
         // 2. Act
@@ -651,18 +650,16 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
 
     @ParameterizedTest
     @CsvSource({
-            "name, asc, A3 Cronos Ka",
-            "name, desc, Ka Cronos A3",
-            "price, asc, Cronos Ka A3",
-            "price, desc, A3 Ka Cronos",
-            "rating, asc, Ka Cronos A3",
-            "rating, desc, Cronos Ka A3",
-            "date, asc, Ka A3 Cronos",
-            "date, desc, Cronos A3 Ka"
+            "NAME_ASC, A3 Cronos Ka",
+            "PRICE_ASC, Cronos Ka A3",
+            "PRICE_DESC, A3 Ka Cronos",
+            "RATING_DESC, Cronos Ka A3",
+            "OLDEST, Ka A3 Cronos",
+            "NEWEST, Cronos A3 Ka"
     })
     void testSearchCarCardsOrdersByTheAskedColumn(
-            final String sortBy, final String sortDirection, final String expectedModels) {
-        // 1. Arrange — the A3 has no rating, so it goes last in both directions.
+            final SortOrder sortOrder, final String expectedModels) {
+        // 1. Arrange — the A3 has no rating, so it goes last when ordering by rating.
         final long audiId = insertOfferedCar("AUD001", insertModel("Audi", "A3"), "300.00");
         final long cronosId = insertOfferedCar("FIA001", insertModel("Fiat", "Cronos"), "100.00");
         final long kaId = insertOfferedCar("FOR001", insertModel("Ford", "Ka"), "200.00");
@@ -674,7 +671,7 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
 
         // 2. Act
         final Page<CarCard> result = dao.searchCarCards(
-                browseCriteria().sortBy(sortBy).sortDirection(sortDirection).build());
+                browseCriteria().sortOrder(sortOrder).build());
 
         // 3. Assert
         Assertions.assertEquals(expectedModels,
@@ -694,7 +691,7 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
 
         // 2. Act
         final Page<CarCard> secondPage = dao.searchCarCards(browseCriteria()
-                .maxPrice(new BigDecimal("50.00")).sortBy("price").sortDirection("asc")
+                .maxPrice(new BigDecimal("50.00")).sortOrder(SortOrder.PRICE_ASC)
                 .page(1).uiPageSize(2)
                 .build());
 

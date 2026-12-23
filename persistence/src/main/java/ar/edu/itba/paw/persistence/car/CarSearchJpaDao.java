@@ -30,6 +30,7 @@ import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.PriceMarketPosition;
 import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 
@@ -42,12 +43,6 @@ import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 public class CarSearchJpaDao implements CarSearchDao {
 
     private static final ZoneId WALL_ZONE = AppTimezone.WALL_ZONE;
-
-    private static final Map<String, String> CAR_BROWSE_SORT_COLUMNS = Map.of(
-            "price",  "from_price.min_price",
-            "date",   "c.created_at",
-            "rating", "c.rating_avg"
-    );
 
     @PersistenceContext
     private EntityManager em;
@@ -102,7 +97,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     @Override
     public Page<CarCard> searchCarCards(final CarSearchCriteria criteria) {
         return loadCarCardsPage(
-                buildCarBrowseOrderBy(criteria.getSortBy(), criteria.getSortDirection()),
+                buildCarBrowseOrderBy(criteria.getSortOrder()),
                 criteria.getPage(), criteria.getUiPageSize(),
                 criteria.getBrowseWallDate(), criteria);
     }
@@ -509,15 +504,14 @@ public class CarSearchJpaDao implements CarSearchDao {
         return LocalDate.now(clock.withZone(WALL_ZONE));
     }
 
-    private static String buildCarBrowseOrderBy(final String sortBy, final String sortDirection) {
-        final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
-        if ("name".equals(sortBy)) {
-            return "LOWER(cb.name) " + dir + ", LOWER(cm.name) " + dir + ", c.id ASC";
-        }
-        final String col = CAR_BROWSE_SORT_COLUMNS.getOrDefault(sortBy, "c.created_at");
-        if ("rating".equals(sortBy)) {
-            return col + " " + dir + " NULLS LAST, c.created_at DESC, c.id ASC";
-        }
-        return col + " " + dir + ", c.id ASC";
+    private static String buildCarBrowseOrderBy(final SortOrder sortOrder) {
+        return switch (sortOrder) {
+            case NEWEST -> "c.created_at DESC, c.id ASC";
+            case OLDEST -> "c.created_at ASC, c.id ASC";
+            case PRICE_ASC -> "from_price.min_price ASC, c.id ASC";
+            case PRICE_DESC -> "from_price.min_price DESC, c.id ASC";
+            case RATING_DESC -> "c.rating_avg DESC NULLS LAST, c.created_at DESC, c.id ASC";
+            case NAME_ASC -> "LOWER(cb.name) ASC, LOWER(cm.name) ASC, c.id ASC";
+        };
     }
 }

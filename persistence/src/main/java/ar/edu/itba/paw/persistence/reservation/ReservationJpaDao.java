@@ -31,6 +31,7 @@ import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.persistence.car.CarCoverPictures;
 import ar.edu.itba.paw.persistence.support.NativeRows;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
@@ -365,7 +366,7 @@ public class ReservationJpaDao implements ReservationDao {
                 + "JOIN cars c ON c.id = r.car_id "
                 + "WHERE r.rider_id = :riderId ");
         appendReservationFilters(idSql, listParams, criteria);
-        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortOrder()))
              .append(" LIMIT :limit OFFSET :offset");
         final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
         return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
@@ -445,7 +446,7 @@ public class ReservationJpaDao implements ReservationDao {
                 + "JOIN cars c ON c.id = r.car_id "
                 + "WHERE c.owner_id = :ownerId ");
         appendReservationFilters(idSql, listParams, criteria);
-        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortOrder()))
              .append(" LIMIT :limit OFFSET :offset");
         final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
         return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
@@ -773,7 +774,7 @@ public class ReservationJpaDao implements ReservationDao {
                         + "JOIN cars c ON c.id = r.car_id "
                         + "WHERE 1=1 ");
         appendReservationFilters(idSql, listParams, criteria);
-        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortBy(), criteria.getSortDirection()))
+        idSql.append("ORDER BY ").append(buildReservationOrderBy(criteria.getSortOrder()))
                 .append(" LIMIT :limit OFFSET :offset");
         final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
         return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
@@ -830,15 +831,14 @@ public class ReservationJpaDao implements ReservationDao {
         });
     }
 
-    private static String buildReservationOrderBy(final String sortBy, final String sortDirection) {
-        final String dir = "asc".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
-        if ("price".equals(sortBy)) {
-            return "r.total_price " + dir + ", r.id DESC";
-        } else if ("rating".equals(sortBy)) {
-            return "c.rating_avg " + dir + " NULLS LAST, r.id DESC";
-        } else {
-            return "r.created_at " + dir + ", r.id DESC";
-        }
+    private static String buildReservationOrderBy(final SortOrder sortOrder) {
+        return switch (sortOrder) {
+            case OLDEST -> "r.created_at ASC, r.id DESC";
+            case PRICE_ASC -> "r.total_price ASC, r.id DESC";
+            case PRICE_DESC -> "r.total_price DESC, r.id DESC";
+            // A reservation list offers no order by rating or by name.
+            case NEWEST, RATING_DESC, NAME_ASC -> "r.created_at DESC, r.id DESC";
+        };
     }
 
     /**

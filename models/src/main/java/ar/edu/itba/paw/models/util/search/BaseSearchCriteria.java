@@ -27,8 +27,7 @@ public abstract class BaseSearchCriteria {
     private final BigDecimal minPrice;
     private final BigDecimal maxPrice;
     private final MinimumRating minimumRating;
-    private final String sortBy;
-    private final String sortDirection;
+    private final SortOrder sortOrder;
 
     protected BaseSearchCriteria(
             final int page,
@@ -39,8 +38,7 @@ public abstract class BaseSearchCriteria {
             final BigDecimal minPrice,
             final BigDecimal maxPrice,
             final List<MinimumRating> minimumRatings,
-            final String sortBy,
-            final String sortDirection) {
+            final SortOrder sortOrder) {
         this.page = Math.max(0, page);
         this.pageSize = pageSize > 0 ? pageSize : MIN_PAGE_SIZE;
         this.carTypes = distinct(carTypes);
@@ -49,8 +47,7 @@ public abstract class BaseSearchCriteria {
         this.minPrice = minPrice;
         this.maxPrice = maxPrice;
         this.minimumRating = distinct(minimumRatings).stream().min(Comparator.naturalOrder()).orElse(null);
-        this.sortBy = sortBy != null ? sortBy : "date";
-        this.sortDirection = "asc".equalsIgnoreCase(sortDirection) ? "asc" : "desc";
+        this.sortOrder = sortOrder != null ? sortOrder : SortOrder.NEWEST;
     }
 
     public int getPage() {
@@ -86,12 +83,8 @@ public abstract class BaseSearchCriteria {
         return Optional.ofNullable(minimumRating);
     }
 
-    public String getSortBy() {
-        return sortBy;
-    }
-
-    public String getSortDirection() {
-        return sortDirection;
+    public SortOrder getSortOrder() {
+        return sortOrder;
     }
 
     private static <E> List<E> distinct(final List<E> values) {
