@@ -67,7 +67,11 @@ public interface CarDao {
     /** Admin-only: paginated catalog filtered by {@code statuses} (empty means every status). */
     Page<Car> findAllCarsPaginated(Collection<Car.Status> statuses, int page, int pageSize);
 
-    /** All cars whose catalog model id is one of {@code modelIds}, by ascending id: the order to lock them in. */
+    /**
+     * All cars whose catalog model id is one of {@code modelIds}, by ascending id: the order to lock them in. Each
+     * comes with its owner, which stays loaded when {@link #getCarByIdForUpdate} re-reads the car in the same
+     * transaction: mailing the owners afterwards costs no query per car, only the lock of each row.
+     */
     List<Car> findCarsByModelIds(Collection<Long> modelIds);
 
     /**

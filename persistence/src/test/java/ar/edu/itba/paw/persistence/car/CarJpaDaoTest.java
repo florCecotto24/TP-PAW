@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
+import org.hibernate.Hibernate;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -640,6 +641,20 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert — the locking read sees the current row, not the stale cached value.
         Assertions.assertEquals(Car.Status.PAUSED, locked.getStatus());
+    }
+
+    @Test
+    void testGetCarByIdForUpdateKeepsTheOwnerLoadedByFindCarsByModelIds() {
+        // 1. Arrange — approving or rejecting a model lists its cars, locks them and then mails each owner
+        final long modelId = insertModel("Fiat", "Cronos");
+        insertCar(ownerId, "LCK010", modelId, 2021, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long carId = dao.findCarsByModelIds(List.of(modelId)).get(0).getId();
+
+        // 2. Act
+        final Car locked = dao.getCarByIdForUpdate(carId).orElseThrow();
+
+        // 3. Assert — an owner left as an unloaded proxy would cost one query per car
+        Assertions.assertTrue(Hibernate.isInitialized(locked.getOwner()));
     }
 
     /** An ACTIVE car already loaded into the persistence context. */
