@@ -21,7 +21,7 @@ function ForgotPasswordProbe() {
 describe('LoginPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    act(() => useSessionStore.setState({ status: 'anonymous' }));
+    act(() => useSessionStore.setState({ status: 'anonymous', error: null }));
   });
 
   it('testAnAuthenticatedSessionGoesBackToWhereItCameFrom', async () => {
@@ -40,6 +40,17 @@ describe('LoginPage', () => {
 
     // 3.Assert
     expect(await screen.findByText('profile screen')).toBeTruthy();
+  });
+
+  it('testAFailureOfAnotherScreenDoesNotReadAsARejectedLogin', () => {
+    // 1.Arrange — e.g. a wrong verification code, before following the link to sign in
+    useSessionStore.setState({ status: 'error', error: 'invalid_credentials' });
+
+    // 2.Act
+    render(<MemoryRouter initialEntries={['/login']}><LoginPage /></MemoryRouter>);
+
+    // 3.Assert
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   async function signInAnswered(status: number, code: string, headers: Record<string, string>, state?: { from: string }) {

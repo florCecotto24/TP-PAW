@@ -51,7 +51,7 @@ export default function LoginPage() {
       await login(email, password);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      // The store leaves status==='error'; except for these two cases, show a generic auth message.
+      // Except for these two cases, show a generic auth message.
       const resetRequired = err instanceof ApiError && err.code === 'password_reset_required';
       const rateLimited = err instanceof ApiError && err.status === 429;
       if (resetRequired) setResetEmail(email.trim());
@@ -73,9 +73,9 @@ export default function LoginPage() {
           <div className="ry-glass-flat rounded-4 p-4 p-md-5">
             <h1 className="h4 mb-4">{t('auth.login.title')}</h1>
 
-            {(error || status === 'error') && (
+            {error !== null && (
               <Alert variant="danger" role="alert">
-                {error ?? t('auth.login.failed')}
+                {error}
                 {resetEmail !== null && (
                   <>
                     {' '}
