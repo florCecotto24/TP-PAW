@@ -2385,8 +2385,9 @@ paths:
       tags: [catalog]
       summary: Detalle de marca
       description: >
-        Marcas validadas son públicas. Marcas pendientes (`validated = false`) las ven un admin y el dueño
-        de un auto de esa marca; para el resto de callers la API responde 404 (mismo cuerpo que marca inexistente).
+        Marcas validadas y pendientes (`validated = false`) se pueden leer por su dirección. Las listas siguen
+        devolviendo sólo marcas validadas salvo `validated=false` o `pendingModels=true` (solo admin). Responde
+        404 únicamente si la marca no existe.
       security: []
       responses:
         "200":
@@ -2442,8 +2443,8 @@ paths:
         Un modelo no existe sin su marca: su única URN es `/brands/{id}/models/{modelId}` y no hay una
         colección de modelos fuera de la marca. Devuelve los modelos validados o, con `validated=false`
         (solo admin), los pendientes. Siempre paginada (`page` / `pageSize`, headers `Link` +
-        `X-Total-Count`) y ordenada por nombre. Una marca pendiente da 404 a quien no puede leerla (mismas
-        reglas que `GET /brands/{id}`), igual que una inexistente.
+        `X-Total-Count`) y ordenada por nombre. Una marca inexistente responde 404; una marca pendiente sin
+        modelos validados responde 204.
 
         **Representación embebida (patrón B):** catálogo de referencia; cada
         `ModelDto` incluye `links.self`.
@@ -2512,9 +2513,9 @@ paths:
       tags: [catalog]
       summary: Detalle de modelo (URN canónica)
       description: >
-        Modelos validados son públicos. Modelos pendientes (`validated = false`) los ven un admin y el dueño
-        de un auto de ese modelo; para el resto de callers la API responde 404 (mismo cuerpo que modelo inexistente).
-        Un modelo pedido bajo otra marca también es 404.
+        Modelos validados y pendientes (`validated = false`) se pueden leer por su dirección. Las listas siguen
+        devolviendo sólo modelos validados salvo `validated=false` (solo admin). Responde 404 si el modelo no
+        existe o se pide bajo otra marca.
         Un auto lleva los links `model`, `brand` y `price-insight` siempre que tiene modelo, también pendiente.
       security: []
       responses:
@@ -2577,7 +2578,7 @@ paths:
         validado, dueño no bloqueado, con disponibilidad activa). Sin `excludeCar`, de todos,
         si son al menos dos; con `excludeCar` (URN de un auto del modelo), de los demás, para
         comparar ese auto con ellos. 204 si no alcanzan.
-        Un modelo pendiente responde 404 a quien no puede leerlo, como `GET /brands/{id}/models/{modelId}`.
+        Un modelo pendiente no tiene autos comparables validados, por lo que responde 204.
         `excludeCar` tiene que ser un auto que el caller puede leer (mismas reglas que
         `GET /cars/{id}`); uno oculto responde el mismo 404 que uno inexistente.
       parameters:

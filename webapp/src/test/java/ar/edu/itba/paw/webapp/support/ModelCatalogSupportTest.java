@@ -1,9 +1,10 @@
 package ar.edu.itba.paw.webapp.support;
 
+import java.util.List;
 import java.util.Optional;
 
+import javax.ws.rs.core.Response;
 
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
@@ -54,9 +56,7 @@ class ModelCatalogSupportTest {
     @BeforeEach
     void setUp() {
         support = new ModelCatalogSupport(
-                carModelService, carMarketInsightService, adminService,
-                new CatalogResourceAccess(
-                        carBrandService, carModelService, carService, new CurrentUserResolver()),
+                carBrandService, carModelService, carMarketInsightService, adminService,
                 new CarResourceAccess(carService, reservationService, reservationAvailabilityService));
     }
 
@@ -119,13 +119,27 @@ class ModelCatalogSupportTest {
     }
 
     @Test
-    void testListModelsHidesAPendingBrandFromNonAdmins() {
-        // 1.Arrange: the brand exists but is pending, and nobody is signed in
-        SecurityContextHolder.clearContext();
+    void testListModelsReturnsNoContentForAPendingBrandWithoutValidatedModels() {
+        // 1.Arrange
         Mockito.when(carBrandService.findById(3L))
                 .thenReturn(Optional.of(CarBrand.builder().id(3L).name("Fiat").validated(false).build()));
+        Mockito.when(carModelService.findPage(3L, true, 0, 10))
+                .thenReturn(new Page<>(List.of(), 1, 10, 0));
 
-        // 2.Act / 3.Assert: the same 404 as a brand that does not exist
+        // 2.Act
+        final Response response = support.listModels(
+                3L, null, PaginationParams.resolve(1, null, 10, 10), null);
+
+        // 3.Assert
+        Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void testListModelsThrowsNotFoundForAMissingBrand() {
+        // 1.Arrange
+        Mockito.when(carBrandService.findById(3L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> support.listModels(
                 3L, null, PaginationParams.resolve(1, null, 10, 10), null));
     }

@@ -79,7 +79,6 @@ public class BrandController {
     @GET
     @Path("/{id}")
     @Produces(VndMediaType.BRAND_V1_JSON)
-    @PreAuthorize("@catalogResourceAccess.canViewBrandById(#id)")
     public Response getBrand(@PathParam("id") final long id) {
         return brandCatalogSupport.getBrand(id, uriInfo);
     }

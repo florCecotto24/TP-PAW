@@ -157,11 +157,11 @@ class ModelPriceInsightHttpTest {
 
     @ParameterizedTest
     @CsvSource({
-        "," + HttpServletResponse.SC_NOT_FOUND,
-        STRANGER + "," + HttpServletResponse.SC_NOT_FOUND,
+        "," + HttpServletResponse.SC_NO_CONTENT,
+        STRANGER + "," + HttpServletResponse.SC_NO_CONTENT,
         OWNER + "," + HttpServletResponse.SC_NO_CONTENT,
         ADMIN + "," + HttpServletResponse.SC_NO_CONTENT})
-    void testTheStatisticsOfAPendingModelAreForWhoCanReadIt(final String email, final int expectedStatus)
+    void testTheStatisticsOfAPendingModelAreNoContentForEveryone(final String email, final int expectedStatus)
             throws Exception {
         // 1.Arrange — a car of a pending model
 

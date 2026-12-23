@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.webapp.controller.catalog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 import javax.servlet.Filter;
@@ -11,6 +13,7 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +27,8 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.util.StreamUtils;
 import org.springframework.web.context.WebApplicationContext;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
@@ -39,6 +44,7 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 })
 class PendingCatalogHttpTest {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String OWNER = "owner@example.com";
     private static final String STRANGER = "stranger@example.com";
     private static final String ADMIN = "admin@example.com";
@@ -85,12 +91,8 @@ class PendingCatalogHttpTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-        "," + HttpServletResponse.SC_NOT_FOUND,
-        STRANGER + "," + HttpServletResponse.SC_NOT_FOUND,
-        OWNER + "," + HttpServletResponse.SC_OK,
-        ADMIN + "," + HttpServletResponse.SC_OK})
-    void testAPendingModelIsForItsCarOwnerAndAdmins(final String email, final int expectedStatus) throws Exception {
+    @CsvSource({",", STRANGER, OWNER, ADMIN})
+    void testAPendingModelIsReadableByUriForEveryone(final String email) throws Exception {
         // 1.Arrange
         final long modelId = jdbcTemplate.queryForObject("SELECT id FROM car_models WHERE name = 'Waiting'", Long.class);
 
@@ -98,16 +100,13 @@ class PendingCatalogHttpTest {
         final MockHttpServletResponse response = get(concrete("/brands/{brand}/models/" + modelId), VndMediaType.MODEL_V1_JSON, email);
 
         // 3.Assert
-        assertEquals(expectedStatus, response.getStatus());
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertFalse(JSON.readTree(response.getContentAsString()).get("validated").asBoolean());
     }
 
     @ParameterizedTest
-    @CsvSource({
-        "," + HttpServletResponse.SC_NOT_FOUND,
-        STRANGER + "," + HttpServletResponse.SC_NOT_FOUND,
-        OWNER + "," + HttpServletResponse.SC_OK,
-        ADMIN + "," + HttpServletResponse.SC_OK})
-    void testAPendingBrandIsForItsCarOwnerAndAdmins(final String email, final int expectedStatus) throws Exception {
+    @CsvSource({",", STRANGER, OWNER, ADMIN})
+    void testAPendingBrandIsReadableByUriForEveryone(final String email) throws Exception {
         // 1.Arrange
         final long brandId = jdbcTemplate.queryForObject("SELECT id FROM car_brands WHERE name = 'Proposed'", Long.class);
 
@@ -115,7 +114,50 @@ class PendingCatalogHttpTest {
         final MockHttpServletResponse response = get("/brands/" + brandId, VndMediaType.BRAND_V1_JSON, email);
 
         // 3.Assert
-        assertEquals(expectedStatus, response.getStatus());
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertFalse(JSON.readTree(response.getContentAsString()).get("validated").asBoolean());
+    }
+
+    @Test
+    void testACreatedBrandIsReadableAtItsLocationForCreatorAndAnonymous() throws Exception {
+        // 1.Arrange
+        final MockHttpServletResponse created = api.post(
+                "/brands", VndMediaType.BRAND_V1_JSON, "{\"name\":\"NewBrand\"}",
+                VndMediaType.BRAND_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+        assertEquals(HttpServletResponse.SC_CREATED, created.getStatus());
+        final String path = URI.create(created.getHeader("Location")).getPath().replaceFirst("^.*/api", "");
+
+        // 2.Act
+        final MockHttpServletResponse byCreator = get(path, VndMediaType.BRAND_V1_JSON, STRANGER);
+        final MockHttpServletResponse anonymous = get(path, VndMediaType.BRAND_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, byCreator.getStatus());
+        assertFalse(JSON.readTree(byCreator.getContentAsString()).get("validated").asBoolean());
+        assertEquals(HttpServletResponse.SC_OK, anonymous.getStatus());
+        assertFalse(JSON.readTree(anonymous.getContentAsString()).get("validated").asBoolean());
+    }
+
+    @Test
+    void testACreatedModelIsReadableAtItsLocationForCreatorAndAnonymous() throws Exception {
+        // 1.Arrange
+        final long brandId = jdbcTemplate.queryForObject("SELECT id FROM car_brands WHERE name = 'Proposed'", Long.class);
+        final MockHttpServletResponse created = api.post(
+                "/brands/" + brandId + "/models", VndMediaType.MODEL_V1_JSON,
+                "{\"name\":\"NewModel\",\"type\":\"sedan\"}",
+                VndMediaType.MODEL_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+        assertEquals(HttpServletResponse.SC_CREATED, created.getStatus());
+        final String path = URI.create(created.getHeader("Location")).getPath().replaceFirst("^.*/api", "");
+
+        // 2.Act
+        final MockHttpServletResponse byCreator = get(path, VndMediaType.MODEL_V1_JSON, STRANGER);
+        final MockHttpServletResponse anonymous = get(path, VndMediaType.MODEL_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, byCreator.getStatus());
+        assertFalse(JSON.readTree(byCreator.getContentAsString()).get("validated").asBoolean());
+        assertEquals(HttpServletResponse.SC_OK, anonymous.getStatus());
+        assertFalse(JSON.readTree(anonymous.getContentAsString()).get("validated").asBoolean());
     }
 
     @ParameterizedTest

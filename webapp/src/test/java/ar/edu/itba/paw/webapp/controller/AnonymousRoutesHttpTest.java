@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.List;
@@ -316,7 +317,7 @@ class AnonymousRoutesHttpTest {
     }
 
     @Test
-    void testAPendingBrandIsNotFoundWithoutASession() throws Exception {
+    void testAPendingBrandIsReadableWithoutASession() throws Exception {
         // 1.Arrange — a brand proposed while publishing a car, not yet validated
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Pending', FALSE)");
         final long brandId = jdbcTemplate.queryForObject(
@@ -326,11 +327,12 @@ class AnonymousRoutesHttpTest {
         final MockHttpServletResponse response = api.get("/brands/" + brandId, VndMediaType.BRAND_V1_JSON, null);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"validated\":false"));
     }
 
     @Test
-    void testAPendingModelIsNotFoundWithoutASession() throws Exception {
+    void testAPendingModelIsReadableWithoutASession() throws Exception {
         // 1.Arrange — a model proposed under the validated brand of setUp
         jdbcTemplate.update("INSERT INTO car_models (brand_id, name, validated, type)"
                 + " SELECT id, 'Pending', FALSE, 'SEDAN' FROM car_brands WHERE name = 'Sweep'");
@@ -343,7 +345,8 @@ class AnonymousRoutesHttpTest {
                 api.get("/brands/" + brandId + "/models/" + modelId, VndMediaType.MODEL_V1_JSON, null);
 
         // 3.Assert
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"validated\":false"));
     }
 
     /** A body Jersey cannot read gets a 415 before any code asks who is calling, so an open write shows. */

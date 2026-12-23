@@ -11,10 +11,12 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
 import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
 import ar.edu.itba.paw.services.user.AdminService;
@@ -32,23 +34,23 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 @Component
 public final class ModelCatalogSupport {
 
+    private final CarBrandService carBrandService;
     private final CarModelService carModelService;
     private final CarMarketInsightService carMarketInsightService;
     private final AdminService adminService;
-    private final CatalogResourceAccess catalogResourceAccess;
     private final CarResourceAccess carResourceAccess;
 
     @Autowired
     public ModelCatalogSupport(
+            final CarBrandService carBrandService,
             final CarModelService carModelService,
             final CarMarketInsightService carMarketInsightService,
             final AdminService adminService,
-            final CatalogResourceAccess catalogResourceAccess,
             final CarResourceAccess carResourceAccess) {
+        this.carBrandService = carBrandService;
         this.carModelService = carModelService;
         this.carMarketInsightService = carMarketInsightService;
         this.adminService = adminService;
-        this.catalogResourceAccess = catalogResourceAccess;
         this.carResourceAccess = carResourceAccess;
     }
 
@@ -61,7 +63,7 @@ public final class ModelCatalogSupport {
             final Boolean validated,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        catalogResourceAccess.requireViewableBrand(brandId);
+        carBrandService.findById(brandId).orElseThrow(() -> new CarBrandNotFoundException(brandId));
         final Page<CarModel> modelPage = carModelService.findPage(
                 brandId, !Boolean.FALSE.equals(validated), paging.getZeroBasedPage(), paging.getPageSize());
         final List<ModelDto> dtos = modelPage.getContent().stream()
@@ -95,7 +97,7 @@ public final class ModelCatalogSupport {
         return requireModel(ids.brandId(), ids.modelId()).getId();
     }
 
-    /** Pending models are hidden from non-admins by {@code @PreAuthorize} on the resource. */
+    /** Validated and pending models are readable by their URI; collections hide pending ones except for admins. */
     public Response getModel(final long brandId, final long modelId, final UriInfo uriInfo) {
         return Response.ok(ModelDto.from(requireModel(brandId, modelId), uriInfo)).build();
     }

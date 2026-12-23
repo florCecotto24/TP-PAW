@@ -19,8 +19,8 @@ public final class CarLinks {
 
     /**
      * Links of a car entity. {@code links.model} and {@code links.brand} are there whenever the car has a model,
-     * also a pending one: who may read it is decided by the catalog resources. {@code links.cover} is the canonical
-     * URN of its cover picture ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
+     * validated or pending. {@code links.cover} is the canonical URN of its cover picture
+     * ({@code /cars/{id}/pictures/{pictureId}}); it is omitted when the car has no picture.
      */
     public static CarLinksDto forCar(final Car car, final Long coverPictureId, final UriInfo uriInfo) {
         final CarBuilder builder = car(car.getId(), car.getOwnerId(), uriInfo)

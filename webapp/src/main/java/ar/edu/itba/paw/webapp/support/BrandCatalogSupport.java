@@ -66,7 +66,7 @@ public final class BrandCatalogSupport {
         return Response.created(location).entity(BrandDto.from(brand, uriInfo)).build();
     }
 
-    /** Pending brands are hidden from non-admins by {@code @PreAuthorize} on the resource. */
+    /** Validated and pending brands are readable by their URI; collections hide pending ones except for admins. */
     public Response getBrand(final long id, final UriInfo uriInfo) {
         final CarBrand brand = carBrandService.findById(id)
                 .orElseThrow(() -> new CarBrandNotFoundException(id));

@@ -82,7 +82,6 @@ public class ModelController {
     @GET
     @Path("/{modelId}")
     @Produces(VndMediaType.MODEL_V1_JSON)
-    @PreAuthorize("@catalogResourceAccess.canViewModelById(#brandId, #modelId)")
     public Response getModel(
             @PathParam("id") final long brandId,
             @PathParam("modelId") final long modelId) {
@@ -92,7 +91,6 @@ public class ModelController {
     @GET
     @Path("/{modelId}/price-insight")
     @Produces(VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON)
-    @PreAuthorize("@catalogResourceAccess.canViewModelById(#brandId, #modelId)")
     public Response priceInsight(
             @PathParam("id") final long brandId,
             @PathParam("modelId") final long modelId,
