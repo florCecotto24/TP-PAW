@@ -156,16 +156,14 @@ class CarPublishHttpTest {
     void testPublishingWithTheUrnOfAModelAnswersTheCarWithThatModelAndItsCover() throws Exception {
         // 1.Arrange
         completeTheOwner();
-        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Fiat', TRUE)", MODEL_ID);
-        jdbcTemplate.update("INSERT INTO car_models (id, brand_id, name, validated, type)"
-                + " VALUES (?, ?, 'Cronos', TRUE, 'SEDAN')", MODEL_ID, MODEL_ID);
+        insertTheModel();
 
         // 2.Act
-        final MockHttpServletResponse response = publishWithAPhoto("/brands/" + MODEL_ID + "/models/" + MODEL_ID);
+        final MockHttpServletResponse response = publishWithAPhoto(publishedCar());
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
-        final JsonNode car = MAPPER.readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        final JsonNode car = json(response);
         assertEquals("Cronos", car.get("modelName").asText());
         assertEquals("ABC123", car.get("plate").asText());
         assertEquals(response.getHeader("Location"), car.at("/links/self").asText());
@@ -179,11 +177,45 @@ class CarPublishHttpTest {
         completeTheOwner();
 
         // 2.Act
-        final MockHttpServletResponse response = publishWithAPhoto("/brands/" + MODEL_ID + "/models/" + MODEL_ID);
+        final MockHttpServletResponse response = publishWithAPhoto(publishedCar());
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "cars"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"text/plain, a policy", "application/pdf, not a pdf"})
+    void testPublishingWithAnInsuranceThatIsNotADocumentIsRejected(final String contentType, final String content)
+            throws Exception {
+        // 1.Arrange
+        completeTheOwner();
+        insertTheModel();
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                publishWithAPhoto(publishedCar(), part("insurance", contentType, content));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("car.insurance.invalid", json(response).path("code").asText());
+        assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "cars"));
+    }
+
+    @Test
+    void testPublishingWithAnInsuranceKeepsItAndPutsTheCarOnTheMarket() throws Exception {
+        // 1.Arrange
+        completeTheOwner();
+        insertTheModel();
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                publishWithAPhoto(publishedCar(), part("insurance", "application/pdf", "%PDF-1.4 policy"));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(
+                jdbcTemplate, "cars", "status = 'active' AND insurance_file_id IS NOT NULL"));
     }
 
     /** The CBU and the identity document that publishing asks for. */
@@ -196,14 +228,30 @@ class CarPublishHttpTest {
                 "0".repeat(22));
     }
 
-    private MockHttpServletResponse publishWithAPhoto(final String modelUri) throws Exception {
+    /** The model {@link #publishedCar} asks for. */
+    private void insertTheModel() {
+        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (?, 'Fiat', TRUE)", MODEL_ID);
+        jdbcTemplate.update("INSERT INTO car_models (id, brand_id, name, validated, type)"
+                + " VALUES (?, ?, 'Cronos', TRUE, 'SEDAN')", MODEL_ID, MODEL_ID);
+    }
+
+    private static String publishedCar() {
+        return "{\"modelUri\": \"/brands/" + MODEL_ID + "/models/" + MODEL_ID + "\", \"plate\": \"ABC123\","
+                + " \"year\": 2020, \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}";
+    }
+
+    private static String part(final String name, final String contentType, final String content) {
+        return "--" + BOUNDARY + "\r\n"
+                + "Content-Disposition: form-data; name=\"" + name + "\"; filename=\"" + name + "\"\r\n"
+                + "Content-Type: " + contentType + "\r\n\r\n"
+                + content + "\r\n";
+    }
+
+    private MockHttpServletResponse publishWithAPhoto(final String car, final String... otherParts) throws Exception {
         final ByteArrayOutputStream photo = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", photo);
         final ByteArrayOutputStream body = new ByteArrayOutputStream();
-        body.write(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"car\"; filename=\"car\"\r\n"
-                + "Content-Type: application/json\r\n\r\n"
-                + "{\"modelUri\": \"" + modelUri + "\", \"plate\": \"ABC123\", \"year\": 2020,"
-                + " \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}\r\n"
+        body.write((part("car", "application/json", car) + String.join("", otherParts)
                 + "--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"pictures\"; filename=\"photo.png\"\r\n"
                 + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
         body.write(photo.toByteArray());
@@ -223,11 +271,14 @@ class CarPublishHttpTest {
                 request -> request.addHeader("Accept-Language", language));
     }
 
+    private static JsonNode json(final MockHttpServletResponse response) throws Exception {
+        return MAPPER.readTree(response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
     /** A field with two errors shows both, joined. */
     private static Map<String, String> errorsByField(final MockHttpServletResponse response) throws Exception {
         final Map<String, String> errors = new TreeMap<>();
-        for (final JsonNode error
-                : MAPPER.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("errors")) {
+        for (final JsonNode error : json(response).path("errors")) {
             errors.merge(error.path("field").asText(), error.path("message").asText(),
                     (first, second) -> first + " | " + second);
         }

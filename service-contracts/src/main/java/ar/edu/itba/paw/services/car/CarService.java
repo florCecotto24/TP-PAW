@@ -26,7 +26,8 @@ public interface CarService {
      * Creates a car (linked to the given catalog model), saves its pictures, and optionally stores an
      * insurance document in one transaction (step 1 of the two-step publish flow). Duplicate plate
      * check is performed here. When {@code insuranceData} is {@code null}/empty the car is created in
-     * {@link Car.Status#LACK_DOC}; otherwise it stays {@link Car.Status#ACTIVE}.
+     * {@link Car.Status#LACK_DOC}; otherwise it stays {@link Car.Status#ACTIVE}. An insurance that is
+     * not an image nor a PDF is rejected, as when it is uploaded later, and no car is created.
      * {@code description} is optional free-text (max 200 chars) and may be {@code null}.
      * {@code year} is optional manufacture year (1886 .. current year).
      */

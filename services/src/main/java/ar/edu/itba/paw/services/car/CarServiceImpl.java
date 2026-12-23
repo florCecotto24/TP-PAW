@@ -54,7 +54,6 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingCbuOwnerEmailPayload;
 import ar.edu.itba.paw.models.email.listing.CarPausedMissingIdentityOwnerEmailPayload;
 import ar.edu.itba.paw.models.security.UserRole;
-import ar.edu.itba.paw.models.util.media.ContentTypes;
 import ar.edu.itba.paw.models.util.rules.CbuRules;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarDao;
@@ -185,16 +184,20 @@ public class CarServiceImpl implements CarService {
                 || !carGalleryMediaService.hasNonEmptyImageUpload(galleryMedia)) {
             throw new CarValidationException(MessageKeys.CAR_GALLERY_PICTURES_REQUIRED);
         }
+        final boolean withInsurance = insuranceData != null && insuranceData.length > 0;
+        if (withInsurance) {
+            carListingPolicyService.assertInsurancePayloadValid(insuranceContentType, insuranceData);
+        }
         final Car car = insertCar(ownerId, plate, carModelId, year, powertrain, transmission);
         if (description != null && !description.isBlank()) {
             car.setDescription(description.strip());
         }
         carGalleryMediaService.attachGalleryMedia(ownerId, car.getId(), galleryMedia, 1);
-        if (insuranceData != null && insuranceData.length > 0) {
+        if (withInsurance) {
             final StoredFile stored = storedFileService.create(
                     ownerId,
                     insuranceFilename != null ? insuranceFilename : "insurance",
-                    ContentTypes.orGeneric(insuranceContentType),
+                    insuranceContentType,
                     insuranceData);
             // Dirty-check the managed entity — avoid PESSIMISTIC_WRITE find on a row that may
             // not be flushed yet (StaleObjectStateException right after createCar).

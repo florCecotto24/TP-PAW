@@ -1036,7 +1036,12 @@ paths:
                 pictures:
                   type: array
                   items: { type: string, format: binary }
-                insurance: { type: string, format: binary }
+                insurance:
+                  type: string
+                  format: binary
+                  description: >-
+                    Opcional: PDF o imagen (JPEG, PNG, GIF o WebP). Otro archivo da 400
+                    (`car.insurance.invalid`) y el auto no se crea.
       responses:
         "201":
           description: Auto publicado.
