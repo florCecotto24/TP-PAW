@@ -40,10 +40,9 @@ class CarAvailabilityPolicyTest {
 
     @Test
     void testConstructorFallsBackToLegacyKeyWhenNewKeyMissing() {
-        // 1.Arrange: leave NEW_KEY unstubbed (resolves to null) so the SUT falls back to LEGACY_KEY.
-        // lenient() avoids strict-stubs flagging the LEGACY_KEY stub as a potential problem on the
-        // NEW_KEY call that returns null.
-        Mockito.lenient().when(environment.getProperty(LEGACY_KEY, Integer.class)).thenReturn(60);
+        // 1.Arrange
+        Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(null);
+        Mockito.when(environment.getProperty(LEGACY_KEY, Integer.class)).thenReturn(60);
 
         // 2.Act
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);

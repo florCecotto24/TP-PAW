@@ -53,7 +53,6 @@ class CarGalleryMediaServiceImplTest {
     void setUp() {
         service = new CarGalleryMediaServiceImpl(
                 imageService, storedFileService, carPictureService, carService, carGalleryUploadPolicy);
-        Mockito.lenient().when(carGalleryUploadPolicy.getMaxItems()).thenReturn(8);
         final Car car = Car.builder()
                 .id(CAR_ID)
                 .owner(User.identities(OWNER_ID, "o@test.com", "O", "O"))
@@ -64,6 +63,10 @@ class CarGalleryMediaServiceImplTest {
         Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.of(car));
     }
 
+    private void givenAGalleryOfUpToEightItems() {
+        Mockito.when(carGalleryUploadPolicy.getMaxItems()).thenReturn(8);
+    }
+
     private void givenThePngIsStored() {
         Mockito.when(imageService.createImage("car.png", "image/png", PNG))
                 .thenReturn(Image.identified(IMAGE_ID, "car.png", "image/png", PNG));
@@ -72,6 +75,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaPlacesThePictureAfterTheLastOne() {
         // 1. Arrange — the gallery already has pictures up to order 3.
+        givenAGalleryOfUpToEightItems();
         givenThePngIsStored();
         final CarPicture expected = Mockito.mock(CarPicture.class);
         Mockito.when(carPictureService.findMaxDisplayOrderByCarId(CAR_ID)).thenReturn(3);
@@ -88,6 +92,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaStartsAtOneOnAnEmptyGallery() {
         // 1. Arrange — no pictures yet (the service answers 0 for an empty gallery).
+        givenAGalleryOfUpToEightItems();
         givenThePngIsStored();
         final CarPicture expected = Mockito.mock(CarPicture.class);
         Mockito.when(carPictureService.findMaxDisplayOrderByCarId(CAR_ID)).thenReturn(0);
@@ -104,6 +109,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaFillsTheLastPlaceOfTheGallery() {
         // 1. Arrange
+        givenAGalleryOfUpToEightItems();
         givenThePngIsStored();
         final CarPicture expected = Mockito.mock(CarPicture.class);
         Mockito.when(carPictureService.countByCarId(CAR_ID)).thenReturn(7L);
@@ -121,6 +127,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaCountsTheGalleryUnderTheLock() {
         // 1. Arrange — another upload took the last place before this one got the lock
+        givenAGalleryOfUpToEightItems();
         final AtomicLong items = new AtomicLong(7);
         Mockito.doAnswer(invocation -> {
             items.set(8);
@@ -140,6 +147,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaStoresTheVideoWithTheTypeReadFromItsBytes() {
         // 1. Arrange — the browser did not know the type of the file and sent a generic one.
+        givenAGalleryOfUpToEightItems();
         final StoredFile video = StoredFile.identified(VIDEO_ID, User.identities(OWNER_ID, "o@test.com", "O", "O"),
                 "clip.mov", "video/mp4", MP4, OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC));
         final CarPicture expected = Mockito.mock(CarPicture.class);
@@ -178,6 +186,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaRejectsAPageNamedLikeAVideo() {
         // 1. Arrange
+        givenAGalleryOfUpToEightItems();
         final GalleryMediaUpload page = new GalleryMediaUpload("page.mp4", "text/html", "<script></script>".getBytes());
 
         // 2. Act / 3. Assert
@@ -187,6 +196,7 @@ class CarGalleryMediaServiceImplTest {
     @Test
     void testAppendGalleryMediaRejectsMarkupDeclaredAsAVideo() {
         // 1. Arrange
+        givenAGalleryOfUpToEightItems();
         final GalleryMediaUpload page = new GalleryMediaUpload("clip.mp4", "video/mp4", "<script></script>".getBytes());
 
         // 2. Act / 3. Assert

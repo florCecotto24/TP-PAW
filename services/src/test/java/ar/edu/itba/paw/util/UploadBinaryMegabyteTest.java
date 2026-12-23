@@ -50,13 +50,16 @@ class UploadBinaryMegabyteTest {
         Assertions.assertEquals(1024, bytes);
     }
 
+    private void givenTheDefaultUnit() {
+        Mockito.when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_BYTES_PER_BINARY_MB, Integer.class))
+                .thenReturn(null);
+    }
+
     @Test
     void testMaxBytesFromConfiguredMegabytesUsesConfiguredValue() {
         // 1.Arrange
-        // lenient(): the SUT also calls getProperty(BYTES_PER_BINARY_MB, Integer.class) which we
-        // intentionally leave unstubbed so that the default 1 MiB unit applies — without lenient,
-        // strict-stubs flags the mb-key stub as a "potential stubbing problem" on the other call.
-        Mockito.lenient().when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, Long.class))
+        givenTheDefaultUnit();
+        Mockito.when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, Long.class))
                 .thenReturn(3L);
 
         // 2.Act
@@ -80,8 +83,8 @@ class UploadBinaryMegabyteTest {
     @Test
     void testMaxBytesFromConfiguredMegabytesAppliesDefaultWhenPropertyZeroOrNegative() {
         // 1.Arrange
-        // lenient(): see testMaxBytesFromConfiguredMegabytesUsesConfiguredValue — same rationale.
-        Mockito.lenient().when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, Long.class))
+        givenTheDefaultUnit();
+        Mockito.when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, Long.class))
                 .thenReturn(0L);
 
         // 2.Act
@@ -96,8 +99,8 @@ class UploadBinaryMegabyteTest {
     void testMaxBytesFromConfiguredMegabytesThrowsArithmeticExceptionOnOverflow() {
         // 1.Arrange
         final long huge = Long.MAX_VALUE / 2;
-        // lenient(): see testMaxBytesFromConfiguredMegabytesUsesConfiguredValue — same rationale.
-        Mockito.lenient().when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, Long.class))
+        givenTheDefaultUnit();
+        Mockito.when(environment.getProperty(UploadBinaryMegabyte.PROPERTY_MAX_IMAGE_MB, Long.class))
                 .thenReturn(huge);
 
         // 2.Act / 3.Assert

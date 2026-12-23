@@ -23,6 +23,9 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
+import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.car.BookableSegmentProjection;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.util.CarAvailabilityAddressFormatter;
@@ -48,16 +51,24 @@ public class CarAvailabilityCalendarServiceImplTest {
     private static final LocalTime CHECK_IN = LocalTime.of(10, 0);
     private static final LocalTime CHECK_OUT = LocalTime.of(18, 0);
 
+    private static Car car(final long id) {
+        return Car.builder()
+                .id(id)
+                .owner(User.identities(5L, "o@test.com", "O", "O"))
+                .plate("ABC123")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+    }
+
     private static CarAvailability buildAvailabilityWith(
             final long id, final long carId,
             final LocalDate start, final LocalDate end,
             final BigDecimal price, final LocalTime checkIn, final LocalTime checkOut,
             final String street) {
-        final Car carRef = Mockito.mock(Car.class);
-        Mockito.lenient().when(carRef.getId()).thenReturn(carId);
         return CarAvailability.builder()
                 .id(id)
-                .car(carRef)
+                .car(car(carId))
                 .startInclusive(start)
                 .endInclusive(end)
                 .dayPrice(price)
@@ -186,10 +197,8 @@ public class CarAvailabilityCalendarServiceImplTest {
     private static CarAvailability layer(
             final long id, final LocalDate start, final LocalDate end,
             final CarAvailability.Kind kind, final OffsetDateTime createdAt) {
-        final Car carRef = Mockito.mock(Car.class);
-        Mockito.lenient().when(carRef.getId()).thenReturn(CAR_ID);
         return CarAvailability.builder()
-                .id(id).car(carRef).startInclusive(start).endInclusive(end)
+                .id(id).car(car(CAR_ID)).startInclusive(start).endInclusive(end)
                 .dayPrice(PRICE).startPointStreet("Av. Centro").checkInTime(CHECK_IN).checkOutTime(CHECK_OUT)
                 .kind(kind).createdAt(createdAt)
                 .build();
@@ -257,7 +266,8 @@ public class CarAvailabilityCalendarServiceImplTest {
         // 1. Arrange
         final CarAvailability period = layer(1L, LocalDate.of(2030, 9, 1), LocalDate.of(2030, 9, 30),
                 CarAvailability.Kind.OFFERED, OLDER);
-        Mockito.when(period.getCar().isModelPendingValidation()).thenReturn(true);
+        period.getCar().setCarModel(CarModel.builder().name("Pending").validated(false).type(Car.Type.SEDAN)
+                .brand(CarBrand.builder().name("Brand").validated(true).build()).build());
         Mockito.when(carAvailabilityService.findByCarIdsEndingOnOrAfter(List.of(CAR_ID), LocalDate.of(2030, 1, 1)))
                 .thenReturn(List.of(period));
         Mockito.when(reservationService.findBlockingReservationsByCarIds(List.of(CAR_ID))).thenReturn(Map.of());

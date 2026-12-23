@@ -126,11 +126,7 @@ public class AdminServiceImplTest {
                 .emailValidated(true)
                 .build();
         Mockito.when(userService.createAdminUserWithEncodedPassword(
-                        Mockito.eq("newadmin@test.com"),
-                        Mockito.eq("New"),
-                        Mockito.eq("Admin"),
-                        Mockito.eq("HASH"),
-                        Mockito.eq(10L)))
+                        "newadmin@test.com", "New", "Admin", "HASH", 10L))
                 .thenReturn(created);
 
         // 2. Act
@@ -147,11 +143,7 @@ public class AdminServiceImplTest {
     public void testCreateAdminUserPropagatesValidationException() {
         // 1. Arrange
         Mockito.when(userService.createAdminUserWithEncodedPassword(
-                        Mockito.eq("x@test.com"),
-                        Mockito.eq("X"),
-                        Mockito.eq("Y"),
-                        Mockito.eq("HASH"),
-                        Mockito.eq(10L)))
+                        "x@test.com", "X", "Y", "HASH", 10L))
                 .thenThrow(new AdminPromoterNotAdminException());
 
         // 2. Act and 3. Assert
@@ -178,19 +170,28 @@ public class AdminServiceImplTest {
                 .build();
     }
 
-    /** Hierarchy GRANTOR → ACTING_ADMIN → PROMOTED_ADMIN, with ACTING_ADMIN as the caller. */
-    private void givenAdminHierarchy() {
-        Mockito.lenient().when(userService.getUserById(GRANTOR_ID)).thenReturn(Optional.of(admin(GRANTOR_ID, null)));
-        Mockito.lenient().when(userService.getUserById(ACTING_ADMIN_ID))
+    // Hierarchy GRANTOR → ACTING_ADMIN → PROMOTED_ADMIN, with ACTING_ADMIN as the caller.
+
+    private void givenTheActingAdmin() {
+        Mockito.when(userService.getUserById(ACTING_ADMIN_ID))
                 .thenReturn(Optional.of(admin(ACTING_ADMIN_ID, GRANTOR_ID)));
-        Mockito.lenient().when(userService.getUserById(PROMOTED_ADMIN_ID))
+    }
+
+    private void givenTheActingAdminAndTheirGrantor() {
+        givenTheActingAdmin();
+        Mockito.when(userService.getUserById(GRANTOR_ID)).thenReturn(Optional.of(admin(GRANTOR_ID, null)));
+    }
+
+    private void givenTheActingAdminAndTheOneTheyPromoted() {
+        givenTheActingAdmin();
+        Mockito.when(userService.getUserById(PROMOTED_ADMIN_ID))
                 .thenReturn(Optional.of(admin(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID)));
     }
 
     @Test
     public void testBlockUserRejectsBlockingOwnGrantor() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheirGrantor();
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockGrantorException.class,
@@ -200,7 +201,7 @@ public class AdminServiceImplTest {
     @Test
     public void testBlockUserAllowsBlockingAnAdminTheCallerPromoted() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheOneTheyPromoted();
 
         // 2. Act and 3. Assert
         Assertions.assertDoesNotThrow(() -> adminService.blockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
@@ -209,7 +210,7 @@ public class AdminServiceImplTest {
     @Test
     public void testDeleteUserRejectsDeletingOwnGrantor() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheirGrantor();
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockGrantorException.class,
@@ -219,7 +220,7 @@ public class AdminServiceImplTest {
     @Test
     public void testDeleteUserAllowsDeletingAnAdminTheCallerPromoted() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheOneTheyPromoted();
 
         // 2. Act and 3. Assert
         Assertions.assertDoesNotThrow(() -> adminService.deleteUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
@@ -228,7 +229,7 @@ public class AdminServiceImplTest {
     @Test
     public void testBlockUserRejectsDeletedAccount() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdmin();
         Mockito.when(userService.getUserById(DELETED_USER_ID)).thenReturn(Optional.of(deletedUser(DELETED_USER_ID)));
 
         // 2. Act and 3. Assert
@@ -248,7 +249,7 @@ public class AdminServiceImplTest {
 
     private static User deletedUser(final long id) {
         final User user = User.builder().id(id).email("gone@test.com").forename("Gone").surname("User").build();
-        user.anonymize(OffsetDateTime.now(), "unusable-hash");
+        user.anonymize(OffsetDateTime.parse("2026-06-01T12:00:00Z"), "unusable-hash");
         return user;
     }
 
@@ -262,7 +263,7 @@ public class AdminServiceImplTest {
     @Test
     public void testUnblockUserRejectsUnblockingOwnGrantor() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheirGrantor();
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockGrantorException.class,
@@ -272,7 +273,7 @@ public class AdminServiceImplTest {
     @Test
     public void testUnblockUserAllowsUnblockingAnAdminTheCallerPromoted() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheOneTheyPromoted();
 
         // 2. Act and 3. Assert
         Assertions.assertDoesNotThrow(() -> adminService.unblockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
@@ -281,7 +282,7 @@ public class AdminServiceImplTest {
     @Test
     public void testUnblockUserRejectsAnOwnerWhoStillOwesARefundReceipt() {
         // 1. Arrange
-        givenAdminHierarchy();
+        givenTheActingAdminAndTheOneTheyPromoted();
         Mockito.when(reservationService.findOverdueRefundProofReservationIdsForOwner(PROMOTED_ADMIN_ID))
                 .thenReturn(List.of(7L));
 
@@ -359,7 +360,7 @@ public class AdminServiceImplTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     public void testValidateCatalogEntryOfAnApprovedModelMailsNobody(final boolean brandValidated) {
-        // 1. Arrange
+        // 1. Arrange - lenient: a car of the model waits, and only the earlier approval keeps its owner from the mail
         final CarModel model = pendingModel(8L, "Piruloto");
         model.setValidated(true);
         model.getBrand().setValidated(brandValidated);
