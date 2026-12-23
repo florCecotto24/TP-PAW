@@ -158,8 +158,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         if (r.getPaymentProofDeadlineAt().isPresent() && now.isAfter(r.getPaymentProofDeadlineAt().get())) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED);
         }
-        // The same checks as booking it: no payment goes to a car or an owner that stopped being bookable.
-        bookingChecks.lockBookable(riderId, r.getCarId());
+        // No payment goes to a car out of the market nor to a blocked owner.
+        bookingChecks.lockPayable(riderId, r.getCarId());
         final StoredFile file = storedFileService.create(riderId, originalFilename, contentType, data);
         // The status and the deadline are checked again on the locked row.
         final ReceiptAttachment attachment =
@@ -180,7 +180,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         final Reservation pending = reservationService.getRiderReservationById(riderId, reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         // Locks the rider and the car before the reservation, the order every booking step takes.
-        bookingChecks.lockBookable(riderId, pending.getCarId());
+        bookingChecks.lockPayable(riderId, pending.getCarId());
         final PaymentConfirmation outcome = reservationService.acceptWithPaymentReceipt(reservationId, riderId, now);
         switch (outcome) {
             case ACCEPTED -> {

@@ -1825,7 +1825,8 @@ paths:
       description: >
         - Confirmar el pago (rider) → { "status": "accepted" }. Pasa la reserva
           PENDING a ACCEPTED; exige el comprobante ya subido con
-          `PUT .../payment-receipt` y el plazo vigente (si no, `409`).
+          `PUT .../payment-receipt`, el plazo vigente y el auto `active` o
+          `paused` (si no, `409`).
         - Editar fechas de una PENDING impaga (rider) → { "startDate", "endDate" }.
           No extiende el plazo para subir el comprobante (si ya venció → `409`),
           así una reserva no se puede retener indefinidamente sin pagar.
@@ -1900,8 +1901,9 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >
-            La reserva no está PENDING, venció el plazo de carga, o el auto dejó de poder reservarse (no está
-            activo, o su modelo quedó pendiente de aprobación).
+            La reserva no está PENDING, venció el plazo de carga, o el auto salió del mercado (no está `active` ni
+            `paused`, o su modelo quedó pendiente de aprobación). Que el dueño lo pause no impide pagar una reserva
+            ya hecha.
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 

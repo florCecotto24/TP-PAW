@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -254,12 +256,53 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
-    void testAttachPaymentReceiptRejectsACarThatIsNoLongerActive() {
+    void testAttachPaymentReceiptStoresTheReceiptOfACarItsOwnerPaused() {
         // 1. Arrange — the owner paused the car after the booking
         final Reservation pending = pendingReservation(NOW.plusDays(1));
+        final StoredFile file = StoredFile.identified(
+                99L, User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
+                "proof.pdf", "application/pdf", PDF_BYTES, null);
         Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(carWithStatus(Car.Status.PAUSED));
+        Mockito.when(storedFileService.create(RIDER_ID, "proof.pdf", "application/pdf", PDF_BYTES))
+                .thenReturn(file);
+        Mockito.when(reservationService.attachPaymentReceipt(RESERVATION_ID, RIDER_ID, 99L, NOW))
+                .thenReturn(ReceiptAttachment.created());
+
+        // 2. Act
+        final boolean created = paymentService.attachPaymentReceipt(
+                RIDER_ID, RESERVATION_ID, "proof.pdf", "application/pdf", PDF_BYTES);
+
+        // 3. Assert
+        Assertions.assertTrue(created);
+    }
+
+    @Test
+    void testAcceptWithPaymentReceiptAcceptsTheReservationOfACarItsOwnerPaused() {
+        // 1. Arrange
+        final Reservation accepted = baseReservation(Reservation.Status.ACCEPTED).build();
+        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(accepted));
+        givenBookable(carWithStatus(Car.Status.PAUSED));
+        Mockito.when(reservationService.acceptWithPaymentReceipt(RESERVATION_ID, RIDER_ID, NOW))
+                .thenReturn(PaymentConfirmation.ACCEPTED);
+
+        // 2. Act
+        final Reservation result = paymentService.acceptWithPaymentReceipt(RIDER_ID, RESERVATION_ID);
+
+        // 3. Assert
+        Assertions.assertEquals(Reservation.Status.ACCEPTED, result.getStatus());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Car.Status.class, names = {"ACTIVE", "PAUSED"}, mode = EnumSource.Mode.EXCLUDE)
+    void testAttachPaymentReceiptRejectsACarOutOfTheMarket(final Car.Status status) {
+        // 1. Arrange
+        final Reservation pending = pendingReservation(NOW.plusDays(1));
+        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+                .thenReturn(Optional.of(pending));
+        givenBookable(carWithStatus(status));
 
         // 2. Act / 3. Assert
         final ReservationConflictException thrown = Assertions.assertThrows(
