@@ -417,7 +417,7 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 2.Act
     const reviewCreateUsesReservationUri =
-      yaml.includes('required: [reservationUri]') &&
+      yaml.includes('required: [reservationUri, rating]') &&
       yaml.includes('description: URN canónica de la reserva (`links.self`).');
 
     // 3.Assert
