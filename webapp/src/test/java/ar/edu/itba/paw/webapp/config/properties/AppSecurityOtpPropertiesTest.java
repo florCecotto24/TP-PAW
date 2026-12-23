@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.config.properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -76,5 +77,17 @@ class AppSecurityOtpPropertiesTest {
         // 3.Assert
         assertTrue(first.matches(CODE, SALT, digest));
         assertNotEquals(digestWith(null, profile).digest(SALT, CODE), digest);
+    }
+
+    @Test
+    void testToStringLeavesThePepperOut() {
+        // 1.Arrange
+        final AppSecurityOtpProperties properties = new AppSecurityOtpProperties(SALT);
+
+        // 2.Act
+        final String text = properties.toString();
+
+        // 3.Assert
+        assertFalse(text.contains(SALT));
     }
 }

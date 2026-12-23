@@ -16,6 +16,12 @@ public record AppSecurityOtpProperties(String pepper) {
         return new AppSecurityOtpProperties(environment.getProperty(PEPPER_PROPERTY, ""));
     }
 
+    /** The generated one would print the pepper. */
+    @Override
+    public String toString() {
+        return "AppSecurityOtpProperties[]";
+    }
+
     public OtpCodeDigest toOtpCodeDigest(final Environment environment) {
         return new OtpCodeDigest(ConfiguredSecret.resolve(PEPPER_PROPERTY, pepper, environment)
                 .map(configured -> configured.getBytes(StandardCharsets.UTF_8))
