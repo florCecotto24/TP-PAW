@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BreadcrumbTrail } from '../../../../components/ryden';
+import { carName } from '../../../../i18n/carName';
 import { formatDecimal } from '../../../../i18n/numberFormat';
 import { paths } from '../../../../routes/paths';
 import type { CarDto } from '../../types';
@@ -70,13 +71,15 @@ export default function DetailHeader({
     }
   }
 
-  const title = [car.brandName, car.modelName].filter(Boolean).join(' ').trim();
+  const title = carName(car, t);
   const searchHref = `${paths.search}${fromSearch ?? ''}`;
   const specLine = [
-    t(`browse.carType.${car.type}`),
+    car.type ? t(`browse.carType.${car.type}`) : null,
     t(`browse.transmission.${car.transmission}`),
     t(`browse.powertrain.${car.powertrain}`),
-  ].join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <header className="ry-detail-header">

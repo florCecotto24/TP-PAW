@@ -72,8 +72,9 @@ export interface CarLinks {
 
 /** Car of a collection. */
 export interface CarSummaryDto {
-  brandName: string;
-  modelName: string;
+  /** Brand and model are null on a car whose model was rejected, and so is its type. */
+  brandName: string | null;
+  modelName: string | null;
   year?: number | null;
   status: CarStatus;
   minimumRentalDays: number;
@@ -88,13 +89,13 @@ export interface CarDto {
   year?: number | null;
   powertrain: Powertrain;
   transmission: Transmission;
-  type: CarType;
+  type: CarType | null;
   status: CarStatus;
   description?: string | null;
   minimumRentalDays: number;
   ratingAvg?: number | null;
-  brandName: string;
-  modelName: string;
+  brandName: string | null;
+  modelName: string | null;
   hasInsurance?: boolean;
   createdAt: string;
   links: CarLinks;

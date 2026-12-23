@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiErrorView, BreadcrumbTrail, ConfirmModal, FlatpickrDateInput, LoadingBlock, ReceiptUploadPicker, ReviewImageInput, StarRatingInput, Avatar, AuthenticatedImg, displayedUser } from '../../../components/ryden';
+import { carName } from '../../../i18n/carName';
 import { wallTodayYmd } from '../../../i18n/dateFormat';
 import {
   getUserContact,
@@ -411,7 +412,7 @@ export default function ReservationDetailPage() {
     return <ForbiddenPage />;
   }
 
-  const carLabel = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
+  const carLabel = carQuery.data ? carName(carQuery.data, t) : '';
   const refundNotice = cancelRefundNotice(reservation, side);
   const actionErrorIn = (area: ActionErrorArea, className: string) =>
     actionError?.area === area ? (
@@ -574,7 +575,7 @@ export default function ReservationDetailPage() {
                 ) : (
                   <>
                     <p className="fw-semibold mb-1">
-                      {carQuery.data.brandName} {carQuery.data.modelName}
+                      {carLabel}
                     </p>
                     {(transmissionLabel || powertrainLabel) ? (
                       <div className="d-flex flex-wrap gap-2 mb-2">

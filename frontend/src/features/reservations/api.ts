@@ -111,8 +111,8 @@ export interface RiderUserView {
 }
 
 export interface CarSummaryView {
-  brandName: string;
-  modelName: string;
+  brandName: string | null;
+  modelName: string | null;
   minimumRentalDays?: number;
   links: Record<string, string>;
 }
@@ -128,8 +128,8 @@ export function getCarSummary(carUri: string): Promise<ApiResponse<CarSummaryVie
 
 /** The car of the reservation: brand and model, transmission, powertrain, minimum days and owner. */
 export interface CarDetailView {
-  brandName: string;
-  modelName: string;
+  brandName: string | null;
+  modelName: string | null;
   transmission?: string;
   powertrain?: string;
   minimumRentalDays?: number;

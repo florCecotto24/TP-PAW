@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BreadcrumbTrail, EmptyState, LoadingBlock, Pagination, SortBar } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { useCar } from '../../browse/hooks';
+import { carName } from '../../../i18n/carName';
 import MyReservationsOwnerFilterForm from '../components/MyReservationsOwnerFilterForm';
 import MyReservationsRiderFilterForm from '../components/MyReservationsRiderFilterForm';
 import ReservationListCard from '../components/ReservationListCard';
@@ -223,8 +224,7 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   useClampedPage({ pageIndex, totalPages, ready: list.isSuccess && !list.isFetching });
 
   const heading = t('res.list.ownerTitle');
-  const carTitle =
-    selectedCar != null ? `${selectedCar.brandName} ${selectedCar.modelName}`.trim() : null;
+  const carTitle = selectedCar != null ? carName(selectedCar, t) : null;
 
   const applyFilters = (next: OwnerReservationFilters) => {
     const params = filtersToOwnerSearchParams(next);

@@ -65,7 +65,7 @@ export default function CarCard({
   const trimmedBrand = collapseCardLabel(brand);
   const yearLabel = year != null && Number.isFinite(year) ? String(year) : null;
   const modelWithYear = yearLabel ? `${trimmedModel} (${yearLabel})` : trimmedModel;
-  const brandAndModel = [trimmedBrand, trimmedModel].filter(Boolean).join(' ');
+  const brandAndModel = [trimmedBrand, trimmedModel].filter(Boolean).join(' ') || t('common.carWithoutModel');
   const priceLabel = price != null ? formatCurrency(price) : null;
   const hasFavoriteButton = showFavoriteButton && carId != null;
   const pricePeriodLabel = pricePeriod === 'day' ? t('common.day') : t('common.hour');

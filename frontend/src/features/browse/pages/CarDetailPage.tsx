@@ -7,6 +7,7 @@ import { useClampedPage } from '../../../components/ryden/layout/useClampedPage'
 import { pageIndexFromParams, pagelessUrl } from '../../../api/pageParam';
 import { totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { idFromUri, sameResource } from '../../../api/uri';
+import { carName } from '../../../i18n/carName';
 import { useSessionStore } from '../../../session/sessionStore';
 import { carDetail, paths } from '../../../routes/paths';
 import { publicProfileTo, type CarDetailLocationState } from '../../../routes/navigationState';
@@ -145,7 +146,7 @@ function CarDetail() {
     );
   }
 
-  const title = [car.brandName, car.modelName].filter(Boolean).join(' ').trim();
+  const title = carName(car, t);
   const titleWithYear = car.year != null ? `${title} (${car.year})` : title;
   // The owner's id is only for the SPA route of their profile.
   const ownerRouteId = idFromUri(ownerUri);
@@ -260,7 +261,10 @@ function CarDetail() {
       </div>
 
       <section className="ry-similar" aria-labelledby="detail-similar-title">
-        <SimilarVehiclesHeader seeAllHref={`${paths.search}?category=${car.type}`} titleId="detail-similar-title" />
+        <SimilarVehiclesHeader
+          seeAllHref={car.type ? `${paths.search}?category=${car.type}` : paths.search}
+          titleId="detail-similar-title"
+        />
         {similarQuery.isLoading ? <LoadingBlock variant="grid" /> : null}
         {(similarQuery.data ?? []).length === 0 && !similarQuery.isLoading ? (
           <p className="ry-similar__empty">{t('carDetail.similarCarsWhenAvailable')}</p>

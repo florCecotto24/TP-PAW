@@ -11,7 +11,9 @@ export default function DetailSpecs({ car }: { car: CarDto }) {
         {t('carDetail.specification')}
       </h2>
       <ul className="ry-spec-list">
-        <SpecCard icon="bi-car-front" label={t('browse.detail.spec.type')} value={t(`browse.carType.${car.type}`)} />
+        {car.type ? (
+          <SpecCard icon="bi-car-front" label={t('browse.detail.spec.type')} value={t(`browse.carType.${car.type}`)} />
+        ) : null}
         <SpecCard
           icon="bi-gear-wide-connected"
           label={t('browse.detail.spec.transmission')}

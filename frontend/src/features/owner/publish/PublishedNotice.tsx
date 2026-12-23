@@ -2,7 +2,7 @@ import { Alert } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import type { OwnerCarDetailLocationState } from '../../../routes/navigationState';
-import { carName } from '../carName';
+import { carName } from '../../../i18n/carName';
 import type { CarDto } from '../types';
 
 /** What publishing left of the car, for who arrives at its page from the publish form. */

@@ -3,6 +3,7 @@ export const rydenI18n = {
   es: {
     'common.day': 'día',
     'common.hour': 'hora',
+    'common.carWithoutModel': 'Auto sin marca ni modelo',
     'common.seeAll': 'Ver todos',
     'common.close': 'Cerrar',
     'common.cancel': 'Cancelar',
@@ -291,6 +292,7 @@ export const rydenI18n = {
   en: {
     'common.day': 'day',
     'common.hour': 'hour',
+    'common.carWithoutModel': 'Car without a brand or model',
     'common.seeAll': 'See all',
     'common.close': 'Close',
     'common.cancel': 'Cancel',

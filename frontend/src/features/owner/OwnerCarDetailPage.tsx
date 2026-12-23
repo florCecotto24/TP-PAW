@@ -15,7 +15,7 @@ import {
   patchCar,
   uploadInsurance,
 } from './api';
-import { carName } from './carName';
+import { carName } from '../../i18n/carName';
 import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
 import { ApiErrorView, LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import ReservationListCard from '../reservations/components/ReservationListCard';

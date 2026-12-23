@@ -3,7 +3,6 @@
 export const ownerI18n = {
   es: {
     owner: {
-      carWithoutModel: 'Auto sin marca ni modelo',
       prereq: {
         title: 'Antes de publicar',
         intro: 'Para publicar un auto necesitás completar estos requisitos:',
@@ -326,7 +325,6 @@ export const ownerI18n = {
   },
   en: {
     owner: {
-      carWithoutModel: 'Car without a brand or model',
       prereq: {
         title: 'Before publishing',
         intro: 'To publish a car you need to complete these requirements:',
