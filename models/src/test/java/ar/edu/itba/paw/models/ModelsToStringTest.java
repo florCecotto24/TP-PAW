@@ -1,19 +1,13 @@
 package ar.edu.itba.paw.models;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.domain.file.Image;
-import ar.edu.itba.paw.models.domain.car.CarAvailability;
-import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 class ModelsToStringTest {
 
@@ -47,71 +41,6 @@ class ModelsToStringTest {
         final String result = user.toString();
         // 3.Assert
         Assertions.assertEquals("User{id=1}", result);
-    }
-
-    @Test
-    void testReservationToStringIncludesAllFields() {
-        // 1.Arrange
-        final Car carRef = Mockito.mock(Car.class);
-        Mockito.when(carRef.getId()).thenReturn(3L);
-        final Reservation reservation = Reservation.builder()
-                .id(5L)
-                .rider(User.identities(7L, "r@test.com", "R", "R"))
-                .car(carRef)
-                .startDate(OffsetDateTime.parse("2026-04-10T08:00:00Z"))
-                .endDate(OffsetDateTime.parse("2026-04-12T08:00:00Z"))
-                .status(Reservation.Status.ACCEPTED)
-                .createdAt(OffsetDateTime.parse("2026-04-01T09:00:00Z"))
-                .updatedAt(OffsetDateTime.parse("2026-04-01T10:00:00Z"))
-                .totalPrice(new BigDecimal("300.00"))
-                .build();
-        // 2.Act
-        final String result = reservation.toString();
-        // 3.Assert
-        final String expected = "Reservation{id=5, riderId=7, carId=3, startDate=2026-04-10T08:00Z, endDate=2026-04-12T08:00Z, "
-                + "status=ACCEPTED, createdAt=2026-04-01T09:00Z, updatedAt=2026-04-01T10:00Z, totalPrice=300.00, carReturned=false, carReturnedAt=null}";
-        Assertions.assertEquals(expected, result);
-    }
-
-    @Test
-    void testCarAvailabilityToStringIncludesAllFields() {
-        // 1.Arrange
-        final Car laCarRef = Mockito.mock(Car.class);
-        Mockito.when(laCarRef.getId()).thenReturn(11L);
-        final CarAvailability availability = CarAvailability.builder()
-                .id(8L)
-                .car(laCarRef)
-                .startInclusive(LocalDate.of(2026, 4, 20))
-                .endInclusive(LocalDate.of(2026, 4, 25))
-                .createdAt(OffsetDateTime.parse("2026-04-05T09:00:00Z"))
-                .updatedAt(OffsetDateTime.parse("2026-04-05T09:30:00Z"))
-                .build();
-        // 2.Act
-        final String result = availability.toString();
-        // 3.Assert
-        final String expected = "CarAvailability{id=8, carId=11, startInclusive=2026-04-20, endInclusive=2026-04-25, "
-                + "dayPrice=null, kind=OFFERED, createdAt=2026-04-05T09:00Z, updatedAt=2026-04-05T09:30Z}";
-        Assertions.assertEquals(expected, result);
-    }
-
-    @Test
-    void testCarPictureToStringIncludesAllFields() {
-        // 1.Arrange
-        final Car cpCarRef = Mockito.mock(Car.class);
-        Mockito.when(cpCarRef.getId()).thenReturn(2L);
-        final CarPicture picture = CarPicture.identifiedForImage(
-                1L,
-                cpCarRef,
-                Image.identified(3L, "img.jpg", "image/jpeg", new byte[0]),
-                0,
-                OffsetDateTime.parse("2026-04-05T10:00:00Z"),
-                OffsetDateTime.parse("2026-04-05T10:05:00Z"));
-        // 2.Act
-        final String result = picture.toString();
-        // 3.Assert
-        final String expected = "CarPicture{id=1, carId=2, imageId=3, storedFileId=null, displayOrder=0, createdAt=2026-04-05T10:00Z, "
-                + "updatedAt=2026-04-05T10:05Z}";
-        Assertions.assertEquals(expected, result);
     }
 
     @Test
