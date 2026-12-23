@@ -20,10 +20,13 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarPowertrainList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTransmissionList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarTypeList;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidMinimumRatingList;
+import ar.edu.itba.paw.webapp.validation.constraint.reservation.SingleReservationListParty;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservationPriceRange;
+import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservationSort;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.ValidReservationStatusList;
 
 /** Query params of {@code GET /reservations}. */
+@SingleReservationListParty
 @ValidReservationPriceRange
 public final class ReservationListQueryForm {
 
@@ -79,6 +82,7 @@ public final class ReservationListQueryForm {
     private List<String> rating;
 
     @QueryParam("sort")
+    @ValidReservationSort
     private String sort;
 
     public int getPage() {

@@ -65,13 +65,13 @@ describe('reservation errors', () => {
 
   it('testAListTheApiRejectsWithAKnownCodeSaysWhy', () => {
     // 1.Arrange
-    const err = new ApiError(400, { status: 400, code: 'error.unknownSort', message: 'server text' });
+    const err = new ApiError(400, { status: 400, code: 'error.invalidPage', message: 'server text' });
 
     // 2.Act
     const message = reservationListError(i18n.t, err);
 
     // 3.Assert
-    expect(message).toBe('Ese orden no está disponible para este listado.');
+    expect(message).toBe('La página tiene que ser 1 o mayor.');
   });
 
   it.each([

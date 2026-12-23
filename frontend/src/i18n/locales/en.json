@@ -209,7 +209,6 @@
       "reservation.rider.userNotFound": "Your user account could not be loaded. Please sign in again.",
       "reservation.rider.ownerPaymentDetailsUnavailable": "We could not find this car's payment details. Please try again later.",
       "reservation.rider.carNotActive": "This car is not available for booking right now.",
-      "reservation.list.riderAndOwner": "List the reservations of a rider or of an owner, not both at once.",
       "reservation.paymentReceipt.invalid": "Upload a PDF or image within the allowed size.",
       "reservation.paymentReceipt.conflict": "Payment proof cannot be attached in the current reservation state.",
       "reservation.refundReceipt.invalid": "Upload a PDF or image within the allowed size for the refund receipt.",

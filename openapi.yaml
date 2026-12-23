@@ -1795,10 +1795,10 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400":
           description: >
-            Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
-            menor que 1 (`error.invalidPage`), `rider` y `owner` a la vez
-            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde, o un
-            precio negativo, con demasiados dígitos o con `priceMin` mayor que `priceMax`.
+            Un filtro inválido. Un `sort` fuera de la lista, `rider` y `owner` a la vez, un estado
+            desconocido o un precio negativo, con demasiados dígitos o con `priceMin` mayor que
+            `priceMax` responden `ValidationErrorDto`, con el parámetro en `field`; un `page` menor
+            que 1 (`error.invalidPage`) o una URN que no corresponde, `ErrorDto`.
           content:
             application/vnd.paw.validation-error.v1+json:
               schema: { $ref: "#/components/schemas/ValidationErrorDto" }

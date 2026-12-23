@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.controller.reservation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import javax.servlet.Filter;
@@ -100,7 +101,23 @@ class ReservationListFilterHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
-        assertEquals("reservation.list.riderAndOwner", new ObjectMapper()
-                .readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("code").asText());
+        assertEquals("owner", firstErrorField(response));
+    }
+
+    @Test
+    void testASortTheListDoesNotDocumentIsABadRequestOnSort() throws Exception {
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
+                request -> request.setQueryString("rider=" + userUrn + "&sort=rating_desc"));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("sort", firstErrorField(response));
+    }
+
+    private static String firstErrorField(final MockHttpServletResponse response) throws IOException {
+        return new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8))
+                .path("errors").path(0).path("field").asText();
     }
 }

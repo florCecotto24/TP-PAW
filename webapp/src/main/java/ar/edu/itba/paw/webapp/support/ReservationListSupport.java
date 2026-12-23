@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.ws.rs.BadRequestException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
@@ -11,11 +10,9 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
-import ar.edu.itba.paw.models.util.search.SortOrder;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
@@ -42,9 +39,6 @@ public final class ReservationListSupport {
     public Response listForViewer(
             final ReservationListQueryForm query, final PaginationParams paging, final UriInfo uriInfo) {
         final ReservationSearchCriteria criteria = criteriaOf(query, paging);
-        if (criteria.getRiderId() != null && criteria.getOwnerId() != null) {
-            throw new BadRequestException(MessageKeys.RESERVATION_LIST_RIDER_AND_OWNER);
-        }
         final Page<ReservationCard> resultPage;
         // Who may ask for each branch is checked by @PreAuthorize (ReservationResourceAccess#canListReservations).
         if (criteria.getRiderId() != null) {
@@ -73,7 +67,7 @@ public final class ReservationListSupport {
                 .textQuery(query.getQ())
                 .page(paging.getZeroBasedPage())
                 .pageSize(paging.getPageSize())
-                .sortOrder(toSortOrder(query.getSort()))
+                .sortOrder(RestReservationSortMapper.toSortOrder(query.getSort()))
                 .build();
     }
 
@@ -91,22 +85,5 @@ public final class ReservationListSupport {
                 .header(PaginationLinks.TOTAL_COUNT_HEADER, page.getTotalItems());
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
         return builder.build();
-    }
-
-    /** The list order of a {@code sort} query param; one the collection does not document is a 400. */
-    static SortOrder toSortOrder(final String sort) {
-        if (sort == null || sort.isBlank() || "recent".equalsIgnoreCase(sort)) {
-            return SortOrder.NEWEST;
-        }
-        if ("oldest".equalsIgnoreCase(sort)) {
-            return SortOrder.OLDEST;
-        }
-        if ("price_asc".equalsIgnoreCase(sort)) {
-            return SortOrder.PRICE_ASC;
-        }
-        if ("price_desc".equalsIgnoreCase(sort)) {
-            return SortOrder.PRICE_DESC;
-        }
-        throw new BadRequestException(MessageKeys.ERROR_UNKNOWN_SORT);
     }
 }
